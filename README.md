@@ -20,47 +20,181 @@
 
 ```
 yes-management/
-├── backend/          Laravel (สร้างใน Phase 0)
-├── frontend/         React + Vite (สร้างใน Phase 0)
+├── backend/          Laravel 13 REST API (routes/api.php ใต้ /api/v1)
+├── frontend/         React 19 + Vite 8 (src/api, src/components/common, src/pages)
 ├── docs/
 │   ├── adr/          บันทึกการตัดสินใจทางสถาปัตยกรรม
 │   ├── postman/      Postman collection (สัญญา API)
 │   ├── feature-summary.md   สรุป Feature และสิทธิ์ (ฉบับหลัก)
 │   ├── er-diagram.md        ตารางและ field ทั้งหมด (ER)
 │   └── test-plan.md         แผนทดสอบและกรณีทดสอบขั้นต่ำ
+├── scripts/dev.ps1   สคริปต์เปิด MySQL, Backend และ Frontend (เรียกผ่าน dev.bat)
 ├── .github/          เทมเพลต pull request
 ├── .vscode/          extension ที่ทีมแนะนำให้ติดตั้ง
 ├── .env.example      ตัวอย่างตัวแปรของ Backend และ Frontend (ต้นฉบับมีที่เดียว)
+├── dev.bat           เปิดระบบสำหรับพัฒนาในคำสั่งเดียว
 ├── CLAUDE.md         กติกาของโครงการสำหรับ AI และทีม
 └── README.md
 ```
 
-`backend/` และ `frontend/` ยังไม่อยู่ใน commit แรก เพราะคำสั่งสร้างโปรเจกต์ต้องรันในโฟลเดอร์ว่าง
+`backend/vendor`, `frontend/node_modules` และไฟล์ `.env` ไม่อยู่ใน repo เครื่องใหม่ต้องติดตั้งตามหัวข้อ "การติดตั้ง"
 
-## สิ่งที่ต้องติดตั้งบนเครื่อง
+## การติดตั้ง (ทำครั้งเดียวต่อเครื่อง)
 
-ทั้ง 2 คนควรใช้เวอร์ชันหลักเดียวกัน เพื่อไม่ให้ผลการรันต่างกันระหว่างเครื่อง ตรวจเวอร์ชันที่ Laravel และ Vite รุ่นล่าสุดกำหนดอีกครั้งก่อนติดตั้ง แล้วบันทึกเวอร์ชันที่ใช้จริงในตารางนี้
+ทั้ง 2 คนควรใช้เวอร์ชันหลักเดียวกัน เพื่อไม่ให้ผลการรันต่างกันระหว่างเครื่อง ขั้นตอนนี้เขียนสำหรับ Windows ซึ่งเป็นเครื่องพัฒนาของทีม
 
-| เครื่องมือ | เวอร์ชันขั้นต่ำ | ใช้ทำอะไร |
+### 1. ติดตั้งเครื่องมือ
+
+| เครื่องมือ | เวอร์ชันขั้นต่ำ | เวอร์ชันที่ใช้จริง (3 ธ.ค. 2569) | ดาวน์โหลด | ใช้ทำอะไร |
+|---|---|---|---|---|
+| PHP | 8.3 (Laravel 13 กำหนด) | 8.4.28 NTS x64 | https://windows.php.net/download (ไฟล์ ZIP แบบ Non Thread Safe x64) | รัน Laravel |
+| Composer | 2.x | 2.11.3 | https://getcomposer.org/download | ติดตั้งแพ็กเกจ PHP |
+| Node.js และ npm | 20.19 หรือ 22.12 (Vite 8 กำหนด) | 22.23.5 LTS | https://nodejs.org (รุ่น LTS) | สร้างและ build React เท่านั้น ไม่ได้ใช้เป็น Backend |
+| MySQL | 8.4 LTS | 8.4.13 | https://dev.mysql.com/downloads/mysql (เลือก 8.4 LTS) | ฐานข้อมูล |
+| Git | 2.x | 2.47 | https://git-scm.com | เก็บเวอร์ชัน |
+| Postman | ล่าสุด | | https://www.postman.com/downloads | ทดสอบ API |
+
+- เพิ่มโฟลเดอร์ของ PHP, Composer และ `bin` ของ MySQL ลง PATH แล้ว**เปิด Terminal ใหม่** ก่อนพิมพ์คำสั่ง เพราะ Terminal ที่เปิดอยู่จะไม่เห็น PATH ใหม่
+- ไม่ใช้ PHP และ MariaDB ที่มากับ XAMPP เพราะ PHP ของ XAMPP เป็น 8.2 (ต่ำกว่าที่ Laravel 13 กำหนด) และ MariaDB ทำงานต่างจาก MySQL 8.4 ที่ใช้บนเซิร์ฟเวอร์จริงในบางจุด
+- ตรวจว่าติดตั้งครบด้วยคำสั่ง `php -v`, `composer -V`, `node -v`, `mysql --version`
+
+### 2. ตั้งค่า PHP
+
+คัดลอก `php.ini-development` เป็น `php.ini` ในโฟลเดอร์ PHP แล้วแก้ 3 จุด
+
+```ini
+extension_dir = "ext"
+date.timezone = Asia/Bangkok
+memory_limit = 512M
+```
+
+และลบ `;` หน้า extension เหล่านี้: `curl`, `fileinfo`, `gd`, `intl`, `mbstring`, `openssl`, `pdo_mysql`, `sodium`, `zip` ตรวจด้วย `php -m` ว่ามีครบ
+
+### 3. ตั้งค่า MySQL
+
+ตั้งค่าใน `my.ini` ให้ใช้ภาษาไทยและเวลาไทยได้ถูกต้อง
+
+```ini
+[mysqld]
+port=3306
+bind-address=127.0.0.1
+character-set-server=utf8mb4
+collation-server=utf8mb4_0900_ai_ci
+default-time-zone=+07:00
+```
+
+เข้า MySQL ด้วยผู้ใช้ root แล้วสร้างฐานข้อมูล 2 ชุดและผู้ใช้ของแอป (เปลี่ยน `<รหัสผ่าน>` เป็นรหัสของเครื่องตนเอง)
+
+```sql
+CREATE DATABASE yes_management CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE DATABASE yes_management_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE USER 'yes_dev'@'localhost' IDENTIFIED BY '<รหัสผ่าน>';
+GRANT ALL PRIVILEGES ON yes_management.* TO 'yes_dev'@'localhost';
+GRANT ALL PRIVILEGES ON yes_management_test.* TO 'yes_dev'@'localhost';
+```
+
+`yes_management` ใช้ตอนพัฒนา ส่วน `yes_management_test` ใช้ตอนรันเทสต์ ซึ่งจะถูกล้างข้อมูลทุกครั้ง จึงต้องแยกกัน
+
+### 4. ตั้งค่าตัวแปรสภาพแวดล้อม
+
+ไฟล์ตัวอย่างมีที่เดียวคือ `.env.example` ที่ root แบ่งเป็นส่วน Backend และ Frontend (ห้าม commit ไฟล์ `.env`)
+
+1. คัดลอกส่วน Backend ไปเป็น `backend/.env` แล้วแก้
+   - `DB_USERNAME=yes_dev` และ `DB_PASSWORD` เป็นรหัสที่ตั้งในข้อ 3
+   - `MAIL_MAILER=log` ตอนพัฒนา อีเมลจะถูกเขียนลง `backend/storage/logs/laravel.log` แทนการส่งจริง
+2. คัดลอกส่วน Frontend ไปเป็น `frontend/.env` ใช้ค่าตามตัวอย่างได้เลย
+
+### 5. ติดตั้ง Backend และ Frontend
+
+```bash
+cd backend
+composer install
+php artisan key:generate
+php artisan migrate
+
+cd ../frontend
+npm install
+```
+
+`php artisan key:generate` สร้างคีย์ที่ใช้เข้ารหัสเลขบัตรประชาชน รันครั้งเดียวตอนติดตั้ง ห้ามรันซ้ำหลังมีข้อมูลจริง เพราะข้อมูลที่เข้ารหัสด้วยคีย์เดิมจะอ่านไม่ได้
+
+### 6. ตรวจว่าติดตั้งสำเร็จ
+
+1. ใน `backend/` รัน `php artisan test` ต้องผ่านทุกข้อ
+2. รันทั้ง 2 ฝั่งตามหัวข้อ "การใช้งานประจำวัน" แล้วเปิด http://localhost:5173 ต้องขึ้นข้อความ "เชื่อมต่อกับระบบหลังบ้านสำเร็จ" พร้อมเวลาเขต Asia/Bangkok
+
+## การใช้งานประจำวัน
+
+### เปิดระบบ
+
+**วิธีเร็ว:** ดับเบิลคลิก `dev.bat` ที่ root ของ repo หรือพิมพ์ `.\dev.bat` ใน Terminal สคริปต์จะทำตามลำดับนี้
+
+1. อ่าน PATH ล่าสุดจาก Windows แล้วตรวจว่ามี `php`, `npm`, `backend/.env` และ `frontend/.env` ถ้าขาดจะบอกว่าต้องทำอะไร
+2. เปิด MySQL ถ้ายังไม่เปิด (หา `mysqld` จาก PATH และใช้ `my.ini` ในโฟลเดอร์ MySQL)
+3. เปิด Backend และ Frontend คนละหน้าต่าง ถ้า `frontend/node_modules` ยังไม่มีจะรัน `npm install` ให้ก่อน
+4. ตรวจว่าเรียก `/api/v1/health` ผ่าน Vite ได้ แล้วเปิดเบราว์เซอร์ที่ http://localhost:5173
+
+ตัวที่เปิดอยู่แล้วจะถูกข้าม จึงรันซ้ำได้โดยไม่เปิดซ้อน ปิดระบบด้วยการปิดหน้าต่าง Backend และ Frontend
+
+> **เรื่อง PATH ของ Terminal ที่เปิดค้างไว้:** Windows ไม่ส่ง PATH ใหม่ให้หน้าต่างที่เปิดอยู่แล้ว Terminal (รวมถึง Terminal ใน VS Code) ที่เปิดไว้ก่อนติดตั้ง PHP, Composer หรือ MySQL จึงยังหาคำสั่งเหล่านี้ไม่เจอ
+>
+> - `dev.bat` อ่าน PATH ล่าสุดเองทุกครั้ง จึงใช้ได้ทันทีใน Terminal เดิม และหน้าต่าง Backend ที่สคริปต์เปิดก็ได้ PATH ใหม่ไปด้วย
+> - ถ้าจะพิมพ์คำสั่งเอง เช่น `php artisan ...` หรือ `composer ...` ต้องปิด Terminal แล้วเปิดใหม่ 1 ครั้ง (ใน VS Code ให้ปิด Terminal ทุกอัน หรือเปิด VS Code ใหม่)
+
+**วิธีเปิดเอง:** เปิด 3 อย่างตามลำดับ โดยใช้ Terminal แยกสำหรับ Backend และ Frontend
+
+1. MySQL: ถ้าไม่ได้ติดตั้งเป็น Windows Service ต้องเปิดเองทุกครั้งหลังเปิดเครื่อง ด้วย `mysqld --defaults-file=<โฟลเดอร์ MySQL>\my.ini`
+2. Backend: ใน `backend/` รัน `php artisan serve --port=8000`
+3. Frontend: ใน `frontend/` รัน `npm run dev`
+
+| ที่อยู่ | ใช้ทำอะไร |
+|---|---|
+| http://localhost:5173 | หน้าเว็บ React (ใช้ที่อยู่นี้ ไม่ใช้ `127.0.0.1` เพราะ cookie ของการเข้าสู่ระบบผูกกับ `localhost`) |
+| http://localhost:8000/api/v1/health | ตรวจว่า API ทำงานและเวลาเป็น Asia/Bangkok |
+| http://localhost:8000/up | ตรวจว่า Laravel ทำงาน |
+
+ตอนพัฒนา React เรียก `/api` และ `/sanctum` ผ่าน proxy ของ Vite ไปที่ Laravel (`frontend/vite.config.js`) เพื่อให้หน้าเว็บกับ API อยู่โดเมนเดียวกันเหมือนบน NGINX ตาม ADR-0003 จึงไม่ต้องตั้ง CORS
+
+ปิดระบบด้วย `Ctrl + C` ใน Terminal ของ Backend และ Frontend ส่วน MySQL ปิดด้วย `mysqladmin -u root -p shutdown`
+
+### คำสั่งที่ใช้บ่อย
+
+| ทำอะไร | คำสั่ง | รันที่ |
 |---|---|---|
-| PHP | 8.3 | รัน Laravel |
-| Composer | 2.x | ติดตั้งแพ็กเกจ PHP |
-| Node.js และ npm | 22 LTS | สร้างและ build React เท่านั้น ไม่ได้ใช้เป็น Backend |
-| MySQL | 8.4 LTS | ฐานข้อมูล |
-| Git | 2.x | เก็บเวอร์ชัน |
-| Postman | ล่าสุด | ทดสอบ API |
+| รันเทสต์ทั้งหมด | `php artisan test` | `backend/` |
+| รันเทสต์บางไฟล์ | `php artisan test --filter=HealthCheckTest` | `backend/` |
+| สร้าง migration | `php artisan make:migration create_<ชื่อตาราง>_table` | `backend/` |
+| รัน migration | `php artisan migrate` | `backend/` |
+| ล้างฐานข้อมูลพัฒนาแล้วสร้างใหม่พร้อมข้อมูลสมมติ | `php artisan migrate:fresh --seed` | `backend/` |
+| ดูรายการ endpoint | `php artisan route:list --path=api` | `backend/` |
+| ดูอีเมลที่ระบบส่ง (ตอน `MAIL_MAILER=log`) | เปิด `storage/logs/laravel.log` | `backend/` |
+| ล้าง cache ของ config หลังแก้ `.env` | `php artisan config:clear` | `backend/` |
+| build หน้าเว็บสำหรับเซิร์ฟเวอร์ | `npm run build` (ผลอยู่ใน `dist/`) | `frontend/` |
+| ตรวจโค้ด React | `npm run lint` | `frontend/` |
 
-## เริ่มต้นบนเครื่อง
+ข้อมูลใน seed ต้องเป็นข้อมูลสมมติเท่านั้น ห้ามใช้ข้อมูลพนักงานจริง (ดู `CLAUDE.md`)
 
-1. สร้างโปรเจกต์ (ทำครั้งเดียวตอน Phase 0 ที่ root ของ repo)
-   - `composer create-project laravel/laravel backend`
-   - `npm create vite@latest frontend -- --template react`
-2. ตั้งค่าตัวแปรสภาพแวดล้อมจาก `.env.example` (ห้าม commit ไฟล์ `.env`)
-   - คัดลอกส่วน Backend ไปเป็น `backend/.env` แล้วรัน `php artisan key:generate` ใน `backend/`
-   - คัดลอกส่วน Frontend ไปเป็น `frontend/.env`
-   - ลบ `backend/.env.example` ที่ Laravel สร้างมา เพื่อให้ไฟล์ตัวอย่างมีที่เดียว
-3. ตั้งเขตเวลาเป็น `Asia/Bangkok` ทั้ง Laravel และ MySQL
-4. คำสั่งรันและทดสอบจะบันทึกเพิ่มที่ `CLAUDE.md` เมื่อสร้างโปรเจกต์แล้ว
+### เริ่มงาน Feature ใหม่
+
+1. แตก branch จาก `main` ตั้งชื่อตามเลข Feature เช่น `git checkout -b feature/f4-attendance`
+2. ตกลงสัญญา API ใน [docs/postman/](docs/postman/) ก่อน แล้วแยกกันทำ Backend และ Frontend
+3. Backend เขียนเทสต์ตามกรณีใน [docs/test-plan.md](docs/test-plan.md) และตรวจสิทธิ์ตาม ADR-0006 ทุก endpoint
+4. Frontend วางหน้าที่ `frontend/src/pages/` ใช้คอมโพเนนต์กลางจาก `frontend/src/components/common/` และเรียก API ผ่าน `frontend/src/api/client.js` เท่านั้น
+5. เปิด pull request ให้อีกคนตรวจตามเทมเพลตใน `.github/pull_request_template.md`
+
+## ปัญหาที่พบบ่อย
+
+| อาการ | สาเหตุ | วิธีแก้ |
+|---|---|---|
+| `php`, `composer` หรือ `mysql` is not recognized | Terminal เปิดก่อนเพิ่ม PATH | ปิดแล้วเปิด Terminal ใหม่ หรือเปิด VS Code ใหม่ ส่วน `dev.bat` อ่าน PATH ล่าสุดเองจึงใช้ได้ทันที |
+| `could not find driver` ตอน migrate | ยังไม่เปิด `pdo_mysql` ใน `php.ini` | เปิด extension ตามข้อ 2 แล้วตรวจด้วย `php -m` |
+| `SQLSTATE[HY000] [2002]` ต่อฐานข้อมูลไม่ได้ | MySQL ยังไม่เปิด | เปิด MySQL ตามหัวข้อ "เปิดระบบ" |
+| MySQL เปิดไม่ขึ้นเพราะ port 3306 ถูกใช้ | MySQL หรือ MariaDB ของ XAMPP เปิดอยู่ | ปิด MySQL ใน XAMPP Control Panel |
+| `npm run dev` แจ้งว่า Node version ไม่รองรับ | Node ต่ำกว่า 20.19 | ติดตั้ง Node 22 LTS |
+| เรียก API แล้วได้ 419 | เปิดหน้าเว็บด้วย `127.0.0.1` หรือ cookie หมดอายุ | เปิดด้วย http://localhost:5173 แล้วโหลดหน้าใหม่ |
+| หน้าเว็บขึ้น "ไม่สามารถเชื่อมต่อกับระบบหลังบ้านได้" และ Console แจ้ง `502 (Bad Gateway)` | Vite รันอยู่แต่ Backend ไม่ได้รัน หรือรันคนละ port จึงส่งคำขอต่อไม่ได้ | รัน `php artisan serve --port=8000` หรือแก้ `DEV_API_PROXY_TARGET` ใน `frontend/.env` |
+| เวลาในระบบช้ากว่าจริง 7 ชั่วโมง | เขตเวลาไม่ใช่ Asia/Bangkok | ตรวจ `APP_TIMEZONE` ใน `backend/.env` และ `default-time-zone` ใน `my.ini` แล้วรัน `php artisan config:clear` |
+| แก้ `.env` แล้วไม่มีผล | Laravel cache config ไว้ | รัน `php artisan config:clear` แล้วรัน Backend ใหม่ |
 
 ## วิธีทำงานร่วมกัน
 

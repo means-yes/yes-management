@@ -1,0 +1,124 @@
+﻿# เปิดระบบสำหรับพัฒนาในคำสั่งเดียว: MySQL -> Laravel (port 8000) -> Vite (port 5173) แล้วเปิดเบราว์เซอร์
+# วิธีใช้: ดับเบิลคลิก dev.bat ที่ root ของ repo หรือรัน .\dev.bat ใน Terminal
+# ตัวที่เปิดอยู่แล้วจะข้ามไป จึงรันซ้ำได้โดยไม่เปิดซ้อน
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+
+# อ่าน PATH ล่าสุดจาก Windows ทุกครั้ง เพราะ Terminal ที่เปิดไว้ก่อนติดตั้ง PHP หรือ MySQL
+# (รวมถึง Terminal ใน VS Code ที่เปิดค้างไว้) ยังถือ PATH เก่า จึงหาคำสั่งไม่เจอ
+$env:Path = @(
+    [Environment]::GetEnvironmentVariable('Path', 'Machine'),
+    [Environment]::GetEnvironmentVariable('Path', 'User'),
+    $env:Path
+) -join ';'
+
+# ตรวจทั้ง IPv4 และ IPv6 เพราะ Vite รับที่ ::1 ส่วน Laravel และ MySQL รับที่ 127.0.0.1
+function Test-Port([int]$port) {
+    foreach ($address in @([System.Net.IPAddress]::Loopback, [System.Net.IPAddress]::IPv6Loopback)) {
+        $client = New-Object System.Net.Sockets.TcpClient($address.AddressFamily)
+        try {
+            $connect = $client.BeginConnect($address, $port, $null, $null)
+            if ($connect.AsyncWaitHandle.WaitOne(300) -and $client.Connected) { return $true }
+        } catch {
+        } finally { $client.Close() }
+    }
+    return $false
+}
+
+function Wait-Port([int]$port, [int]$seconds) {
+    for ($i = 0; $i -lt $seconds; $i++) {
+        if (Test-Port $port) { return $true }
+        Start-Sleep -Seconds 1
+    }
+    return $false
+}
+
+function Assert-Command([string]$name, [string]$hint) {
+    if (-not (Get-Command $name -ErrorAction SilentlyContinue)) {
+        Write-Host "ไม่พบคำสั่ง $name : $hint" -ForegroundColor Red
+        Write-Host 'ดูหัวข้อ "การติดตั้ง" และ "ปัญหาที่พบบ่อย" ใน README.md' -ForegroundColor Red
+        Read-Host 'กด Enter เพื่อปิด'
+        exit 1
+    }
+}
+
+Assert-Command 'php' 'ยังไม่ได้ติดตั้ง PHP หรือยังไม่ได้เพิ่มลง PATH (ถ้าเพิ่งเพิ่ม ให้เปิด Terminal ใหม่)'
+Assert-Command 'npm' 'ยังไม่ได้ติดตั้ง Node.js'
+
+foreach ($file in @('backend\.env', 'frontend\.env')) {
+    if (-not (Test-Path (Join-Path $root $file))) {
+        Write-Host "ไม่พบ $file ให้สร้างจาก .env.example ตามหัวข้อ `"การติดตั้ง`" ใน README.md" -ForegroundColor Red
+        Read-Host 'กด Enter เพื่อปิด'
+        exit 1
+    }
+}
+
+# 1. MySQL
+if (Test-Port 3306) {
+    Write-Host '[1/3] MySQL ทำงานอยู่แล้ว (port 3306)' -ForegroundColor Green
+} else {
+    $mysqld = Get-Command mysqld -ErrorAction SilentlyContinue
+    if (-not $mysqld) {
+        Write-Host '[1/3] ไม่พบ MySQL ที่ port 3306 และไม่พบคำสั่ง mysqld ใน PATH ให้เปิด MySQL เองแล้วรันใหม่' -ForegroundColor Red
+        Read-Host 'กด Enter เพื่อปิด'
+        exit 1
+    }
+    # my.ini อยู่โฟลเดอร์เดียวกับ bin ของ MySQL (ดู README หัวข้อ "ตั้งค่า MySQL")
+    $myIni = Join-Path (Split-Path -Parent (Split-Path -Parent $mysqld.Source)) 'my.ini'
+    $mysqlArgs = if (Test-Path $myIni) { @("--defaults-file=`"$myIni`"") } else { @() }
+    Write-Host '[1/3] กำลังเปิด MySQL...' -ForegroundColor Yellow
+    Start-Process -FilePath $mysqld.Source -ArgumentList $mysqlArgs -WindowStyle Minimized
+    if (-not (Wait-Port 3306 30)) {
+        Write-Host 'MySQL ไม่ตอบใน 30 วินาที ตรวจว่า port 3306 ถูกโปรแกรมอื่นใช้อยู่หรือไม่ (เช่น XAMPP)' -ForegroundColor Red
+        Read-Host 'กด Enter เพื่อปิด'
+        exit 1
+    }
+    Write-Host '      MySQL พร้อมแล้ว' -ForegroundColor Green
+}
+
+# 2. Laravel
+if (Test-Port 8000) {
+    Write-Host '[2/3] Backend ทำงานอยู่แล้ว (port 8000)' -ForegroundColor Green
+} else {
+    Write-Host '[2/3] กำลังเปิด Backend (Laravel) ในหน้าต่างใหม่...' -ForegroundColor Yellow
+    Start-Process powershell -WorkingDirectory (Join-Path $root 'backend') -ArgumentList @(
+        '-NoExit', '-Command',
+        "`$Host.UI.RawUI.WindowTitle = 'Yes Web Management - Backend :8000'; php artisan serve --port=8000"
+    )
+    if (-not (Wait-Port 8000 30)) {
+        Write-Host 'Backend ไม่ตอบใน 30 วินาที ดูข้อความ error ในหน้าต่าง Backend' -ForegroundColor Red
+    }
+}
+
+# 3. Vite
+if (Test-Port 5173) {
+    Write-Host '[3/3] Frontend ทำงานอยู่แล้ว (port 5173)' -ForegroundColor Green
+} else {
+    $frontend = Join-Path $root 'frontend'
+    if (-not (Test-Path (Join-Path $frontend 'node_modules'))) {
+        Write-Host '      ยังไม่มี node_modules กำลังรัน npm install...' -ForegroundColor Yellow
+        Push-Location $frontend; npm install; Pop-Location
+    }
+    Write-Host '[3/3] กำลังเปิด Frontend (Vite) ในหน้าต่างใหม่...' -ForegroundColor Yellow
+    Start-Process powershell -WorkingDirectory $frontend -ArgumentList @(
+        '-NoExit', '-Command',
+        "`$Host.UI.RawUI.WindowTitle = 'Yes Web Management - Frontend :5173'; npm run dev -- --strictPort"
+    )
+    if (-not (Wait-Port 5173 30)) {
+        Write-Host 'Frontend ไม่ตอบใน 30 วินาที ดูข้อความ error ในหน้าต่าง Frontend' -ForegroundColor Red
+    }
+}
+
+# ตรวจว่า React ต่อกับ API ได้จริง ก่อนเปิดเบราว์เซอร์
+try {
+    $health = Invoke-RestMethod -Uri 'http://localhost:5173/api/v1/health' -TimeoutSec 10
+    Write-Host "พร้อมใช้งาน: API ตอบ $($health.status) เวลา $($health.time)" -ForegroundColor Green
+} catch {
+    Write-Host "เปิดครบแล้ว แต่เรียก API ผ่าน Vite ไม่สำเร็จ: $($_.Exception.Message)" -ForegroundColor Red
+}
+
+Start-Process 'http://localhost:5173'
+Write-Host ''
+Write-Host 'ปิดระบบ: ปิดหน้าต่าง Backend และ Frontend (หรือกด Ctrl + C ในหน้าต่างนั้น)'
+Write-Host 'MySQL ยังเปิดต่อจนกว่าจะปิดเครื่องหรือสั่ง mysqladmin -u root -p shutdown'

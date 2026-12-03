@@ -1,5 +1,10 @@
 * text=auto eol=lf
 
+# ไฟล์สคริปต์ของ Windows ต้องเป็น CRLF เพราะ cmd และ Windows PowerShell อ่านบรรทัดแบบ LF ผิดได้
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
 # ไฟล์ binary ห้ามแปลงบรรทัด
 *.png binary
 *.jpg binary
