@@ -1,0 +1,51 @@
+# ความลับและค่าเครื่อง
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Laravel
+backend/vendor/
+backend/node_modules/
+backend/storage/*.key
+backend/storage/logs/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/public/hot
+backend/public/storage
+backend/bootstrap/cache/*.php
+backend/.phpunit.result.cache
+
+# React
+frontend/node_modules/
+frontend/build/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+
+# ฐานข้อมูลและไฟล์ข้อมูลจริง (ห้ามนำข้อมูลพนักงานจริงเข้า repo)
+# ยกเว้น schema dump ของ Laravel ที่สร้างจาก migration และไม่มีข้อมูลจริง
+*.sql
+!backend/database/schema/*.sql
+*.sqlite
+*.dump
+/data/
+/exports/
+
+# เครื่องมือ
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
+.claude/settings.local.json
+
+# Windows
+Thumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# macOS
+.DS_Store
