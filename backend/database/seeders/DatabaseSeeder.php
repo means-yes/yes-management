@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             CompanySeeder::class,
             DevAccountSeeder::class,
             OrganizationSeeder::class,
+            SettingsSeeder::class,
         ]);
     }
 }
