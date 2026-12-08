@@ -1,5 +1,8 @@
 <?php
 
+use App\Exceptions\ApiException;
+use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -28,8 +31,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // NGINX อยู่หน้า Laravel ต้องเชื่อ header ของ proxy เพื่ออ่าน IP จริงของผู้ใช้ตอน check in (test-plan C5)
         // ตอนติดตั้งเซิร์ฟเวอร์จริง ให้เปลี่ยน '*' เป็น IP ของ NGINX
         $middleware->trustProxies(at: '*');
+
+        $middleware->alias([
+            'account.active' => EnsureAccountIsActive::class,
+            'role' => EnsureUserHasRole::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // ApiException คือ error ที่ตั้งใจตอบผู้ใช้ เช่น รหัสผ่านผิด จึงไม่ต้องบันทึกลง log
+        $exceptions->dontReport([ApiException::class]);
+
         // ADR-0004: ทุก error ของ API ตอบเป็น { message, code, errors }
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson()
@@ -41,15 +52,20 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             [$status, $code, $message, $errors] = match (true) {
+                $e instanceof ApiException => [$e->status, $e->errorCode, $e->getMessage(), $e->errors ?: null],
                 $e instanceof ValidationException => [422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', $e->errors()],
                 $e instanceof AuthenticationException => [401, 'UNAUTHENTICATED', 'กรุณาเข้าสู่ระบบก่อนใช้งาน', null],
                 $e instanceof AuthorizationException,
                 $e instanceof AccessDeniedHttpException => [403, 'FORBIDDEN', 'ท่านไม่มีสิทธิ์ดำเนินการนี้', null],
                 $e instanceof ModelNotFoundException,
                 $e instanceof NotFoundHttpException => [404, 'NOT_FOUND', 'ไม่พบข้อมูลที่ต้องการ', null],
-                $e instanceof TokenMismatchException => [419, 'CSRF_TOKEN_MISMATCH', 'หน้าเว็บหมดอายุ กรุณาลองใหม่อีกครั้ง', null],
+                // Laravel แปลง TokenMismatchException เป็น HttpException 419 ก่อนถึงตัวจัดการนี้ จึงต้องตรวจทั้ง 2 แบบ
+                $e instanceof TokenMismatchException,
+                $e instanceof HttpExceptionInterface && $e->getStatusCode() === 419 => [419, 'CSRF_TOKEN_MISMATCH', 'หน้าเว็บหมดอายุหรือไม่มีรหัสป้องกัน CSRF กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง', null],
                 $e instanceof ThrottleRequestsException => [429, 'TOO_MANY_REQUESTS', 'มีการเรียกใช้งานถี่เกินไป กรุณารอสักครู่แล้วลองใหม่', null],
-                $e instanceof HttpExceptionInterface => [$e->getStatusCode(), 'HTTP_ERROR', $e->getMessage() ?: 'ระบบไม่สามารถดำเนินการได้', null],
+                $e instanceof HttpExceptionInterface && $e->getStatusCode() === 405 => [405, 'METHOD_NOT_ALLOWED', 'ไม่รองรับวิธีเรียกนี้สำหรับที่อยู่นี้', null],
+                // ข้อความของ HttpException อื่นเป็นภาษาอังกฤษจาก Laravel จึงใช้ข้อความภาษาไทยกลางแทน
+                $e instanceof HttpExceptionInterface => [$e->getStatusCode(), 'HTTP_ERROR', 'ระบบไม่สามารถดำเนินการได้ กรุณาลองใหม่อีกครั้ง', null],
                 default => [500, 'SERVER_ERROR', 'ระบบขัดข้อง กรุณาลองใหม่อีกครั้ง', null],
             };
 

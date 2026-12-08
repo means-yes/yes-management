@@ -1,0 +1,2668 @@
+{
+  "info": {
+    "name": "Yes Web Management API",
+    "description": "สัญญา API ของทีม (ADR-0003, ADR-0004) base_url ใช้ที่อยู่ของ Vite (http://localhost:5173) เพื่อให้ cookie ของ Sanctum อยู่โดเมนเดียวกับหน้าเว็บ เรียก '0. ขอ CSRF cookie' ก่อนคำขอ POST/PUT ครั้งแรก",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// ใส่ cookie และ X-XSRF-TOKEN ให้ทุกคำขอ (Laravel Sanctum แบบ SPA ต้องมีทั้ง 2 อย่าง)",
+          "// แอป Postman เก็บ cookie ให้เอง แต่ extension ใน VS Code อาจไม่เก็บ จึงเก็บสำรองไว้ในตัวแปร cookie_store ด้วย",
+          "let store = {};",
+          "try { store = JSON.parse(pm.collectionVariables.get('cookie_store') || '{}'); } catch (e) { store = {}; }",
+          "let jarToken = null;",
+          "try { jarToken = pm.cookies.get('XSRF-TOKEN'); } catch (e) { jarToken = null; }",
+          "const xsrf = jarToken || store['XSRF-TOKEN'];",
+          "if (xsrf) {",
+          "  pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: decodeURIComponent(xsrf) });",
+          "}",
+          "if (!jarToken && Object.keys(store).length > 0) {",
+          "  const cookie = Object.entries(store).map(([name, value]) => name + '=' + value).join('; ');",
+          "  pm.request.headers.upsert({ key: 'Cookie', value: cookie });",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// เก็บ cookie ที่ Laravel ส่งกลับมา (XSRF-TOKEN และ session) ไว้ใช้กับคำขอถัดไป",
+          "let store = {};",
+          "try { store = JSON.parse(pm.collectionVariables.get('cookie_store') || '{}'); } catch (e) { store = {}; }",
+          "pm.response.headers.each(function (header) {",
+          "  if (header.key.toLowerCase() !== 'set-cookie') { return; }",
+          "  const pair = header.value.split(';')[0];",
+          "  const index = pair.indexOf('=');",
+          "  if (index > 0) { store[pair.slice(0, index).trim()] = pair.slice(index + 1).trim(); }",
+          "});",
+          "pm.collectionVariables.set('cookie_store', JSON.stringify(store));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "F01 บัญชีผู้ใช้และ role",
+      "item": [
+        {
+          "name": "0. ขอ CSRF cookie (เรียกก่อนคำขอที่แก้ข้อมูลครั้งแรก)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sanctum/csrf-cookie",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sanctum",
+                "csrf-cookie"
+              ]
+            },
+            "description": "ได้ cookie XSRF-TOKEN ซึ่ง pre-request script ของ collection นำไปใส่ header X-XSRF-TOKEN ให้อัตโนมัติ"
+          },
+          "response": []
+        },
+        {
+          "name": "เข้าสู่ระบบ (Login)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "ผิด 5 ครั้งติดกันจากอีเมลและ IP เดียวกัน ล็อก 15 นาที (429 TOO_MANY_LOGIN_ATTEMPTS)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"remember\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "ผิด 5 ครั้งติดกันจากอีเมลและ IP เดียวกัน ล็อก 15 นาที (429 TOO_MANY_LOGIN_ATTEMPTS)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"remember\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 5,\n    \"email\": \"employee@example.com\",\n    \"role\": {\n      \"code\": \"EMP\",\n      \"name\": \"Employee (พนักงาน)\"\n    },\n    \"employee\": {\n      \"id\": 5,\n      \"employee_code\": \"YES905\"\n    },\n    \"email_verified_at\": \"2026-12-03T17:01:54+07:00\"\n  }\n}"
+            },
+            {
+              "name": "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "ผิด 5 ครั้งติดกันจากอีเมลและ IP เดียวกัน ล็อก 15 นาที (429 TOO_MANY_LOGIN_ATTEMPTS)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"remember\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"อีเมลหรือรหัสผ่านไม่ถูกต้อง\",\n  \"code\": \"INVALID_CREDENTIALS\",\n  \"errors\": {\n    \"email\": [\n      \"อีเมลหรือรหัสผ่านไม่ถูกต้อง\"\n    ]\n  }\n}"
+            },
+            {
+              "name": "บัญชีถูกปิด",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "ผิด 5 ครั้งติดกันจากอีเมลและ IP เดียวกัน ล็อก 15 นาที (429 TOO_MANY_LOGIN_ATTEMPTS)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"remember\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"บัญชีนี้ถูกปิดการใช้งาน กรุณาติดต่อฝ่ายบุคคล\",\n  \"code\": \"ACCOUNT_DISABLED\"\n}"
+            },
+            {
+              "name": "ล็อกเพราะผิดหลายครั้ง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "ผิด 5 ครั้งติดกันจากอีเมลและ IP เดียวกัน ล็อก 15 นาที (429 TOO_MANY_LOGIN_ATTEMPTS)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"remember\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"เข้าสู่ระบบผิดเกินจำนวนครั้งที่กำหนด กรุณาลองใหม่ในอีก 15 นาที\",\n  \"code\": \"TOO_MANY_LOGIN_ATTEMPTS\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ข้อมูลผู้ใช้ปัจจุบัน (Me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "ต้องเข้าสู่ระบบก่อน"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "ต้องเข้าสู่ระบบก่อน"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 5,\n    \"email\": \"employee@example.com\",\n    \"role\": {\n      \"code\": \"EMP\",\n      \"name\": \"Employee (พนักงาน)\"\n    },\n    \"employee\": {\n      \"id\": 5,\n      \"employee_code\": \"YES905\"\n    },\n    \"email_verified_at\": \"2026-12-03T17:01:54+07:00\"\n  }\n}"
+            },
+            {
+              "name": "ยังไม่เข้าสู่ระบบ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "ต้องเข้าสู่ระบบก่อน"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"กรุณาเข้าสู่ระบบก่อนใช้งาน\",\n  \"code\": \"UNAUTHENTICATED\"\n}"
+            },
+            {
+              "name": "บัญชีถูกปิดระหว่างใช้งาน",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "me"
+                  ]
+                },
+                "description": "ต้องเข้าสู่ระบบก่อน"
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"บัญชีนี้ถูกปิดการใช้งาน กรุณาติดต่อฝ่ายบุคคล\",\n  \"code\": \"ACCOUNT_DISABLED\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ออกจากระบบ (Logout)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": ""
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/logout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": ""
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ออกจากระบบเรียบร้อยแล้ว\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ลืมรหัสผ่าน (Forgot Password)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/forgot-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "description": "ตอบข้อความเดียวกันทุกกรณี เพื่อไม่บอกว่าอีเมลใดมีบัญชี ลิงก์ในอีเมลไปที่ {FRONTEND_URL}/reset-password?token=...&email=... หมดอายุ 60 นาที",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "ตอบเหมือนกันทุกกรณี",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/forgot-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "forgot-password"
+                  ]
+                },
+                "description": "ตอบข้อความเดียวกันทุกกรณี เพื่อไม่บอกว่าอีเมลใดมีบัญชี ลิงก์ในอีเมลไปที่ {FRONTEND_URL}/reset-password?token=...&email=... หมดอายุ 60 นาที",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{email}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"หากอีเมลนี้มีบัญชีในระบบ ท่านจะได้รับลิงก์ตั้งรหัสผ่านใหม่ทางอีเมล\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ตั้งรหัสผ่านใหม่จากลิงก์ (Reset Password)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/reset-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "reset-password"
+              ]
+            },
+            "description": "สำเร็จแล้วออกจากระบบทุกเครื่องและส่งอีเมลแจ้งเจ้าของบัญชี",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"<token จากลิงก์>\",\n  \"email\": \"{{email}}\",\n  \"password\": \"NewSecret2\",\n  \"password_confirmation\": \"NewSecret2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/reset-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "reset-password"
+                  ]
+                },
+                "description": "สำเร็จแล้วออกจากระบบทุกเครื่องและส่งอีเมลแจ้งเจ้าของบัญชี",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"<token จากลิงก์>\",\n  \"email\": \"{{email}}\",\n  \"password\": \"NewSecret2\",\n  \"password_confirmation\": \"NewSecret2\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่\"\n}"
+            },
+            {
+              "name": "ลิงก์ผิด ใช้แล้ว หรือหมดอายุ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/reset-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "reset-password"
+                  ]
+                },
+                "description": "สำเร็จแล้วออกจากระบบทุกเครื่องและส่งอีเมลแจ้งเจ้าของบัญชี",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"<token จากลิงก์>\",\n  \"email\": \"{{email}}\",\n  \"password\": \"NewSecret2\",\n  \"password_confirmation\": \"NewSecret2\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ลิงก์ตั้งรหัสผ่านไม่ถูกต้องหรือหมดอายุแล้ว กรุณาขอลิงก์ใหม่\",\n  \"code\": \"RESET_LINK_INVALID\"\n}"
+            },
+            {
+              "name": "รหัสผ่านไม่ผ่านกติกา",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/reset-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "reset-password"
+                  ]
+                },
+                "description": "สำเร็จแล้วออกจากระบบทุกเครื่องและส่งอีเมลแจ้งเจ้าของบัญชี",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"<token จากลิงก์>\",\n  \"email\": \"{{email}}\",\n  \"password\": \"NewSecret2\",\n  \"password_confirmation\": \"NewSecret2\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"password\": [\n      \"รหัสผ่านต้องมีตัวเลขอย่างน้อย 1 ตัว\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "ยืนยันอีเมลและตั้งรหัสผ่านครั้งแรก (Setup Password)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/setup-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "setup-password"
+              ]
+            },
+            "description": "ค่า user, hash, expires, signature มาจาก query string ของลิงก์ {FRONTEND_URL}/account/setup?... ในอีเมล ลิงก์หมดอายุ 72 ชั่วโมงและใช้ได้ครั้งเดียว ตอนพัฒนาส่งลิงก์ด้วย php artisan account:send-setup-link <email>",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user\": 5,\n  \"hash\": \"<hash จากลิงก์>\",\n  \"expires\": 1796473800,\n  \"signature\": \"<signature จากลิงก์>\",\n  \"password\": \"Secret123\",\n  \"password_confirmation\": \"Secret123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/setup-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "setup-password"
+                  ]
+                },
+                "description": "ค่า user, hash, expires, signature มาจาก query string ของลิงก์ {FRONTEND_URL}/account/setup?... ในอีเมล ลิงก์หมดอายุ 72 ชั่วโมงและใช้ได้ครั้งเดียว ตอนพัฒนาส่งลิงก์ด้วย php artisan account:send-setup-link <email>",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"user\": 5,\n  \"hash\": \"<hash จากลิงก์>\",\n  \"expires\": 1796473800,\n  \"signature\": \"<signature จากลิงก์>\",\n  \"password\": \"Secret123\",\n  \"password_confirmation\": \"Secret123\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ยืนยันอีเมลและตั้งรหัสผ่านเรียบร้อยแล้ว กรุณาเข้าสู่ระบบ\"\n}"
+            },
+            {
+              "name": "ลิงก์ผิด หมดอายุ หรือใช้แล้ว",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/setup-password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "setup-password"
+                  ]
+                },
+                "description": "ค่า user, hash, expires, signature มาจาก query string ของลิงก์ {FRONTEND_URL}/account/setup?... ในอีเมล ลิงก์หมดอายุ 72 ชั่วโมงและใช้ได้ครั้งเดียว ตอนพัฒนาส่งลิงก์ด้วย php artisan account:send-setup-link <email>",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"user\": 5,\n  \"hash\": \"<hash จากลิงก์>\",\n  \"expires\": 1796473800,\n  \"signature\": \"<signature จากลิงก์>\",\n  \"password\": \"Secret123\",\n  \"password_confirmation\": \"Secret123\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ลิงก์ยืนยันอีเมลไม่ถูกต้อง หมดอายุ หรือใช้ไปแล้ว กรุณาติดต่อฝ่ายบุคคลเพื่อขอลิงก์ใหม่\",\n  \"code\": \"SETUP_LINK_INVALID\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "เปลี่ยนรหัสผ่าน (Change Password)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "password"
+              ]
+            },
+            "description": "ต้องเข้าสู่ระบบก่อน สำเร็จแล้วออกจากระบบในเครื่องอื่นทั้งหมด (คงเครื่องปัจจุบัน) และส่งอีเมลแจ้ง",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"{{password}}\",\n  \"password\": \"NewSecret2\",\n  \"password_confirmation\": \"NewSecret2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "password"
+                  ]
+                },
+                "description": "ต้องเข้าสู่ระบบก่อน สำเร็จแล้วออกจากระบบในเครื่องอื่นทั้งหมด (คงเครื่องปัจจุบัน) และส่งอีเมลแจ้ง",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"current_password\": \"{{password}}\",\n  \"password\": \"NewSecret2\",\n  \"password_confirmation\": \"NewSecret2\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"เปลี่ยนรหัสผ่านเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "รหัสผ่านปัจจุบันผิด",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/auth/password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "password"
+                  ]
+                },
+                "description": "ต้องเข้าสู่ระบบก่อน สำเร็จแล้วออกจากระบบในเครื่องอื่นทั้งหมด (คงเครื่องปัจจุบัน) และส่งอีเมลแจ้ง",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"current_password\": \"{{password}}\",\n  \"password\": \"NewSecret2\",\n  \"password_confirmation\": \"NewSecret2\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"current_password\": [\n      \"รหัสผ่านปัจจุบันไม่ถูกต้อง\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "บัญชีผู้ใช้: รายการ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts?q=&role=&status=&email_verified=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": ""
+                },
+                {
+                  "key": "role",
+                  "value": ""
+                },
+                {
+                  "key": "status",
+                  "value": ""
+                },
+                {
+                  "key": "email_verified",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "HR, Admin, SA · HR และ Admin เห็นเฉพาะบริษัทตน SA เห็นทั้ง 2 บริษัท · กรองด้วย q (อีเมลหรือรหัสพนักงาน), role (SA/ADMIN/HR/LEAD/EMP), status (active/pending_setup/disabled) · แบ่งหน้าละ 20 · ฟิลด์ can และ assignable_roles บอกหน้าจอว่าผู้ใช้ปัจจุบันทำอะไรกับบัญชีนั้นได้ · email_verified = verified / pending"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts?q=&role=&status=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": ""
+                    },
+                    {
+                      "key": "role",
+                      "value": ""
+                    },
+                    {
+                      "key": "status",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "HR, Admin, SA · HR และ Admin เห็นเฉพาะบริษัทตน SA เห็นทั้ง 2 บริษัท · กรองด้วย q (อีเมลหรือรหัสพนักงาน), role (SA/ADMIN/HR/LEAD/EMP), status (active/pending_setup/disabled) · แบ่งหน้าละ 20 · ฟิลด์ can และ assignable_roles บอกหน้าจอว่าผู้ใช้ปัจจุบันทำอะไรกับบัญชีนั้นได้"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 5,\n      \"email\": \"employee@example.com\",\n      \"status\": \"active\",\n      \"is_active\": true,\n      \"email_verified_at\": \"2026-12-08T10:00:00+07:00\",\n      \"role\": {\n        \"code\": \"EMP\",\n        \"name\": \"Employee (พนักงาน)\"\n      },\n      \"employee\": {\n        \"id\": 5,\n        \"employee_code\": \"YES905\"\n      },\n      \"company\": {\n        \"id\": 1,\n        \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\"\n      },\n      \"can\": {\n        \"change_role\": true,\n        \"toggle_active\": true,\n        \"resend_setup\": false\n      },\n      \"assignable_roles\": [\n        \"EMP\",\n        \"LEAD\"\n      ]\n    }\n  ],\n  \"links\": {},\n  \"meta\": {\n    \"current_page\": 1,\n    \"last_page\": 1,\n    \"per_page\": 20,\n    \"total\": 1\n  }\n}"
+            },
+            {
+              "name": "role ไม่มีสิทธิ์ (Employee, Lead)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts?q=&role=&status=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": ""
+                    },
+                    {
+                      "key": "role",
+                      "value": ""
+                    },
+                    {
+                      "key": "status",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "HR, Admin, SA · HR และ Admin เห็นเฉพาะบริษัทตน SA เห็นทั้ง 2 บริษัท · กรองด้วย q (อีเมลหรือรหัสพนักงาน), role (SA/ADMIN/HR/LEAD/EMP), status (active/pending_setup/disabled) · แบ่งหน้าละ 20 · ฟิลด์ can และ assignable_roles บอกหน้าจอว่าผู้ใช้ปัจจุบันทำอะไรกับบัญชีนั้นได้"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "บัญชีผู้ใช้: ดูรายบัญชี",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/5",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "5"
+              ]
+            },
+            "description": ""
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5"
+                  ]
+                },
+                "description": ""
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 5,\n    \"email\": \"employee@example.com\",\n    \"status\": \"active\",\n    \"is_active\": true,\n    \"email_verified_at\": \"2026-12-08T10:00:00+07:00\",\n    \"role\": {\n      \"code\": \"EMP\",\n      \"name\": \"Employee (พนักงาน)\"\n    },\n    \"employee\": {\n      \"id\": 5,\n      \"employee_code\": \"YES905\"\n    },\n    \"company\": {\n      \"id\": 1,\n      \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\"\n    },\n    \"can\": {\n      \"change_role\": true,\n      \"toggle_active\": true,\n      \"resend_setup\": false\n    },\n    \"assignable_roles\": [\n      \"EMP\",\n      \"LEAD\"\n    ]\n  }\n}"
+            },
+            {
+              "name": "บัญชีของบริษัทอื่น หรือไม่มีบัญชีนี้",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5"
+                  ]
+                },
+                "description": ""
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            },
+            {
+              "name": "role ไม่มีสิทธิ์ (Employee, Lead)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5"
+                  ]
+                },
+                "description": ""
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "บัญชีผู้ใช้: เปลี่ยน role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/5/role",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "5",
+                "role"
+              ]
+            },
+            "description": "HR และ Admin กำหนดได้เฉพาะ EMP และ LEAD ให้บัญชี EMP หรือ LEAD ในบริษัทตน · SA กำหนดได้ทุก role · ห้ามเปลี่ยน role ของตนเอง · reason บังคับเมื่อแต่งตั้งหรือถอด Admin / Super admin และบันทึกลง AUDIT_LOG",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role_code\": \"LEAD\",\n  \"reason\": \"ปรับเป็นหัวหน้าทีม\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5/role",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5",
+                    "role"
+                  ]
+                },
+                "description": "HR และ Admin กำหนดได้เฉพาะ EMP และ LEAD ให้บัญชี EMP หรือ LEAD ในบริษัทตน · SA กำหนดได้ทุก role · ห้ามเปลี่ยน role ของตนเอง",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role_code\": \"LEAD\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 5,\n    \"email\": \"employee@example.com\",\n    \"status\": \"active\",\n    \"is_active\": true,\n    \"email_verified_at\": \"2026-12-08T10:00:00+07:00\",\n    \"role\": {\n      \"code\": \"LEAD\",\n      \"name\": \"Lead (Team Lead)\"\n    },\n    \"employee\": {\n      \"id\": 5,\n      \"employee_code\": \"YES905\"\n    },\n    \"company\": {\n      \"id\": 1,\n      \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\"\n    },\n    \"can\": {\n      \"change_role\": true,\n      \"toggle_active\": true,\n      \"resend_setup\": false\n    },\n    \"assignable_roles\": [\n      \"EMP\",\n      \"LEAD\"\n    ]\n  }\n}"
+            },
+            {
+              "name": "ไม่มีสิทธิ์กำหนด role นี้ หรือแก้บัญชีตนเอง",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5/role",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5",
+                    "role"
+                  ]
+                },
+                "description": "HR และ Admin กำหนดได้เฉพาะ EMP และ LEAD ให้บัญชี EMP หรือ LEAD ในบริษัทตน · SA กำหนดได้ทุก role · ห้ามเปลี่ยน role ของตนเอง",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role_code\": \"LEAD\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "บัญชีของบริษัทอื่น หรือไม่มีบัญชีนี้",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5/role",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5",
+                    "role"
+                  ]
+                },
+                "description": "HR และ Admin กำหนดได้เฉพาะ EMP และ LEAD ให้บัญชี EMP หรือ LEAD ในบริษัทตน · SA กำหนดได้ทุก role · ห้ามเปลี่ยน role ของตนเอง",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role_code\": \"LEAD\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            },
+            {
+              "name": "role ไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5/role",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5",
+                    "role"
+                  ]
+                },
+                "description": "HR และ Admin กำหนดได้เฉพาะ EMP และ LEAD ให้บัญชี EMP หรือ LEAD ในบริษัทตน · SA กำหนดได้ทุก role · ห้ามเปลี่ยน role ของตนเอง",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"role_code\": \"LEAD\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"role_code\": [\n      \"role ที่เลือกไม่ถูกต้อง\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "บัญชีผู้ใช้: ปิดบัญชี",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/5/deactivate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "5",
+                "deactivate"
+              ]
+            },
+            "description": "ปิดแล้วผู้ใช้ login ไม่ได้ และถูกออกจากระบบทุกอุปกรณ์ทันที ข้อมูลเดิมไม่ถูกลบ · reason ไม่บังคับ บันทึกลง AUDIT_LOG",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\": \"\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5/deactivate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5",
+                    "deactivate"
+                  ]
+                },
+                "description": "ปิดแล้วผู้ใช้ login ไม่ได้ และถูกออกจากระบบทุกอุปกรณ์ทันที ข้อมูลเดิมไม่ถูกลบ"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 5,\n    \"email\": \"employee@example.com\",\n    \"status\": \"disabled\",\n    \"is_active\": false,\n    \"email_verified_at\": \"2026-12-08T10:00:00+07:00\",\n    \"role\": {\n      \"code\": \"EMP\",\n      \"name\": \"Employee (พนักงาน)\"\n    },\n    \"employee\": {\n      \"id\": 5,\n      \"employee_code\": \"YES905\"\n    },\n    \"company\": {\n      \"id\": 1,\n      \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\"\n    },\n    \"can\": {\n      \"change_role\": true,\n      \"toggle_active\": true,\n      \"resend_setup\": false\n    },\n    \"assignable_roles\": [\n      \"EMP\",\n      \"LEAD\"\n    ]\n  }\n}"
+            },
+            {
+              "name": "role ไม่มีสิทธิ์ (Employee, Lead)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5/deactivate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5",
+                    "deactivate"
+                  ]
+                },
+                "description": "ปิดแล้วผู้ใช้ login ไม่ได้ และถูกออกจากระบบทุกอุปกรณ์ทันที ข้อมูลเดิมไม่ถูกลบ"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "บัญชีของบริษัทอื่น หรือไม่มีบัญชีนี้",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5/deactivate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5",
+                    "deactivate"
+                  ]
+                },
+                "description": "ปิดแล้วผู้ใช้ login ไม่ได้ และถูกออกจากระบบทุกอุปกรณ์ทันที ข้อมูลเดิมไม่ถูกลบ"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "บัญชีผู้ใช้: เปิดบัญชี",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/5/activate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "5",
+                "activate"
+              ]
+            },
+            "description": " · reason ไม่บังคับ บันทึกลง AUDIT_LOG",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"reason\": \"\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5/activate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5",
+                    "activate"
+                  ]
+                },
+                "description": ""
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 5,\n    \"email\": \"employee@example.com\",\n    \"status\": \"active\",\n    \"is_active\": true,\n    \"email_verified_at\": \"2026-12-08T10:00:00+07:00\",\n    \"role\": {\n      \"code\": \"EMP\",\n      \"name\": \"Employee (พนักงาน)\"\n    },\n    \"employee\": {\n      \"id\": 5,\n      \"employee_code\": \"YES905\"\n    },\n    \"company\": {\n      \"id\": 1,\n      \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\"\n    },\n    \"can\": {\n      \"change_role\": true,\n      \"toggle_active\": true,\n      \"resend_setup\": false\n    },\n    \"assignable_roles\": [\n      \"EMP\",\n      \"LEAD\"\n    ]\n  }\n}"
+            },
+            {
+              "name": "role ไม่มีสิทธิ์ (Employee, Lead)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5/activate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5",
+                    "activate"
+                  ]
+                },
+                "description": ""
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "บัญชีของบริษัทอื่น หรือไม่มีบัญชีนี้",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/5/activate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "5",
+                    "activate"
+                  ]
+                },
+                "description": ""
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "บัญชีผู้ใช้: ส่งลิงก์ตั้งรหัสผ่านอีกครั้ง",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/accounts/6/resend-setup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "6",
+                "resend-setup"
+              ]
+            },
+            "description": "ใช้กับบัญชีที่ยังไม่ตั้งรหัสผ่าน (status = pending_setup) ลิงก์ใหม่ใช้ได้ 72 ชั่วโมง"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/6/resend-setup",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "6",
+                    "resend-setup"
+                  ]
+                },
+                "description": "ใช้กับบัญชีที่ยังไม่ตั้งรหัสผ่าน (status = pending_setup) ลิงก์ใหม่ใช้ได้ 72 ชั่วโมง"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ส่งลิงก์ยืนยันอีเมลและตั้งรหัสผ่านไปที่ pending@example.com แล้ว\"\n}"
+            },
+            {
+              "name": "บัญชีตั้งรหัสแล้วหรือถูกปิด",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/accounts/6/resend-setup",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "accounts",
+                    "6",
+                    "resend-setup"
+                  ]
+                },
+                "description": "ใช้กับบัญชีที่ยังไม่ตั้งรหัสผ่าน (status = pending_setup) ลิงก์ใหม่ใช้ได้ 72 ชั่วโมง"
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"บัญชีนี้ตั้งรหัสผ่านแล้วหรือถูกปิดอยู่ จึงส่งลิงก์ตั้งรหัสผ่านครั้งแรกไม่ได้\",\n  \"code\": \"ACCOUNT_ALREADY_SET_UP\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ตารางสิทธิ์ของ role",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/roles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "roles"
+              ]
+            },
+            "description": "HR, Admin, SA · assignable_roles คือ role ที่ผู้ใช้ปัจจุบันกำหนดให้ผู้อื่นได้"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/roles",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "roles"
+                  ]
+                },
+                "description": "HR, Admin, SA · assignable_roles คือ role ที่ผู้ใช้ปัจจุบันกำหนดให้ผู้อื่นได้"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"code\": \"SA\",\n      \"position\": \"ผู้บังคับบัญชา / CEO\",\n      \"scope\": \"ทั้ง 2 บริษัท\",\n      \"rights\": [\n        \"ทำได้ทุกอย่างของ Admin และ HR\"\n      ],\n      \"name\": \"Super admin (CEO)\"\n    }\n  ],\n  \"assignable_roles\": [\n    \"EMP\",\n    \"LEAD\"\n  ]\n}"
+            },
+            {
+              "name": "role ไม่มีสิทธิ์ (Employee, Lead)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/roles",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "roles"
+                  ]
+                },
+                "description": "HR, Admin, SA · assignable_roles คือ role ที่ผู้ใช้ปัจจุบันกำหนดให้ผู้อื่นได้"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "F14 ตั้งค่าระบบและประวัติระบบ",
+      "item": [
+        {
+          "name": "ประวัติระบบ (Audit Log)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/audit-logs?from=&to=&target_table=&action=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": ""
+                },
+                {
+                  "key": "to",
+                  "value": ""
+                },
+                {
+                  "key": "target_table",
+                  "value": ""
+                },
+                {
+                  "key": "action",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Super admin เท่านั้น · กรอง from / to (YYYY-MM-DD), target_table (ชื่อตารางตาม ER), action (create / update / delete) · หน้าละ 50 แถว ใหม่สุดก่อน"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 1,\n      \"acted_at\": \"2026-12-08T11:30:00+07:00\",\n      \"actor\": {\n        \"id\": 1,\n        \"email\": \"sa@example.com\"\n      },\n      \"company\": {\n        \"id\": 1,\n        \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\"\n      },\n      \"action\": \"update\",\n      \"target_table\": \"USER_ACCOUNT\",\n      \"target_id\": 3,\n      \"summary\": \"role: HR → ADMIN\",\n      \"reason\": \"เลื่อนตำแหน่ง\",\n      \"old_values\": {\n        \"email\": \"hr@example.com\",\n        \"role\": \"HR\"\n      },\n      \"new_values\": {\n        \"email\": \"hr@example.com\",\n        \"role\": \"ADMIN\"\n      }\n    }\n  ],\n  \"filters\": {\n    \"target_tables\": [\n      \"USER_ACCOUNT\",\n      \"ROLE_PERMISSION\",\n      \"EMPLOYEE\"\n    ]\n  }\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5173",
+      "type": "string",
+      "description": "ที่อยู่ของ Vite ต้องใช้ตัวนี้ ไม่ใช่ :8000 (ดู README)"
+    },
+    {
+      "key": "email",
+      "value": "employee@example.com",
+      "type": "string",
+      "description": "บัญชีสมมติ เปลี่ยนเป็น sa@ admin@ hr@ lead@ example.com ได้"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "type": "string",
+      "description": "ใส่ค่า SEED_DEFAULT_PASSWORD จาก backend/.env ในเครื่องตนเอง ห้าม Export กลับเข้า repo"
+    },
+    {
+      "key": "cookie_store",
+      "value": "",
+      "type": "string",
+      "description": "ระบบเติมเองหลังแต่ละคำขอ ไม่ต้องแก้ ถ้าต้องการเริ่มใหม่ให้ลบค่าออก"
+    }
+  ]
+}

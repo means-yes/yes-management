@@ -28,7 +28,7 @@ yes-management/
 │   ├── feature-summary.md   สรุป Feature และสิทธิ์ (ฉบับหลัก)
 │   ├── er-diagram.md        ตารางและ field ทั้งหมด (ER)
 │   └── test-plan.md         แผนทดสอบและกรณีทดสอบขั้นต่ำ
-├── scripts/dev.ps1   สคริปต์เปิด MySQL, Backend และ Frontend (เรียกผ่าน dev.bat)
+├── scripts/dev.ps1   สคริปต์เปิด MySQL, Backend, Frontend และ Queue worker (เรียกผ่าน dev.bat)
 ├── .github/          เทมเพลต pull request
 ├── .vscode/          extension ที่ทีมแนะนำให้ติดตั้ง
 ├── .env.example      ตัวอย่างตัวแปรของ Backend และ Frontend (ต้นฉบับมีที่เดียว)
@@ -102,6 +102,7 @@ GRANT ALL PRIVILEGES ON yes_management_test.* TO 'yes_dev'@'localhost';
 1. คัดลอกส่วน Backend ไปเป็น `backend/.env` แล้วแก้
    - `DB_USERNAME=yes_dev` และ `DB_PASSWORD` เป็นรหัสที่ตั้งในข้อ 3
    - `MAIL_MAILER=log` ตอนพัฒนา อีเมลจะถูกเขียนลง `backend/storage/logs/laravel.log` แทนการส่งจริง
+   - `SEED_DEFAULT_PASSWORD` ตั้งรหัสผ่านของบัญชีสมมติ (มีตัวอักษรและตัวเลขอย่างน้อย 8 ตัว) ถ้าเว้นว่าง seed จะไม่สร้างบัญชีสมมติ
 2. คัดลอกส่วน Frontend ไปเป็น `frontend/.env` ใช้ค่าตามตัวอย่างได้เลย
 
 ### 5. ติดตั้ง Backend และ Frontend
@@ -110,11 +111,13 @@ GRANT ALL PRIVILEGES ON yes_management_test.* TO 'yes_dev'@'localhost';
 cd backend
 composer install
 php artisan key:generate
-php artisan migrate
+php artisan migrate --seed
 
 cd ../frontend
 npm install
 ```
+
+`--seed` สร้าง role ทั้ง 5 แบบ และบัญชีสมมติสำหรับทดลองเข้าสู่ระบบ (ดูหัวข้อ "บัญชีสำหรับทดลองใช้")
 
 `php artisan key:generate` สร้างคีย์ที่ใช้เข้ารหัสเลขบัตรประชาชน รันครั้งเดียวตอนติดตั้ง ห้ามรันซ้ำหลังมีข้อมูลจริง เพราะข้อมูลที่เข้ารหัสด้วยคีย์เดิมจะอ่านไม่ได้
 
@@ -132,9 +135,10 @@ npm install
 1. อ่าน PATH ล่าสุดจาก Windows แล้วตรวจว่ามี `php`, `npm`, `backend/.env` และ `frontend/.env` ถ้าขาดจะบอกว่าต้องทำอะไร
 2. เปิด MySQL ถ้ายังไม่เปิด (หา `mysqld` จาก PATH และใช้ `my.ini` ในโฟลเดอร์ MySQL)
 3. เปิด Backend และ Frontend คนละหน้าต่าง ถ้า `frontend/node_modules` ยังไม่มีจะรัน `npm install` ให้ก่อน
-4. ตรวจว่าเรียก `/api/v1/health` ผ่าน Vite ได้ แล้วเปิดเบราว์เซอร์ที่ http://localhost:5173
+4. เปิด Queue worker (`php artisan queue:listen`) อีกหน้าต่าง เพราะอีเมลของระบบ เช่น ลิงก์ตั้งรหัสผ่าน ส่งผ่าน queue ถ้าไม่มีตัวนี้อีเมลจะค้างอยู่
+5. ตรวจว่าเรียก `/api/v1/health` ผ่าน Vite ได้ แล้วเปิดเบราว์เซอร์ที่ http://localhost:5173
 
-ตัวที่เปิดอยู่แล้วจะถูกข้าม จึงรันซ้ำได้โดยไม่เปิดซ้อน ปิดระบบด้วยการปิดหน้าต่าง Backend และ Frontend
+ตัวที่เปิดอยู่แล้วจะถูกข้าม จึงรันซ้ำได้โดยไม่เปิดซ้อน ปิดระบบด้วยการปิดหน้าต่าง Backend, Frontend และ Queue worker
 
 > **เรื่อง PATH ของ Terminal ที่เปิดค้างไว้:** Windows ไม่ส่ง PATH ใหม่ให้หน้าต่างที่เปิดอยู่แล้ว Terminal (รวมถึง Terminal ใน VS Code) ที่เปิดไว้ก่อนติดตั้ง PHP, Composer หรือ MySQL จึงยังหาคำสั่งเหล่านี้ไม่เจอ
 >
@@ -157,6 +161,23 @@ npm install
 
 ปิดระบบด้วย `Ctrl + C` ใน Terminal ของ Backend และ Frontend ส่วน MySQL ปิดด้วย `mysqladmin -u root -p shutdown`
 
+### บัญชีสำหรับทดลองใช้
+
+`php artisan migrate --seed` (หรือ `migrate:fresh --seed` เพื่อล้างแล้วสร้างใหม่) สร้างบริษัทสมมติ 2 แห่งและบัญชีสมมติตามตารางนี้ รหัสผ่านทุกบัญชีคือค่า `SEED_DEFAULT_PASSWORD` ใน `backend/.env` ของเครื่องตนเอง จึงไม่มีรหัสผ่านอยู่ใน repo
+
+| อีเมล | Role | บริษัท | หมายเหตุ |
+| --- | --- | --- | --- |
+| `sa@example.com` | Super admin (CEO) | บริษัท ตัวอย่าง หนึ่ง | เห็นทั้ง 2 บริษัท |
+| `admin@example.com` | Admin (Director) | บริษัท ตัวอย่าง หนึ่ง | |
+| `hr@example.com` | HR (Manager) | บริษัท ตัวอย่าง หนึ่ง | |
+| `lead@example.com` | Lead (Team Lead) | บริษัท ตัวอย่าง หนึ่ง | |
+| `employee@example.com` | Employee | บริษัท ตัวอย่าง หนึ่ง | |
+| `pending@example.com` | Employee | บริษัท ตัวอย่าง หนึ่ง | ยังไม่ตั้งรหัสผ่าน ใช้ทดสอบการส่งลิงก์ตั้งรหัสผ่าน |
+| `hr2@example.com` | HR (Manager) | บริษัท ตัวอย่าง สอง | ใช้ทดสอบการแยกข้อมูลตามบริษัท |
+| `employee2@example.com` | Employee | บริษัท ตัวอย่าง สอง | |
+
+ทดสอบ API ด้วย Postman: นำเข้า `docs/postman/yes-management.postman_collection.json` และ `docs/postman/local.postman_environment.json` ใส่รหัสผ่านในตัวแปร `password` ของ environment แล้วเรียก "0. ขอ CSRF cookie" ก่อนคำขออื่น
+
 ### คำสั่งที่ใช้บ่อย
 
 | ทำอะไร | คำสั่ง | รันที่ |
@@ -168,6 +189,9 @@ npm install
 | ล้างฐานข้อมูลพัฒนาแล้วสร้างใหม่พร้อมข้อมูลสมมติ | `php artisan migrate:fresh --seed` | `backend/` |
 | ดูรายการ endpoint | `php artisan route:list --path=api` | `backend/` |
 | ดูอีเมลที่ระบบส่ง (ตอน `MAIL_MAILER=log`) | เปิด `storage/logs/laravel.log` | `backend/` |
+| ส่งลิงก์ยืนยันอีเมลและตั้งรหัสผ่านให้บัญชีที่ยังไม่ตั้งรหัส | `php artisan account:send-setup-link <อีเมล>` | `backend/` |
+| ส่งอีเมลที่ค้างใน queue (ถ้าไม่ได้เปิดผ่าน dev.bat) | `php artisan queue:listen` | `backend/` |
+| จัดรูปแบบโค้ด PHP ก่อนเปิด pull request | `./vendor/bin/pint` | `backend/` |
 | ล้าง cache ของ config หลังแก้ `.env` | `php artisan config:clear` | `backend/` |
 | build หน้าเว็บสำหรับเซิร์ฟเวอร์ | `npm run build` (ผลอยู่ใน `dist/`) | `frontend/` |
 | ตรวจโค้ด React | `npm run lint` | `frontend/` |
@@ -194,6 +218,8 @@ npm install
 | เรียก API แล้วได้ 419 | เปิดหน้าเว็บด้วย `127.0.0.1` หรือ cookie หมดอายุ | เปิดด้วย http://localhost:5173 แล้วโหลดหน้าใหม่ |
 | หน้าเว็บขึ้น "ไม่สามารถเชื่อมต่อกับระบบหลังบ้านได้" และ Console แจ้ง `502 (Bad Gateway)` | Vite รันอยู่แต่ Backend ไม่ได้รัน หรือรันคนละ port จึงส่งคำขอต่อไม่ได้ | รัน `php artisan serve --port=8000` หรือแก้ `DEV_API_PROXY_TARGET` ใน `frontend/.env` |
 | เวลาในระบบช้ากว่าจริง 7 ชั่วโมง | เขตเวลาไม่ใช่ Asia/Bangkok | ตรวจ `APP_TIMEZONE` ใน `backend/.env` และ `default-time-zone` ใน `my.ini` แล้วรัน `php artisan config:clear` |
+| ไม่ได้รับอีเมลตั้งรหัสผ่านหรือลืมรหัสผ่าน (ไม่มีใน `laravel.log`) | Queue worker ไม่ได้เปิด อีเมลจึงค้างในตาราง `jobs` | เปิดผ่าน `dev.bat` หรือรัน `php artisan queue:listen` ใน `backend/` |
+| login ได้ 419 ใน Postman | ยังไม่ได้ขอ CSRF cookie | เรียกคำขอ "0. ขอ CSRF cookie" ใน collection ก่อน |
 | แก้ `.env` แล้วไม่มีผล | Laravel cache config ไว้ | รัน `php artisan config:clear` แล้วรัน Backend ใหม่ |
 
 ## วิธีทำงานร่วมกัน

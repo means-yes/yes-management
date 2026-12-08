@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Support\RoleCatalog;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * บัญชีผู้ใช้ในหน้าบัญชีผู้ใช้และ Role (Feature 1)
+ * can และ assignable_roles คำนวณจาก Policy เดียวกับที่ Backend ใช้ตรวจ หน้าจอจึงซ่อนปุ่มได้ตรงกับสิทธิ์จริง
+ */
+class AccountResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        $actor = $request->user();
+        $canManage = Gate::forUser($actor)->allows('manage', $this->resource);
+
+        return [
+            'id' => $this->id,
+            'email' => $this->email,
+            'status' => match (true) {
+                ! $this->is_active => 'disabled',
+                $this->password === null => 'pending_setup',
+                default => 'active',
+            },
+            'is_active' => $this->is_active,
+            'email_verified_at' => $this->email_verified_at?->toIso8601String(),
+            'role' => ['code' => $this->role?->code, 'name' => $this->role?->name],
+            'employee' => ['id' => $this->employee?->id, 'employee_code' => $this->employee?->employee_code],
+            'company' => [
+                'id' => $this->employee?->org?->company?->id,
+                'name' => $this->employee?->org?->company?->name,
+            ],
+            'can' => [
+                'change_role' => $canManage,
+                'toggle_active' => $canManage,
+                'resend_setup' => $canManage && $this->is_active && $this->password === null,
+            ],
+            'assignable_roles' => $canManage ? RoleCatalog::assignableBy($actor->roleCode()) : [],
+        ];
+    }
+}

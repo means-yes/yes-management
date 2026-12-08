@@ -285,8 +285,8 @@
 | employee\_id | int | FK → EMPLOYEE · UNIQUE | 23 |
 | role\_id | int | FK → ROLE | 5 |
 | email | varchar | UNIQUE · อีเมลโดเมนบริษัทเท่านั้น · ใช้ login | somchai@yesweb.com |
-| password\_hash | varchar | เก็บแบบ hash เท่านั้น ห้ามเก็บรหัสจริง · NULL จนกว่าจะตั้งรหัส | $2b$12$… |
-| email\_verified | boolean | true เมื่อยืนยันอีเมลแล้ว · DEFAULT false | true |
+| password\_hash | varchar | เก็บแบบ hash เท่านั้น ห้ามเก็บรหัสจริง · NULL จนกว่าจะตั้งรหัส · ใน migration ใช้ชื่อคอลัมน์ `password` ของ Laravel **(แก้ 3 ธ.ค.)** | $2b$12$… |
+| email\_verified | boolean | true เมื่อยืนยันอีเมลแล้ว · ใน migration ใช้ `email_verified_at` (timestamp, NULL = ยังไม่ยืนยัน) ของ Laravel เพื่อรู้วันที่ยืนยันด้วย **(แก้ 3 ธ.ค.)** | true |
 | is\_active | boolean | false = ปิดบัญชี login ไม่ได้ · DEFAULT true | true |
 
 #### ROLE · หมวด B
@@ -554,11 +554,15 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
 | audit\_id | int | PRIMARY KEY | 5012 |
-| user\_id | int | FK → USER\_ACCOUNT · ผู้กระทำ | 3 |
+| user\_id | int | FK → USER\_ACCOUNT · ผู้กระทำ · NULL = ระบบ | 3 |
+| company\_id | int | FK → COMPANY · บริษัทของข้อมูลที่ถูกแก้ ใช้กับคอลัมน์บริษัทในหน้าประวัติระบบ · NULL ได้ **(เพิ่ม 8 ธ.ค.)** | 1 |
 | action | varchar | create / update / delete | update |
-| target\_table | varchar | ตารางที่ถูกแก้ | EMPLOYEE\_ORG |
+| target\_table | varchar | ชื่อตารางตาม ER เช่น USER\_ACCOUNT | EMPLOYEE\_ORG |
 | target\_id | int | id ของแถวที่ถูกแก้ | 23 |
-| acted\_at | timestamp | DEFAULT now() | 2027-03-02 11:05 |
+| old\_values | json | ค่าก่อนแก้ (เฉพาะฟิลด์ที่เปลี่ยน) ใช้กับปุ่ม "ดู Diff ก่อน–หลัง" · NULL ได้ **(เพิ่ม 8 ธ.ค.)** | {"role": "EMP"} |
+| new\_values | json | ค่าหลังแก้ · NULL ได้ **(เพิ่ม 8 ธ.ค.)** | {"role": "LEAD"} |
+| reason | text | เหตุผล เช่น การแต่งตั้ง Admin / Super admin (บังคับ) หรือการยกเว้นสาย · NULL ได้ **(เพิ่ม 8 ธ.ค.)** | เลื่อนตำแหน่ง |
+| acted\_at | timestamp | DEFAULT now() · แถวที่บันทึกแล้วแก้หรือลบไม่ได้ | 2027-03-02 11:05 |
 
 #### NOTIFICATION\_SETTING · หมวด E
 
@@ -659,8 +663,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 
 | # | เรื่อง | ข้อเสนอ |
 |---|---|---|
-| 1 | AUDIT_LOG ยังเป็นข้อเสนอในเอกสาร และเก็บแค่ว่าแก้ตารางใด ไม่เก็บค่าก่อนและหลัง | หากทำ ให้เพิ่ม `old_values` และ `new_values` (json) เพราะ Super admin อนุมัติเพียงคนเดียว จึงต้องตรวจย้อนหลังได้ว่าแก้อะไร |
-| 2 | `carry_over_until` เก็บไว้ที่ SYSTEM_SETTING (วันเดียวกันทุกคน) | หากแต่ละคนมีวันหมดอายุต่างกัน ให้ย้ายไปเป็น `carried_expires_on` ใน LEAVE_QUOTA |
+| 1 | `carry_over_until` เก็บไว้ที่ SYSTEM_SETTING (วันเดียวกันทุกคน) | หากแต่ละคนมีวันหมดอายุต่างกัน ให้ย้ายไปเป็น `carried_expires_on` ใน LEAVE_QUOTA |
 
 ### ข. ข้อที่ต้องถามผู้ดูแลโครงการ
 
@@ -668,8 +671,50 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 
 ### ค. ตารางที่ Laravel สร้างให้เอง (ไม่อยู่ใน ER)
 
+migration ที่สร้างแล้ว (8 ธ.ค. 2569): `roles`, `employees` (เฉพาะ `employee_code` และ `status`), `users`, `companies` และ `employee_orgs` (เฉพาะ `employee_id` และ `company_id` ซึ่ง Feature 1 ต้องใช้แยกข้อมูลตามบริษัท คอลัมน์อื่นของ EMPLOYEE_ORG เพิ่มใน Feature 2 และ 3)
+
 USER_ACCOUNT ใช้ตาราง `users` ของ Laravel โดยเพิ่มคอลัมน์ตาม ER (ดู ADR-0003) ส่วนตารางต่อไปนี้มาจาก Laravel และไม่ต้องออกแบบเพิ่ม: `password_reset_tokens`, `sessions`, `cache`, `jobs`, `failed_jobs` (ใช้กับ queue ของอีเมลแจ้งเตือน) และ `personal_access_tokens` (หากใช้ Sanctum แบบ token)
 
 ### ง. พักไว้ก่อน (ผู้ดูแลโครงการแจ้งว่ายังไม่ต้องถาม)
 
 - **วันหมดอายุพักร้อนที่ยกมา:** "ยกไปใช้ได้ถึงวันที่กำหนด" ยังไม่กำหนดวันที่ `carry_over_until` ใน seed จึงเป็นค่าตัวอย่าง ห้ามเปิดใช้การหมดอายุพักร้อนยกมาจนกว่าจะได้ค่าจริง
+
+### จ. เทียบกับหน้าออกแบบ UI/UX (mockup) · 8 ธ.ค. 2569
+
+หน้าออกแบบ: https://bomzintern-yes.github.io/yes-mockup.github.io/dashboard.html (15 หน้า เลือก role และบริษัทได้ด้วย `?role=SA|ADMIN|HR|LEAD|EMP&company=C1|C2`) ทุกข้อด้านล่างยังเป็นข้อเสนอ ห้ามนำไปเขียน migration จนกว่าทีมจะตกลง เมื่อตกลงแล้วให้แก้ตารางด้านบนและลบข้อนั้นออก
+
+#### จ.1 mockup ต้องใช้ข้อมูลที่ ER ยังไม่มี (ไม่ขัดกับที่ตกลงไว้)
+
+| # | ตาราง | หน้า mockup | สิ่งที่หน้าจอต้องใช้ | ข้อเสนอ |
+| --- | --- | --- | --- | --- |
+| A1 | ATTENDANCE | attendance | สถานะ "ขาดงาน / ลืมลงเวลา" และ "ลา", ตัวกรอง "สาย (ยังไม่ยกเว้น)" กับ "ยกเว้นสายแล้ว", ระยะห่าง GPS ("ห่าง 38 ม.") | เพิ่มค่า `absent` และ `leave` ใน `status` · เพิ่ม `is_exempt` (boolean), `exempted_by` (FK → USER_ACCOUNT), `check_in_lat`, `check_in_lng`, `distance_m` เพื่อเก็บหลักฐานตอน check in ตามหัวข้อความเสี่ยง GPS ในอาคาร |
+| A2 | TIME_CORRECTION | attendance (ฟอร์มขอแก้เวลา) | ขอแก้วันที่ไม่มีการลงเวลาเลย, เหตุผลหลักแบบตัวเลือก + รายละเอียด, แสดง "เวลาเดิม → เวลาที่ขอแก้" | `attendance_id` NULL ได้ แล้วเพิ่ม `employee_id` และ `work_date` · เพิ่ม `reason_category` (forgot_check_in / wrong_time / system_error / offsite / other) · เพิ่ม `old_check_in`, `old_check_out` เก็บเวลาเดิมตอนยื่น |
+| A3 | LEAVE_REQUEST | leave | สถานะ "ยกเลิกแล้ว", คอลัมน์ "จำนวนวัน", คำขอ "เปลี่ยนครึ่งวันเป็นเต็มวัน" พร้อมเหตุผล | เพิ่ม `cancelled` ใน `status` · เพิ่ม `days` (numeric) เก็บจำนวนวันที่หักตอนยื่น · เพิ่ม `original_period` และ `period_change_reason` |
+| A4 | LEAVE_TYPE | settings แท็บ 2 | คอลัมน์ "เปิดใช้งาน" | เพิ่ม `is_active` (boolean) · seed ลาป่วย `default_days` = 30 (mockup ยังเขียน TBD) |
+| A5 | SYSTEM_SETTING | settings แท็บ 1 | แก้จำนวนวันทดลองงาน วันแจ้งเตือน และจำนวนครั้งแก้เหตุผลใบลาได้จากหน้าเว็บ | เพิ่ม `pre_probation_days` (15), `pre_probation_alert_days` (5), `probation_days` (119), `probation_alert_days` (20), `reason_edit_limit` (1) ตามกติกาใน CLAUDE.md ที่ค่ากติกาต้องอ่านจากฐานข้อมูล |
+| A6 | HOLIDAY | holidays | คอลัมน์ "ประเภท" และ "แหล่งข้อมูล" | เพิ่ม `type` (public / substitute / company) และ `source` (import / manual) |
+| A7 | ASSET | my-assets, assets | "วันที่รับมอบ", ประเภทอุปกรณ์แบบตัวเลือก | เพิ่ม `assigned_at` (date) · กำหนดค่า `type` เป็น laptop / monitor / tablet / accessory |
+| A8 | ASSET_REQUEST | approvals (ส่งมอบทรัพย์สิน) | ตอนอนุมัติคืนหรือเปลี่ยน ต้องบันทึกสถานะและสภาพของชิ้นเดิม และเลือกชิ้นใหม่ที่จ่ายแทน | เพิ่ม `replacement_asset_id` (FK → ASSET), `returned_status`, `returned_condition` · กันคำขอซ้ำที่ยังรออนุมัติบนทรัพย์สินชิ้นเดียวกัน |
+| A9 (ทำแล้ว 8 ธ.ค.) | AUDIT_LOG | audit-log, accounts, attendance | ปุ่ม "ดู Diff ก่อน–หลัง", คอลัมน์บริษัท, เหตุผลการแต่งตั้ง role และเหตุผลยกเว้นสาย | เพิ่ม `old_values`, `new_values` (json), `company_id`, `reason` · ข้อนี้ตอบหัวข้อ ก. ข้อ 1 ว่าต้องเก็บค่าก่อนและหลังแก้ |
+| A10 | REPORT_TEMPLATE | reports | ขอบเขต "ใช้ร่วมกันทั้ง 2 บริษัท" และคอลัมน์สถานะ | `company_id` NULL ได้ (NULL = ใช้ทั้ง 2 บริษัท) · ใช้ `is_active` เป็นสถานะ |
+| A11 | USER_ACCOUNT | employees ขั้นที่ 2 | อีเมลบริษัทต้องเป็น `@yesweb.com` | ตรวจโดเมนอีเมลตอนสร้างบัญชี โดยอ่านโดเมนจากการตั้งค่า (ไม่ hard-code) ข้อนี้ตอบเรื่องโดเมนอีเมลที่ค้างอยู่ |
+| A12 | LEAVE_QUOTA | leave | ยื่นลาล่วงหน้าของปีหน้า (2570) ได้ | ต้องสร้างโควตาของปีหน้าไว้ก่อนสิ้นปี หรือให้ยื่นได้โดยหักเมื่อขึ้นปีใหม่ ต้องตัดสินใจก่อนทำ Feature 5 |
+
+#### จ.2 mockup ขัดกับที่ตกลงไว้
+
+ผู้ใช้ตัดสินใจเมื่อ 8 ธ.ค. 2569 ให้ยึดกฎเดิมในเอกสารทุกข้อด้านล่าง ส่วน mockup ใช้เป็นแบบอ้างอิงว่า Backend ต้องมีข้อมูลครบพอแสดงผลทุกหน้า
+
+| # | เรื่อง | mockup | ที่ตกลงไว้ | กระทบ |
+| --- | --- | --- | --- | --- |
+| B1 | รอบนับการสาย | สะสมรายเดือน รีเซ็ตทุกวันที่ 1 (หน้า attendance, dashboard, settings) | สะสมรายปีปฏิทิน (ผู้ดูแลโครงการยืนยัน 3 ธ.ค.) | กฎคำนวณ Feature 4 และเทสต์ L5, L10, L11 |
+| B2 | ลาคลอด | 98 วัน (TBD) | 120 วัน ตามกฎหมายแรงงาน (ยืนยัน 3 ธ.ค.) | seed LEAVE_TYPE |
+| B3 | การรับค่าจ้างของประเภทลา | มีตัวเลือก Paid / Unpaid | ตัด `is_paid` เพราะระบบไม่มีการเงิน (ยืนยัน 3 ธ.ค.) | LEAVE_TYPE |
+| B4 | ตั้งค่า Permission | CEO เปิด/ปิดสิทธิ์รายโมดูลจากหน้าเว็บ (ตาราง ROLE_PERMISSION) | สิทธิ์อยู่ในโค้ด แก้จากหน้าเว็บไม่ได้ (ADR-0006) | ต้องเขียน ADR ใหม่และเพิ่มตาราง ถ้าเลือกตาม mockup |
+| B5 | Dynamic Custom Fields | CEO เพิ่ม setting key ใหม่เองได้ | SYSTEM_SETTING เป็นคอลัมน์ตายตัว | key ที่เพิ่มเองไม่มีโค้ดใดอ่าน จึงไม่มีผลกับระบบจริง ถ้าต้องการต้องบอกว่าจะใช้ทำอะไร |
+| B6 | ใครเข้าหน้าองค์กรได้ | HR, Admin, Super admin | Super admin เท่านั้น (feature-summary.md) | เมนูและสิทธิ์ Feature 2 |
+| B7 | ขอบเขตบริษัทของ Admin / HR | เลือก "ขอบเขตบริษัทที่รับผิดชอบ" แยกจากบริษัทที่สังกัด | ขอบเขตคือบริษัทที่พนักงานสังกัด (EMPLOYEE_ORG) และ 1 คนสังกัด 1 บริษัท | Feature 1 ที่ทำแล้ว ถ้าเลือกตาม mockup ต้องเพิ่มคอลัมน์ขอบเขตใน USER_ACCOUNT |
+| B8 | กติการหัสผ่าน | ต้องมีตัวพิมพ์ใหญ่และพิมพ์เล็ก และตัวเลข | ตัวอักษรและตัวเลข (ไม่บังคับพิมพ์ใหญ่/เล็ก) | Feature 1 ที่ทำแล้ว แก้ 1 บรรทัดใน `PasswordRules` |
+| B9 | เวลาเข้างานรายคน | ฟอร์มพนักงานแสดง "กะทำงานบริษัท (กะเดียว)" | กำหนด `work_in_time` รายคนได้ 08:30–09:30 (ยืนยัน 3 ธ.ค.) | ฟอร์ม Feature 3 และกฎสาย Feature 4 |
+| B10 | ระดับตำแหน่ง | ระดับ 1–4 (เริ่มต้น / ปฏิบัติการ / หัวหน้าทีม / ผู้จัดการ) | 5 ระดับเทียบกับ role (CEO, Director, Manager, Team Lead, พนักงาน) | `EMPLOYEE_ORG.job_level` |
+| B11 | ตำแหน่งงานในฟอร์มพนักงาน | ช่องพิมพ์ข้อความ | เลือกจากตาราง POSITION (หน้าองค์กรของ mockup เองก็มีตารางตำแหน่ง) | เสนอให้ใช้ตัวเลือก เพื่อให้รายงานแยกตำแหน่งได้ |
+| B12 | ใครจัดการวันหยุด | ปุ่มเพิ่ม/นำเข้าวันหยุดระบุ Super admin | HR และ Admin (feature-summary.md Feature 9) | สิทธิ์ Feature 9 |
