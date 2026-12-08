@@ -30,6 +30,7 @@ class AccountController extends Controller
             'role' => ['nullable', 'string'],
             'status' => ['nullable', 'in:active,pending_setup,disabled'],
             'email_verified' => ['nullable', 'in:verified,pending'],
+            'active' => ['nullable', 'in:active,inactive'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
         ]);
 
@@ -48,6 +49,8 @@ class AccountController extends Controller
             // ตัวกรอง "ยืนยันอีเมลแล้ว / รอยืนยันอีเมล" ในหน้าบัญชีผู้ใช้ของ mockup
             ->when($request->input('email_verified') === 'verified', fn ($query) => $query->whereNotNull('email_verified_at'))
             ->when($request->input('email_verified') === 'pending', fn ($query) => $query->whereNull('email_verified_at'))
+            // ตัวกรอง "เปิดใช้งาน / ปิดใช้งาน" ของหน้าจอ ดูเฉพาะ is_active (ต่างจาก status=active ที่ไม่รวมบัญชีที่ยังไม่ตั้งรหัสผ่าน)
+            ->when($request->filled('active'), fn ($query) => $query->where('is_active', $request->input('active') === 'active'))
             ->orderBy('email')
             ->paginate($request->integer('per_page', 20))
             ->withQueryString();

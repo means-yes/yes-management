@@ -476,7 +476,9 @@ export async function listUsers({
   const params = new URLSearchParams()
   if (search) params.set('q', search)
   if (role) params.set('role', role)
-  if (USER_STATUS_FILTER[status]) params.set('status', USER_STATUS_FILTER[status])
+  // หน้าจอใช้ verified/unverified และ active/inactive · Backend รับ email_verified=verified|pending และ active=active|inactive
+  if (verified) params.set('email_verified', verified === 'unverified' ? 'pending' : verified)
+  if (active) params.set('active', active)
   params.set('page', String(page))
   params.set('per_page', String(per_page))
   const response = await api.get(`/v1/accounts?${params.toString()}`)

@@ -116,4 +116,19 @@ class AuditLogTest extends AuthTestCase
         $verified = collect($this->getJson('/api/v1/accounts?email_verified=verified')->json('data'))->pluck('email');
         $this->assertNotContains('new@example.com', $verified->all());
     }
+
+    /** ตัวกรอง "เปิดใช้งาน / ปิดใช้งาน" ของหน้าบัญชีผู้ใช้ ดูเฉพาะ is_active รวมบัญชีที่ยังไม่ตั้งรหัสผ่าน */
+    public function test_account_list_filters_by_active_flag(): void
+    {
+        User::factory()->pendingSetup()->forCompany($this->company)->create(['email' => 'new@example.com']);
+        User::factory()->inactive()->forCompany($this->company)->create(['email' => 'off@example.com']);
+
+        $active = collect($this->switchTo($this->hr)->getJson('/api/v1/accounts?active=active')->assertOk()->json('data'))->pluck('email');
+        $this->assertContains('new@example.com', $active->all());
+        $this->assertNotContains('off@example.com', $active->all());
+
+        $inactive = collect($this->getJson('/api/v1/accounts?active=inactive')->json('data'))->pluck('email');
+        $this->assertSame(['off@example.com'], $inactive->all());
+        $this->getJson('/api/v1/accounts?active=yes')->assertStatus(422);
+    }
 }
