@@ -1,0 +1,256 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import {
+  RESIGN_REASON_OPTIONS,
+  getEmployee,
+  normalizeEmployeeError,
+  resignEmployee,
+} from '../../api/employees.js'
+import { ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+
+export default function ResignModal({ employee, onClose, onResigned }) {
+  if (!employee) return null
+  return (
+    <ResignModalContent
+      key={employee.id}
+      employee={employee}
+      onClose={onClose}
+      onResigned={onResigned}
+    />
+  )
+}
+
+function ResignModalContent({ employee, onClose, onResigned }) {
+  const baseId = useId()
+  const titleId = `${baseId}-title`
+  const cancelBtnRef = useRef(null)
+
+  const [heldAssets, setHeldAssets] = useState([])
+  const [loadingAssets, setLoadingAssets] = useState(true)
+
+  const [endDate, setEndDate] = useState('')
+  const [endReason, setEndReason] = useState('resigned')
+  const [deactivateAccount, setDeactivateAccount] = useState(true)
+
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [submitError, setSubmitError] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    cancelBtnRef.current?.focus()
+    function handleKeyDown(event) {
+      if (event.key === 'Escape' && !submitting) {
+        onClose?.()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [submitting, onClose])
+
+  useEffect(() => {
+    let cancelled = false
+    getEmployee(employee.id)
+      .then((res) => {
+        if (!cancelled) {
+          setHeldAssets(res?.data?.held_assets || [])
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHeldAssets([])
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingAssets(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [employee.id])
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    const errors = {}
+    if (!endDate) errors.end_date = 'กรุณาระบุวันที่มีผลลาออก'
+    if (!endReason) errors.end_reason = 'กรุณาเลือกเหตุผลการสิ้นสุดการจ้าง'
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      return
+    }
+
+    setFieldErrors({})
+    setSubmitError(null)
+    setSubmitting(true)
+
+    try {
+      const response = await resignEmployee(employee.id, {
+        end_date: endDate,
+        end_reason: endReason,
+        deactivate_account: deactivateAccount,
+      })
+      onResigned?.(response)
+    } catch (err) {
+      const normalized = normalizeEmployeeError(err)
+      setSubmitError(normalized)
+      if (normalized.errors && Object.keys(normalized.errors).length > 0) {
+        setFieldErrors(normalized.errors)
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const assetsCount = heldAssets.length > 0 ? heldAssets.length : employee.held_assets_count || 0
+
+  return (
+    <div
+      className="dialog-backdrop"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !submitting) {
+          onClose?.()
+        }
+      }}
+    >
+      <div
+        className="dialog-panel emp-modal-panel emp-modal-panel--narrow"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
+        <div className="emp-modal-head">
+          <div>
+            <h2 id={titleId} className="emp-modal-title">
+              <span>ปรับสถานะพนักงานเป็น &ldquo;ลาออก&rdquo;</span>
+              <StatusBadge variant="neutral" label={employee.employee_code} showDot={false} />
+            </h2>
+            <p className="emp-modal-sub">
+              {employee.full_name_th} · {employee.company?.name || '-'} ·{' '}
+              {employee.team?.name || '-'}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onClose}
+            disabled={submitting}
+          >
+            ปิด
+          </button>
+        </div>
+
+        {submitError && (
+          <ErrorMessage
+            title="ไม่สามารถบันทึกการลาออกได้"
+            error={submitError}
+            onDismiss={() => setSubmitError(null)}
+            showCode
+          />
+        )}
+
+        {/* แจ้งเตือนทรัพย์สินที่ถือครองค้างอยู่ */}
+        {loadingAssets && assetsCount > 0 && (
+          <div className="emp-warn-note">กำลังตรวจสอบรายการทรัพย์สินที่ถือครอง...</div>
+        )}
+
+        {!loadingAssets && heldAssets.length > 0 && (
+          <div className="emp-warn-note" role="alert">
+            <strong>
+              แจ้งเตือนทรัพย์สินถือครองค้างอยู่ ({heldAssets.length} รายการ):
+            </strong>
+            <ul className="emp-warn-note__list">
+              {heldAssets.map((asset) => (
+                <li key={asset.id}>
+                  <span className="mono">{asset.asset_code}</span> — {asset.name} ({asset.category})
+                </li>
+              ))}
+            </ul>
+            <span>กรุณาติดตามรับคืนทรัพย์สินก่อนวันสุดท้ายของการทำงาน</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="emp-modal-body" noValidate>
+          <FormField
+            label="วันที่มีผลลาออก"
+            htmlFor={`${baseId}-end-date`}
+            required
+            error={fieldErrors.end_date}
+          >
+            <input
+              id={`${baseId}-end-date`}
+              type="date"
+              className="input-control"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value)
+                if (fieldErrors.end_date) {
+                  setFieldErrors((prev) => {
+                    const next = { ...prev }
+                    delete next.end_date
+                    return next
+                  })
+                }
+              }}
+              disabled={submitting}
+              aria-invalid={Boolean(fieldErrors.end_date)}
+            />
+          </FormField>
+
+          <FormField
+            label="เหตุผลการสิ้นสุดการจ้าง"
+            htmlFor={`${baseId}-end-reason`}
+            required
+            error={fieldErrors.end_reason}
+          >
+            <select
+              id={`${baseId}-end-reason`}
+              className="input-control"
+              value={endReason}
+              onChange={(e) => setEndReason(e.target.value)}
+              disabled={submitting}
+            >
+              {RESIGN_REASON_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <label className="emp-chk-wrap">
+            <input
+              type="checkbox"
+              checked={deactivateAccount}
+              onChange={(e) => setDeactivateAccount(e.target.checked)}
+              disabled={submitting}
+            />
+            <span>ปิดการใช้งานบัญชีผู้ใช้ (is_active = false) อัตโนมัติ</span>
+          </label>
+
+          <div className="info-note">
+            ระบบจะไม่ลบข้อมูลประวัติและจะคงรหัสพนักงาน {employee.employee_code} ไว้
+            โดยซ่อนจากรายชื่อหลักตามค่าเริ่มต้น
+          </div>
+
+          <div className="emp-modal-foot">
+            <span className="mut">การดำเนินการนี้จะถูกบันทึกลง Audit Log</span>
+            <div className="emp-modal-foot__actions">
+              <button
+                ref={cancelBtnRef}
+                type="button"
+                className="btn btn-secondary"
+                onClick={onClose}
+                disabled={submitting}
+              >
+                ยกเลิก
+              </button>
+              <button type="submit" className="btn btn-danger-solid" disabled={submitting}>
+                {submitting ? 'กำลังดำเนินการ...' : 'ยืนยันปรับสถานะลาออก'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

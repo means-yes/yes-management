@@ -1,489 +1,583 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import {
-  createEmployee,
-  getEmployee,
-  getEmployeeOptions,
+  EMPLOYEE_TYPE_OPTIONS,
   listEmployees,
-  rehireEmployee,
-  resignEmployee,
-  updateEmployee,
-  validateEmployeeStep,
+  normalizeEmployeeError,
 } from '../../api/employees.js'
-import { listHolidayCalendars } from '../../api/holidays.js'
-import { listCompanies, listOfficeLocations, listPositions, listTeams } from '../../api/organization.js'
-import { DataTable, ErrorMessage, FormField, StatusBadge, StepForm } from '../../components/common/index.js'
-import EmployeeFields from './employees/EmployeeFields.jsx'
-import { STEP_TITLES, fromDetail, sampleValues, toPayload } from './employees/employeeForm.js'
-import './organization.css'
+import {
+  listCompanies,
+  listOfficeLocations,
+  listPositions,
+  listTeams,
+} from '../../api/organization.js'
+import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { ROLE_LABELS, ROLES } from '../../config/navigation.js'
+import { useAuth } from '../../contexts/authContextValue.js'
+import EmployeeCreateForm from './EmployeeCreateForm.jsx'
+import EmployeeDetailModal from './EmployeeDetailModal.jsx'
+import ResignModal from './ResignModal.jsx'
 import './users.css'
-import './employees/employees.css'
+import './employees.css'
 
-const STATUS_FILTERS = [
-  { value: 'active', label: 'ทำงานอยู่' },
-  { value: 'probation', label: 'ทดลองงาน' },
-  { value: 'resigned', label: 'ลาออกแล้ว' },
-  { value: 'all', label: 'ทั้งหมด' },
-]
-
-const ACCOUNT_BADGE = {
-  active: { variant: 'success', label: 'ใช้งานได้' },
-  pending: { variant: 'warning', label: 'รอตั้งรหัสผ่าน' },
-  inactive: { variant: 'neutral', label: 'ปิดบัญชี' },
-  none: { variant: 'neutral', label: 'ไม่มีบัญชี' },
+const ROLE_BADGE_VARIANT = {
+  SA: 'danger',
+  ADMIN: 'warning',
+  HR: 'info',
+  LEAD: 'info',
+  EMP: 'neutral',
 }
 
-/**
- * หน้ารายชื่อและเพิ่มพนักงาน — Feature 3 (ฉบับทดลองเรียก API จริง)
- * ใช้ทดสอบ Backend: รายชื่อ ฟอร์ม 3 หน้าที่ตรวจทีละหน้า ดูรายละเอียด แก้ไขรายหน้า บันทึกลาออก และรับกลับเข้าทำงาน
- */
 export default function EmployeesPage() {
-  const [lists, setLists] = useState(null)
-  const [rows, setRows] = useState([])
-  const [meta, setMeta] = useState({ total: 0, last_page: 1 })
-  const [filter, setFilter] = useState({ status: 'active', q: '', page: 1 })
+  const { user, role } = useAuth()
+  const outletContext = useOutletContext()
+  const setHeaderActions = outletContext?.setHeaderActions
+
+  const canManage = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
+  const isSuperAdmin = role === ROLES.SA
+  const isLeadReadOnly = role === ROLES.LEAD
+
+  const [employees, setEmployees] = useState([])
+  const [meta, setMeta] = useState({
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+    summary: null,
+  })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [notice, setNotice] = useState('')
-  const [mode, setMode] = useState(null) // null | 'create' | { id }
-  const [reloadTick, setReloadTick] = useState(0)
+  const [feedback, setFeedback] = useState(null)
 
+  // Filters
+  const [search, setSearch] = useState('')
+  const [companyId, setCompanyId] = useState('')
+  const [teamId, setTeamId] = useState('')
+  const [employeeType, setEmployeeType] = useState('')
+  const [includeResigned, setIncludeResigned] = useState(false)
+  const [page, setPage] = useState(1)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  // Master Data
+  const [companies, setCompanies] = useState([])
+  const [teams, setTeams] = useState([])
+  const [positions, setPositions] = useState([])
+  const [locations, setLocations] = useState([])
+
+  // UI Mode
+  const [showCreateWizard, setShowCreateWizard] = useState(false)
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState(null)
+  const [resignTarget, setResignTarget] = useState(null)
+
+  // ปุ่ม + เพิ่มพนักงาน ใน Topbar (แสดงเฉพาะ SA/ADMIN/HR และซ่อนขณะเปิด Wizard)
+  useEffect(() => {
+    if (!setHeaderActions) return undefined
+    if (canManage && !showCreateWizard) {
+      setHeaderActions(
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            setFeedback(null)
+            setShowCreateWizard(true)
+          }}
+        >
+          + เพิ่มพนักงาน
+        </button>,
+      )
+    } else {
+      setHeaderActions(null)
+    }
+    return () => setHeaderActions(null)
+  }, [setHeaderActions, canManage, showCreateWizard])
+
+  // โหลด Master Data ครั้งเดียว (Companies, Teams, Positions, Locations)
   useEffect(() => {
     let cancelled = false
-    Promise.all([getEmployeeOptions(), listCompanies(), listPositions(), listTeams(), listOfficeLocations(), listEmployees({ per_page: 100 }), listHolidayCalendars()])
-      .then(([opt, companies, positions, teams, locations, people, calendars]) => {
+    Promise.all([listCompanies(), listTeams(), listPositions(), listOfficeLocations()])
+      .then(([compRes, teamRes, posRes, locRes]) => {
         if (cancelled) return
-        const byCompany = (items, label = (i) => i.name) =>
-          (items?.data || []).map((i) => ({ value: i.id, label: label(i), company_id: i.company_id }))
-        setLists({
-          ...opt.data,
-          companies: (companies?.data || []).map((c) => ({ value: c.id, label: c.label || `${c.name} — ${c.branch}` })),
-          positions: byCompany(positions),
-          teams: byCompany(teams),
-          locations: byCompany(locations),
-          supervisors: (people?.data || []).map((p) => ({
-            value: p.id, label: `${p.employee_code} ${p.full_name_th || p.email}`, company_id: p.company_id,
-          })),
-          roles: [{ value: 'EMP', label: 'Employee' }, { value: 'LEAD', label: 'Lead' }],
-          calendars: (calendars?.data || []).filter((c) => c.status !== 'archived').map((c) => ({
-            value: c.id, label: `${c.name} ${c.year}`, company_id: c.company_id,
-          })),
-        })
+        setCompanies(compRes?.data || [])
+        setTeams(teamRes?.data || [])
+        setPositions(posRes?.data || [])
+        setLocations(locRes?.data || [])
       })
-      .catch((err) => !cancelled && setError(err))
+      .catch(() => {
+        // ไม่บล็อกตารางหลักหาก master data บางรายการไม่พร้อม
+      })
+
     return () => {
       cancelled = true
     }
-  }, [reloadTick])
+  }, [])
 
+  // โหลดรายชื่อพนักงานตามตัวกรองและสิทธิ์
   useEffect(() => {
     let cancelled = false
-    listEmployees(filter)
+
+    listEmployees({
+      search,
+      company_id: isSuperAdmin ? companyId : '',
+      team_id: isLeadReadOnly ? '' : teamId,
+      employee_type: employeeType,
+      include_resigned: includeResigned,
+      page,
+      per_page: 10,
+    })
       .then((res) => {
         if (cancelled) return
-        setRows(res?.data || [])
-        setMeta(res?.meta || { total: 0, last_page: 1 })
+        setError(null)
+        setEmployees(res?.data || [])
+        setMeta({
+          current_page: res?.meta?.current_page ?? 1,
+          last_page: res?.meta?.last_page ?? 1,
+          per_page: res?.meta?.per_page ?? 10,
+          total: res?.meta?.total ?? 0,
+          summary: res?.meta?.summary ?? null,
+        })
       })
-      .catch((err) => !cancelled && setError(err))
-      .finally(() => !cancelled && setLoading(false))
+      .catch((err) => {
+        if (cancelled) return
+        setError(normalizeEmployeeError(err))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
     return () => {
       cancelled = true
     }
-  }, [filter, reloadTick])
+  }, [search, companyId, teamId, employeeType, includeResigned, page, reloadKey, isSuperAdmin, isLeadReadOnly])
 
-  function changeFilter(next) {
+  const visibleTeams = useMemo(() => {
+    if (isLeadReadOnly) return []
+    const filterCompId = isSuperAdmin ? companyId : user?.company_id
+    return teams.filter((t) => !filterCompId || String(t.company_id) === String(filterCompId))
+  }, [teams, isLeadReadOnly, isSuperAdmin, companyId, user?.company_id])
+
+  const summary = meta.summary
+
+  function handleSearchChange(nextValue) {
+    if (nextValue === search) return
     setLoading(true)
-    setFilter((prev) => ({ ...prev, page: 1, ...next }))
+    setError(null)
+    setSearch(nextValue)
+    setPage(1)
   }
 
-  function handleDone(message, nextMode = null) {
-    setNotice(message)
-    setMode(nextMode)
+  function handleCompanyFilterChange(nextCompanyId) {
+    if (nextCompanyId === companyId) return
     setLoading(true)
-    setReloadTick((t) => t + 1)
+    setError(null)
+    setCompanyId(nextCompanyId)
+    setTeamId('')
+    setPage(1)
+  }
+
+  function handleTeamFilterChange(nextTeamId) {
+    if (nextTeamId === teamId) return
+    setLoading(true)
+    setError(null)
+    setTeamId(nextTeamId)
+    setPage(1)
+  }
+
+  function handleEmployeeTypeChange(nextType) {
+    if (nextType === employeeType) return
+    setLoading(true)
+    setError(null)
+    setEmployeeType(nextType)
+    setPage(1)
+  }
+
+  function handleIncludeResignedChange(checked) {
+    if (checked === includeResigned) return
+    setLoading(true)
+    setError(null)
+    setIncludeResigned(checked)
+    setPage(1)
+  }
+
+  function triggerReload(resetToFirstPage = false) {
+    setLoading(true)
+    setError(null)
+    if (resetToFirstPage) setPage(1)
+    setReloadKey((prev) => prev + 1)
+  }
+
+  function handleEmployeeCreated(response) {
+    setShowCreateWizard(false)
+    triggerReload(true)
+    const code = response?.data?.employee_code || ''
+    const email = response?.data?.account?.email || ''
+    setFeedback({
+      type: 'success',
+      message:
+        response?.message ||
+        `เพิ่มพนักงานรหัส ${code} เรียบร้อยแล้ว และระบบได้ส่งอีเมลยืนยันบัญชีไปยัง ${email} แล้ว`,
+    })
+  }
+
+  function handleEmployeeSaved(response) {
+    triggerReload(false)
+    const code = response?.data?.employee_code || ''
+    setFeedback({
+      type: 'success',
+      message: response?.message || `บันทึกการแก้ไขข้อมูลพนักงานรหัส ${code} เรียบร้อยแล้ว`,
+    })
+  }
+
+  function handleEmployeeResigned(response) {
+    setResignTarget(null)
+    triggerReload(false)
+    const code = response?.data?.employee_code || ''
+    setFeedback({
+      type: 'success',
+      message: response?.message || `ปรับสถานะพนักงานรหัส ${code} เป็นลาออกเรียบร้อยแล้ว`,
+    })
   }
 
   const columns = [
-    { key: 'employee_code', label: 'รหัส', render: (r) => <strong>{r.employee_code}</strong> },
     {
-      key: 'full_name_th',
-      label: 'ชื่อ',
-      render: (r) => (
-        <div>
-          <div className="user-cell__name">{r.full_name_th || '— ยังไม่มีข้อมูลหน้า 1 —'}</div>
-          <div className="mut">{r.email}</div>
+      key: 'employee',
+      label: 'รหัส / ชื่อพนักงาน',
+      render: (row) => (
+        <div className="emp-cell-stack">
+          <div className="emp-cell-row">
+            <span className="mono">{row.employee_code}</span>
+            <span className="emp-cell-title">{row.full_name_th}</span>
+          </div>
+          <span className="emp-cell-sub">{row.full_name_en}</span>
         </div>
       ),
     },
-    { key: 'company_label', label: 'บริษัท', render: (r) => r.company_label || '-' },
-    { key: 'position_name', label: 'ตำแหน่ง / ทีม', render: (r) => [r.position_name, r.team_name].filter(Boolean).join(' · ') || '-' },
-    { key: 'employee_type_label', label: 'ประเภท', render: (r) => r.employee_type_label || '-' },
+    {
+      key: 'nationality',
+      label: 'สัญชาติ / เอกสาร',
+      render: (row) => {
+        const isForeign = row.nationality_type === 'foreign'
+        return (
+          <div className="emp-cell-stack">
+            <div>
+              <StatusBadge
+                variant={isForeign ? 'warning' : 'info'}
+                label={isForeign ? 'ต่างชาติ' : 'ไทย'}
+                showDot={false}
+              />
+            </div>
+            <span className="emp-cell-sub">
+              {isLeadReadOnly
+                ? 'สงวนสิทธิ์การเข้าถึง'
+                : row.masked_document_no || 'ไม่ได้ระบุ'}
+            </span>
+          </div>
+        )
+      },
+    },
+    {
+      key: 'org',
+      label: 'บริษัท / ทีม',
+      render: (row) => (
+        <div className="emp-cell-stack">
+          <span className="emp-cell-title">{row.company?.name || '-'}</span>
+          <span className="emp-cell-sub">{row.team?.name || '-'}</span>
+        </div>
+      ),
+    },
+    {
+      key: 'position',
+      label: 'ตำแหน่ง',
+      render: (row) => row.position?.name || '-',
+    },
+    {
+      key: 'employee_type',
+      label: 'ประเภทพนักงาน',
+      render: (row) => (
+        <div className="emp-cell-stack">
+          <span>{row.employee_type || '-'}</span>
+          {row.probation_status && (
+            <div>
+              <StatusBadge variant="warning" label="ทดลองงาน" showDot={false} />
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'account',
+      label: 'บัญชีผู้ใช้ / บทบาท',
+      render: (row) => (
+        <div className="emp-cell-stack">
+          <span className="emp-cell-sub">{row.account?.email || '-'}</span>
+          <div className="emp-cell-row">
+            <StatusBadge
+              variant={ROLE_BADGE_VARIANT[row.account?.role] || 'neutral'}
+              label={ROLE_LABELS[row.account?.role] || row.account?.role || '-'}
+              showDot={false}
+            />
+            {row.account && !row.account.email_verified && (
+              <StatusBadge variant="warning" label="รอยืนยันอีเมล" showDot={false} />
+            )}
+          </div>
+        </div>
+      ),
+    },
     {
       key: 'status',
-      label: 'สถานะ / บัญชี',
-      render: (r) => (
-        <div className="emp-badges">
-          <StatusBadge variant={r.status === 'active' ? 'success' : 'danger'} label={r.status === 'active' ? 'ทำงานอยู่' : 'ลาออกแล้ว'} showDot={false} />
-          <StatusBadge {...ACCOUNT_BADGE[r.account_status]} showDot={false} />
-        </div>
+      label: 'สถานะ',
+      render: (row) => (
+        <StatusBadge
+          variant={row.status === 'active' ? 'success' : 'danger'}
+          label={row.status === 'active' ? 'ปกติ' : 'ลาออก'}
+        />
       ),
     },
     {
       key: 'actions',
-      label: '',
-      render: (r) => (
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setMode({ id: r.id })}>
-          ดูข้อมูล
-        </button>
-      ),
+      label: 'จัดการ',
+      align: 'right',
+      render: (row) => {
+        const isSelf = row.user_id === user?.id || row.employee_code === user?.employee_code
+        return (
+          <div className="emp-actions">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setSelectedEmployeeId(row.id)}
+            >
+              {canManage ? 'ดู / แก้ไข' : 'ดูข้อมูล'}
+            </button>
+            {canManage && row.status === 'active' && !isSelf && (
+              <button
+                type="button"
+                className="btn btn-danger-outline btn-sm"
+                onClick={() => setResignTarget(row)}
+              >
+                ลาออก
+              </button>
+            )}
+          </div>
+        )
+      },
     },
   ]
 
+  const filterControls = (
+    <>
+      {isSuperAdmin && (
+        <select
+          className="filter-select"
+          value={companyId}
+          onChange={(e) => handleCompanyFilterChange(e.target.value)}
+          aria-label="กรองตามบริษัท"
+        >
+          <option value="">ทั้ง 2 บริษัท</option>
+          {companies.map((c) => (
+            <option key={c.id} value={String(c.id)}>
+              {c.name} — {c.branch}
+            </option>
+          ))}
+        </select>
+      )}
+
+      {!isLeadReadOnly && (
+        <select
+          className="filter-select"
+          value={teamId}
+          onChange={(e) => handleTeamFilterChange(e.target.value)}
+          aria-label="กรองตามทีม"
+        >
+          <option value="">ทุกทีม</option>
+          {visibleTeams.map((t) => (
+            <option key={t.id} value={String(t.id)}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      )}
+
+      <select
+        className="filter-select"
+        value={employeeType}
+        onChange={(e) => handleEmployeeTypeChange(e.target.value)}
+        aria-label="กรองตามประเภทพนักงาน"
+      >
+        <option value="">ทุกประเภทพนักงาน</option>
+        {EMPLOYEE_TYPE_OPTIONS.map((type) => (
+          <option key={type} value={type}>
+            {type}
+          </option>
+        ))}
+      </select>
+
+      <label className="emp-chk-wrap">
+        <input
+          type="checkbox"
+          checked={includeResigned}
+          onChange={(e) => handleIncludeResignedChange(e.target.checked)}
+        />
+        <span>แสดงผู้ลาออกแล้ว</span>
+      </label>
+    </>
+  )
+
   return (
     <div className="page-stack">
-      <div className="emp-test-banner" role="note">
-        หน้านี้เป็นฉบับทดลองสำหรับทดสอบ API ของ Feature 3 ข้อมูลที่บันทึกจะเข้าฐานข้อมูลจริง กรุณาใช้ข้อมูลสมมติเท่านั้น
-      </div>
-
-      {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
-      {notice && (
-        <div className="notice-banner--success" role="status">
-          <span>{notice}</span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNotice('')}>
+      {/* Feedback Banner */}
+      {feedback && (
+        <div className="notice-banner--success" role="status" aria-live="polite">
+          <span>{feedback.message}</span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setFeedback(null)}
+            aria-label="ปิดข้อความแจ้งเตือน"
+          >
             ปิด
           </button>
         </div>
       )}
 
-      {mode === 'create' && lists && (
-        <CreateEmployee lists={lists} onCancel={() => setMode(null)} onDone={(res) => handleDone(res.message, { id: res.data.id })} />
+      {/* Error Banner */}
+      {error && (
+        <ErrorMessage
+          title="ไม่สามารถโหลดข้อมูลทะเบียนพนักงานได้"
+          error={error}
+          onRetry={() => triggerReload(false)}
+          showCode
+        />
       )}
-      {mode?.id && lists && <EmployeeDetail key={mode.id} id={mode.id} lists={lists} onClose={() => setMode(null)} onDone={handleDone} />}
 
+      {/* Lead Read-Only Banner */}
+      {isLeadReadOnly && (
+        <div className="info-note" role="note">
+          <strong>มุมมองหัวหน้าทีม (Lead):</strong> แสดงเฉพาะสมาชิกภายในทีมของท่านแบบอ่านอย่างเดียว
+          ไม่สามารถเพิ่ม แก้ไข บันทึกการลาออก หรือดูข้อมูลเอกสารลับของพนักงานได้
+        </div>
+      )}
+
+      {/* KPI Summary Strip (4 Cards) */}
+      <section className="emp-kpi-grid" aria-label="สรุปจำนวนพนักงาน">
+        <div className="emp-kpi">
+          <div className="emp-kpi__label">พนักงานปัจจุบัน (Active)</div>
+          <div className="emp-kpi__val emp-kpi__val--blue">
+            {summary ? `${summary.active_count} คน` : '—'}
+          </div>
+          <div className="emp-kpi__sub">
+            {summary ? `ไม่นับผู้ลาออก (${summary.resigned_count} คน)` : 'กำลังโหลดข้อมูล...'}
+          </div>
+        </div>
+
+        <div className="emp-kpi">
+          <div className="emp-kpi__label">กำลังทดลองงาน</div>
+          <div className="emp-kpi__val emp-kpi__val--warning">
+            {summary ? `${summary.probation_count} คน` : '—'}
+          </div>
+          <div className="emp-kpi__sub">อยู่ระหว่างติดตามผลทดลองงาน</div>
+        </div>
+
+        <div className="emp-kpi">
+          <div className="emp-kpi__label">พนักงานต่างชาติ (Passport)</div>
+          <div className="emp-kpi__val emp-kpi__val--navy">
+            {summary ? `${summary.foreign_count} คน` : '—'}
+          </div>
+          <div className="emp-kpi__sub">จัดเก็บหนังสือเดินทางแบบเข้ารหัส</div>
+        </div>
+
+        <div className="emp-kpi">
+          <div className="emp-kpi__label">รอยืนยันอีเมลตั้งรหัสผ่าน</div>
+          <div
+            className={`emp-kpi__val ${
+              summary && summary.pending_verification_count > 0
+                ? 'emp-kpi__val--danger'
+                : 'emp-kpi__val--success'
+            }`}
+          >
+            {summary ? `${summary.pending_verification_count} บัญชี` : '—'}
+          </div>
+          <div className="emp-kpi__sub">รอพนักงานยืนยันตัวตนผ่านอีเมล</div>
+        </div>
+      </section>
+
+      {/* Inline 3-Step Add Employee Wizard */}
+      {showCreateWizard && canManage && (
+        <EmployeeCreateForm
+          isSuperAdmin={isSuperAdmin}
+          userCompanyId={user?.company_id}
+          companies={companies}
+          teams={teams}
+          positions={positions}
+          locations={locations}
+          onCancel={() => setShowCreateWizard(false)}
+          onCreated={handleEmployeeCreated}
+        />
+      )}
+
+      {/* Employee Directory Card */}
       <section className="card card-stack">
         <div className="card-head">
           <div>
-            <h2 className="h2">รายชื่อพนักงาน</h2>
-            <div className="mut">ทั้งหมด {meta.total} คน</div>
+            <h2 className="h2">ทะเบียนพนักงาน</h2>
+            <div className="mut">
+              ค่าเริ่มต้นซ่อนพนักงานที่ลาออกแล้ว ·{' '}
+              {canManage
+                ? 'เลือก "ดู / แก้ไข" เพื่อจัดการข้อมูลแยกตามหมวดหมู่'
+                : 'เลือก "ดูข้อมูล" เพื่อตรวจสอบรายละเอียดสมาชิกในทีม'}
+            </div>
           </div>
-          <button type="button" className="btn btn-primary btn-sm" disabled={!lists} onClick={() => setMode('create')}>
-            + เพิ่มพนักงาน
-          </button>
-        </div>
-
-        <div className="emp-toolbar">
-          <div className="emp-chips" role="radiogroup" aria-label="กรองตามสถานะ">
-            {STATUS_FILTERS.map((s) => (
-              <button
-                key={s.value}
-                type="button"
-                role="radio"
-                aria-checked={filter.status === s.value}
-                className={`emp-chip ${filter.status === s.value ? 'emp-chip--active' : ''}`}
-                onClick={() => changeFilter({ status: s.value })}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-          <input
-            className="input-control emp-search"
-            placeholder="ค้นหารหัส ชื่อ ชื่อเล่น หรืออีเมล"
-            aria-label="ค้นหาพนักงาน"
-            defaultValue={filter.q}
-            onKeyDown={(e) => e.key === 'Enter' && changeFilter({ q: e.currentTarget.value.trim() })}
+          <StatusBadge
+            variant="info"
+            label={`ทั้งหมด ${meta.total} รายการ`}
+            showDot={false}
           />
         </div>
 
-        <DataTable columns={columns} rows={rows} loading={loading} emptyMessage="ไม่พบพนักงานตามเงื่อนไข" />
-
-        {meta.last_page > 1 && (
-          <div className="org-form-actions">
-            <button type="button" className="btn btn-secondary btn-sm" disabled={filter.page <= 1} onClick={() => changeFilter({ page: filter.page - 1 })}>
-              ก่อนหน้า
-            </button>
-            <span className="mut">หน้า {filter.page} / {meta.last_page}</span>
-            <button type="button" className="btn btn-secondary btn-sm" disabled={filter.page >= meta.last_page} onClick={() => changeFilter({ page: filter.page + 1 })}>
-              ถัดไป
-            </button>
-          </div>
-        )}
-      </section>
-    </div>
-  )
-}
-
-/** ฟอร์มเพิ่มพนักงาน 3 หน้า · กดถัดไปแล้วเรียก validate-step ของหน้านั้นก่อน */
-function CreateEmployee({ lists, onCancel, onDone }) {
-  const [values, setValues] = useState({ 'profile.nationality_type': 'thai', 'employment.role_code': 'EMP' })
-  const [errors, setErrors] = useState({})
-  const [error, setError] = useState(null)
-  const [saving, setSaving] = useState(false)
-
-  const setField = (path, value) => setValues((prev) => ({ ...prev, [path]: value }))
-
-  async function checkStep(step) {
-    setError(null)
-    try {
-      await validateEmployeeStep(step, toPayload(values, [step], 'create'))
-      setErrors({})
-      return true
-    } catch (err) {
-      setErrors(err.errors || {})
-      setError(err)
-      return false
-    }
-  }
-
-  async function submit() {
-    setSaving(true)
-    setError(null)
-    try {
-      onDone(await createEmployee(toPayload(values, [1, 2, 3], 'create')))
-    } catch (err) {
-      setErrors(err.errors || {})
-      setError(err)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const steps = [1, 2, 3].map((step) => ({
-    id: `step-${step}`,
-    title: STEP_TITLES[step],
-    validate: () => checkStep(step),
-    content: <EmployeeFields step={step} mode="create" values={values} onChange={setField} lists={lists} errors={errors} disabled={saving} />,
-  }))
-
-  return (
-    <section className="card card-stack">
-      <div className="card-head">
-        <h2 className="h2">เพิ่มพนักงาน</h2>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setValues((prev) => ({ ...prev, ...sampleValues(lists) }))}>
-          เติมข้อมูลสมมติ
-        </button>
-      </div>
-      {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
-      <StepForm steps={steps} onSubmit={submit} onCancel={onCancel} submitLabel="บันทึกและส่งลิงก์ตั้งรหัสผ่าน" loading={saving} />
-    </section>
-  )
-}
-
-/** รายละเอียดพนักงาน พร้อมแก้ไขทีละหน้า บันทึกลาออก และรับกลับเข้าทำงาน */
-function EmployeeDetail({ id, lists, onClose, onDone }) {
-  const [detail, setDetail] = useState(null)
-  const [error, setError] = useState(null)
-  const [action, setAction] = useState(null) // { type: 'edit', step } | { type: 'resign' } | { type: 'rehire' }
-
-  useEffect(() => {
-    let cancelled = false
-    getEmployee(id)
-      .then((res) => !cancelled && setDetail(res.data))
-      .catch((err) => !cancelled && setError(err))
-    return () => {
-      cancelled = true
-    }
-  }, [id])
-
-  if (error) return <ErrorMessage error={error} showCode onDismiss={onClose} />
-  if (!detail) return <section className="card mut">กำลังโหลดข้อมูลพนักงาน...</section>
-
-  const resigned = detail.status === 'resigned'
-  const p = detail.profile || {}
-  const e = detail.employment || {}
-  const rows = [
-    ['ชื่อ', `${p.full_name_th || '-'} (${p.first_name_en || ''} ${p.last_name_en || ''})`],
-    ['สัญชาติ / เอกสาร', p.nationality_type === 'foreign' ? `ต่างชาติ · Passport ${p.passport_no_masked || '-'}` : `ไทย · บัตร ${p.national_id_masked || '-'}`],
-    ['อีเมลบริษัท', `${detail.account?.email || '-'} (${ACCOUNT_BADGE[detail.account?.status || 'none'].label} · ${detail.account?.role_code || '-'})`],
-    ['ติดต่อ', [detail.contact?.personal_phone, detail.contact?.personal_email].filter(Boolean).join(' · ') || '-'],
-    ['บริษัท', e.company_label || '-'],
-    ['ตำแหน่ง / ทีม / ระดับ', [e.position_name, e.team_name, e.job_level_label].filter(Boolean).join(' · ') || '-'],
-    ['ประเภท', [e.employee_type_label, e.employment_type_label, e.manpower_type_label].filter(Boolean).join(' · ') || '-'],
-    ['เวลางานรายคน', e.work_in_time ? `${e.work_in_time} – ${e.work_out_time} น.` : '-'],
-    ['ผู้บังคับบัญชา', e.supervisor_name || '-'],
-  ]
-
-  return (
-    <section className="card card-stack">
-      <div className="card-head">
-        <div>
-          <h2 className="h2">
-            {detail.employee_code} {p.full_name_th}
-          </h2>
-          <StatusBadge variant={resigned ? 'danger' : 'success'} label={resigned ? 'ลาออกแล้ว' : 'ทำงานอยู่'} showDot={false} />
-        </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-          ปิด
-        </button>
-      </div>
-
-      <dl className="emp-detail">
-        {rows.map(([term, text]) => (
-          <div key={term}>
-            <dt>{term}</dt>
-            <dd>{text}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div>
-        <div className="mut">ประวัติการจ้าง (EMPLOYMENT_PERIOD)</div>
-        <ul className="emp-periods">
-          {detail.periods.map((period) => (
-            <li key={period.id}>
-              {period.company_label} · {period.start_date} – {period.end_date || 'ปัจจุบัน'}
-              {period.end_reason_label ? ` (${period.end_reason_label})` : ''}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="org-form-actions emp-actions">
-        {!resigned &&
-          [1, 2, 3].map((step) => (
-            <button key={step} type="button" className="btn btn-secondary btn-sm" onClick={() => setAction({ type: 'edit', step })}>
-              แก้ไขหน้า {step}
-            </button>
-          ))}
-        {resigned ? (
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setAction({ type: 'rehire' })}>
-            รับกลับเข้าทำงาน
-          </button>
-        ) : (
-          <button type="button" className="btn btn-danger btn-sm" onClick={() => setAction({ type: 'resign' })}>
-            บันทึกลาออก
-          </button>
-        )}
-      </div>
-
-      {action?.type === 'edit' && (
-        <SectionForm
-          key={action.step}
-          title={`แก้ไขหน้า ${action.step}: ${STEP_TITLES[action.step]}`}
-          step={action.step}
-          mode="update"
-          detail={detail}
-          lists={lists}
-          onCancel={() => setAction(null)}
-          send={(values) => {
-            const payload = toPayload(values, [action.step], 'update')
-            // ส่งที่อยู่ทะเบียนบ้านและผู้ติดต่อฉุกเฉินคนอื่นกลับไปด้วย เพราะหน้าทดลองแก้เฉพาะคนแรกและที่อยู่ปัจจุบัน
-            if (action.step === 2) {
-              payload.addresses.registered = detail.addresses.registered
-              payload.emergency_contacts = [payload.emergency_contacts[0], ...detail.emergency_contacts.slice(1)]
-            }
-            return updateEmployee(id, payload)
+        <DataTable
+          columns={columns}
+          rows={employees}
+          rowKey="id"
+          loading={loading}
+          emptyMessage={
+            search || companyId || teamId || employeeType || includeResigned
+              ? 'ไม่พบข้อมูลพนักงานที่ตรงตามเงื่อนไขการค้นหา'
+              : 'ยังไม่มีรายชื่อพนักงานในขอบเขตที่ดูแล'
+          }
+          searchValue={search}
+          onSearchChange={handleSearchChange}
+          searchPlaceholder="ค้นหาชื่อ รหัส YESxxx หรืออีเมล..."
+          filters={filterControls}
+          pagination={{
+            page: meta.current_page,
+            totalPages: meta.last_page,
+            total: meta.total,
+            onPageChange: (nextPage) => {
+              if (nextPage === page) return
+              setLoading(true)
+              setError(null)
+              setPage(nextPage)
+            },
           }}
-          onDone={(res) => onDone(res.message, { id })}
+          mobileCardView
         />
-      )}
-      {action?.type === 'rehire' && (
-        <SectionForm
-          title="รับกลับเข้าทำงาน (รหัสเดิม รอบการจ้างใหม่)"
-          step={3}
-          mode="rehire"
-          detail={detail}
-          lists={lists}
-          onCancel={() => setAction(null)}
-          send={(values) => rehireEmployee(id, toPayload(values, [3], 'rehire'))}
-          onDone={(res) => onDone(res.message, { id })}
-        />
-      )}
-      {action?.type === 'resign' && <ResignForm id={id} lists={lists} onCancel={() => setAction(null)} onDone={(res) => onDone(res.message, { id })} />}
-    </section>
-  )
-}
+      </section>
 
-function SectionForm({ title, step, mode, detail, lists, send, onCancel, onDone }) {
-  const [values, setValues] = useState(() => fromDetail(detail))
-  const [error, setError] = useState(null)
-  const [saving, setSaving] = useState(false)
-
-  async function handleSubmit(event) {
-    event.preventDefault()
-    setSaving(true)
-    setError(null)
-    try {
-      onDone(await send(values))
-    } catch (err) {
-      setError(err)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <form className="inline-form-box" onSubmit={handleSubmit} noValidate>
-      <div className="inline-form-box__title">{title}</div>
-      {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
-      <EmployeeFields
-        step={step}
-        mode={mode}
-        values={values}
-        onChange={(path, value) => setValues((prev) => ({ ...prev, [path]: value }))}
-        lists={lists}
-        errors={error?.errors}
-        disabled={saving}
+      {/* 3-Tab Detail & Edit Modal */}
+      <EmployeeDetailModal
+        employeeId={selectedEmployeeId}
+        canManage={canManage}
+        teams={teams}
+        positions={positions}
+        locations={locations}
+        onClose={() => setSelectedEmployeeId(null)}
+        onSaved={handleEmployeeSaved}
       />
-      <div className="org-form-actions">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onCancel} disabled={saving}>
-          ยกเลิก
-        </button>
-        <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-          {saving ? 'กำลังบันทึก...' : 'บันทึก'}
-        </button>
-      </div>
-    </form>
-  )
-}
 
-function ResignForm({ id, lists, onCancel, onDone }) {
-  const [form, setForm] = useState(() => ({ end_date: new Date().toISOString().slice(0, 10), end_reason: 'resigned', note: '' }))
-  const [error, setError] = useState(null)
-  const [saving, setSaving] = useState(false)
-  const errors = error?.errors || {}
-
-  async function handleSubmit(event) {
-    event.preventDefault()
-    setSaving(true)
-    setError(null)
-    try {
-      onDone(await resignEmployee(id, { ...form, note: form.note || null }))
-    } catch (err) {
-      setError(err)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <form className="inline-form-box" onSubmit={handleSubmit} noValidate>
-      <div className="inline-form-box__title">บันทึกลาออก (ระบบปิดบัญชีและออกจากระบบทุกอุปกรณ์ทันที)</div>
-      {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
-      <div className="org-form-grid">
-        <FormField label="วันที่สิ้นสุดการจ้าง" htmlFor="resign-date" required error={errors.end_date}>
-          <input id="resign-date" type="date" className="input-control" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
-        </FormField>
-        <FormField label="เหตุผล" htmlFor="resign-reason" required error={errors.end_reason}>
-          <select id="resign-reason" className="input-control" value={form.end_reason} onChange={(e) => setForm({ ...form, end_reason: e.target.value })}>
-            {lists.end_reasons.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </FormField>
-        <FormField label="หมายเหตุ (บันทึกในประวัติระบบ)" htmlFor="resign-note" error={errors.note}>
-          <input id="resign-note" className="input-control" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-        </FormField>
-      </div>
-      <div className="org-form-actions">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onCancel} disabled={saving}>
-          ยกเลิก
-        </button>
-        <button type="submit" className="btn btn-danger btn-sm" disabled={saving}>
-          {saving ? 'กำลังบันทึก...' : 'ยืนยันบันทึกลาออก'}
-        </button>
-      </div>
-    </form>
+      {/* Resign Confirmation Modal */}
+      <ResignModal
+        employee={resignTarget}
+        onClose={() => setResignTarget(null)}
+        onResigned={handleEmployeeResigned}
+      />
+    </div>
   )
 }

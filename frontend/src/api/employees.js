@@ -1,38 +1,1930 @@
-import { api } from './client.js'
+import { getMe, isDevMockEnabled } from './auth.js'
+import { api, ApiError } from './client.js'
+import {
+  listCompanies,
+  listOfficeLocations,
+  listPositions,
+  listTeams,
+} from './organization.js'
+import { getSystemSettings } from './settings.js'
 
-// Feature 3 · ข้อมูลพนักงาน · เรียก API จริงเสมอ (ไม่มีข้อมูลจำลอง)
-// error ของแต่ละช่องใช้ key แบบ path เช่น profile.national_id ตรงกับชื่อช่องในฟอร์ม
+// ================= Domain Options (ป้ายตัวเลือก UI ไม่ใช่ค่ากติกาธุรกิจ) =================
 
-export function getEmployeeOptions() {
-  return api.get('/v1/employees/options')
+export const NATIONALITY_OPTIONS = [
+  { value: 'thai', label: 'ไทย (ใช้เลขประจำตัวประชาชน 13 หลัก)' },
+  { value: 'foreign', label: 'ต่างชาติ (ใช้เลขหนังสือเดินทาง / Passport)' },
+]
+
+export const TITLE_PREFIX_OPTIONS = ['นาย', 'นางสาว', 'นาง', 'Mr.', 'Ms.', 'Mrs.']
+
+export const GENDER_OPTIONS = [
+  { value: 'male', label: 'ชาย' },
+  { value: 'female', label: 'หญิง' },
+  { value: 'other', label: 'อื่นๆ' },
+]
+
+export const GENDER_LABELS = {
+  male: 'ชาย',
+  female: 'หญิง',
+  other: 'อื่นๆ',
 }
 
-export function listEmployees({ status = 'active', q = '', page = 1, per_page = 20 } = {}) {
-  const params = new URLSearchParams({ status, page: String(page), per_page: String(per_page) })
-  if (q) params.set('q', q)
+export const EMPLOYEE_TYPE_OPTIONS = [
+  'พนักงานทดลองงาน',
+  'พนักงานประจำ',
+  'สัญญาจ้าง',
+  'พาร์ตไทม์',
+  'ฝึกงาน',
+]
+
+export const EMPLOYMENT_TYPE_OPTIONS = ['รายเดือน', 'รายวัน']
+
+export const MANPOWER_TYPE_OPTIONS = ['ใหม่', 'ทดแทน']
+
+// ขั้นตอนเพิ่มพนักงานอนุญาตให้กำหนดบทบาทเริ่มต้นเฉพาะ EMP และ LEAD เท่านั้น (ADR-0006)
+export const CREATE_ACCOUNT_ROLE_OPTIONS = [
+  { value: 'EMP', label: 'Employee · พนักงานทั่วไป' },
+  { value: 'LEAD', label: 'Lead · หัวหน้าทีม' },
+]
+
+export const RESIGN_REASON_OPTIONS = [
+  { value: 'resigned', label: 'ลาออก (Resigned)' },
+  { value: 'contract_end', label: 'สิ้นสุดสัญญาจ้าง (Contract End)' },
+  { value: 'probation_failed', label: 'ไม่ผ่านทดลองงาน (Probation Failed)' },
+  { value: 'terminated', label: 'เลิกจ้าง (Terminated)' },
+]
+
+export const RESIGN_REASON_LABELS = {
+  resigned: 'ลาออก',
+  contract_end: 'สิ้นสุดสัญญาจ้าง',
+  probation_failed: 'ไม่ผ่านทดลองงาน',
+  terminated: 'เลิกจ้าง',
+}
+
+// ================= Error Code Mapping (ADR-0004: ตรวจจาก error.code เท่านั้น) =================
+
+const EMPLOYEE_ERROR_MESSAGES = {
+  VALIDATION_ERROR: 'กรุณาตรวจสอบข้อมูลที่กรอกให้ครบถ้วนและถูกต้อง',
+  VALIDATION_FAILED: 'กรุณาตรวจสอบข้อมูลที่กรอกให้ครบถ้วนและถูกต้อง',
+  DUPLICATE_NATIONAL_ID: 'เลขประจำตัวประชาชนนี้มีอยู่ในระบบแล้ว กรุณาตรวจสอบอีกครั้ง',
+  DUPLICATE_PASSPORT_NO: 'เลขหนังสือเดินทางนี้มีอยู่ในระบบแล้ว กรุณาตรวจสอบอีกครั้ง',
+  DUPLICATE_EMAIL: 'อีเมลบริษัทนี้ถูกใช้งานแล้วในระบบ กรุณาใช้อีเมลอื่น',
+  INVALID_ROLE_ASSIGNMENT: 'ขั้นตอนเพิ่มพนักงานกำหนดบทบาทเริ่มต้นได้เฉพาะ Employee หรือ Lead เท่านั้น',
+  INVALID_WORK_TIME_RANGE: 'เวลาเข้างานรายบุคคลอยู่นอกช่วงเวลาที่บริษัทกำหนด กรุณาตรวจสอบอีกครั้ง',
+  EMPLOYEE_CODE_EXHAUSTED: 'ไม่สามารถสร้างรหัสพนักงานใหม่ได้ในขณะนี้ กรุณาติดต่อผู้ดูแลระบบ',
+  EMPLOYEE_NOT_FOUND: 'ไม่พบข้อมูลพนักงานที่ต้องการ กรุณารีเฟรชหน้าจอแล้วลองใหม่อีกครั้ง',
+  NOT_FOUND: 'ไม่พบข้อมูลพนักงานที่ต้องการ กรุณารีเฟรชหน้าจอแล้วลองใหม่อีกครั้ง',
+  PROFILE_NOT_FOUND: 'ไม่พบข้อมูลพนักงานที่ผูกกับบัญชีผู้ใช้ของท่าน กรุณาติดต่อฝ่าย HR',
+  EMPLOYEE_ALREADY_RESIGNED: 'พนักงานรายนี้มีสถานะลาออกแล้ว ไม่สามารถดำเนินการซ้ำได้',
+  ALREADY_RESIGNED: 'พนักงานรายนี้มีสถานะลาออกแล้ว ไม่สามารถดำเนินการซ้ำได้',
+  CANNOT_RESIGN_SELF: 'ไม่สามารถบันทึกการลาออกให้กับบัญชีของตนเองได้',
+  FORBIDDEN_ROLE: 'บัญชีของท่านไม่มีสิทธิ์ดำเนินการในส่วนนี้',
+  FORBIDDEN: 'บัญชีของท่านไม่มีสิทธิ์ดำเนินการในส่วนนี้',
+  FORBIDDEN_COMPANY_SCOPE: 'ท่านไม่มีสิทธิ์เข้าถึงหรือแก้ไขข้อมูลพนักงานนอกขอบเขตบริษัทของตน',
+  UNAUTHENTICATED: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
+  CSRF_TOKEN_MISMATCH: 'หน้าเว็บหมดอายุ กรุณารีเฟรชหน้าจอแล้วลองใหม่อีกครั้ง',
+  BACKEND_UNAVAILABLE: 'ไม่สามารถเชื่อมต่อกับระบบได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง',
+  NETWORK_ERROR: 'ไม่สามารถเชื่อมต่อกับระบบได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง',
+}
+
+export function getEmployeeErrorMessage(error) {
+  const code = typeof error === 'object' && error !== null ? error.code : null
+  if (code && EMPLOYEE_ERROR_MESSAGES[code]) {
+    return EMPLOYEE_ERROR_MESSAGES[code]
+  }
+  return 'ระบบไม่สามารถดำเนินการได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง'
+}
+
+export function normalizeEmployeeError(error) {
+  const code =
+    typeof error === 'object' && error !== null ? error.code || 'UNKNOWN_ERROR' : 'UNKNOWN_ERROR'
+  const status = typeof error === 'object' && error !== null ? error.status ?? 0 : 0
+  const errors = typeof error === 'object' && error !== null && error.errors ? error.errors : {}
+  return {
+    code,
+    status,
+    message: getEmployeeErrorMessage({ code }),
+    errors,
+  }
+}
+
+export function formatAddress(address) {
+  if (!address) return 'ไม่ได้ระบุ'
+  const parts = [
+    address.address_line,
+    address.subdistrict,
+    address.district,
+    address.province,
+    address.postal_code,
+    address.country && address.country !== 'Thailand' ? address.country : '',
+  ]
+    .map((p) => String(p || '').trim())
+    .filter(Boolean)
+  return parts.length > 0 ? parts.join(' ') : 'ไม่ได้ระบุ'
+}
+
+// ================= Helpers สำหรับ Masking & Validation =================
+
+function maskNationalId(raw) {
+  const digits = String(raw || '').replace(/\D/g, '')
+  if (digits.length !== 13) return raw ? 'x-xxxx-xxxxx-xx-x' : null
+  return `${digits[0]}-xxxx-xxxxx-${digits.slice(10, 12)}-${digits[12]}`
+}
+
+function formatNationalIdDisplay(raw) {
+  const digits = String(raw || '').replace(/\D/g, '')
+  if (digits.length !== 13) return raw || null
+  return `${digits[0]}-${digits.slice(1, 5)}-${digits.slice(5, 10)}-${digits.slice(10, 12)}-${digits[12]}`
+}
+
+function maskPassportNo(raw) {
+  const clean = String(raw || '').trim()
+  if (!clean) return null
+  if (clean.length <= 4) return 'xxxx'
+  return `${clean.slice(0, 2)}xxxx${clean.slice(-3)}`
+}
+
+function maskLicenseNo(raw) {
+  const clean = String(raw || '').trim()
+  if (!clean) return null
+  if (clean.length <= 4) return 'xxxx'
+  return `xxxx${clean.slice(-4)}`
+}
+
+function normalizeTimeHHmm(value) {
+  const s = String(value || '').trim()
+  return s.length >= 5 ? s.slice(0, 5) : s
+}
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+
+// ================= Dev Mock Store (เฉพาะ DEV && VITE_USE_DEV_MOCK=true ในหน่วยความจำเท่านั้น) =================
+
+const MOCK_HOLIDAY_CALENDARS = [
+  { id: 1, company_id: 1, name: 'ปฏิทินวันหยุดสำนักงานใหญ่ 2569', year: 2026, status: 'active' },
+  { id: 2, company_id: 2, name: 'ปฏิทินวันหยุดสาขารัชดา 2569', year: 2026, status: 'active' },
+  { id: 3, company_id: 3, name: 'ปฏิทินวันหยุดบริษัท ตัวอย่าง 2 (2569)', year: 2026, status: 'active' },
+]
+
+let nextMockEmployeeId = 9
+let nextMockPeriodId = 20
+
+// ข้อมูลสมมติ 100% (Non-PII) ครอบคลุม 2 บริษัท, 5 บทบาท, ไทย/ต่างชาติ, ปกติ/ทดลองงาน/ลาออก, และ held_assets
+let mockEmployees = [
+  {
+    id: 1,
+    user_id: 1,
+    employee_code: 'YES001',
+    status: 'active',
+    profile: {
+      nationality_type: 'thai',
+      title_prefix: 'นาย',
+      first_name_th: 'สมชาย',
+      last_name_th: 'บริหาร',
+      first_name_en: 'Somchai',
+      last_name_en: 'Borihan',
+      nickname_th: 'ชาย',
+      nickname_en: 'Chai',
+      birth_date: '1984-03-14',
+      gender: 'male',
+    },
+    sensitive_raw: {
+      national_id: '1100000000011',
+      passport_no: null,
+      license_no: '60001122',
+    },
+    contact: {
+      work_phone: '02-000-1100',
+      personal_email: 'sa.personal@example.com',
+      personal_phone: '080-000-0001',
+      line_id: 'somchai.demo',
+    },
+    addresses: {
+      registered: {
+        country: 'Thailand',
+        address_line: '100/1 ซ.ตัวอย่าง 1',
+        subdistrict: 'คลองเตยเหนือ',
+        district: 'วัฒนา',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10110',
+      },
+      current: {
+        country: 'Thailand',
+        address_line: '100/1 ซ.ตัวอย่าง 1',
+        subdistrict: 'คลองเตยเหนือ',
+        district: 'วัฒนา',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10110',
+      },
+    },
+    emergency_contact: {
+      first_name: 'สมศรี',
+      last_name: 'บริหาร',
+      relationship: 'คู่สมรส',
+      phone: '089-000-0001',
+    },
+    account: {
+      id: 1,
+      email: 'sa.demo@example.com',
+      role: 'SA',
+      email_verified: true,
+      is_active: true,
+    },
+    org: {
+      company_id: 1,
+      company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+      branch: 'สำนักงานใหญ่ (สุขุมวิท)',
+      work_address: '99 อาคารตัวอย่าง ชั้น 12 ถ.สุขุมวิท เขตวัฒนา กรุงเทพฯ 10110',
+      team_id: 4,
+      team_name: 'ทีม HR & Admin',
+      position_id: 5,
+      position_name: 'Chief Executive Officer',
+      location_id: 1,
+      location_name: 'สำนักงานใหญ่ บริษัท ตัวอย่าง 1 (สุขุมวิท)',
+      job_level: 'ผู้บริหารระดับสูง / CEO',
+      start_date: '2021-01-04',
+      tenure_label: '5 ปี 3 เดือน',
+    },
+    employment: {
+      supervisor_id: null,
+      supervisor_name: 'ไม่มี (ผู้บริหารสูงสุด)',
+      calendar_id: 1,
+      calendar_name: 'ปฏิทินวันหยุดสำนักงานใหญ่ 2569',
+      employee_type: 'พนักงานประจำ',
+      employment_type: 'รายเดือน',
+      manpower_type: 'ใหม่',
+      contract_end_date: null,
+      work_in_time: '09:30',
+      work_out_time: '18:30',
+    },
+    probation: {
+      is_in_probation: false,
+      summary_label: 'ผ่านการทดลองงานแล้ว',
+      stages: [],
+    },
+    employment_periods: [
+      {
+        period_id: 1,
+        company_id: 1,
+        company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+        start_date: '2021-01-04',
+        end_date: null,
+        end_reason: null,
+        is_current: true,
+      },
+    ],
+    held_assets: [
+      { id: 501, asset_code: 'NB-2026-001', name: 'Laptop Executive 14 (ตัวอย่าง)', category: 'Laptop' },
+    ],
+  },
+  {
+    id: 2,
+    user_id: 2,
+    employee_code: 'YES002',
+    status: 'active',
+    profile: {
+      nationality_type: 'thai',
+      title_prefix: 'นางสาว',
+      first_name_th: 'สุดา',
+      last_name_th: 'อำนวยการ',
+      first_name_en: 'Suda',
+      last_name_en: 'Amnuaykarn',
+      nickname_th: 'ดา',
+      nickname_en: 'Da',
+      birth_date: '1988-07-20',
+      gender: 'female',
+    },
+    sensitive_raw: {
+      national_id: '1100000000022',
+      passport_no: null,
+      license_no: '60002233',
+    },
+    contact: {
+      work_phone: '02-000-1100',
+      personal_email: 'admin.personal@example.com',
+      personal_phone: '080-000-0002',
+      line_id: 'suda.demo',
+    },
+    addresses: {
+      registered: {
+        country: 'Thailand',
+        address_line: '22/5 ถ.สุขุมวิท',
+        subdistrict: 'พระโขนง',
+        district: 'คลองเตย',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10110',
+      },
+      current: {
+        country: 'Thailand',
+        address_line: '22/5 ถ.สุขุมวิท',
+        subdistrict: 'พระโขนง',
+        district: 'คลองเตย',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10110',
+      },
+    },
+    emergency_contact: {
+      first_name: 'สมศักดิ์',
+      last_name: 'อำนวยการ',
+      relationship: 'บิดา',
+      phone: '089-000-0002',
+    },
+    account: {
+      id: 2,
+      email: 'admin.demo@example.com',
+      role: 'ADMIN',
+      email_verified: true,
+      is_active: true,
+    },
+    org: {
+      company_id: 1,
+      company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+      branch: 'สำนักงานใหญ่ (สุขุมวิท)',
+      work_address: '99 อาคารตัวอย่าง ชั้น 12 ถ.สุขุมวิท เขตวัฒนา กรุงเทพฯ 10110',
+      team_id: 4,
+      team_name: 'ทีม HR & Admin',
+      position_id: 5,
+      position_name: 'Director',
+      location_id: 1,
+      location_name: 'สำนักงานใหญ่ บริษัท ตัวอย่าง 1 (สุขุมวิท)',
+      job_level: 'ผู้อำนวยการ / Director',
+      start_date: '2022-05-02',
+      tenure_label: '3 ปี 11 เดือน',
+    },
+    employment: {
+      supervisor_id: 1,
+      supervisor_name: 'นายสมชาย บริหาร',
+      calendar_id: 1,
+      calendar_name: 'ปฏิทินวันหยุดสำนักงานใหญ่ 2569',
+      employee_type: 'พนักงานประจำ',
+      employment_type: 'รายเดือน',
+      manpower_type: 'ใหม่',
+      contract_end_date: null,
+      work_in_time: '09:30',
+      work_out_time: '18:30',
+    },
+    probation: {
+      is_in_probation: false,
+      summary_label: 'ผ่านการทดลองงานแล้ว',
+      stages: [],
+    },
+    employment_periods: [
+      {
+        period_id: 2,
+        company_id: 1,
+        company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+        start_date: '2022-05-02',
+        end_date: null,
+        end_reason: null,
+        is_current: true,
+      },
+    ],
+    held_assets: [],
+  },
+  {
+    id: 3,
+    user_id: 3,
+    employee_code: 'YES003',
+    status: 'active',
+    profile: {
+      nationality_type: 'thai',
+      title_prefix: 'นางสาว',
+      first_name_th: 'วิภา',
+      last_name_th: 'บุคคล',
+      first_name_en: 'Wipa',
+      last_name_en: 'Bukkhon',
+      nickname_th: 'ภา',
+      nickname_en: 'Pha',
+      birth_date: '1991-11-08',
+      gender: 'female',
+    },
+    sensitive_raw: {
+      national_id: '1100000000033',
+      passport_no: null,
+      license_no: '60003344',
+    },
+    contact: {
+      work_phone: '02-000-1100',
+      personal_email: 'hr.personal@example.com',
+      personal_phone: '080-000-0003',
+      line_id: 'wipa.hr',
+    },
+    addresses: {
+      registered: {
+        country: 'Thailand',
+        address_line: '88/12 ถ.พระราม 9',
+        subdistrict: 'ห้วยขวาง',
+        district: 'ห้วยขวาง',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10310',
+      },
+      current: {
+        country: 'Thailand',
+        address_line: '88/12 ถ.พระราม 9',
+        subdistrict: 'ห้วยขวาง',
+        district: 'ห้วยขวาง',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10310',
+      },
+    },
+    emergency_contact: {
+      first_name: 'สุนีย์',
+      last_name: 'บุคคล',
+      relationship: 'มารดา',
+      phone: '089-000-0003',
+    },
+    account: {
+      id: 3,
+      email: 'hr.demo@example.com',
+      role: 'HR',
+      email_verified: true,
+      is_active: true,
+    },
+    org: {
+      company_id: 1,
+      company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+      branch: 'สำนักงานใหญ่ (สุขุมวิท)',
+      work_address: '99 อาคารตัวอย่าง ชั้น 12 ถ.สุขุมวิท เขตวัฒนา กรุงเทพฯ 10110',
+      team_id: 4,
+      team_name: 'ทีม HR & Admin',
+      position_id: 5,
+      position_name: 'HR Manager',
+      location_id: 1,
+      location_name: 'สำนักงานใหญ่ บริษัท ตัวอย่าง 1 (สุขุมวิท)',
+      job_level: 'ผู้จัดการ / Manager',
+      start_date: '2023-02-01',
+      tenure_label: '3 ปี 2 เดือน',
+    },
+    employment: {
+      supervisor_id: 2,
+      supervisor_name: 'นางสาวสุดา อำนวยการ',
+      calendar_id: 1,
+      calendar_name: 'ปฏิทินวันหยุดสำนักงานใหญ่ 2569',
+      employee_type: 'พนักงานประจำ',
+      employment_type: 'รายเดือน',
+      manpower_type: 'ใหม่',
+      contract_end_date: null,
+      work_in_time: '09:30',
+      work_out_time: '18:30',
+    },
+    probation: {
+      is_in_probation: false,
+      summary_label: 'ผ่านการทดลองงานแล้ว',
+      stages: [],
+    },
+    employment_periods: [
+      {
+        period_id: 3,
+        company_id: 1,
+        company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+        start_date: '2023-02-01',
+        end_date: null,
+        end_reason: null,
+        is_current: true,
+      },
+    ],
+    held_assets: [
+      { id: 502, asset_code: 'NB-2026-003', name: 'Laptop Office 13 (ตัวอย่าง)', category: 'Laptop' },
+    ],
+  },
+  {
+    id: 4,
+    user_id: 4,
+    employee_code: 'YES004',
+    status: 'active',
+    profile: {
+      nationality_type: 'thai',
+      title_prefix: 'นาย',
+      first_name_th: 'กิตติ',
+      last_name_th: 'พัฒนา',
+      first_name_en: 'Kitti',
+      last_name_en: 'Pattana',
+      nickname_th: 'กิต',
+      nickname_en: 'Kit',
+      birth_date: '1994-06-15',
+      gender: 'male',
+    },
+    sensitive_raw: {
+      national_id: '1100000000044',
+      passport_no: null,
+      license_no: '60004455',
+    },
+    contact: {
+      work_phone: '02-000-1100',
+      personal_email: 'kitti.personal@example.com',
+      personal_phone: '080-000-0004',
+      line_id: 'kitti.dev',
+    },
+    addresses: {
+      registered: {
+        country: 'Thailand',
+        address_line: '10/1 ซ.ตัวอย่าง 4',
+        subdistrict: 'คลองเตยเหนือ',
+        district: 'วัฒนา',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10110',
+      },
+      current: {
+        country: 'Thailand',
+        address_line: '10/1 ซ.ตัวอย่าง 4',
+        subdistrict: 'คลองเตยเหนือ',
+        district: 'วัฒนา',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10110',
+      },
+    },
+    emergency_contact: {
+      first_name: 'สมหญิง',
+      last_name: 'พัฒนา',
+      relationship: 'มารดา',
+      phone: '089-000-0004',
+    },
+    account: {
+      id: 4,
+      email: 'lead.demo@example.com',
+      role: 'LEAD',
+      email_verified: true,
+      is_active: true,
+    },
+    org: {
+      company_id: 1,
+      company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+      branch: 'สำนักงานใหญ่ (สุขุมวิท)',
+      work_address: '99 อาคารตัวอย่าง ชั้น 12 ถ.สุขุมวิท เขตวัฒนา กรุงเทพฯ 10110',
+      team_id: 1,
+      team_name: 'ทีม Dev',
+      position_id: 1,
+      position_name: 'Tech Lead',
+      location_id: 1,
+      location_name: 'สำนักงานใหญ่ บริษัท ตัวอย่าง 1 (สุขุมวิท)',
+      job_level: 'หัวหน้าทีม / Team Lead',
+      start_date: '2024-03-01',
+      tenure_label: '2 ปี 1 เดือน',
+    },
+    employment: {
+      supervisor_id: 2,
+      supervisor_name: 'นางสาวสุดา อำนวยการ',
+      calendar_id: 1,
+      calendar_name: 'ปฏิทินวันหยุดสำนักงานใหญ่ 2569',
+      employee_type: 'พนักงานประจำ',
+      employment_type: 'รายเดือน',
+      manpower_type: 'ใหม่',
+      contract_end_date: null,
+      work_in_time: '09:30',
+      work_out_time: '18:30',
+    },
+    probation: {
+      is_in_probation: false,
+      summary_label: 'ผ่านการทดลองงานแล้ว',
+      stages: [],
+    },
+    employment_periods: [
+      {
+        period_id: 4,
+        company_id: 1,
+        company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+        start_date: '2024-03-01',
+        end_date: null,
+        end_reason: null,
+        is_current: true,
+      },
+    ],
+    held_assets: [
+      { id: 503, asset_code: 'NB-2026-004', name: 'Laptop WorkStation 14 (ตัวอย่าง)', category: 'Laptop' },
+      { id: 504, asset_code: 'MON-2026-011', name: 'Monitor 27 นิ้ว (ตัวอย่าง)', category: 'Monitor' },
+    ],
+  },
+  {
+    id: 5,
+    user_id: 5,
+    employee_code: 'YES005',
+    status: 'active',
+    profile: {
+      nationality_type: 'thai',
+      title_prefix: 'นางสาว',
+      first_name_th: 'นภา',
+      last_name_th: 'ทำงาน',
+      first_name_en: 'Napa',
+      last_name_en: 'Thamngan',
+      nickname_th: 'ภา',
+      nickname_en: 'Pa',
+      birth_date: '1997-09-10',
+      gender: 'female',
+    },
+    sensitive_raw: {
+      national_id: '1100000000055',
+      passport_no: null,
+      license_no: null,
+    },
+    contact: {
+      work_phone: '02-000-2200',
+      personal_email: 'napa.personal@example.com',
+      personal_phone: '080-000-0005',
+      line_id: 'napa.qa',
+    },
+    addresses: {
+      registered: {
+        country: 'Thailand',
+        address_line: '55/8 ถ.อโศกมนตรี',
+        subdistrict: 'คลองเตยเหนือ',
+        district: 'วัฒนา',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10110',
+      },
+      current: {
+        country: 'Thailand',
+        address_line: '55/8 ถ.อโศกมนตรี',
+        subdistrict: 'คลองเตยเหนือ',
+        district: 'วัฒนา',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10110',
+      },
+    },
+    emergency_contact: {
+      first_name: 'ประเสริฐ',
+      last_name: 'ทำงาน',
+      relationship: 'บิดา',
+      phone: '089-000-0005',
+    },
+    account: {
+      id: 5,
+      email: 'emp.demo@example.com',
+      role: 'EMP',
+      email_verified: true,
+      is_active: true,
+    },
+    org: {
+      company_id: 3,
+      company_name: 'บริษัท ตัวอย่าง 2 จำกัด',
+      branch: 'สำนักงานใหญ่ (อโศก)',
+      work_address: '88 อาคารอโศกตัวอย่าง ชั้น 8 เขตวัฒนา กรุงเทพฯ 10110',
+      team_id: 5,
+      team_name: 'ทีม Dev (บริษัท 2)',
+      position_id: 8,
+      position_name: 'QA Engineer',
+      location_id: 3,
+      location_name: 'สำนักงานใหญ่ บริษัท ตัวอย่าง 2 (อโศก)',
+      job_level: 'พนักงาน',
+      start_date: '2025-06-01',
+      tenure_label: '10 เดือน',
+    },
+    employment: {
+      supervisor_id: 1,
+      supervisor_name: 'นายสมชาย บริหาร',
+      calendar_id: 3,
+      calendar_name: 'ปฏิทินวันหยุดบริษัท ตัวอย่าง 2 (2569)',
+      employee_type: 'พนักงานประจำ',
+      employment_type: 'รายเดือน',
+      manpower_type: 'ใหม่',
+      contract_end_date: null,
+      work_in_time: '09:00',
+      work_out_time: '18:00',
+    },
+    probation: {
+      is_in_probation: false,
+      summary_label: 'ผ่านการทดลองงานแล้ว',
+      stages: [],
+    },
+    employment_periods: [
+      {
+        period_id: 5,
+        company_id: 3,
+        company_name: 'บริษัท ตัวอย่าง 2 จำกัด',
+        start_date: '2025-06-01',
+        end_date: null,
+        end_reason: null,
+        is_current: true,
+      },
+    ],
+    held_assets: [
+      { id: 505, asset_code: 'NB-2026-015', name: 'Laptop QA 14 (ตัวอย่าง)', category: 'Laptop' },
+    ],
+  },
+  {
+    id: 6,
+    user_id: 6,
+    employee_code: 'YES006',
+    status: 'active',
+    profile: {
+      nationality_type: 'thai',
+      title_prefix: 'นาย',
+      first_name_th: 'ธนากร',
+      last_name_th: 'รอยืนยัน',
+      first_name_en: 'Thanakorn',
+      last_name_en: 'Pending',
+      nickname_th: 'กร',
+      nickname_en: 'Korn',
+      birth_date: '1999-02-22',
+      gender: 'male',
+    },
+    sensitive_raw: {
+      national_id: '1100000000066',
+      passport_no: null,
+      license_no: null,
+    },
+    contact: {
+      work_phone: '02-000-1100',
+      personal_email: 'thanakorn.personal@example.com',
+      personal_phone: '080-000-0006',
+      line_id: 'korn.dev',
+    },
+    addresses: {
+      registered: {
+        country: 'Thailand',
+        address_line: '77/9 ซ.รัชดา 10',
+        subdistrict: 'ห้วยขวาง',
+        district: 'ห้วยขวาง',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10310',
+      },
+      current: {
+        country: 'Thailand',
+        address_line: '77/9 ซ.รัชดา 10',
+        subdistrict: 'ห้วยขวาง',
+        district: 'ห้วยขวาง',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10310',
+      },
+    },
+    emergency_contact: {
+      first_name: 'มาลี',
+      last_name: 'รอยืนยัน',
+      relationship: 'มารดา',
+      phone: '089-000-0006',
+    },
+    account: {
+      id: 6,
+      email: 'new.demo@example.com',
+      role: 'EMP',
+      email_verified: false,
+      is_active: true,
+    },
+    org: {
+      company_id: 1,
+      company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+      branch: 'สำนักงานใหญ่ (สุขุมวิท)',
+      work_address: '99 อาคารตัวอย่าง ชั้น 12 ถ.สุขุมวิท เขตวัฒนา กรุงเทพฯ 10110',
+      team_id: 1,
+      team_name: 'ทีม Dev',
+      position_id: 3,
+      position_name: 'Frontend Developer',
+      location_id: 1,
+      location_name: 'สำนักงานใหญ่ บริษัท ตัวอย่าง 1 (สุขุมวิท)',
+      job_level: 'พนักงาน',
+      start_date: '2026-04-01',
+      tenure_label: 'อยู่ระหว่างทดลองงาน',
+    },
+    employment: {
+      supervisor_id: 4,
+      supervisor_name: 'นายกิตติ พัฒนา',
+      calendar_id: 1,
+      calendar_name: 'ปฏิทินวันหยุดสำนักงานใหญ่ 2569',
+      employee_type: 'พนักงานทดลองงาน',
+      employment_type: 'รายเดือน',
+      manpower_type: 'ใหม่',
+      contract_end_date: null,
+      work_in_time: '09:00',
+      work_out_time: '18:00',
+    },
+    probation: {
+      is_in_probation: true,
+      summary_label: 'อยู่ระหว่างทดลองงาน (ครบกำหนด 2026-07-28)',
+      stages: [
+        {
+          stage_code: 'probation',
+          label: 'รอบทดลองงานหลัก',
+          period_label: '2026-04-01 – 2026-07-28',
+          status: 'active',
+          status_label: 'กำลังประเมิน',
+        },
+      ],
+    },
+    employment_periods: [
+      {
+        period_id: 6,
+        company_id: 1,
+        company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+        start_date: '2026-04-01',
+        end_date: null,
+        end_reason: null,
+        is_current: true,
+      },
+    ],
+    held_assets: [
+      { id: 506, asset_code: 'NB-2026-022', name: 'Laptop Dev 14 (ตัวอย่าง)', category: 'Laptop' },
+    ],
+  },
+  {
+    id: 7,
+    user_id: 7,
+    employee_code: 'YES007',
+    status: 'resigned',
+    profile: {
+      nationality_type: 'thai',
+      title_prefix: 'นางสาว',
+      first_name_th: 'ปวีณา',
+      last_name_th: 'ลาออก',
+      first_name_en: 'Paweena',
+      last_name_en: 'Resigned',
+      nickname_th: 'วี',
+      nickname_en: 'Wee',
+      birth_date: '1995-08-03',
+      gender: 'female',
+    },
+    sensitive_raw: {
+      national_id: '1100000000077',
+      passport_no: null,
+      license_no: null,
+    },
+    contact: {
+      work_phone: '02-000-1100',
+      personal_email: 'paweena.personal@example.com',
+      personal_phone: '080-000-0007',
+      line_id: 'wee.design',
+    },
+    addresses: {
+      registered: {
+        country: 'Thailand',
+        address_line: '44/2 ถ.ลาดพร้าว',
+        subdistrict: 'จอมพล',
+        district: 'จตุจักร',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10900',
+      },
+      current: {
+        country: 'Thailand',
+        address_line: '44/2 ถ.ลาดพร้าว',
+        subdistrict: 'จอมพล',
+        district: 'จตุจักร',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10900',
+      },
+    },
+    emergency_contact: {
+      first_name: 'สมหมาย',
+      last_name: 'ลาออก',
+      relationship: 'พี่สาว',
+      phone: '089-000-0007',
+    },
+    account: {
+      id: 7,
+      email: 'resigned.demo@example.com',
+      role: 'EMP',
+      email_verified: true,
+      is_active: false,
+    },
+    org: {
+      company_id: 1,
+      company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+      branch: 'สำนักงานใหญ่ (สุขุมวิท)',
+      work_address: '99 อาคารตัวอย่าง ชั้น 12 ถ.สุขุมวิท เขตวัฒนา กรุงเทพฯ 10110',
+      team_id: 2,
+      team_name: 'ทีม Design',
+      position_id: 4,
+      position_name: 'UX/UI Designer',
+      location_id: 1,
+      location_name: 'สำนักงานใหญ่ บริษัท ตัวอย่าง 1 (สุขุมวิท)',
+      job_level: 'พนักงาน',
+      start_date: '2024-01-10',
+      tenure_label: 'สิ้นสุดการจ้างแล้ว',
+    },
+    employment: {
+      supervisor_id: 2,
+      supervisor_name: 'นางสาวสุดา อำนวยการ',
+      calendar_id: 1,
+      calendar_name: 'ปฏิทินวันหยุดสำนักงานใหญ่ 2569',
+      employee_type: 'พนักงานประจำ',
+      employment_type: 'รายเดือน',
+      manpower_type: 'ใหม่',
+      contract_end_date: '2026-03-31',
+      work_in_time: '09:30',
+      work_out_time: '18:30',
+    },
+    probation: {
+      is_in_probation: false,
+      summary_label: 'สิ้นสุดการจ้างแล้ว',
+      stages: [],
+    },
+    employment_periods: [
+      {
+        period_id: 7,
+        company_id: 1,
+        company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+        start_date: '2024-01-10',
+        end_date: '2026-03-31',
+        end_reason: 'resigned',
+        is_current: false,
+      },
+    ],
+    held_assets: [],
+  },
+  {
+    id: 8,
+    user_id: 8,
+    employee_code: 'YES008',
+    status: 'active',
+    profile: {
+      nationality_type: 'foreign',
+      title_prefix: 'Mr.',
+      first_name_th: 'อเล็กซ์',
+      last_name_th: 'คิม',
+      first_name_en: 'Alex',
+      last_name_en: 'Kim',
+      nickname_th: 'อเล็กซ์',
+      nickname_en: 'Alex',
+      birth_date: '1996-12-01',
+      gender: 'male',
+    },
+    sensitive_raw: {
+      national_id: null,
+      passport_no: 'AA0000018',
+      license_no: 'INT889900',
+    },
+    contact: {
+      work_phone: '02-000-1100',
+      personal_email: 'alex.personal@example.com',
+      personal_phone: '080-000-0008',
+      line_id: 'alex.dev',
+    },
+    addresses: {
+      registered: {
+        country: 'South Korea',
+        address_line: '123 Sample Street',
+        subdistrict: 'Gangnam',
+        district: 'Seoul',
+        province: 'Seoul',
+        postal_code: '06000',
+      },
+      current: {
+        country: 'Thailand',
+        address_line: '33/4 คอนโดตัวอย่าง สุขุมวิท 24',
+        subdistrict: 'คลองตัน',
+        district: 'คลองเตย',
+        province: 'กรุงเทพมหานคร',
+        postal_code: '10110',
+      },
+    },
+    emergency_contact: {
+      first_name: 'Minji',
+      last_name: 'Kim',
+      relationship: 'พี่สาว',
+      phone: '+82-10-0000-0008',
+    },
+    account: {
+      id: 8,
+      email: 'alex.demo@example.com',
+      role: 'EMP',
+      email_verified: true,
+      is_active: true,
+    },
+    org: {
+      company_id: 1,
+      company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+      branch: 'สำนักงานใหญ่ (สุขุมวิท)',
+      work_address: '99 อาคารตัวอย่าง ชั้น 12 ถ.สุขุมวิท เขตวัฒนา กรุงเทพฯ 10110',
+      team_id: 1,
+      team_name: 'ทีม Dev',
+      position_id: 2,
+      position_name: 'Full-Stack Developer',
+      location_id: 1,
+      location_name: 'สำนักงานใหญ่ บริษัท ตัวอย่าง 1 (สุขุมวิท)',
+      job_level: 'พนักงาน',
+      start_date: '2026-04-05',
+      tenure_label: 'อยู่ระหว่างทดลองงาน',
+    },
+    employment: {
+      supervisor_id: 4,
+      supervisor_name: 'นายกิตติ พัฒนา',
+      calendar_id: 1,
+      calendar_name: 'ปฏิทินวันหยุดสำนักงานใหญ่ 2569',
+      employee_type: 'พนักงานทดลองงาน',
+      employment_type: 'รายเดือน',
+      manpower_type: 'ใหม่',
+      contract_end_date: null,
+      work_in_time: '09:30',
+      work_out_time: '18:30',
+    },
+    probation: {
+      is_in_probation: true,
+      summary_label: 'อยู่ระหว่างทดลองงานช่วงที่ 1 (พนักงานต่างชาติ)',
+      stages: [
+        {
+          stage_code: 'pre_probation',
+          label: 'ช่วงที่ 1: ประเมินเบื้องต้น',
+          period_label: '2026-04-05 – 2026-04-19',
+          status: 'active',
+          status_label: 'กำลังประเมิน',
+        },
+        {
+          stage_code: 'probation',
+          label: 'ช่วงที่ 2: ทดลองงานหลัก',
+          period_label: 'เริ่มหลังผ่านช่วงที่ 1',
+          status: 'pending',
+          status_label: 'รอผลช่วงที่ 1',
+        },
+      ],
+    },
+    employment_periods: [
+      {
+        period_id: 8,
+        company_id: 1,
+        company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+        start_date: '2026-04-05',
+        end_date: null,
+        end_reason: null,
+        is_current: true,
+      },
+    ],
+    held_assets: [
+      { id: 507, asset_code: 'NB-2026-028', name: 'Laptop Pro 14 (ตัวอย่าง)', category: 'Laptop' },
+    ],
+  },
+]
+
+function delay(ms = 140) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function buildFullNameTh(profile) {
+  return `${profile.title_prefix || ''}${profile.first_name_th || ''} ${profile.last_name_th || ''}`.trim()
+}
+
+function buildFullNameEn(profile) {
+  return `${profile.first_name_en || ''} ${profile.last_name_en || ''}`.trim()
+}
+
+function toEmployeeListRow(emp, isLead) {
+  const maskedDoc = isLead
+    ? null
+    : emp.profile.nationality_type === 'foreign'
+      ? maskPassportNo(emp.sensitive_raw.passport_no)
+      : maskNationalId(emp.sensitive_raw.national_id)
+
+  return {
+    id: emp.id,
+    user_id: emp.user_id,
+    employee_code: emp.employee_code,
+    status: emp.status,
+    nationality_type: emp.profile.nationality_type,
+    title_prefix: emp.profile.title_prefix,
+    first_name_th: emp.profile.first_name_th,
+    last_name_th: emp.profile.last_name_th,
+    full_name_th: buildFullNameTh(emp.profile),
+    full_name_en: buildFullNameEn(emp.profile),
+    masked_document_no: maskedDoc,
+    company: {
+      id: emp.org.company_id,
+      name: emp.org.company_name,
+      branch: emp.org.branch,
+    },
+    team: {
+      id: emp.org.team_id,
+      name: emp.org.team_name,
+    },
+    position: {
+      id: emp.org.position_id,
+      name: emp.org.position_name,
+    },
+    employee_type: emp.employment.employee_type,
+    probation_status: emp.probation?.is_in_probation ? emp.probation.summary_label : null,
+    account: { ...emp.account },
+    held_assets_count: emp.held_assets.length,
+  }
+}
+
+function toEmployeeDetail(emp, canRevealSensitive) {
+  const sensitiveFields = canRevealSensitive
+    ? {
+        can_reveal: true,
+        national_id_masked: maskNationalId(emp.sensitive_raw.national_id),
+        national_id: formatNationalIdDisplay(emp.sensitive_raw.national_id),
+        passport_no_masked: maskPassportNo(emp.sensitive_raw.passport_no),
+        passport_no: emp.sensitive_raw.passport_no || null,
+        license_no_masked: maskLicenseNo(emp.sensitive_raw.license_no),
+        license_no: emp.sensitive_raw.license_no || null,
+      }
+    : {
+        can_reveal: false,
+        national_id_masked: null,
+        national_id: null,
+        passport_no_masked: null,
+        passport_no: null,
+        license_no_masked: null,
+        license_no: null,
+      }
+
+  return {
+    id: emp.id,
+    user_id: emp.user_id,
+    employee_code: emp.employee_code,
+    status: emp.status,
+    full_name_th: buildFullNameTh(emp.profile),
+    full_name_en: buildFullNameEn(emp.profile),
+    profile: { ...emp.profile },
+    sensitive_fields: sensitiveFields,
+    contact: { ...emp.contact },
+    addresses: {
+      registered: { ...emp.addresses.registered },
+      current: { ...emp.addresses.current },
+    },
+    emergency_contact: { ...emp.emergency_contact },
+    account: { ...emp.account },
+    org: { ...emp.org },
+    employment: { ...emp.employment },
+    probation: {
+      is_in_probation: Boolean(emp.probation?.is_in_probation),
+      summary_label: emp.probation?.summary_label || 'ผ่านการทดลองงานแล้ว',
+      stages: (emp.probation?.stages || []).map((s) => ({ ...s })),
+    },
+    employment_periods: emp.employment_periods.map((p) => ({ ...p })),
+    held_assets: emp.held_assets.map((a) => ({ ...a })),
+  }
+}
+
+async function getMockActor() {
+  const meRes = await getMe()
+  return meRes?.data || null
+}
+
+function getActorTeamId(actor) {
+  const selfEmp = mockEmployees.find(
+    (e) => e.user_id === actor?.id || e.employee_code === actor?.employee_code,
+  )
+  return selfEmp?.org?.team_id ?? null
+}
+
+function generateUniqueMockEmployeeCode() {
+  const used = new Set(mockEmployees.map((e) => e.employee_code))
+  if (used.size >= 1000) {
+    throw new ApiError({
+      status: 409,
+      code: 'EMPLOYEE_CODE_EXHAUSTED',
+      message: EMPLOYEE_ERROR_MESSAGES.EMPLOYEE_CODE_EXHAUSTED,
+    })
+  }
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const num = Math.floor(Math.random() * 1000)
+    const candidate = `YES${String(num).padStart(3, '0')}`
+    if (!used.has(candidate)) return candidate
+  }
+  for (let num = 0; num < 1000; num += 1) {
+    const candidate = `YES${String(num).padStart(3, '0')}`
+    if (!used.has(candidate)) return candidate
+  }
+  throw new ApiError({
+    status: 409,
+    code: 'EMPLOYEE_CODE_EXHAUSTED',
+    message: EMPLOYEE_ERROR_MESSAGES.EMPLOYEE_CODE_EXHAUSTED,
+  })
+}
+
+async function validateWorkTimeAgainstSettings(companyId, workInTime, workOutTime) {
+  const errors = {}
+  const inTime = normalizeTimeHHmm(workInTime)
+  const outTime = normalizeTimeHHmm(workOutTime)
+
+  if (!TIME_PATTERN.test(inTime)) {
+    errors.work_in_time = ['กรุณาระบุเวลาเข้างานรายบุคคลรูปแบบ HH:mm']
+  }
+  if (!TIME_PATTERN.test(outTime)) {
+    errors.work_out_time = ['กรุณาระบุเวลาเลิกงานรายบุคคลรูปแบบ HH:mm']
+  }
+  if (Object.keys(errors).length > 0) return { errors, code: 'VALIDATION_ERROR' }
+
+  const settingsRes = await getSystemSettings(companyId)
+  const settings = settingsRes?.data
+  if (settings?.checkin_open_time && settings?.work_start) {
+    if (inTime < settings.checkin_open_time || inTime > settings.work_start) {
+      return {
+        code: 'INVALID_WORK_TIME_RANGE',
+        errors: {
+          work_in_time: [
+            `เวลาเข้างานรายบุคคลต้องอยู่ระหว่าง ${settings.checkin_open_time} ถึง ${settings.work_start} ตามที่บริษัทกำหนด`,
+          ],
+        },
+      }
+    }
+  }
+  if (outTime <= inTime) {
+    return {
+      code: 'VALIDATION_ERROR',
+      errors: {
+        work_out_time: ['เวลาเลิกงานต้องช้ากว่าเวลาเข้างาน'],
+      },
+    }
+  }
+  return { errors: {}, code: null }
+}
+
+// ================= API Functions =================
+
+export async function listEmployees({
+  search = '',
+  company_id = '',
+  team_id = '',
+  employee_type = '',
+  include_resigned = false,
+  page = 1,
+  per_page = 10,
+} = {}) {
+  if (isDevMockEnabled) {
+    await delay()
+    const actor = await getMockActor()
+    if (!actor || !['SA', 'ADMIN', 'HR', 'LEAD'].includes(actor.role)) {
+      throw new ApiError({
+        status: 403,
+        code: 'FORBIDDEN_ROLE',
+        message: EMPLOYEE_ERROR_MESSAGES.FORBIDDEN_ROLE,
+      })
+    }
+
+    const isLead = actor.role === 'LEAD'
+    const actorTeamId = isLead ? getActorTeamId(actor) : null
+
+    // ขอบเขตสิทธิ์ 3 ชั้น (ADR-0006)
+    let scoped = mockEmployees.filter((emp) => {
+      if (actor.role === 'SA') return true
+      if (isLead) return emp.org.team_id === actorTeamId
+      return emp.org.company_id === actor.company_id
+    })
+
+    if (actor.role === 'SA' && company_id) {
+      const targetCompanyId = Number(company_id)
+      scoped = scoped.filter((emp) => emp.org.company_id === targetCompanyId)
+    }
+
+    const activeScoped = scoped.filter((emp) => emp.status === 'active')
+    const summary = {
+      active_count: activeScoped.length,
+      resigned_count: scoped.filter((emp) => emp.status === 'resigned').length,
+      probation_count: activeScoped.filter((emp) => emp.probation?.is_in_probation).length,
+      foreign_count: activeScoped.filter((emp) => emp.profile.nationality_type === 'foreign').length,
+      pending_verification_count: activeScoped.filter((emp) => !emp.account.email_verified).length,
+    }
+
+    let filtered = scoped
+    if (!include_resigned) {
+      filtered = filtered.filter((emp) => emp.status === 'active')
+    }
+    if (!isLead && team_id) {
+      const targetTeamId = Number(team_id)
+      filtered = filtered.filter((emp) => emp.org.team_id === targetTeamId)
+    }
+    if (employee_type) {
+      filtered = filtered.filter((emp) => emp.employment.employee_type === employee_type)
+    }
+    if (search.trim()) {
+      const q = search.trim().toLowerCase()
+      filtered = filtered.filter((emp) => {
+        const hay = [
+          emp.employee_code,
+          buildFullNameTh(emp.profile),
+          buildFullNameEn(emp.profile),
+          emp.profile.nickname_th,
+          emp.profile.nickname_en,
+          emp.account.email,
+          emp.org.team_name,
+          emp.org.position_name,
+        ]
+          .join(' ')
+          .toLowerCase()
+        return hay.includes(q)
+      })
+    }
+
+    const total = filtered.length
+    const lastPage = Math.max(1, Math.ceil(total / per_page))
+    const safePage = Math.min(Math.max(1, Number(page) || 1), lastPage)
+    const start = (safePage - 1) * per_page
+    const rows = filtered.slice(start, start + per_page).map((emp) => toEmployeeListRow(emp, isLead))
+
+    return {
+      data: rows,
+      meta: {
+        current_page: safePage,
+        last_page: lastPage,
+        per_page,
+        total,
+        summary,
+      },
+    }
+  }
+
+  const params = new URLSearchParams()
+  if (search.trim()) params.set('search', search.trim())
+  if (company_id) params.set('company_id', String(company_id))
+  if (team_id) params.set('team_id', String(team_id))
+  if (employee_type) params.set('employee_type', employee_type)
+  params.set('status', include_resigned ? 'all' : 'active')
+  if (include_resigned) params.set('include_resigned', '1')
+  params.set('page', String(page))
+  params.set('per_page', String(per_page))
   return api.get(`/v1/employees?${params.toString()}`)
 }
 
-export function getEmployee(id) {
+export async function getEmployee(id) {
+  if (isDevMockEnabled) {
+    await delay()
+    const actor = await getMockActor()
+    if (!actor || !['SA', 'ADMIN', 'HR', 'LEAD'].includes(actor.role)) {
+      throw new ApiError({
+        status: 403,
+        code: 'FORBIDDEN_ROLE',
+        message: EMPLOYEE_ERROR_MESSAGES.FORBIDDEN_ROLE,
+      })
+    }
+
+    const target = mockEmployees.find((emp) => emp.id === Number(id))
+    if (!target) {
+      throw new ApiError({
+        status: 404,
+        code: 'EMPLOYEE_NOT_FOUND',
+        message: EMPLOYEE_ERROR_MESSAGES.EMPLOYEE_NOT_FOUND,
+      })
+    }
+
+    if (actor.role === 'LEAD') {
+      const actorTeamId = getActorTeamId(actor)
+      if (target.org.team_id !== actorTeamId) {
+        throw new ApiError({
+          status: 403,
+          code: 'FORBIDDEN_COMPANY_SCOPE',
+          message: EMPLOYEE_ERROR_MESSAGES.FORBIDDEN_COMPANY_SCOPE,
+        })
+      }
+      return { data: toEmployeeDetail(target, false) }
+    }
+
+    if (actor.role !== 'SA' && target.org.company_id !== actor.company_id) {
+      throw new ApiError({
+        status: 403,
+        code: 'FORBIDDEN_COMPANY_SCOPE',
+        message: EMPLOYEE_ERROR_MESSAGES.FORBIDDEN_COMPANY_SCOPE,
+      })
+    }
+
+    return { data: toEmployeeDetail(target, true) }
+  }
+
   return api.get(`/v1/employees/${id}`)
 }
 
-export function validateEmployeeStep(step, payload) {
-  return api.post('/v1/employees/validate-step', { step, ...payload })
-}
+export async function createEmployee(payload) {
+  if (isDevMockEnabled) {
+    await delay(200)
+    const actor = await getMockActor()
+    if (!actor || !['SA', 'ADMIN', 'HR'].includes(actor.role)) {
+      throw new ApiError({
+        status: 403,
+        code: 'FORBIDDEN_ROLE',
+        message: EMPLOYEE_ERROR_MESSAGES.FORBIDDEN_ROLE,
+      })
+    }
 
-export function createEmployee(payload) {
+    const companyId = Number(payload?.org?.company_id)
+    if (actor.role !== 'SA' && companyId !== actor.company_id) {
+      throw new ApiError({
+        status: 403,
+        code: 'FORBIDDEN_COMPANY_SCOPE',
+        message: EMPLOYEE_ERROR_MESSAGES.FORBIDDEN_COMPANY_SCOPE,
+      })
+    }
+
+    const errors = {}
+    const profile = payload?.profile || {}
+    const account = payload?.account || {}
+    const contact = payload?.contact || {}
+    const addresses = payload?.addresses || {}
+    const emergency = payload?.emergency_contact || {}
+    const org = payload?.org || {}
+    const employment = payload?.employment || {}
+
+    if (!['EMP', 'LEAD'].includes(account.role_code)) {
+      throw new ApiError({
+        status: 422,
+        code: 'INVALID_ROLE_ASSIGNMENT',
+        message: EMPLOYEE_ERROR_MESSAGES.INVALID_ROLE_ASSIGNMENT,
+        errors: { role_code: [EMPLOYEE_ERROR_MESSAGES.INVALID_ROLE_ASSIGNMENT] },
+      })
+    }
+
+    if (!profile.first_name_th?.trim()) errors.first_name_th = ['กรุณาระบุชื่อ (ภาษาไทย)']
+    if (!profile.last_name_th?.trim()) errors.last_name_th = ['กรุณาระบุนามสกุล (ภาษาไทย)']
+    if (!profile.first_name_en?.trim()) errors.first_name_en = ['กรุณาระบุชื่อ (ภาษาอังกฤษ)']
+    if (!profile.last_name_en?.trim()) errors.last_name_en = ['กรุณาระบุนามสกุล (ภาษาอังกฤษ)']
+    if (!profile.birth_date) errors.birth_date = ['กรุณาระบุวันเดือนปีเกิด']
+    if (!account.email?.trim() || !account.email.includes('@')) {
+      errors.email = ['กรุณาระบุอีเมลบริษัทให้ถูกต้อง']
+    }
+    if (!contact.personal_phone?.trim()) errors.personal_phone = ['กรุณาระบุเบอร์โทรศัพท์มือถือ']
+    if (!org.company_id) errors.company_id = ['กรุณาเลือกบริษัทที่สังกัด']
+    if (!org.team_id) errors.team_id = ['กรุณาเลือกทีม / สังกัด']
+    if (!org.position_id) errors.position_id = ['กรุณาเลือกตำแหน่งงาน']
+    if (!org.location_id) errors.location_id = ['กรุณาเลือกสถานที่ทำงาน / จุดลงเวลา']
+    if (!org.start_date) errors.start_date = ['กรุณาระบุวันเริ่มงาน']
+    if (!employment.calendar_id) errors.calendar_id = ['กรุณาเลือกปฏิทินวันหยุด']
+
+    const isForeign = profile.nationality_type === 'foreign'
+    const cleanNationalId = String(profile.national_id || '').replace(/\D/g, '')
+    const cleanPassportNo = String(profile.passport_no || '').trim().toUpperCase()
+
+    if (!isForeign && !/^\d{13}$/.test(cleanNationalId)) {
+      errors.national_id = ['กรุณาระบุเลขประจำตัวประชาชน 13 หลักให้ถูกต้อง']
+    }
+    if (isForeign && (cleanPassportNo.length < 6 || cleanPassportNo.length > 20)) {
+      errors.passport_no = ['กรุณาระบุเลขหนังสือเดินทาง (6–20 ตัวอักษร)']
+    }
+
+    if (Object.keys(errors).length > 0) {
+      throw new ApiError({
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        message: EMPLOYEE_ERROR_MESSAGES.VALIDATION_ERROR,
+        errors,
+      })
+    }
+
+    const workTimeCheck = await validateWorkTimeAgainstSettings(
+      companyId,
+      employment.work_in_time,
+      employment.work_out_time,
+    )
+    if (workTimeCheck.code) {
+      throw new ApiError({
+        status: 422,
+        code: workTimeCheck.code,
+        message: EMPLOYEE_ERROR_MESSAGES[workTimeCheck.code],
+        errors: workTimeCheck.errors,
+      })
+    }
+
+    // ตรวจซ้ำเลขบัตร / Passport / อีเมล
+    const emailLower = account.email.trim().toLowerCase()
+    if (mockEmployees.some((e) => e.account.email.toLowerCase() === emailLower)) {
+      throw new ApiError({
+        status: 409,
+        code: 'DUPLICATE_EMAIL',
+        message: EMPLOYEE_ERROR_MESSAGES.DUPLICATE_EMAIL,
+        errors: { email: [EMPLOYEE_ERROR_MESSAGES.DUPLICATE_EMAIL] },
+      })
+    }
+
+    if (
+      !isForeign &&
+      mockEmployees.some((e) => String(e.sensitive_raw.national_id || '') === cleanNationalId)
+    ) {
+      throw new ApiError({
+        status: 409,
+        code: 'DUPLICATE_NATIONAL_ID',
+        message: EMPLOYEE_ERROR_MESSAGES.DUPLICATE_NATIONAL_ID,
+        errors: { national_id: [EMPLOYEE_ERROR_MESSAGES.DUPLICATE_NATIONAL_ID] },
+      })
+    }
+
+    if (
+      isForeign &&
+      mockEmployees.some(
+        (e) => String(e.sensitive_raw.passport_no || '').toUpperCase() === cleanPassportNo,
+      )
+    ) {
+      throw new ApiError({
+        status: 409,
+        code: 'DUPLICATE_PASSPORT_NO',
+        message: EMPLOYEE_ERROR_MESSAGES.DUPLICATE_PASSPORT_NO,
+        errors: { passport_no: [EMPLOYEE_ERROR_MESSAGES.DUPLICATE_PASSPORT_NO] },
+      })
+    }
+
+    // ดึงชื่อ Master Data จาก organization.js
+    const [companiesRes, teamsRes, positionsRes, locationsRes] = await Promise.all([
+      listCompanies(),
+      listTeams(),
+      listPositions(),
+      listOfficeLocations(),
+    ])
+    const companyObj = (companiesRes?.data || []).find((c) => c.id === companyId)
+    const teamObj = (teamsRes?.data || []).find((t) => t.id === Number(org.team_id))
+    const positionObj = (positionsRes?.data || []).find((p) => p.id === Number(org.position_id))
+    const locationObj = (locationsRes?.data || []).find((l) => l.id === Number(org.location_id))
+    const calendarObj = MOCK_HOLIDAY_CALENDARS.find((c) => c.id === Number(employment.calendar_id))
+
+    const newId = nextMockEmployeeId++
+    const newCode = generateUniqueMockEmployeeCode()
+    const isProbation = employment.employee_type === 'พนักงานทดลองงาน'
+
+    const created = {
+      id: newId,
+      user_id: newId,
+      employee_code: newCode,
+      status: 'active',
+      profile: {
+        nationality_type: isForeign ? 'foreign' : 'thai',
+        title_prefix: profile.title_prefix || 'นาย',
+        first_name_th: profile.first_name_th.trim(),
+        last_name_th: profile.last_name_th.trim(),
+        first_name_en: profile.first_name_en.trim(),
+        last_name_en: profile.last_name_en.trim(),
+        nickname_th: (profile.nickname_th || '').trim(),
+        nickname_en: (profile.nickname_en || '').trim(),
+        birth_date: profile.birth_date,
+        gender: profile.gender || 'male',
+      },
+      sensitive_raw: {
+        national_id: isForeign ? null : cleanNationalId,
+        passport_no: isForeign ? cleanPassportNo : null,
+        license_no: (employment.license_no || '').trim() || null,
+      },
+      contact: {
+        work_phone: contact.work_phone || companyObj?.phone || '',
+        personal_email: (contact.personal_email || '').trim(),
+        personal_phone: contact.personal_phone.trim(),
+        line_id: (contact.line_id || '').trim(),
+      },
+      addresses: {
+        registered: {
+          country: addresses.registered?.country || 'Thailand',
+          address_line: (addresses.registered?.address_line || '').trim(),
+          subdistrict: (addresses.registered?.subdistrict || '').trim(),
+          district: (addresses.registered?.district || '').trim(),
+          province: (addresses.registered?.province || '').trim(),
+          postal_code: (addresses.registered?.postal_code || '').trim(),
+        },
+        current: {
+          country: addresses.current?.country || 'Thailand',
+          address_line: (addresses.current?.address_line || '').trim(),
+          subdistrict: (addresses.current?.subdistrict || '').trim(),
+          district: (addresses.current?.district || '').trim(),
+          province: (addresses.current?.province || '').trim(),
+          postal_code: (addresses.current?.postal_code || '').trim(),
+        },
+      },
+      emergency_contact: {
+        first_name: (emergency.first_name || '').trim(),
+        last_name: (emergency.last_name || '').trim(),
+        relationship: (emergency.relationship || '').trim(),
+        phone: (emergency.phone || '').trim(),
+      },
+      account: {
+        id: newId,
+        email: account.email.trim(),
+        role: account.role_code,
+        email_verified: false,
+        is_active: true,
+      },
+      org: {
+        company_id: companyId,
+        company_name: companyObj?.name || `บริษัท #${companyId}`,
+        branch: companyObj?.branch || '',
+        work_address: companyObj?.address || '',
+        team_id: Number(org.team_id),
+        team_name: teamObj?.name || '-',
+        position_id: Number(org.position_id),
+        position_name: positionObj?.name || '-',
+        location_id: Number(org.location_id),
+        location_name: locationObj?.name || '-',
+        job_level: (org.job_level || 'พนักงาน').trim(),
+        start_date: org.start_date,
+        tenure_label: isProbation ? 'อยู่ระหว่างทดลองงาน' : 'พนักงานใหม่',
+      },
+      employment: {
+        supervisor_id: null,
+        supervisor_name: teamObj?.lead_name || 'รอระบุหัวหน้างาน',
+        calendar_id: Number(employment.calendar_id),
+        calendar_name: calendarObj?.name || '-',
+        employee_type: employment.employee_type || 'พนักงานทดลองงาน',
+        employment_type: employment.employment_type || 'รายเดือน',
+        manpower_type: employment.manpower_type || 'ใหม่',
+        contract_end_date: employment.contract_end_date || null,
+        work_in_time: normalizeTimeHHmm(employment.work_in_time),
+        work_out_time: normalizeTimeHHmm(employment.work_out_time),
+      },
+      probation: isProbation
+        ? {
+            is_in_probation: true,
+            summary_label: isForeign
+              ? 'อยู่ระหว่างทดลองงานช่วงที่ 1 (พนักงานต่างชาติ)'
+              : 'อยู่ระหว่างทดลองงาน',
+            stages: isForeign
+              ? [
+                  {
+                    stage_code: 'pre_probation',
+                    label: 'ช่วงที่ 1: ประเมินเบื้องต้น',
+                    period_label: `เริ่ม ${org.start_date}`,
+                    status: 'active',
+                    status_label: 'กำลังประเมิน',
+                  },
+                  {
+                    stage_code: 'probation',
+                    label: 'ช่วงที่ 2: ทดลองงานหลัก',
+                    period_label: 'เริ่มหลังผ่านช่วงที่ 1',
+                    status: 'pending',
+                    status_label: 'รอผลช่วงที่ 1',
+                  },
+                ]
+              : [
+                  {
+                    stage_code: 'probation',
+                    label: 'รอบทดลองงานหลัก',
+                    period_label: `เริ่ม ${org.start_date}`,
+                    status: 'active',
+                    status_label: 'กำลังประเมิน',
+                  },
+                ],
+          }
+        : {
+            is_in_probation: false,
+            summary_label: 'ผ่านการทดลองงานแล้ว',
+            stages: [],
+          },
+      employment_periods: [
+        {
+          period_id: nextMockPeriodId++,
+          company_id: companyId,
+          company_name: companyObj?.name || `บริษัท #${companyId}`,
+          start_date: org.start_date,
+          end_date: null,
+          end_reason: null,
+          is_current: true,
+        },
+      ],
+      held_assets: [],
+    }
+
+    mockEmployees = [created, ...mockEmployees]
+    return {
+      data: toEmployeeDetail(created, true),
+      message: `เพิ่มพนักงานรหัส ${newCode} เรียบร้อยแล้ว และระบบได้ส่งอีเมลยืนยันบัญชีไปยัง ${created.account.email} แล้ว`,
+    }
+  }
+
   return api.post('/v1/employees', payload)
 }
 
-export function updateEmployee(id, payload) {
+export async function updateEmployee(id, payload) {
+  if (isDevMockEnabled) {
+    await delay(180)
+    const actor = await getMockActor()
+    if (!actor || !['SA', 'ADMIN', 'HR'].includes(actor.role)) {
+      throw new ApiError({
+        status: 403,
+        code: 'FORBIDDEN_ROLE',
+        message: EMPLOYEE_ERROR_MESSAGES.FORBIDDEN_ROLE,
+      })
+    }
+
+    const existing = mockEmployees.find((e) => e.id === Number(id))
+    if (!existing) {
+      throw new ApiError({
+        status: 404,
+        code: 'EMPLOYEE_NOT_FOUND',
+        message: EMPLOYEE_ERROR_MESSAGES.EMPLOYEE_NOT_FOUND,
+      })
+    }
+
+    if (actor.role !== 'SA' && existing.org.company_id !== actor.company_id) {
+      throw new ApiError({
+        status: 403,
+        code: 'FORBIDDEN_COMPANY_SCOPE',
+        message: EMPLOYEE_ERROR_MESSAGES.FORBIDDEN_COMPANY_SCOPE,
+      })
+    }
+
+    const nextWorkIn = payload?.employment?.work_in_time ?? existing.employment.work_in_time
+    const nextWorkOut = payload?.employment?.work_out_time ?? existing.employment.work_out_time
+    const workTimeCheck = await validateWorkTimeAgainstSettings(
+      existing.org.company_id,
+      nextWorkIn,
+      nextWorkOut,
+    )
+    if (workTimeCheck.code) {
+      throw new ApiError({
+        status: 422,
+        code: workTimeCheck.code,
+        message: EMPLOYEE_ERROR_MESSAGES[workTimeCheck.code],
+        errors: workTimeCheck.errors,
+      })
+    }
+
+    const [teamsRes, positionsRes, locationsRes] = await Promise.all([
+      listTeams(),
+      listPositions(),
+      listOfficeLocations(),
+    ])
+    const nextTeamId = Number(payload?.org?.team_id ?? existing.org.team_id)
+    const nextPositionId = Number(payload?.org?.position_id ?? existing.org.position_id)
+    const nextLocationId = Number(payload?.org?.location_id ?? existing.org.location_id)
+    const nextCalendarId = Number(payload?.employment?.calendar_id ?? existing.employment.calendar_id)
+
+    const teamObj = (teamsRes?.data || []).find((t) => t.id === nextTeamId)
+    const positionObj = (positionsRes?.data || []).find((p) => p.id === nextPositionId)
+    const locationObj = (locationsRes?.data || []).find((l) => l.id === nextLocationId)
+    const calendarObj = MOCK_HOLIDAY_CALENDARS.find((c) => c.id === nextCalendarId)
+
+    const updated = {
+      ...existing,
+      profile: {
+        ...existing.profile,
+        ...(payload?.profile || {}),
+        nationality_type: existing.profile.nationality_type,
+      },
+      sensitive_raw: {
+        ...existing.sensitive_raw,
+        ...(payload?.employment?.license_no !== undefined
+          ? { license_no: String(payload.employment.license_no || '').trim() || null }
+          : {}),
+      },
+      contact: {
+        ...existing.contact,
+        ...(payload?.contact || {}),
+      },
+      addresses: {
+        registered: {
+          ...existing.addresses.registered,
+          ...(payload?.addresses?.registered || {}),
+        },
+        current: {
+          ...existing.addresses.current,
+          ...(payload?.addresses?.current || {}),
+        },
+      },
+      emergency_contact: {
+        ...existing.emergency_contact,
+        ...(payload?.emergency_contact || {}),
+      },
+      org: {
+        ...existing.org,
+        team_id: nextTeamId,
+        team_name: teamObj?.name || existing.org.team_name,
+        position_id: nextPositionId,
+        position_name: positionObj?.name || existing.org.position_name,
+        location_id: nextLocationId,
+        location_name: locationObj?.name || existing.org.location_name,
+        job_level: payload?.org?.job_level ?? existing.org.job_level,
+        start_date: payload?.org?.start_date ?? existing.org.start_date,
+      },
+      employment: {
+        ...existing.employment,
+        ...(payload?.employment || {}),
+        calendar_id: nextCalendarId,
+        calendar_name: calendarObj?.name || existing.employment.calendar_name,
+        work_in_time: normalizeTimeHHmm(nextWorkIn),
+        work_out_time: normalizeTimeHHmm(nextWorkOut),
+      },
+    }
+
+    mockEmployees = mockEmployees.map((e) => (e.id === existing.id ? updated : e))
+    return {
+      data: toEmployeeDetail(updated, true),
+      message: `บันทึกการแก้ไขข้อมูลพนักงานรหัส ${updated.employee_code} เรียบร้อยแล้ว`,
+    }
+  }
+
   return api.put(`/v1/employees/${id}`, payload)
 }
 
-export function resignEmployee(id, payload) {
-  return api.post(`/v1/employees/${id}/resign`, payload)
+export async function resignEmployee(id, { end_date, end_reason, deactivate_account = true }) {
+  if (isDevMockEnabled) {
+    await delay(180)
+    const actor = await getMockActor()
+    if (!actor || !['SA', 'ADMIN', 'HR'].includes(actor.role)) {
+      throw new ApiError({
+        status: 403,
+        code: 'FORBIDDEN_ROLE',
+        message: EMPLOYEE_ERROR_MESSAGES.FORBIDDEN_ROLE,
+      })
+    }
+
+    const target = mockEmployees.find((e) => e.id === Number(id))
+    if (!target) {
+      throw new ApiError({
+        status: 404,
+        code: 'EMPLOYEE_NOT_FOUND',
+        message: EMPLOYEE_ERROR_MESSAGES.EMPLOYEE_NOT_FOUND,
+      })
+    }
+
+    if (actor.role !== 'SA' && target.org.company_id !== actor.company_id) {
+      throw new ApiError({
+        status: 403,
+        code: 'FORBIDDEN_COMPANY_SCOPE',
+        message: EMPLOYEE_ERROR_MESSAGES.FORBIDDEN_COMPANY_SCOPE,
+      })
+    }
+
+    if (target.user_id === actor.id || target.employee_code === actor.employee_code) {
+      throw new ApiError({
+        status: 409,
+        code: 'CANNOT_RESIGN_SELF',
+        message: EMPLOYEE_ERROR_MESSAGES.CANNOT_RESIGN_SELF,
+      })
+    }
+
+    if (target.status === 'resigned') {
+      throw new ApiError({
+        status: 409,
+        code: 'ALREADY_RESIGNED',
+        message: EMPLOYEE_ERROR_MESSAGES.ALREADY_RESIGNED,
+      })
+    }
+
+    const errors = {}
+    if (!end_date) errors.end_date = ['กรุณาระบุวันที่มีผลลาออก']
+    if (!end_reason) errors.end_reason = ['กรุณาเลือกเหตุผลการสิ้นสุดการจ้าง']
+    if (Object.keys(errors).length > 0) {
+      throw new ApiError({
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        message: EMPLOYEE_ERROR_MESSAGES.VALIDATION_ERROR,
+        errors,
+      })
+    }
+
+    const updatedPeriods = target.employment_periods.map((period) =>
+      period.is_current
+        ? {
+            ...period,
+            end_date,
+            end_reason,
+            is_current: false,
+          }
+        : period,
+    )
+
+    const updated = {
+      ...target,
+      status: 'resigned',
+      account: {
+        ...target.account,
+        is_active: deactivate_account ? false : target.account.is_active,
+      },
+      org: {
+        ...target.org,
+        tenure_label: 'สิ้นสุดการจ้างแล้ว',
+      },
+      probation: {
+        is_in_probation: false,
+        summary_label: 'สิ้นสุดการจ้างแล้ว',
+        stages: target.probation?.stages || [],
+      },
+      employment_periods: updatedPeriods,
+    }
+
+    mockEmployees = mockEmployees.map((e) => (e.id === target.id ? updated : e))
+    const suffix = deactivate_account ? ' และปิดการใช้งานบัญชีผู้ใช้แล้ว' : ''
+    return {
+      data: toEmployeeDetail(updated, true),
+      message: `ปรับสถานะพนักงานรหัส ${updated.employee_code} เป็นลาออกเรียบร้อยแล้ว${suffix}`,
+    }
+  }
+
+  return api.post(`/v1/employees/${id}/resign`, {
+    end_date,
+    end_reason,
+    deactivate_account: Boolean(deactivate_account),
+  })
 }
 
-export function rehireEmployee(id, payload) {
-  return api.post(`/v1/employees/${id}/rehire`, payload)
+export async function getMyProfile() {
+  if (isDevMockEnabled) {
+    await delay()
+    const actor = await getMockActor()
+    if (!actor) {
+      throw new ApiError({
+        status: 401,
+        code: 'UNAUTHENTICATED',
+        message: EMPLOYEE_ERROR_MESSAGES.UNAUTHENTICATED,
+      })
+    }
+    const found = mockEmployees.find(
+      (e) => e.user_id === actor.id || e.employee_code === actor.employee_code,
+    )
+    if (!found) {
+      throw new ApiError({
+        status: 404,
+        code: 'PROFILE_NOT_FOUND',
+        message: EMPLOYEE_ERROR_MESSAGES.PROFILE_NOT_FOUND,
+      })
+    }
+    return { data: toEmployeeDetail(found, true) }
+  }
+
+  return api.get('/v1/me/profile')
+}
+
+export async function listHolidayCalendars(companyId) {
+  if (isDevMockEnabled) {
+    await delay(80)
+    const id = Number(companyId)
+    const list = id
+      ? MOCK_HOLIDAY_CALENDARS.filter((c) => c.company_id === id)
+      : MOCK_HOLIDAY_CALENDARS
+    return {
+      data: (list.length > 0 ? list : [MOCK_HOLIDAY_CALENDARS[0]]).map((c) => ({ ...c })),
+    }
+  }
+
+  const params = new URLSearchParams()
+  if (companyId) params.set('company_id', String(companyId))
+  const qs = params.toString()
+  return api.get(`/v1/holiday-calendars${qs ? `?${qs}` : ''}`)
 }

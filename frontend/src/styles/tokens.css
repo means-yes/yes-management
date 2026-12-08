@@ -103,6 +103,16 @@
   --geofence-bg: rgba(36, 82, 253, 0.16);
   --pin-shadow: 0 2px 6px rgba(22, 30, 49, 0.25);
 
+  /* กราฟประวัติระบบ (Audit Log 7 วัน) และกล่อง Diff ก่อน–หลัง (อิงจาก audit-log.html) */
+  --chart-audit-create: #16B378;
+  --chart-audit-update: #4C74FF;
+  --chart-audit-delete: #F04438;
+  --chart-audit-empty: var(--border-color);
+  --diff-before-bg: var(--color-danger-soft);
+  --diff-before-border: var(--color-danger-border);
+  --diff-after-bg: var(--color-success-soft);
+  --diff-after-border: var(--color-success-border);
+
   /* ฟอนต์และขนาดตัวอักษร (อิงจาก mockup: base 14px) */
   --font-sans: 'Noto Sans Thai', 'Leelawadee UI', system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

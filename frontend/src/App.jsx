@@ -5,6 +5,7 @@ import { AuthProvider } from './contexts/AuthContext.jsx'
 import { useAuth } from './contexts/authContextValue.js'
 import HealthCheckPage from './pages/HealthCheckPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
+import AuditLogPage from './pages/admin/AuditLogPage.jsx'
 import EmployeesPage from './pages/admin/EmployeesPage.jsx'
 import HolidaysPage from './pages/admin/HolidaysPage.jsx'
 import OrganizationPage from './pages/admin/OrganizationPage.jsx'
@@ -181,7 +182,7 @@ export default function App() {
             <Route
               path="/admin/employees"
               element={
-                <RequireRole allowedRoles={HR_UP}>
+                <RequireRole allowedRoles={LEAD_UP}>
                   <EmployeesPage />
                 </RequireRole>
               }
@@ -282,11 +283,7 @@ export default function App() {
               path="/admin/audit-log"
               element={
                 <RequireRole allowedRoles={SA_ONLY}>
-                  <PlaceholderPage
-                    title="ประวัติระบบ (Audit)"
-                    featureLabel="F14 ประวัติระบบ"
-                    description="ตรวจสอบประวัติการแก้ไขข้อมูลสำคัญและการเปลี่ยนแปลงสิทธิ์ย้อนหลัง"
-                  />
+                  <AuditLogPage />
                 </RequireRole>
               }
             />

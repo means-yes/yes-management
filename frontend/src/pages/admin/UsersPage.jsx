@@ -64,14 +64,6 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
   async function handleSubmit(event) {
     event.preventDefault()
     if (!selectedUserId || !confirmed) return
-    if (!reason.trim()) {
-      setError({
-        code: 'VALIDATION_ERROR',
-        message: 'กรุณาระบุเหตุผลการแต่งตั้งหรือปรับเปลี่ยนสิทธิ์เพื่อบันทึกลงประวัติระบบ',
-        errors: { reason: ['กรุณาระบุเหตุผลการแต่งตั้งหรือปรับเปลี่ยนสิทธิ์'] },
-      })
-      return
-    }
     setError(null)
     setSubmitting(true)
     try {

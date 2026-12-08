@@ -1,0 +1,1115 @@
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import {
+  EMPLOYEE_TYPE_OPTIONS,
+  EMPLOYMENT_TYPE_OPTIONS,
+  GENDER_LABELS,
+  GENDER_OPTIONS,
+  RESIGN_REASON_LABELS,
+  TITLE_PREFIX_OPTIONS,
+  getEmployee,
+  listHolidayCalendars,
+  normalizeEmployeeError,
+  updateEmployee,
+} from '../../api/employees.js'
+import { getSystemSettings } from '../../api/settings.js'
+import { ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+
+const DETAIL_TABS = [
+  { id: 'personal', label: 'ข้อมูลส่วนตัว' },
+  { id: 'contact', label: 'การติดต่อและที่อยู่' },
+  { id: 'org', label: 'องค์กรและการจ้างงาน' },
+]
+
+function buildFormFromDetail(detail) {
+  return {
+    title_prefix: detail.profile?.title_prefix || 'นาย',
+    first_name_th: detail.profile?.first_name_th || '',
+    last_name_th: detail.profile?.last_name_th || '',
+    first_name_en: detail.profile?.first_name_en || '',
+    last_name_en: detail.profile?.last_name_en || '',
+    nickname_th: detail.profile?.nickname_th || '',
+    nickname_en: detail.profile?.nickname_en || '',
+    gender: detail.profile?.gender || 'male',
+    birth_date: detail.profile?.birth_date || '',
+    license_no: detail.sensitive_fields?.license_no || '',
+    personal_phone: detail.contact?.personal_phone || '',
+    work_phone: detail.contact?.work_phone || '',
+    personal_email: detail.contact?.personal_email || '',
+    line_id: detail.contact?.line_id || '',
+    registered_address: {
+      country: detail.addresses?.registered?.country || 'Thailand',
+      address_line: detail.addresses?.registered?.address_line || '',
+      subdistrict: detail.addresses?.registered?.subdistrict || '',
+      district: detail.addresses?.registered?.district || '',
+      province: detail.addresses?.registered?.province || '',
+      postal_code: detail.addresses?.registered?.postal_code || '',
+    },
+    current_address: {
+      country: detail.addresses?.current?.country || 'Thailand',
+      address_line: detail.addresses?.current?.address_line || '',
+      subdistrict: detail.addresses?.current?.subdistrict || '',
+      district: detail.addresses?.current?.district || '',
+      province: detail.addresses?.current?.province || '',
+      postal_code: detail.addresses?.current?.postal_code || '',
+    },
+    emergency_first_name: detail.emergency_contact?.first_name || '',
+    emergency_last_name: detail.emergency_contact?.last_name || '',
+    emergency_relationship: detail.emergency_contact?.relationship || '',
+    emergency_phone: detail.emergency_contact?.phone || '',
+    team_id: detail.org?.team_id ? String(detail.org.team_id) : '',
+    position_id: detail.org?.position_id ? String(detail.org.position_id) : '',
+    location_id: detail.org?.location_id ? String(detail.org.location_id) : '',
+    job_level: detail.org?.job_level || '',
+    start_date: detail.org?.start_date || '',
+    calendar_id: detail.employment?.calendar_id ? String(detail.employment.calendar_id) : '',
+    employee_type: detail.employment?.employee_type || 'พนักงานประจำ',
+    employment_type: detail.employment?.employment_type || 'รายเดือน',
+    work_in_time: detail.employment?.work_in_time || '',
+    work_out_time: detail.employment?.work_out_time || '',
+  }
+}
+
+export default function EmployeeDetailModal({
+  employeeId,
+  canManage,
+  teams = [],
+  positions = [],
+  locations = [],
+  onClose,
+  onSaved,
+}) {
+  if (!employeeId) return null
+  return (
+    <EmployeeDetailModalContent
+      key={employeeId}
+      employeeId={employeeId}
+      canManage={canManage}
+      teams={teams}
+      positions={positions}
+      locations={locations}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
+  )
+}
+
+function EmployeeDetailModalContent({
+  employeeId,
+  canManage,
+  teams,
+  positions,
+  locations,
+  onClose,
+  onSaved,
+}) {
+  const baseId = useId()
+  const titleId = `${baseId}-title`
+  const closeBtnRef = useRef(null)
+
+  const [detail, setDetail] = useState(null)
+  const [form, setForm] = useState(null)
+  const [activeTab, setActiveTab] = useState('personal')
+  const [revealSensitive, setRevealSensitive] = useState(false)
+
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
+  const [reloadTick, setReloadTick] = useState(0)
+
+  const [companySettings, setCompanySettings] = useState(null)
+  const [calendars, setCalendars] = useState([])
+
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState(null)
+  const [fieldErrors, setFieldErrors] = useState({})
+
+  useEffect(() => {
+    closeBtnRef.current?.focus()
+    function handleKeyDown(event) {
+      if (event.key === 'Escape' && !saving) {
+        onClose?.()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [saving, onClose])
+
+  useEffect(() => {
+    let cancelled = false
+
+    getEmployee(employeeId)
+      .then(async (res) => {
+        if (cancelled) return
+        const data = res?.data || null
+        setDetail(data)
+        if (data) {
+          setForm(buildFormFromDetail(data))
+          if (canManage && data.org?.company_id) {
+            try {
+              const [settingsRes, calRes] = await Promise.all([
+                getSystemSettings(data.org.company_id),
+                listHolidayCalendars(data.org.company_id),
+              ])
+              if (!cancelled) {
+                setCompanySettings(settingsRes?.data || null)
+                setCalendars(calRes?.data || [])
+              }
+            } catch {
+              // ไม่บล็อกการแสดงรายละเอียดหากโหลด settings/calendars ไม่สำเร็จ
+            }
+          }
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setLoadError(normalizeEmployeeError(err))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [employeeId, canManage, reloadTick])
+
+  const companyId = detail?.org?.company_id
+
+  const companyTeams = useMemo(
+    () => teams.filter((t) => !companyId || Number(t.company_id) === Number(companyId)),
+    [teams, companyId],
+  )
+  const companyPositions = useMemo(
+    () => positions.filter((p) => !companyId || Number(p.company_id) === Number(companyId)),
+    [positions, companyId],
+  )
+  const companyLocations = useMemo(
+    () => locations.filter((l) => !companyId || Number(l.company_id) === Number(companyId)),
+    [locations, companyId],
+  )
+
+  function handleTabChange(nextTab) {
+    setActiveTab(nextTab)
+    setRevealSensitive(false)
+  }
+
+  function handleTabKeyDown(event, index) {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      const next = DETAIL_TABS[(index + 1) % DETAIL_TABS.length]
+      handleTabChange(next.id)
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      const prev = DETAIL_TABS[(index - 1 + DETAIL_TABS.length) % DETAIL_TABS.length]
+      handleTabChange(prev.id)
+    }
+  }
+
+  function updateField(name, value) {
+    setForm((prev) => (prev ? { ...prev, [name]: value } : prev))
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev }
+        delete next[name]
+        return next
+      })
+    }
+  }
+
+  function updateAddress(type, key, value) {
+    setForm((prev) => (prev ? { ...prev, [type]: { ...prev[type], [key]: value } } : prev))
+  }
+
+  async function handleSave(event) {
+    event.preventDefault()
+    if (!canManage || !form || !detail) return
+
+    const errors = {}
+    if (!form.first_name_th.trim()) errors.first_name_th = 'กรุณาระบุชื่อ (ภาษาไทย)'
+    if (!form.last_name_th.trim()) errors.last_name_th = 'กรุณาระบุนามสกุล (ภาษาไทย)'
+    if (
+      companySettings?.checkin_open_time &&
+      companySettings?.work_start &&
+      form.work_in_time &&
+      (form.work_in_time < companySettings.checkin_open_time ||
+        form.work_in_time > companySettings.work_start)
+    ) {
+      errors.work_in_time = `เวลาเข้างานต้องอยู่ระหว่าง ${companySettings.checkin_open_time} ถึง ${companySettings.work_start}`
+    }
+    if (form.work_in_time && form.work_out_time && form.work_out_time <= form.work_in_time) {
+      errors.work_out_time = 'เวลาเลิกงานต้องช้ากว่าเวลาเข้างาน'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      setSaveError({
+        code: 'VALIDATION_ERROR',
+        message: 'กรุณาตรวจสอบข้อมูลที่กรอกให้ครบถ้วนและถูกต้อง',
+      })
+      return
+    }
+
+    setSaving(true)
+    setSaveError(null)
+    setFieldErrors({})
+
+    try {
+      const payload = {
+        profile: {
+          title_prefix: form.title_prefix,
+          first_name_th: form.first_name_th.trim(),
+          last_name_th: form.last_name_th.trim(),
+          first_name_en: form.first_name_en.trim(),
+          last_name_en: form.last_name_en.trim(),
+          nickname_th: form.nickname_th.trim(),
+          nickname_en: form.nickname_en.trim(),
+          gender: form.gender,
+          birth_date: form.birth_date,
+        },
+        contact: {
+          work_phone: form.work_phone.trim(),
+          personal_phone: form.personal_phone.trim(),
+          personal_email: form.personal_email.trim(),
+          line_id: form.line_id.trim(),
+        },
+        addresses: {
+          registered: { ...form.registered_address },
+          current: { ...form.current_address },
+        },
+        emergency_contact: {
+          first_name: form.emergency_first_name.trim(),
+          last_name: form.emergency_last_name.trim(),
+          relationship: form.emergency_relationship.trim(),
+          phone: form.emergency_phone.trim(),
+        },
+        org: {
+          team_id: Number(form.team_id),
+          position_id: Number(form.position_id),
+          location_id: Number(form.location_id),
+          job_level: form.job_level.trim(),
+          start_date: form.start_date,
+        },
+        employment: {
+          calendar_id: Number(form.calendar_id),
+          employee_type: form.employee_type,
+          employment_type: form.employment_type,
+          ...(revealSensitive ? { license_no: form.license_no.trim() || null } : {}),
+          work_in_time: form.work_in_time,
+          work_out_time: form.work_out_time,
+        },
+      }
+
+      const response = await updateEmployee(detail.id, payload)
+      if (response?.data) {
+        setDetail(response.data)
+        setForm(buildFormFromDetail(response.data))
+      }
+      setRevealSensitive(false)
+      onSaved?.(response)
+    } catch (err) {
+      const normalized = normalizeEmployeeError(err)
+      setSaveError(normalized)
+      if (normalized.errors && Object.keys(normalized.errors).length > 0) {
+        setFieldErrors(normalized.errors)
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const isForeign = detail?.profile?.nationality_type === 'foreign'
+  const canRevealDoc = Boolean(canManage && detail?.sensitive_fields?.can_reveal)
+  const docLabel = isForeign ? 'เลขหนังสือเดินทาง (Passport No.)' : 'เลขประจำตัวประชาชน (13 หลัก)'
+  const docDisplayValue = canRevealDoc
+    ? revealSensitive
+      ? (isForeign ? detail?.sensitive_fields?.passport_no : detail?.sensitive_fields?.national_id) ||
+        'ไม่ได้ระบุ'
+      : (isForeign
+          ? detail?.sensitive_fields?.passport_no_masked
+          : detail?.sensitive_fields?.national_id_masked) || 'ไม่ได้ระบุ'
+    : null
+
+  const licenseDisplayValue = canRevealDoc
+    ? revealSensitive
+      ? detail?.sensitive_fields?.license_no || 'ไม่ได้ระบุ'
+      : detail?.sensitive_fields?.license_no_masked || 'ไม่ได้ระบุ'
+    : null
+
+  return (
+    <div
+      className="dialog-backdrop"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !saving) {
+          onClose?.()
+        }
+      }}
+    >
+      <div
+        className="dialog-panel emp-modal-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
+        <div className="emp-modal-head">
+          <div>
+            <h2 id={titleId} className="emp-modal-title">
+              <span>{detail?.full_name_th || 'รายละเอียดข้อมูลพนักงาน'}</span>
+              {detail?.employee_code && (
+                <StatusBadge variant="neutral" label={detail.employee_code} showDot={false} />
+              )}
+              {detail?.status === 'resigned' && (
+                <StatusBadge variant="danger" label="ลาออกแล้ว" />
+              )}
+            </h2>
+            {detail && (
+              <p className="emp-modal-sub">
+                {detail.full_name_en} · {detail.org?.company_name} · {detail.org?.team_name} ·{' '}
+                {detail.org?.position_name}
+              </p>
+            )}
+          </div>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onClose}
+            disabled={saving}
+          >
+            ปิด
+          </button>
+        </div>
+
+        {loading && (
+          <div className="data-table__state">กำลังโหลดข้อมูลรายละเอียดพนักงาน...</div>
+        )}
+
+        {!loading && loadError && (
+          <ErrorMessage
+            title="ไม่สามารถโหลดรายละเอียดพนักงานได้"
+            error={loadError}
+            onRetry={() => {
+              setLoading(true)
+              setLoadError(null)
+              setRevealSensitive(false)
+              setReloadTick((prev) => prev + 1)
+            }}
+            showCode
+          />
+        )}
+
+        {!loading && !loadError && detail && form && (
+          <form onSubmit={handleSave} className="emp-modal-body" noValidate>
+            {saveError && (
+              <ErrorMessage
+                title="ไม่สามารถบันทึกการแก้ไขได้"
+                error={saveError}
+                onDismiss={() => setSaveError(null)}
+                showCode
+              />
+            )}
+
+            {/* 3 Tabs */}
+            <div className="tabs-bar" role="tablist" aria-label="หมวดข้อมูลพนักงาน">
+              {DETAIL_TABS.map((tab, idx) => (
+                <button
+                  key={tab.id}
+                  id={`${baseId}-tab-${tab.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  aria-controls={`${baseId}-panel-${tab.id}`}
+                  className={`tab-btn ${activeTab === tab.id ? 'tab-btn--active' : ''}`}
+                  onClick={() => handleTabChange(tab.id)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Tab 1: ข้อมูลส่วนตัว */}
+            {activeTab === 'personal' && (
+              <div
+                id={`${baseId}-panel-personal`}
+                role="tabpanel"
+                aria-labelledby={`${baseId}-tab-personal`}
+              >
+                {/* กล่องเอกสารลับ */}
+                <div className="sensitive-box" style={{ marginBottom: 'var(--space-4)' }}>
+                  <div className="sensitive-row">
+                    <div>
+                      <div className="kv-k">ข้อมูลเอกสารยืนยันตัวตน (เข้ารหัส)</div>
+                      {!canRevealDoc && (
+                        <div className="mut">
+                          สงวนสิทธิ์การเข้าถึงข้อมูลเอกสารลับ (แสดงเฉพาะฝ่าย HR / Admin / Super admin)
+                        </div>
+                      )}
+                    </div>
+                    {canRevealDoc ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => setRevealSensitive((prev) => !prev)}
+                      >
+                        {revealSensitive ? 'ซ่อนเลข' : 'แสดงเลขเต็ม'}
+                      </button>
+                    ) : (
+                      <StatusBadge variant="neutral" label="สงวนสิทธิ์" showDot={false} />
+                    )}
+                  </div>
+
+                  {canRevealDoc && (
+                    <>
+                      <div className="sensitive-row">
+                        <span className="kv-k">{docLabel}</span>
+                        <span className="mono">{docDisplayValue}</span>
+                      </div>
+                      <div className="sensitive-row">
+                        <span className="kv-k">เลขที่ใบขับขี่</span>
+                        <span className="mono">{licenseDisplayValue}</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="emp-form-grid">
+                  <FormField label="สัญชาติ" htmlFor={`${baseId}-d-nat`}>
+                    <input
+                      id={`${baseId}-d-nat`}
+                      type="text"
+                      className="input-control emp-readonly-input"
+                      value={isForeign ? 'ต่างชาติ (Passport)' : 'ไทย'}
+                      readOnly
+                    />
+                  </FormField>
+
+                  <FormField label="คำนำหน้า" htmlFor={`${baseId}-d-prefix`}>
+                    <select
+                      id={`${baseId}-d-prefix`}
+                      className="input-control"
+                      value={form.title_prefix}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('title_prefix', e.target.value)}
+                    >
+                      {TITLE_PREFIX_OPTIONS.map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+
+                  <FormField
+                    label="ชื่อ (ภาษาไทย)"
+                    htmlFor={`${baseId}-d-fnth`}
+                    required={canManage}
+                    error={fieldErrors.first_name_th}
+                  >
+                    <input
+                      id={`${baseId}-d-fnth`}
+                      type="text"
+                      className="input-control"
+                      value={form.first_name_th}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('first_name_th', e.target.value)}
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="นามสกุล (ภาษาไทย)"
+                    htmlFor={`${baseId}-d-lnth`}
+                    required={canManage}
+                    error={fieldErrors.last_name_th}
+                  >
+                    <input
+                      id={`${baseId}-d-lnth`}
+                      type="text"
+                      className="input-control"
+                      value={form.last_name_th}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('last_name_th', e.target.value)}
+                    />
+                  </FormField>
+
+                  <FormField label="ชื่อ (ภาษาอังกฤษ)" htmlFor={`${baseId}-d-fnen`}>
+                    <input
+                      id={`${baseId}-d-fnen`}
+                      type="text"
+                      className="input-control"
+                      value={form.first_name_en}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('first_name_en', e.target.value)}
+                    />
+                  </FormField>
+
+                  <FormField label="นามสกุล (ภาษาอังกฤษ)" htmlFor={`${baseId}-d-lnen`}>
+                    <input
+                      id={`${baseId}-d-lnen`}
+                      type="text"
+                      className="input-control"
+                      value={form.last_name_en}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('last_name_en', e.target.value)}
+                    />
+                  </FormField>
+
+                  <FormField label="ชื่อเล่น (ไทย)" htmlFor={`${baseId}-d-nnth`}>
+                    <input
+                      id={`${baseId}-d-nnth`}
+                      type="text"
+                      className="input-control"
+                      value={form.nickname_th}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('nickname_th', e.target.value)}
+                    />
+                  </FormField>
+
+                  <FormField label="ชื่อเล่น (อังกฤษ)" htmlFor={`${baseId}-d-nnen`}>
+                    <input
+                      id={`${baseId}-d-nnen`}
+                      type="text"
+                      className="input-control"
+                      value={form.nickname_en}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('nickname_en', e.target.value)}
+                    />
+                  </FormField>
+
+                  <FormField label="เพศ" htmlFor={`${baseId}-d-gender`}>
+                    {canManage ? (
+                      <select
+                        id={`${baseId}-d-gender`}
+                        className="input-control"
+                        value={form.gender}
+                        onChange={(e) => updateField('gender', e.target.value)}
+                      >
+                        {GENDER_OPTIONS.map((g) => (
+                          <option key={g.value} value={g.value}>
+                            {g.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        id={`${baseId}-d-gender`}
+                        type="text"
+                        className="input-control emp-readonly-input"
+                        value={GENDER_LABELS[form.gender] || form.gender}
+                        readOnly
+                      />
+                    )}
+                  </FormField>
+
+                  <FormField label="วันเดือนปีเกิด" htmlFor={`${baseId}-d-dob`}>
+                    <input
+                      id={`${baseId}-d-dob`}
+                      type="date"
+                      className="input-control"
+                      value={form.birth_date}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('birth_date', e.target.value)}
+                    />
+                  </FormField>
+
+                  {canManage && revealSensitive && (
+                    <FormField label="แก้ไขเลขที่ใบขับขี่" htmlFor={`${baseId}-d-lic`}>
+                      <input
+                        id={`${baseId}-d-lic`}
+                        type="text"
+                        className="input-control"
+                        value={form.license_no}
+                        onChange={(e) => updateField('license_no', e.target.value)}
+                        placeholder="เว้นว่างหากไม่มี"
+                      />
+                    </FormField>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Tab 2: การติดต่อและที่อยู่ */}
+            {activeTab === 'contact' && (
+              <div
+                id={`${baseId}-panel-contact`}
+                role="tabpanel"
+                aria-labelledby={`${baseId}-tab-contact`}
+              >
+                <div className="emp-form-grid">
+                  <FormField label="อีเมลบริษัท (แก้ไขผ่านหน้าบัญชีผู้ใช้)" htmlFor={`${baseId}-c-email`}>
+                    <input
+                      id={`${baseId}-c-email`}
+                      type="email"
+                      className="input-control emp-readonly-input"
+                      value={detail.account?.email || '-'}
+                      readOnly
+                    />
+                  </FormField>
+
+                  <FormField label="เบอร์โทรศัพท์มือถือ" htmlFor={`${baseId}-c-phone`}>
+                    <input
+                      id={`${baseId}-c-phone`}
+                      type="tel"
+                      className="input-control"
+                      value={form.personal_phone}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('personal_phone', e.target.value)}
+                    />
+                  </FormField>
+
+                  <FormField label="เบอร์โทรศัพท์ที่ทำงาน" htmlFor={`${baseId}-c-wphone`}>
+                    <input
+                      id={`${baseId}-c-wphone`}
+                      type="tel"
+                      className="input-control"
+                      value={form.work_phone}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('work_phone', e.target.value)}
+                    />
+                  </FormField>
+
+                  <FormField label="อีเมลส่วนตัว" htmlFor={`${baseId}-c-pemail`}>
+                    <input
+                      id={`${baseId}-c-pemail`}
+                      type="email"
+                      className="input-control"
+                      value={form.personal_email}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('personal_email', e.target.value)}
+                    />
+                  </FormField>
+
+                  <FormField label="LINE ID" htmlFor={`${baseId}-c-line`}>
+                    <input
+                      id={`${baseId}-c-line`}
+                      type="text"
+                      className="input-control"
+                      value={form.line_id}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('line_id', e.target.value)}
+                    />
+                  </FormField>
+                </div>
+
+                <h4 className="emp-section-title">ที่อยู่ตามทะเบียนบ้าน</h4>
+                <div className="emp-address-grid">
+                  <div className="emp-form-grid__full">
+                    <FormField label="ที่อยู่" htmlFor={`${baseId}-c-regline`}>
+                      <input
+                        id={`${baseId}-c-regline`}
+                        type="text"
+                        className="input-control"
+                        value={form.registered_address.address_line}
+                        disabled={!canManage}
+                        onChange={(e) => updateAddress('registered_address', 'address_line', e.target.value)}
+                      />
+                    </FormField>
+                  </div>
+                  <FormField label="แขวง / ตำบล" htmlFor={`${baseId}-c-regsub`}>
+                    <input
+                      id={`${baseId}-c-regsub`}
+                      type="text"
+                      className="input-control"
+                      value={form.registered_address.subdistrict}
+                      disabled={!canManage}
+                      onChange={(e) => updateAddress('registered_address', 'subdistrict', e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="เขต / อำเภอ" htmlFor={`${baseId}-c-regdist`}>
+                    <input
+                      id={`${baseId}-c-regdist`}
+                      type="text"
+                      className="input-control"
+                      value={form.registered_address.district}
+                      disabled={!canManage}
+                      onChange={(e) => updateAddress('registered_address', 'district', e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="จังหวัด" htmlFor={`${baseId}-c-regprov`}>
+                    <input
+                      id={`${baseId}-c-regprov`}
+                      type="text"
+                      className="input-control"
+                      value={form.registered_address.province}
+                      disabled={!canManage}
+                      onChange={(e) => updateAddress('registered_address', 'province', e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="รหัสไปรษณีย์" htmlFor={`${baseId}-c-regzip`}>
+                    <input
+                      id={`${baseId}-c-regzip`}
+                      type="text"
+                      className="input-control"
+                      value={form.registered_address.postal_code}
+                      disabled={!canManage}
+                      onChange={(e) => updateAddress('registered_address', 'postal_code', e.target.value)}
+                    />
+                  </FormField>
+                </div>
+
+                <h4 className="emp-section-title">ที่อยู่ปัจจุบัน</h4>
+                <div className="emp-address-grid">
+                  <div className="emp-form-grid__full">
+                    <FormField label="ที่อยู่" htmlFor={`${baseId}-c-curline`}>
+                      <input
+                        id={`${baseId}-c-curline`}
+                        type="text"
+                        className="input-control"
+                        value={form.current_address.address_line}
+                        disabled={!canManage}
+                        onChange={(e) => updateAddress('current_address', 'address_line', e.target.value)}
+                      />
+                    </FormField>
+                  </div>
+                  <FormField label="แขวง / ตำบล" htmlFor={`${baseId}-c-cursub`}>
+                    <input
+                      id={`${baseId}-c-cursub`}
+                      type="text"
+                      className="input-control"
+                      value={form.current_address.subdistrict}
+                      disabled={!canManage}
+                      onChange={(e) => updateAddress('current_address', 'subdistrict', e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="เขต / อำเภอ" htmlFor={`${baseId}-c-curdist`}>
+                    <input
+                      id={`${baseId}-c-curdist`}
+                      type="text"
+                      className="input-control"
+                      value={form.current_address.district}
+                      disabled={!canManage}
+                      onChange={(e) => updateAddress('current_address', 'district', e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="จังหวัด" htmlFor={`${baseId}-c-curprov`}>
+                    <input
+                      id={`${baseId}-c-curprov`}
+                      type="text"
+                      className="input-control"
+                      value={form.current_address.province}
+                      disabled={!canManage}
+                      onChange={(e) => updateAddress('current_address', 'province', e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="รหัสไปรษณีย์" htmlFor={`${baseId}-c-curzip`}>
+                    <input
+                      id={`${baseId}-c-curzip`}
+                      type="text"
+                      className="input-control"
+                      value={form.current_address.postal_code}
+                      disabled={!canManage}
+                      onChange={(e) => updateAddress('current_address', 'postal_code', e.target.value)}
+                    />
+                  </FormField>
+                </div>
+
+                <h4 className="emp-section-title">ผู้ติดต่อกรณีฉุกเฉิน</h4>
+                <div className="emp-form-grid">
+                  <FormField label="ชื่อ" htmlFor={`${baseId}-c-emfn`}>
+                    <input
+                      id={`${baseId}-c-emfn`}
+                      type="text"
+                      className="input-control"
+                      value={form.emergency_first_name}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('emergency_first_name', e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="นามสกุล" htmlFor={`${baseId}-c-emln`}>
+                    <input
+                      id={`${baseId}-c-emln`}
+                      type="text"
+                      className="input-control"
+                      value={form.emergency_last_name}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('emergency_last_name', e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="ความสัมพันธ์" htmlFor={`${baseId}-c-emrel`}>
+                    <input
+                      id={`${baseId}-c-emrel`}
+                      type="text"
+                      className="input-control"
+                      value={form.emergency_relationship}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('emergency_relationship', e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="เบอร์ติดต่อฉุกเฉิน" htmlFor={`${baseId}-c-emphone`}>
+                    <input
+                      id={`${baseId}-c-emphone`}
+                      type="tel"
+                      className="input-control"
+                      value={form.emergency_phone}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('emergency_phone', e.target.value)}
+                    />
+                  </FormField>
+                </div>
+              </div>
+            )}
+
+            {/* Tab 3: องค์กรและการจ้างงาน */}
+            {activeTab === 'org' && (
+              <div
+                id={`${baseId}-panel-org`}
+                role="tabpanel"
+                aria-labelledby={`${baseId}-tab-org`}
+              >
+                <div className="emp-form-grid">
+                  <div className="emp-form-grid__full">
+                    <FormField label="บริษัทที่สังกัด (1 คน ต่อ 1 บริษัท)" htmlFor={`${baseId}-o-comp`}>
+                      <input
+                        id={`${baseId}-o-comp`}
+                        type="text"
+                        className="input-control emp-readonly-input"
+                        value={`${detail.org?.company_name || '-'} — ${detail.org?.branch || ''}`}
+                        readOnly
+                      />
+                    </FormField>
+                  </div>
+
+                  <FormField label="ทีม / สังกัด" htmlFor={`${baseId}-o-team`}>
+                    <select
+                      id={`${baseId}-o-team`}
+                      className="input-control"
+                      value={form.team_id}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('team_id', e.target.value)}
+                    >
+                      {companyTeams.map((t) => (
+                        <option key={t.id} value={String(t.id)}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+
+                  <FormField label="ตำแหน่งงาน" htmlFor={`${baseId}-o-pos`}>
+                    <select
+                      id={`${baseId}-o-pos`}
+                      className="input-control"
+                      value={form.position_id}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('position_id', e.target.value)}
+                    >
+                      {companyPositions.map((p) => (
+                        <option key={p.id} value={String(p.id)}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+
+                  <FormField label="ประเภทพนักงาน" htmlFor={`${baseId}-o-etype`}>
+                    <select
+                      id={`${baseId}-o-etype`}
+                      className="input-control"
+                      value={form.employee_type}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('employee_type', e.target.value)}
+                    >
+                      {EMPLOYEE_TYPE_OPTIONS.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+
+                  <FormField label="ประเภทการจ้าง" htmlFor={`${baseId}-o-empmode`}>
+                    <select
+                      id={`${baseId}-o-empmode`}
+                      className="input-control"
+                      value={form.employment_type}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('employment_type', e.target.value)}
+                    >
+                      {EMPLOYMENT_TYPE_OPTIONS.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+
+                  <FormField label="วันเริ่มงาน" htmlFor={`${baseId}-o-start`}>
+                    <input
+                      id={`${baseId}-o-start`}
+                      type="date"
+                      className="input-control"
+                      value={form.start_date}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('start_date', e.target.value)}
+                    />
+                  </FormField>
+
+                  <FormField label="สถานที่ทำงาน / จุดลงเวลา" htmlFor={`${baseId}-o-loc`}>
+                    <select
+                      id={`${baseId}-o-loc`}
+                      className="input-control"
+                      value={form.location_id}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('location_id', e.target.value)}
+                    >
+                      {companyLocations.map((l) => (
+                        <option key={l.id} value={String(l.id)}>
+                          {l.name}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+
+                  <FormField
+                    label="เวลาเข้างานรายบุคคล"
+                    htmlFor={`${baseId}-o-win`}
+                    error={fieldErrors.work_in_time}
+                    helperText={
+                      companySettings
+                        ? `ช่วงที่อนุญาต: ${companySettings.checkin_open_time} – ${companySettings.work_start}`
+                        : undefined
+                    }
+                  >
+                    <input
+                      id={`${baseId}-o-win`}
+                      type="time"
+                      className="input-control"
+                      value={form.work_in_time}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('work_in_time', e.target.value)}
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="เวลาเลิกงานรายบุคคล"
+                    htmlFor={`${baseId}-o-wout`}
+                    error={fieldErrors.work_out_time}
+                  >
+                    <input
+                      id={`${baseId}-o-wout`}
+                      type="time"
+                      className="input-control"
+                      value={form.work_out_time}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('work_out_time', e.target.value)}
+                    />
+                  </FormField>
+
+                  <div className="emp-form-grid__full">
+                    <FormField label="ปฏิทินวันหยุด" htmlFor={`${baseId}-o-cal`}>
+                      {canManage && calendars.length > 0 ? (
+                        <select
+                          id={`${baseId}-o-cal`}
+                          className="input-control"
+                          value={form.calendar_id}
+                          onChange={(e) => updateField('calendar_id', e.target.value)}
+                        >
+                          {calendars.map((c) => (
+                            <option key={c.id} value={String(c.id)}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          id={`${baseId}-o-cal`}
+                          type="text"
+                          className="input-control emp-readonly-input"
+                          value={detail.employment?.calendar_name || '-'}
+                          readOnly
+                        />
+                      )}
+                    </FormField>
+                  </div>
+                </div>
+
+                {/* ทรัพย์สินที่ถือครองอยู่ */}
+                <h4 className="emp-section-title">
+                  ทรัพย์สินบริษัทที่ถือครองอยู่ ({detail.held_assets?.length || 0} รายการ)
+                </h4>
+                {detail.held_assets && detail.held_assets.length > 0 ? (
+                  <div className="emp-assets-list" style={{ marginBottom: 'var(--space-4)' }}>
+                    {detail.held_assets.map((asset) => (
+                      <div key={asset.id} className="emp-asset-chip">
+                        <span>
+                          <span className="mono">{asset.asset_code}</span> · {asset.name}
+                        </span>
+                        <StatusBadge variant="info" label={asset.category} showDot={false} />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mut" style={{ marginBottom: 'var(--space-4)' }}>
+                    ไม่มีรายการทรัพย์สินที่ถือครองค้างอยู่
+                  </p>
+                )}
+
+                {/* ประวัติรอบการจ้างงาน (EMPLOYMENT_PERIOD) */}
+                <h4 className="emp-section-title">ประวัติรอบการจ้างงาน (EMPLOYMENT_PERIOD)</h4>
+                <div className="emp-periods-scroll">
+                  <table className="emp-periods-table">
+                    <thead>
+                      <tr>
+                        <th>รอบที่</th>
+                        <th>บริษัท</th>
+                        <th>วันที่เริ่มงาน</th>
+                        <th>วันที่สิ้นสุด</th>
+                        <th>เหตุผล</th>
+                        <th>สถานะ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(detail.employment_periods || []).map((period, idx) => (
+                        <tr key={period.period_id || idx}>
+                          <td>{idx + 1}</td>
+                          <td>{period.company_name}</td>
+                          <td>{period.start_date || '-'}</td>
+                          <td>{period.end_date || '-'}</td>
+                          <td>
+                            {period.end_reason
+                              ? RESIGN_REASON_LABELS[period.end_reason] || period.end_reason
+                              : '-'}
+                          </td>
+                          <td>
+                            <StatusBadge
+                              variant={period.is_current ? 'success' : 'neutral'}
+                              label={period.is_current ? 'ปัจจุบัน' : 'สิ้นสุดแล้ว'}
+                              showDot={false}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Footer */}
+            <div className="emp-modal-foot">
+              <div className="mut">
+                {canManage
+                  ? 'ทุกการบันทึกแก้ไขจะถูกบันทึกลงประวัติระบบ (Audit Log) อัตโนมัติ'
+                  : 'มุมมองอ่านอย่างเดียวสำหรับหัวหน้าทีม'}
+              </div>
+              <div className="emp-modal-foot__actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={onClose}
+                  disabled={saving}
+                >
+                  ปิด
+                </button>
+                {canManage && (
+                  <button type="submit" className="btn btn-primary" disabled={saving}>
+                    {saving ? 'กำลังบันทึกข้อมูล...' : 'บันทึกการแก้ไข'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  )
+}
