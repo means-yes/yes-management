@@ -206,13 +206,6 @@ function withUiUser(response) {
   return { ...response, data: toUiUser(response?.data) }
 }
 
-// สถานะในหน้าจอ → ตัวกรองของ GET /v1/accounts
-const USER_STATUS_FILTER = {
-  active: 'active',
-  pending_verification: 'pending_setup',
-  inactive: 'disabled',
-}
-
 // ลิงก์ในอีเมลตั้งรหัสผ่านครั้งแรก: /verify-email?token=<user>.<expires>.<hash>.<signature>&email=...
 // Backend ต้องการ 4 ค่าแยกกันที่ POST /v1/auth/setup-password
 function parseSetupToken(token) {

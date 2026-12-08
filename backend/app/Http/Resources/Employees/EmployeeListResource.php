@@ -4,6 +4,7 @@ namespace App\Http\Resources\Employees;
 
 use App\Models\Employee;
 use App\Support\Employees\EmployeeOptions;
+use App\Support\Employees\SensitiveNumber;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -17,10 +18,23 @@ class EmployeeListResource extends JsonResource
     public function toArray(Request $request): array
     {
         $type = $this->employment?->employee_type;
+        $profile = $this->profile;
+        // Lead ดูภาพรวมทีม จึงไม่ได้เลขเอกสารแม้แบบปิดบัง
+        $document = $request->user()?->hasRole('LEAD') || $profile === null ? null
+            : SensitiveNumber::mask($profile->nationality_type === 'foreign' ? $profile->passport_no : $profile->national_id);
 
         return [
             'id' => $this->id,
+            'user_id' => $this->user?->id,
             'employee_code' => $this->employee_code,
+            'nationality_type' => $profile?->nationality_type,
+            'title_prefix' => $profile?->title_prefix,
+            'first_name_th' => $profile?->first_name_th,
+            'last_name_th' => $profile?->last_name_th,
+            'masked_document_no' => $document,
+            'role_code' => $this->user?->roleCode(),
+            'team_id' => $this->org?->team_id,
+            'position_id' => $this->org?->position_id,
             'full_name_th' => $this->profile?->fullNameTh(),
             'full_name_en' => $this->profile ? trim("{$this->profile->first_name_en} {$this->profile->last_name_en}") : null,
             'nickname_th' => $this->profile?->nickname_th,

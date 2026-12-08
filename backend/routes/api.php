@@ -84,13 +84,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/employees/me', [EmployeeController::class, 'me'])->name('employees.me');
     });
 
+    // Feature 3 · ข้อมูลพนักงาน: Lead ดูรายชื่อและข้อมูลงานของสมาชิกทีมตนแบบอ่านอย่างเดียว (Employee::visibleTo)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD'])->prefix('employees')->name('employees.')->group(function () {
+        Route::get('/', [EmployeeController::class, 'index'])->name('index');
+        Route::get('/{employee}', [EmployeeController::class, 'show'])->whereNumber('employee')->name('show');
+    });
+
     // Feature 3 · ข้อมูลพนักงาน: SA, ADMIN, HR จัดการ (Admin และ HR เฉพาะบริษัทตน ตรวจใน Employee::visibleTo)
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->prefix('employees')->name('employees.')->group(function () {
-        Route::get('/', [EmployeeController::class, 'index'])->name('index');
         Route::get('/options', [EmployeeController::class, 'options'])->name('options');
         Route::post('/validate-step', [EmployeeController::class, 'validateStep'])->name('validate-step');
         Route::post('/', [EmployeeController::class, 'store'])->name('store');
-        Route::get('/{employee}', [EmployeeController::class, 'show'])->whereNumber('employee')->name('show');
         Route::put('/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->name('update');
         Route::post('/{employee}/resign', [EmployeeController::class, 'resign'])->whereNumber('employee')->name('resign');
         Route::post('/{employee}/rehire', [EmployeeController::class, 'rehire'])->whereNumber('employee')->name('rehire');

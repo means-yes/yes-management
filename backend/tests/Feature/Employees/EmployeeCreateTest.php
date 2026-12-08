@@ -154,8 +154,9 @@ class EmployeeCreateTest extends EmployeeTestCase
             ->assertJsonPath('data.employee_types.2', ['value' => 'probationary', 'label' => 'พนักงานทดลองงาน'])
             ->assertJsonCount(5, 'data.job_levels');
 
+        $this->as('emp')->getJson('/api/v1/employees')->assertForbidden();
         foreach (['lead', 'emp'] as $key) {
-            $this->as($key)->getJson('/api/v1/employees')->assertForbidden();
+            $this->as($key)->getJson('/api/v1/employees/options')->assertForbidden();
             $this->as($key)->postJson('/api/v1/employees', $this->payload())->assertForbidden();
         }
         $this->assertSame(0, OfficeLocation::whereHas('employeeOrgs.employee.profile')->count());

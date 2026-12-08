@@ -6017,7 +6017,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/employees?status=active&q=&company_id=&page=1&per_page=20",
+              "raw": "{{base_url}}/api/v1/employees?status=active&q=&company_id=&page=1&per_page=20&team_id=&employee_type=",
               "host": [
                 "{{base_url}}"
               ],
@@ -6050,10 +6050,20 @@
                   "key": "per_page",
                   "value": "20",
                   "description": "1–100"
+                },
+                {
+                  "key": "team_id",
+                  "value": "",
+                  "description": "ไม่บังคับ"
+                },
+                {
+                  "key": "employee_type",
+                  "value": "",
+                  "description": "permanent / part_time / probationary / intern / contract"
                 }
               ]
             },
-            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · status ค่าเริ่มต้น active (ผู้ลาออกถูกซ่อน) · probation = ประเภทพนักงานทดลองงาน · q ค้นรหัส ชื่อ ชื่อเล่น อีเมล · แบ่งหน้า 20 รายการ"
+            "description": "SA, Admin, HR (เฉพาะบริษัทตน) และ Lead (เฉพาะทีมตน ไม่มี masked_document_no) · Employee ได้ 403 · status ค่าเริ่มต้น active · q ค้นรหัส ชื่อ ชื่อเล่น อีเมล · meta.summary = ตัวเลขสรุปในขอบเขตที่เห็น (ก่อนกรองสถานะและประเภท)"
           },
           "response": [
             {
@@ -6126,7 +6136,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": [\n    {\n      \"id\": 10,\n      \"employee_code\": \"YES482\",\n      \"full_name_th\": \"นายสมมติ ทดสอบ\",\n      \"full_name_en\": \"Sommut Test\",\n      \"nickname_th\": \"มุด\",\n      \"email\": \"new.staff@example.com\",\n      \"company_id\": 1,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"position_name\": \"Web Developer\",\n      \"team_name\": \"ทีม Dev\",\n      \"employee_type\": \"probationary\",\n      \"employee_type_label\": \"พนักงานทดลองงาน\",\n      \"start_date\": \"2027-01-04\",\n      \"status\": \"active\",\n      \"account_status\": \"pending\"\n    }\n  ],\n  \"meta\": {\n    \"current_page\": 1,\n    \"last_page\": 1,\n    \"per_page\": 20,\n    \"total\": 1\n  }\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 10,\n      \"employee_code\": \"YES482\",\n      \"full_name_th\": \"นายสมมติ ทดสอบ\",\n      \"full_name_en\": \"Sommut Test\",\n      \"nickname_th\": \"มุด\",\n      \"email\": \"new.staff@example.com\",\n      \"company_id\": 1,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"position_name\": \"Web Developer\",\n      \"team_name\": \"ทีม Dev\",\n      \"employee_type\": \"probationary\",\n      \"employee_type_label\": \"พนักงานทดลองงาน\",\n      \"start_date\": \"2027-01-04\",\n      \"status\": \"active\",\n      \"account_status\": \"pending\",\n      \"user_id\": 10,\n      \"nationality_type\": \"thai\",\n      \"title_prefix\": \"นาย\",\n      \"first_name_th\": \"สมมติ\",\n      \"last_name_th\": \"ทดสอบ\",\n      \"masked_document_no\": \"•••••••••9999\",\n      \"role_code\": \"EMP\",\n      \"team_id\": 1,\n      \"position_id\": 1\n    }\n  ],\n  \"meta\": {\n    \"current_page\": 1,\n    \"last_page\": 1,\n    \"per_page\": 20,\n    \"total\": 1,\n    \"summary\": {\n      \"active_count\": 8,\n      \"resigned_count\": 0,\n      \"probation_count\": 4,\n      \"foreign_count\": 1,\n      \"pending_verification_count\": 3\n    }\n  }\n}"
             },
             {
               "name": "Lead หรือ Employee",
@@ -6608,7 +6618,7 @@
                 "10"
               ]
             },
-            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · เลขบัตร หนังสือเดินทาง ใบขับขี่ ส่งเฉพาะแบบปิดบัง"
+            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · เลขบัตร หนังสือเดินทาง ใบขับขี่ ส่งเฉพาะแบบปิดบัง · Lead ดูได้เฉพาะสมาชิกทีมตน ได้ limited = true และไม่มีข้อมูลส่วนบุคคล (ติดต่อส่วนตัว ที่อยู่ วันเกิด ผู้ติดต่อฉุกเฉิน เลขเอกสาร)"
           },
           "response": [
             {
@@ -10667,7 +10677,7 @@
                 }
               ]
             },
-            "description": "Super admin เท่านั้น · กรอง from / to (YYYY-MM-DD), target_table (ชื่อตารางตาม ER), action (create / update / delete) · หน้าละ 50 แถว ใหม่สุดก่อน"
+            "description": "Super admin เท่านั้น · กรอง from / to (YYYY-MM-DD), target_table (ชื่อตารางตาม ER), action (create / update / delete) · หน้าละ 50 แถว ใหม่สุดก่อน · search ค้นจากอีเมลผู้แก้ไข เหตุผล และค่าก่อน–หลัง"
           },
           "response": [
             {

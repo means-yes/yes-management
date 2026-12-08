@@ -20,6 +20,7 @@ class AuditLogController extends Controller
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'target_table' => ['nullable', 'string', 'max:50'],
             'action' => ['nullable', 'in:create,update,delete'],
+            'search' => ['nullable', 'string', 'max:100'],
         ], [
             'from.date' => 'วันที่เริ่มต้นไม่ถูกต้อง',
             'to.date' => 'วันที่สิ้นสุดไม่ถูกต้อง',
@@ -33,6 +34,13 @@ class AuditLogController extends Controller
             ->when($request->filled('to'), fn ($q) => $q->where('acted_at', '<=', $request->date('to')->endOfDay()))
             ->when($request->filled('target_table'), fn ($q) => $q->where('target_table', $request->string('target_table')->value()))
             ->when($request->filled('action'), fn ($q) => $q->where('action', $request->string('action')->value()))
+            // ค้นจากอีเมลผู้แก้ไข เหตุผล และค่าก่อน–หลัง (ประวัติระบบไม่เก็บเลขบัตร จึงค้นใน json ได้)
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $term = '%'.$request->string('search')->trim()->value().'%';
+                $q->where(fn ($w) => $w->where('reason', 'like', $term)
+                    ->orWhere('old_values', 'like', $term)->orWhere('new_values', 'like', $term)
+                    ->orWhereHas('user', fn ($u) => $u->where('email', 'like', $term)));
+            })
             ->orderByDesc('acted_at')
             ->orderByDesc('id')
             ->paginate(50)
