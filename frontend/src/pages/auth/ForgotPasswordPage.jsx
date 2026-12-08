@@ -65,7 +65,9 @@ export default function ForgotPasswordPage() {
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="forgot-heading">
         <div className="auth-brand">
-          <img src="/favicon.svg" alt="" width="40" height="40" />
+          <div className="brand-mark brand-mark--lg">
+            <img src="/logo.svg" alt="Yes Web" />
+          </div>
           <div>
             <h1 className="auth-brand__title">Yes Web Management</h1>
             <p className="auth-brand__subtitle">ระบบบริหารงานบุคคลภายในองค์กร</p>

@@ -134,7 +134,7 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
     <div className="card-stack">
       <div className="card-head">
         <div>
-          <h2 className="h2">ตำแหน่งงาน (POSITION)</h2>
+          <h2 className="h2">ตำแหน่งงาน</h2>
           <div className="mut">
             แยกตามบริษัท ป้องกันชื่อตำแหน่งซ้ำในบริษัทเดียวกัน และห้ามลบหากยังมีพนักงานอ้างอิงอยู่
           </div>

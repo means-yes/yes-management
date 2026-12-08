@@ -255,9 +255,13 @@
   margin-top: auto;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 767px) {
   .org-form-grid,
   .org-form-grid--3 {
     grid-template-columns: 1fr;
+  }
+
+  .org-range-row input[type='range'] {
+    min-height: var(--touch-target-min);
   }
 }

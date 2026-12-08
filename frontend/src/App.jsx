@@ -44,6 +44,20 @@ function RequireRole({ allowedRoles, children }) {
   return children
 }
 
+function HomeEntryRoute() {
+  const { canSwitchView, viewMode } = useAuth()
+  if (canSwitchView && viewMode === 'admin') {
+    return <Navigate to="/admin/dashboard" replace />
+  }
+  return (
+    <PlaceholderPage
+      title="หน้าแรก"
+      featureLabel="F4 / F6 / F12"
+      description="แสดงปุ่ม Check-in / Check-out, ตารางโควตาวันลาของตนเอง และภาพรวมบริษัทหรือทีม"
+    />
+  )
+}
+
 const ALL_ROLES = [ROLES.EMP, ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const LEAD_UP = [ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const HR_UP = [ROLES.HR, ROLES.ADMIN, ROLES.SA]
@@ -75,11 +89,7 @@ export default function App() {
               path="/"
               element={
                 <RequireRole allowedRoles={ALL_ROLES}>
-                  <PlaceholderPage
-                    title="หน้าแรก"
-                    featureLabel="F4 / F6 / F12"
-                    description="แสดงปุ่ม Check-in / Check-out, ตารางโควตาวันลาของตนเอง และภาพรวมบริษัทหรือทีม"
-                  />
+                  <HomeEntryRoute />
                 </RequireRole>
               }
             />
@@ -272,7 +282,19 @@ export default function App() {
                   <PlaceholderPage
                     title="ตั้งค่าระบบ"
                     featureLabel="F14 ตั้งค่าระบบ"
-                    description="จัดการกติกาทั้งบริษัท ประเภทการลา และประวัติการทำงานของระบบ (Audit log)"
+                    description="จัดการกติกาทั้งบริษัทและประเภทการลา"
+                  />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/admin/audit-log"
+              element={
+                <RequireRole allowedRoles={SA_ONLY}>
+                  <PlaceholderPage
+                    title="ประวัติระบบ (Audit)"
+                    featureLabel="F14 ประวัติระบบ"
+                    description="ตรวจสอบประวัติการแก้ไขข้อมูลสำคัญและการเปลี่ยนแปลงสิทธิ์ย้อนหลัง"
                   />
                 </RequireRole>
               }

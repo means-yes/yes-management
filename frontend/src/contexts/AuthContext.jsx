@@ -39,9 +39,7 @@ export function AuthProvider({ children }) {
         if (cancelled) return
         const nextUser = response?.data ?? response ?? null
         setUser(nextUser)
-        if (!canAccessAdminView(nextUser?.role)) {
-          setViewModeState('personal')
-        }
+        setViewModeState(canAccessAdminView(nextUser?.role) ? 'admin' : 'personal')
       })
       .catch(() => {
         if (cancelled) return
@@ -75,7 +73,7 @@ export function AuthProvider({ children }) {
     const response = await loginApi({ email, password })
     const nextUser = response?.data ?? response ?? null
     setUser(nextUser)
-    setViewModeState('personal')
+    setViewModeState(canAccessAdminView(nextUser?.role) ? 'admin' : 'personal')
     return nextUser
   }, [])
 

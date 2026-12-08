@@ -161,7 +161,7 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
     <div className="card-stack">
       <div className="card-head">
         <div>
-          <h2 className="h2">สังกัด / ทีม และหัวหน้าทีม (TEAM)</h2>
+          <h2 className="h2">สังกัด / ทีม และหัวหน้าทีม</h2>
           <div className="mut">
             ใช้สำหรับตรวจกันการลาซ้อนในทีม (LEV-02) และกำหนดขอบเขตการมองเห็นของ Role Lead
           </div>

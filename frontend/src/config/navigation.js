@@ -24,20 +24,11 @@ const LEAD_UP = [ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const HR_UP = [ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const SA_ONLY = [ROLES.SA]
 
-export const NAV_GROUPS = [
+export const PERSONAL_NAV_GROUPS = [
   {
     id: 'overview',
     label: 'ภาพรวม',
-    items: [
-      { path: '/', label: 'หน้าแรก', icon: 'dashboard', roles: ALL_ROLES, view: 'personal' },
-      {
-        path: '/admin/dashboard',
-        label: 'Dashboard',
-        icon: 'dashboard',
-        roles: LEAD_UP,
-        view: 'admin',
-      },
-    ],
+    items: [{ path: '/', label: 'หน้าแรก', icon: 'dashboard', roles: ALL_ROLES }],
   },
   {
     id: 'personal',
@@ -49,6 +40,14 @@ export const NAV_GROUPS = [
       { path: '/my-assets', label: 'ทรัพย์สินของฉัน', icon: 'monitor', roles: ALL_ROLES },
       { path: '/profile', label: 'ข้อมูลของฉัน', icon: 'user', roles: ALL_ROLES },
     ],
+  },
+]
+
+export const ADMIN_NAV_GROUPS = [
+  {
+    id: 'overview',
+    label: 'ภาพรวม',
+    items: [{ path: '/admin/dashboard', label: 'Dashboard', icon: 'dashboard', roles: LEAD_UP }],
   },
   {
     id: 'manage',
@@ -71,6 +70,13 @@ export const NAV_GROUPS = [
     items: [
       { path: '/admin/notifications', label: 'การแจ้งเตือน', icon: 'bell', roles: HR_UP },
       { path: '/admin/settings', label: 'ตั้งค่าระบบ', icon: 'settings', tag: 'CEO', roles: SA_ONLY },
+      {
+        path: '/admin/audit-log',
+        label: 'ประวัติระบบ (Audit)',
+        icon: 'file',
+        tag: 'CEO',
+        roles: SA_ONLY,
+      },
     ],
   },
 ]
@@ -98,7 +104,7 @@ const PAGE_META = {
   },
   '/profile': {
     title: 'ข้อมูลของฉัน',
-    subtitle: 'ข้อมูลส่วนตัว สังกัดองค์กรภายใต้โครงสร้าง 2 บริษัท และความปลอดภัยบัญชีผู้ใช้',
+    subtitle: 'ข้อมูลส่วนตัว สังกัด และความปลอดภัยบัญชี',
   },
   '/admin/dashboard': {
     title: 'Dashboard',
@@ -130,8 +136,7 @@ const PAGE_META = {
   },
   '/admin/users': {
     title: 'บัญชีผู้ใช้และ Role',
-    subtitle:
-      'จัดการสถานะบัญชี ส่งอีเมลยืนยันซ้ำ และกำหนดสิทธิ์ Role แยกตามขอบเขต 2 บริษัท (สร้างบัญชีใหม่ผ่านหน้าเพิ่มพนักงาน)',
+    subtitle: 'จัดการสถานะบัญชีและสิทธิ์ Role ตามขอบเขตบริษัท',
   },
   '/admin/reports': {
     title: 'รายงานรายเดือน',
@@ -147,7 +152,11 @@ const PAGE_META = {
   },
   '/admin/settings': {
     title: 'ตั้งค่าระบบ',
-    subtitle: 'กำหนดกติกาทั้งบริษัท จัดการประเภทการลา และตรวจสอบประวัติการทำงานของระบบ',
+    subtitle: 'กำหนดกติกาทั้งบริษัทและจัดการประเภทการลา',
+  },
+  '/admin/audit-log': {
+    title: 'ประวัติระบบ (Audit)',
+    subtitle: 'ตรวจสอบประวัติการแก้ไขข้อมูลสำคัญและการเปลี่ยนแปลงสิทธิ์ย้อนหลัง',
   },
   '/health': {
     title: 'ตรวจสอบการเชื่อมต่อระบบ',
@@ -159,16 +168,20 @@ export function canAccessAdminView(role) {
   return ADMIN_VIEW_ROLES.includes(role)
 }
 
-export function getGroupedNavItems(role) {
+export function getDefaultRouteForRole(role) {
+  return canAccessAdminView(role) ? '/admin/dashboard' : '/'
+}
+
+export function getGroupedNavItems(role, viewMode = 'personal') {
   if (!role) return []
-  return NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => {
-      if (!item.roles.includes(role)) return false
-      if (item.path === '/' && canAccessAdminView(role)) return false
-      return true
-    }),
-  })).filter((group) => group.items.length > 0)
+  const useAdmin = viewMode === 'admin' && canAccessAdminView(role)
+  const source = useAdmin ? ADMIN_NAV_GROUPS : PERSONAL_NAV_GROUPS
+  return source
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.roles.includes(role)),
+    }))
+    .filter((group) => group.items.length > 0)
 }
 
 export function getPageMetaByPath(pathname) {

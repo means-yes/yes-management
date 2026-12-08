@@ -1,10 +1,10 @@
-/* Design Tokens กลางของ Yes Web Management (อิงจาก YES WEB OFFICIAL BRAND THEME ใน mockup และ frontend-plan.md) */
+/* Design Tokens กลางของ Yes Web Management (Harmonized Brand Theme อิงจาก Mockup และ frontend-plan.md) */
 /* เก็บค่าสีทั้งหมดไว้ที่ไฟล์นี้จุดเดียว เพื่อให้ปรับเปลี่ยนธีมสีในอนาคตได้ทันที */
 
 :root {
   /* สีหลักและสีแบรนด์ */
   --color-primary: #F11712;
-  --color-primary-hover: #CC110D;
+  --color-primary-hover: #D4120E;
   --color-primary-active-hover: #D91410;
   --color-primary-soft: #FFF2F2;
   --color-primary-text-dark: #B8100C;
@@ -14,6 +14,7 @@
   --color-secondary-1: #FFFFFF;
   --color-secondary-2: #2452FD;
   --color-secondary-2-hover: #1A3FD4;
+  --color-secondary-2-dark: #173A85;
   --color-secondary-2-soft: #EEF2FF;
   --color-secondary-2-tint: #F4F7FF;
   --color-secondary-2-border: #C5D2FF;
@@ -22,43 +23,48 @@
   --color-secondary-3-soft: #F2F5FF;
 
   /* สีพื้นหลัง */
-  --bg-page: #F7F8FC;
+  --bg-page: #F5F7FC;
   --bg-card: var(--color-secondary-1);
   --bg-card-subtle: #FAFBFE;
   --bg-subtle: #F4F6FA;
   --bg-row-hover: #F8FAFD;
   --bg-sidebar: var(--color-secondary-1);
   --bg-sidebar-hover: var(--color-secondary-3-soft);
-  --bg-dark-banner: #181D2E;
-  --bg-backdrop: rgba(23, 32, 58, 0.62);
-  --bg-drawer-overlay: rgba(23, 32, 58, 0.45);
+  --bg-dark-banner: #161E31;
+  --bg-backdrop: rgba(22, 30, 49, 0.56);
+  --bg-drawer-overlay: rgba(22, 30, 49, 0.48);
   --sidebar-surface: var(--bg-page);
-  --sidebar-border: #E5E8F0;
+  --sidebar-border: #E4E9F4;
   --sidebar-divider: #EEF1F7;
   --sidebar-border-strong: #D5DBE8;
+  --sheet-handle-bg: #D5DDF0;
 
   /* สีการนำทางและ Focus */
   --color-nav-active: var(--color-primary);
   --color-nav-active-hover: var(--color-primary-active-hover);
   --color-nav-active-shadow: 0 2px 8px rgba(241, 23, 18, 0.24);
   --nav-tag-active-bg: rgba(255, 255, 255, 0.22);
-  --color-logo-shadow: 0 2px 6px rgba(240, 23, 19, 0.28);
+  --color-logo-shadow: 0 3px 10px rgba(241, 23, 18, 0.28);
+  --color-fab-shadow: 0 4px 12px rgba(241, 23, 18, 0.3);
+  --color-fab-shadow-active: 0 5px 16px rgba(241, 23, 18, 0.42);
   --color-focus: #2452FD;
   --color-gold: #F5B301;
 
-  /* สีสถานะ (คอนทราสต์ผ่านเกณฑ์ WCAG AA อิงจาก mockup) */
-  --color-success: #17643D;
-  --color-success-bg: #DFF3E7;
+  /* สีสถานะ (Harmonized Brand Theme ผ่านเกณฑ์ WCAG AA) */
+  --color-success: #0A8A4E;
+  --color-success-bg: #E6FAF0;
   --color-success-soft: #EDF9F1;
   --color-success-border: #B4E2C8;
-  --color-warning: #7A4700;
+  --color-success-solid: #10B96B;
+  --color-success-solid-hover: #0D9D5B;
+  --color-warning: #C26400;
   --color-warning-dark: #5C3700;
-  --color-warning-bg: #FFEBC8;
+  --color-warning-bg: #FFF4E0;
   --color-warning-soft: #FFF6DD;
   --color-warning-border: #F0D58A;
-  --color-danger: #8F1D17;
-  --color-danger-hover: #731611;
-  --color-danger-bg: #FBE0DD;
+  --color-danger: #D9130F;
+  --color-danger-hover: #B8100C;
+  --color-danger-bg: #FFECEB;
   --color-danger-soft: #FFF5F5;
   --color-danger-border: #F2B8B5;
   --color-info: var(--color-secondary-2);
@@ -67,7 +73,7 @@
   --color-neutral-bg: #E6E9F0;
 
   /* สีข้อความ */
-  --text-primary: #1B2333;
+  --text-primary: #161E31;
   --text-muted: #4A5570;
   --text-inverse: var(--color-secondary-1);
   --text-inverse-muted: #CBD3E3;
@@ -76,12 +82,14 @@
   --text-sidebar-group: #7B87A1;
 
   /* เส้นขอบและเงา */
-  --border-color: #E1E6F0;
-  --border-subtle: #EEF1F7;
+  --border-color: #E4E9F4;
+  --border-subtle: #EDF1F8;
   --border-strong: #D5DBE8;
-  --shadow-sm: 0 1px 2px rgba(23, 32, 58, 0.05);
-  --shadow-md: 0 4px 12px rgba(23, 32, 58, 0.08);
-  --shadow-lg: 0 20px 44px rgba(23, 32, 58, 0.3);
+  --shadow-sm: 0 1px 3px rgba(22, 30, 49, 0.05);
+  --shadow-md: 0 4px 12px rgba(22, 30, 49, 0.08);
+  --shadow-lg: 0 20px 44px rgba(22, 30, 49, 0.3);
+  --drawer-shadow: 8px 0 28px rgba(22, 30, 49, 0.16);
+  --bottom-nav-shadow: 0 -4px 16px rgba(22, 30, 49, 0.07);
 
   /* แผนที่จำลองจุด Check-in และ Geofence (อิงจาก organization.html) */
   --map-grid-line: rgba(36, 82, 253, 0.07);
@@ -93,7 +101,7 @@
   --map-label-bg: rgba(255, 255, 255, 0.85);
   --map-label-color: #5E6E8E;
   --geofence-bg: rgba(36, 82, 253, 0.16);
-  --pin-shadow: 0 2px 6px rgba(23, 32, 58, 0.25);
+  --pin-shadow: 0 2px 6px rgba(22, 30, 49, 0.25);
 
   /* ฟอนต์และขนาดตัวอักษร (อิงจาก mockup: base 14px) */
   --font-sans: 'Noto Sans Thai', 'Leelawadee UI', system-ui, -apple-system, sans-serif;
@@ -119,11 +127,13 @@
   --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 12px;
+  --radius-sheet: 20px;
   --radius-full: 999px;
 
   /* โครงสร้าง Layout และ Accessibility */
   --sidebar-width: 240px;
   --touch-target-min: 44px;
-  --z-drawer: 100;
+  --z-bottom-nav: 90;
+  --z-drawer: 105;
   --z-modal: 120;
 }

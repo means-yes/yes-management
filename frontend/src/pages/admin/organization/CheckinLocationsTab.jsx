@@ -209,7 +209,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
       <div className="sub-card">
         <div className="card-head">
           <div>
-            <h3 className="h3">กำหนดจุด Check-in (OFFICE_LOCATION)</h3>
+            <h3 className="h3">กำหนดจุด Check-in</h3>
             <div className="mut">
               1 บริษัทมีได้หลายจุด · คลิกที่รายการเพื่อดู/แก้ไขบนแผนที่ หรือกด &quot;+ จุดใหม่&quot;
             </div>
