@@ -5,6 +5,7 @@ namespace Tests\Feature\Employees;
 use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\EmploymentPeriod;
+use App\Models\HolidayCalendar;
 use App\Models\OfficeLocation;
 use App\Models\User;
 use App\Notifications\AccountSetupNotification;
@@ -158,5 +159,16 @@ class EmployeeCreateTest extends EmployeeTestCase
             $this->as($key)->postJson('/api/v1/employees', $this->payload())->assertForbidden();
         }
         $this->assertSame(0, OfficeLocation::whereHas('employeeOrgs.employee.profile')->count());
+    }
+
+    public function test_holiday_calendar_must_belong_to_the_same_company(): void
+    {
+        $own = HolidayCalendar::create(['company_id' => $this->companyA->id, 'name' => 'ปฏิทินสำนักงาน', 'year' => 2027, 'status' => 'active']);
+        $other = HolidayCalendar::create(['company_id' => $this->companyB->id, 'name' => 'ปฏิทินสำนักงาน', 'year' => 2027, 'status' => 'active']);
+
+        $this->as('hr')->postJson('/api/v1/employees', $this->payload(null, ['employment' => ['calendar_id' => $other->id]]))
+            ->assertStatus(422)->assertJsonValidationErrors(['employment.calendar_id']);
+        $this->as('hr')->postJson('/api/v1/employees', $this->payload(null, ['employment' => ['calendar_id' => $own->id]]))
+            ->assertCreated()->assertJsonPath('data.employment.calendar_name', 'ปฏิทินสำนักงาน 2027');
     }
 }

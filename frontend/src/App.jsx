@@ -6,6 +6,7 @@ import { useAuth } from './contexts/authContextValue.js'
 import HealthCheckPage from './pages/HealthCheckPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
 import EmployeesPage from './pages/admin/EmployeesPage.jsx'
+import HolidaysPage from './pages/admin/HolidaysPage.jsx'
 import OrganizationPage from './pages/admin/OrganizationPage.jsx'
 import SettingsPage from './pages/admin/SettingsPage.jsx'
 import UsersPage from './pages/admin/UsersPage.jsx'
@@ -213,11 +214,7 @@ export default function App() {
               path="/admin/holidays"
               element={
                 <RequireRole allowedRoles={HR_UP}>
-                  <PlaceholderPage
-                    title="ปฏิทินวันหยุด"
-                    featureLabel="F9 วันหยุดและปฏิทิน"
-                    description="จัดการปฏิทินวันหยุด เตรียม template ปีถัดไป และนำเข้าไฟล์ Excel"
-                  />
+                  <HolidaysPage />
                 </RequireRole>
               }
             />

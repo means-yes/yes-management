@@ -259,6 +259,7 @@ class EmployeeWriter
         $model = $employee->employment ?? $employee->employment()->make();
         $model->fill([
             'supervisor_id' => $employment['supervisor_id'] ?? null,
+            'calendar_id' => $employment['calendar_id'] ?? null,
             'employee_type' => $employment['employee_type'],
             'employment_type' => $employment['employment_type'],
             'manpower_type' => $employment['manpower_type'],

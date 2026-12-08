@@ -11,7 +11,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 /** หน้าประวัติระบบ (Audit Log) ของ mockup · Super admin เท่านั้น (Feature 14) */
 class AuditLogController extends Controller
 {
-    public const TABLES = ['USER_ACCOUNT', 'ROLE_PERMISSION', 'COMPANY', 'POSITION', 'TEAM', 'EMPLOYEE', 'ATTENDANCE', 'LEAVE_TYPE', 'LEAVE_QUOTA', 'PROBATION', 'ASSET', 'OFFICE_LOCATION', 'SYSTEM_SETTING'];
+    public const TABLES = ['USER_ACCOUNT', 'ROLE_PERMISSION', 'COMPANY', 'POSITION', 'TEAM', 'EMPLOYEE', 'ATTENDANCE', 'LEAVE_TYPE', 'LEAVE_QUOTA', 'HOLIDAY_CALENDAR', 'HOLIDAY', 'PROBATION', 'ASSET', 'OFFICE_LOCATION', 'SYSTEM_SETTING'];
 
     public function index(Request $request): AnonymousResourceCollection
     {

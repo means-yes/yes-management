@@ -14,7 +14,7 @@ class Employment extends Model
     public const PROBATIONARY = 'probationary';
 
     protected $fillable = [
-        'employee_id', 'supervisor_id', 'employee_type', 'employment_type', 'manpower_type',
+        'employee_id', 'supervisor_id', 'calendar_id', 'employee_type', 'employment_type', 'manpower_type',
         'contract_end_date', 'license_no', 'work_in_time', 'work_out_time',
     ];
 
@@ -26,6 +26,16 @@ class Employment extends Model
             'contract_end_date' => 'date:Y-m-d',
             'license_no' => 'encrypted',
         ];
+    }
+
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class);
+    }
+
+    public function calendar(): BelongsTo
+    {
+        return $this->belongsTo(HolidayCalendar::class, 'calendar_id');
     }
 
     public function supervisor(): BelongsTo

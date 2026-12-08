@@ -7669,6 +7669,1991 @@
       ]
     },
     {
+      "name": "F09 วันหยุดและปฏิทิน",
+      "item": [
+        {
+          "name": "ปฏิทิน: รายการ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/holiday-calendars?year=2027&company_id=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "holiday-calendars"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2027",
+                  "description": "ไม่บังคับ"
+                },
+                {
+                  "key": "company_id",
+                  "value": "",
+                  "description": "ไม่บังคับ"
+                }
+              ]
+            },
+            "description": "ทุก role · เห็นเฉพาะบริษัทตน (SA เห็นทุกบริษัท) · บริษัทอื่นได้ 404"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars?year=2027&company_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars"
+                  ],
+                  "query": [
+                    {
+                      "key": "year",
+                      "value": "2027",
+                      "description": "ไม่บังคับ"
+                    },
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "ไม่บังคับ"
+                    }
+                  ]
+                },
+                "description": "ทุก role · เห็นเฉพาะบริษัทตน (SA เห็นทุกบริษัท) · บริษัทอื่นได้ 404"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 1,\n      \"company_id\": 1,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"name\": \"ปฏิทินสำนักงาน\",\n      \"year\": 2027,\n      \"status\": \"draft\",\n      \"holidays_count\": 4,\n      \"employees_count\": 0,\n      \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "ปฏิทิน: ดูพร้อมวันหยุด",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/holiday-calendars/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "holiday-calendars",
+                "1"
+              ]
+            },
+            "description": "ทุก role · เห็นเฉพาะบริษัทตน (SA เห็นทุกบริษัท) · บริษัทอื่นได้ 404"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1"
+                  ]
+                },
+                "description": "ทุก role · เห็นเฉพาะบริษัทตน (SA เห็นทุกบริษัท) · บริษัทอื่นได้ 404"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 1,\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"name\": \"ปฏิทินสำนักงาน\",\n    \"year\": 2027,\n    \"status\": \"draft\",\n    \"holidays_count\": 4,\n    \"employees_count\": 0,\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\",\n    \"holidays\": [\n      {\n        \"id\": 1,\n        \"holiday_date\": \"2027-01-01\",\n        \"name\": \"วันขื้นปีใหม่\",\n        \"type\": \"public\",\n        \"source\": \"google\"\n      },\n      {\n        \"id\": 2,\n        \"holiday_date\": \"2027-02-21\",\n        \"name\": \"วันมาฆบูชา\",\n        \"type\": \"public\",\n        \"source\": \"google\"\n      },\n      {\n        \"id\": 3,\n        \"holiday_date\": \"2027-02-22\",\n        \"name\": \"วันหยุดชดเชยวันมาฆบูชา\",\n        \"type\": \"substitute\",\n        \"source\": \"google\"\n      },\n      {\n        \"id\": 4,\n        \"holiday_date\": \"2027-06-01\",\n        \"name\": \"วันก่อตั้งบริษัท\",\n        \"type\": \"company\",\n        \"source\": \"manual\"\n      }\n    ]\n  }\n}"
+            },
+            {
+              "name": "ไม่พบ หรือเป็นของบริษัทอื่น",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1"
+                  ]
+                },
+                "description": "ทุก role · เห็นเฉพาะบริษัทตน (SA เห็นทุกบริษัท) · บริษัทอื่นได้ 404"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ปฏิทิน: สร้าง (ฉบับร่าง)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/holiday-calendars",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "holiday-calendars"
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ชื่อห้ามซ้ำในบริษัทและปีเดียวกัน",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ปฏิทินสำนักงาน\",\n  \"year\": 2027\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ชื่อห้ามซ้ำในบริษัทและปีเดียวกัน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ปฏิทินสำนักงาน\",\n  \"year\": 2027\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 1,\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"name\": \"ปฏิทินสำนักงาน\",\n    \"year\": 2027,\n    \"status\": \"draft\",\n    \"holidays_count\": 0,\n    \"employees_count\": 0,\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\",\n    \"holidays\": []\n  },\n  \"message\": \"สร้างปฏิทิน ปฏิทินสำนักงาน ปี 2027 เป็นฉบับร่างแล้ว\"\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ชื่อห้ามซ้ำในบริษัทและปีเดียวกัน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ปฏิทินสำนักงาน\",\n  \"year\": 2027\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ชื่อห้ามซ้ำในบริษัทและปีเดียวกัน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ปฏิทินสำนักงาน\",\n  \"year\": 2027\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"name\": [\n      \"บริษัทนี้มีปฏิทินชื่อนี้ในปีเดียวกันแล้ว\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "ปฏิทิน: แก้ชื่อ / สถานะ",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/holiday-calendars/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "holiday-calendars",
+                "1"
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · status = draft / active / archived",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"ปฏิทินสำนักงาน\",\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · status = draft / active / archived",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"ปฏิทินสำนักงาน\",\n  \"status\": \"active\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 1,\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"name\": \"ปฏิทินสำนักงาน\",\n    \"year\": 2027,\n    \"status\": \"active\",\n    \"holidays_count\": 4,\n    \"employees_count\": 0,\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\",\n    \"holidays\": [\n      {\n        \"id\": 1,\n        \"holiday_date\": \"2027-01-01\",\n        \"name\": \"วันขื้นปีใหม่\",\n        \"type\": \"public\",\n        \"source\": \"google\"\n      },\n      {\n        \"id\": 2,\n        \"holiday_date\": \"2027-02-21\",\n        \"name\": \"วันมาฆบูชา\",\n        \"type\": \"public\",\n        \"source\": \"google\"\n      },\n      {\n        \"id\": 3,\n        \"holiday_date\": \"2027-02-22\",\n        \"name\": \"วันหยุดชดเชยวันมาฆบูชา\",\n        \"type\": \"substitute\",\n        \"source\": \"google\"\n      },\n      {\n        \"id\": 4,\n        \"holiday_date\": \"2027-06-01\",\n        \"name\": \"วันก่อตั้งบริษัท\",\n        \"type\": \"company\",\n        \"source\": \"manual\"\n      }\n    ]\n  },\n  \"message\": \"บันทึกปฏิทินเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · status = draft / active / archived",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"ปฏิทินสำนักงาน\",\n  \"status\": \"active\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ไม่พบ หรือเป็นของบริษัทอื่น",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · status = draft / active / archived",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"ปฏิทินสำนักงาน\",\n  \"status\": \"active\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ปฏิทิน: ลบ",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/holiday-calendars/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "holiday-calendars",
+                "1"
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ลบไม่ได้ถ้าใช้งานอยู่ (active) หรือมีพนักงานใช้"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ลบไม่ได้ถ้าใช้งานอยู่ (active) หรือมีพนักงานใช้"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ลบปฏิทินเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ใช้งานอยู่",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ลบไม่ได้ถ้าใช้งานอยู่ (active) หรือมีพนักงานใช้"
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ลบปฏิทินที่กำลังใช้งานไม่ได้ ให้เปลี่ยนเป็นเก็บถาวรแทน\",\n  \"code\": \"CALENDAR_ACTIVE\"\n}"
+            },
+            {
+              "name": "มีพนักงานใช้",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ลบไม่ได้ถ้าใช้งานอยู่ (active) หรือมีพนักงานใช้"
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ลบปฏิทินนี้ไม่ได้ เนื่องจากยังมีพนักงานใช้อยู่\",\n  \"code\": \"CALENDAR_IN_USE\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ปฏิทิน: นำเข้าวันหยุดราชการไทย",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/holiday-calendars/1/import-thai",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "holiday-calendars",
+                "1",
+                "import-thai"
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ADR-0007 ดึงจากปฏิทินสาธารณะวันหยุดไทยของ Google เฉพาะวันที่บริษัทเลือกหยุด · นำเข้าซ้ำแทนที่เฉพาะ source = google วันที่เพิ่มเองคงอยู่ · จำกัด 10 ครั้งต่อนาที"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1/import-thai",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1",
+                    "import-thai"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ADR-0007 ดึงจากปฏิทินสาธารณะวันหยุดไทยของ Google เฉพาะวันที่บริษัทเลือกหยุด · นำเข้าซ้ำแทนที่เฉพาะ source = google วันที่เพิ่มเองคงอยู่ · จำกัด 10 ครั้งต่อนาที"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 1,\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"name\": \"ปฏิทินสำนักงาน\",\n    \"year\": 2027,\n    \"status\": \"draft\",\n    \"holidays_count\": 4,\n    \"employees_count\": 0,\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\",\n    \"holidays\": [\n      {\n        \"id\": 1,\n        \"holiday_date\": \"2027-01-01\",\n        \"name\": \"วันขื้นปีใหม่\",\n        \"type\": \"public\",\n        \"source\": \"google\"\n      },\n      {\n        \"id\": 2,\n        \"holiday_date\": \"2027-02-21\",\n        \"name\": \"วันมาฆบูชา\",\n        \"type\": \"public\",\n        \"source\": \"google\"\n      },\n      {\n        \"id\": 3,\n        \"holiday_date\": \"2027-02-22\",\n        \"name\": \"วันหยุดชดเชยวันมาฆบูชา\",\n        \"type\": \"substitute\",\n        \"source\": \"google\"\n      },\n      {\n        \"id\": 4,\n        \"holiday_date\": \"2027-06-01\",\n        \"name\": \"วันก่อตั้งบริษัท\",\n        \"type\": \"company\",\n        \"source\": \"manual\"\n      }\n    ]\n  },\n  \"message\": \"นำเข้าวันหยุดราชการไทย 3 วันแล้ว\",\n  \"meta\": {\n    \"imported\": 3,\n    \"skipped\": 0\n  }\n}"
+            },
+            {
+              "name": "ดึงข้อมูลไม่ได้",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1/import-thai",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1",
+                    "import-thai"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ADR-0007 ดึงจากปฏิทินสาธารณะวันหยุดไทยของ Google เฉพาะวันที่บริษัทเลือกหยุด · นำเข้าซ้ำแทนที่เฉพาะ source = google วันที่เพิ่มเองคงอยู่ · จำกัด 10 ครั้งต่อนาที"
+              },
+              "code": 502,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ดึงวันหยุดราชการไทยไม่สำเร็จ กรุณาลองใหม่ภายหลัง หรือเพิ่มวันหยุดเอง\",\n  \"code\": \"HOLIDAY_FEED_UNAVAILABLE\"\n}"
+            },
+            {
+              "name": "ยังไม่มีข้อมูลของปีนี้",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1/import-thai",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1",
+                    "import-thai"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ADR-0007 ดึงจากปฏิทินสาธารณะวันหยุดไทยของ Google เฉพาะวันที่บริษัทเลือกหยุด · นำเข้าซ้ำแทนที่เฉพาะ source = google วันที่เพิ่มเองคงอยู่ · จำกัด 10 ครั้งต่อนาที"
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"แหล่งวันหยุดยังไม่มีข้อมูลของปี 2026\",\n  \"code\": \"HOLIDAY_FEED_NO_DATA\"\n}"
+            },
+            {
+              "name": "เก็บถาวรแล้ว",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1/import-thai",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1",
+                    "import-thai"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ADR-0007 ดึงจากปฏิทินสาธารณะวันหยุดไทยของ Google เฉพาะวันที่บริษัทเลือกหยุด · นำเข้าซ้ำแทนที่เฉพาะ source = google วันที่เพิ่มเองคงอยู่ · จำกัด 10 ครั้งต่อนาที"
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ปฏิทินที่เก็บถาวรแล้วแก้ไขไม่ได้\",\n  \"code\": \"CALENDAR_ARCHIVED\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "วันหยุด: เพิ่มเอง",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/holiday-calendars/1/holidays",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "holiday-calendars",
+                "1",
+                "holidays"
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · วันที่ต้องอยู่ในปีของปฏิทินและห้ามซ้ำ · type = public / substitute / company · บันทึกเป็น source = manual",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"holiday_date\": \"2027-06-01\",\n  \"name\": \"วันก่อตั้งบริษัท\",\n  \"type\": \"company\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1/holidays",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1",
+                    "holidays"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · วันที่ต้องอยู่ในปีของปฏิทินและห้ามซ้ำ · type = public / substitute / company · บันทึกเป็น source = manual",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"holiday_date\": \"2027-06-01\",\n  \"name\": \"วันก่อตั้งบริษัท\",\n  \"type\": \"company\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 4,\n    \"holiday_date\": \"2027-06-01\",\n    \"name\": \"วันก่อตั้งบริษัท\",\n    \"type\": \"company\",\n    \"source\": \"manual\",\n    \"calendar_id\": 1\n  },\n  \"message\": \"เพิ่มวันหยุดเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1/holidays",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1",
+                    "holidays"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · วันที่ต้องอยู่ในปีของปฏิทินและห้ามซ้ำ · type = public / substitute / company · บันทึกเป็น source = manual",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"holiday_date\": \"2027-06-01\",\n  \"name\": \"วันก่อตั้งบริษัท\",\n  \"type\": \"company\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"holiday_date\": [\n      \"วันหยุดต้องอยู่ในปี 2027 ของปฏิทินนี้\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "วันหยุด: แก้ไข",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/holidays/4",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "holidays",
+                "4"
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · แถวที่แก้จะเป็น source = manual การนำเข้าครั้งถัดไปจึงไม่ทับ",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"holiday_date\": \"2027-06-02\",\n  \"name\": \"วันก่อตั้งบริษัท\",\n  \"type\": \"company\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holidays/4",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holidays",
+                    "4"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · แถวที่แก้จะเป็น source = manual การนำเข้าครั้งถัดไปจึงไม่ทับ",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"holiday_date\": \"2027-06-02\",\n  \"name\": \"วันก่อตั้งบริษัท\",\n  \"type\": \"company\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 4,\n    \"holiday_date\": \"2027-06-02\",\n    \"name\": \"วันก่อตั้งบริษัท\",\n    \"type\": \"company\",\n    \"source\": \"manual\",\n    \"calendar_id\": 1\n  },\n  \"message\": \"แก้ไขวันหยุดเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่พบ หรือเป็นของบริษัทอื่น",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holidays/4",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holidays",
+                    "4"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · แถวที่แก้จะเป็น source = manual การนำเข้าครั้งถัดไปจึงไม่ทับ",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"holiday_date\": \"2027-06-02\",\n  \"name\": \"วันก่อตั้งบริษัท\",\n  \"type\": \"company\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "วันหยุด: ลบ",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/holidays/4",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "holidays",
+                "4"
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holidays/4",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holidays",
+                    "4"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ลบวันหยุดเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่พบ หรือเป็นของบริษัทอื่น",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holidays/4",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holidays",
+                    "4"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "วันสำคัญของไทย: รายการพร้อมการเลือกของบริษัท",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/thai-holidays?company_id=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "thai-holidays"
+              ],
+              "query": [
+                {
+                  "key": "company_id",
+                  "value": "",
+                  "description": "บังคับสำหรับ SA"
+                }
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · SA ต้องส่ง company_id · ค่าตั้งต้น: วันหยุดนักขัตฤกษ์ = หยุด, วันสำคัญ = ไม่หยุด"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/thai-holidays?company_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "thai-holidays"
+                  ],
+                  "query": [
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "บังคับสำหรับ SA"
+                    }
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · SA ต้องส่ง company_id · ค่าตั้งต้น: วันหยุดนักขัตฤกษ์ = หยุด, วันสำคัญ = ไม่หยุด"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 1,\n      \"name\": \"วันมาฆบูชา\",\n      \"kind\": \"public\",\n      \"observed\": true\n    },\n    {\n      \"id\": 2,\n      \"name\": \"วันวาเลนไทน์\",\n      \"kind\": \"observance\",\n      \"observed\": false\n    }\n  ],\n  \"meta\": {\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\"\n  }\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/thai-holidays?company_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "thai-holidays"
+                  ],
+                  "query": [
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "บังคับสำหรับ SA"
+                    }
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · SA ต้องส่ง company_id · ค่าตั้งต้น: วันหยุดนักขัตฤกษ์ = หยุด, วันสำคัญ = ไม่หยุด"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "วันสำคัญของไทย: บันทึกวันที่บริษัทหยุด",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/thai-holidays/preferences",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "thai-holidays",
+                "preferences"
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ส่ง id ทุกวันที่หยุด วันที่ไม่อยู่ในรายการ = ไม่หยุด · วันหยุดชดเชยตามวันหลัก · มีผลกับการนำเข้าครั้งถัดไป",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"observed_ids\": [\n    1\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/thai-holidays/preferences",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "thai-holidays",
+                    "preferences"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ส่ง id ทุกวันที่หยุด วันที่ไม่อยู่ในรายการ = ไม่หยุด · วันหยุดชดเชยตามวันหลัก · มีผลกับการนำเข้าครั้งถัดไป",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"observed_ids\": [\n    1\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"บันทึกวันสำคัญที่บริษัทหยุดแล้ว มีผลกับการนำเข้าครั้งถัดไป หากต้องการใช้กับปฏิทินที่มีอยู่ให้กดนำเข้าวันหยุดไทยอีกครั้ง\"\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/thai-holidays/preferences",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "thai-holidays",
+                    "preferences"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ส่ง id ทุกวันที่หยุด วันที่ไม่อยู่ในรายการ = ไม่หยุด · วันหยุดชดเชยตามวันหลัก · มีผลกับการนำเข้าครั้งถัดไป",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"observed_ids\": [\n    1\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "วันสำคัญของไทย: ดึงรายการล่าสุด",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/thai-holidays/sync",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "thai-holidays",
+                "sync"
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · เพิ่มชื่อวันที่ยังไม่เคยพบ ไม่เปลี่ยนการเลือกเดิม · จำกัด 10 ครั้งต่อนาที"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/thai-holidays/sync",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "thai-holidays",
+                    "sync"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · เพิ่มชื่อวันที่ยังไม่เคยพบ ไม่เปลี่ยนการเลือกเดิม · จำกัด 10 ครั้งต่อนาที"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"พบวันสำคัญใหม่ 2 รายการ\",\n  \"meta\": {\n    \"added\": 2\n  }\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/thai-holidays/sync",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "thai-holidays",
+                    "sync"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · เพิ่มชื่อวันที่ยังไม่เคยพบ ไม่เปลี่ยนการเลือกเดิม · จำกัด 10 ครั้งต่อนาที"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "F14 ตั้งค่าระบบและประวัติระบบ",
       "item": [
         {

@@ -1,0 +1,10 @@
+.thai-holiday-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.thai-holiday-option input {
+  margin-top: 3px;
+}

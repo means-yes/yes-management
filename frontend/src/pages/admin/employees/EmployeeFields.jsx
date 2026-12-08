@@ -7,7 +7,7 @@ export default function EmployeeFields({ step, mode, values, onChange, lists, er
 
   function optionsFor(name) {
     const list = lists[name] || []
-    return ['positions', 'teams', 'locations', 'supervisors'].includes(name)
+    return ['positions', 'teams', 'locations', 'supervisors', 'calendars'].includes(name)
       ? list.filter((o) => o.company_id === companyId)
       : list
   }

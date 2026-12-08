@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Support\Holidays;
+
+use App\Models\Company;
+use App\Models\CompanyThaiHoliday;
+use App\Models\ThaiHoliday;
+
+/**
+ * รายการวันสำคัญของไทยและการเลือกของบริษัท (ADR-0007)
+ * วันหยุดชดเชยผูกกับวันหลัก: บริษัทที่หยุด "วันมาฆบูชา" จะหยุด "วันหยุดชดเชยวันมาฆบูชา" ด้วย
+ */
+class ThaiHolidayCatalog
+{
+    public const SUBSTITUTE_PREFIX = 'วันหยุดชดเชย';
+
+    /** @return array{0: string, 1: bool} [ชื่อวันหลัก, เป็นวันหยุดชดเชยหรือไม่] */
+    public static function baseName(string $name): array
+    {
+        if (str_starts_with($name, self::SUBSTITUTE_PREFIX)) {
+            return [trim(substr($name, strlen(self::SUBSTITUTE_PREFIX))), true];
+        }
+
+        return [$name, false];
+    }
+
+    /**
+     * เพิ่มชื่อวันที่ยังไม่เคยพบ แล้วสร้างค่าตั้งต้นของทุกบริษัท (วันหยุดนักขัตฤกษ์ = หยุด, วันสำคัญ = ไม่หยุด)
+     *
+     * @param  list<array{date: string, name: string, kind: string}>  $events
+     * @return array<string, ThaiHoliday> key = ชื่อวันหลัก
+     */
+    public static function sync(array $events): array
+    {
+        $catalog = [];
+        foreach ($events as $event) {
+            [$base, $isSubstitute] = self::baseName($event['name']);
+            if (isset($catalog[$base]) && ! $isSubstitute) {
+                continue;
+            }
+            $catalog[$base] ??= ThaiHoliday::firstOrCreate(['name' => $base], ['kind' => $event['kind']]);
+        }
+
+        foreach (Company::pluck('id') as $companyId) {
+            self::ensurePreferences($companyId);
+        }
+
+        return $catalog;
+    }
+
+    public static function ensurePreferences(int $companyId): void
+    {
+        $existing = CompanyThaiHoliday::where('company_id', $companyId)->pluck('thai_holiday_id')->flip();
+        foreach (ThaiHoliday::all() as $holiday) {
+            if (! $existing->has($holiday->id)) {
+                CompanyThaiHoliday::create([
+                    'company_id' => $companyId,
+                    'thai_holiday_id' => $holiday->id,
+                    'observed' => $holiday->kind === ThaiHoliday::PUBLIC,
+                ]);
+            }
+        }
+    }
+
+    /** @return array<int, true> thai_holiday_id ที่บริษัทหยุด */
+    public static function observedIds(int $companyId): array
+    {
+        return CompanyThaiHoliday::where('company_id', $companyId)->where('observed', true)
+            ->pluck('thai_holiday_id')->mapWithKeys(fn ($id) => [$id => true])->all();
+    }
+}

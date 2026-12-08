@@ -7,6 +7,9 @@ use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\PasswordController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Employees\EmployeeController;
+use App\Http\Controllers\Api\V1\Holidays\HolidayCalendarController;
+use App\Http\Controllers\Api\V1\Holidays\HolidayController;
+use App\Http\Controllers\Api\V1\Holidays\ThaiHolidayController;
 use App\Http\Controllers\Api\V1\Organization\CompanyController;
 use App\Http\Controllers\Api\V1\Organization\LeadCandidateController;
 use App\Http\Controllers\Api\V1\Organization\OfficeLocationController;
@@ -91,6 +94,27 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->name('update');
         Route::post('/{employee}/resign', [EmployeeController::class, 'resign'])->whereNumber('employee')->name('resign');
         Route::post('/{employee}/rehire', [EmployeeController::class, 'rehire'])->whereNumber('employee')->name('rehire');
+    });
+
+    // Feature 9 · ปฏิทินวันหยุด: ทุก role ดูปฏิทินของบริษัทตน (SA ดูได้ทุกบริษัท)
+    Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
+        Route::get('/holiday-calendars', [HolidayCalendarController::class, 'index'])->name('holiday-calendars.index');
+        Route::get('/holiday-calendars/{calendar}', [HolidayCalendarController::class, 'show'])->whereNumber('calendar')->name('holiday-calendars.show');
+    });
+
+    // Feature 9 · ปฏิทินวันหยุด: SA, ADMIN, HR จัดการปฏิทินและเลือกวันสำคัญของไทยที่บริษัทหยุด (ADR-0007)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::post('/holiday-calendars', [HolidayCalendarController::class, 'store'])->name('holiday-calendars.store');
+        Route::put('/holiday-calendars/{calendar}', [HolidayCalendarController::class, 'update'])->whereNumber('calendar')->name('holiday-calendars.update');
+        Route::delete('/holiday-calendars/{calendar}', [HolidayCalendarController::class, 'destroy'])->whereNumber('calendar')->name('holiday-calendars.destroy');
+        Route::post('/holiday-calendars/{calendar}/import-thai', [HolidayCalendarController::class, 'importThai'])
+            ->whereNumber('calendar')->middleware('throttle:10,1')->name('holiday-calendars.import-thai');
+        Route::post('/holiday-calendars/{calendar}/holidays', [HolidayController::class, 'store'])->whereNumber('calendar')->name('holidays.store');
+        Route::put('/holidays/{holiday}', [HolidayController::class, 'update'])->whereNumber('holiday')->name('holidays.update');
+        Route::delete('/holidays/{holiday}', [HolidayController::class, 'destroy'])->whereNumber('holiday')->name('holidays.destroy');
+        Route::get('/thai-holidays', [ThaiHolidayController::class, 'index'])->name('thai-holidays.index');
+        Route::put('/thai-holidays/preferences', [ThaiHolidayController::class, 'updatePreferences'])->name('thai-holidays.preferences');
+        Route::post('/thai-holidays/sync', [ThaiHolidayController::class, 'sync'])->middleware('throttle:10,1')->name('thai-holidays.sync');
     });
 
     // Feature 14 · ตั้งค่าระบบและประวัติระบบ: Super admin เท่านั้น
