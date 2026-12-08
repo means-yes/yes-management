@@ -20,18 +20,54 @@ class ThaiHolidayImporter
     /** @return array{imported: int, skipped: int} skipped = วันที่ชนกับวันหยุดที่ HR เพิ่มเอง */
     public function import(HolidayCalendar $calendar, ?User $actor = null): array
     {
+        $this->ensureEditable($calendar);
+
+        return $this->importEvents($calendar, $this->feed->fetch(), $actor, 'นำเข้าวันหยุดราชการไทย');
+    }
+
+    /**
+     * นำเข้าจากไฟล์ .ics ที่ HR ดาวน์โหลดจากปฏิทินสาธารณะเองแล้วอัปโหลด
+     * ใช้เมื่อเซิร์ฟเวอร์ดึง feed ไม่ได้ (เช่น ออกอินเทอร์เน็ตไม่ได้) ผลลัพธ์และกติกาเหมือนการนำเข้าอัตโนมัติทุกอย่าง
+     *
+     * @return array{imported: int, skipped: int}
+     */
+    public function importFile(HolidayCalendar $calendar, string $ics, string $fileName, ?User $actor = null): array
+    {
+        $this->ensureEditable($calendar);
+        $events = str_contains($ics, 'BEGIN:VCALENDAR') ? ThaiHolidayFeed::parse($ics) : [];
+        if ($events === []) {
+            throw new ApiException(422, 'HOLIDAY_FILE_INVALID', 'ไฟล์นี้ไม่ใช่ไฟล์ปฏิทิน .ics หรือไม่มีวันหยุดอยู่ในไฟล์', [
+                'file' => ['กรุณาเลือกไฟล์ .ics ที่ดาวน์โหลดจากปฏิทินวันหยุดไทย'],
+            ]);
+        }
+
+        $result = $this->importEvents($calendar, $events, $actor, "นำเข้าวันหยุดราชการไทยจากไฟล์ {$fileName}");
+        $calendar->update(['source_file' => $fileName]);
+
+        return $result;
+    }
+
+    private function ensureEditable(HolidayCalendar $calendar): void
+    {
         if ($calendar->status === HolidayCalendar::ARCHIVED) {
             throw new ApiException(409, 'CALENDAR_ARCHIVED', 'ปฏิทินที่เก็บถาวรแล้วแก้ไขไม่ได้');
         }
+    }
 
-        $events = array_values(array_filter($this->feed->fetch(), fn ($e) => str_starts_with($e['date'], $calendar->year.'-')));
+    /**
+     * @param  list<array{date: string, name: string, kind: string}>  $allEvents
+     * @return array{imported: int, skipped: int}
+     */
+    private function importEvents(HolidayCalendar $calendar, array $allEvents, ?User $actor, string $reason): array
+    {
+        $events = array_values(array_filter($allEvents, fn ($e) => str_starts_with($e['date'], $calendar->year.'-')));
         if ($events === []) {
             throw new ApiException(422, 'HOLIDAY_FEED_NO_DATA', "แหล่งวันหยุดยังไม่มีข้อมูลของปี {$calendar->year}");
         }
         $catalog = ThaiHolidayCatalog::sync($events);
         $observed = ThaiHolidayCatalog::observedIds($calendar->company_id);
 
-        return DB::transaction(function () use ($calendar, $events, $catalog, $observed, $actor) {
+        return DB::transaction(function () use ($calendar, $events, $catalog, $observed, $actor, $reason) {
             $calendar->holidays()->where('source', Holiday::SOURCE_GOOGLE)->delete();
             $taken = $calendar->holidays()->toBase()->pluck('holiday_date')->map(fn ($d) => substr((string) $d, 0, 10))->flip();
             $imported = 0;
@@ -61,7 +97,7 @@ class ThaiHolidayImporter
 
             AuditTrail::record($actor, AuditTrail::UPDATE, 'HOLIDAY_CALENDAR', $calendar->id, null,
                 ['name' => $calendar->name, 'year' => $calendar->year, 'imported_thai_holidays' => $imported],
-                $calendar->company_id, 'นำเข้าวันหยุดราชการไทย');
+                $calendar->company_id, $reason);
 
             return ['imported' => $imported, 'skipped' => $skipped];
         });

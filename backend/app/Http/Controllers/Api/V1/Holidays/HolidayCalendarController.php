@@ -37,7 +37,9 @@ class HolidayCalendarController extends Controller
 
     public function show(Request $request, int $calendar): HolidayCalendarResource
     {
-        return new HolidayCalendarResource($this->findVisible($request, $calendar)->load('holidays'));
+        // feed_url ให้หน้าจอทำลิงก์ดาวน์โหลดไฟล์ .ics สำหรับนำเข้าด้วยการอัปโหลด (ADR-0007) โดยไม่ต้องเขียน URL ไว้ใน Frontend
+        return (new HolidayCalendarResource($this->findVisible($request, $calendar)->load('holidays')))
+            ->additional(['meta' => ['feed_url' => config('holidays.feed_url')]]);
     }
 
     public function store(Request $request): JsonResponse
@@ -103,6 +105,27 @@ class HolidayCalendarController extends Controller
         $target = $this->findVisible($request, $calendar);
         $result = $importer->import($target, $request->user());
         $message = "นำเข้าวันหยุดราชการไทย {$result['imported']} วันแล้ว"
+            .($result['skipped'] > 0 ? " (ข้าม {$result['skipped']} วันที่ตรงกับวันหยุดที่เพิ่มเอง)" : '');
+
+        return (new HolidayCalendarResource($target->load('company', 'holidays')))
+            ->additional(['message' => $message, 'meta' => $result])->response();
+    }
+
+    /**
+     * นำเข้าจากไฟล์ .ics ที่ HR ดาวน์โหลดเองแล้วอัปโหลด ใช้แทนการนำเข้าอัตโนมัติเมื่อเซิร์ฟเวอร์ดึง feed ไม่ได้
+     * จำกัด 1 MB เพราะไฟล์วันหยุดไทยทั้ง 10 ปีมีขนาดประมาณ 150 KB
+     */
+    public function importThaiFile(Request $request, int $calendar, ThaiHolidayImporter $importer): JsonResponse
+    {
+        $target = $this->findVisible($request, $calendar);
+        $request->validate(['file' => ['required', 'file', 'max:1024', 'extensions:ics']], [
+            'file.required' => 'กรุณาเลือกไฟล์ .ics',
+            'file.max' => 'ไฟล์ใหญ่เกิน 1 MB',
+            'file.*' => 'รองรับเฉพาะไฟล์ปฏิทิน .ics',
+        ]);
+        $file = $request->file('file');
+        $result = $importer->importFile($target, (string) $file->get(), $file->getClientOriginalName(), $request->user());
+        $message = "นำเข้าวันหยุดจากไฟล์ {$file->getClientOriginalName()} {$result['imported']} วันแล้ว"
             .($result['skipped'] > 0 ? " (ข้าม {$result['skipped']} วันที่ตรงกับวันหยุดที่เพิ่มเอง)" : '');
 
         return (new HolidayCalendarResource($target->load('company', 'holidays')))

@@ -109,6 +109,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('/holiday-calendars/{calendar}', [HolidayCalendarController::class, 'destroy'])->whereNumber('calendar')->name('holiday-calendars.destroy');
         Route::post('/holiday-calendars/{calendar}/import-thai', [HolidayCalendarController::class, 'importThai'])
             ->whereNumber('calendar')->middleware('throttle:10,1')->name('holiday-calendars.import-thai');
+        Route::post('/holiday-calendars/{calendar}/import-thai-file', [HolidayCalendarController::class, 'importThaiFile'])
+            ->whereNumber('calendar')->middleware('throttle:10,1')->name('holiday-calendars.import-thai-file');
         Route::post('/holiday-calendars/{calendar}/holidays', [HolidayController::class, 'store'])->whereNumber('calendar')->name('holidays.store');
         Route::put('/holidays/{holiday}', [HolidayController::class, 'update'])->whereNumber('holiday')->name('holidays.update');
         Route::delete('/holidays/{holiday}', [HolidayController::class, 'destroy'])->whereNumber('holiday')->name('holidays.destroy');

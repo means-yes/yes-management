@@ -7813,7 +7813,7 @@
                 "1"
               ]
             },
-            "description": "ทุก role · เห็นเฉพาะบริษัทตน (SA เห็นทุกบริษัท) · บริษัทอื่นได้ 404"
+            "description": "ทุก role · เห็นเฉพาะบริษัทตน (SA เห็นทุกบริษัท) · บริษัทอื่นได้ 404 · meta.feed_url = ลิงก์ดาวน์โหลดไฟล์ .ics สำหรับนำเข้าด้วยการอัปโหลด"
           },
           "response": [
             {
@@ -8748,6 +8748,149 @@
                 }
               ],
               "body": "{\n  \"message\": \"ปฏิทินที่เก็บถาวรแล้วแก้ไขไม่ได้\",\n  \"code\": \"CALENDAR_ARCHIVED\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ปฏิทิน: นำเข้าวันหยุดจากไฟล์ .ics",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/holiday-calendars/1/import-thai-file",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "holiday-calendars",
+                "1",
+                "import-thai-file"
+              ]
+            },
+            "description": "SA, Admin, HR (เฉพาะบริษัทตน) · ใช้เมื่อเซิร์ฟเวอร์ดึง feed ไม่ได้: ดาวน์โหลดไฟล์จาก meta.feed_url ของ GET ปฏิทิน แล้วอัปโหลดที่นี่ · กติกาเดียวกับการนำเข้าอัตโนมัติ · เก็บชื่อไฟล์ที่ source_file · จำกัด 10 ครั้งต่อนาที",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "ไฟล์ .ics ขนาดไม่เกิน 1 MB"
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1/import-thai",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1",
+                    "import-thai"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ADR-0007 ดึงจากปฏิทินสาธารณะวันหยุดไทยของ Google เฉพาะวันที่บริษัทเลือกหยุด · นำเข้าซ้ำแทนที่เฉพาะ source = google วันที่เพิ่มเองคงอยู่ · จำกัด 10 ครั้งต่อนาที"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 1,\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"name\": \"ปฏิทินสำนักงาน\",\n    \"year\": 2027,\n    \"status\": \"draft\",\n    \"holidays_count\": 4,\n    \"employees_count\": 0,\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\",\n    \"holidays\": [\n      {\n        \"id\": 1,\n        \"holiday_date\": \"2027-01-01\",\n        \"name\": \"วันขื้นปีใหม่\",\n        \"type\": \"public\",\n        \"source\": \"google\"\n      },\n      {\n        \"id\": 2,\n        \"holiday_date\": \"2027-02-21\",\n        \"name\": \"วันมาฆบูชา\",\n        \"type\": \"public\",\n        \"source\": \"google\"\n      },\n      {\n        \"id\": 3,\n        \"holiday_date\": \"2027-02-22\",\n        \"name\": \"วันหยุดชดเชยวันมาฆบูชา\",\n        \"type\": \"substitute\",\n        \"source\": \"google\"\n      },\n      {\n        \"id\": 4,\n        \"holiday_date\": \"2027-06-01\",\n        \"name\": \"วันก่อตั้งบริษัท\",\n        \"type\": \"company\",\n        \"source\": \"manual\"\n      }\n    ]\n  },\n  \"message\": \"นำเข้าวันหยุดจากไฟล์ basic.ics 3 วันแล้ว\",\n  \"meta\": {\n    \"imported\": 3,\n    \"skipped\": 0\n  }\n}"
+            },
+            {
+              "name": "ไฟล์ไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/holiday-calendars/1/import-thai",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "holiday-calendars",
+                    "1",
+                    "import-thai"
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ADR-0007 ดึงจากปฏิทินสาธารณะวันหยุดไทยของ Google เฉพาะวันที่บริษัทเลือกหยุด · นำเข้าซ้ำแทนที่เฉพาะ source = google วันที่เพิ่มเองคงอยู่ · จำกัด 10 ครั้งต่อนาที"
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไฟล์นี้ไม่ใช่ไฟล์ปฏิทิน .ics หรือไม่มีวันหยุดอยู่ในไฟล์\",\n  \"code\": \"HOLIDAY_FILE_INVALID\",\n  \"errors\": {\n    \"file\": [\n      \"กรุณาเลือกไฟล์ .ics ที่ดาวน์โหลดจากปฏิทินวันหยุดไทย\"\n    ]\n  }\n}"
             }
           ]
         },
