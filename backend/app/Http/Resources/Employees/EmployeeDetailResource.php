@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Http\Resources\Employees;
+
+use App\Models\Employee;
+use App\Models\EmployeeAddress;
+use App\Support\Employees\EmployeeOptions;
+use App\Support\Employees\SensitiveNumber;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * ข้อมูลพนักงานครบ 3 หน้า (Feature 3) · โครงสร้างเดียวกับ body ของ POST /employees เพื่อให้หน้าแก้ไขนำไปเติมฟอร์มได้ทันที
+ * เลขบัตรประชาชน หนังสือเดินทาง และใบขับขี่ส่งเฉพาะแบบปิดบัง (*_masked) ไม่ส่งเลขเต็ม
+ *
+ * @mixin Employee
+ */
+class EmployeeDetailResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        $profile = $this->profile;
+        $org = $this->org;
+        $employment = $this->employment;
+        $address = fn (string $type) => ($row = $this->addresses->firstWhere('address_type', $type))
+            ? $row->only(['country', ...EmployeeAddress::FIELDS])
+            : null;
+
+        return [
+            'id' => $this->id,
+            'employee_code' => $this->employee_code,
+            'status' => $this->status,
+            'account' => $this->user ? [
+                'id' => $this->user->id,
+                'email' => $this->user->email,
+                'role_code' => $this->user->roleCode(),
+                'status' => EmployeeListResource::accountStatus($this->resource),
+            ] : null,
+            'profile' => $profile ? [
+                ...$profile->only(['nationality_type', 'title_prefix', 'first_name_th', 'last_name_th', 'first_name_en',
+                    'last_name_en', 'nickname_th', 'nickname_en', 'gender']),
+                'birth_date' => $profile->birth_date?->format('Y-m-d'),
+                'full_name_th' => $profile->fullNameTh(),
+                'national_id_masked' => SensitiveNumber::mask($profile->national_id),
+                'passport_no_masked' => SensitiveNumber::mask($profile->passport_no),
+            ] : null,
+            'contact' => [
+                'email' => $this->user?->email,
+                'work_phone' => $this->contact?->work_phone,
+                'personal_email' => $this->contact?->personal_email,
+                'personal_phone' => $this->contact?->personal_phone,
+                'line_id' => $this->contact?->line_id,
+            ],
+            'addresses' => [
+                'current' => $address(EmployeeAddress::CURRENT),
+                'registered' => $address(EmployeeAddress::REGISTERED),
+            ],
+            'emergency_contacts' => $this->emergencyContacts->map->only(['first_name', 'last_name', 'relationship', 'phone'])->values(),
+            'employment' => [
+                'company_id' => $org?->company_id,
+                'company_label' => $org?->company?->label(),
+                'position_id' => $org?->position_id,
+                'position_name' => $org?->position?->name,
+                'team_id' => $org?->team_id,
+                'team_name' => $org?->team?->name,
+                'location_id' => $org?->location_id,
+                'location_name' => $org?->location?->name,
+                'job_level' => $org?->job_level,
+                'job_level_label' => EmployeeOptions::label(EmployeeOptions::JOB_LEVELS, $org?->job_level),
+                'start_date' => $org?->start_date?->format('Y-m-d'),
+                'supervisor_id' => $employment?->supervisor_id,
+                'supervisor_name' => $employment?->supervisor?->displayName(),
+                'employee_type' => $employment?->employee_type,
+                'employee_type_label' => EmployeeOptions::label(EmployeeOptions::EMPLOYEE_TYPES, $employment?->employee_type),
+                'employment_type' => $employment?->employment_type,
+                'employment_type_label' => EmployeeOptions::label(EmployeeOptions::EMPLOYMENT_TYPES, $employment?->employment_type),
+                'manpower_type' => $employment?->manpower_type,
+                'manpower_type_label' => EmployeeOptions::label(EmployeeOptions::MANPOWER_TYPES, $employment?->manpower_type),
+                'contract_end_date' => $employment?->contract_end_date?->format('Y-m-d'),
+                'license_no_masked' => SensitiveNumber::mask($employment?->license_no),
+                'work_in_time' => $employment ? substr($employment->work_in_time, 0, 5) : null,
+                'work_out_time' => $employment ? substr($employment->work_out_time, 0, 5) : null,
+            ],
+            'periods' => $this->periods->map(fn ($period) => [
+                'id' => $period->id,
+                'company_label' => $period->company?->label(),
+                'start_date' => $period->start_date->format('Y-m-d'),
+                'end_date' => $period->end_date?->format('Y-m-d'),
+                'end_reason' => $period->end_reason,
+                'end_reason_label' => EmployeeOptions::label(EmployeeOptions::END_REASONS, $period->end_reason),
+            ])->values(),
+        ];
+    }
+}

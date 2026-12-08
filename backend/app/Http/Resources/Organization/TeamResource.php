@@ -7,7 +7,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * ทีมและ Lead (Feature 2)
- * lead_name แสดงเป็น "รหัสพนักงาน อีเมล" จนกว่า Feature 3 จะมี EMPLOYEE_PROFILE (เหมือนหน้าบัญชีผู้ใช้)
+ * lead_name แสดงเป็น "รหัสพนักงาน ชื่อ" (ใช้อีเมลแทนชื่อถ้ายังไม่มีข้อมูลหน้า 1 ของ Feature 3)
  */
 class TeamResource extends JsonResource
 {
@@ -21,7 +21,7 @@ class TeamResource extends JsonResource
             'company_label' => $this->companyLabel(),
             'name' => $this->name,
             'lead_employee_id' => $this->lead_employee_id,
-            'lead_name' => $lead ? trim($lead->employee_code.' '.($lead->user?->email ?? '')) : null,
+            'lead_name' => $lead ? trim($lead->employee_code.' '.$lead->displayName()) : null,
             'members_count' => (int) ($this->members_count ?? $this->members()->count()),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

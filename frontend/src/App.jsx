@@ -5,6 +5,7 @@ import { AuthProvider } from './contexts/AuthContext.jsx'
 import { useAuth } from './contexts/authContextValue.js'
 import HealthCheckPage from './pages/HealthCheckPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
+import EmployeesPage from './pages/admin/EmployeesPage.jsx'
 import OrganizationPage from './pages/admin/OrganizationPage.jsx'
 import SettingsPage from './pages/admin/SettingsPage.jsx'
 import UsersPage from './pages/admin/UsersPage.jsx'
@@ -179,12 +180,8 @@ export default function App() {
             <Route
               path="/admin/employees"
               element={
-                <RequireRole allowedRoles={LEAD_UP}>
-                  <PlaceholderPage
-                    title="รายชื่อและเพิ่มพนักงาน"
-                    featureLabel="F3 ข้อมูลพนักงาน"
-                    description="รายชื่อพนักงาน ฟอร์มเพิ่มพนักงาน 3 ขั้น และรายละเอียดพนักงาน"
-                  />
+                <RequireRole allowedRoles={HR_UP}>
+                  <EmployeesPage />
                 </RequireRole>
               }
             />

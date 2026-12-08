@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Employees;
+
+use App\Exceptions\ApiException;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\Employees\EmployeeDetailResource;
+use App\Http\Resources\Employees\EmployeeListResource;
+use App\Models\Employee;
+use App\Models\Employment;
+use App\Models\User;
+use App\Support\Employees\EmployeeOptions;
+use App\Support\Employees\EmployeeValidator;
+use App\Support\Employees\EmployeeWriter;
+use App\Support\RoleCatalog;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\Rule;
+
+/**
+ * ข้อมูลพนักงาน (Feature 3)
+ * ADR-0006 ชั้นที่ 1 ตรวจ role ที่ route: จัดการได้ SA, ADMIN, HR · ทุก role ดูข้อมูลตนเองที่ /employees/me
+ * ชั้นที่ 2 กรองบริษัทด้วย Employee::visibleTo (บริษัทอื่นได้ 404)
+ * ชั้นที่ 3 HR และ Admin แก้ บันทึกลาออก และรับกลับได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead
+ */
+class EmployeeController extends Controller
+{
+    private const DETAIL_RELATIONS = [
+        'profile', 'contact', 'addresses', 'emergencyContacts', 'user.role', 'employment.supervisor.profile',
+        'employment.supervisor.user', 'org.company', 'org.position', 'org.team', 'org.location', 'periods.company',
+    ];
+
+    public function options(): JsonResponse
+    {
+        return response()->json(['data' => EmployeeOptions::all()]);
+    }
+
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['active', 'probation', 'resigned', 'all'])],
+            'company_id' => ['nullable', 'integer'],
+            'per_page' => ['nullable', 'integer', 'between:1,100'],
+        ], ['status.in' => 'สถานะต้องเป็น active, probation, resigned หรือ all']);
+
+        $search = trim((string) $request->input('q'));
+        $employees = Employee::query()
+            ->visibleTo($request->user())
+            ->with(['profile', 'user', 'employment', 'org.company', 'org.position', 'org.team'])
+            ->when($request->filled('company_id'), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('company_id', $request->integer('company_id'))))
+            ->tap(fn (Builder $q) => $this->filterStatus($q, (string) $request->input('status', 'active')))
+            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
+                ->where('employee_code', 'like', "%{$search}%")
+                ->orWhereHas('user', fn (Builder $u) => $u->where('email', 'like', "%{$search}%"))
+                ->orWhereHas('profile', fn (Builder $p) => $p->where(fn (Builder $n) => $n
+                    ->where('first_name_th', 'like', "%{$search}%")->orWhere('last_name_th', 'like', "%{$search}%")
+                    ->orWhere('first_name_en', 'like', "%{$search}%")->orWhere('last_name_en', 'like', "%{$search}%")
+                    ->orWhere('nickname_th', 'like', "%{$search}%")))))
+            ->orderBy('employee_code')
+            ->paginate($request->integer('per_page', 20))
+            ->withQueryString();
+
+        return EmployeeListResource::collection($employees);
+    }
+
+    public function show(Request $request, int $employee): EmployeeDetailResource
+    {
+        return new EmployeeDetailResource($this->findVisible($request, $employee));
+    }
+
+    /** ทุก role ดูข้อมูลของตนเองได้ (feature-summary.md "ดูข้อมูลของตนเอง") */
+    public function me(Request $request): EmployeeDetailResource
+    {
+        $employeeId = $request->user()->employee_id;
+        if ($employeeId === null) {
+            throw new ApiException(404, 'NOT_FOUND', 'บัญชีนี้ยังไม่ได้ผูกกับข้อมูลพนักงาน');
+        }
+
+        return new EmployeeDetailResource(Employee::with(self::DETAIL_RELATIONS)->findOrFail($employeeId));
+    }
+
+    /** ตรวจทีละหน้าของฟอร์มเพิ่มพนักงาน ต้องผ่านหน้าหนึ่งก่อนไปหน้าถัดไป */
+    public function validateStep(Request $request): JsonResponse
+    {
+        $request->validate(['step' => ['required', 'integer', Rule::in(array_keys(EmployeeValidator::STEPS))]],
+            ['step.*' => 'step ต้องเป็น 1, 2 หรือ 3']);
+        EmployeeValidator::validate($request->all(), $request->user(), [$request->integer('step')], EmployeeValidator::MODE_CREATE);
+
+        return response()->json(['message' => 'ข้อมูลหน้านี้ถูกต้อง']);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $data = EmployeeValidator::validate($request->all(), $request->user(), [1, 2, 3], EmployeeValidator::MODE_CREATE);
+        $employee = EmployeeWriter::create($data, $request->user());
+
+        return (new EmployeeDetailResource($employee->fresh(self::DETAIL_RELATIONS)))
+            ->additional(['message' => "เพิ่มพนักงาน {$employee->employee_code} เรียบร้อยแล้ว และส่งลิงก์ตั้งรหัสผ่านไปที่ {$data['contact']['email']}"])
+            ->response()->setStatusCode(201);
+    }
+
+    /** แก้เฉพาะหน้าที่ส่งมา แต่ละหน้าที่ส่งต้องมีข้อมูลครบทั้งหน้า */
+    public function update(Request $request, int $employee): EmployeeDetailResource
+    {
+        $target = $this->findManageable($request, $employee);
+        if ($target->status === Employee::STATUS_RESIGNED) {
+            throw new ApiException(409, 'EMPLOYEE_RESIGNED', 'แก้ไขข้อมูลพนักงานที่ลาออกแล้วไม่ได้ ให้รับกลับเข้าทำงานก่อน');
+        }
+
+        $steps = array_keys(array_filter(EmployeeValidator::STEPS, fn ($keys) => $request->hasAny($keys)));
+        if ($steps === []) {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ไม่มีข้อมูลที่ต้องแก้ไข', ['profile' => ['กรุณาส่งข้อมูลอย่างน้อย 1 หน้า']]);
+        }
+
+        $data = EmployeeValidator::validate($request->all(), $request->user(), $steps, EmployeeValidator::MODE_UPDATE, $target);
+        EmployeeWriter::update($target, $data, $request->user());
+
+        return (new EmployeeDetailResource($target->fresh(self::DETAIL_RELATIONS)))
+            ->additional(['message' => 'บันทึกการแก้ไขข้อมูลพนักงานเรียบร้อยแล้ว']);
+    }
+
+    public function resign(Request $request, int $employee): EmployeeDetailResource
+    {
+        $target = $this->findManageable($request, $employee);
+        if ($target->id === $request->user()->employee_id) {
+            throw new ApiException(403, 'CANNOT_RESIGN_SELF', 'ไม่สามารถบันทึกการลาออกของตนเองได้');
+        }
+
+        $data = $request->validate([
+            'end_date' => ['required', 'date_format:Y-m-d'],
+            'end_reason' => ['required', Rule::in(array_keys(EmployeeOptions::END_REASONS))],
+            'note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'end_date.*' => 'กรุณาระบุวันที่สิ้นสุดการจ้างในรูปแบบ YYYY-MM-DD',
+            'end_reason.*' => 'กรุณาเลือกเหตุผลการสิ้นสุดการจ้าง',
+            'note.max' => 'หมายเหตุยาวได้ไม่เกิน 500 ตัวอักษร',
+        ]);
+        EmployeeWriter::resign($target, $data, $request->user());
+
+        return (new EmployeeDetailResource($target->fresh(self::DETAIL_RELATIONS)))
+            ->additional(['message' => 'บันทึกการลาออกและปิดบัญชีผู้ใช้เรียบร้อยแล้ว']);
+    }
+
+    public function rehire(Request $request, int $employee): EmployeeDetailResource
+    {
+        $target = $this->findManageable($request, $employee);
+        $data = EmployeeValidator::validate($request->all(), $request->user(), [3], EmployeeValidator::MODE_REHIRE, $target);
+        EmployeeWriter::rehire($target, $data, $request->user());
+
+        return (new EmployeeDetailResource($target->fresh(self::DETAIL_RELATIONS)))
+            ->additional(['message' => "รับ {$target->employee_code} กลับเข้าทำงานเรียบร้อยแล้ว (รหัสเดิม รอบการจ้างใหม่)"]);
+    }
+
+    /** ผู้ลาออกซ่อนจากรายชื่อเป็นค่าเริ่มต้น (er-diagram.md EMPLOYEE.status) */
+    private function filterStatus(Builder $query, string $status): void
+    {
+        match ($status) {
+            'active' => $query->where('status', Employee::STATUS_ACTIVE),
+            'probation' => $query->where('status', Employee::STATUS_ACTIVE)
+                ->whereHas('employment', fn (Builder $e) => $e->where('employee_type', Employment::PROBATIONARY)),
+            'resigned' => $query->where('status', Employee::STATUS_RESIGNED),
+            default => null,
+        };
+    }
+
+    private function findVisible(Request $request, int $id): Employee
+    {
+        return Employee::query()->visibleTo($request->user())->with(self::DETAIL_RELATIONS)->findOrFail($id);
+    }
+
+    /** ADR-0006 ชั้นที่ 3: HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead (เหมือนหน้าบัญชีผู้ใช้) */
+    private function findManageable(Request $request, int $id): Employee
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $target = $this->findVisible($request, $id);
+        $targetRole = $target->user?->roleCode();
+
+        if (! $actor->isSuperAdmin() && $targetRole !== null && ! in_array($targetRole, RoleCatalog::GENERAL_ROLES, true)) {
+            throw new ApiException(403, 'FORBIDDEN', 'ท่านจัดการข้อมูลได้เฉพาะพนักงานที่มีบทบาท Employee หรือ Lead');
+        }
+
+        return $target;
+    }
+}

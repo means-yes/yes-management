@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * ER: EMPLOYMENT · ฟอร์มหน้า 3 · เก็บเฉพาะรอบการจ้างปัจจุบัน
+ * work_in_time เป็นที่เดียวที่เก็บเวลาเข้างานรายคน (Feature 4 ใช้คิดสาย)
+ */
+class Employment extends Model
+{
+    public const PROBATIONARY = 'probationary';
+
+    protected $fillable = [
+        'employee_id', 'supervisor_id', 'employee_type', 'employment_type', 'manpower_type',
+        'contract_end_date', 'license_no', 'work_in_time', 'work_out_time',
+    ];
+
+    protected $hidden = ['license_no'];
+
+    protected function casts(): array
+    {
+        return [
+            'contract_end_date' => 'date:Y-m-d',
+            'license_no' => 'encrypted',
+        ];
+    }
+
+    public function supervisor(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'supervisor_id');
+    }
+}

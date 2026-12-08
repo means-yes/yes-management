@@ -21,7 +21,7 @@ class TeamController extends OrganizationController
         $teams = Team::query()
             ->visibleTo($request->user())
             ->when($request->filled('company_id'), fn ($q) => $q->where('company_id', $request->integer('company_id')))
-            ->with(['company', 'lead.user'])
+            ->with(['company', 'lead.user', 'lead.profile'])
             ->withCount('members')
             ->orderBy('company_id')->orderBy('name')
             ->get();
@@ -107,7 +107,7 @@ class TeamController extends OrganizationController
 
     private function loadForResponse(Team $team): Team
     {
-        return $team->load(['company', 'lead.user'])->loadCount('members');
+        return $team->load(['company', 'lead.user', 'lead.profile'])->loadCount('members');
     }
 
     protected function auditTable(): string

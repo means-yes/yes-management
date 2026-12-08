@@ -59,6 +59,7 @@ extension ใน VS Code อาจไม่เก็บ cookie ให้เห�
 | `lead@example.com` | Lead (Team Lead) | บริษัท ตัวอย่าง หนึ่ง | Lead ของ "ทีม Dev" (seed Feature 2) |
 | `employee@example.com` | Employee | บริษัท ตัวอย่าง หนึ่ง | สมาชิก "ทีม Dev" |
 | `pending@example.com` | Employee | บริษัท ตัวอย่าง หนึ่ง | ยังไม่ตั้งรหัสผ่าน ใช้ทดสอบการส่งลิงก์ตั้งรหัสผ่าน |
+| `foreign@example.com` | Employee | บริษัท ตัวอย่าง หนึ่ง | พนักงานต่างชาติระหว่างทดลองงาน (YES907) ยังไม่ตั้งรหัสผ่าน |
 | `hr2@example.com` | HR (Manager) | บริษัท ตัวอย่าง สอง | ใช้ทดสอบการแยกข้อมูลตามบริษัท |
 | `employee2@example.com` | Employee | บริษัท ตัวอย่าง สอง | |
 
