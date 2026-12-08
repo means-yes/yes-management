@@ -76,7 +76,16 @@ class Employee extends Model
             return $query;
         }
 
-        return $query->whereHas('org', fn (Builder $org) => $org->where('company_id', $actor->companyId() ?? 0));
+        $query->whereHas('org', fn (Builder $org) => $org->where('company_id', $actor->companyId() ?? 0));
+
+        // Lead เห็นเฉพาะทีมของตน: ทีมที่ตนเป็นหัวหน้า และทีมที่ตนสังกัด (feature-summary.md บทบาทและสิทธิ์)
+        if ($actor->hasRole(Role::LEAD)) {
+            $teamIds = Team::where('lead_employee_id', $actor->employee_id)->pluck('id')
+                ->push($actor->employee?->org?->team_id)->filter()->unique()->all();
+            $query->whereHas('org', fn (Builder $org) => $org->whereIn('team_id', $teamIds));
+        }
+
+        return $query;
     }
 
     /** ชื่อที่แสดงในตารางอื่น (Lead ของทีม ผู้บังคับบัญชา) ใช้อีเมลแทนจนกว่าจะมีข้อมูลหน้า 1 */

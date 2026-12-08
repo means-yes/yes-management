@@ -1,0 +1,490 @@
+/* สไตล์หน้าจัดการรายชื่อพนักงาน (/admin/employees) และส่วนเสริมหน้าข้อมูลของฉัน (/profile)
+   อิงจาก d:\yeswebmanage\mockup\employees.html และ profile.html — ใช้ค่าสีจาก tokens.css 100% */
+
+/* ================= KPI Summary Strip (4 Cards) ================= */
+.emp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.emp-kpi {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 15px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s ease;
+}
+
+.emp-kpi:hover {
+  border-color: var(--color-secondary-2-border-strong);
+}
+
+.emp-kpi__label {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.emp-kpi__val {
+  font-size: var(--text-kpi);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.emp-kpi__val--blue {
+  color: var(--color-secondary-2);
+}
+
+.emp-kpi__val--warning {
+  color: var(--color-warning);
+}
+
+.emp-kpi__val--navy {
+  color: var(--color-secondary-2-dark);
+}
+
+.emp-kpi__val--danger {
+  color: var(--color-danger);
+}
+
+.emp-kpi__val--success {
+  color: var(--color-success);
+}
+
+.emp-kpi__sub {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* ================= Filter Controls & Checkboxes ================= */
+.emp-chk-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-primary);
+  background-color: var(--bg-row-hover);
+  border: 1px solid var(--border-strong);
+  padding: 0 12px;
+  min-height: 38px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  user-select: none;
+}
+
+.emp-chk-wrap input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-secondary-2);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.emp-chk-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: pointer;
+  min-height: var(--touch-target-min);
+}
+
+.emp-chk-inline input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-secondary-2);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+/* ================= Cell Helpers ================= */
+.emp-cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.emp-cell-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.emp-cell-title {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.emp-cell-sub {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.emp-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-danger-outline {
+  background-color: var(--color-danger-soft);
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
+  font-weight: 600;
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+  background-color: var(--color-danger-bg);
+}
+
+.btn-danger-solid {
+  background-color: var(--color-danger);
+  color: var(--text-inverse);
+  border-color: var(--color-danger);
+  font-weight: 600;
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+  background-color: var(--color-danger-hover);
+  border-color: var(--color-danger-hover);
+}
+
+/* ================= Form Grids & Boxes ================= */
+.emp-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+}
+
+.emp-form-grid__full {
+  grid-column: 1 / -1;
+}
+
+.emp-address-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+
+.emp-sec-box {
+  background-color: var(--bg-row-hover);
+  border: 1px solid var(--color-secondary-2-border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: var(--space-4);
+}
+
+.emp-sec-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.emp-sec-box__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--color-secondary-2-dark);
+}
+
+.emp-warn-note {
+  background-color: var(--color-warning-soft);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: var(--text-sm);
+  color: var(--color-warning-dark);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.emp-warn-note__list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.emp-section-title {
+  margin: 4px 0 10px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.emp-readonly-input {
+  background-color: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+/* ================= Modals (Detail & Resign) ================= */
+.emp-modal-panel {
+  width: 100%;
+  max-width: 740px;
+  max-height: 92vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.emp-modal-panel--narrow {
+  max-width: 520px;
+}
+
+.emp-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.emp-modal-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.emp-modal-sub {
+  margin: 4px 0 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.emp-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.emp-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border-color);
+  padding-top: 12px;
+}
+
+.emp-modal-foot__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ================= Sensitive Box & Probation & Periods ================= */
+.sensitive-box {
+  background-color: var(--bg-row-hover);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sensitive-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sensitive-row + .sensitive-row {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 10px;
+}
+
+.scope-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scope-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-card);
+  font-size: var(--text-sm);
+}
+
+.prob-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.prob-step {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  background-color: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.prob-step--active {
+  border-color: var(--color-secondary-2);
+  background-color: var(--color-secondary-2-tint);
+}
+
+.prob-step--done {
+  border-color: var(--color-success-border);
+  background-color: var(--color-success-soft);
+}
+
+.prob-pass-box {
+  background-color: var(--color-success-soft);
+  border: 1px solid var(--color-success-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-success);
+}
+
+.emp-periods-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.emp-periods-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.emp-periods-table th,
+.emp-periods-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.emp-periods-table th {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-weight: 600;
+  border-bottom-color: var(--border-color);
+}
+
+.emp-periods-table tr:last-child td {
+  border-bottom: none;
+}
+
+.emp-assets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.emp-asset-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-row-hover);
+  border: 1px solid var(--border-color);
+  font-size: var(--text-sm);
+}
+
+/* ================= Tablet (768px – 1024px) ================= */
+@media (max-width: 1024px) {
+  .emp-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ================= Mobile (<= 767px) ================= */
+@media (max-width: 767px) {
+  .emp-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .emp-kpi {
+    padding: 12px;
+  }
+
+  .emp-kpi__val {
+    font-size: var(--text-xl);
+  }
+
+  .emp-form-grid,
+  .emp-address-grid,
+  .prob-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .emp-chk-wrap {
+    width: 100%;
+    min-height: var(--touch-target-min);
+  }
+
+  .emp-modal-panel,
+  .emp-modal-panel--narrow {
+    max-width: 100%;
+    max-height: 90dvh;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  }
+
+  .emp-modal-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .emp-modal-foot__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .step-form__nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+
+  .step-form__nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .step-form__item {
+    flex: 0 0 auto;
+    min-width: 190px;
+  }
+}

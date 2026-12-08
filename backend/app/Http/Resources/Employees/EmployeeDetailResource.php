@@ -17,7 +17,36 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class EmployeeDetailResource extends JsonResource
 {
+    private bool $limited = false;
+
+    /** มุมมองของ Lead: ตัดข้อมูลส่วนบุคคล (ติดต่อส่วนตัว ที่อยู่ ผู้ติดต่อฉุกเฉิน วันเกิด เลขเอกสาร) เหลือเฉพาะข้อมูลงาน */
+    public function limited(bool $limited = true): static
+    {
+        $this->limited = $limited;
+
+        return $this;
+    }
+
     public function toArray(Request $request): array
+    {
+        $data = $this->full();
+        if (! $this->limited) {
+            return $data;
+        }
+
+        $data['profile'] = array_merge($data['profile'] ?? [], ['birth_date' => null, 'national_id_masked' => null, 'passport_no_masked' => null]);
+        $data['contact'] = ['email' => $data['contact']['email'], 'work_phone' => $data['contact']['work_phone'],
+            'personal_email' => null, 'personal_phone' => null, 'line_id' => null];
+        $data['addresses'] = ['current' => null, 'registered' => null];
+        $data['emergency_contacts'] = [];
+        $data['employment']['license_no_masked'] = null;
+        $data['limited'] = true;
+
+        return $data;
+    }
+
+    /** @return array<string, mixed> */
+    private function full(): array
     {
         $profile = $this->profile;
         $org = $this->org;

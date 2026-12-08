@@ -1,174 +1,448 @@
-import { useState } from 'react'
-import { createLeaveType, updateLeaveType } from '../../../api/settings.js'
-import { DataTable, ErrorMessage, FormField, StatusBadge } from '../../../components/common/index.js'
+import { useCallback, useEffect, useId, useState } from 'react'
+import {
+  createLeaveType,
+  deleteLeaveType,
+  listLeaveTypes,
+  normalizeSettingsError,
+  updateLeaveType,
+} from '../../../api/settings.js'
+import {
+  ConfirmDialog,
+  DataTable,
+  ErrorMessage,
+  FormField,
+  StatusBadge,
+} from '../../../components/common/index.js'
 
-const EMPTY_FORM = {
+const EMPTY_LEAVE_FORM = {
   name: '',
   default_days: '',
-  cert_required_days: '',
-  team_overlap_ok: false,
-  probation_exempt: false,
-  counts_holidays: false,
+  cert_required_days: '0',
+  team_overlap_ok: 'true',
+  probation_exempt: 'false',
+  counts_holidays: 'false',
 }
 
-const FLAGS = [
-  { key: 'team_overlap_ok', label: 'ลาซ้อนกับคนในทีมได้' },
-  { key: 'probation_exempt', label: 'ใช้ได้ระหว่างทดลองงาน' },
-  { key: 'counts_holidays', label: 'นับวันหยุดในช่วงลาเป็นวันลา' },
-]
-
-function yesNo(value) {
-  return <StatusBadge variant={value ? 'success' : 'neutral'} label={value ? 'ใช่' : 'ไม่ใช่'} showDot={false} />
+function validateLeaveForm(values) {
+  const errors = {}
+  if (!values.name.trim()) {
+    errors.name = 'กรุณาระบุชื่อประเภทการลา'
+  }
+  const days = Number(values.default_days)
+  if (values.default_days === '' || !Number.isInteger(days) || days < 0) {
+    errors.default_days = 'กรุณาระบุโควตาตั้งต้นเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป'
+  }
+  const certDays = Number(values.cert_required_days)
+  if (values.cert_required_days === '' || !Number.isInteger(certDays) || certDays < 0) {
+    errors.cert_required_days = 'กรุณาระบุจำนวนวันบังคับใบรับรองแพทย์เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป'
+  }
+  return errors
 }
 
-/** แท็บ 2: ประเภทลา (LEAVE_TYPE) · เพิ่มและแก้ไขได้ ไม่มีการลบเพราะใบลาจะอ้างถึง */
-export default function LeaveTypesTab({ leaveTypes, loading, onChanged }) {
-  const [formOpen, setFormOpen] = useState(false)
-  const [editingId, setEditingId] = useState(null)
-  const [form, setForm] = useState(EMPTY_FORM)
+export default function LeaveTypesTab({ onSuccess }) {
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState(null)
-  const fieldErrors = error?.errors || {}
 
-  function openForm(row) {
-    setEditingId(row?.id ?? null)
-    setForm(
-      row
-        ? { ...row, default_days: String(row.default_days), cert_required_days: row.cert_required_days ?? '' }
-        : EMPTY_FORM,
-    )
+  const [formOpen, setFormOpen] = useState(false)
+  const [editingItem, setEditingItem] = useState(null)
+  const [form, setForm] = useState(EMPTY_LEAVE_FORM)
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [deleteTarget, setDeleteTarget] = useState(null)
+
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const idPrefix = useId()
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function run() {
+      try {
+        const response = await listLeaveTypes()
+        if (!cancelled) {
+          setItems(response?.data ?? [])
+          setError(null)
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(normalizeSettingsError(err))
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    run()
+    return () => {
+      cancelled = true
+    }
+  }, [reloadKey])
+
+  const triggerReload = useCallback(() => {
+    setLoading(true)
+    setError(null)
+    setReloadKey((prev) => prev + 1)
+  }, [])
+
+  function handleOpenCreate() {
+    if (formOpen && !editingItem) {
+      setFormOpen(false)
+      setFieldErrors({})
+      return
+    }
+    setEditingItem(null)
+    setForm(EMPTY_LEAVE_FORM)
+    setFieldErrors({})
     setError(null)
     setFormOpen(true)
   }
 
-  function setField(key, value) {
-    setForm((prev) => ({ ...prev, [key]: value }))
+  function handleOpenEdit(row) {
+    setEditingItem(row)
+    setForm({
+      name: row.name ?? '',
+      default_days: String(row.default_days ?? 0),
+      cert_required_days: String(row.cert_required_days ?? 0),
+      team_overlap_ok: row.team_overlap_ok ? 'true' : 'false',
+      probation_exempt: row.probation_exempt ? 'true' : 'false',
+      counts_holidays: row.counts_holidays ? 'true' : 'false',
+    })
+    setFieldErrors({})
+    setError(null)
+    setFormOpen(true)
   }
 
-  async function handleSubmit(event) {
+  function handleCancelForm() {
+    setFormOpen(false)
+    setEditingItem(null)
+    setForm(EMPTY_LEAVE_FORM)
+    setFieldErrors({})
+  }
+
+  function handleFieldChange(field, value) {
+    setForm((prev) => ({ ...prev, [field]: value }))
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev }
+        delete next[field]
+        return next
+      })
+    }
+  }
+
+  async function handleSubmitForm(event) {
     event.preventDefault()
-    setSaving(true)
     setError(null)
+    const validation = validateLeaveForm(form)
+    if (Object.keys(validation).length > 0) {
+      setFieldErrors(validation)
+      return
+    }
+
+    const payload = {
+      name: form.name.trim(),
+      default_days: Number(form.default_days),
+      cert_required_days: Number(form.cert_required_days),
+      team_overlap_ok: form.team_overlap_ok === 'true',
+      probation_exempt: form.probation_exempt === 'true',
+      counts_holidays: form.counts_holidays === 'true',
+    }
+
+    setSaving(true)
     try {
-      const payload = {
-        name: form.name,
-        default_days: form.default_days === '' ? null : Number(form.default_days),
-        cert_required_days: form.cert_required_days === '' ? null : Number(form.cert_required_days),
-        team_overlap_ok: form.team_overlap_ok,
-        probation_exempt: form.probation_exempt,
-        counts_holidays: form.counts_holidays,
+      if (editingItem) {
+        await updateLeaveType(editingItem.id, payload)
+      } else {
+        await createLeaveType(payload)
       }
-      const response = editingId ? await updateLeaveType(editingId, payload) : await createLeaveType(payload)
-      setFormOpen(false)
-      onChanged(response?.message || 'บันทึกประเภทลาเรียบร้อยแล้ว')
+      handleCancelForm()
+      triggerReload()
+      onSuccess?.('บันทึกข้อมูลประเภทการลาเรียบร้อยแล้ว')
     } catch (err) {
-      setError(err)
+      const normalized = normalizeSettingsError(err)
+      setError(normalized)
+      if (normalized.errors && Object.keys(normalized.errors).length > 0) {
+        setFieldErrors(normalized.errors)
+      }
     } finally {
       setSaving(false)
     }
   }
 
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return
+    setDeleting(true)
+    setError(null)
+    try {
+      await deleteLeaveType(deleteTarget.id)
+      setDeleteTarget(null)
+      triggerReload()
+      onSuccess?.('ลบประเภทการลาเรียบร้อยแล้ว')
+    } catch (err) {
+      setError(normalizeSettingsError(err))
+      setDeleteTarget(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   const columns = [
-    { key: 'name', label: 'ประเภทลา', render: (row) => <span className="user-cell__name">{row.name}</span> },
-    { key: 'default_days', label: 'โควตาต่อปี', render: (row) => `${row.default_days} วัน` },
+    {
+      key: 'name',
+      label: 'ประเภทการลา',
+      render: (row) => <strong className="audit-cell-primary">{row.name}</strong>,
+    },
+    {
+      key: 'default_days',
+      label: 'โควตา/ปี (วัน)',
+      render: (row) => `${row.default_days} วัน`,
+    },
+    {
+      key: 'team_overlap_ok',
+      label: 'ลาซ้อนในทีม',
+      render: (row) => (
+        <StatusBadge
+          variant={row.team_overlap_ok ? 'success' : 'danger'}
+          label={row.team_overlap_ok ? 'ซ้อนทีมได้' : 'ห้ามซ้อนทีม'}
+        />
+      ),
+    },
     {
       key: 'cert_required_days',
-      label: 'ต้องแนบใบรับรองแพทย์',
-      render: (row) => (row.cert_required_days ? `ลาติดกัน ${row.cert_required_days} วันขึ้นไป` : 'ไม่ต้องแนบ'),
+      label: 'ใบรับรองแพทย์',
+      render: (row) =>
+        Number(row.cert_required_days) > 0 ? (
+          <StatusBadge variant="warning" label={`ตั้งแต่ ${row.cert_required_days} วันขึ้นไป`} />
+        ) : (
+          <StatusBadge variant="neutral" label="ไม่บังคับ" />
+        ),
     },
-    ...FLAGS.map(({ key, label }) => ({ key, label, render: (row) => yesNo(row[key]) })),
+    {
+      key: 'probation_exempt',
+      label: 'ระหว่างทดลองงาน',
+      render: (row) => (
+        <StatusBadge
+          variant={row.probation_exempt ? 'info' : 'neutral'}
+          label={row.probation_exempt ? 'ใช้สิทธิ์ได้' : 'หลังผ่านทดลองงาน'}
+        />
+      ),
+    },
+    {
+      key: 'counts_holidays',
+      label: 'การนับวันหยุด',
+      render: (row) => (
+        <StatusBadge
+          variant={row.counts_holidays ? 'warning' : 'neutral'}
+          label={row.counts_holidays ? 'นับรวมวันหยุด' : 'เฉพาะวันทำงาน'}
+        />
+      ),
+    },
     {
       key: 'actions',
       label: 'จัดการ',
       render: (row) => (
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => openForm(row)}>
-          แก้ไข
-        </button>
+        <div className="settings-row-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => handleOpenEdit(row)}
+            disabled={saving || deleting}
+          >
+            แก้ไข
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={() => setDeleteTarget(row)}
+            disabled={saving || deleting}
+          >
+            ลบ
+          </button>
+        </div>
       ),
     },
   ]
 
   return (
-    <div className="card-stack">
-      <div className="card-head">
+    <div className="settings-card-stack">
+      <div className="settings-section-head">
         <div>
-          <h2 className="h2">ประเภทลา</h2>
-          <div className="mut">ใช้ร่วมกันทุกบริษัท โควตาต่อปีใช้เป็นค่าตั้งต้นของโควตาวันลา</div>
+          <h2 className="settings-section-title">จัดการประเภทการลาและกติกาวันลา</h2>
+          <p className="settings-section-sub">
+            กติกาประเภทการลาที่ใช้ร่วมกันทั้งระบบ (แสดงผลตามโครงสร้างข้อมูลปัจจุบัน)
+          </p>
         </div>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => openForm(null)}>
-          + เพิ่มประเภทลา
-        </button>
+
+        <div className="settings-section-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleOpenCreate}
+            disabled={saving || deleting}
+          >
+            {formOpen && !editingItem ? 'ปิดฟอร์มเพิ่มประเภทลา' : '+ เพิ่มประเภทการลาใหม่'}
+          </button>
+        </div>
       </div>
 
-      {formOpen && (
-        <form className="inline-form-box" onSubmit={handleSubmit} noValidate>
-          <div className="inline-form-box__title">{editingId ? 'แก้ไขประเภทลา' : 'เพิ่มประเภทลาใหม่'}</div>
-          {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
+      {error && (
+        <ErrorMessage
+          error={error}
+          title="ไม่สามารถดำเนินการข้อมูลประเภทการลาได้"
+          onRetry={items.length === 0 ? triggerReload : undefined}
+          onDismiss={() => setError(null)}
+          showCode
+        />
+      )}
 
-          <div className="org-form-grid">
-            <FormField label="ชื่อประเภทลา" htmlFor="lt-name" required error={fieldErrors.name}>
+      {formOpen && (
+        <form className="settings-inline-box" onSubmit={handleSubmitForm} noValidate>
+          <h3 className="settings-sub-title">
+            {editingItem ? `แก้ไขประเภทการลา: ${editingItem.name}` : 'เพิ่มประเภทการลาใหม่'}
+          </h3>
+
+          <div className="settings-form-grid settings-form-grid--3">
+            <FormField
+              label="ชื่อประเภทการลา"
+              htmlFor={`${idPrefix}-name`}
+              required
+              error={fieldErrors.name}
+            >
               <input
-                id="lt-name"
+                id={`${idPrefix}-name`}
                 type="text"
                 className="input-control"
+                placeholder="เช่น ลาอุปสมบท / ลาเพื่อสมรส"
                 value={form.name}
-                onChange={(event) => setField('name', event.target.value)}
+                onChange={(event) => handleFieldChange('name', event.target.value)}
                 disabled={saving}
+                aria-invalid={Boolean(fieldErrors.name)}
               />
             </FormField>
-            <FormField label="โควตาต่อปี (วัน)" htmlFor="lt-days" required helperText="ระบุทีละครึ่งวันได้ เช่น 1.5" error={fieldErrors.default_days}>
+
+            <FormField
+              label="โควตาตั้งต้น (วัน/ปี)"
+              htmlFor={`${idPrefix}-days`}
+              required
+              error={fieldErrors.default_days}
+            >
               <input
-                id="lt-days"
+                id={`${idPrefix}-days`}
                 type="number"
                 min="0"
-                step="0.5"
+                step="1"
                 className="input-control"
                 value={form.default_days}
-                onChange={(event) => setField('default_days', event.target.value)}
+                onChange={(event) => handleFieldChange('default_days', event.target.value)}
                 disabled={saving}
+                aria-invalid={Boolean(fieldErrors.default_days)}
               />
             </FormField>
+
             <FormField
-              label="ลาติดกันกี่วันต้องแนบใบรับรองแพทย์"
-              htmlFor="lt-cert"
-              helperText="เว้นว่างหากไม่ต้องแนบ"
+              label="บังคับใบรับรองแพทย์เมื่อลาตั้งแต่ (วัน)"
+              htmlFor={`${idPrefix}-cert`}
+              helperText="ระบุ 0 หากไม่บังคับแนบใบรับรองแพทย์"
               error={fieldErrors.cert_required_days}
             >
               <input
-                id="lt-cert"
+                id={`${idPrefix}-cert`}
                 type="number"
-                min="1"
+                min="0"
+                step="1"
                 className="input-control"
                 value={form.cert_required_days}
-                onChange={(event) => setField('cert_required_days', event.target.value)}
+                onChange={(event) => handleFieldChange('cert_required_days', event.target.value)}
                 disabled={saving}
+                aria-invalid={Boolean(fieldErrors.cert_required_days)}
               />
             </FormField>
-            {FLAGS.map(({ key, label }) => (
-              <FormField key={key} label={label} htmlFor={`lt-${key}`} error={fieldErrors[key]}>
-                <input
-                  id={`lt-${key}`}
-                  type="checkbox"
-                  checked={Boolean(form[key])}
-                  onChange={(event) => setField(key, event.target.checked)}
-                  disabled={saving}
-                />
-              </FormField>
-            ))}
+
+            <FormField label="การลาซ้อนในทีม" htmlFor={`${idPrefix}-overlap`}>
+              <select
+                id={`${idPrefix}-overlap`}
+                className="input-control"
+                value={form.team_overlap_ok}
+                onChange={(event) => handleFieldChange('team_overlap_ok', event.target.value)}
+                disabled={saving}
+              >
+                <option value="true">อนุญาตให้ลาซ้อนในทีมได้</option>
+                <option value="false">ไม่อนุญาตให้ลาซ้อนในทีม</option>
+              </select>
+            </FormField>
+
+            <FormField label="สิทธิ์ระหว่างทดลองงาน" htmlFor={`${idPrefix}-probation`}>
+              <select
+                id={`${idPrefix}-probation`}
+                className="input-control"
+                value={form.probation_exempt}
+                onChange={(event) => handleFieldChange('probation_exempt', event.target.value)}
+                disabled={saving}
+              >
+                <option value="true">ใช้สิทธิ์ได้ระหว่างทดลองงาน</option>
+                <option value="false">ต้องผ่านทดลองงานก่อน</option>
+              </select>
+            </FormField>
+
+            <FormField label="การนับรวมวันหยุด" htmlFor={`${idPrefix}-holidays`}>
+              <select
+                id={`${idPrefix}-holidays`}
+                className="input-control"
+                value={form.counts_holidays}
+                onChange={(event) => handleFieldChange('counts_holidays', event.target.value)}
+                disabled={saving}
+              >
+                <option value="false">นับเฉพาะวันทำงาน</option>
+                <option value="true">นับรวมวันหยุดประจำสัปดาห์/นักขัตฤกษ์</option>
+              </select>
+            </FormField>
           </div>
 
-          <div className="org-form-actions">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setFormOpen(false)} disabled={saving}>
+          <div className="settings-inline-actions">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleCancelForm}
+              disabled={saving}
+            >
               ยกเลิก
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-              {saving ? 'กำลังบันทึก...' : 'บันทึก'}
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? 'กำลังบันทึก...' : 'บันทึกประเภทการลา'}
             </button>
           </div>
         </form>
       )}
 
-      <DataTable columns={columns} rows={leaveTypes} loading={loading} emptyMessage="ยังไม่มีประเภทลา" />
+      <DataTable
+        columns={columns}
+        rows={items}
+        rowKey="id"
+        loading={loading}
+        emptyMessage='ยังไม่มีประเภทการลาในระบบ กรุณากดปุ่ม "+ เพิ่มประเภทการลาใหม่" เพื่อเริ่มต้น'
+        mobileCardView
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="ยืนยันการลบประเภทการลา"
+        description={
+          deleteTarget
+            ? `ท่านต้องการลบประเภทการลา "${deleteTarget.name}" ออกจากระบบใช่หรือไม่ (หากมีใบลาอ้างอิงอยู่ ระบบจะไม่อนุญาตให้ลบ)`
+            : ''
+        }
+        variant="danger"
+        confirmLabel="ยืนยันการลบ"
+        cancelLabel="ยกเลิก"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   )
 }

@@ -43,14 +43,21 @@ class EmployeeController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::in(['active', 'probation', 'resigned', 'all'])],
             'company_id' => ['nullable', 'integer'],
+            'team_id' => ['nullable', 'integer'],
+            'employee_type' => ['nullable', Rule::in(array_keys(EmployeeOptions::EMPLOYEE_TYPES))],
             'per_page' => ['nullable', 'integer', 'between:1,100'],
-        ], ['status.in' => 'สถานะต้องเป็น active, probation, resigned หรือ all']);
+        ], ['status.in' => 'สถานะต้องเป็น active, probation, resigned หรือ all', 'employee_type.in' => 'ประเภทพนักงานไม่ถูกต้อง']);
 
         $search = trim((string) $request->input('q'));
-        $employees = Employee::query()
+        $scoped = Employee::query()
             ->visibleTo($request->user())
-            ->with(['profile', 'user', 'employment', 'org.company', 'org.position', 'org.team'])
             ->when($request->filled('company_id'), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('company_id', $request->integer('company_id'))))
+            ->when($request->filled('team_id'), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('team_id', $request->integer('team_id'))));
+        $summary = $this->summary(clone $scoped);
+
+        $employees = $scoped
+            ->with(['profile', 'user.role', 'employment', 'org.company', 'org.position', 'org.team'])
+            ->when($request->filled('employee_type'), fn (Builder $q) => $q->whereHas('employment', fn (Builder $e) => $e->where('employee_type', $request->input('employee_type'))))
             ->tap(fn (Builder $q) => $this->filterStatus($q, (string) $request->input('status', 'active')))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
                 ->where('employee_code', 'like', "%{$search}%")
@@ -63,12 +70,35 @@ class EmployeeController extends Controller
             ->paginate($request->integer('per_page', 20))
             ->withQueryString();
 
-        return EmployeeListResource::collection($employees);
+        return EmployeeListResource::collection($employees)->additional(['meta' => ['summary' => $summary]]);
     }
 
+    /** Lead ดูได้เฉพาะสมาชิกทีมตน (Employee::visibleTo) และไม่เห็นข้อมูลส่วนบุคคล เพราะสิทธิ์ของ Lead คือภาพรวมทีม (ADR-0006) */
     public function show(Request $request, int $employee): EmployeeDetailResource
     {
-        return new EmployeeDetailResource($this->findVisible($request, $employee));
+        /** @var User $actor */
+        $actor = $request->user();
+        $target = $this->findVisible($request, $employee);
+
+        return (new EmployeeDetailResource($target))->limited($actor->hasRole('LEAD') && $target->id !== $actor->employee_id);
+    }
+
+    /**
+     * ตัวเลขสรุปในขอบเขตที่ผู้ใช้เห็น (ก่อนกรองสถานะและประเภท) สำหรับการ์ดสรุปในหน้ารายชื่อ
+     *
+     * @return array<string, int>
+     */
+    private function summary(Builder $scoped): array
+    {
+        $active = fn () => (clone $scoped)->where('status', Employee::STATUS_ACTIVE);
+
+        return [
+            'active_count' => $active()->count(),
+            'resigned_count' => (clone $scoped)->where('status', Employee::STATUS_RESIGNED)->count(),
+            'probation_count' => $active()->whereHas('employment', fn (Builder $e) => $e->where('employee_type', Employment::PROBATIONARY))->count(),
+            'foreign_count' => $active()->whereHas('profile', fn (Builder $p) => $p->where('nationality_type', 'foreign'))->count(),
+            'pending_verification_count' => $active()->whereHas('user', fn (Builder $u) => $u->whereNull('password')->where('is_active', true))->count(),
+        ];
     }
 
     /** ทุก role ดูข้อมูลของตนเองได้ (feature-summary.md "ดูข้อมูลของตนเอง") */
