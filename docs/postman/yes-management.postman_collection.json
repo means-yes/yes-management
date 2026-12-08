@@ -5862,6 +5862,966 @@
       "name": "F14 ตั้งค่าระบบและประวัติระบบ",
       "item": [
         {
+          "name": "กติกาทั้งบริษัท: รายการ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/system-settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "system-settings"
+              ]
+            },
+            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · แสดงทุกบริษัท บริษัทที่ยังไม่ตั้งค่ามี configured = false และค่าเป็น null"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/system-settings",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "system-settings"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · แสดงทุกบริษัท บริษัทที่ยังไม่ตั้งค่ามี configured = false และค่าเป็น null"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"company_id\": 1,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"configured\": true,\n      \"checkin_open_time\": \"08:30\",\n      \"work_start\": \"09:30\",\n      \"late_threshold\": \"09:40\",\n      \"half_day_split\": \"12:30\",\n      \"work_end\": \"18:30\",\n      \"late_count_limit\": 3,\n      \"reminder_minutes\": 10,\n      \"approval_deadline_days\": 3,\n      \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n    },\n    {\n      \"company_id\": 3,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สาขารัชดา\",\n      \"configured\": false,\n      \"checkin_open_time\": null,\n      \"work_start\": null,\n      \"late_threshold\": null,\n      \"half_day_split\": null,\n      \"work_end\": null,\n      \"late_count_limit\": null,\n      \"reminder_minutes\": null,\n      \"approval_deadline_days\": null,\n      \"updated_at\": null\n    }\n  ]\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/system-settings",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "system-settings"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · แสดงทุกบริษัท บริษัทที่ยังไม่ตั้งค่ามี configured = false และค่าเป็น null"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "กติกาทั้งบริษัท: บันทึก",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/system-settings/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "system-settings",
+                "1"
+              ]
+            },
+            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/system-settings/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "system-settings",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"configured\": true,\n    \"checkin_open_time\": \"08:30\",\n    \"work_start\": \"09:30\",\n    \"late_threshold\": \"09:40\",\n    \"half_day_split\": \"12:30\",\n    \"work_end\": \"18:30\",\n    \"late_count_limit\": 4,\n    \"reminder_minutes\": 10,\n    \"approval_deadline_days\": 3,\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"บันทึกกติกาทั้งบริษัทเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/system-settings/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "system-settings",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ไม่พบรายการ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/system-settings/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "system-settings",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/system-settings/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "system-settings",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"checkin_open_time\": [\n      \"เวลาเปิดรับ check in ต้องก่อนเวลาเข้างาน\"\n    ],\n    \"late_count_limit\": [\n      \"กรุณาระบุจำนวนครั้งเป็นจำนวนเต็มระหว่าง 1 ถึง 31\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "ประเภทลา: รายการ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/leave-types",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leave-types"
+              ]
+            },
+            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ใช้ร่วมกันทุกบริษัท"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/leave-types",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "leave-types"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ใช้ร่วมกันทุกบริษัท"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 4,\n      \"name\": \"ลาคลอด\",\n      \"default_days\": 120,\n      \"cert_required_days\": null,\n      \"team_overlap_ok\": true,\n      \"probation_exempt\": true,\n      \"counts_holidays\": true,\n      \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/leave-types",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "leave-types"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ใช้ร่วมกันทุกบริษัท"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ประเภทลา: เพิ่ม",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/leave-types",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leave-types"
+              ]
+            },
+            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ชื่อห้ามซ้ำ · default_days ทีละ 0.5 วัน · cert_required_days เป็น null ได้ (ไม่ต้องแนบใบรับรองแพทย์) · ไม่มีการลบ",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"ลาคลอด\",\n  \"default_days\": 120,\n  \"cert_required_days\": null,\n  \"team_overlap_ok\": true,\n  \"probation_exempt\": true,\n  \"counts_holidays\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/leave-types",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "leave-types"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ชื่อห้ามซ้ำ · default_days ทีละ 0.5 วัน · cert_required_days เป็น null ได้ (ไม่ต้องแนบใบรับรองแพทย์) · ไม่มีการลบ",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"ลาคลอด\",\n  \"default_days\": 120,\n  \"cert_required_days\": null,\n  \"team_overlap_ok\": true,\n  \"probation_exempt\": true,\n  \"counts_holidays\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 4,\n    \"name\": \"ลาคลอด\",\n    \"default_days\": 120,\n    \"cert_required_days\": null,\n    \"team_overlap_ok\": true,\n    \"probation_exempt\": true,\n    \"counts_holidays\": true,\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"เพิ่มประเภทลาเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/leave-types",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "leave-types"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ชื่อห้ามซ้ำ · default_days ทีละ 0.5 วัน · cert_required_days เป็น null ได้ (ไม่ต้องแนบใบรับรองแพทย์) · ไม่มีการลบ",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"ลาคลอด\",\n  \"default_days\": 120,\n  \"cert_required_days\": null,\n  \"team_overlap_ok\": true,\n  \"probation_exempt\": true,\n  \"counts_holidays\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/leave-types",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "leave-types"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ชื่อห้ามซ้ำ · default_days ทีละ 0.5 วัน · cert_required_days เป็น null ได้ (ไม่ต้องแนบใบรับรองแพทย์) · ไม่มีการลบ",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"ลาคลอด\",\n  \"default_days\": 120,\n  \"cert_required_days\": null,\n  \"team_overlap_ok\": true,\n  \"probation_exempt\": true,\n  \"counts_holidays\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"name\": [\n      \"ชื่อประเภทลานี้มีอยู่แล้ว\"\n    ],\n    \"default_days\": [\n      \"กรุณาระบุโควตาต่อปีระหว่าง 0 ถึง 365 วัน ทีละครึ่งวัน\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "ประเภทลา: แก้ไข",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/leave-types/4",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leave-types",
+                "4"
+              ]
+            },
+            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งทุกช่อง",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"ลาคลอด\",\n  \"default_days\": 120,\n  \"cert_required_days\": null,\n  \"team_overlap_ok\": true,\n  \"probation_exempt\": true,\n  \"counts_holidays\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/leave-types/4",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "leave-types",
+                    "4"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งทุกช่อง",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"ลาคลอด\",\n  \"default_days\": 120,\n  \"cert_required_days\": null,\n  \"team_overlap_ok\": true,\n  \"probation_exempt\": true,\n  \"counts_holidays\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 4,\n    \"name\": \"ลาคลอด\",\n    \"default_days\": 120,\n    \"cert_required_days\": null,\n    \"team_overlap_ok\": true,\n    \"probation_exempt\": true,\n    \"counts_holidays\": true,\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"แก้ไขประเภทลาเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/leave-types/4",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "leave-types",
+                    "4"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งทุกช่อง",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"ลาคลอด\",\n  \"default_days\": 120,\n  \"cert_required_days\": null,\n  \"team_overlap_ok\": true,\n  \"probation_exempt\": true,\n  \"counts_holidays\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ไม่พบรายการ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/leave-types/4",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "leave-types",
+                    "4"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งทุกช่อง",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"ลาคลอด\",\n  \"default_days\": 120,\n  \"cert_required_days\": null,\n  \"team_overlap_ok\": true,\n  \"probation_exempt\": true,\n  \"counts_holidays\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        },
+        {
           "name": "ประวัติระบบ (Audit Log)",
           "request": {
             "method": "GET",
