@@ -9,6 +9,7 @@ import {
   updateEmployee,
   validateEmployeeStep,
 } from '../../api/employees.js'
+import { listHolidayCalendars } from '../../api/holidays.js'
 import { listCompanies, listOfficeLocations, listPositions, listTeams } from '../../api/organization.js'
 import { DataTable, ErrorMessage, FormField, StatusBadge, StepForm } from '../../components/common/index.js'
 import EmployeeFields from './employees/EmployeeFields.jsx'
@@ -48,8 +49,8 @@ export default function EmployeesPage() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([getEmployeeOptions(), listCompanies(), listPositions(), listTeams(), listOfficeLocations(), listEmployees({ per_page: 100 })])
-      .then(([opt, companies, positions, teams, locations, people]) => {
+    Promise.all([getEmployeeOptions(), listCompanies(), listPositions(), listTeams(), listOfficeLocations(), listEmployees({ per_page: 100 }), listHolidayCalendars()])
+      .then(([opt, companies, positions, teams, locations, people, calendars]) => {
         if (cancelled) return
         const byCompany = (items, label = (i) => i.name) =>
           (items?.data || []).map((i) => ({ value: i.id, label: label(i), company_id: i.company_id }))
@@ -63,6 +64,9 @@ export default function EmployeesPage() {
             value: p.id, label: `${p.employee_code} ${p.full_name_th || p.email}`, company_id: p.company_id,
           })),
           roles: [{ value: 'EMP', label: 'Employee' }, { value: 'LEAD', label: 'Lead' }],
+          calendars: (calendars?.data || []).filter((c) => c.status !== 'archived').map((c) => ({
+            value: c.id, label: `${c.name} ${c.year}`, company_id: c.company_id,
+          })),
         })
       })
       .catch((err) => !cancelled && setError(err))

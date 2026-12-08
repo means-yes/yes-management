@@ -202,6 +202,9 @@
 | calendar\_id | int | FK → HOLIDAY\_CALENDAR | 1 |
 | holiday\_date | date | วันหยุด · ห้ามซ้ำในปฏิทินเดียวกัน | 2027-04-13 |
 | name | varchar | ชื่อวันหยุด | วันสงกรานต์ |
+| type | varchar | public (วันหยุดราชการ) / substitute (วันหยุดชดเชย) / company (วันหยุดของบริษัท) **(เพิ่ม 8 ธ.ค. ตาม ADR-0007)** | public |
+| source | varchar | google (นำเข้าอัตโนมัติ) / manual (HR เพิ่มหรือแก้เอง) · การนำเข้าซ้ำแทนที่เฉพาะแถว google **(เพิ่ม 8 ธ.ค. ตาม ADR-0007)** | google |
+| thai_holiday_id | int | FK → รายการวันสำคัญของไทย (`thai_holidays`) · NULL เมื่อ HR เพิ่มเอง **(เพิ่ม 8 ธ.ค. ตาม ADR-0007)** | 3 |
 
 #### OFFICE\_LOCATION · หมวด A
 
@@ -671,7 +674,9 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 
 ### ค. ตารางที่ Laravel สร้างให้เอง (ไม่อยู่ใน ER)
 
-migration ที่สร้างแล้ว (8 ธ.ค. 2569): `roles`, `employees` (เฉพาะ `employee_code` และ `status`), `users`, `companies`, `audit_logs`, `positions`, `teams`, `office_locations` (Feature 2), `system_settings` (ยังไม่มี `carry_over_until` ตามหัวข้อ ก.), `leave_types` (ยังไม่มี `is_active` ตาม จ.1 ข้อ A4) (Feature 14), `employee_profiles`, `employee_contacts`, `employee_addresses`, `emergency_contacts`, `employments` (ยังไม่มี `calendar_id` จนกว่าจะมี HOLIDAY_CALENDAR ใน Feature 9), `employment_periods` (Feature 3) และ `employee_orgs` (`employee_id`, `company_id`, `team_id`, `position_id`, `location_id`, `job_level`, `start_date` · คอลัมน์หลัง `company_id` เป็น NULL ได้ เพราะบัญชีที่สร้างก่อน Feature 3 ยังไม่มีข้อมูลเหล่านี้ ส่วนพนักงานที่เพิ่มผ่านฟอร์มต้องกรอกครบยกเว้น `team_id`)
+ตารางเพิ่มของ ADR-0007 ที่ไม่อยู่ใน ER: `thai_holidays` (รายการวันสำคัญของไทยตามชื่อวัน · `name` UNIQUE, `kind` = public / observance) และ `company_thai_holidays` (บริษัทหยุดวันนั้นหรือไม่ · UNIQUE `company_id` + `thai_holiday_id`, `observed` boolean)
+
+migration ที่สร้างแล้ว (8 ธ.ค. 2569): `roles`, `employees` (เฉพาะ `employee_code` และ `status`), `users`, `companies`, `audit_logs`, `positions`, `teams`, `office_locations` (Feature 2), `system_settings` (ยังไม่มี `carry_over_until` ตามหัวข้อ ก.), `leave_types` (ยังไม่มี `is_active` ตาม จ.1 ข้อ A4) (Feature 14), `employee_profiles`, `employee_contacts`, `employee_addresses`, `emergency_contacts`, `employments` (ยังไม่มี `calendar_id` จนกว่าจะมี HOLIDAY_CALENDAR ใน Feature 9), `employment_periods` (Feature 3), `holiday_calendars`, `holidays` และ `employments.calendar_id` (Feature 9) และ `employee_orgs` (`employee_id`, `company_id`, `team_id`, `position_id`, `location_id`, `job_level`, `start_date` · คอลัมน์หลัง `company_id` เป็น NULL ได้ เพราะบัญชีที่สร้างก่อน Feature 3 ยังไม่มีข้อมูลเหล่านี้ ส่วนพนักงานที่เพิ่มผ่านฟอร์มต้องกรอกครบยกเว้น `team_id`)
 
 ค่าที่เก็บในคอลัมน์ตัวเลือกของ Feature 3 ใช้รหัสภาษาอังกฤษแทนข้อความภาษาไทยในตัวอย่างของ ER เพื่อไม่ให้การแก้คำบนหน้าจอกระทบข้อมูลเดิม รายการเต็มอยู่ที่ `GET /api/v1/employees/options`: `job_level` = ceo / director / manager / team_lead / staff · `employee_type` = permanent / part_time / probationary / intern / contract · `employment_type` = hourly / daily / monthly · `manpower_type` = new / replacement
 
@@ -694,7 +699,7 @@ USER_ACCOUNT ใช้ตาราง `users` ของ Laravel โดยเพ�
 | A3 | LEAVE_REQUEST | leave | สถานะ "ยกเลิกแล้ว", คอลัมน์ "จำนวนวัน", คำขอ "เปลี่ยนครึ่งวันเป็นเต็มวัน" พร้อมเหตุผล | เพิ่ม `cancelled` ใน `status` · เพิ่ม `days` (numeric) เก็บจำนวนวันที่หักตอนยื่น · เพิ่ม `original_period` และ `period_change_reason` |
 | A4 | LEAVE_TYPE | settings แท็บ 2 | คอลัมน์ "เปิดใช้งาน" | เพิ่ม `is_active` (boolean) · seed ลาป่วย `default_days` = 30 (mockup ยังเขียน TBD) |
 | A5 | SYSTEM_SETTING | settings แท็บ 1 | แก้จำนวนวันทดลองงาน วันแจ้งเตือน และจำนวนครั้งแก้เหตุผลใบลาได้จากหน้าเว็บ | เพิ่ม `pre_probation_days` (15), `pre_probation_alert_days` (5), `probation_days` (119), `probation_alert_days` (20), `reason_edit_limit` (1) ตามกติกาใน CLAUDE.md ที่ค่ากติกาต้องอ่านจากฐานข้อมูล |
-| A6 | HOLIDAY | holidays | คอลัมน์ "ประเภท" และ "แหล่งข้อมูล" | เพิ่ม `type` (public / substitute / company) และ `source` (import / manual) |
+| A6 (ทำแล้ว 8 ธ.ค.) | HOLIDAY | holidays | คอลัมน์ "ประเภท" และ "แหล่งข้อมูล" | รับใน ADR-0007: `type` (public / substitute / company) และ `source` (google / manual แทน import เพราะแหล่งนำเข้าคือ feed ของ Google) |
 | A7 | ASSET | my-assets, assets | "วันที่รับมอบ", ประเภทอุปกรณ์แบบตัวเลือก | เพิ่ม `assigned_at` (date) · กำหนดค่า `type` เป็น laptop / monitor / tablet / accessory |
 | A8 | ASSET_REQUEST | approvals (ส่งมอบทรัพย์สิน) | ตอนอนุมัติคืนหรือเปลี่ยน ต้องบันทึกสถานะและสภาพของชิ้นเดิม และเลือกชิ้นใหม่ที่จ่ายแทน | เพิ่ม `replacement_asset_id` (FK → ASSET), `returned_status`, `returned_condition` · กันคำขอซ้ำที่ยังรออนุมัติบนทรัพย์สินชิ้นเดียวกัน |
 | A9 (ทำแล้ว 8 ธ.ค.) | AUDIT_LOG | audit-log, accounts, attendance | ปุ่ม "ดู Diff ก่อน–หลัง", คอลัมน์บริษัท, เหตุผลการแต่งตั้ง role และเหตุผลยกเว้นสาย | เพิ่ม `old_values`, `new_values` (json), `company_id`, `reason` · ข้อนี้ตอบหัวข้อ ก. ข้อ 1 ว่าต้องเก็บค่าก่อนและหลังแก้ |
