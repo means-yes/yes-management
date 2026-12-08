@@ -56,8 +56,8 @@ extension ใน VS Code อาจไม่เก็บ cookie ให้เห�
 | `sa@example.com` | Super admin (CEO) | บริษัท ตัวอย่าง หนึ่ง | เห็นทั้ง 2 บริษัท |
 | `admin@example.com` | Admin (Director) | บริษัท ตัวอย่าง หนึ่ง | |
 | `hr@example.com` | HR (Manager) | บริษัท ตัวอย่าง หนึ่ง | |
-| `lead@example.com` | Lead (Team Lead) | บริษัท ตัวอย่าง หนึ่ง | |
-| `employee@example.com` | Employee | บริษัท ตัวอย่าง หนึ่ง | |
+| `lead@example.com` | Lead (Team Lead) | บริษัท ตัวอย่าง หนึ่ง | Lead ของ "ทีม Dev" (seed Feature 2) |
+| `employee@example.com` | Employee | บริษัท ตัวอย่าง หนึ่ง | สมาชิก "ทีม Dev" |
 | `pending@example.com` | Employee | บริษัท ตัวอย่าง หนึ่ง | ยังไม่ตั้งรหัสผ่าน ใช้ทดสอบการส่งลิงก์ตั้งรหัสผ่าน |
 | `hr2@example.com` | HR (Manager) | บริษัท ตัวอย่าง สอง | ใช้ทดสอบการแยกข้อมูลตามบริษัท |
 | `employee2@example.com` | Employee | บริษัท ตัวอย่าง สอง | |

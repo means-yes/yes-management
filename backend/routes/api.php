@@ -6,6 +6,11 @@ use App\Http\Controllers\Api\V1\Auth\AccountSetupController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\PasswordController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
+use App\Http\Controllers\Api\V1\Organization\CompanyController;
+use App\Http\Controllers\Api\V1\Organization\LeadCandidateController;
+use App\Http\Controllers\Api\V1\Organization\OfficeLocationController;
+use App\Http\Controllers\Api\V1\Organization\PositionController;
+use App\Http\Controllers\Api\V1\Organization\TeamController;
 use App\Http\Controllers\Api\V1\System\AuditLogController;
 use Illuminate\Support\Facades\Route;
 
@@ -46,6 +51,26 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/accounts/{account}/activate', [AccountController::class, 'activate'])->whereNumber('account')->name('accounts.activate');
         Route::post('/accounts/{account}/resend-setup', [AccountController::class, 'resendSetup'])
             ->whereNumber('account')->middleware('throttle:6,1')->name('accounts.resend-setup');
+    });
+
+    // Feature 2 · องค์กร: อ่านรายการได้ SA, ADMIN, HR เพราะฟอร์มเพิ่มพนักงาน (Feature 3) ใช้เป็นตัวเลือก
+    // Admin และ HR เห็นเฉพาะบริษัทตน (ADR-0006 ชั้นที่ 2 ใน scope visibleTo)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
+        Route::get('/companies/{company}', [CompanyController::class, 'show'])->whereNumber('company')->name('companies.show');
+        Route::get('/positions', [PositionController::class, 'index'])->name('positions.index');
+        Route::get('/teams', [TeamController::class, 'index'])->name('teams.index');
+        Route::get('/office-locations', [OfficeLocationController::class, 'index'])->name('office-locations.index');
+    });
+
+    // Feature 2 · องค์กร: เพิ่ม แก้ และลบ ได้เฉพาะ Super admin (feature-summary.md, er-diagram.md จ.2 ข้อ B6)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->group(function () {
+        Route::apiResource('companies', CompanyController::class)->only(['store', 'update', 'destroy'])->whereNumber('company');
+        Route::apiResource('positions', PositionController::class)->only(['store', 'update', 'destroy'])->whereNumber('position');
+        Route::apiResource('teams', TeamController::class)->only(['store', 'update', 'destroy'])->whereNumber('team');
+        Route::apiResource('office-locations', OfficeLocationController::class)->only(['store', 'update', 'destroy'])
+            ->parameters(['office-locations' => 'office_location'])->whereNumber('office_location');
+        Route::get('/organization/lead-candidates', LeadCandidateController::class)->name('organization.lead-candidates');
     });
 
     // Feature 14 · ประวัติระบบ (Audit Log): Super admin เท่านั้น

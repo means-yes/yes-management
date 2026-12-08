@@ -2552,6 +2552,3313 @@
       ]
     },
     {
+      "name": "F02 องค์กร",
+      "item": [
+        {
+          "name": "บริษัท: รายการ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies"
+              ]
+            },
+            "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403 · employees_count ใช้บอกว่าลบได้หรือไม่"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies"
+                  ]
+                },
+                "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403 · employees_count ใช้บอกว่าลบได้หรือไม่"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 1,\n      \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n      \"branch\": \"สำนักงานใหญ่\",\n      \"label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"address\": \"99 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10110\",\n      \"phone\": \"02-000-1100\",\n      \"employees_count\": 6,\n      \"created_at\": \"2026-12-08T10:00:00+07:00\",\n      \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies"
+                  ]
+                },
+                "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403 · employees_count ใช้บอกว่าลบได้หรือไม่"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "บริษัท: ดูรายบริษัท",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "1"
+              ]
+            },
+            "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403 · บริษัทอื่นได้ 404"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies",
+                    "1"
+                  ]
+                },
+                "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403 · บริษัทอื่นได้ 404"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n    \"branch\": \"สำนักงานใหญ่\",\n    \"label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"address\": \"99 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10110\",\n    \"phone\": \"02-000-1100\",\n    \"employees_count\": 6,\n    \"created_at\": \"2026-12-08T10:00:00+07:00\",\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  }\n}"
+            },
+            {
+              "name": "ไม่พบรายการ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies",
+                    "1"
+                  ]
+                },
+                "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403 · บริษัทอื่นได้ 404"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "บริษัท: เพิ่ม",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies"
+              ]
+            },
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ทุกช่องบังคับ (ที่อยู่และเบอร์ใช้กรอกข้อมูลติดต่อที่ทำงานในฟอร์มพนักงาน) · ชื่อบริษัทซ้ำได้ แต่คู่ ชื่อ + branch ห้ามซ้ำ",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n  \"branch\": \"สาขารัชดา\",\n  \"address\": \"55 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10310\",\n  \"phone\": \"02-000-1150\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ทุกช่องบังคับ (ที่อยู่และเบอร์ใช้กรอกข้อมูลติดต่อที่ทำงานในฟอร์มพนักงาน) · ชื่อบริษัทซ้ำได้ แต่คู่ ชื่อ + branch ห้ามซ้ำ",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n  \"branch\": \"สาขารัชดา\",\n  \"address\": \"55 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10310\",\n  \"phone\": \"02-000-1150\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 3,\n    \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n    \"branch\": \"สาขารัชดา\",\n    \"address\": \"55 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10310\",\n    \"phone\": \"02-000-1150\",\n    \"label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สาขารัชดา\",\n    \"employees_count\": 0,\n    \"created_at\": \"2026-12-08T10:00:00+07:00\",\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"เพิ่มข้อมูลบริษัทและสาขาเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ทุกช่องบังคับ (ที่อยู่และเบอร์ใช้กรอกข้อมูลติดต่อที่ทำงานในฟอร์มพนักงาน) · ชื่อบริษัทซ้ำได้ แต่คู่ ชื่อ + branch ห้ามซ้ำ",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n  \"branch\": \"สาขารัชดา\",\n  \"address\": \"55 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10310\",\n  \"phone\": \"02-000-1150\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ทุกช่องบังคับ (ที่อยู่และเบอร์ใช้กรอกข้อมูลติดต่อที่ทำงานในฟอร์มพนักงาน) · ชื่อบริษัทซ้ำได้ แต่คู่ ชื่อ + branch ห้ามซ้ำ",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n  \"branch\": \"สาขารัชดา\",\n  \"address\": \"55 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10310\",\n  \"phone\": \"02-000-1150\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"branch\": [\n      \"บริษัทนี้มีสาขาชื่อนี้อยู่แล้ว\"\n    ],\n    \"phone\": [\n      \"กรุณาระบุเบอร์ติดต่อที่ทำงาน\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "บริษัท: แก้ไข",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "3"
+              ]
+            },
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งทุกช่อง",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n  \"branch\": \"สาขารัชดา\",\n  \"address\": \"55 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10310\",\n  \"phone\": \"02-000-1150\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies/3",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies",
+                    "3"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งทุกช่อง",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n  \"branch\": \"สาขารัชดา\",\n  \"address\": \"55 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10310\",\n  \"phone\": \"02-000-1150\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 3,\n    \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n    \"branch\": \"สาขารัชดา\",\n    \"address\": \"55 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10310\",\n    \"phone\": \"02-000-1150\",\n    \"label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สาขารัชดา\",\n    \"employees_count\": 0,\n    \"created_at\": \"2026-12-08T10:00:00+07:00\",\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"แก้ไขข้อมูลบริษัทและสาขาเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies/3",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies",
+                    "3"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งทุกช่อง",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n  \"branch\": \"สาขารัชดา\",\n  \"address\": \"55 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10310\",\n  \"phone\": \"02-000-1150\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ไม่พบรายการ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies/3",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies",
+                    "3"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งทุกช่อง",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n  \"branch\": \"สาขารัชดา\",\n  \"address\": \"55 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10310\",\n  \"phone\": \"02-000-1150\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "บริษัท: ลบ",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "3"
+              ]
+            },
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ลบไม่ได้ถ้ายังมีพนักงาน ตำแหน่งงาน ทีม หรือจุด Check-in ของบริษัทนี้"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies/3",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies",
+                    "3"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ลบไม่ได้ถ้ายังมีพนักงาน ตำแหน่งงาน ทีม หรือจุด Check-in ของบริษัทนี้"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ลบข้อมูลบริษัทและสาขาเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies/3",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies",
+                    "3"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ลบไม่ได้ถ้ายังมีพนักงาน ตำแหน่งงาน ทีม หรือจุด Check-in ของบริษัทนี้"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ยังมีข้อมูลอ้างถึง",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/companies/3",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "companies",
+                    "3"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ลบไม่ได้ถ้ายังมีพนักงาน ตำแหน่งงาน ทีม หรือจุด Check-in ของบริษัทนี้"
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่สามารถลบบริษัทหรือสาขานี้ได้ เนื่องจากยังมีพนักงานสังกัดอยู่\",\n  \"code\": \"COMPANY_IN_USE\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ตำแหน่งงาน: รายการ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/positions?company_id=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "positions"
+              ],
+              "query": [
+                {
+                  "key": "company_id",
+                  "value": "",
+                  "description": "ไม่บังคับ กรองตามบริษัท"
+                }
+              ]
+            },
+            "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/positions?company_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "positions"
+                  ],
+                  "query": [
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "ไม่บังคับ กรองตามบริษัท"
+                    }
+                  ]
+                },
+                "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 1,\n      \"company_id\": 1,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"name\": \"Web Developer\",\n      \"employees_count\": 1,\n      \"created_at\": \"2026-12-08T10:00:00+07:00\",\n      \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/positions?company_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "positions"
+                  ],
+                  "query": [
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "ไม่บังคับ กรองตามบริษัท"
+                    }
+                  ]
+                },
+                "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ตำแหน่งงาน: เพิ่ม",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/positions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "positions"
+              ]
+            },
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": 1,\n  \"name\": \"Web Developer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/positions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "positions"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"Web Developer\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 1,\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"name\": \"Web Developer\",\n    \"employees_count\": 0,\n    \"created_at\": \"2026-12-08T10:00:00+07:00\",\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"เพิ่มตำแหน่งงานเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/positions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "positions"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"Web Developer\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/positions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "positions"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"Web Developer\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"name\": [\n      \"ชื่อตำแหน่งงานนี้มีอยู่แล้วในบริษัทเดียวกัน\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "ตำแหน่งงาน: แก้ไข",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/positions/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "positions",
+                "1"
+              ]
+            },
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ย้ายไปบริษัทอื่นไม่ได้ถ้ามีพนักงานใช้อยู่",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": 1,\n  \"name\": \"Senior Web Developer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/positions/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "positions",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ย้ายไปบริษัทอื่นไม่ได้ถ้ามีพนักงานใช้อยู่",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"Senior Web Developer\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 1,\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"name\": \"Senior Web Developer\",\n    \"employees_count\": 1,\n    \"created_at\": \"2026-12-08T10:00:00+07:00\",\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"แก้ไขตำแหน่งงานเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/positions/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "positions",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ย้ายไปบริษัทอื่นไม่ได้ถ้ามีพนักงานใช้อยู่",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"Senior Web Developer\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/positions/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "positions",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ย้ายไปบริษัทอื่นไม่ได้ถ้ามีพนักงานใช้อยู่",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"Senior Web Developer\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"company_id\": [\n      \"เปลี่ยนบริษัทของตำแหน่งงานนี้ไม่ได้ เนื่องจากยังมีพนักงานใช้งานอยู่\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "ตำแหน่งงาน: ลบ",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/positions/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "positions",
+                "1"
+              ]
+            },
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/positions/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "positions",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ลบตำแหน่งงานเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/positions/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "positions",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "มีพนักงานใช้อยู่",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/positions/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "positions",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง"
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่สามารถลบตำแหน่งงานนี้ได้ เนื่องจากยังมีพนักงานใช้งานอยู่\",\n  \"code\": \"POSITION_IN_USE\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ทีม: รายการ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teams?company_id=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams"
+              ],
+              "query": [
+                {
+                  "key": "company_id",
+                  "value": "",
+                  "description": "ไม่บังคับ กรองตามบริษัท"
+                }
+              ]
+            },
+            "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403 · lead_name แสดงเป็น \"รหัสพนักงาน อีเมล\" จนกว่า Feature 3 จะมีชื่อพนักงาน"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teams?company_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teams"
+                  ],
+                  "query": [
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "ไม่บังคับ กรองตามบริษัท"
+                    }
+                  ]
+                },
+                "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403 · lead_name แสดงเป็น \"รหัสพนักงาน อีเมล\" จนกว่า Feature 3 จะมีชื่อพนักงาน"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 1,\n      \"company_id\": 1,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"name\": \"ทีม Dev\",\n      \"lead_employee_id\": 4,\n      \"lead_name\": \"YES904 lead@example.com\",\n      \"members_count\": 2,\n      \"created_at\": \"2026-12-08T10:00:00+07:00\",\n      \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teams?company_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teams"
+                  ],
+                  "query": [
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "ไม่บังคับ กรองตามบริษัท"
+                    }
+                  ]
+                },
+                "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403 · lead_name แสดงเป็น \"รหัสพนักงาน อีเมล\" จนกว่า Feature 3 จะมีชื่อพนักงาน"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ทีม: รายชื่อที่เลือกเป็น Lead ได้",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/organization/lead-candidates?company_id=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organization",
+                "lead-candidates"
+              ],
+              "query": [
+                {
+                  "key": "company_id",
+                  "value": "1",
+                  "description": "ไม่บังคับ กรองตามบริษัทของทีม"
+                }
+              ]
+            },
+            "description": "Super admin เท่านั้น · พนักงานที่ยังทำงานอยู่และบัญชีเปิดอยู่ · full_name ใช้อีเมลแทนจนกว่า Feature 3 · role_code ใช้เตือนเมื่อผู้ที่เลือกยังไม่มี role Lead"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/organization/lead-candidates?company_id=1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organization",
+                    "lead-candidates"
+                  ],
+                  "query": [
+                    {
+                      "key": "company_id",
+                      "value": "1",
+                      "description": "ไม่บังคับ กรองตามบริษัทของทีม"
+                    }
+                  ]
+                },
+                "description": "Super admin เท่านั้น · พนักงานที่ยังทำงานอยู่และบัญชีเปิดอยู่ · full_name ใช้อีเมลแทนจนกว่า Feature 3 · role_code ใช้เตือนเมื่อผู้ที่เลือกยังไม่มี role Lead"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 4,\n      \"company_id\": 1,\n      \"employee_code\": \"YES904\",\n      \"full_name\": \"lead@example.com\",\n      \"email\": \"lead@example.com\",\n      \"role_code\": \"LEAD\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/organization/lead-candidates?company_id=1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "organization",
+                    "lead-candidates"
+                  ],
+                  "query": [
+                    {
+                      "key": "company_id",
+                      "value": "1",
+                      "description": "ไม่บังคับ กรองตามบริษัทของทีม"
+                    }
+                  ]
+                },
+                "description": "Super admin เท่านั้น · พนักงานที่ยังทำงานอยู่และบัญชีเปิดอยู่ · full_name ใช้อีเมลแทนจนกว่า Feature 3 · role_code ใช้เตือนเมื่อผู้ที่เลือกยังไม่มี role Lead"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ทีม: เพิ่ม",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teams",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams"
+              ]
+            },
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน · lead_employee_id ไม่บังคับ ต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกับทีม",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ทีม Dev\",\n  \"lead_employee_id\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teams",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teams"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน · lead_employee_id ไม่บังคับ ต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกับทีม",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ทีม Dev\",\n  \"lead_employee_id\": 4\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 1,\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"name\": \"ทีม Dev\",\n    \"lead_employee_id\": 4,\n    \"lead_name\": \"YES904 lead@example.com\",\n    \"members_count\": 0,\n    \"created_at\": \"2026-12-08T10:00:00+07:00\",\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"เพิ่มทีมใหม่เรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teams",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teams"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน · lead_employee_id ไม่บังคับ ต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกับทีม",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ทีม Dev\",\n  \"lead_employee_id\": 4\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teams",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teams"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน · lead_employee_id ไม่บังคับ ต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกับทีม",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ทีม Dev\",\n  \"lead_employee_id\": 4\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"lead_employee_id\": [\n      \"หัวหน้าทีมต้องเป็นพนักงานที่ยังทำงานอยู่และบัญชียังเปิดอยู่ ในบริษัทเดียวกับทีม\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "ทีม: แก้ไขหรือเปลี่ยน Lead",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teams/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                "1"
+              ]
+            },
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งเฉพาะช่องที่ต้องการเปลี่ยนได้ เช่น {\"lead_employee_id\": null} เพื่อเอา Lead ออก · ย้ายบริษัทไม่ได้ถ้ายังมีสมาชิก",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lead_employee_id\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teams/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teams",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งเฉพาะช่องที่ต้องการเปลี่ยนได้ เช่น {\"lead_employee_id\": null} เพื่อเอา Lead ออก · ย้ายบริษัทไม่ได้ถ้ายังมีสมาชิก",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"lead_employee_id\": 4\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 1,\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"name\": \"ทีม Dev\",\n    \"lead_employee_id\": 4,\n    \"lead_name\": \"YES904 lead@example.com\",\n    \"members_count\": 2,\n    \"created_at\": \"2026-12-08T10:00:00+07:00\",\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"อัปเดตข้อมูลทีมและหัวหน้าทีมเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teams/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teams",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งเฉพาะช่องที่ต้องการเปลี่ยนได้ เช่น {\"lead_employee_id\": null} เพื่อเอา Lead ออก · ย้ายบริษัทไม่ได้ถ้ายังมีสมาชิก",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"lead_employee_id\": 4\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teams/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teams",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งเฉพาะช่องที่ต้องการเปลี่ยนได้ เช่น {\"lead_employee_id\": null} เพื่อเอา Lead ออก · ย้ายบริษัทไม่ได้ถ้ายังมีสมาชิก",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"lead_employee_id\": 4\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"company_id\": [\n      \"เปลี่ยนบริษัทของทีมนี้ไม่ได้ เนื่องจากยังมีสมาชิกสังกัดอยู่\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "ทีม: ลบ",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/teams/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "teams",
+                "1"
+              ]
+            },
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teams/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teams",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ลบทีมเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teams/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teams",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ยังมีสมาชิก",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/teams/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "teams",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง"
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่สามารถลบทีมนี้ได้ เนื่องจากยังมีสมาชิกสังกัดอยู่\",\n  \"code\": \"TEAM_IN_USE\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "จุด Check-in: รายการ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/office-locations?company_id=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "office-locations"
+              ],
+              "query": [
+                {
+                  "key": "company_id",
+                  "value": "",
+                  "description": "ไม่บังคับ กรองตามบริษัท"
+                }
+              ]
+            },
+            "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/office-locations?company_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "office-locations"
+                  ],
+                  "query": [
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "ไม่บังคับ กรองตามบริษัท"
+                    }
+                  ]
+                },
+                "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 1,\n      \"company_id\": 1,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n      \"wifi_name\": \"Example-Office-1\",\n      \"wifi_ip\": \"203.0.113.10\",\n      \"latitude\": 13.7563,\n      \"longitude\": 100.5018,\n      \"radius_m\": 100,\n      \"employees_count\": 2,\n      \"created_at\": \"2026-12-08T10:00:00+07:00\",\n      \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/office-locations?company_id=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "office-locations"
+                  ],
+                  "query": [
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "ไม่บังคับ กรองตามบริษัท"
+                    }
+                  ]
+                },
+                "description": "อ่านได้ SA, Admin, HR (ใช้เป็นตัวเลือกในฟอร์มเพิ่มพนักงาน Feature 3) · Admin และ HR เห็นเฉพาะบริษัทตน · Lead และ Employee ได้ 403"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "จุด Check-in: เพิ่ม",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/office-locations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "office-locations"
+              ]
+            },
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4 และ IPv6 · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ ชั้น 5\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/office-locations",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "office-locations"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4 และ IPv6 · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ ชั้น 5\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 100\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 1,\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"name\": \"สำนักงานใหญ่ ชั้น 5\",\n    \"wifi_name\": \"Example-Office-1\",\n    \"wifi_ip\": \"203.0.113.10\",\n    \"latitude\": 13.7563,\n    \"longitude\": 100.5018,\n    \"radius_m\": 100,\n    \"employees_count\": 0,\n    \"created_at\": \"2026-12-08T10:00:00+07:00\",\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"เพิ่มจุด Check-in เรียบร้อยแล้ว ค่าใหม่มีผลกับการลงเวลาครั้งถัดไปทันที\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/office-locations",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "office-locations"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4 และ IPv6 · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ ชั้น 5\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 100\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/office-locations",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "office-locations"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4 และ IPv6 · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ ชั้น 5\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 100\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"wifi_ip\": [\n      \"รูปแบบ IP Address ไม่ถูกต้อง (เช่น 203.0.113.10)\"\n    ],\n    \"radius_m\": [\n      \"กรุณาระบุรัศมีเป็นจำนวนเต็มระหว่าง 10 ถึง 5,000 เมตร\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "จุด Check-in: แก้ไข (เช่น เปลี่ยนรัศมี)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/office-locations/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "office-locations",
+                "1"
+              ]
+            },
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งทุกช่องรวม radius_m · ค่าใหม่มีผลกับการ check in ครั้งถัดไปทันที (test-plan C6)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/office-locations/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "office-locations",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งทุกช่องรวม radius_m · ค่าใหม่มีผลกับการ check in ครั้งถัดไปทันที (test-plan C6)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 50\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 1,\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n    \"wifi_name\": \"Example-Office-1\",\n    \"wifi_ip\": \"203.0.113.10\",\n    \"latitude\": 13.7563,\n    \"longitude\": 100.5018,\n    \"radius_m\": 50,\n    \"employees_count\": 2,\n    \"created_at\": \"2026-12-08T10:00:00+07:00\",\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"บันทึกการแก้ไขจุด Check-in เรียบร้อยแล้ว ค่าใหม่มีผลกับการลงเวลาครั้งถัดไปทันที\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/office-locations/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "office-locations",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งทุกช่องรวม radius_m · ค่าใหม่มีผลกับการ check in ครั้งถัดไปทันที (test-plan C6)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 50\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ไม่พบรายการ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/office-locations/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "office-locations",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งทุกช่องรวม radius_m · ค่าใหม่มีผลกับการ check in ครั้งถัดไปทันที (test-plan C6)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 50\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "จุด Check-in: ลบ",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/office-locations/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "office-locations",
+                "1"
+              ]
+            },
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/office-locations/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "office-locations",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ลบจุด Check-in เรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "ไม่ใช่ Super admin",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/office-locations/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "office-locations",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "มีพนักงานใช้อยู่",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/office-locations/1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "office-locations",
+                    "1"
+                  ]
+                },
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง"
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่สามารถลบจุด Check-in นี้ได้ เนื่องจากยังมีพนักงานใช้เป็นสถานที่ทำงานอยู่\",\n  \"code\": \"LOCATION_IN_USE\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "F14 ตั้งค่าระบบและประวัติระบบ",
       "item": [
         {

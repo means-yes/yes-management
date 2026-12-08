@@ -671,7 +671,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 
 ### ค. ตารางที่ Laravel สร้างให้เอง (ไม่อยู่ใน ER)
 
-migration ที่สร้างแล้ว (8 ธ.ค. 2569): `roles`, `employees` (เฉพาะ `employee_code` และ `status`), `users`, `companies` และ `employee_orgs` (เฉพาะ `employee_id` และ `company_id` ซึ่ง Feature 1 ต้องใช้แยกข้อมูลตามบริษัท คอลัมน์อื่นของ EMPLOYEE_ORG เพิ่มใน Feature 2 และ 3)
+migration ที่สร้างแล้ว (8 ธ.ค. 2569): `roles`, `employees` (เฉพาะ `employee_code` และ `status`), `users`, `companies`, `audit_logs`, `positions`, `teams`, `office_locations` (Feature 2) และ `employee_orgs` (`employee_id`, `company_id`, `team_id`, `position_id`, `location_id` · `team_id`, `position_id`, `location_id` เป็น NULL ได้ เพราะบัญชีที่สร้างก่อน Feature 3 ยังไม่มีข้อมูลเหล่านี้ ส่วน `job_level` และ `start_date` เพิ่มใน Feature 3)
 
 USER_ACCOUNT ใช้ตาราง `users` ของ Laravel โดยเพิ่มคอลัมน์ตาม ER (ดู ADR-0003) ส่วนตารางต่อไปนี้มาจาก Laravel และไม่ต้องออกแบบเพิ่ม: `password_reset_tokens`, `sessions`, `cache`, `jobs`, `failed_jobs` (ใช้กับ queue ของอีเมลแจ้งเตือน) และ `personal_access_tokens` (หากใช้ Sanctum แบบ token)
 
