@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 // ER: COMPANY · บริษัทแต่ละ branch บันทึกครั้งเดียวแล้วเลือกใช้ซ้ำในหน้า 3 ของฟอร์มพนักงาน
 class Company extends Model
@@ -32,6 +33,11 @@ class Company extends Model
     public function officeLocations(): HasMany
     {
         return $this->hasMany(OfficeLocation::class);
+    }
+
+    public function systemSetting(): HasOne
+    {
+        return $this->hasOne(SystemSetting::class);
     }
 
     /** ADR-0006 ชั้นที่ 2: Super admin เห็นทุกบริษัท คนอื่นเห็นเฉพาะบริษัทที่ตนสังกัด */

@@ -11,6 +11,8 @@ use App\Http\Controllers\Api\V1\Organization\LeadCandidateController;
 use App\Http\Controllers\Api\V1\Organization\OfficeLocationController;
 use App\Http\Controllers\Api\V1\Organization\PositionController;
 use App\Http\Controllers\Api\V1\Organization\TeamController;
+use App\Http\Controllers\Api\V1\Settings\LeaveTypeController;
+use App\Http\Controllers\Api\V1\Settings\SystemSettingController;
 use App\Http\Controllers\Api\V1\System\AuditLogController;
 use Illuminate\Support\Facades\Route;
 
@@ -73,8 +75,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/organization/lead-candidates', LeadCandidateController::class)->name('organization.lead-candidates');
     });
 
-    // Feature 14 · ประวัติระบบ (Audit Log): Super admin เท่านั้น
+    // Feature 14 · ตั้งค่าระบบและประวัติระบบ: Super admin เท่านั้น
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->group(function () {
+        Route::get('/system-settings', [SystemSettingController::class, 'index'])->name('system-settings.index');
+        Route::put('/system-settings/{company}', [SystemSettingController::class, 'update'])
+            ->whereNumber('company')->name('system-settings.update');
+        Route::apiResource('leave-types', LeaveTypeController::class)->only(['index', 'store', 'update'])
+            ->parameters(['leave-types' => 'leave_type'])->whereNumber('leave_type');
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     });
 });

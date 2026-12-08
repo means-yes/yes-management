@@ -6,6 +6,7 @@ import { useAuth } from './contexts/authContextValue.js'
 import HealthCheckPage from './pages/HealthCheckPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
 import OrganizationPage from './pages/admin/OrganizationPage.jsx'
+import SettingsPage from './pages/admin/SettingsPage.jsx'
 import UsersPage from './pages/admin/UsersPage.jsx'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx'
 import LoginPage from './pages/auth/LoginPage.jsx'
@@ -279,11 +280,7 @@ export default function App() {
               path="/admin/settings"
               element={
                 <RequireRole allowedRoles={SA_ONLY}>
-                  <PlaceholderPage
-                    title="ตั้งค่าระบบ"
-                    featureLabel="F14 ตั้งค่าระบบ"
-                    description="จัดการกติกาทั้งบริษัทและประเภทการลา"
-                  />
+                  <SettingsPage />
                 </RequireRole>
               }
             />
