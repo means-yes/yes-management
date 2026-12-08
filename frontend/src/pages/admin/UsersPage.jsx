@@ -28,7 +28,6 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
   const scopeSelectId = useId()
   const reasonId = useId()
   const guardId = useId()
-  const reasonId = useId()
 
   const activeUsers = users.filter((u) => u.is_active)
   const defaultId = initialUserId
@@ -49,7 +48,6 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
   )
   const [reason, setReason] = useState('')
   const [confirmed, setConfirmed] = useState(false)
-  const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
 
