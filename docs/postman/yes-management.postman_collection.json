@@ -5859,6 +5859,1816 @@
       ]
     },
     {
+      "name": "F03 ข้อมูลพนักงาน",
+      "item": [
+        {
+          "name": "ตัวเลือกของฟอร์ม",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/options",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "options"
+              ]
+            },
+            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · ค่าที่เก็บเป็นรหัสภาษาอังกฤษ หน้าจอแสดง label"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "options"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · ค่าที่เก็บเป็นรหัสภาษาอังกฤษ หน้าจอแสดง label"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"nationality_types\": [\n      {\n        \"value\": \"thai\",\n        \"label\": \"คนไทย\"\n      },\n      {\n        \"value\": \"foreign\",\n        \"label\": \"ชาวต่างชาติ\"\n      }\n    ],\n    \"job_levels\": [\n      {\n        \"value\": \"staff\",\n        \"label\": \"พนักงาน\"\n      }\n    ],\n    \"employee_types\": [\n      {\n        \"value\": \"probationary\",\n        \"label\": \"พนักงานทดลองงาน\"\n      }\n    ],\n    \"employment_types\": [],\n    \"manpower_types\": [],\n    \"title_prefixes\": [],\n    \"genders\": [],\n    \"end_reasons\": []\n  }\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "options"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · ค่าที่เก็บเป็นรหัสภาษาอังกฤษ หน้าจอแสดง label"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "รายชื่อพนักงาน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees?status=active&q=&company_id=&page=1&per_page=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "active",
+                  "description": "active / probation / resigned / all"
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "description": "ไม่บังคับ"
+                },
+                {
+                  "key": "company_id",
+                  "value": "",
+                  "description": "ไม่บังคับ"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "20",
+                  "description": "1–100"
+                }
+              ]
+            },
+            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · status ค่าเริ่มต้น active (ผู้ลาออกถูกซ่อน) · probation = ประเภทพนักงานทดลองงาน · q ค้นรหัส ชื่อ ชื่อเล่น อีเมล · แบ่งหน้า 20 รายการ"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees?status=active&q=&company_id=&page=1&per_page=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "active",
+                      "description": "active / probation / resigned / all"
+                    },
+                    {
+                      "key": "q",
+                      "value": "",
+                      "description": "ไม่บังคับ"
+                    },
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "ไม่บังคับ"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "description": "1–100"
+                    }
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · status ค่าเริ่มต้น active (ผู้ลาออกถูกซ่อน) · probation = ประเภทพนักงานทดลองงาน · q ค้นรหัส ชื่อ ชื่อเล่น อีเมล · แบ่งหน้า 20 รายการ"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 10,\n      \"employee_code\": \"YES482\",\n      \"full_name_th\": \"นายสมมติ ทดสอบ\",\n      \"full_name_en\": \"Sommut Test\",\n      \"nickname_th\": \"มุด\",\n      \"email\": \"new.staff@example.com\",\n      \"company_id\": 1,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"position_name\": \"Web Developer\",\n      \"team_name\": \"ทีม Dev\",\n      \"employee_type\": \"probationary\",\n      \"employee_type_label\": \"พนักงานทดลองงาน\",\n      \"start_date\": \"2027-01-04\",\n      \"status\": \"active\",\n      \"account_status\": \"pending\"\n    }\n  ],\n  \"meta\": {\n    \"current_page\": 1,\n    \"last_page\": 1,\n    \"per_page\": 20,\n    \"total\": 1\n  }\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees?status=active&q=&company_id=&page=1&per_page=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "active",
+                      "description": "active / probation / resigned / all"
+                    },
+                    {
+                      "key": "q",
+                      "value": "",
+                      "description": "ไม่บังคับ"
+                    },
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "ไม่บังคับ"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "description": "1–100"
+                    }
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · status ค่าเริ่มต้น active (ผู้ลาออกถูกซ่อน) · probation = ประเภทพนักงานทดลองงาน · q ค้นรหัส ชื่อ ชื่อเล่น อีเมล · แบ่งหน้า 20 รายการ"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ตรวจข้อมูลทีละหน้า",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/validate-step",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "validate-step"
+              ]
+            },
+            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · step 1 = profile · 2 = contact, addresses, emergency_contacts · 3 = employment · ใช้กฎเดียวกับตอนบันทึก ไม่บันทึกข้อมูล",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"step\": 1,\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"สมมติ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\",\n    \"national_id\": \"1-9999-00000-99-9\",\n    \"passport_no\": null\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "ข้อมูลหน้านี้ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/validate-step",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "validate-step"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · step 1 = profile · 2 = contact, addresses, emergency_contacts · 3 = employment · ใช้กฎเดียวกับตอนบันทึก ไม่บันทึกข้อมูล",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"step\": 1,\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"สมมติ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\",\n    \"national_id\": \"1-9999-00000-99-9\",\n    \"passport_no\": null\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลหน้านี้ถูกต้อง\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/validate-step",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "validate-step"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · step 1 = profile · 2 = contact, addresses, emergency_contacts · 3 = employment · ใช้กฎเดียวกับตอนบันทึก ไม่บันทึกข้อมูล",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"step\": 1,\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"สมมติ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\",\n    \"national_id\": \"1-9999-00000-99-9\",\n    \"passport_no\": null\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"profile.national_id\": [\n      \"เลขบัตรประชาชนนี้มีอยู่ในระบบแล้ว\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "เพิ่มพนักงาน (ครบ 3 หน้า)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees"
+              ]
+            },
+            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · สร้างรหัส YES + 3 หลัก บัญชีที่ยังไม่มีรหัสผ่าน และรอบการจ้างแรก แล้วส่งลิงก์ตั้งรหัสผ่าน · คนไทยต้องมี national_id 13 หลัก (E8) ชาวต่างชาติต้องมี passport_no (E7) · role_code = EMP หรือ LEAD · work_in_time ต้องอยู่ระหว่างเวลาเปิดรับ check in กับเวลาเข้างานของบริษัท",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"สมมติ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\",\n    \"national_id\": \"1-9999-00000-99-9\",\n    \"passport_no\": null\n  },\n  \"contact\": {\n    \"email\": \"new.staff@example.com\",\n    \"work_phone\": null,\n    \"personal_email\": \"personal@example.net\",\n    \"personal_phone\": \"081-000-0000\",\n    \"line_id\": null\n  },\n  \"addresses\": {\n    \"current\": {\n      \"country\": \"Thailand\",\n      \"address_line\": \"1 ถนนตัวอย่าง\",\n      \"subdistrict\": \"แขวงตัวอย่าง\",\n      \"district\": \"เขตตัวอย่าง\",\n      \"province\": \"กรุงเทพมหานคร\",\n      \"postal_code\": \"10110\"\n    },\n    \"registered\": null\n  },\n  \"emergency_contacts\": [\n    {\n      \"first_name\": \"ผู้ติดต่อ\",\n      \"last_name\": \"สมมติ\",\n      \"relationship\": \"มารดา\",\n      \"phone\": \"089-000-0000\"\n    }\n  ],\n  \"employment\": {\n    \"company_id\": 1,\n    \"position_id\": 1,\n    \"team_id\": 1,\n    \"location_id\": 1,\n    \"job_level\": \"staff\",\n    \"start_date\": \"2027-01-04\",\n    \"supervisor_id\": 4,\n    \"employee_type\": \"probationary\",\n    \"employment_type\": \"monthly\",\n    \"manpower_type\": \"new\",\n    \"contract_end_date\": null,\n    \"license_no\": null,\n    \"work_in_time\": \"09:30\",\n    \"work_out_time\": \"18:30\",\n    \"role_code\": \"EMP\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · สร้างรหัส YES + 3 หลัก บัญชีที่ยังไม่มีรหัสผ่าน และรอบการจ้างแรก แล้วส่งลิงก์ตั้งรหัสผ่าน · คนไทยต้องมี national_id 13 หลัก (E8) ชาวต่างชาติต้องมี passport_no (E7) · role_code = EMP หรือ LEAD · work_in_time ต้องอยู่ระหว่างเวลาเปิดรับ check in กับเวลาเข้างานของบริษัท",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"สมมติ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\",\n    \"national_id\": \"1-9999-00000-99-9\",\n    \"passport_no\": null\n  },\n  \"contact\": {\n    \"email\": \"new.staff@example.com\",\n    \"work_phone\": null,\n    \"personal_email\": \"personal@example.net\",\n    \"personal_phone\": \"081-000-0000\",\n    \"line_id\": null\n  },\n  \"addresses\": {\n    \"current\": {\n      \"country\": \"Thailand\",\n      \"address_line\": \"1 ถนนตัวอย่าง\",\n      \"subdistrict\": \"แขวงตัวอย่าง\",\n      \"district\": \"เขตตัวอย่าง\",\n      \"province\": \"กรุงเทพมหานคร\",\n      \"postal_code\": \"10110\"\n    },\n    \"registered\": null\n  },\n  \"emergency_contacts\": [\n    {\n      \"first_name\": \"ผู้ติดต่อ\",\n      \"last_name\": \"สมมติ\",\n      \"relationship\": \"มารดา\",\n      \"phone\": \"089-000-0000\"\n    }\n  ],\n  \"employment\": {\n    \"company_id\": 1,\n    \"position_id\": 1,\n    \"team_id\": 1,\n    \"location_id\": 1,\n    \"job_level\": \"staff\",\n    \"start_date\": \"2027-01-04\",\n    \"supervisor_id\": 4,\n    \"employee_type\": \"probationary\",\n    \"employment_type\": \"monthly\",\n    \"manpower_type\": \"new\",\n    \"contract_end_date\": null,\n    \"license_no\": null,\n    \"work_in_time\": \"09:30\",\n    \"work_out_time\": \"18:30\",\n    \"role_code\": \"EMP\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 10,\n    \"employee_code\": \"YES482\",\n    \"status\": \"active\",\n    \"account\": {\n      \"id\": 10,\n      \"email\": \"new.staff@example.com\",\n      \"role_code\": \"EMP\",\n      \"status\": \"pending\"\n    },\n    \"profile\": {\n      \"nationality_type\": \"thai\",\n      \"title_prefix\": \"นาย\",\n      \"first_name_th\": \"สมมติ\",\n      \"last_name_th\": \"ทดสอบ\",\n      \"first_name_en\": \"Sommut\",\n      \"last_name_en\": \"Test\",\n      \"nickname_th\": \"มุด\",\n      \"nickname_en\": null,\n      \"birth_date\": \"1998-05-12\",\n      \"gender\": \"male\",\n      \"full_name_th\": \"นายสมมติ ทดสอบ\",\n      \"national_id_masked\": \"•••••••••9999\",\n      \"passport_no_masked\": null\n    },\n    \"contact\": {\n      \"email\": \"new.staff@example.com\",\n      \"work_phone\": null,\n      \"personal_email\": \"personal@example.net\",\n      \"personal_phone\": \"081-000-0000\",\n      \"line_id\": null\n    },\n    \"addresses\": {\n      \"current\": {\n        \"country\": \"Thailand\",\n        \"address_line\": \"1 ถนนตัวอย่าง\",\n        \"subdistrict\": \"แขวงตัวอย่าง\",\n        \"district\": \"เขตตัวอย่าง\",\n        \"province\": \"กรุงเทพมหานคร\",\n        \"postal_code\": \"10110\"\n      },\n      \"registered\": null\n    },\n    \"emergency_contacts\": [\n      {\n        \"first_name\": \"ผู้ติดต่อ\",\n        \"last_name\": \"สมมติ\",\n        \"relationship\": \"มารดา\",\n        \"phone\": \"089-000-0000\"\n      }\n    ],\n    \"employment\": {\n      \"company_id\": 1,\n      \"position_id\": 1,\n      \"team_id\": 1,\n      \"location_id\": 1,\n      \"job_level\": \"staff\",\n      \"start_date\": \"2027-01-04\",\n      \"supervisor_id\": 4,\n      \"employee_type\": \"probationary\",\n      \"employment_type\": \"monthly\",\n      \"manpower_type\": \"new\",\n      \"contract_end_date\": null,\n      \"license_no\": null,\n      \"work_in_time\": \"09:30\",\n      \"work_out_time\": \"18:30\",\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"position_name\": \"Web Developer\",\n      \"team_name\": \"ทีม Dev\",\n      \"location_name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n      \"job_level_label\": \"พนักงาน\",\n      \"supervisor_name\": \"นายหัวหน้า ตัวอย่าง\",\n      \"employee_type_label\": \"พนักงานทดลองงาน\",\n      \"employment_type_label\": \"รายเดือน\",\n      \"manpower_type_label\": \"ใหม่\",\n      \"license_no_masked\": null\n    },\n    \"periods\": [\n      {\n        \"id\": 10,\n        \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n        \"start_date\": \"2027-01-04\",\n        \"end_date\": null,\n        \"end_reason\": null,\n        \"end_reason_label\": null\n      }\n    ]\n  },\n  \"message\": \"เพิ่มพนักงาน YES482 เรียบร้อยแล้ว และส่งลิงก์ตั้งรหัสผ่านไปที่ new.staff@example.com\"\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · สร้างรหัส YES + 3 หลัก บัญชีที่ยังไม่มีรหัสผ่าน และรอบการจ้างแรก แล้วส่งลิงก์ตั้งรหัสผ่าน · คนไทยต้องมี national_id 13 หลัก (E8) ชาวต่างชาติต้องมี passport_no (E7) · role_code = EMP หรือ LEAD · work_in_time ต้องอยู่ระหว่างเวลาเปิดรับ check in กับเวลาเข้างานของบริษัท",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"สมมติ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\",\n    \"national_id\": \"1-9999-00000-99-9\",\n    \"passport_no\": null\n  },\n  \"contact\": {\n    \"email\": \"new.staff@example.com\",\n    \"work_phone\": null,\n    \"personal_email\": \"personal@example.net\",\n    \"personal_phone\": \"081-000-0000\",\n    \"line_id\": null\n  },\n  \"addresses\": {\n    \"current\": {\n      \"country\": \"Thailand\",\n      \"address_line\": \"1 ถนนตัวอย่าง\",\n      \"subdistrict\": \"แขวงตัวอย่าง\",\n      \"district\": \"เขตตัวอย่าง\",\n      \"province\": \"กรุงเทพมหานคร\",\n      \"postal_code\": \"10110\"\n    },\n    \"registered\": null\n  },\n  \"emergency_contacts\": [\n    {\n      \"first_name\": \"ผู้ติดต่อ\",\n      \"last_name\": \"สมมติ\",\n      \"relationship\": \"มารดา\",\n      \"phone\": \"089-000-0000\"\n    }\n  ],\n  \"employment\": {\n    \"company_id\": 1,\n    \"position_id\": 1,\n    \"team_id\": 1,\n    \"location_id\": 1,\n    \"job_level\": \"staff\",\n    \"start_date\": \"2027-01-04\",\n    \"supervisor_id\": 4,\n    \"employee_type\": \"probationary\",\n    \"employment_type\": \"monthly\",\n    \"manpower_type\": \"new\",\n    \"contract_end_date\": null,\n    \"license_no\": null,\n    \"work_in_time\": \"09:30\",\n    \"work_out_time\": \"18:30\",\n    \"role_code\": \"EMP\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · สร้างรหัส YES + 3 หลัก บัญชีที่ยังไม่มีรหัสผ่าน และรอบการจ้างแรก แล้วส่งลิงก์ตั้งรหัสผ่าน · คนไทยต้องมี national_id 13 หลัก (E8) ชาวต่างชาติต้องมี passport_no (E7) · role_code = EMP หรือ LEAD · work_in_time ต้องอยู่ระหว่างเวลาเปิดรับ check in กับเวลาเข้างานของบริษัท",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"สมมติ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\",\n    \"national_id\": \"1-9999-00000-99-9\",\n    \"passport_no\": null\n  },\n  \"contact\": {\n    \"email\": \"new.staff@example.com\",\n    \"work_phone\": null,\n    \"personal_email\": \"personal@example.net\",\n    \"personal_phone\": \"081-000-0000\",\n    \"line_id\": null\n  },\n  \"addresses\": {\n    \"current\": {\n      \"country\": \"Thailand\",\n      \"address_line\": \"1 ถนนตัวอย่าง\",\n      \"subdistrict\": \"แขวงตัวอย่าง\",\n      \"district\": \"เขตตัวอย่าง\",\n      \"province\": \"กรุงเทพมหานคร\",\n      \"postal_code\": \"10110\"\n    },\n    \"registered\": null\n  },\n  \"emergency_contacts\": [\n    {\n      \"first_name\": \"ผู้ติดต่อ\",\n      \"last_name\": \"สมมติ\",\n      \"relationship\": \"มารดา\",\n      \"phone\": \"089-000-0000\"\n    }\n  ],\n  \"employment\": {\n    \"company_id\": 1,\n    \"position_id\": 1,\n    \"team_id\": 1,\n    \"location_id\": 1,\n    \"job_level\": \"staff\",\n    \"start_date\": \"2027-01-04\",\n    \"supervisor_id\": 4,\n    \"employee_type\": \"probationary\",\n    \"employment_type\": \"monthly\",\n    \"manpower_type\": \"new\",\n    \"contract_end_date\": null,\n    \"license_no\": null,\n    \"work_in_time\": \"09:30\",\n    \"work_out_time\": \"18:30\",\n    \"role_code\": \"EMP\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"profile.passport_no\": [\n      \"กรุณาระบุเลขหนังสือเดินทางสำหรับพนักงานชาวต่างชาติ\"\n    ],\n    \"employment.work_in_time\": [\n      \"เวลาเข้างานต้องอยู่ระหว่าง 08:30 ถึง 09:30 น. ตามกติกาของบริษัท\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "ดูข้อมูลพนักงานรายคน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "10"
+              ]
+            },
+            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · เลขบัตร หนังสือเดินทาง ใบขับขี่ ส่งเฉพาะแบบปิดบัง"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · เลขบัตร หนังสือเดินทาง ใบขับขี่ ส่งเฉพาะแบบปิดบัง"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 10,\n    \"employee_code\": \"YES482\",\n    \"status\": \"active\",\n    \"account\": {\n      \"id\": 10,\n      \"email\": \"new.staff@example.com\",\n      \"role_code\": \"EMP\",\n      \"status\": \"pending\"\n    },\n    \"profile\": {\n      \"nationality_type\": \"thai\",\n      \"title_prefix\": \"นาย\",\n      \"first_name_th\": \"สมมติ\",\n      \"last_name_th\": \"ทดสอบ\",\n      \"first_name_en\": \"Sommut\",\n      \"last_name_en\": \"Test\",\n      \"nickname_th\": \"มุด\",\n      \"nickname_en\": null,\n      \"birth_date\": \"1998-05-12\",\n      \"gender\": \"male\",\n      \"full_name_th\": \"นายสมมติ ทดสอบ\",\n      \"national_id_masked\": \"•••••••••9999\",\n      \"passport_no_masked\": null\n    },\n    \"contact\": {\n      \"email\": \"new.staff@example.com\",\n      \"work_phone\": null,\n      \"personal_email\": \"personal@example.net\",\n      \"personal_phone\": \"081-000-0000\",\n      \"line_id\": null\n    },\n    \"addresses\": {\n      \"current\": {\n        \"country\": \"Thailand\",\n        \"address_line\": \"1 ถนนตัวอย่าง\",\n        \"subdistrict\": \"แขวงตัวอย่าง\",\n        \"district\": \"เขตตัวอย่าง\",\n        \"province\": \"กรุงเทพมหานคร\",\n        \"postal_code\": \"10110\"\n      },\n      \"registered\": null\n    },\n    \"emergency_contacts\": [\n      {\n        \"first_name\": \"ผู้ติดต่อ\",\n        \"last_name\": \"สมมติ\",\n        \"relationship\": \"มารดา\",\n        \"phone\": \"089-000-0000\"\n      }\n    ],\n    \"employment\": {\n      \"company_id\": 1,\n      \"position_id\": 1,\n      \"team_id\": 1,\n      \"location_id\": 1,\n      \"job_level\": \"staff\",\n      \"start_date\": \"2027-01-04\",\n      \"supervisor_id\": 4,\n      \"employee_type\": \"probationary\",\n      \"employment_type\": \"monthly\",\n      \"manpower_type\": \"new\",\n      \"contract_end_date\": null,\n      \"license_no\": null,\n      \"work_in_time\": \"09:30\",\n      \"work_out_time\": \"18:30\",\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"position_name\": \"Web Developer\",\n      \"team_name\": \"ทีม Dev\",\n      \"location_name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n      \"job_level_label\": \"พนักงาน\",\n      \"supervisor_name\": \"นายหัวหน้า ตัวอย่าง\",\n      \"employee_type_label\": \"พนักงานทดลองงาน\",\n      \"employment_type_label\": \"รายเดือน\",\n      \"manpower_type_label\": \"ใหม่\",\n      \"license_no_masked\": null\n    },\n    \"periods\": [\n      {\n        \"id\": 10,\n        \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n        \"start_date\": \"2027-01-04\",\n        \"end_date\": null,\n        \"end_reason\": null,\n        \"end_reason_label\": null\n      }\n    ]\n  }\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · เลขบัตร หนังสือเดินทาง ใบขับขี่ ส่งเฉพาะแบบปิดบัง"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ไม่พบรายการ หรือเป็นพนักงานบริษัทอื่น",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · เลขบัตร หนังสือเดินทาง ใบขับขี่ ส่งเฉพาะแบบปิดบัง"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ดูข้อมูลของตนเอง",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "me"
+              ]
+            },
+            "description": "ทุก role ที่เข้าระบบ"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/me",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "me"
+                  ]
+                },
+                "description": "ทุก role ที่เข้าระบบ"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 10,\n    \"employee_code\": \"YES482\",\n    \"status\": \"active\",\n    \"account\": {\n      \"id\": 10,\n      \"email\": \"new.staff@example.com\",\n      \"role_code\": \"EMP\",\n      \"status\": \"pending\"\n    },\n    \"profile\": {\n      \"nationality_type\": \"thai\",\n      \"title_prefix\": \"นาย\",\n      \"first_name_th\": \"สมมติ\",\n      \"last_name_th\": \"ทดสอบ\",\n      \"first_name_en\": \"Sommut\",\n      \"last_name_en\": \"Test\",\n      \"nickname_th\": \"มุด\",\n      \"nickname_en\": null,\n      \"birth_date\": \"1998-05-12\",\n      \"gender\": \"male\",\n      \"full_name_th\": \"นายสมมติ ทดสอบ\",\n      \"national_id_masked\": \"•••••••••9999\",\n      \"passport_no_masked\": null\n    },\n    \"contact\": {\n      \"email\": \"new.staff@example.com\",\n      \"work_phone\": null,\n      \"personal_email\": \"personal@example.net\",\n      \"personal_phone\": \"081-000-0000\",\n      \"line_id\": null\n    },\n    \"addresses\": {\n      \"current\": {\n        \"country\": \"Thailand\",\n        \"address_line\": \"1 ถนนตัวอย่าง\",\n        \"subdistrict\": \"แขวงตัวอย่าง\",\n        \"district\": \"เขตตัวอย่าง\",\n        \"province\": \"กรุงเทพมหานคร\",\n        \"postal_code\": \"10110\"\n      },\n      \"registered\": null\n    },\n    \"emergency_contacts\": [\n      {\n        \"first_name\": \"ผู้ติดต่อ\",\n        \"last_name\": \"สมมติ\",\n        \"relationship\": \"มารดา\",\n        \"phone\": \"089-000-0000\"\n      }\n    ],\n    \"employment\": {\n      \"company_id\": 1,\n      \"position_id\": 1,\n      \"team_id\": 1,\n      \"location_id\": 1,\n      \"job_level\": \"staff\",\n      \"start_date\": \"2027-01-04\",\n      \"supervisor_id\": 4,\n      \"employee_type\": \"probationary\",\n      \"employment_type\": \"monthly\",\n      \"manpower_type\": \"new\",\n      \"contract_end_date\": null,\n      \"license_no\": null,\n      \"work_in_time\": \"09:30\",\n      \"work_out_time\": \"18:30\",\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"position_name\": \"Web Developer\",\n      \"team_name\": \"ทีม Dev\",\n      \"location_name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n      \"job_level_label\": \"พนักงาน\",\n      \"supervisor_name\": \"นายหัวหน้า ตัวอย่าง\",\n      \"employee_type_label\": \"พนักงานทดลองงาน\",\n      \"employment_type_label\": \"รายเดือน\",\n      \"manpower_type_label\": \"ใหม่\",\n      \"license_no_masked\": null\n    },\n    \"periods\": [\n      {\n        \"id\": 10,\n        \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n        \"start_date\": \"2027-01-04\",\n        \"end_date\": null,\n        \"end_reason\": null,\n        \"end_reason_label\": null\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "แก้ไขข้อมูล (ส่งเฉพาะหน้าที่แก้)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "10"
+              ]
+            },
+            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · หน้าที่ส่งต้องครบทั้งหน้า · ไม่ส่ง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"แก้ชื่อ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · หน้าที่ส่งต้องครบทั้งหน้า · ไม่ส่ง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"แก้ชื่อ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 10,\n    \"employee_code\": \"YES482\",\n    \"status\": \"active\",\n    \"account\": {\n      \"id\": 10,\n      \"email\": \"new.staff@example.com\",\n      \"role_code\": \"EMP\",\n      \"status\": \"pending\"\n    },\n    \"profile\": {\n      \"nationality_type\": \"thai\",\n      \"title_prefix\": \"นาย\",\n      \"first_name_th\": \"แก้ชื่อ\",\n      \"last_name_th\": \"ทดสอบ\",\n      \"first_name_en\": \"Sommut\",\n      \"last_name_en\": \"Test\",\n      \"nickname_th\": \"มุด\",\n      \"nickname_en\": null,\n      \"birth_date\": \"1998-05-12\",\n      \"gender\": \"male\",\n      \"full_name_th\": \"นายแก้ชื่อ ทดสอบ\",\n      \"national_id_masked\": \"•••••••••9999\",\n      \"passport_no_masked\": null\n    },\n    \"contact\": {\n      \"email\": \"new.staff@example.com\",\n      \"work_phone\": null,\n      \"personal_email\": \"personal@example.net\",\n      \"personal_phone\": \"081-000-0000\",\n      \"line_id\": null\n    },\n    \"addresses\": {\n      \"current\": {\n        \"country\": \"Thailand\",\n        \"address_line\": \"1 ถนนตัวอย่าง\",\n        \"subdistrict\": \"แขวงตัวอย่าง\",\n        \"district\": \"เขตตัวอย่าง\",\n        \"province\": \"กรุงเทพมหานคร\",\n        \"postal_code\": \"10110\"\n      },\n      \"registered\": null\n    },\n    \"emergency_contacts\": [\n      {\n        \"first_name\": \"ผู้ติดต่อ\",\n        \"last_name\": \"สมมติ\",\n        \"relationship\": \"มารดา\",\n        \"phone\": \"089-000-0000\"\n      }\n    ],\n    \"employment\": {\n      \"company_id\": 1,\n      \"position_id\": 1,\n      \"team_id\": 1,\n      \"location_id\": 1,\n      \"job_level\": \"staff\",\n      \"start_date\": \"2027-01-04\",\n      \"supervisor_id\": 4,\n      \"employee_type\": \"probationary\",\n      \"employment_type\": \"monthly\",\n      \"manpower_type\": \"new\",\n      \"contract_end_date\": null,\n      \"license_no\": null,\n      \"work_in_time\": \"09:30\",\n      \"work_out_time\": \"18:30\",\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"position_name\": \"Web Developer\",\n      \"team_name\": \"ทีม Dev\",\n      \"location_name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n      \"job_level_label\": \"พนักงาน\",\n      \"supervisor_name\": \"นายหัวหน้า ตัวอย่าง\",\n      \"employee_type_label\": \"พนักงานทดลองงาน\",\n      \"employment_type_label\": \"รายเดือน\",\n      \"manpower_type_label\": \"ใหม่\",\n      \"license_no_masked\": null\n    },\n    \"periods\": [\n      {\n        \"id\": 10,\n        \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n        \"start_date\": \"2027-01-04\",\n        \"end_date\": null,\n        \"end_reason\": null,\n        \"end_reason_label\": null\n      }\n    ]\n  },\n  \"message\": \"บันทึกการแก้ไขข้อมูลพนักงานเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · หน้าที่ส่งต้องครบทั้งหน้า · ไม่ส่ง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"แก้ชื่อ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ไม่พบรายการ หรือเป็นพนักงานบริษัทอื่น",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · หน้าที่ส่งต้องครบทั้งหน้า · ไม่ส่ง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"แก้ชื่อ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · หน้าที่ส่งต้องครบทั้งหน้า · ไม่ส่ง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"แก้ชื่อ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"employment.company_id\": [\n      \"เปลี่ยนบริษัทของพนักงานไม่ได้ ให้บันทึกลาออกแล้วรับกลับเข้าทำงานในบริษัทใหม่ เพื่อแยกรอบการจ้าง\"\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "บันทึกลาออก",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/10/resign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "10",
+                "resign"
+              ]
+            },
+            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ปิดรอบการจ้าง ปิดบัญชี และออกจากระบบทุกอุปกรณ์ (R11) · end_reason = resigned / contract_end / probation_failed / terminated",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"end_date\": \"2027-06-30\",\n  \"end_reason\": \"resigned\",\n  \"note\": \"ลาออกเอง\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10/resign",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10",
+                    "resign"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ปิดรอบการจ้าง ปิดบัญชี และออกจากระบบทุกอุปกรณ์ (R11) · end_reason = resigned / contract_end / probation_failed / terminated",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"end_date\": \"2027-06-30\",\n  \"end_reason\": \"resigned\",\n  \"note\": \"ลาออกเอง\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 10,\n    \"employee_code\": \"YES482\",\n    \"status\": \"resigned\",\n    \"account\": {\n      \"id\": 10,\n      \"email\": \"new.staff@example.com\",\n      \"role_code\": \"EMP\",\n      \"status\": \"inactive\"\n    },\n    \"profile\": {\n      \"nationality_type\": \"thai\",\n      \"title_prefix\": \"นาย\",\n      \"first_name_th\": \"สมมติ\",\n      \"last_name_th\": \"ทดสอบ\",\n      \"first_name_en\": \"Sommut\",\n      \"last_name_en\": \"Test\",\n      \"nickname_th\": \"มุด\",\n      \"nickname_en\": null,\n      \"birth_date\": \"1998-05-12\",\n      \"gender\": \"male\",\n      \"full_name_th\": \"นายสมมติ ทดสอบ\",\n      \"national_id_masked\": \"•••••••••9999\",\n      \"passport_no_masked\": null\n    },\n    \"contact\": {\n      \"email\": \"new.staff@example.com\",\n      \"work_phone\": null,\n      \"personal_email\": \"personal@example.net\",\n      \"personal_phone\": \"081-000-0000\",\n      \"line_id\": null\n    },\n    \"addresses\": {\n      \"current\": {\n        \"country\": \"Thailand\",\n        \"address_line\": \"1 ถนนตัวอย่าง\",\n        \"subdistrict\": \"แขวงตัวอย่าง\",\n        \"district\": \"เขตตัวอย่าง\",\n        \"province\": \"กรุงเทพมหานคร\",\n        \"postal_code\": \"10110\"\n      },\n      \"registered\": null\n    },\n    \"emergency_contacts\": [\n      {\n        \"first_name\": \"ผู้ติดต่อ\",\n        \"last_name\": \"สมมติ\",\n        \"relationship\": \"มารดา\",\n        \"phone\": \"089-000-0000\"\n      }\n    ],\n    \"employment\": {\n      \"company_id\": 1,\n      \"position_id\": 1,\n      \"team_id\": 1,\n      \"location_id\": 1,\n      \"job_level\": \"staff\",\n      \"start_date\": \"2027-01-04\",\n      \"supervisor_id\": 4,\n      \"employee_type\": \"probationary\",\n      \"employment_type\": \"monthly\",\n      \"manpower_type\": \"new\",\n      \"contract_end_date\": null,\n      \"license_no\": null,\n      \"work_in_time\": \"09:30\",\n      \"work_out_time\": \"18:30\",\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"position_name\": \"Web Developer\",\n      \"team_name\": \"ทีม Dev\",\n      \"location_name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n      \"job_level_label\": \"พนักงาน\",\n      \"supervisor_name\": \"นายหัวหน้า ตัวอย่าง\",\n      \"employee_type_label\": \"พนักงานทดลองงาน\",\n      \"employment_type_label\": \"รายเดือน\",\n      \"manpower_type_label\": \"ใหม่\",\n      \"license_no_masked\": null\n    },\n    \"periods\": [\n      {\n        \"id\": 10,\n        \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n        \"start_date\": \"2027-01-04\",\n        \"end_date\": \"2027-06-30\",\n        \"end_reason\": \"resigned\",\n        \"end_reason_label\": \"ลาออก\"\n      }\n    ]\n  },\n  \"message\": \"บันทึกการลาออกและปิดบัญชีผู้ใช้เรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10/resign",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10",
+                    "resign"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ปิดรอบการจ้าง ปิดบัญชี และออกจากระบบทุกอุปกรณ์ (R11) · end_reason = resigned / contract_end / probation_failed / terminated",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"end_date\": \"2027-06-30\",\n  \"end_reason\": \"resigned\",\n  \"note\": \"ลาออกเอง\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ไม่พบรายการ หรือเป็นพนักงานบริษัทอื่น",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10/resign",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10",
+                    "resign"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ปิดรอบการจ้าง ปิดบัญชี และออกจากระบบทุกอุปกรณ์ (R11) · end_reason = resigned / contract_end / probation_failed / terminated",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"end_date\": \"2027-06-30\",\n  \"end_reason\": \"resigned\",\n  \"note\": \"ลาออกเอง\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            },
+            {
+              "name": "ลาออกไปแล้ว",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10/resign",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10",
+                    "resign"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ปิดรอบการจ้าง ปิดบัญชี และออกจากระบบทุกอุปกรณ์ (R11) · end_reason = resigned / contract_end / probation_failed / terminated",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"end_date\": \"2027-06-30\",\n  \"end_reason\": \"resigned\",\n  \"note\": \"ลาออกเอง\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"พนักงานคนนี้บันทึกลาออกไปแล้ว\",\n  \"code\": \"EMPLOYEE_ALREADY_RESIGNED\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "รับกลับเข้าทำงาน",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/10/rehire",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "10",
+                "rehire"
+              ]
+            },
+            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ใช้รหัสและบัญชีเดิม เพิ่มรอบการจ้างใหม่ รอบเดิมไม่ถูกเขียนทับ (E3) · ส่งข้อมูลหน้า 3 ครบ · วันเริ่มงานต้องหลังวันสิ้นสุดรอบก่อน",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employment\": {\n    \"company_id\": 1,\n    \"position_id\": 1,\n    \"team_id\": 1,\n    \"location_id\": 1,\n    \"job_level\": \"staff\",\n    \"start_date\": \"2028-01-03\",\n    \"supervisor_id\": 4,\n    \"employee_type\": \"probationary\",\n    \"employment_type\": \"monthly\",\n    \"manpower_type\": \"new\",\n    \"contract_end_date\": null,\n    \"license_no\": null,\n    \"work_in_time\": \"09:30\",\n    \"work_out_time\": \"18:30\",\n    \"role_code\": \"EMP\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10/rehire",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10",
+                    "rehire"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ใช้รหัสและบัญชีเดิม เพิ่มรอบการจ้างใหม่ รอบเดิมไม่ถูกเขียนทับ (E3) · ส่งข้อมูลหน้า 3 ครบ · วันเริ่มงานต้องหลังวันสิ้นสุดรอบก่อน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"employment\": {\n    \"company_id\": 1,\n    \"position_id\": 1,\n    \"team_id\": 1,\n    \"location_id\": 1,\n    \"job_level\": \"staff\",\n    \"start_date\": \"2028-01-03\",\n    \"supervisor_id\": 4,\n    \"employee_type\": \"probationary\",\n    \"employment_type\": \"monthly\",\n    \"manpower_type\": \"new\",\n    \"contract_end_date\": null,\n    \"license_no\": null,\n    \"work_in_time\": \"09:30\",\n    \"work_out_time\": \"18:30\",\n    \"role_code\": \"EMP\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 10,\n    \"employee_code\": \"YES482\",\n    \"status\": \"active\",\n    \"account\": {\n      \"id\": 10,\n      \"email\": \"new.staff@example.com\",\n      \"role_code\": \"EMP\",\n      \"status\": \"pending\"\n    },\n    \"profile\": {\n      \"nationality_type\": \"thai\",\n      \"title_prefix\": \"นาย\",\n      \"first_name_th\": \"สมมติ\",\n      \"last_name_th\": \"ทดสอบ\",\n      \"first_name_en\": \"Sommut\",\n      \"last_name_en\": \"Test\",\n      \"nickname_th\": \"มุด\",\n      \"nickname_en\": null,\n      \"birth_date\": \"1998-05-12\",\n      \"gender\": \"male\",\n      \"full_name_th\": \"นายสมมติ ทดสอบ\",\n      \"national_id_masked\": \"•••••••••9999\",\n      \"passport_no_masked\": null\n    },\n    \"contact\": {\n      \"email\": \"new.staff@example.com\",\n      \"work_phone\": null,\n      \"personal_email\": \"personal@example.net\",\n      \"personal_phone\": \"081-000-0000\",\n      \"line_id\": null\n    },\n    \"addresses\": {\n      \"current\": {\n        \"country\": \"Thailand\",\n        \"address_line\": \"1 ถนนตัวอย่าง\",\n        \"subdistrict\": \"แขวงตัวอย่าง\",\n        \"district\": \"เขตตัวอย่าง\",\n        \"province\": \"กรุงเทพมหานคร\",\n        \"postal_code\": \"10110\"\n      },\n      \"registered\": null\n    },\n    \"emergency_contacts\": [\n      {\n        \"first_name\": \"ผู้ติดต่อ\",\n        \"last_name\": \"สมมติ\",\n        \"relationship\": \"มารดา\",\n        \"phone\": \"089-000-0000\"\n      }\n    ],\n    \"employment\": {\n      \"company_id\": 1,\n      \"position_id\": 1,\n      \"team_id\": 1,\n      \"location_id\": 1,\n      \"job_level\": \"staff\",\n      \"start_date\": \"2028-01-03\",\n      \"supervisor_id\": 4,\n      \"employee_type\": \"probationary\",\n      \"employment_type\": \"monthly\",\n      \"manpower_type\": \"new\",\n      \"contract_end_date\": null,\n      \"license_no\": null,\n      \"work_in_time\": \"09:30\",\n      \"work_out_time\": \"18:30\",\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"position_name\": \"Web Developer\",\n      \"team_name\": \"ทีม Dev\",\n      \"location_name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n      \"job_level_label\": \"พนักงาน\",\n      \"supervisor_name\": \"นายหัวหน้า ตัวอย่าง\",\n      \"employee_type_label\": \"พนักงานทดลองงาน\",\n      \"employment_type_label\": \"รายเดือน\",\n      \"manpower_type_label\": \"ใหม่\",\n      \"license_no_masked\": null\n    },\n    \"periods\": [\n      {\n        \"id\": 10,\n        \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n        \"start_date\": \"2027-01-04\",\n        \"end_date\": \"2027-06-30\",\n        \"end_reason\": \"resigned\",\n        \"end_reason_label\": \"ลาออก\"\n      },\n      {\n        \"id\": 11,\n        \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n        \"start_date\": \"2028-01-03\",\n        \"end_date\": null,\n        \"end_reason\": null,\n        \"end_reason_label\": null\n      }\n    ]\n  },\n  \"message\": \"รับ YES482 กลับเข้าทำงานเรียบร้อยแล้ว (รหัสเดิม รอบการจ้างใหม่)\"\n}"
+            },
+            {
+              "name": "Lead หรือ Employee",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10/rehire",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10",
+                    "rehire"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ใช้รหัสและบัญชีเดิม เพิ่มรอบการจ้างใหม่ รอบเดิมไม่ถูกเขียนทับ (E3) · ส่งข้อมูลหน้า 3 ครบ · วันเริ่มงานต้องหลังวันสิ้นสุดรอบก่อน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"employment\": {\n    \"company_id\": 1,\n    \"position_id\": 1,\n    \"team_id\": 1,\n    \"location_id\": 1,\n    \"job_level\": \"staff\",\n    \"start_date\": \"2028-01-03\",\n    \"supervisor_id\": 4,\n    \"employee_type\": \"probationary\",\n    \"employment_type\": \"monthly\",\n    \"manpower_type\": \"new\",\n    \"contract_end_date\": null,\n    \"license_no\": null,\n    \"work_in_time\": \"09:30\",\n    \"work_out_time\": \"18:30\",\n    \"role_code\": \"EMP\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            },
+            {
+              "name": "ไม่พบรายการ หรือเป็นพนักงานบริษัทอื่น",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10/rehire",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10",
+                    "rehire"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ใช้รหัสและบัญชีเดิม เพิ่มรอบการจ้างใหม่ รอบเดิมไม่ถูกเขียนทับ (E3) · ส่งข้อมูลหน้า 3 ครบ · วันเริ่มงานต้องหลังวันสิ้นสุดรอบก่อน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"employment\": {\n    \"company_id\": 1,\n    \"position_id\": 1,\n    \"team_id\": 1,\n    \"location_id\": 1,\n    \"job_level\": \"staff\",\n    \"start_date\": \"2028-01-03\",\n    \"supervisor_id\": 4,\n    \"employee_type\": \"probationary\",\n    \"employment_type\": \"monthly\",\n    \"manpower_type\": \"new\",\n    \"contract_end_date\": null,\n    \"license_no\": null,\n    \"work_in_time\": \"09:30\",\n    \"work_out_time\": \"18:30\",\n    \"role_code\": \"EMP\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            },
+            {
+              "name": "ยังไม่ได้ลาออก",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10/rehire",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10",
+                    "rehire"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ใช้รหัสและบัญชีเดิม เพิ่มรอบการจ้างใหม่ รอบเดิมไม่ถูกเขียนทับ (E3) · ส่งข้อมูลหน้า 3 ครบ · วันเริ่มงานต้องหลังวันสิ้นสุดรอบก่อน",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"employment\": {\n    \"company_id\": 1,\n    \"position_id\": 1,\n    \"team_id\": 1,\n    \"location_id\": 1,\n    \"job_level\": \"staff\",\n    \"start_date\": \"2028-01-03\",\n    \"supervisor_id\": 4,\n    \"employee_type\": \"probationary\",\n    \"employment_type\": \"monthly\",\n    \"manpower_type\": \"new\",\n    \"contract_end_date\": null,\n    \"license_no\": null,\n    \"work_in_time\": \"09:30\",\n    \"work_out_time\": \"18:30\",\n    \"role_code\": \"EMP\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"รับกลับเข้าทำงานได้เฉพาะพนักงานที่บันทึกลาออกแล้ว\",\n  \"code\": \"EMPLOYEE_NOT_RESIGNED\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "F14 ตั้งค่าระบบและประวัติระบบ",
       "item": [
         {

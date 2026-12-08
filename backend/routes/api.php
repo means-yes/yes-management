@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Auth\AccountSetupController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\PasswordController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
+use App\Http\Controllers\Api\V1\Employees\EmployeeController;
 use App\Http\Controllers\Api\V1\Organization\CompanyController;
 use App\Http\Controllers\Api\V1\Organization\LeadCandidateController;
 use App\Http\Controllers\Api\V1\Organization\OfficeLocationController;
@@ -73,6 +74,23 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::apiResource('office-locations', OfficeLocationController::class)->only(['store', 'update', 'destroy'])
             ->parameters(['office-locations' => 'office_location'])->whereNumber('office_location');
         Route::get('/organization/lead-candidates', LeadCandidateController::class)->name('organization.lead-candidates');
+    });
+
+    // Feature 3 · ข้อมูลพนักงาน: ทุก role ดูข้อมูลของตนเอง
+    Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
+        Route::get('/employees/me', [EmployeeController::class, 'me'])->name('employees.me');
+    });
+
+    // Feature 3 · ข้อมูลพนักงาน: SA, ADMIN, HR จัดการ (Admin และ HR เฉพาะบริษัทตน ตรวจใน Employee::visibleTo)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->prefix('employees')->name('employees.')->group(function () {
+        Route::get('/', [EmployeeController::class, 'index'])->name('index');
+        Route::get('/options', [EmployeeController::class, 'options'])->name('options');
+        Route::post('/validate-step', [EmployeeController::class, 'validateStep'])->name('validate-step');
+        Route::post('/', [EmployeeController::class, 'store'])->name('store');
+        Route::get('/{employee}', [EmployeeController::class, 'show'])->whereNumber('employee')->name('show');
+        Route::put('/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->name('update');
+        Route::post('/{employee}/resign', [EmployeeController::class, 'resign'])->whereNumber('employee')->name('resign');
+        Route::post('/{employee}/rehire', [EmployeeController::class, 'rehire'])->whereNumber('employee')->name('rehire');
     });
 
     // Feature 14 · ตั้งค่าระบบและประวัติระบบ: Super admin เท่านั้น

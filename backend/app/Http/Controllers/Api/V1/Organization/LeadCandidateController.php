@@ -23,7 +23,7 @@ class LeadCandidateController extends Controller
             ))
             // บัญชีที่ปิดแล้วไม่ควรเป็น Lead เพราะเข้าระบบดูทีมไม่ได้
             ->whereDoesntHave('user', fn ($q) => $q->where('is_active', false))
-            ->with(['org', 'user.role'])
+            ->with(['org', 'user.role', 'profile'])
             ->orderBy('employee_code')
             ->get();
 

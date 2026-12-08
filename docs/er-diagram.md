@@ -671,7 +671,9 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 
 ### ค. ตารางที่ Laravel สร้างให้เอง (ไม่อยู่ใน ER)
 
-migration ที่สร้างแล้ว (8 ธ.ค. 2569): `roles`, `employees` (เฉพาะ `employee_code` และ `status`), `users`, `companies`, `audit_logs`, `positions`, `teams`, `office_locations` (Feature 2), `system_settings` (ยังไม่มี `carry_over_until` ตามหัวข้อ ก.), `leave_types` (ยังไม่มี `is_active` ตาม จ.1 ข้อ A4) (Feature 14) และ `employee_orgs` (`employee_id`, `company_id`, `team_id`, `position_id`, `location_id` · `team_id`, `position_id`, `location_id` เป็น NULL ได้ เพราะบัญชีที่สร้างก่อน Feature 3 ยังไม่มีข้อมูลเหล่านี้ ส่วน `job_level` และ `start_date` เพิ่มใน Feature 3)
+migration ที่สร้างแล้ว (8 ธ.ค. 2569): `roles`, `employees` (เฉพาะ `employee_code` และ `status`), `users`, `companies`, `audit_logs`, `positions`, `teams`, `office_locations` (Feature 2), `system_settings` (ยังไม่มี `carry_over_until` ตามหัวข้อ ก.), `leave_types` (ยังไม่มี `is_active` ตาม จ.1 ข้อ A4) (Feature 14), `employee_profiles`, `employee_contacts`, `employee_addresses`, `emergency_contacts`, `employments` (ยังไม่มี `calendar_id` จนกว่าจะมี HOLIDAY_CALENDAR ใน Feature 9), `employment_periods` (Feature 3) และ `employee_orgs` (`employee_id`, `company_id`, `team_id`, `position_id`, `location_id`, `job_level`, `start_date` · คอลัมน์หลัง `company_id` เป็น NULL ได้ เพราะบัญชีที่สร้างก่อน Feature 3 ยังไม่มีข้อมูลเหล่านี้ ส่วนพนักงานที่เพิ่มผ่านฟอร์มต้องกรอกครบยกเว้น `team_id`)
+
+ค่าที่เก็บในคอลัมน์ตัวเลือกของ Feature 3 ใช้รหัสภาษาอังกฤษแทนข้อความภาษาไทยในตัวอย่างของ ER เพื่อไม่ให้การแก้คำบนหน้าจอกระทบข้อมูลเดิม รายการเต็มอยู่ที่ `GET /api/v1/employees/options`: `job_level` = ceo / director / manager / team_lead / staff · `employee_type` = permanent / part_time / probationary / intern / contract · `employment_type` = hourly / daily / monthly · `manpower_type` = new / replacement
 
 USER_ACCOUNT ใช้ตาราง `users` ของ Laravel โดยเพิ่มคอลัมน์ตาม ER (ดู ADR-0003) ส่วนตารางต่อไปนี้มาจาก Laravel และไม่ต้องออกแบบเพิ่ม: `password_reset_tokens`, `sessions`, `cache`, `jobs`, `failed_jobs` (ใช้กับ queue ของอีเมลแจ้งเตือน) และ `personal_access_tokens` (หากใช้ Sanctum แบบ token)
 

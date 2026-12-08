@@ -8,7 +8,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 // ER: EMPLOYEE_ORG · 1 ต่อ 1 กับ EMPLOYEE
 class EmployeeOrg extends Model
 {
-    protected $fillable = ['employee_id', 'company_id', 'team_id', 'position_id', 'location_id'];
+    protected $fillable = ['employee_id', 'company_id', 'team_id', 'position_id', 'location_id', 'job_level', 'start_date'];
+
+    protected function casts(): array
+    {
+        return ['start_date' => 'date:Y-m-d'];
+    }
 
     public function employee(): BelongsTo
     {

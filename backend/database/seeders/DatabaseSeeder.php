@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
             DevAccountSeeder::class,
             OrganizationSeeder::class,
             SettingsSeeder::class,
+            EmployeeSeeder::class,
         ]);
     }
 }

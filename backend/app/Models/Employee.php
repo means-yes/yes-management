@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 
@@ -30,5 +32,56 @@ class Employee extends Model
     public function company(): HasOneThrough
     {
         return $this->hasOneThrough(Company::class, EmployeeOrg::class, 'employee_id', 'id', 'id', 'company_id');
+    }
+
+    public function profile(): HasOne
+    {
+        return $this->hasOne(EmployeeProfile::class);
+    }
+
+    public function contact(): HasOne
+    {
+        return $this->hasOne(EmployeeContact::class);
+    }
+
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(EmployeeAddress::class);
+    }
+
+    public function emergencyContacts(): HasMany
+    {
+        return $this->hasMany(EmergencyContact::class)->orderBy('id');
+    }
+
+    public function employment(): HasOne
+    {
+        return $this->hasOne(Employment::class);
+    }
+
+    public function periods(): HasMany
+    {
+        return $this->hasMany(EmploymentPeriod::class)->orderBy('start_date');
+    }
+
+    public function currentPeriod(): HasOne
+    {
+        return $this->hasOne(EmploymentPeriod::class)->whereNull('end_date');
+    }
+
+    /** ADR-0006 ชั้นที่ 2: Super admin เห็นทุกบริษัท คนอื่นเห็นเฉพาะพนักงานของบริษัทตน (ผลที่หาไม่เจอตอบ 404) */
+    public function scopeVisibleTo(Builder $query, User $actor): Builder
+    {
+        if ($actor->isSuperAdmin()) {
+            return $query;
+        }
+
+        return $query->whereHas('org', fn (Builder $org) => $org->where('company_id', $actor->companyId() ?? 0));
+    }
+
+    /** ชื่อที่แสดงในตารางอื่น (Lead ของทีม ผู้บังคับบัญชา) ใช้อีเมลแทนจนกว่าจะมีข้อมูลหน้า 1 */
+    public function displayName(): string
+    {
+        return $this->profile?->fullNameTh() ?? (string) $this->user?->email;
     }
 }

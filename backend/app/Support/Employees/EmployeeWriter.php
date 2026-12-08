@@ -1,0 +1,276 @@
+<?php
+
+namespace App\Support\Employees;
+
+use App\Exceptions\ApiException;
+use App\Models\EmergencyContact;
+use App\Models\Employee;
+use App\Models\EmployeeAddress;
+use App\Models\EmployeeProfile;
+use App\Models\EmploymentPeriod;
+use App\Models\Role;
+use App\Models\User;
+use App\Notifications\AccountSetupNotification;
+use App\Support\AccountSessions;
+use App\Support\AuditTrail;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * บันทึกข้อมูลพนักงานทุกตารางใน transaction เดียว (Feature 3)
+ * AUDIT_LOG เก็บเฉพาะชื่อ field ที่เปลี่ยนสำหรับเลขบัตร หนังสือเดินทาง และใบขับขี่ ไม่เก็บค่าจริง
+ */
+class EmployeeWriter
+{
+    private const MASKED = '(มีการเปลี่ยนแปลง)';
+
+    /** @param array<string, mixed> $data ข้อมูลที่ผ่าน EmployeeValidator ครบ 3 หน้า */
+    public static function create(array $data, User $actor): Employee
+    {
+        $employee = DB::transaction(function () use ($data, $actor) {
+            $employee = Employee::create(['employee_code' => EmployeeCode::next(), 'status' => Employee::STATUS_ACTIVE]);
+
+            self::saveProfile($employee, $data['profile']);
+            self::saveContact($employee, $data);
+            self::saveEmployment($employee, $data['employment']);
+            EmploymentPeriod::create([
+                'employee_id' => $employee->id,
+                'company_id' => $data['employment']['company_id'],
+                'start_date' => $data['employment']['start_date'],
+            ]);
+
+            // บัญชียังไม่มีรหัสผ่านจนพนักงานตั้งเองจากลิงก์ในอีเมล (Feature 1)
+            $user = User::create([
+                'employee_id' => $employee->id,
+                'role_id' => Role::where('code', $data['employment']['role_code'])->value('id'),
+                'email' => $data['contact']['email'],
+                'is_active' => true,
+            ]);
+            $user->notify((new AccountSetupNotification)->afterCommit());
+
+            AuditTrail::record($actor, AuditTrail::CREATE, 'EMPLOYEE', $employee->id, null, [
+                'employee_code' => $employee->employee_code,
+                'name' => $employee->profile->fullNameTh(),
+                'email' => $user->email,
+                'role' => $data['employment']['role_code'],
+            ], (int) $data['employment']['company_id']);
+
+            return $employee;
+        });
+
+        return $employee;
+    }
+
+    /** แก้เฉพาะหน้าที่ส่งมา · @param array<string, mixed> $data */
+    public static function update(Employee $employee, array $data, User $actor): void
+    {
+        DB::transaction(function () use ($employee, $data, $actor) {
+            $old = [];
+            $new = [];
+            $collect = function (string $section, Model $model) use (&$old, &$new) {
+                foreach ($model->getDirty() as $field => $value) {
+                    if (in_array($field, ['employee_id', 'national_id_hash', 'updated_at', 'created_at'], true)) {
+                        continue;
+                    }
+                    $sensitive = in_array($field, [...EmployeeProfile::SENSITIVE, 'license_no'], true);
+                    $old["{$section}.{$field}"] = $sensitive ? null : $model->getOriginal($field);
+                    $new["{$section}.{$field}"] = $sensitive ? self::MASKED : $value;
+                }
+            };
+
+            if (isset($data['profile'])) {
+                self::saveProfile($employee, $data['profile'], $collect);
+            }
+            if (isset($data['contact']) && self::saveContact($employee, $data, $collect)) {
+                $old['emergency_contacts'] = null;
+                $new['emergency_contacts'] = 'แก้ไขเป็น '.count($data['emergency_contacts']).' คน';
+            }
+            if (isset($data['employment'])) {
+                self::saveEmployment($employee, $data['employment'], $collect);
+                // EMPLOYEE_ORG.start_date ต้องตรงกับ start_date ของรอบปัจจุบัน (er-diagram.md EMPLOYMENT_PERIOD)
+                $employee->currentPeriod?->update(['start_date' => $data['employment']['start_date']]);
+            }
+
+            if ($new !== []) {
+                AuditTrail::record($actor, AuditTrail::UPDATE, 'EMPLOYEE', $employee->id,
+                    ['employee_code' => $employee->employee_code] + $old, ['employee_code' => $employee->employee_code] + $new,
+                    $employee->org?->company_id);
+            }
+        });
+    }
+
+    /**
+     * บันทึกการลาออก: ปิดรอบการจ้าง ปิดบัญชี และออกจากระบบทุกอุปกรณ์ทันที (test-plan R11)
+     *
+     * @param  array{end_date: string, end_reason: string, note?: string|null}  $data
+     */
+    public static function resign(Employee $employee, array $data, User $actor): void
+    {
+        $period = $employee->currentPeriod;
+        if ($employee->status === Employee::STATUS_RESIGNED || $period === null) {
+            throw new ApiException(409, 'EMPLOYEE_ALREADY_RESIGNED', 'พนักงานคนนี้บันทึกลาออกไปแล้ว');
+        }
+        if ($data['end_date'] < $period->start_date->format('Y-m-d')) {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
+                ['end_date' => ['วันที่สิ้นสุดการจ้างต้องไม่ก่อนวันเริ่มงานของรอบปัจจุบัน']]);
+        }
+
+        DB::transaction(function () use ($employee, $period, $data, $actor) {
+            $period->update(['end_date' => $data['end_date'], 'end_reason' => $data['end_reason']]);
+            $employee->update(['status' => Employee::STATUS_RESIGNED]);
+            $user = $employee->user;
+            if ($user !== null) {
+                $user->update(['is_active' => false]);
+                AccountSessions::endAll($user);
+            }
+
+            AuditTrail::record($actor, AuditTrail::UPDATE, 'EMPLOYEE', $employee->id,
+                ['employee_code' => $employee->employee_code, 'status' => Employee::STATUS_ACTIVE, 'account_active' => true],
+                ['employee_code' => $employee->employee_code, 'status' => Employee::STATUS_RESIGNED, 'account_active' => false,
+                    'end_date' => $data['end_date'], 'end_reason' => $data['end_reason']],
+                $employee->org?->company_id, $data['note'] ?? null);
+        });
+    }
+
+    /**
+     * รับผู้ลาออกกลับเข้าทำงาน: ใช้รหัสและบัญชีเดิม เพิ่มรอบการจ้างใหม่ โดยรอบเดิมไม่ถูกเขียนทับ (test-plan E3)
+     *
+     * @param  array{employment: array<string, mixed>}  $data
+     */
+    public static function rehire(Employee $employee, array $data, User $actor): void
+    {
+        if ($employee->status !== Employee::STATUS_RESIGNED) {
+            throw new ApiException(409, 'EMPLOYEE_NOT_RESIGNED', 'รับกลับเข้าทำงานได้เฉพาะพนักงานที่บันทึกลาออกแล้ว');
+        }
+        $lastEnd = $employee->periods()->max('end_date');
+        if ($lastEnd !== null && $data['employment']['start_date'] <= $lastEnd) {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
+                ['employment.start_date' => ['วันเริ่มงานรอบใหม่ต้องหลังวันสิ้นสุดการจ้างรอบก่อน']]);
+        }
+
+        DB::transaction(function () use ($employee, $data, $actor) {
+            $employment = $data['employment'];
+            self::saveEmployment($employee, $employment);
+            EmploymentPeriod::create([
+                'employee_id' => $employee->id,
+                'company_id' => $employment['company_id'],
+                'start_date' => $employment['start_date'],
+            ]);
+            $employee->update(['status' => Employee::STATUS_ACTIVE]);
+            $employee->user?->update([
+                'is_active' => true,
+                'role_id' => Role::where('code', $employment['role_code'])->value('id'),
+            ]);
+
+            AuditTrail::record($actor, AuditTrail::UPDATE, 'EMPLOYEE', $employee->id,
+                ['employee_code' => $employee->employee_code, 'status' => Employee::STATUS_RESIGNED, 'account_active' => false],
+                ['employee_code' => $employee->employee_code, 'status' => Employee::STATUS_ACTIVE, 'account_active' => true,
+                    'company_id' => (int) $employment['company_id'], 'start_date' => $employment['start_date']],
+                (int) $employment['company_id'], 'รับกลับเข้าทำงาน (รอบการจ้างใหม่)');
+        });
+    }
+
+    private static function saveProfile(Employee $employee, array $profile, ?callable $collect = null): void
+    {
+        $model = $employee->profile ?? new EmployeeProfile(['employee_id' => $employee->id]);
+        $fields = collect($profile)->except(EmployeeProfile::SENSITIVE)->all();
+        $model->fill($fields);
+
+        $isThai = $profile['nationality_type'] === EmployeeProfile::THAI;
+        // เก็บเฉพาะเลขของสัญชาติปัจจุบัน เพื่อไม่ให้เหลือเลขที่ไม่ได้ใช้ค้างอยู่ในฐานข้อมูล
+        if ($isThai && ! empty($profile['national_id'])) {
+            $model->fill(['national_id' => $profile['national_id'], 'national_id_hash' => SensitiveNumber::nationalIdHash($profile['national_id'])]);
+        }
+        if (! $isThai && ! empty($profile['passport_no'])) {
+            $model->passport_no = $profile['passport_no'];
+        }
+        if ($isThai) {
+            $model->passport_no = null;
+        } else {
+            $model->fill(['national_id' => null, 'national_id_hash' => null]);
+        }
+
+        $collect && $collect('profile', $model);
+        $model->save();
+        $employee->setRelation('profile', $model);
+    }
+
+    /** @return bool ผู้ติดต่อกรณีฉุกเฉินเปลี่ยนหรือไม่ */
+    private static function saveContact(Employee $employee, array $data, ?callable $collect = null): bool
+    {
+        $contact = $employee->contact ?? $employee->contact()->make();
+        $contact->fill(collect($data['contact'])->except('email')->all());
+        $collect && $collect('contact', $contact);
+        $contact->save();
+
+        $user = $employee->user;
+        if ($user !== null && $user->email !== $data['contact']['email']) {
+            $user->email = $data['contact']['email'];
+            $collect && $collect('account', $user);
+            $user->save();
+            // อีเมลเปลี่ยนได้เฉพาะบัญชีที่ยังไม่ตั้งรหัส จึงส่งลิงก์ตั้งรหัสผ่านไปที่อีเมลใหม่
+            $user->notify((new AccountSetupNotification)->afterCommit());
+        }
+
+        $addresses = $data['addresses'];
+        foreach ([EmployeeAddress::CURRENT, EmployeeAddress::REGISTERED] as $type) {
+            $values = $addresses[$type] ?? null;
+            if ($values === null) {
+                $employee->addresses()->where('address_type', $type)->delete();
+
+                continue;
+            }
+            // ทะเบียนบ้านเป็นที่อยู่ในไทยเสมอ (er-diagram.md EMPLOYEE_ADDRESS)
+            $values['country'] = $type === EmployeeAddress::REGISTERED ? 'Thailand' : $values['country'];
+            $address = EmployeeAddress::firstOrNew(['employee_id' => $employee->id, 'address_type' => $type]);
+            $address->fill(collect($values)->only(EmployeeAddress::FIELDS)->all());
+            $collect && $collect("addresses.{$type}", $address);
+            $address->save();
+        }
+
+        $before = $employee->emergencyContacts()->get(EmergencyContact::FIELDS)->toArray();
+        $after = array_map(fn ($c) => collect($c)->only(EmergencyContact::FIELDS)->all(), $data['emergency_contacts']);
+        if ($before == $after) {
+            return false;
+        }
+        $employee->emergencyContacts()->delete();
+        foreach ($after as $contactPerson) {
+            $employee->emergencyContacts()->create($contactPerson);
+        }
+
+        return true;
+    }
+
+    private static function saveEmployment(Employee $employee, array $employment, ?callable $collect = null): void
+    {
+        $org = $employee->org ?? $employee->org()->make();
+        $org->fill([
+            'company_id' => $employment['company_id'],
+            'team_id' => $employment['team_id'] ?? null,
+            'position_id' => $employment['position_id'],
+            'location_id' => $employment['location_id'],
+            'job_level' => $employment['job_level'],
+            'start_date' => $employment['start_date'],
+        ]);
+        $collect && $collect('employment', $org);
+        $org->save();
+        $employee->setRelation('org', $org);
+
+        $model = $employee->employment ?? $employee->employment()->make();
+        $model->fill([
+            'supervisor_id' => $employment['supervisor_id'] ?? null,
+            'employee_type' => $employment['employee_type'],
+            'employment_type' => $employment['employment_type'],
+            'manpower_type' => $employment['manpower_type'],
+            'contract_end_date' => $employment['contract_end_date'] ?? null,
+            'work_in_time' => $employment['work_in_time'].':00',
+            'work_out_time' => $employment['work_out_time'].':00',
+        ]);
+        if (array_key_exists('license_no', $employment) && $employment['license_no'] !== null) {
+            $model->license_no = $employment['license_no'];
+        }
+        $collect && $collect('employment', $model);
+        $model->save();
+        $employee->setRelation('employment', $model);
+    }
+}
