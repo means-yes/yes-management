@@ -1,0 +1,523 @@
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { listCompanies } from '../../../api/organization.js'
+import {
+  getSystemSettings,
+  normalizeSettingsError,
+  updateSystemSettings,
+} from '../../../api/settings.js'
+import { ConfirmDialog, ErrorMessage, FormField } from '../../../components/common/index.js'
+
+const EMPTY_FORM = {
+  work_start: '',
+  work_end: '',
+  checkin_open_time: '',
+  half_day_split: '',
+  late_threshold: '',
+  late_count_limit: '',
+  reminder_minutes: '',
+  approval_deadline_days: '',
+  carry_over_until: '',
+}
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+const CARRY_OVER_PATTERN = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
+
+function validateForm(values) {
+  const errors = {}
+
+  if (!TIME_PATTERN.test(values.checkin_open_time)) {
+    errors.checkin_open_time = 'กรุณาระบุเวลาเปิดรับการลงเวลาเข้างาน'
+  }
+  if (!TIME_PATTERN.test(values.work_start)) {
+    errors.work_start = 'กรุณาระบุเวลาเข้างาน'
+  }
+  if (!TIME_PATTERN.test(values.late_threshold)) {
+    errors.late_threshold = 'กรุณาระบุเกณฑ์เวลาขาดครึ่งเช้าทันที'
+  }
+  if (!TIME_PATTERN.test(values.half_day_split)) {
+    errors.half_day_split = 'กรุณาระบุเวลาแบ่งครึ่งวัน'
+  }
+  if (!TIME_PATTERN.test(values.work_end)) {
+    errors.work_end = 'กรุณาระบุเวลาออกงาน'
+  }
+
+  if (Object.keys(errors).length === 0) {
+    if (values.checkin_open_time > values.work_start) {
+      errors.checkin_open_time = 'เวลาเปิดรับการลงเวลาต้องไม่ช้ากว่าเวลาเข้างาน'
+    }
+    if (values.late_threshold < values.work_start) {
+      errors.late_threshold = 'เกณฑ์ขาดครึ่งเช้าต้องไม่ก่อนเวลาเข้างาน'
+    }
+    if (values.late_threshold >= values.half_day_split) {
+      errors.half_day_split = 'เวลาแบ่งครึ่งวันต้องช้ากว่าเกณฑ์ขาดครึ่งเช้า'
+    }
+    if (values.half_day_split >= values.work_end) {
+      errors.work_end = 'เวลาออกงานต้องช้ากว่าเวลาแบ่งครึ่งวัน'
+    }
+  }
+
+  const lateLimit = Number(values.late_count_limit)
+  if (!values.late_count_limit || !Number.isInteger(lateLimit) || lateLimit < 1) {
+    errors.late_count_limit = 'กรุณาระบุจำนวนครั้งสายสะสมเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป'
+  }
+
+  const reminder = Number(values.reminder_minutes)
+  if (values.reminder_minutes === '' || !Number.isInteger(reminder) || reminder < 0) {
+    errors.reminder_minutes = 'กรุณาระบุเวลาแจ้งเตือนเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป'
+  }
+
+  const deadline = Number(values.approval_deadline_days)
+  if (!values.approval_deadline_days || !Number.isInteger(deadline) || deadline < 1) {
+    errors.approval_deadline_days = 'กรุณาระบุจำนวนวันกำหนดอนุมัติเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป'
+  }
+
+  const carryOver = values.carry_over_until.trim()
+  if (carryOver && !CARRY_OVER_PATTERN.test(carryOver)) {
+    errors.carry_over_until = 'รูปแบบต้องเป็น MM-DD (เช่น 03-31) หรือเว้นว่าง'
+  }
+
+  return errors
+}
+
+function formatCompanyOption(company) {
+  if (!company) return ''
+  return company.branch ? `${company.name} — ${company.branch}` : company.name
+}
+
+export default function CompanyRulesTab({ onSuccess }) {
+  const [companies, setCompanies] = useState([])
+  const [selectedCompanyId, setSelectedCompanyId] = useState('')
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [loadingCompanies, setLoadingCompanies] = useState(true)
+  const [loadingSettings, setLoadingSettings] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [companiesReloadKey, setCompaniesReloadKey] = useState(0)
+  const [settingsReloadKey, setSettingsReloadKey] = useState(0)
+  const selectedCompanyIdRef = useRef('')
+
+  const idPrefix = useId()
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function run() {
+      try {
+        const response = await listCompanies()
+        if (cancelled) return
+        const items = response?.data ?? []
+        setCompanies(items)
+        setError(null)
+        if (items.length > 0 && !selectedCompanyIdRef.current) {
+          const firstId = String(items[0].id)
+          selectedCompanyIdRef.current = firstId
+          setSelectedCompanyId(firstId)
+          setLoadingSettings(true)
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(normalizeSettingsError(err))
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingCompanies(false)
+        }
+      }
+    }
+
+    run()
+    return () => {
+      cancelled = true
+    }
+  }, [companiesReloadKey])
+
+  useEffect(() => {
+    if (!selectedCompanyId) return undefined
+    let cancelled = false
+
+    async function run() {
+      try {
+        const response = await getSystemSettings(selectedCompanyId)
+        if (cancelled) return
+        const data = response?.data || {}
+        setForm({
+          work_start: data.work_start ?? '',
+          work_end: data.work_end ?? '',
+          checkin_open_time: data.checkin_open_time ?? '',
+          half_day_split: data.half_day_split ?? '',
+          late_threshold: data.late_threshold ?? '',
+          late_count_limit: data.late_count_limit != null ? String(data.late_count_limit) : '',
+          reminder_minutes: data.reminder_minutes != null ? String(data.reminder_minutes) : '',
+          approval_deadline_days:
+            data.approval_deadline_days != null ? String(data.approval_deadline_days) : '',
+          carry_over_until: data.carry_over_until ?? '',
+        })
+        setFieldErrors({})
+        setError(null)
+      } catch (err) {
+        if (!cancelled) {
+          setError(normalizeSettingsError(err))
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingSettings(false)
+        }
+      }
+    }
+
+    run()
+    return () => {
+      cancelled = true
+    }
+  }, [selectedCompanyId, settingsReloadKey])
+
+  const handleSelectCompany = useCallback((nextId) => {
+    if (nextId === selectedCompanyIdRef.current) return
+    selectedCompanyIdRef.current = nextId
+    setSelectedCompanyId(nextId)
+    setLoadingSettings(true)
+    setFieldErrors({})
+    setError(null)
+  }, [])
+
+  const handleRetryLoad = useCallback(() => {
+    setError(null)
+    if (companies.length === 0) {
+      setLoadingCompanies(true)
+      setCompaniesReloadKey((prev) => prev + 1)
+    } else if (selectedCompanyId) {
+      setLoadingSettings(true)
+      setSettingsReloadKey((prev) => prev + 1)
+    }
+  }, [companies.length, selectedCompanyId])
+
+  function handleFieldChange(field, value) {
+    setForm((prev) => ({ ...prev, [field]: value }))
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev }
+        delete next[field]
+        return next
+      })
+    }
+  }
+
+  function handleRequestSave(event) {
+    event.preventDefault()
+    setError(null)
+    const validation = validateForm(form)
+    if (Object.keys(validation).length > 0) {
+      setFieldErrors(validation)
+      setError({
+        code: 'VALIDATION_ERROR',
+        message: 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบช่องที่มีข้อความแจ้งเตือน',
+      })
+      return
+    }
+    setFieldErrors({})
+    setConfirmOpen(true)
+  }
+
+  async function handleConfirmSave() {
+    setSaving(true)
+    setError(null)
+    try {
+      await updateSystemSettings({
+        company_id: Number(selectedCompanyId),
+        work_start: form.work_start,
+        work_end: form.work_end,
+        checkin_open_time: form.checkin_open_time,
+        half_day_split: form.half_day_split,
+        late_threshold: form.late_threshold,
+        late_count_limit: Number(form.late_count_limit),
+        reminder_minutes: Number(form.reminder_minutes),
+        approval_deadline_days: Number(form.approval_deadline_days),
+        carry_over_until: form.carry_over_until.trim() || null,
+      })
+      setConfirmOpen(false)
+      onSuccess?.('บันทึกกติกาบริษัทเรียบร้อยแล้ว การเปลี่ยนแปลงมีผลกับการคำนวณครั้งถัดไปทันที')
+    } catch (err) {
+      const normalized = normalizeSettingsError(err)
+      setError(normalized)
+      if (normalized.errors && Object.keys(normalized.errors).length > 0) {
+        setFieldErrors(normalized.errors)
+      }
+      setConfirmOpen(false)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const selectedCompany = companies.find((c) => String(c.id) === String(selectedCompanyId))
+  const selectedCompanyLabel = selectedCompany ? formatCompanyOption(selectedCompany) : 'บริษัทที่เลือก'
+  const isBusy = loadingCompanies || loadingSettings || saving
+
+  return (
+    <form className="settings-card-stack" onSubmit={handleRequestSave} noValidate>
+      <div className="settings-section-head">
+        <div>
+          <h2 className="settings-section-title">ตั้งค่ากติกาบริษัท</h2>
+          <p className="settings-section-sub">
+            ปรับกติกาแยกตามบริษัท การเปลี่ยนแปลงจะมีผลกับการคำนวณครั้งถัดไปทันที
+          </p>
+        </div>
+
+        <div className="settings-section-actions">
+          <label className="settings-company-picker" htmlFor={`${idPrefix}-company`}>
+            <span>ชุดค่าของ:</span>
+            <select
+              id={`${idPrefix}-company`}
+              className="input-control"
+              value={selectedCompanyId}
+              onChange={(event) => handleSelectCompany(event.target.value)}
+              disabled={loadingCompanies || saving || companies.length === 0}
+            >
+              {companies.length === 0 ? (
+                <option value="">กำลังโหลดรายชื่อบริษัท...</option>
+              ) : (
+                companies.map((company) => (
+                  <option key={company.id} value={String(company.id)}>
+                    {formatCompanyOption(company)}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
+
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={isBusy || !selectedCompanyId}
+          >
+            {saving ? 'กำลังบันทึก...' : 'บันทึกกติกาทั้งหมด'}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <ErrorMessage
+          error={error}
+          title="ไม่สามารถดำเนินการตั้งค่ากติกาบริษัทได้"
+          onRetry={loadingCompanies || !form.work_start ? handleRetryLoad : undefined}
+          onDismiss={() => setError(null)}
+          showCode
+        />
+      )}
+
+      {loadingCompanies || loadingSettings ? (
+        <div className="settings-loading-box" role="status" aria-live="polite">
+          กำลังโหลดข้อมูลการตั้งค่าระบบ...
+        </div>
+      ) : (
+        <div className="settings-grid-2">
+          <section className="settings-sub-card" aria-labelledby={`${idPrefix}-work-heading`}>
+            <h3 id={`${idPrefix}-work-heading`} className="settings-sub-title">
+              เวลาทำงานและการลงเวลา
+            </h3>
+
+            <div className="settings-form-grid">
+              <FormField
+                label="เวลาเข้างาน"
+                htmlFor={`${idPrefix}-work-start`}
+                required
+                error={fieldErrors.work_start}
+              >
+                <input
+                  id={`${idPrefix}-work-start`}
+                  type="time"
+                  className="input-control"
+                  value={form.work_start}
+                  onChange={(event) => handleFieldChange('work_start', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.work_start)}
+                />
+              </FormField>
+
+              <FormField
+                label="เวลาออกงาน"
+                htmlFor={`${idPrefix}-work-end`}
+                required
+                error={fieldErrors.work_end}
+              >
+                <input
+                  id={`${idPrefix}-work-end`}
+                  type="time"
+                  className="input-control"
+                  value={form.work_end}
+                  onChange={(event) => handleFieldChange('work_end', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.work_end)}
+                />
+              </FormField>
+
+              <FormField
+                label="เวลาเปิดรับการลงเวลาเข้างาน"
+                htmlFor={`${idPrefix}-checkin-open`}
+                required
+                error={fieldErrors.checkin_open_time}
+              >
+                <input
+                  id={`${idPrefix}-checkin-open`}
+                  type="time"
+                  className="input-control"
+                  value={form.checkin_open_time}
+                  onChange={(event) => handleFieldChange('checkin_open_time', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.checkin_open_time)}
+                />
+              </FormField>
+
+              <FormField
+                label="เวลาแบ่งครึ่งวัน"
+                htmlFor={`${idPrefix}-half-day`}
+                required
+                error={fieldErrors.half_day_split}
+              >
+                <input
+                  id={`${idPrefix}-half-day`}
+                  type="time"
+                  className="input-control"
+                  value={form.half_day_split}
+                  onChange={(event) => handleFieldChange('half_day_split', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.half_day_split)}
+                />
+              </FormField>
+
+              <FormField
+                label="เกณฑ์เวลาขาดครึ่งเช้าทันที"
+                htmlFor={`${idPrefix}-late-threshold`}
+                required
+                error={fieldErrors.late_threshold}
+              >
+                <input
+                  id={`${idPrefix}-late-threshold`}
+                  type="time"
+                  className="input-control"
+                  value={form.late_threshold}
+                  onChange={(event) => handleFieldChange('late_threshold', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.late_threshold)}
+                />
+              </FormField>
+
+              <FormField
+                label="จำนวนครั้งสายสะสมต่อเดือน = ขาดครึ่งเช้า"
+                htmlFor={`${idPrefix}-late-limit`}
+                required
+                error={fieldErrors.late_count_limit}
+              >
+                <input
+                  id={`${idPrefix}-late-limit`}
+                  type="number"
+                  min="1"
+                  step="1"
+                  className="input-control"
+                  value={form.late_count_limit}
+                  onChange={(event) => handleFieldChange('late_count_limit', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.late_count_limit)}
+                />
+              </FormField>
+            </div>
+
+            {form.work_start && form.work_end && (
+              <div className="settings-info-note">
+                <strong>สรุปกติกาปัจจุบันของ {selectedCompanyLabel}:</strong> เปิดลงเวลา{' '}
+                {form.checkin_open_time || '-'} น. · เวลาทำงาน {form.work_start}–{form.work_end} น.
+                · เกณฑ์ขาดครึ่งเช้าทันทีหลัง {form.late_threshold || '-'} น. · แบ่งครึ่งวันเวลา{' '}
+                {form.half_day_split || '-'} น. · สายสะสมครบ {form.late_count_limit || '-'} ครั้งต่อเดือนคิดเป็นขาดครึ่งเช้า
+              </div>
+            )}
+          </section>
+
+          <section className="settings-sub-card" aria-labelledby={`${idPrefix}-policy-heading`}>
+            <h3 id={`${idPrefix}-policy-heading`} className="settings-sub-title">
+              การแจ้งเตือน การอนุมัติ และการยกยอดวันลา
+            </h3>
+
+            <div className="settings-form-grid">
+              <FormField
+                label="แจ้งเตือนลงเวลาก่อนเข้างาน (นาที)"
+                htmlFor={`${idPrefix}-reminder`}
+                required
+                error={fieldErrors.reminder_minutes}
+              >
+                <input
+                  id={`${idPrefix}-reminder`}
+                  type="number"
+                  min="0"
+                  step="1"
+                  className="input-control"
+                  value={form.reminder_minutes}
+                  onChange={(event) => handleFieldChange('reminder_minutes', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.reminder_minutes)}
+                />
+              </FormField>
+
+              <FormField
+                label="กำหนดแจ้งเตือนอนุมัติค้างก่อนสิ้นเดือน (วัน)"
+                htmlFor={`${idPrefix}-deadline`}
+                required
+                error={fieldErrors.approval_deadline_days}
+              >
+                <input
+                  id={`${idPrefix}-deadline`}
+                  type="number"
+                  min="1"
+                  step="1"
+                  className="input-control"
+                  value={form.approval_deadline_days}
+                  onChange={(event) =>
+                    handleFieldChange('approval_deadline_days', event.target.value)
+                  }
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.approval_deadline_days)}
+                />
+              </FormField>
+
+              <div className="settings-field-full">
+                <FormField
+                  label="วันสิ้นสุดการใช้ยอดพักร้อนยกมา"
+                  htmlFor={`${idPrefix}-carry-over`}
+                  helperText="รูปแบบ MM-DD (เว้นว่างได้หากไม่มีนโยบายยกยอดวันลาข้ามปี)"
+                  error={fieldErrors.carry_over_until}
+                >
+                  <input
+                    id={`${idPrefix}-carry-over`}
+                    type="text"
+                    className="input-control"
+                    placeholder="MM-DD เช่น 03-31"
+                    value={form.carry_over_until}
+                    onChange={(event) => handleFieldChange('carry_over_until', event.target.value)}
+                    disabled={saving}
+                    aria-invalid={Boolean(fieldErrors.carry_over_until)}
+                  />
+                </FormField>
+              </div>
+            </div>
+
+            <div className="settings-info-note">
+              ทุกการบันทึกกติกาจะถูกบันทึกลงประวัติระบบ (Audit Log) อัตโนมัติ พร้อมข้อมูลก่อนและหลังการแก้ไข
+            </div>
+          </section>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="ยืนยันการบันทึกกติกาบริษัท"
+        description={`การปรับเปลี่ยนกติกาของ ${selectedCompanyLabel} จะมีผลกับการคำนวณการลงเวลา การสาย และการลาในครั้งถัดไปทันที ท่านต้องการบันทึกการเปลี่ยนแปลงใช่หรือไม่`}
+        variant="primary"
+        confirmLabel="ยืนยันการบันทึก"
+        cancelLabel="ยกเลิก"
+        loading={saving}
+        onConfirm={handleConfirmSave}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    </form>
+  )
+}
