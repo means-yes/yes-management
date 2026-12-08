@@ -58,7 +58,7 @@ class PasswordResetTest extends AuthTestCase
 
         $mail = (new ResetPasswordNotification($token))->toMail($user);
 
-        $this->assertStringStartsWith(config('app.frontend_url').'/reset-password?token=', $mail->actionUrl);
+        $this->assertStringStartsWith(config('app.frontend_url').'/forgot-password?token=', $mail->actionUrl);
     }
 
     /** R13 + R21 ฝั่งลืมรหัสผ่าน */

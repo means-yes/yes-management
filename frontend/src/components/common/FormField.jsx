@@ -1,30 +1,46 @@
-import { useId } from 'react'
+import './common.css'
 
-// ช่องกรอกข้อมูลพร้อมข้อความ error ใต้ช่อง (errors มาจาก ApiError.errors ตาม ADR-0004)
-export default function FormField({ label, name, errors, hint, ...inputProps }) {
-  const id = useId()
-  const messages = errors?.[name] ?? []
-  const describedBy = [hint ? `${id}-hint` : null, messages.length ? `${id}-error` : null].filter(Boolean).join(' ')
+/**
+ * คอมโพเนนต์ห่อช่องกรอกข้อมูลกลาง (ADR-0005)
+ * รองรับการผูก validation error (HTTP 422) จาก ApiError.errors[fieldName]
+ */
+export default function FormField({
+  label,
+  htmlFor,
+  required = false,
+  helperText,
+  error,
+  children,
+}) {
+  const errorText = Array.isArray(error) ? error[0] : error
+  const errorId = htmlFor ? `${htmlFor}-error` : undefined
+  const helperId = htmlFor ? `${htmlFor}-helper` : undefined
 
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        name={name}
-        aria-invalid={messages.length > 0}
-        aria-describedby={describedBy || undefined}
-        {...inputProps}
-      />
-      {hint && (
-        <small id={`${id}-hint`} className="field-hint">
-          {hint}
-        </small>
+    <div className="form-field">
+      {label && (
+        <label className="form-field__label" htmlFor={htmlFor}>
+          {label}
+          {required && (
+            <span className="form-field__required" aria-hidden="true">
+              *
+            </span>
+          )}
+        </label>
       )}
-      {messages.length > 0 && (
-        <small id={`${id}-error`} className="field-error">
-          {messages[0]}
-        </small>
+
+      {children}
+
+      {helperText && !errorText && (
+        <p id={helperId} className="form-field__helper">
+          {helperText}
+        </p>
+      )}
+
+      {errorText && (
+        <p id={errorId} className="form-field__error" role="alert">
+          {errorText}
+        </p>
       )}
     </div>
   )

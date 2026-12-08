@@ -30,6 +30,7 @@ class AccountController extends Controller
             'role' => ['nullable', 'string'],
             'status' => ['nullable', 'in:active,pending_setup,disabled'],
             'email_verified' => ['nullable', 'in:verified,pending'],
+            'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
         ]);
 
         $accounts = User::query()
@@ -48,7 +49,7 @@ class AccountController extends Controller
             ->when($request->input('email_verified') === 'verified', fn ($query) => $query->whereNotNull('email_verified_at'))
             ->when($request->input('email_verified') === 'pending', fn ($query) => $query->whereNull('email_verified_at'))
             ->orderBy('email')
-            ->paginate(20)
+            ->paginate($request->integer('per_page', 20))
             ->withQueryString();
 
         return AccountResource::collection($accounts);

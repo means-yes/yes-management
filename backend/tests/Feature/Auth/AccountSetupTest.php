@@ -92,7 +92,13 @@ class AccountSetupTest extends AuthTestCase
         Notification::assertSentTo($user, AccountSetupNotification::class, function ($notification) use ($user) {
             $url = $notification->toMail($user)->actionUrl;
 
-            return str_starts_with($url, config('app.frontend_url').'/account/setup?');
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            [$id, $expires, $hash, $signature] = explode('.', $query['token']);
+
+            // token ในลิงก์ต้องใช้ตั้งรหัสผ่านได้จริง (หน้าจอแยกเป็น 4 ค่าแล้วส่งกลับมา)
+            return str_starts_with($url, config('app.frontend_url').'/verify-email?token=')
+                && $query['email'] === $user->email
+                && AccountSetupLink::isValid((int) $id, $hash, (int) $expires, $signature);
         });
     }
 }

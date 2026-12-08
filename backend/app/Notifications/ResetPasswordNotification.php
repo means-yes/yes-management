@@ -8,7 +8,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** อีเมลลิงก์ตั้งรหัสผ่านใหม่เมื่อลืมรหัสผ่าน (Feature 1) ลิงก์ไปที่หน้า React ไม่ใช่หน้า Blade ของ Laravel */
+/** อีเมลลิงก์ตั้งรหัสผ่านใหม่เมื่อลืมรหัสผ่าน (Feature 1) ลิงก์ไปหน้า React /forgot-password ซึ่งเปลี่ยนเป็นฟอร์มตั้งรหัสใหม่เมื่อมี token */
 class ResetPasswordNotification extends Notification implements ShouldQueue
 {
     use Queueable;
@@ -23,7 +23,7 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
 
     public function toMail(User $notifiable): MailMessage
     {
-        $url = rtrim((string) config('app.frontend_url'), '/').'/reset-password?'.http_build_query([
+        $url = rtrim((string) config('app.frontend_url'), '/').'/forgot-password?'.http_build_query([
             'token' => $this->token,
             'email' => $notifiable->email,
         ]);

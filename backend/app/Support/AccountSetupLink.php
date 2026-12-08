@@ -38,10 +38,19 @@ class AccountSetupLink
         ];
     }
 
-    /** ลิงก์ไปหน้า React ที่ให้พนักงานตั้งรหัสผ่าน */
+    /**
+     * ลิงก์ไปหน้า React "ยืนยันอีเมลและตั้งรหัสผ่านครั้งแรก" (/verify-email)
+     * หน้าจอรับค่าเป็น token เดียว จึงรวม 4 ค่าเป็น user.expires.hash.signature (ทุกค่าไม่มีจุดอยู่ในตัว)
+     * หน้าจอแยกกลับเป็น 4 ค่าแล้วส่งที่ POST /api/v1/auth/setup-password
+     */
     public static function frontendUrl(User $user): string
     {
-        return rtrim((string) config('app.frontend_url'), '/').'/account/setup?'.http_build_query(self::parameters($user));
+        $p = self::parameters($user);
+
+        return rtrim((string) config('app.frontend_url'), '/').'/verify-email?'.http_build_query([
+            'token' => implode('.', [$p['user'], $p['expires'], $p['hash'], $p['signature']]),
+            'email' => $user->email,
+        ]);
     }
 
     /** ตรวจลายเซ็นและวันหมดอายุของค่าที่หน้า React ส่งกลับมา */

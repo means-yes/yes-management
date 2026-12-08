@@ -69,7 +69,7 @@ extension ใน VS Code อาจไม่เก็บ cookie ให้เห�
 #### ลืมรหัสผ่าน
 
 1. เรียก "ลืมรหัสผ่าน (Forgot Password)"
-2. ใน `laravel.log` ค้นหา `reset-password?token=` แล้วคัดลอกค่าหลัง `token=` จนถึงก่อน `&email=`
+2. ใน `laravel.log` ค้นหา `forgot-password?token=` แล้วคัดลอกค่าหลัง `token=` จนถึงก่อน `&amp;email=`
 3. วางค่าใน `token` ของ "ตั้งรหัสผ่านใหม่จากลิงก์ (Reset Password)" แล้วเรียก ต้องได้ 200
 4. เรียกซ้ำด้วย token เดิม ต้องได้ 422 `RESET_LINK_INVALID` เพราะลิงก์ใช้ได้ครั้งเดียว
 
@@ -82,8 +82,8 @@ php artisan tinker --execute="App\Models\User::factory()->pendingSetup()->create
 php artisan account:send-setup-link new@example.com
 ```
 
-1. ใน `laravel.log` ค้นหา `account/setup?` ลิงก์มีหน้าตาแบบ `.../account/setup?user=6&hash=...&expires=...&signature=...`
-2. คัดลอกค่า `user`, `hash`, `expires` และ `signature` ไปใส่ใน body ของ "ยืนยันอีเมลและตั้งรหัสผ่านครั้งแรก (Setup Password)" แล้วเรียก ต้องได้ 200
+1. ใน `laravel.log` ค้นหา `verify-email?token=` ลิงก์มีหน้าตาแบบ `.../verify-email?token=6.1796964169.b58ad9...c3618.cb89b9...&amp;email=new%40example.com`
+2. ค่า `token` คือ 4 ค่าคั่นด้วยจุด เรียงเป็น `user.expires.hash.signature` ให้แยกไปใส่ใน body ของ "ยืนยันอีเมลและตั้งรหัสผ่านครั้งแรก (Setup Password)" แล้วเรียก ต้องได้ 200 (หน้าเว็บแยกค่าให้เองที่ `frontend/src/api/auth.js`)
 3. เปลี่ยน `email` เป็น `new@example.com` และ `password` เป็นรหัสที่เพิ่งตั้ง แล้วลอง Login
 
 #### เปลี่ยนรหัสผ่าน

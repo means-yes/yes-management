@@ -1,71 +1,171 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useAuth } from '../../auth/useAuth.js'
-import ErrorMessage from '../../components/common/ErrorMessage.jsx'
-import FormField from '../../components/common/FormField.jsx'
-import AuthCard from './AuthCard.jsx'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { ErrorMessage, FormField } from '../../components/common/index.js'
+import { useAuth } from '../../contexts/authContextValue.js'
+import './auth.css'
+
+const DEV_SAMPLE_ACCOUNTS = [
+  { label: 'Super Admin', email: 'sa.demo@example.com' },
+  { label: 'Admin', email: 'admin.demo@example.com' },
+  { label: 'HR', email: 'hr.demo@example.com' },
+  { label: 'Lead', email: 'lead.demo@example.com' },
+  { label: 'Employee', email: 'emp.demo@example.com' },
+]
+
+function getErrorTitleByCode(code) {
+  switch (code) {
+    case 'ACCOUNT_LOCKED':
+      return 'บัญชีถูกระงับชั่วคราว'
+    case 'ACCOUNT_INACTIVE':
+      return 'บัญชีถูกปิดการใช้งาน'
+    case 'EMAIL_NOT_VERIFIED':
+      return 'ยังไม่ได้ยืนยันอีเมล'
+    case 'INVALID_CREDENTIALS':
+      return 'เข้าสู่ระบบไม่สำเร็จ'
+    default:
+      return 'ไม่สามารถเข้าสู่ระบบได้'
+  }
+}
 
 export default function LoginPage() {
-  const { login } = useAuth()
+  const { isAuthenticated, isDevMode, login } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
-  const [form, setForm] = useState({ email: '', password: '', remember: false })
+
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
-  const [busy, setBusy] = useState(false)
+
+  if (isAuthenticated) {
+    return <Navigate to="/" replace />
+  }
+
+  const fieldErrors = error?.errors || {}
 
   async function handleSubmit(event) {
     event.preventDefault()
-    setBusy(true)
     setError(null)
+    setSubmitting(true)
     try {
-      await login(form)
-      navigate(location.state?.from ?? '/', { replace: true })
-    } catch (apiError) {
-      setError(apiError)
+      await login({ email: email.trim(), password })
+      navigate('/', { replace: true })
+    } catch (err) {
+      setError(err)
     } finally {
-      setBusy(false)
+      setSubmitting(false)
     }
   }
 
   return (
-    <AuthCard title="เข้าสู่ระบบ">
-      <form onSubmit={handleSubmit} noValidate>
-        <ErrorMessage error={error} success={location.state?.message} />
-        <FormField
-          label="อีเมลบริษัท"
-          name="email"
-          type="email"
-          autoComplete="username"
-          value={form.email}
-          onChange={(event) => setForm({ ...form, email: event.target.value })}
-          errors={error?.code === 'INVALID_CREDENTIALS' ? null : error?.errors}
-          required
-        />
-        <FormField
-          label="รหัสผ่าน"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          value={form.password}
-          onChange={(event) => setForm({ ...form, password: event.target.value })}
-          errors={error?.errors}
-          required
-        />
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={form.remember}
-            onChange={(event) => setForm({ ...form, remember: event.target.checked })}
-          />
-          จดจำการเข้าสู่ระบบในเครื่องนี้
-        </label>
-        <button type="submit" className="button block" disabled={busy}>
-          {busy ? 'กำลังเข้าสู่ระบบ' : 'เข้าสู่ระบบ'}
-        </button>
-      </form>
-      <p className="auth-links">
-        <Link to="/forgot-password">ลืมรหัสผ่าน</Link>
-      </p>
-    </AuthCard>
+    <main className="auth-page">
+      <section className="auth-card" aria-labelledby="login-heading">
+        <div className="auth-brand">
+          <img src="/favicon.svg" alt="" width="40" height="40" />
+          <div>
+            <h1 className="auth-brand__title">Yes Web Management</h1>
+            <p className="auth-brand__subtitle">ระบบบริหารงานบุคคลภายในองค์กร</p>
+          </div>
+        </div>
+
+        <h2 id="login-heading" className="auth-heading">
+          เข้าสู่ระบบ
+        </h2>
+        <p className="auth-lead">กรุณาใช้อีเมลบริษัทและรหัสผ่านของท่านในการเข้าสู่ระบบ</p>
+
+        {error && (
+          <div className="auth-alert-wrap">
+            <ErrorMessage
+              title={getErrorTitleByCode(error.code)}
+              error={error}
+              showCode
+              onDismiss={() => setError(null)}
+            />
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} noValidate>
+          <FormField
+            label="อีเมลบริษัท"
+            htmlFor="login-email"
+            required
+            error={fieldErrors.email}
+          >
+            <input
+              id="login-email"
+              type="email"
+              autoComplete="username"
+              className="input-control"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="name@company.com"
+              disabled={submitting}
+              aria-invalid={Boolean(fieldErrors.email)}
+            />
+          </FormField>
+
+          <FormField
+            label="รหัสผ่าน"
+            htmlFor="login-password"
+            required
+            error={fieldErrors.password}
+          >
+            <div className="auth-password-wrap">
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                className="input-control"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="กรอกรหัสผ่านของท่าน"
+                disabled={submitting}
+                aria-invalid={Boolean(fieldErrors.password)}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowPassword((prev) => !prev)}
+                disabled={submitting}
+                aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+              >
+                {showPassword ? 'ซ่อน' : 'แสดง'}
+              </button>
+            </div>
+          </FormField>
+
+          <button type="submit" className="btn btn-primary auth-submit" disabled={submitting}>
+            {submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
+          </button>
+        </form>
+
+        <div className="auth-links">
+          <Link to="/forgot-password">ลืมรหัสผ่าน?</Link>
+          <Link to="/verify-email">ยืนยันอีเมลครั้งแรก</Link>
+        </div>
+
+        {isDevMode && (
+          <div className="auth-dev-box">
+            <strong>โหมดพัฒนา (Dev Mock):</strong> เลือกอีเมลทดสอบแล้วกรอกรหัสผ่านใดก็ได้เพื่อเข้าสู่ระบบ
+            <div className="auth-dev-box__list">
+              {DEV_SAMPLE_ACCOUNTS.map((account) => (
+                <button
+                  key={account.email}
+                  type="button"
+                  className="auth-dev-chip"
+                  onClick={() => {
+                    setEmail(account.email)
+                    setPassword('Demo1234')
+                    setError(null)
+                  }}
+                >
+                  {account.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+    </main>
   )
 }

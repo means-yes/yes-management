@@ -1,56 +1,328 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { useAuth } from '../../auth/useAuth.js'
-import { canUseAdminView, menuFor } from '../../auth/roles.js'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import {
+  getGroupedNavItems,
+  getPageMetaByPath,
+  ROLE_LABELS,
+  ROLES,
+} from '../../config/navigation.js'
+import { useAuth } from '../../contexts/authContextValue.js'
+import './common.css'
 
-// โครงหน้าหลักหลังเข้าสู่ระบบ (ADR-0005): แถบด้านบนมีตัวสลับมุมมองและปุ่มออกจากระบบ เมนูไฮไลต์หน้าปัจจุบัน
-export default function AppLayout() {
-  const { user, logout, view, setView } = useAuth()
-  const navigate = useNavigate()
-  const menu = menuFor(user, view)
-
-  function switchView(next) {
-    setView(next)
-    navigate(menuFor(user, next)[0]?.to ?? '/')
+function NavIcon({ name }) {
+  const props = {
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: '2',
+    'aria-hidden': 'true',
   }
+
+  switch (name) {
+    case 'dashboard':
+      return (
+        <svg {...props}>
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <rect x="14" y="14" width="7" height="7" rx="1" />
+        </svg>
+      )
+    case 'clock':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="9" />
+          <polyline points="12 7 12 12 15 15" />
+        </svg>
+      )
+    case 'file':
+      return (
+        <svg {...props}>
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="8" y1="13" x2="16" y2="13" />
+          <line x1="8" y1="17" x2="13" y2="17" />
+        </svg>
+      )
+    case 'book':
+      return (
+        <svg {...props}>
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+        </svg>
+      )
+    case 'monitor':
+      return (
+        <svg {...props}>
+          <rect x="2" y="4" width="20" height="14" rx="2" />
+          <line x1="8" y1="21" x2="16" y2="21" />
+          <line x1="12" y1="18" x2="12" y2="21" />
+        </svg>
+      )
+    case 'user':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+        </svg>
+      )
+    case 'check':
+      return (
+        <svg {...props}>
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      )
+    case 'users':
+      return (
+        <svg {...props}>
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      )
+    case 'userCheck':
+      return (
+        <svg {...props}>
+          <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="8.5" cy="7" r="4" />
+          <polyline points="17 11 19 13 23 9" />
+        </svg>
+      )
+    case 'briefcase':
+      return (
+        <svg {...props}>
+          <rect x="2" y="7" width="20" height="14" rx="2" />
+          <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+        </svg>
+      )
+    case 'calendar':
+      return (
+        <svg {...props}>
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      )
+    case 'chart':
+      return (
+        <svg {...props}>
+          <line x1="18" y1="20" x2="18" y2="10" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="6" y1="20" x2="6" y2="14" />
+        </svg>
+      )
+    case 'shield':
+      return (
+        <svg {...props}>
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        </svg>
+      )
+    case 'org':
+      return (
+        <svg {...props}>
+          <rect x="9" y="3" width="6" height="5" rx="1" />
+          <rect x="3" y="16" width="6" height="5" rx="1" />
+          <rect x="15" y="16" width="6" height="5" rx="1" />
+          <path d="M12 8v4M6 16v-4h12v4" />
+        </svg>
+      )
+    case 'bell':
+      return (
+        <svg {...props}>
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      )
+    case 'settings':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      )
+    default:
+      return null
+  }
+}
+
+/**
+ * โครงหน้าหลักของระบบ (อิงจาก Mockup ใน d:\yeswebmanage\mockup\ และ ADR-0005)
+ */
+export default function AppLayout({ title, subtitle, children }) {
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { user, role, isDevMode, setDevRole, logout } = useAuth()
+
+  const navGroups = getGroupedNavItems(role)
+  const meta = getPageMetaByPath(location.pathname)
+  const pageTitle = title || meta.title
+  const pageSubtitle = subtitle || meta.subtitle
+  const avatarChar = user?.full_name ? user.full_name.trim().charAt(0) : 'Y'
+  const companyScopeText =
+    role === ROLES.SA ? 'ขอบเขต: ทั้ง 2 บริษัท' : user?.company_name || 'บริษัทที่สังกัด'
+
+  useEffect(() => {
+    if (!drawerOpen) return
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') setDrawerOpen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [drawerOpen])
 
   async function handleLogout() {
     await logout()
-    navigate('/login', { replace: true })
+    navigate('/login')
   }
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <span className="brand">Yes Web Management</span>
-        {canUseAdminView(user) && (
-          <div className="view-switch" role="group" aria-label="สลับมุมมอง">
-            <button type="button" aria-pressed={view === 'personal'} onClick={() => switchView('personal')}>
-              มุมมองส่วนตัว
-            </button>
-            <button type="button" aria-pressed={view === 'admin'} onClick={() => switchView('admin')}>
-              มุมมองผู้ดูแล
-            </button>
-          </div>
-        )}
-        <span className="topbar-user">
-          {user.email} · {user.role?.name}
-        </span>
-        <button type="button" className="button secondary" onClick={handleLogout}>
-          ออกจากระบบ
-        </button>
-      </header>
-      <div className="app-body">
-        <nav className="sidebar" aria-label="เมนูหลัก">
-          {menu.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end}>
-              {item.label}
-            </NavLink>
+    <div className="app-shell">
+      <a href="#main-content" className="skip-link">
+        ข้ามไปยังเนื้อหาหลัก
+      </a>
+
+      {drawerOpen && (
+        <div
+          className="app-drawer-overlay"
+          aria-hidden="true"
+          onClick={() => setDrawerOpen(false)}
+        />
+      )}
+
+      <aside
+        className={`app-sidebar ${drawerOpen ? 'app-sidebar--open' : ''}`}
+        aria-label="เมนูหลัก"
+      >
+        <div className="app-sidebar__brand">
+          <Link
+            to={role && role !== ROLES.EMP ? '/admin/dashboard' : '/'}
+            className="app-sidebar__logo"
+            onClick={() => setDrawerOpen(false)}
+          >
+            <div className="brand-mark" aria-hidden="true">
+              Y
+            </div>
+            <div>
+              <div className="brand-title">Yes Web</div>
+              <div className="brand-sub">Management</div>
+            </div>
+          </Link>
+          <button
+            type="button"
+            className="app-sidebar__close"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="ปิดเมนูนำทาง"
+          >
+            ✕
+          </button>
+        </div>
+
+        <nav className="app-sidebar__nav">
+          {navGroups.map((group) => (
+            <div key={group.id} className="app-sidebar__group">
+              <div className="nav-group">{group.label}</div>
+              <ul className="app-sidebar__list">
+                {group.items.map((item) => (
+                  <li key={item.path}>
+                    <NavLink
+                      to={item.path}
+                      end={item.path === '/'}
+                      onClick={() => setDrawerOpen(false)}
+                      className={({ isActive }) =>
+                        `app-sidebar__link ${isActive ? 'app-sidebar__link--active' : ''}`
+                      }
+                    >
+                      <NavIcon name={item.icon} />
+                      <span>{item.label}</span>
+                      {item.tag && <span className="nav-tag">{item.tag}</span>}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
         </nav>
-        <main className="content">
-          <Outlet />
-        </main>
-      </div>
+
+        <div className="app-sidebar__footer">
+          <button type="button" className="app-sidebar__link" onClick={handleLogout}>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>ออกจากระบบ</span>
+          </button>
+        </div>
+      </aside>
+
+      <main id="main-content" className="app-main">
+        {isDevMode && (
+          <div className="preview-bar" role="region" aria-label="แถบทดลองมุมมอง Role สำหรับโหมดพัฒนา">
+            <div className="preview-controls">
+              <label htmlFor="dev-role-select">ทดลองมุมมอง Role:</label>
+              <select
+                id="dev-role-select"
+                value={role || ''}
+                onChange={(event) => {
+                  const nextRole = event.target.value
+                  setDevRole(nextRole)
+                }}
+              >
+                {Object.values(ROLES).map((roleCode) => (
+                  <option key={roleCode} value={roleCode}>
+                    {ROLE_LABELS[roleCode]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Link to="/health">ตรวจการเชื่อมต่อ API (/health)</Link>
+          </div>
+        )}
+
+        <header className="app-topbar">
+          <div className="app-topbar__left">
+            <div className="app-topbar__title-row">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm mob-menu-btn"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="เปิดเมนูนำทาง"
+                aria-expanded={drawerOpen}
+              >
+                ☰ เมนู
+              </button>
+              <h1 className="app-topbar__title">{pageTitle}</h1>
+            </div>
+            <div className="app-topbar__sub">
+              <span>{pageSubtitle}</span>
+              <span className="company-badge">{companyScopeText}</span>
+            </div>
+          </div>
+
+          <div className="app-topbar__right">
+            {role && <span className="role-pill">{ROLE_LABELS[role] || role}</span>}
+            {user && (
+              <div className="user-chip">
+                <div className="avatar" aria-hidden="true">
+                  {avatarChar}
+                </div>
+                <span>{user.full_name}</span>
+              </div>
+            )}
+          </div>
+        </header>
+
+        <div className="app-content">{children ?? <Outlet />}</div>
+      </main>
     </div>
   )
 }

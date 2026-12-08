@@ -658,7 +658,7 @@
                 "forgot-password"
               ]
             },
-            "description": "ตอบข้อความเดียวกันทุกกรณี เพื่อไม่บอกว่าอีเมลใดมีบัญชี ลิงก์ในอีเมลไปที่ {FRONTEND_URL}/reset-password?token=...&email=... หมดอายุ 60 นาที",
+            "description": "ตอบข้อความเดียวกันทุกกรณี เพื่อไม่บอกว่าอีเมลใดมีบัญชี ลิงก์ในอีเมลไปที่ {FRONTEND_URL}/forgot-password?token=...&email=... (หน้าเดียวกับขอลิงก์ เปลี่ยนเป็นฟอร์มตั้งรหัสใหม่เมื่อมี token) หมดอายุ 60 นาที",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{email}}\"\n}",
@@ -978,7 +978,7 @@
                 "setup-password"
               ]
             },
-            "description": "ค่า user, hash, expires, signature มาจาก query string ของลิงก์ {FRONTEND_URL}/account/setup?... ในอีเมล ลิงก์หมดอายุ 72 ชั่วโมงและใช้ได้ครั้งเดียว ตอนพัฒนาส่งลิงก์ด้วย php artisan account:send-setup-link <email>",
+            "description": "ลิงก์ในอีเมลคือ {FRONTEND_URL}/verify-email?token=<user>.<expires>.<hash>.<signature>&email=... หน้าเว็บแยก token เป็น 4 ค่านี้แล้วส่งมา ลิงก์หมดอายุ 72 ชั่วโมงและใช้ได้ครั้งเดียว ตอนพัฒนาส่งลิงก์ด้วย php artisan account:send-setup-link <email>",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"user\": 5,\n  \"hash\": \"<hash จากลิงก์>\",\n  \"expires\": 1796473800,\n  \"signature\": \"<signature จากลิงก์>\",\n  \"password\": \"Secret123\",\n  \"password_confirmation\": \"Secret123\"\n}",
