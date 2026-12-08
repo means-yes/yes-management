@@ -54,6 +54,9 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // ที่อยู่หน้าเว็บ React ใช้สร้างลิงก์ในอีเมล เช่น ตั้งรหัสผ่านและลืมรหัสผ่าน
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

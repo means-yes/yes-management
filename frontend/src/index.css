@@ -1,8 +1,20 @@
 :root {
-  font-family: system-ui, "Segoe UI", Tahoma, sans-serif;
+  --color-text: #1f2328;
+  --color-muted: #57606a;
+  --color-border: #d0d7de;
+  --color-bg: #ffffff;
+  --color-surface: #f6f8fa;
+  --color-primary: #0b5cad;
+  --color-primary-text: #ffffff;
+  --color-danger: #b42318;
+  --color-success-bg: #e6f4ea;
+  --color-success-text: #1a5e2d;
+  --color-error-bg: #fdecea;
+  --color-error-text: #8a1c12;
+  font-family: system-ui, 'Segoe UI', Tahoma, sans-serif;
   line-height: 1.5;
-  color: #1f2328;
-  background: #ffffff;
+  color: var(--color-text);
+  background: var(--color-bg);
 }
 
 * {
@@ -11,4 +23,374 @@
 
 body {
   margin: 0;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0 0 0.75rem;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin: 2rem 0 0.75rem;
+}
+
+a {
+  color: var(--color-primary);
+}
+
+:focus-visible {
+  outline: 3px solid #f0b400;
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.page-message {
+  padding: 2rem;
+  text-align: center;
+}
+
+/* ปุ่ม: สูงอย่างน้อย 44px เพื่อกดบนมือถือได้ (ADR-0005) */
+.button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-primary);
+  border-radius: 6px;
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.button.secondary {
+  background: var(--color-bg);
+  color: var(--color-primary);
+}
+
+.button.danger {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: #ffffff;
+}
+
+.button.small {
+  min-height: 36px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.button.block {
+  width: 100%;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ฟอร์ม */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.field input,
+.filters input,
+.filters select,
+td select {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.field input[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.field-hint {
+  color: var(--color-muted);
+}
+
+.field-error {
+  color: var(--color-danger);
+}
+
+.checkbox {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.narrow {
+  max-width: 420px;
+}
+
+.notice {
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  margin: 0 0 1rem;
+}
+
+.notice.success {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.notice.error {
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+}
+
+/* หน้าก่อนเข้าสู่ระบบ */
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: var(--color-surface);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 2rem 1.5rem;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.auth-links {
+  margin-top: 1rem;
+  text-align: center;
+}
+
+.brand {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+/* โครงหน้าหลัง login */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.topbar-user {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.view-switch {
+  display: inline-flex;
+  border: 1px solid var(--color-primary);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.view-switch button {
+  min-height: 40px;
+  padding: 0.25rem 0.75rem;
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.view-switch button[aria-pressed='true'] {
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.app-body {
+  display: flex;
+  min-height: calc(100vh - 60px);
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 220px;
+  padding: 1rem 0.5rem;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.sidebar a {
+  padding: 0.6rem 0.75rem;
+  border-radius: 6px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.sidebar a.active {
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  padding: 1.5rem;
+}
+
+/* ตารางและตัวกรอง */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  background: var(--color-surface);
+}
+
+td.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+ul.plain {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.pagination {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.summary dt {
+  color: var(--color-muted);
+}
+
+.summary dd {
+  margin: 0;
+}
+
+/* ป้ายสถานะ: มีข้อความกำกับเสมอ ไม่ใช้สีอย่างเดียว */
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.badge-active {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.badge-pending_setup {
+  background: #fff4ce;
+  color: #6b4e00;
+}
+
+.badge-disabled {
+  background: #eaeef2;
+  color: var(--color-muted);
+}
+
+/* กล่องยืนยัน */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 40%);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 440px;
+  padding: 1.5rem;
+  border-radius: 8px;
+  background: var(--color-bg);
+}
+
+.dialog h2 {
+  margin-top: 0;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+/* มือถือ: เมนูเลื่อนเป็นแถบด้านบน */
+@media (max-width: 720px) {
+  .app-body {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    flex-direction: row;
+    width: 100%;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+    padding: 0.5rem;
+  }
+
+  .sidebar a {
+    white-space: nowrap;
+  }
+
+  .topbar-user {
+    margin-left: 0;
+    width: 100%;
+    order: 3;
+  }
+
+  .content {
+    padding: 1rem;
+  }
 }

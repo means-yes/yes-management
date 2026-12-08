@@ -14,7 +14,7 @@
 - ไม่ใช้ PWA (ไม่มี service worker ไม่ติดตั้งเป็นแอป) หน้า check in เป็นเว็บแบบ responsive บนมือถือ ผู้ใช้เข้าผ่านไอคอนทางลัดบนหน้าจอ (Add to Home Screen) จึงต้องมี favicon และ apple-touch-icon
 - คำสั่ง (ติดตั้งครั้งแรกดู README.md)
   - เปิดทั้งระบบ (MySQL, Backend, Frontend): `.\dev.bat` ที่ root
-  - Backend (ใน `backend/`): รัน `php artisan serve --port=8000` · เทสต์ `php artisan test` (ใช้ฐานข้อมูล `yes_management_test`) · migrate `php artisan migrate`
+  - Backend (ใน `backend/`): รัน `php artisan serve --port=8000` · เทสต์ `php artisan test` (ใช้ฐานข้อมูล `yes_management_test`) · migrate `php artisan migrate` · ข้อมูลสมมติ `php artisan migrate:fresh --seed` · queue สำหรับอีเมล `php artisan queue:listen` · จัดรูปแบบโค้ด `./vendor/bin/pint`
   - Frontend (ใน `frontend/`): รัน `npm run dev` (http://localhost:5173 ส่ง `/api` ไป Laravel ผ่าน proxy) · build `npm run build` · lint `npm run lint`
   - endpoint ตรวจการเชื่อมต่อ: `GET /api/v1/health`
 

@@ -1,4 +1,4 @@
-﻿# เปิดระบบสำหรับพัฒนาในคำสั่งเดียว: MySQL -> Laravel (port 8000) -> Vite (port 5173) แล้วเปิดเบราว์เซอร์
+﻿# เปิดระบบสำหรับพัฒนาในคำสั่งเดียว: MySQL -> Laravel (port 8000) -> Vite (port 5173) -> Queue worker แล้วเปิดเบราว์เซอร์
 # วิธีใช้: ดับเบิลคลิก dev.bat ที่ root ของ repo หรือรัน .\dev.bat ใน Terminal
 # ตัวที่เปิดอยู่แล้วจะข้ามไป จึงรันซ้ำได้โดยไม่เปิดซ้อน
 
@@ -56,18 +56,18 @@ foreach ($file in @('backend\.env', 'frontend\.env')) {
 
 # 1. MySQL
 if (Test-Port 3306) {
-    Write-Host '[1/3] MySQL ทำงานอยู่แล้ว (port 3306)' -ForegroundColor Green
+    Write-Host '[1/4] MySQL ทำงานอยู่แล้ว (port 3306)' -ForegroundColor Green
 } else {
     $mysqld = Get-Command mysqld -ErrorAction SilentlyContinue
     if (-not $mysqld) {
-        Write-Host '[1/3] ไม่พบ MySQL ที่ port 3306 และไม่พบคำสั่ง mysqld ใน PATH ให้เปิด MySQL เองแล้วรันใหม่' -ForegroundColor Red
+        Write-Host '[1/4] ไม่พบ MySQL ที่ port 3306 และไม่พบคำสั่ง mysqld ใน PATH ให้เปิด MySQL เองแล้วรันใหม่' -ForegroundColor Red
         Read-Host 'กด Enter เพื่อปิด'
         exit 1
     }
     # my.ini อยู่โฟลเดอร์เดียวกับ bin ของ MySQL (ดู README หัวข้อ "ตั้งค่า MySQL")
     $myIni = Join-Path (Split-Path -Parent (Split-Path -Parent $mysqld.Source)) 'my.ini'
     $mysqlArgs = if (Test-Path $myIni) { @("--defaults-file=`"$myIni`"") } else { @() }
-    Write-Host '[1/3] กำลังเปิด MySQL...' -ForegroundColor Yellow
+    Write-Host '[1/4] กำลังเปิด MySQL...' -ForegroundColor Yellow
     Start-Process -FilePath $mysqld.Source -ArgumentList $mysqlArgs -WindowStyle Minimized
     if (-not (Wait-Port 3306 30)) {
         Write-Host 'MySQL ไม่ตอบใน 30 วินาที ตรวจว่า port 3306 ถูกโปรแกรมอื่นใช้อยู่หรือไม่ (เช่น XAMPP)' -ForegroundColor Red
@@ -79,9 +79,9 @@ if (Test-Port 3306) {
 
 # 2. Laravel
 if (Test-Port 8000) {
-    Write-Host '[2/3] Backend ทำงานอยู่แล้ว (port 8000)' -ForegroundColor Green
+    Write-Host '[2/4] Backend ทำงานอยู่แล้ว (port 8000)' -ForegroundColor Green
 } else {
-    Write-Host '[2/3] กำลังเปิด Backend (Laravel) ในหน้าต่างใหม่...' -ForegroundColor Yellow
+    Write-Host '[2/4] กำลังเปิด Backend (Laravel) ในหน้าต่างใหม่...' -ForegroundColor Yellow
     Start-Process powershell -WorkingDirectory (Join-Path $root 'backend') -ArgumentList @(
         '-NoExit', '-Command',
         "`$Host.UI.RawUI.WindowTitle = 'Yes Web Management - Backend :8000'; php artisan serve --port=8000"
@@ -93,14 +93,14 @@ if (Test-Port 8000) {
 
 # 3. Vite
 if (Test-Port 5173) {
-    Write-Host '[3/3] Frontend ทำงานอยู่แล้ว (port 5173)' -ForegroundColor Green
+    Write-Host '[3/4] Frontend ทำงานอยู่แล้ว (port 5173)' -ForegroundColor Green
 } else {
     $frontend = Join-Path $root 'frontend'
     if (-not (Test-Path (Join-Path $frontend 'node_modules'))) {
         Write-Host '      ยังไม่มี node_modules กำลังรัน npm install...' -ForegroundColor Yellow
         Push-Location $frontend; npm install; Pop-Location
     }
-    Write-Host '[3/3] กำลังเปิด Frontend (Vite) ในหน้าต่างใหม่...' -ForegroundColor Yellow
+    Write-Host '[3/4] กำลังเปิด Frontend (Vite) ในหน้าต่างใหม่...' -ForegroundColor Yellow
     Start-Process powershell -WorkingDirectory $frontend -ArgumentList @(
         '-NoExit', '-Command',
         "`$Host.UI.RawUI.WindowTitle = 'Yes Web Management - Frontend :5173'; npm run dev -- --strictPort"
@@ -108,6 +108,19 @@ if (Test-Port 5173) {
     if (-not (Wait-Port 5173 30)) {
         Write-Host 'Frontend ไม่ตอบใน 30 วินาที ดูข้อความ error ในหน้าต่าง Frontend' -ForegroundColor Red
     }
+}
+
+# 4. Queue worker: อีเมลของระบบ (ตั้งรหัสผ่าน ลืมรหัสผ่าน แจ้งเตือน) ส่งผ่าน queue จะไม่ถูกส่งถ้าไม่มีตัวนี้
+$worker = Get-CimInstance Win32_Process -Filter "Name = 'php.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -match 'queue:(work|listen)' }
+if ($worker) {
+    Write-Host '[4/4] Queue worker ทำงานอยู่แล้ว' -ForegroundColor Green
+} else {
+    Write-Host '[4/4] กำลังเปิด Queue worker ในหน้าต่างใหม่...' -ForegroundColor Yellow
+    Start-Process powershell -WorkingDirectory (Join-Path $root 'backend') -ArgumentList @(
+        '-NoExit', '-Command',
+        "`$Host.UI.RawUI.WindowTitle = 'Yes Web Management - Queue worker'; php artisan queue:listen --tries=3"
+    )
 }
 
 # ตรวจว่า React ต่อกับ API ได้จริง ก่อนเปิดเบราว์เซอร์
@@ -120,5 +133,5 @@ try {
 
 Start-Process 'http://localhost:5173'
 Write-Host ''
-Write-Host 'ปิดระบบ: ปิดหน้าต่าง Backend และ Frontend (หรือกด Ctrl + C ในหน้าต่างนั้น)'
+Write-Host 'ปิดระบบ: ปิดหน้าต่าง Backend, Frontend และ Queue worker (หรือกด Ctrl + C ในหน้าต่างนั้น)'
 Write-Host 'MySQL ยังเปิดต่อจนกว่าจะปิดเครื่องหรือสั่ง mysqladmin -u root -p shutdown'

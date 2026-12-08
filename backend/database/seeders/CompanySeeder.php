@@ -1,0 +1,16 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Company;
+use Illuminate\Database\Seeder;
+
+/** บริษัทสมมติ 2 แห่งสำหรับพัฒนาและทดสอบการแยกข้อมูลตามบริษัท (ห้ามใช้ข้อมูลบริษัทจริงใน repo) */
+class CompanySeeder extends Seeder
+{
+    public function run(): void
+    {
+        Company::firstOrCreate(['name' => 'บริษัท ตัวอย่าง หนึ่ง จำกัด', 'branch' => 'สำนักงานใหญ่']);
+        Company::firstOrCreate(['name' => 'บริษัท ตัวอย่าง สอง จำกัด', 'branch' => 'สำนักงานใหญ่']);
+    }
+}
