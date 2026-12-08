@@ -52,3 +52,10 @@ export function syncThaiHolidays() {
 export function updateThaiHolidayPreferences(companyId, observedIds) {
   return api.put(`/v1/thai-holidays/preferences${companyId ? `?company_id=${companyId}` : ''}`, { observed_ids: observedIds })
 }
+
+/** นำเข้าจากไฟล์ .ics ที่ดาวน์โหลดเอง (ใช้เมื่อเซิร์ฟเวอร์ดึงวันหยุดอัตโนมัติไม่ได้) */
+export function importThaiHolidaysFile(calendarId, file) {
+  const body = new FormData()
+  body.append('file', file)
+  return api.post(`/v1/holiday-calendars/${calendarId}/import-thai-file`, body)
+}
