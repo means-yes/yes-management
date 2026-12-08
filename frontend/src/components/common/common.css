@@ -1,4 +1,4 @@
-/* สไตล์กลางสำหรับคอมโพเนนต์ใน frontend/src/components/common/ (อิงจาก Mockup และ tokens.css) */
+/* สไตล์กลางสำหรับคอมโพเนนต์ใน frontend/src/components/common/ (อิงจาก Mockup + responsive.css + tokens.css) */
 
 /* ================= StatusBadge (.b-ok, .b-wait, .b-bad, .b-blue, .b-n) ================= */
 .status-badge {
@@ -407,10 +407,12 @@
 }
 
 .brand-mark {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  background-color: var(--color-logo);
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  background-color: var(--color-primary);
   color: var(--text-inverse);
   font-weight: 700;
   font-size: var(--text-lg);
@@ -419,6 +421,18 @@
   justify-content: center;
   flex-shrink: 0;
   box-shadow: var(--color-logo-shadow);
+}
+
+.brand-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.brand-mark--lg {
+  width: 40px;
+  height: 40px;
 }
 
 .brand-title {
@@ -435,14 +449,55 @@
 
 .app-sidebar__close {
   display: none;
-  min-width: 36px;
-  min-height: 36px;
-  background: var(--bg-card);
-  color: var(--text-primary);
-  border: 1px solid var(--sidebar-border-strong);
+  width: 36px;
+  height: 36px;
+  background: var(--bg-page);
+  color: var(--text-sidebar);
+  border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: var(--text-base);
+  font-weight: 700;
+}
+
+/* Segmented Control ตัวสลับมุมมอง ส่วนตัว / ผู้ดูแล */
+.app-sidebar__switcher {
+  padding: 8px 0 10px;
+  border-bottom: 1px solid var(--sidebar-divider);
+}
+
+.view-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background-color: var(--sidebar-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.view-switcher__btn {
+  min-height: 36px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.view-switcher__btn:hover:not(.view-switcher__btn--active) {
+  background-color: var(--bg-sidebar-hover);
+  color: var(--color-secondary-2);
+}
+
+.view-switcher__btn--active {
+  background-color: var(--color-primary);
+  color: var(--text-inverse);
+  box-shadow: var(--color-nav-active-shadow);
 }
 
 .app-sidebar__nav {
@@ -537,7 +592,7 @@
   gap: 2px;
 }
 
-/* Main Content Area (อิงจาก main#main ใน Mockup) */
+/* Main Content Area */
 .app-main {
   flex: 1 1 auto;
   min-width: 0;
@@ -545,38 +600,6 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-}
-
-.preview-bar {
-  background-color: var(--color-secondary-2-soft);
-  border: 1px solid var(--color-secondary-2-border);
-  border-radius: var(--radius-md);
-  padding: 10px 14px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: var(--text-sm);
-  color: var(--color-secondary-2-hover);
-}
-
-.preview-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.preview-bar select {
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-secondary-2-border-strong);
-  background-color: var(--bg-card);
-  color: var(--text-primary);
-  font-size: var(--text-sm);
-  font-weight: 600;
 }
 
 .app-topbar {
@@ -683,15 +706,28 @@
   display: none;
 }
 
-@media (max-width: 820px) {
+.mobile-bottom-nav {
+  display: none;
+}
+
+/* ==========================================================================
+   TABLET & MOBILE SHARED DRAWER (<= 1024px ตาม GEMINI.md & responsive.css)
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .app-shell {
+    display: block;
+  }
+
   .app-sidebar {
     position: fixed;
     top: 0;
-    left: -260px;
+    left: -280px;
     bottom: 0;
-    height: auto;
+    width: 264px;
+    height: 100dvh;
     z-index: var(--z-drawer);
-    transition: left 0.2s ease;
+    box-shadow: var(--drawer-shadow);
+    transition: left 0.22s ease;
   }
 
   .app-sidebar--open {
@@ -714,9 +750,253 @@
     inset: 0;
     z-index: calc(var(--z-drawer) - 1);
     background-color: var(--bg-drawer-overlay);
+    backdrop-filter: blur(2px);
+  }
+}
+
+/* ==========================================================================
+   TABLET (768px – 1024px)
+   ========================================================================== */
+@media (min-width: 768px) and (max-width: 1024px) {
+  .app-main {
+    padding: 20px 22px 32px;
+  }
+}
+
+/* ==========================================================================
+   MOBILE (<= 767px) — Bottom Nav, Bottom Sheet Modals, Card Tables, >= 44px
+   ========================================================================== */
+@media (max-width: 767px) {
+  .app-main {
+    padding: 12px 12px calc(86px + env(safe-area-inset-bottom, 0px));
+    gap: 14px;
   }
 
-  .app-main {
-    padding: 16px;
+  .app-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .app-topbar__title {
+    font-size: var(--text-xl);
+  }
+
+  .app-topbar__right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  /* Touch Target >= 44px บนมือถือ */
+  .app-sidebar__close {
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+  }
+
+  .app-sidebar__link,
+  .view-switcher__btn,
+  .data-table__search .input-control {
+    min-height: var(--touch-target-min);
+  }
+
+  /* Mobile Card-View Table (อิงจาก responsive.css) */
+  .data-table--mobile-cards {
+    background: transparent;
+    border: none;
+    overflow: visible;
+  }
+
+  .data-table--mobile-cards .data-table__toolbar {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    margin-bottom: 10px;
+    padding: 12px;
+  }
+
+  .data-table--mobile-cards .data-table__scroll {
+    overflow-x: visible;
+  }
+
+  .data-table--mobile-cards .data-table__table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .data-table--mobile-cards thead {
+    display: none;
+  }
+
+  .data-table--mobile-cards tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .data-table--mobile-cards .data-table__row {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 12px 14px;
+    gap: 8px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .data-table--mobile-cards .data-table__td {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--border-subtle);
+    text-align: right;
+    width: 100%;
+  }
+
+  .data-table--mobile-cards .data-table__td:last-child {
+    border-bottom: none;
+    justify-content: flex-end;
+    padding-top: 6px;
+  }
+
+  .data-table--mobile-cards .data-table__td::before {
+    content: attr(data-label);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--text-muted);
+    text-align: left;
+    flex-shrink: 0;
+    max-width: 44%;
+  }
+
+  .data-table--mobile-cards .data-table__state {
+    display: block;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+  }
+
+  .data-table--mobile-cards .data-table__pagination {
+    margin-top: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+  }
+
+  /* Bottom Sheet Modals (<= 767px) */
+  .dialog-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .dialog-panel {
+    max-width: 100%;
+    max-height: 90dvh;
+    overflow-y: auto;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .dialog-panel::before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 4px;
+    border-radius: var(--radius-full);
+    background-color: var(--sheet-handle-bg);
+    margin: 0 auto 12px;
+  }
+
+  /* Fixed 5-Tab Bottom Navigation Bar */
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-bottom-nav);
+    background-color: var(--bg-card);
+    border-top: 1px solid var(--border-color);
+    box-shadow: var(--bottom-nav-shadow);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mbn-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    background: transparent;
+    border: none;
+    padding: 2px 4px;
+    color: var(--text-sidebar-muted);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    position: relative;
+    border-radius: var(--radius-md);
+  }
+
+  .mbn-item svg {
+    width: 21px;
+    height: 21px;
+    stroke: currentColor;
+  }
+
+  .mbn-item--active {
+    color: var(--color-primary);
+  }
+
+  .mbn-item--active::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    width: 24px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background-color: var(--color-primary);
+  }
+
+  .mbn-item.mbn-center {
+    overflow: visible;
+    color: var(--color-primary);
+    font-weight: 700;
+    gap: 2px;
+  }
+
+  .mbn-item.mbn-center::after {
+    display: none;
+  }
+
+  .mbn-fab {
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+    margin-top: -18px;
+    border-radius: 50%;
+    background-color: var(--color-primary);
+    color: var(--text-inverse);
+    border: 3px solid var(--bg-card);
+    box-shadow: var(--color-fab-shadow);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+  }
+
+  .mbn-fab svg {
+    width: 22px;
+    height: 22px;
+    stroke: var(--text-inverse);
+    stroke-width: 2.2;
+  }
+
+  .mbn-item.mbn-center.mbn-item--active .mbn-fab {
+    transform: scale(1.06);
+    box-shadow: var(--color-fab-shadow-active);
   }
 }

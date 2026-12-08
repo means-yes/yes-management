@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { ErrorMessage, FormField } from '../../components/common/index.js'
+import { getDefaultRouteForRole } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import './auth.css'
 
@@ -28,7 +29,7 @@ function getErrorTitleByCode(code) {
 }
 
 export default function LoginPage() {
-  const { isAuthenticated, isDevMode, login } = useAuth()
+  const { isAuthenticated, role, isDevMode, login } = useAuth()
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
@@ -38,7 +39,7 @@ export default function LoginPage() {
   const [error, setError] = useState(null)
 
   if (isAuthenticated) {
-    return <Navigate to="/" replace />
+    return <Navigate to={getDefaultRouteForRole(role)} replace />
   }
 
   const fieldErrors = error?.errors || {}
@@ -48,8 +49,8 @@ export default function LoginPage() {
     setError(null)
     setSubmitting(true)
     try {
-      await login({ email: email.trim(), password })
-      navigate('/', { replace: true })
+      const nextUser = await login({ email: email.trim(), password })
+      navigate(getDefaultRouteForRole(nextUser?.role), { replace: true })
     } catch (err) {
       setError(err)
     } finally {
@@ -61,7 +62,9 @@ export default function LoginPage() {
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="login-heading">
         <div className="auth-brand">
-          <img src="/favicon.svg" alt="" width="40" height="40" />
+          <div className="brand-mark brand-mark--lg">
+            <img src="/logo.svg" alt="Yes Web" />
+          </div>
           <div>
             <h1 className="auth-brand__title">Yes Web Management</h1>
             <p className="auth-brand__subtitle">ระบบบริหารงานบุคคลภายในองค์กร</p>

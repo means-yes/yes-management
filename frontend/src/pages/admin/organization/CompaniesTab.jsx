@@ -141,7 +141,7 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
     <div className="card-stack">
       <div className="card-head">
         <div>
-          <h2 className="h2">ข้อมูลบริษัทและสาขา (COMPANY)</h2>
+          <h2 className="h2">ข้อมูลบริษัทและสาขา</h2>
           <div className="mut">
             ข้อมูลนี้จะถูก Auto-fill ที่อยู่และเบอร์ติดต่อที่ทำงานให้ทันทีในหน้า 3 ของฟอร์มเพิ่มพนักงาน
             และ Super Admin สามารถเพิ่มบริษัทใหม่ได้เอง

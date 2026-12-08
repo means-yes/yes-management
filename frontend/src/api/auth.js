@@ -360,7 +360,14 @@ export async function changePassword({ current_password, password, password_conf
   })
 }
 
-export async function listUsers({ search = '', role = '', status = '', page = 1, per_page = 10 } = {}) {
+export async function listUsers({
+  search = '',
+  role = '',
+  verified = '',
+  active = '',
+  page = 1,
+  per_page = 10,
+} = {}) {
   if (isDevMockEnabled) {
     await delay()
     const actor = getMockSessionUser()
@@ -372,7 +379,17 @@ export async function listUsers({ search = '', role = '', status = '', page = 1,
       })
     }
 
-    let filtered = mockUsers.filter((u) => actor.role === 'SA' || u.company_id === actor.company_id)
+    const scoped = mockUsers.filter((u) => actor.role === 'SA' || u.company_id === actor.company_id)
+
+    const summary = {
+      total: scoped.length,
+      active: scoped.filter((u) => u.is_active).length,
+      unverified: scoped.filter((u) => u.is_active && !u.email_verified).length,
+      inactive: scoped.filter((u) => !u.is_active).length,
+      privileged: scoped.filter((u) => u.is_active && ['SA', 'ADMIN'].includes(u.role)).length,
+    }
+
+    let filtered = scoped
 
     if (search.trim()) {
       const q = search.trim().toLowerCase()
@@ -388,11 +405,15 @@ export async function listUsers({ search = '', role = '', status = '', page = 1,
       filtered = filtered.filter((u) => u.role === role)
     }
 
-    if (status === 'active') {
-      filtered = filtered.filter((u) => u.is_active && u.email_verified)
-    } else if (status === 'pending_verification') {
-      filtered = filtered.filter((u) => u.is_active && !u.email_verified)
-    } else if (status === 'inactive') {
+    if (verified === 'verified') {
+      filtered = filtered.filter((u) => u.email_verified)
+    } else if (verified === 'unverified') {
+      filtered = filtered.filter((u) => !u.email_verified)
+    }
+
+    if (active === 'active') {
+      filtered = filtered.filter((u) => u.is_active)
+    } else if (active === 'inactive') {
       filtered = filtered.filter((u) => !u.is_active)
     }
 
@@ -409,6 +430,7 @@ export async function listUsers({ search = '', role = '', status = '', page = 1,
         last_page: totalPages,
         per_page,
         total,
+        summary,
       },
     }
   }
@@ -416,13 +438,14 @@ export async function listUsers({ search = '', role = '', status = '', page = 1,
   const params = new URLSearchParams()
   if (search) params.set('search', search)
   if (role) params.set('role', role)
-  if (status) params.set('status', status)
+  if (verified) params.set('verified', verified)
+  if (active) params.set('active', active)
   params.set('page', String(page))
   params.set('per_page', String(per_page))
   return api.get(`/v1/users?${params.toString()}`)
 }
 
-export async function updateUserRole(userId, { role_code }) {
+export async function updateUserRole(userId, { role_code, company_scope, reason = '' }) {
   if (isDevMockEnabled) {
     await delay()
     const actor = getMockSessionUser()
@@ -457,12 +480,34 @@ export async function updateUserRole(userId, { role_code }) {
       })
     }
 
-    mockUsers = mockUsers.map((u) => (u.id === userId ? { ...u, role: role_code } : u))
+    const scopeLabelMap = {
+      ALL: 'ทุกบริษัท (2 บริษัท)',
+      C1: 'บริษัท ตัวอย่าง 1 จำกัด',
+      C2: 'บริษัท ตัวอย่าง 2 จำกัด',
+    }
+    mockUsers = mockUsers.map((u) =>
+      u.id === userId
+        ? {
+            ...u,
+            role: role_code,
+            ...(company_scope && scopeLabelMap[company_scope]
+              ? { company_name: scopeLabelMap[company_scope] }
+              : {}),
+          }
+        : u,
+    )
     const updated = mockUsers.find((u) => u.id === userId)
-    return { data: { ...updated }, message: 'อัปเดตบทบาทผู้ใช้งานเรียบร้อยแล้ว' }
+    return {
+      data: { ...updated },
+      message: `อัปเดตบทบาทผู้ใช้งานเรียบร้อยแล้ว${reason ? ` (${reason})` : ''}`,
+    }
   }
 
-  return api.patch(`/v1/users/${userId}/role`, { role_code })
+  return api.patch(`/v1/users/${userId}/role`, {
+    role_code,
+    ...(company_scope ? { company_scope } : {}),
+    ...(reason ? { reason } : {}),
+  })
 }
 
 export async function updateUserStatus(userId, { is_active, reason = '' }) {

@@ -58,6 +58,7 @@
 | `--color-success` / `--color-warning` / `--color-danger` | `#1E7F4F` / `#8A5200` / `#B3261E` | — | ป้ายสถานะ (ตรงเวลา/อนุมัติ · รออนุมัติ/ทดลองงาน · สาย/ขาด/ปฏิเสธ) |
 | `--text-primary` / `--text-muted` | `#1B2333` / `#4A5570` | — | ข้อความหลัก / ข้อความรอง |
 | Typography | `'Noto Sans Thai', 'Leelawadee UI', system-ui, sans-serif` | — | ข้อความภาษาไทยแบบทางการทั้งระบบ |
+| Breakpoints | Mobile `≤ 767px` · Tablet `768px–1024px` · Desktop `≥ 1025px` | — | มาตรฐานการออกแบบ Responsive ทั้งระบบ |
 | Accessibility | ปุ่มและ input สูงขั้นต่ำ `44px`, มี `.skip-link`, รองรับ `Tab`/`Enter`/`Escape` | — | ใช้งานสะดวกทั้งเดสก์ท็อปและมือถือ |
 
 ---
