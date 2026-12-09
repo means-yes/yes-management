@@ -50,7 +50,7 @@ class LeaveQuotaTest extends EmployeeTestCase
         $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas")
             ->assertJsonPath('data.is_probation', true)
             ->assertJsonPath('data.year', 2027)
-            ->assertJsonPath('data.available_years', [2027])
+            ->assertJsonPath('data.available_years', [2028, 2027]) // A12: เปิดปีหน้าให้ยื่นลาล่วงหน้า
             ->assertJsonPath('data.quotas.0.source', 'auto')
             ->assertJsonPath('data.quotas.0.remaining_days', 0);
     }
@@ -74,7 +74,7 @@ class LeaveQuotaTest extends EmployeeTestCase
 
         $this->travelTo(Carbon::parse('2027-03-02 08:00:00', 'Asia/Bangkok'));
         $this->assertSame(6.0, $this->entitled($employee)['พักร้อน']);
-        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas")->assertJsonPath('data.available_years', [2027, 2026]);
+        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas")->assertJsonPath('data.available_years', [2028, 2027, 2026]);
     }
 
     public function test_q4_new_year_starts_fresh_quota(): void
@@ -107,7 +107,17 @@ class LeaveQuotaTest extends EmployeeTestCase
     {
         $employee = $this->createEmployee();
         $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas?year=2025")->assertStatus(422)->assertJsonValidationErrors(['year']);
-        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas?year=2028")->assertStatus(422);
+        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas?year=2029")->assertStatus(422);
+    }
+
+    public function test_a12_next_year_quota_is_available_in_advance(): void
+    {
+        // เริ่มงาน 2026-03-02 · ปีหน้า (2028) ตัดสินจาก 1 ม.ค. 2028 ซึ่งครบ 1 ปีแล้ว จึงได้พักร้อน
+        $employee = $this->createEmployee(overrides: ['employment' => ['employee_type' => 'permanent', 'start_date' => '2026-03-02']]);
+
+        $this->assertSame(0.0, $this->entitled($employee)['พักร้อน']);
+        $this->assertSame(6.0, $this->entitled($employee, query: '?year=2028')['พักร้อน']);
+        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas?year=2028")->assertJsonPath('data.year', 2028);
     }
 
     public function test_employee_reads_own_quota(): void

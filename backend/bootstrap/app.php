@@ -32,6 +32,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // ตอนติดตั้งเซิร์ฟเวอร์จริง ให้เปลี่ยน '*' เป็น IP ของ NGINX
         $middleware->trustProxies(at: '*');
 
+        // คำขอ /api/* ที่ยังไม่เข้าสู่ระบบต้องได้ 401 ตาม ADR-0004 เสมอ แม้ไม่ได้ขอ JSON (เช่น เปิดไฟล์แนบในแท็บใหม่)
+        // ไม่ redirect ไป route login ซึ่ง Laravel ไม่มี (หน้า login อยู่ฝั่ง React) มิฉะนั้นได้ 500
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/login');
+
         $middleware->alias([
             'account.active' => EnsureAccountIsActive::class,
             'role' => EnsureUserHasRole::class,

@@ -20,7 +20,16 @@ class LeaveRequest extends Model
 
     public const REJECTED = 'rejected';
 
-    public const STATUSES = [self::PENDING, self::NEED_REASON, self::APPROVED, self::REJECTED];
+    /** พนักงานยกเลิกเอง หรือระบบยกเลิกเมื่อยื่นเต็มวันแทนใบครึ่งวัน (er-diagram.md A3 · ตกลง 10 ธ.ค. 2569) */
+    public const CANCELLED = 'cancelled';
+
+    public const STATUSES = [self::PENDING, self::NEED_REASON, self::APPROVED, self::REJECTED, self::CANCELLED];
+
+    /** สถานะที่พนักงานยกเลิกเองได้ (ใบที่อนุมัติแล้วยกเลิกได้เฉพาะผ่านการยื่นเต็มวันแทน) */
+    public const CANCELLABLE_STATUSES = [self::PENDING, self::NEED_REASON];
+
+    /** สถานะของใบครึ่งวันที่ยื่นเต็มวันแทนได้ */
+    public const REPLACEABLE_STATUSES = [self::PENDING, self::NEED_REASON, self::APPROVED];
 
     /** สถานะที่ยังกันโควตาและนับเป็นการลาซ้อน */
     public const ACTIVE_STATUSES = [self::PENDING, self::NEED_REASON, self::APPROVED];
@@ -33,13 +42,17 @@ class LeaveRequest extends Model
      */
     public const REASON_EDIT_LIMIT = 1;
 
-    protected $fillable = ['employee_id', 'leave_type_id', 'approver_id', 'start_date', 'end_date', 'period', 'reason', 'reason_edit_count', 'status'];
+    protected $fillable = [
+        'employee_id', 'leave_type_id', 'approver_id', 'start_date', 'end_date', 'period', 'days',
+        'original_period', 'period_change_reason', 'reason', 'reason_edit_count', 'status',
+    ];
 
     protected function casts(): array
     {
         return [
             'start_date' => 'date:Y-m-d',
             'end_date' => 'date:Y-m-d',
+            'days' => 'float',
             'reason_edit_count' => 'integer',
         ];
     }

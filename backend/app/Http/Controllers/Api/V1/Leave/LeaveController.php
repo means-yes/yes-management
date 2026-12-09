@@ -62,7 +62,12 @@ class LeaveController extends Controller
             'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'reason' => ['required', 'string', 'max:1000'],
             'medical_cert' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            // ลาครึ่งวันกลับไม่ทัน: ใบครึ่งวันเดิมที่ใบเต็มวันนี้ยื่นแทน
+            'replaces_leave_id' => ['nullable', 'integer'],
+            'period_change_reason' => ['nullable', 'required_with:replaces_leave_id', 'string', 'max:1000'],
         ], [
+            'period_change_reason.required_with' => 'กรุณาระบุเหตุผลที่เปลี่ยนจากลาครึ่งวันเป็นเต็มวัน',
+            'period_change_reason.max' => 'เหตุผลยาวได้ไม่เกิน 1000 ตัวอักษร',
             'leave_type_id.*' => 'กรุณาเลือกประเภทการลา',
             'period.*' => 'กรุณาเลือกช่วงเวลาลา (เต็มวัน ครึ่งเช้า หรือครึ่งบ่าย)',
             'start_date.*' => 'กรุณาเลือกวันที่เริ่มลา',
@@ -100,15 +105,12 @@ class LeaveController extends Controller
         return ['data' => $this->item($target->fresh(self::RELATIONS)), 'message' => 'ส่งเหตุผลการลาเพิ่มเติมเรียบร้อยแล้ว สถานะเปลี่ยนเป็นรออนุมัติ'];
     }
 
-    /**
-     * ยกเลิกใบลา: ยังเปิดไม่ได้ เพราะสถานะ cancelled เป็นข้อเสนอ er-diagram.md จ.1 ข้อ A3 ที่ทีมยังไม่ตกลง
-     * ตอบเป็น error ที่อธิบายได้ แทน 404 ที่ทำให้หน้าจอเข้าใจว่าระบบขัดข้อง
-     */
-    public function cancel(Request $request, int $leave): never
+    /** ยกเลิกใบลาของตนเองก่อนได้รับการพิจารณา (er-diagram.md A3 · ตกลง 10 ธ.ค. 2569) */
+    public function cancel(Request $request, int $leave): array
     {
-        $this->findOwn($request, $leave);
+        $target = LeaveService::cancel($this->findOwn($request, $leave));
 
-        throw new ApiException(409, 'LEAVE_CANNOT_CANCEL', 'ระบบยังไม่เปิดให้ยกเลิกใบลา กรุณาติดต่อฝ่ายบุคคล');
+        return ['data' => $this->item($target->fresh(self::RELATIONS)), 'message' => 'ยกเลิกคำขอใบลาเรียบร้อยแล้ว'];
     }
 
     /** ปฏิทินการลาของเพื่อนร่วมทีม (ใช้ตรวจการลาซ้อนก่อนยื่น) */
@@ -179,6 +181,8 @@ class LeaveController extends Controller
             'start_date' => $leave->start_date->format('Y-m-d'),
             'end_date' => $leave->end_date->format('Y-m-d'),
             'total_days' => LeaveService::daysOf($leave),
+            'original_period' => $leave->original_period,
+            'period_change_reason' => $leave->period_change_reason,
             'reason' => $leave->reason,
             'status' => $leave->status,
             // ความเห็นล่าสุดของผู้อนุมัติ (ปฏิเสธหรือขอเหตุผลเพิ่ม) จาก APPROVAL_LOG ของ Feature 7

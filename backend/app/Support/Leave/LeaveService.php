@@ -41,8 +41,13 @@ class LeaveService
             ->all();
     }
 
+    /** จำนวนวันที่หักตอนยื่น (A3) · ใบที่ยื่นก่อนมีคอลัมน์ days คำนวณจากปฏิทินแทน */
     public static function daysOf(LeaveRequest $leave): float
     {
+        if ($leave->days !== null) {
+            return $leave->days;
+        }
+
         return LeaveDays::count(
             $leave->start_date, $leave->end_date, $leave->period,
             self::holidays($leave->employee, $leave->start_date, $leave->end_date),
@@ -51,18 +56,18 @@ class LeaveService
     }
 
     /**
-     * @param  array{leave_type_id: int, period: string, start_date: string, end_date: string, reason: string}  $data
+     * @param  array{leave_type_id: int, period: string, start_date: string, end_date: string, reason: string, replaces_leave_id?: int|null, period_change_reason?: string|null}  $data
      */
     public static function submit(Employee $employee, array $data, ?UploadedFile $certificate): LeaveRequest
     {
         $type = LeaveType::findOrFail($data['leave_type_id']);
         $start = Carbon::parse($data['start_date'])->startOfDay();
         $end = $data['period'] === 'full' ? Carbon::parse($data['end_date'])->startOfDay() : $start->copy();
-        $year = now()->year;
+        $year = $start->year;
 
-        // โควตาแยกรายปี และยังไม่เปิดยื่นล่วงหน้าของปีหน้า (er-diagram.md จ.1 ข้อ A12)
-        if ($end->lt($start) || $start->year !== $year || $end->year !== $year) {
-            throw new ApiException(422, 'LEAVE_DATE_INVALID', 'ช่วงวันที่ลาต้องอยู่ภายในปีปัจจุบัน และวันสิ้นสุดต้องไม่ก่อนวันเริ่ม');
+        // A12 (ตกลง 10 ธ.ค. 2569): ยื่นได้ทั้งปีปัจจุบันและปีหน้า · ใบหนึ่งต้องอยู่ในปีเดียว เพราะโควตาแยกรายปี
+        if ($end->lt($start) || $end->year !== $year || ! in_array($year, [now()->year, now()->year + 1], true)) {
+            throw new ApiException(422, 'LEAVE_DATE_INVALID', 'ช่วงวันที่ลาต้องอยู่ในปีปัจจุบันหรือปีหน้า ภายในปีเดียวกัน (ลาคร่อมสิ้นปีให้แยกเป็น 2 ใบ) และวันสิ้นสุดต้องไม่ก่อนวันเริ่ม');
         }
 
         $days = LeaveDays::count($start, $end, $data['period'], self::holidays($employee, $start, $end), $type->counts_holidays);
@@ -80,6 +85,11 @@ class LeaveService
         $quotas = QuotaManager::forYear($employee, $year);
 
         return DB::transaction(function () use ($employee, $type, $data, $start, $end, $days, $year, $quotas, $certificate) {
+            // ลาครึ่งวันกลับไม่ทัน: ยกเลิกใบครึ่งวันเดิมก่อนตรวจ เพื่อไม่ให้นับซ้อนและคืนโควตาถ้าอนุมัติแล้ว
+            $replaced = isset($data['replaces_leave_id'])
+                ? self::replaceHalfDay($employee, (int) $data['replaces_leave_id'], $data['period'], $start, $end)
+                : null;
+
             // ล็อกแถวโควตา เพื่อไม่ให้ยื่นพร้อมกัน 2 ใบแล้วใช้เกินสิทธิ์
             $quota = LeaveQuota::whereKey($quotas->firstWhere('leave_type_id', $type->id)?->id)->lockForUpdate()->first();
 
@@ -109,6 +119,9 @@ class LeaveService
                 'start_date' => $start->toDateString(),
                 'end_date' => $end->toDateString(),
                 'period' => $data['period'],
+                'days' => $days,
+                'original_period' => $replaced?->period,
+                'period_change_reason' => $replaced !== null ? trim((string) ($data['period_change_reason'] ?? '')) : null,
                 'reason' => trim($data['reason']),
                 'status' => LeaveRequest::PENDING,
             ]);
@@ -137,6 +150,52 @@ class LeaveService
         ]);
 
         return $leave;
+    }
+
+    /** พนักงานยกเลิกใบลาของตนเองได้ก่อนอนุมัติ (A3) · ยังไม่หักโควตา จึงไม่ต้องคืน */
+    public static function cancel(LeaveRequest $leave): LeaveRequest
+    {
+        return DB::transaction(function () use ($leave) {
+            $leave = LeaveRequest::lockForUpdate()->findOrFail($leave->id);
+            if (! in_array($leave->status, LeaveRequest::CANCELLABLE_STATUSES, true)) {
+                throw new ApiException(422, 'LEAVE_CANNOT_CANCEL', 'ยกเลิกได้เฉพาะใบลาที่ยังไม่ได้รับการพิจารณา ใบลาที่อนุมัติแล้วกรุณาติดต่อฝ่ายบุคคล');
+            }
+            $leave->update(['status' => LeaveRequest::CANCELLED]);
+
+            return $leave;
+        });
+    }
+
+    /**
+     * ลาครึ่งวันกลับไม่ทัน (Feature 5): ยกเลิกใบครึ่งวันเดิมของวันเดียวกัน แล้วให้ใบเต็มวันใหม่แทน
+     * ใบเดิมที่อนุมัติแล้วถูกคืน used_days ใน LEAVE_QUOTA ด้วย เพราะใบใหม่จะหักใหม่เมื่ออนุมัติ
+     */
+    private static function replaceHalfDay(Employee $employee, int $leaveId, string $period, CarbonInterface $start, CarbonInterface $end): LeaveRequest
+    {
+        $old = LeaveRequest::with(['employee.employment', 'leaveType'])->where('employee_id', $employee->id)->lockForUpdate()->find($leaveId);
+        $invalid = fn (string $message) => new ApiException(422, 'LEAVE_REPLACE_INVALID', $message, ['replaces_leave_id' => [$message]]);
+
+        if ($old === null) {
+            throw new ApiException(404, 'LEAVE_NOT_FOUND', 'ไม่พบข้อมูลใบลาที่ต้องการดำเนินการ');
+        }
+        if ($old->period === 'full' || $period !== 'full') {
+            throw $invalid('ยื่นแทนได้เฉพาะใบลาครึ่งวัน และใบใหม่ต้องเป็นเต็มวัน');
+        }
+        if (! in_array($old->status, LeaveRequest::REPLACEABLE_STATUSES, true)) {
+            throw $invalid('ใบลาครึ่งวันนี้ไม่อยู่ในสถานะที่ยื่นแทนได้');
+        }
+        if ($old->start_date->lt($start) || $old->start_date->gt($end)) {
+            throw $invalid('ใบเต็มวันต้องครอบคลุมวันที่ของใบลาครึ่งวันเดิม');
+        }
+
+        if ($old->status === LeaveRequest::APPROVED) {
+            $quota = LeaveQuota::where('employee_id', $employee->id)->where('leave_type_id', $old->leave_type_id)
+                ->where('year', $old->start_date->year)->lockForUpdate()->first();
+            $quota?->update(['used_days' => max(0, $quota->used_days - self::daysOf($old))]);
+        }
+        $old->update(['status' => LeaveRequest::CANCELLED]);
+
+        return $old;
     }
 
     /** @return list<int> ทีมที่พนักงานสังกัดและทีมที่เป็น Lead */

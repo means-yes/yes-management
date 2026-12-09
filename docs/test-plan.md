@@ -153,7 +153,7 @@
 
 สถานะ (10 ธ.ค. 2569): Feature 4 มีเทสต์อัตโนมัติแล้ว L1–L16 และ C1–C6 ใน `backend/tests/Unit/LateRuleTest.php` และ `backend/tests/Feature/Attendance/AttendanceTest.php` รวม R1, R2, R6, R7 และ R10 ของ endpoint ลงเวลา (L12 ทดสอบเวลาแจ้งเตือนที่คำนวณได้ ส่วนการส่งจริงทดสอบใน Feature 11 · L17 อยู่ในการตรวจฟอร์มพนักงานของ Feature 3)
 
-สถานะ (10 ธ.ค. 2569): Feature 6 มีเทสต์อัตโนมัติแล้ว Q1–Q4, E6 และ P5 ใน `backend/tests/Unit/QuotaRuleTest.php` และ `backend/tests/Feature/LeaveQuota/LeaveQuotaTest.php` รวม R1, R2, R6, R7 ของ endpoint โควตา · Q5 (พักร้อนยกมาหมดอายุ) รอ er-diagram.md หัวข้อ ก. · Feature 5 มีเทสต์ Q6–Q14 แล้วใน `backend/tests/Unit/LeaveDaysTest.php` และ `backend/tests/Feature/Leave/LeaveRequestTest.php`
+สถานะ (10 ธ.ค. 2569): Feature 6 มีเทสต์อัตโนมัติแล้ว Q1–Q4, E6 และ P5 ใน `backend/tests/Unit/QuotaRuleTest.php` และ `backend/tests/Feature/LeaveQuota/LeaveQuotaTest.php` รวม R1, R2, R6, R7 ของ endpoint โควตา · Q5 (พักร้อนยกมาหมดอายุ) รอ er-diagram.md หัวข้อ ก. · Feature 5 มีเทสต์ Q6–Q14 แล้วใน `backend/tests/Unit/LeaveDaysTest.php` และ `backend/tests/Feature/Leave/LeaveRequestTest.php` รวมการยกเลิกใบลา ลาครึ่งวันกลับไม่ทัน (คืนโควตาเมื่อใบเดิมอนุมัติแล้ว) และยื่นลาของปีหน้า (A3, A12 ตกลง 10 ธ.ค. 2569)
 
 สถานะ (10 ธ.ค. 2569): Feature 7 มีเทสต์ A1 และ A3 แล้วใน `backend/tests/Feature/Approvals/ApprovalTest.php` (รวมการหักโควตา การคำนวณสายใหม่หลังอนุมัติแก้เวลา และห้ามตัดสินคำขอของตนเอง) · A2 รอ Feature 10 · A4 รอ Feature 13
 

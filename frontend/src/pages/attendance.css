@@ -113,6 +113,8 @@
 }
 
 .att-punch__slot {
+  /* ให้ช่องใน grid หดได้ มิฉะนั้นข้อความยาว (เช่น ชื่อไฟล์แนบ) ดันกรอบจนล้น */
+  min-width: 0;
   background: var(--bg-card-subtle);
   border: 1px solid var(--sidebar-border);
   border-radius: var(--radius-md);
@@ -148,6 +150,22 @@
 .att-punch__meta {
   font-size: var(--text-xs);
   color: var(--text-muted);
+}
+
+/* ไฟล์แนบในหน้ารออนุมัติ: ชื่อยาวตัดด้วย … และดูชื่อเต็มได้จาก title */
+.att-attachment {
+  display: flex;
+  max-width: 100%;
+  justify-content: flex-start;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.att-attachment__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: underline;
 }
 
 /* ---------- KPI ---------- */
@@ -224,6 +242,9 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  /* ข้อความยาวที่ไม่มีช่องว่าง (เช่น เหตุผล ชื่อไฟล์) ตัดขึ้นบรรทัดใหม่แทนการล้นกรอบ */
+  overflow-wrap: anywhere;
 }
 
 .att-cell__main {

@@ -13,6 +13,7 @@ const LEAVE_ERROR_MESSAGES = {
   LEAVE_CANNOT_CANCEL: 'ไม่สามารถยกเลิกใบลารายการนี้ได้ในสถานะปัจจุบัน',
   LEAVE_NOT_FOUND: 'ไม่พบข้อมูลใบลาที่ต้องการดำเนินการ',
   LEAVE_NOT_EDITABLE: 'แก้เหตุผลได้เฉพาะใบลาที่ผู้อนุมัติขอเหตุผลเพิ่ม',
+  LEAVE_REPLACE_INVALID: 'ยื่นเต็มวันแทนใบลาครึ่งวันเดิมไม่ได้ กรุณาตรวจสอบว่าวันที่ครอบคลุมวันของใบเดิม',
   EMPLOYEE_NOT_FOUND: 'ไม่พบข้อมูลพนักงานของบัญชีนี้ กรุณาติดต่อฝ่ายบุคคล',
   VALIDATION_ERROR: 'กรุณาตรวจสอบข้อมูลในแบบฟอร์มให้ครบถ้วนและถูกต้อง',
   VALIDATION_FAILED: 'กรุณาตรวจสอบข้อมูลในแบบฟอร์มให้ครบถ้วนและถูกต้อง',
@@ -25,11 +26,11 @@ const LEAVE_ERROR_MESSAGES = {
   NETWORK_ERROR: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบอินเทอร์เน็ตและลองใหม่อีกครั้ง',
 }
 
-/**
- * ยกเลิกใบลาต้องใช้สถานะ cancelled ซึ่งยังเป็นข้อเสนอ er-diagram.md จ.1 ข้อ A3 · Backend จึงตอบ 409 LEAVE_CANNOT_CANCEL
- * ปิดปุ่มยกเลิกและตัวกรอง "ยกเลิกแล้ว" ไว้จนกว่าทีมจะตกลง แล้วเปลี่ยนเป็น true จุดเดียว
- */
-export const LEAVE_CANCEL_ENABLED = isDevMockEnabled
+/** ยกเลิกใบลาและสถานะ cancelled เปิดใช้แล้ว (er-diagram.md A3 · ทีมตกลง 10 ธ.ค. 2569) */
+export const LEAVE_CANCEL_ENABLED = true
+
+/** สถานะของใบลาครึ่งวันที่ยื่นเต็มวันแทนได้ (ตรงกับ LeaveRequest::REPLACEABLE_STATUSES ของ Backend) */
+export const REPLACEABLE_STATUSES = ['pending', 'need_reason', 'approved']
 
 export function mapLeaveError(error) {
   const code =
