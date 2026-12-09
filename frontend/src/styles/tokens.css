@@ -67,10 +67,51 @@
   --color-danger-bg: #FFECEB;
   --color-danger-soft: #FFF5F5;
   --color-danger-border: #F2B8B5;
+  --color-danger-hover-bg: #FFE2E1;
+  --color-danger-hover-border: #F89C99;
   --color-info: var(--color-secondary-2);
   --color-info-bg: var(--color-secondary-2-soft);
   --color-neutral: #2B3550;
   --color-neutral-bg: #E6E9F0;
+
+  /* ปฏิทินสถานะการลงเวลา (Heatmap) และมาตรวัดสายสะสม (Gauge) */
+  --hm-grid-bg: #F7F9FE;
+  --hm-cell-border: #EAEFF8;
+  --hm-cell-shadow: 0 1px 2px rgba(22, 30, 49, 0.03);
+  --hm-ok-start: #F6FEFA;
+  --hm-ok-end: #ECFAF3;
+  --hm-ok-border: #C2EEDB;
+  --hm-ok-text: #0E8557;
+  --hm-ok-full-start: #ECFAF3;
+  --hm-ok-full-end: #DCF5EA;
+  --hm-ok-full-border: #8EDEC0;
+  --hm-ok-full-text: #0A7A54;
+  --hm-late-start: #FFFDF5;
+  --hm-late-end: #FFF6E0;
+  --hm-late-border: #FFE09E;
+  --hm-late-text: #B87200;
+  --hm-bad-start: #FFF9F9;
+  --hm-bad-end: #FFEFEE;
+  --hm-bad-border: #FAC5C1;
+  --hm-bad-text: #C82F24;
+  --hm-leave-start: #F7F9FF;
+  --hm-leave-end: #EDF2FF;
+  --hm-leave-border: #CEDBFF;
+  --hm-leave-text: #2F55DB;
+  --hm-today-border: #4C74FF;
+  --hm-today-shadow: 0 3px 10px rgba(76, 116, 255, 0.16);
+  --hm-off-bg: #F1F4FA;
+  --hm-off-border: #E7ECF6;
+  --hm-off-text: #8A99B8;
+  --hm-tag-ok: #16B378;
+  --hm-tag-out: #0D9668;
+  --hm-tag-late: #FFB020;
+  --hm-tag-bad: #F04438;
+  --hm-tag-leave: #4C74FF;
+  --hm-tag-shadow: 0 2px 6px rgba(22, 30, 49, 0.1);
+  --gauge-danger: #E03A2E;
+  --gauge-warning: #D98A00;
+  --gauge-success: #129B67;
 
   /* สีข้อความ */
   --text-primary: #161E31;
