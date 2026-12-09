@@ -7679,6 +7679,674 @@
       ]
     },
     {
+      "name": "F08 ทดลองงาน",
+      "item": [
+        {
+          "name": "ทดลองงาน: รายการ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/probations?status=in_probation&company_id=&employee_id=&page=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "probations"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "in_probation",
+                  "description": "in_probation (ค่าเริ่มต้น) / passed / failed / all"
+                },
+                {
+                  "key": "company_id",
+                  "value": "",
+                  "description": "ไม่บังคับ"
+                },
+                {
+                  "key": "employee_id",
+                  "value": "",
+                  "description": "ไม่บังคับ"
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "ไม่บังคับ"
+                }
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · เรียงตามวันครบกำหนด · days_remaining ติดลบ = เลยกำหนดแล้วยังไม่บันทึกผล"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/probations?status=in_probation&company_id=&employee_id=&page=1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "probations"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "in_probation",
+                      "description": "in_probation (ค่าเริ่มต้น) / passed / failed / all"
+                    },
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "ไม่บังคับ"
+                    },
+                    {
+                      "key": "employee_id",
+                      "value": "",
+                      "description": "ไม่บังคับ"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "ไม่บังคับ"
+                    }
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · เรียงตามวันครบกำหนด · days_remaining ติดลบ = เลยกำหนดแล้วยังไม่บันทึกผล"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 12,\n      \"employee\": {\n        \"id\": 12,\n        \"employee_code\": \"YES907\",\n        \"name\": \"จอห์น ตัวอย่าง\",\n        \"nationality_type\": \"foreign\",\n        \"company\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n        \"team\": null\n      },\n      \"period_id\": 9,\n      \"stage\": \"pre_probation\",\n      \"status\": \"in_probation\",\n      \"days\": 15,\n      \"start_date\": \"2027-01-04\",\n      \"end_date\": \"2027-01-18\",\n      \"alert_date\": \"2027-01-13\",\n      \"days_remaining\": 9,\n      \"result\": null,\n      \"alerted_at\": null\n    }\n  ],\n  \"links\": {},\n  \"meta\": {\n    \"current_page\": 1,\n    \"last_page\": 1,\n    \"per_page\": 20,\n    \"total\": 1\n  }\n}"
+            },
+            {
+              "name": "ไม่มีสิทธิ์ (Lead, Employee)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/probations?status=in_probation&company_id=&employee_id=&page=1",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "probations"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "in_probation",
+                      "description": "in_probation (ค่าเริ่มต้น) / passed / failed / all"
+                    },
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "ไม่บังคับ"
+                    },
+                    {
+                      "key": "employee_id",
+                      "value": "",
+                      "description": "ไม่บังคับ"
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "ไม่บังคับ"
+                    }
+                  ]
+                },
+                "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · เรียงตามวันครบกำหนด · days_remaining ติดลบ = เลยกำหนดแล้วยังไม่บันทึกผล"
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ท่านไม่มีสิทธิ์ดำเนินการนี้\",\n  \"code\": \"FORBIDDEN\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ทดลองงาน: ดูรายการเดียว",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/probations/12",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "probations",
+                "12"
+              ]
+            },
+            "description": "SA, Admin, HR · บริษัทอื่นได้ 404"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/probations/12",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "probations",
+                    "12"
+                  ]
+                },
+                "description": "SA, Admin, HR · บริษัทอื่นได้ 404"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 12,\n    \"employee\": {\n      \"id\": 12,\n      \"employee_code\": \"YES907\",\n      \"name\": \"จอห์น ตัวอย่าง\",\n      \"nationality_type\": \"foreign\",\n      \"company\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"team\": null\n    },\n    \"period_id\": 9,\n    \"stage\": \"pre_probation\",\n    \"status\": \"in_probation\",\n    \"days\": 15,\n    \"start_date\": \"2027-01-04\",\n    \"end_date\": \"2027-01-18\",\n    \"alert_date\": \"2027-01-13\",\n    \"days_remaining\": 9,\n    \"result\": null,\n    \"alerted_at\": null\n  }\n}"
+            },
+            {
+              "name": "ไม่พบรายการ (บริษัทอื่น)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/probations/12",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "probations",
+                    "12"
+                  ]
+                },
+                "description": "SA, Admin, HR · บริษัทอื่นได้ 404"
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "ทดลองงาน: บันทึกผล",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/probations/12/result",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "probations",
+                "12",
+                "result"
+              ]
+            },
+            "description": "SA, Admin, HR · status = passed / failed · ไม่มีการขยายเวลา · ผ่านช่วงแรก (pre_probation) ระบบเริ่มรอบ 119 วันวันถัดจากครบช่วงแรก · ผ่านรอบ 119 วัน เปลี่ยนประเภทพนักงานเป็นพนักงานประจำและส่ง event ProbationPassed ให้ Feature 6 · ไม่ผ่าน บันทึกผลเท่านั้น · บันทึกลง AUDIT_LOG",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"passed\",\n  \"result\": \"ผลงานเป็นไปตามเป้าหมาย\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ (ผ่านช่วงแรก)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/probations/12/result",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "probations",
+                    "12",
+                    "result"
+                  ]
+                },
+                "description": "SA, Admin, HR · status = passed / failed · ไม่มีการขยายเวลา · ผ่านช่วงแรก (pre_probation) ระบบเริ่มรอบ 119 วันวันถัดจากครบช่วงแรก · ผ่านรอบ 119 วัน เปลี่ยนประเภทพนักงานเป็นพนักงานประจำและส่ง event ProbationPassed ให้ Feature 6 · ไม่ผ่าน บันทึกผลเท่านั้น · บันทึกลง AUDIT_LOG",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"passed\",\n  \"result\": \"ผลงานเป็นไปตามเป้าหมาย\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 12,\n    \"employee\": {\n      \"id\": 12,\n      \"employee_code\": \"YES907\",\n      \"name\": \"จอห์น ตัวอย่าง\",\n      \"nationality_type\": \"foreign\",\n      \"company\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"team\": null\n    },\n    \"period_id\": 9,\n    \"stage\": \"pre_probation\",\n    \"status\": \"passed\",\n    \"days\": 15,\n    \"start_date\": \"2027-01-04\",\n    \"end_date\": \"2027-01-18\",\n    \"alert_date\": \"2027-01-13\",\n    \"days_remaining\": 9,\n    \"result\": \"ผลงานเป็นไปตามเป้าหมาย\",\n    \"alerted_at\": null\n  },\n  \"message\": \"บันทึกผลผ่านช่วงทดลองแรกแล้ว และเริ่มนับทดลองงานรอบใหม่ให้อัตโนมัติ\"\n}"
+            },
+            {
+              "name": "บันทึกผลซ้ำ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/probations/12/result",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "probations",
+                    "12",
+                    "result"
+                  ]
+                },
+                "description": "SA, Admin, HR · status = passed / failed · ไม่มีการขยายเวลา · ผ่านช่วงแรก (pre_probation) ระบบเริ่มรอบ 119 วันวันถัดจากครบช่วงแรก · ผ่านรอบ 119 วัน เปลี่ยนประเภทพนักงานเป็นพนักงานประจำและส่ง event ProbationPassed ให้ Feature 6 · ไม่ผ่าน บันทึกผลเท่านั้น · บันทึกลง AUDIT_LOG",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"passed\",\n  \"result\": \"ผลงานเป็นไปตามเป้าหมาย\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"รอบทดลองงานนี้บันทึกผลไปแล้ว\",\n  \"code\": \"PROBATION_ALREADY_DECIDED\"\n}"
+            },
+            {
+              "name": "รอบการจ้างสิ้นสุดแล้ว",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/probations/12/result",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "probations",
+                    "12",
+                    "result"
+                  ]
+                },
+                "description": "SA, Admin, HR · status = passed / failed · ไม่มีการขยายเวลา · ผ่านช่วงแรก (pre_probation) ระบบเริ่มรอบ 119 วันวันถัดจากครบช่วงแรก · ผ่านรอบ 119 วัน เปลี่ยนประเภทพนักงานเป็นพนักงานประจำและส่ง event ProbationPassed ให้ Feature 6 · ไม่ผ่าน บันทึกผลเท่านั้น · บันทึกลง AUDIT_LOG",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"passed\",\n  \"result\": \"ผลงานเป็นไปตามเป้าหมาย\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"รอบการจ้างนี้สิ้นสุดแล้ว จึงบันทึกผลทดลองงานไม่ได้\",\n  \"code\": \"PROBATION_PERIOD_CLOSED\"\n}"
+            },
+            {
+              "name": "ข้อมูลไม่ถูกต้อง",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/probations/12/result",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "probations",
+                    "12",
+                    "result"
+                  ]
+                },
+                "description": "SA, Admin, HR · status = passed / failed · ไม่มีการขยายเวลา · ผ่านช่วงแรก (pre_probation) ระบบเริ่มรอบ 119 วันวันถัดจากครบช่วงแรก · ผ่านรอบ 119 วัน เปลี่ยนประเภทพนักงานเป็นพนักงานประจำและส่ง event ProbationPassed ให้ Feature 6 · ไม่ผ่าน บันทึกผลเท่านั้น · บันทึกลง AUDIT_LOG",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"passed\",\n  \"result\": \"ผลงานเป็นไปตามเป้าหมาย\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"status\": [\n      \"กรุณาเลือกผลการทดลองงาน ผ่าน (passed) หรือไม่ผ่าน (failed)\"\n    ]\n  }\n}"
+            },
+            {
+              "name": "ไม่พบรายการ (บริษัทอื่น)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/probations/12/result",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "probations",
+                    "12",
+                    "result"
+                  ]
+                },
+                "description": "SA, Admin, HR · status = passed / failed · ไม่มีการขยายเวลา · ผ่านช่วงแรก (pre_probation) ระบบเริ่มรอบ 119 วันวันถัดจากครบช่วงแรก · ผ่านรอบ 119 วัน เปลี่ยนประเภทพนักงานเป็นพนักงานประจำและส่ง event ProbationPassed ให้ Feature 6 · ไม่ผ่าน บันทึกผลเท่านั้น · บันทึกลง AUDIT_LOG",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"passed\",\n  \"result\": \"ผลงานเป็นไปตามเป้าหมาย\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่พบข้อมูลที่ต้องการ\",\n  \"code\": \"NOT_FOUND\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "F09 วันหยุดและปฏิทิน",
       "item": [
         {
@@ -9889,7 +10557,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": [\n    {\n      \"company_id\": 1,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"configured\": true,\n      \"checkin_open_time\": \"08:30\",\n      \"work_start\": \"09:30\",\n      \"late_threshold\": \"09:40\",\n      \"half_day_split\": \"12:30\",\n      \"work_end\": \"18:30\",\n      \"late_count_limit\": 3,\n      \"reminder_minutes\": 10,\n      \"approval_deadline_days\": 3,\n      \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n    },\n    {\n      \"company_id\": 3,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สาขารัชดา\",\n      \"configured\": false,\n      \"checkin_open_time\": null,\n      \"work_start\": null,\n      \"late_threshold\": null,\n      \"half_day_split\": null,\n      \"work_end\": null,\n      \"late_count_limit\": null,\n      \"reminder_minutes\": null,\n      \"approval_deadline_days\": null,\n      \"updated_at\": null\n    }\n  ]\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"company_id\": 1,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n      \"configured\": true,\n      \"checkin_open_time\": \"08:30\",\n      \"work_start\": \"09:30\",\n      \"late_threshold\": \"09:40\",\n      \"half_day_split\": \"12:30\",\n      \"work_end\": \"18:30\",\n      \"late_count_limit\": 3,\n      \"reminder_minutes\": 10,\n      \"approval_deadline_days\": 3,\n      \"pre_probation_days\": 15,\n      \"pre_probation_alert_days\": 5,\n      \"probation_days\": 119,\n      \"probation_alert_days\": 20,\n      \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n    },\n    {\n      \"company_id\": 3,\n      \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สาขารัชดา\",\n      \"configured\": false,\n      \"checkin_open_time\": null,\n      \"work_start\": null,\n      \"late_threshold\": null,\n      \"half_day_split\": null,\n      \"work_end\": null,\n      \"late_count_limit\": null,\n      \"reminder_minutes\": null,\n      \"approval_deadline_days\": null,\n      \"pre_probation_days\": null,\n      \"pre_probation_alert_days\": null,\n      \"probation_days\": null,\n      \"probation_alert_days\": null,\n      \"updated_at\": null\n    }\n  ]\n}"
             },
             {
               "name": "ไม่ใช่ Super admin",
@@ -9976,7 +10644,7 @@
             "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3\n}",
+              "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -10022,7 +10690,7 @@
                 "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3\n}",
+                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -10039,7 +10707,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": {\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"configured\": true,\n    \"checkin_open_time\": \"08:30\",\n    \"work_start\": \"09:30\",\n    \"late_threshold\": \"09:40\",\n    \"half_day_split\": \"12:30\",\n    \"work_end\": \"18:30\",\n    \"late_count_limit\": 4,\n    \"reminder_minutes\": 10,\n    \"approval_deadline_days\": 3,\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"บันทึกกติกาทั้งบริษัทเรียบร้อยแล้ว\"\n}"
+              "body": "{\n  \"data\": {\n    \"company_id\": 1,\n    \"company_label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\",\n    \"configured\": true,\n    \"checkin_open_time\": \"08:30\",\n    \"work_start\": \"09:30\",\n    \"late_threshold\": \"09:40\",\n    \"half_day_split\": \"12:30\",\n    \"work_end\": \"18:30\",\n    \"late_count_limit\": 4,\n    \"reminder_minutes\": 10,\n    \"approval_deadline_days\": 3,\n    \"pre_probation_days\": 15,\n    \"pre_probation_alert_days\": 5,\n    \"probation_days\": 119,\n    \"probation_alert_days\": 20,\n    \"updated_at\": \"2026-12-08T10:00:00+07:00\"\n  },\n  \"message\": \"บันทึกกติกาทั้งบริษัทเรียบร้อยแล้ว\"\n}"
             },
             {
               "name": "ไม่ใช่ Super admin",
@@ -10078,7 +10746,7 @@
                 "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3\n}",
+                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -10134,7 +10802,7 @@
                 "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3\n}",
+                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -10190,7 +10858,7 @@
                 "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3\n}",
+                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20\n}",
                   "options": {
                     "raw": {
                       "language": "json"

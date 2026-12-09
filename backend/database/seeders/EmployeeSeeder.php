@@ -17,6 +17,7 @@ use App\Models\Role;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Employees\SensitiveNumber;
+use App\Support\Probation\ProbationManager;
 use Illuminate\Database\Seeder;
 
 /**
@@ -131,9 +132,11 @@ class EmployeeSeeder extends Seeder
             'work_in_time' => $setting->work_start,
             'work_out_time' => $setting->work_end,
         ]);
-        EmploymentPeriod::firstOrCreate(
+        $period = EmploymentPeriod::firstOrCreate(
             ['employee_id' => $employee->id, 'end_date' => null],
             ['company_id' => $org->company_id, 'start_date' => $org->fresh()->start_date],
         );
+        // Feature 8: พนักงานทดลองงานคนไทยและต่างชาติ (test-plan หัวข้อ seed ขั้นต่ำ) · รันซ้ำไม่สร้างแถวซ้ำ
+        ProbationManager::startFor($employee, $period, null);
     }
 }
