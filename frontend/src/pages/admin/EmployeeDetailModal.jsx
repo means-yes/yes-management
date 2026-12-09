@@ -11,10 +11,17 @@ import {
   normalizeEmployeeError,
   updateEmployee,
 } from '../../api/employees.js'
+import {
+  adjustEmployeeLeaveQuota,
+  formatDays,
+  normalizeLeaveQuotaError,
+  roundHalfDay,
+} from '../../api/leaveQuota.js'
 import { getSystemSettings } from '../../api/settings.js'
 import { ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 
-const DETAIL_TABS = [
+const BASE_DETAIL_TABS = [
   { id: 'personal', label: 'ข้อมูลส่วนตัว' },
   { id: 'contact', label: 'การติดต่อและที่อยู่' },
   { id: 'org', label: 'องค์กรและการจ้างงาน' },
@@ -122,16 +129,36 @@ function EmployeeDetailModalContent({
   const [saveError, setSaveError] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
 
+  // State สำหรับแท็บที่ 4: โควตาวันลา (เฉพาะ canManage === true)
+  const [adjustTarget, setAdjustTarget] = useState(null)
+  const [adjustYear, setAdjustYear] = useState(null)
+  const [adjustMode, setAdjustMode] = useState('delta')
+  const [adjustValue, setAdjustValue] = useState('')
+  const [adjustReason, setAdjustReason] = useState('')
+  const [adjustFieldErrors, setAdjustFieldErrors] = useState({})
+  const [adjustSaving, setAdjustSaving] = useState(false)
+  const [adjustError, setAdjustError] = useState(null)
+  const [adjustSuccess, setAdjustSuccess] = useState('')
+  const [quotaRefreshKey, setQuotaRefreshKey] = useState(0)
+
+  const detailTabs = useMemo(
+    () =>
+      canManage ? [...BASE_DETAIL_TABS, { id: 'leave-quota', label: 'โควตาวันลา' }] : BASE_DETAIL_TABS,
+    [canManage],
+  )
+
+  const isBusy = saving || adjustSaving
+
   useEffect(() => {
     closeBtnRef.current?.focus()
     function handleKeyDown(event) {
-      if (event.key === 'Escape' && !saving) {
+      if (event.key === 'Escape' && !isBusy) {
         onClose?.()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [saving, onClose])
+  }, [isBusy, onClose])
 
   useEffect(() => {
     let cancelled = false
@@ -195,14 +222,104 @@ function EmployeeDetailModalContent({
   function handleTabKeyDown(event, index) {
     if (event.key === 'ArrowRight') {
       event.preventDefault()
-      const next = DETAIL_TABS[(index + 1) % DETAIL_TABS.length]
+      const next = detailTabs[(index + 1) % detailTabs.length]
       handleTabChange(next.id)
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault()
-      const prev = DETAIL_TABS[(index - 1 + DETAIL_TABS.length) % DETAIL_TABS.length]
+      const prev = detailTabs[(index - 1 + detailTabs.length) % detailTabs.length]
       handleTabChange(prev.id)
     }
   }
+
+  function handleOpenAdjust(quotaRow, year) {
+    setAdjustTarget(quotaRow)
+    setAdjustYear(year)
+    setAdjustMode('delta')
+    setAdjustValue('')
+    setAdjustReason('')
+    setAdjustFieldErrors({})
+    setAdjustError(null)
+    setAdjustSuccess('')
+  }
+
+  function handleCancelAdjust() {
+    setAdjustTarget(null)
+    setAdjustFieldErrors({})
+    setAdjustError(null)
+  }
+
+  async function handleAdjustSubmit(event) {
+    event.preventDefault()
+    if (!canManage || !detail || !adjustTarget) return
+
+    const errors = {}
+    const parsedNum = Number(adjustValue)
+    if (adjustValue === '' || !Number.isFinite(parsedNum)) {
+      errors.value =
+        adjustMode === 'set'
+          ? 'กรุณาระบุสิทธิ์ต่อปีใหม่เป็นตัวเลข'
+          : 'กรุณาระบุจำนวนวันที่ต้องการปรับเป็นตัวเลข'
+    } else if (adjustMode === 'set' && parsedNum < 0) {
+      errors.value = 'สิทธิ์ต่อปีใหม่ต้องไม่น้อยกว่า 0 วัน'
+    } else if (adjustMode === 'delta' && parsedNum === 0) {
+      errors.value = 'กรุณาระบุจำนวนวันที่ปรับเพิ่มหรือลด (ต้องไม่เป็น 0)'
+    }
+
+    if (!adjustReason.trim()) {
+      errors.reason = 'กรุณาระบุเหตุผลในการปรับยอดวันลา'
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setAdjustFieldErrors(errors)
+      return
+    }
+
+    setAdjustSaving(true)
+    setAdjustError(null)
+    setAdjustFieldErrors({})
+
+    try {
+      const payload =
+        adjustMode === 'set'
+          ? { mode: 'set', new_entitled_days: parsedNum, reason: adjustReason.trim() }
+          : { mode: 'delta', delta_days: parsedNum, reason: adjustReason.trim() }
+
+      const response = await adjustEmployeeLeaveQuota(detail.id, adjustTarget.id, payload)
+      setAdjustSuccess(response?.message || 'ปรับยอดโควตาวันลาเรียบร้อยแล้ว')
+      setAdjustTarget(null)
+      setAdjustValue('')
+      setAdjustReason('')
+      setQuotaRefreshKey((prev) => prev + 1)
+    } catch (err) {
+      setAdjustError(normalizeLeaveQuotaError(err))
+    } finally {
+      setAdjustSaving(false)
+    }
+  }
+
+  const adjustPreview = useMemo(() => {
+    if (!adjustTarget) return null
+    const parsed = Number(adjustValue)
+    if (adjustValue === '' || !Number.isFinite(parsed)) {
+      return {
+        entitled: adjustTarget.entitled_days,
+        remaining: adjustTarget.remaining_days,
+        invalid: false,
+      }
+    }
+    const nextEntitled =
+      adjustMode === 'set'
+        ? roundHalfDay(parsed)
+        : roundHalfDay(adjustTarget.entitled_days + parsed)
+    const nextRemaining = roundHalfDay(
+      nextEntitled + adjustTarget.carried_days - adjustTarget.used_days,
+    )
+    return {
+      entitled: nextEntitled,
+      remaining: nextRemaining,
+      invalid: nextEntitled < 0 || nextRemaining < 0,
+    }
+  }, [adjustTarget, adjustMode, adjustValue])
 
   function updateField(name, value) {
     setForm((prev) => (prev ? { ...prev, [name]: value } : prev))
@@ -339,7 +456,7 @@ function EmployeeDetailModalContent({
       className="dialog-backdrop"
       role="presentation"
       onClick={(event) => {
-        if (event.target === event.currentTarget && !saving) {
+        if (event.target === event.currentTarget && !isBusy) {
           onClose?.()
         }
       }}
@@ -373,7 +490,7 @@ function EmployeeDetailModalContent({
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={onClose}
-            disabled={saving}
+            disabled={isBusy}
           >
             ปิด
           </button>
@@ -398,19 +515,10 @@ function EmployeeDetailModalContent({
         )}
 
         {!loading && !loadError && detail && form && (
-          <form onSubmit={handleSave} className="emp-modal-body" noValidate>
-            {saveError && (
-              <ErrorMessage
-                title="ไม่สามารถบันทึกการแก้ไขได้"
-                error={saveError}
-                onDismiss={() => setSaveError(null)}
-                showCode
-              />
-            )}
-
-            {/* 3 Tabs */}
+          <div className="emp-modal-body">
+            {/* Tabs (3 แท็บสำหรับ LEAD, 4 แท็บสำหรับ HR / ADMIN / SA) */}
             <div className="tabs-bar" role="tablist" aria-label="หมวดข้อมูลพนักงาน">
-              {DETAIL_TABS.map((tab, idx) => (
+              {detailTabs.map((tab, idx) => (
                 <button
                   key={tab.id}
                   id={`${baseId}-tab-${tab.id}`}
@@ -426,6 +534,17 @@ function EmployeeDetailModalContent({
                 </button>
               ))}
             </div>
+
+            {activeTab !== 'leave-quota' ? (
+              <form onSubmit={handleSave} className="lq-stack" noValidate>
+                {saveError && (
+                  <ErrorMessage
+                    title="ไม่สามารถบันทึกการแก้ไขได้"
+                    error={saveError}
+                    onDismiss={() => setSaveError(null)}
+                    showCode
+                  />
+                )}
 
             {/* Tab 1: ข้อมูลส่วนตัว */}
             {activeTab === 'personal' && (
@@ -1084,7 +1203,7 @@ function EmployeeDetailModalContent({
               </div>
             )}
 
-            {/* Footer */}
+            {/* Footer สำหรับแท็บ 1–3 */}
             <div className="emp-modal-foot">
               <div className="mut">
                 {canManage
@@ -1107,7 +1226,203 @@ function EmployeeDetailModalContent({
                 )}
               </div>
             </div>
-          </form>
+              </form>
+            ) : (
+              canManage && (
+                <div
+                  id={`${baseId}-panel-leave-quota`}
+                  role="tabpanel"
+                  aria-labelledby={`${baseId}-tab-leave-quota`}
+                  className="lq-stack"
+                >
+                  {adjustSuccess && (
+                    <div className="lq-banner lq-banner--success" role="status">
+                      <span>{adjustSuccess}</span>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => setAdjustSuccess('')}
+                      >
+                        ปิด
+                      </button>
+                    </div>
+                  )}
+
+                  {adjustTarget && (
+                    <form
+                      onSubmit={handleAdjustSubmit}
+                      className="lq-adjust-box"
+                      noValidate
+                    >
+                      <div className="lq-adjust-box__head">
+                        <div>
+                          <h4 className="lq-adjust-box__title">
+                            ปรับยอด / เพิ่มวันลา — {adjustTarget.leave_type_name}
+                            {adjustYear ? ` (ปี ${adjustYear})` : ''}
+                          </h4>
+                          <p className="lq-adjust-box__summary">
+                            สิทธิ์ปัจจุบัน: {formatDays(adjustTarget.entitled_days)} วัน · ยกมา:{' '}
+                            {formatDays(adjustTarget.carried_days)} วัน · ใช้ไป:{' '}
+                            {formatDays(adjustTarget.used_days)} วัน · คงเหลือ:{' '}
+                            {formatDays(adjustTarget.remaining_days)} วัน
+                          </p>
+                        </div>
+                      </div>
+
+                      {adjustError && (
+                        <ErrorMessage
+                          title="ไม่สามารถบันทึกการปรับยอดได้"
+                          error={adjustError}
+                          onDismiss={() => setAdjustError(null)}
+                          showCode
+                        />
+                      )}
+
+                      <div className="lq-mode-group" role="group" aria-label="รูปแบบการปรับยอดวันลา">
+                        <button
+                          type="button"
+                          className={`lq-mode-btn ${adjustMode === 'delta' ? 'lq-mode-btn--active' : ''}`}
+                          onClick={() => {
+                            setAdjustMode('delta')
+                            setAdjustValue('')
+                            setAdjustFieldErrors({})
+                          }}
+                        >
+                          ปรับเพิ่ม / ลดจำนวนวัน
+                        </button>
+                        <button
+                          type="button"
+                          className={`lq-mode-btn ${adjustMode === 'set' ? 'lq-mode-btn--active' : ''}`}
+                          onClick={() => {
+                            setAdjustMode('set')
+                            setAdjustValue(String(adjustTarget.entitled_days))
+                            setAdjustFieldErrors({})
+                          }}
+                        >
+                          กำหนดสิทธิ์ต่อปีใหม่
+                        </button>
+                      </div>
+
+                      <div className="lq-adjust-grid">
+                        <FormField
+                          label={
+                            adjustMode === 'set'
+                              ? 'สิทธิ์ต่อปีใหม่ (วัน)'
+                              : 'จำนวนวันที่ปรับ (วัน — ใส่เครื่องหมายลบเพื่อลด)'
+                          }
+                          htmlFor={`${baseId}-lq-val`}
+                          required
+                          error={adjustFieldErrors.value}
+                        >
+                          <input
+                            id={`${baseId}-lq-val`}
+                            type="number"
+                            step="0.5"
+                            className="input-control"
+                            value={adjustValue}
+                            placeholder={adjustMode === 'set' ? 'เช่น 8 หรือ 6.5' : 'เช่น 2, -1 หรือ 0.5'}
+                            onChange={(e) => {
+                              setAdjustValue(e.target.value)
+                              if (adjustFieldErrors.value) {
+                                setAdjustFieldErrors((prev) => ({ ...prev, value: undefined }))
+                              }
+                            }}
+                          />
+                        </FormField>
+
+                        {adjustPreview && (
+                          <div
+                            className={`lq-preview-box ${
+                              adjustPreview.invalid ? 'lq-preview-box--danger' : ''
+                            }`}
+                          >
+                            <span>
+                              สิทธิ์ต่อปีหลังปรับ:{' '}
+                              <strong>{formatDays(adjustPreview.entitled)} วัน</strong>
+                            </span>
+                            <span>
+                              คงเหลือคาดการณ์:{' '}
+                              <strong>{formatDays(adjustPreview.remaining)} วัน</strong>
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="lq-adjust-grid__full">
+                          <FormField
+                            label="เหตุผลในการปรับยอด"
+                            htmlFor={`${baseId}-lq-reason`}
+                            required
+                            error={adjustFieldErrors.reason}
+                          >
+                            <textarea
+                              id={`${baseId}-lq-reason`}
+                              rows={2}
+                              className="input-control"
+                              value={adjustReason}
+                              placeholder="ระบุเหตุผล เช่น ปรับสิทธิ์ตามอายุงาน หรืออนุมัติวันลาพิเศษ"
+                              onChange={(e) => {
+                                setAdjustReason(e.target.value)
+                                if (adjustFieldErrors.reason) {
+                                  setAdjustFieldErrors((prev) => ({ ...prev, reason: undefined }))
+                                }
+                              }}
+                            />
+                          </FormField>
+                        </div>
+                      </div>
+
+                      <div className="lq-banner lq-banner--warning" role="note">
+                        หมายเหตุ: การปรับยอดวันลาทุกครั้งจะถูกบันทึกชื่อผู้ดำเนินการ วันเวลา
+                        และเหตุผลลงในประวัติระบบ (Audit Log) โดยอัตโนมัติ
+                      </div>
+
+                      <div className="lq-adjust-actions">
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={handleCancelAdjust}
+                          disabled={adjustSaving}
+                        >
+                          ยกเลิก
+                        </button>
+                        <button
+                          type="submit"
+                          className="btn btn-primary"
+                          disabled={adjustSaving}
+                        >
+                          {adjustSaving ? 'กำลังบันทึก...' : 'บันทึกการปรับยอด'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  <LeaveQuotaTable
+                    mode="employee"
+                    employeeId={detail.id}
+                    editable={canManage}
+                    refreshKey={quotaRefreshKey}
+                    onSelectAdjust={handleOpenAdjust}
+                  />
+
+                  <div className="emp-modal-foot">
+                    <div className="mut">
+                      ทุกการปรับยอดโควตาวันลาจะถูกบันทึกลงประวัติระบบ (Audit Log) อัตโนมัติ
+                    </div>
+                    <div className="emp-modal-foot__actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={onClose}
+                        disabled={adjustSaving}
+                      >
+                        ปิด
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )
+            )}
+          </div>
         )}
       </div>
     </div>

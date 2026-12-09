@@ -1,0 +1,1013 @@
+/* Feature 6: โควตาวันลาและกติกาวันลา (ใช้ Design Tokens จาก tokens.css 100%) */
+
+.lq-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.lq-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.lq-toolbar__title-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.lq-toolbar__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lq-toolbar__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.lq-year-select {
+  min-height: var(--touch-target-min);
+  min-width: 170px;
+}
+
+/* แบนเนอร์หมายเหตุสถานะทดลองงาน / Audit Log */
+.lq-banner {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card-subtle);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.lq-banner--warning {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-dark);
+}
+
+.lq-banner--success {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.lq-banner--info {
+  background: var(--bg-card-subtle);
+  border-color: var(--border-color);
+  color: var(--text-muted);
+}
+
+/* เซลล์ตัวเลขโควตา */
+.lq-type-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.lq-type-cell__name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.lq-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lq-num--remaining-ok {
+  font-weight: 700;
+  color: var(--color-success);
+}
+
+.lq-num--remaining-zero {
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.lq-sub-note {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  margin-top: var(--space-1);
+}
+
+.lq-action-btn {
+  min-height: var(--touch-target-min);
+}
+
+/* ฟอร์มปรับยอด / เพิ่มวันลา Inline (Tab 4 EmployeeDetailModal) */
+.lq-adjust-box {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.lq-adjust-box__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.lq-adjust-box__title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lq-adjust-box__summary {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.lq-mode-group {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.lq-mode-btn {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lq-mode-btn--active {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.lq-mode-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.lq-adjust-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.lq-adjust-grid__full {
+  grid-column: 1 / -1;
+}
+
+.lq-preview-box {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.lq-preview-box--danger {
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.lq-adjust-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* หน้ากติกาวันลา (/leave-rules) */
+.lq-page-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.lq-page-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lq-page-desc {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.lq-tabs-bar {
+  display: flex;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--border-color);
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+}
+
+.lq-tab-btn {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lq-tab-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-subtle);
+}
+
+.lq-tab-btn--active {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-color: var(--border-color);
+  border-bottom-color: var(--color-primary);
+}
+
+.lq-tab-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.lq-holiday-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lq-holiday-nav__btn {
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+}
+
+.lq-holiday-nav__label {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  padding: 0 var(--space-2);
+}
+
+/* ================= Responsive Breakpoints (GEMINI.md) ================= */
+
+/* Mobile: <= 767px */
+@media (max-width: 767px) {
+  .lq-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lq-toolbar__controls {
+    width: 100%;
+  }
+
+  .lq-year-select {
+    width: 100%;
+  }
+
+  .lq-adjust-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lq-mode-group {
+    flex-direction: column;
+  }
+
+  .lq-mode-btn {
+    width: 100%;
+  }
+
+  .lq-adjust-actions {
+    flex-direction: column-reverse;
+  }
+
+  .lq-adjust-actions .btn {
+    width: 100%;
+    min-height: var(--touch-target-min);
+  }
+
+  .lq-banner--success {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Tablet: 768px - 1024px */
+@media (min-width: 768px) and (max-width: 1024px) {
+  .lq-adjust-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Desktop: >= 1025px */
+@media (min-width: 1025px) {
+  .lq-adjust-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Modal ดูกติกาวันลา และส่วนหัวหน้า /leave (F6) */
+.lq-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lq-page-head__title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lq-page-head__sub {
+  margin: 4px 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.lq-touch-btn {
+  min-height: var(--touch-target-min);
+}
+
+.lq-f5-note {
+  background: var(--bg-surface-subtle);
+  border: 1px dashed var(--border-color);
+}
+
+.lq-f5-note__title {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lq-f5-note__desc {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.lq-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--bg-backdrop);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 120;
+}
+
+.lq-modal {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 820px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+}
+
+.lq-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.lq-modal__title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lq-modal__sub {
+  margin: 4px 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.lq-modal__body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lq-modal__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-color);
+}
+
+@media (max-width: 767px) {
+  .lq-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .lq-modal {
+    max-width: 100%;
+    max-height: 88vh;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  }
+}
+
+/* ================= F5 + F6 Combined Styles (100% Design Tokens) ================= */
+
+.lq-modal--sm {
+  max-width: 560px;
+}
+
+.lq-modal {
+  background: var(--bg-card);
+}
+
+.lq-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* SECTION 1: SVG Ring Chart KPI Cards */
+.lq-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.lq-kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  box-shadow: var(--shadow-sm);
+}
+
+.lq-kpi-card--skeleton {
+  opacity: 0.7;
+}
+
+.lq-kpi-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lq-kpi-card__label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.lq-kpi-card__val-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+}
+
+.lq-kpi-card__val {
+  font-size: var(--text-kpi);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-kpi-card__unit {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.lq-kpi-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.lq-kpi-card__pending {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+.lq-ring-wrap {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.lq-ring-svg {
+  width: 56px;
+  height: 56px;
+  transform: rotate(-90deg);
+  display: block;
+}
+
+.lq-ring-track {
+  fill: none;
+  stroke: var(--border-color);
+  stroke-width: 5;
+}
+
+.lq-ring-fill {
+  fill: none;
+  stroke: var(--color-secondary-2);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.25s ease;
+}
+
+.lq-ring-card--primary .lq-ring-fill {
+  stroke: var(--color-primary);
+}
+
+.lq-ring-card--info .lq-ring-fill {
+  stroke: var(--color-secondary-2);
+}
+
+.lq-ring-card--success .lq-ring-fill {
+  stroke: var(--color-success-solid);
+}
+
+.lq-ring-card--warning .lq-ring-fill {
+  stroke: var(--color-warning);
+}
+
+.lq-ring-pct {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* SECTION 2: Leave Request Form + Validation Box */
+.lq-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.lq-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.lq-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.lq-field--full {
+  grid-column: 1 / -1;
+}
+
+.lq-field__label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.lq-req {
+  color: var(--color-danger);
+}
+
+.lq-touch-input {
+  min-height: var(--touch-target-min);
+}
+
+.lq-textarea {
+  min-height: 84px;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+  font-family: var(--font-sans);
+}
+
+.lq-file-input {
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-3);
+}
+
+.lq-field__hint {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.lq-val-box {
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+
+.lq-val-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.lq-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* SECTION 2B: 7-Column Team Calendar */
+.lq-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.lq-cal-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lq-cal-nav-btn {
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.lq-cal-month-title {
+  min-width: 140px;
+  text-align: center;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lq-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.lq-cal-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.lq-cal-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.lq-cal-dot--me {
+  background: var(--color-secondary-2);
+}
+
+.lq-cal-dot--team {
+  background: var(--color-warning);
+}
+
+.lq-cal-dot--holiday {
+  background: var(--color-primary);
+}
+
+.lq-cal-dot--wknd {
+  background: var(--border-strong);
+}
+
+.lq-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+}
+
+.lq-cal-dow {
+  text-align: center;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: var(--space-1) 0;
+}
+
+.lq-cal-dow--wknd {
+  color: var(--text-sidebar-group);
+}
+
+.lq-cal-cell {
+  min-height: 76px;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: var(--space-1);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lq-cal-cell:not(:disabled):hover {
+  border-color: var(--color-secondary-2-border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.lq-cal-cell:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.lq-cal-cell--empty {
+  background: transparent;
+  border-color: transparent;
+  cursor: default;
+}
+
+.lq-cal-cell--wknd {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.lq-cal-cell--today {
+  border: 2px solid var(--color-secondary-2);
+}
+
+.lq-cal-cell--me {
+  background: var(--color-secondary-2-tint);
+  border-color: var(--color-secondary-2-border);
+}
+
+.lq-cal-cell--team {
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning-border);
+}
+
+.lq-cal-cell--holiday {
+  background: var(--color-primary-soft);
+  border-color: var(--color-danger-border);
+}
+
+.lq-cal-cell--overlap {
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger);
+}
+
+.lq-cal-cell__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.lq-cal-cell__num {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lq-cal-today-pill {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-secondary-2);
+  background: var(--color-secondary-2-soft);
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+}
+
+.lq-cal-cell__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.lq-cal-chip {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.lq-cal-chip--me {
+  background: var(--color-secondary-2-soft);
+  color: var(--color-secondary-2-dark);
+}
+
+.lq-cal-chip--team {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-dark);
+}
+
+.lq-cal-chip--holiday {
+  background: var(--color-danger-bg);
+  color: var(--color-primary-text-dark);
+}
+
+.lq-holiday-box {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.lq-holiday-box__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lq-holiday-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.lq-holiday-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--border-color);
+  font-size: var(--text-xs);
+  color: var(--text-primary);
+}
+
+.lq-holiday-chip__date {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* SECTION 3: My Leaves Table */
+.lq-filter-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.lq-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.lq-ceo-comment-note {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-warning-dark);
+}
+
+/* ================= F5 + F6 Responsive Breakpoints ================= */
+
+/* Tablet: 768px - 1024px */
+@media (min-width: 768px) and (max-width: 1024px) {
+  .lq-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lq-cal-cell {
+    min-height: 68px;
+    padding: var(--space-1);
+  }
+}
+
+/* Mobile: <= 767px */
+@media (max-width: 767px) {
+  .lq-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lq-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lq-form-actions .btn {
+    width: 100%;
+  }
+
+  .lq-cal-grid {
+    gap: var(--space-1);
+    padding: var(--space-2);
+  }
+
+  .lq-cal-cell {
+    min-height: 58px;
+    padding: var(--space-1);
+  }
+
+  .lq-cal-today-pill {
+    display: none;
+  }
+
+  .lq-holiday-list {
+    grid-template-columns: 1fr;
+  }
+
+  .lq-filter-row {
+    width: 100%;
+  }
+
+  .lq-filter-row .input-control {
+    flex: 1 1 140px;
+  }
+}

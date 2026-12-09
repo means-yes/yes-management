@@ -36,7 +36,6 @@ export const PERSONAL_NAV_GROUPS = [
     items: [
       { path: '/attendance', label: 'ลงเวลาและประวัติ', icon: 'clock', roles: ALL_ROLES },
       { path: '/leave', label: 'ใบลา', icon: 'file', roles: ALL_ROLES },
-      { path: '/leave-rules', label: 'กติกาวันลา', icon: 'book', roles: ALL_ROLES },
       { path: '/my-assets', label: 'ทรัพย์สินของฉัน', icon: 'monitor', roles: ALL_ROLES },
       { path: '/profile', label: 'ข้อมูลของฉัน', icon: 'user', roles: ALL_ROLES },
     ],

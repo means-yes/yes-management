@@ -14,6 +14,7 @@ import UsersPage from './pages/admin/UsersPage.jsx'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx'
 import LoginPage from './pages/auth/LoginPage.jsx'
 import VerifyEmailPage from './pages/auth/VerifyEmailPage.jsx'
+import LeavePage from './pages/personal/LeavePage.jsx'
 import ProfilePage from './pages/personal/ProfilePage.jsx'
 
 function RequireAuth({ children }) {
@@ -113,26 +114,11 @@ export default function App() {
               path="/leave"
               element={
                 <RequireRole allowedRoles={ALL_ROLES}>
-                  <PlaceholderPage
-                    title="ใบลา"
-                    featureLabel="F5 การลา"
-                    description="ยื่นใบลา แนบใบรับรองแพทย์ แก้ไขเหตุผล และติดตามสถานะคำขอ"
-                  />
+                  <LeavePage />
                 </RequireRole>
               }
             />
-            <Route
-              path="/leave-rules"
-              element={
-                <RequireRole allowedRoles={ALL_ROLES}>
-                  <PlaceholderPage
-                    title="กติกาวันลา"
-                    featureLabel="F6 โควตาวันลา / F9 วันหยุด"
-                    description="แสดงกติกาการลาแต่ละประเภทจากระบบและปฏิทินวันหยุดประจำปี"
-                  />
-                </RequireRole>
-              }
-            />
+            <Route path="/leave-rules" element={<Navigate to="/leave" replace />} />
             <Route
               path="/my-assets"
               element={

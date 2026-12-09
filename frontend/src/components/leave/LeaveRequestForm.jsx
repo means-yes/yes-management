@@ -1,0 +1,467 @@
+import { useId, useMemo, useState } from 'react'
+import { formatDays } from '../../api/leaveQuota.js'
+import {
+  createLeaveRequest,
+  expandDateRange,
+  getWeekdayOfDate,
+  mapLeaveError,
+  parseIsoDate,
+} from '../../api/leaves.js'
+import { ErrorMessage, StatusBadge } from '../common/index.js'
+import './leave-quota.css'
+
+const PERIOD_OPTIONS = [
+  { value: 'full', label: 'เต็มวัน (1 วัน)' },
+  { value: 'am', label: 'ครึ่งเช้า (0.5 วัน)' },
+  { value: 'pm', label: 'ครึ่งบ่าย (0.5 วัน)' },
+]
+
+/**
+ * ฟอร์มยื่นใบลาใหม่ + กล่องตรวจสอบเงื่อนไขแบบเรียลไทม์ (อ้างอิง mockup leave.html SECTION 2)
+ * อ่านกติกาทุกข้อจาก API (leaveTypes, quotas, holidays, teamLeaves) ห้าม hard-code
+ */
+export default function LeaveRequestForm({
+  leaveTypes = [],
+  quotas = [],
+  holidays = [],
+  teamLeaves = [],
+  isProbation = false,
+  initialValues = null,
+  onSubmitted = null,
+}) {
+  const typeId = useId()
+  const periodId = useId()
+  const startId = useId()
+  const endId = useId()
+  const reasonId = useId()
+  const fileId = useId()
+
+  const defaultTypeId =
+    initialValues?.leave_type_id ?? (leaveTypes.length > 0 ? leaveTypes[0].id : '')
+
+  const [leaveTypeId, setLeaveTypeId] = useState(String(defaultTypeId || ''))
+  const [period, setPeriod] = useState(initialValues?.period || 'full')
+  const [startDate, setStartDate] = useState(initialValues?.start_date || '')
+  const [endDate, setEndDate] = useState(initialValues?.end_date || initialValues?.start_date || '')
+  const [reason, setReason] = useState(initialValues?.reason || '')
+  const [medicalFile, setMedicalFile] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState(null)
+  const [successMsg, setSuccessMsg] = useState('')
+
+  const activeLeaveTypeId = leaveTypeId || (leaveTypes.length > 0 ? String(leaveTypes[0].id) : '')
+
+  const selectedType = useMemo(
+    () => leaveTypes.find((lt) => String(lt.id) === String(activeLeaveTypeId)) || null,
+    [leaveTypes, activeLeaveTypeId],
+  )
+
+  const selectedQuota = useMemo(
+    () => quotas.find((q) => String(q.leave_type_id) === String(activeLeaveTypeId)) || null,
+    [quotas, activeLeaveTypeId],
+  )
+
+  const holidaySet = useMemo(() => new Set(holidays.map((h) => h.date)), [holidays])
+
+  const teamLeaveDates = useMemo(() => {
+    const map = new Map()
+    for (const item of teamLeaves) {
+      if (item.status === 'rejected' || item.status === 'cancelled') continue
+      const dates = expandDateRange(item.start_date, item.end_date)
+      for (const d of dates) {
+        const list = map.get(d) || []
+        list.push(item.employee_label || 'เพื่อนร่วมทีม')
+        map.set(d, list)
+      }
+    }
+    return map
+  }, [teamLeaves])
+
+  const effectiveEndDate = period === 'full' ? endDate || startDate : startDate
+
+  const validation = useMemo(() => {
+    if (!selectedType || !startDate) {
+      return {
+        ready: false,
+        netDays: 0,
+        excludedHolidays: 0,
+        quotaOk: true,
+        overlapOk: true,
+        overlapDates: [],
+        certRequired: false,
+        certOk: true,
+        probationBlocked: Boolean(isProbation && selectedType && !selectedType.allow_during_probation),
+        dateValid: true,
+      }
+    }
+
+    if (effectiveEndDate < startDate) {
+      return {
+        ready: false,
+        netDays: 0,
+        excludedHolidays: 0,
+        quotaOk: true,
+        overlapOk: true,
+        overlapDates: [],
+        certRequired: false,
+        certOk: true,
+        probationBlocked: Boolean(isProbation && !selectedType.allow_during_probation),
+        dateValid: false,
+      }
+    }
+
+    const rawDates = expandDateRange(startDate, effectiveEndDate)
+    let workingDates = []
+    let excludedHolidays = 0
+
+    for (const iso of rawDates) {
+      const parsed = parseIsoDate(iso)
+      if (!parsed) continue
+      const dow = getWeekdayOfDate(parsed.year, parsed.month, parsed.day)
+      const isWeekend = dow === 0 || dow === 6
+      const isCompanyHoliday = holidaySet.has(iso)
+
+      if (selectedType.count_holidays) {
+        workingDates.push(iso)
+      } else if (isWeekend || isCompanyHoliday) {
+        excludedHolidays += 1
+      } else {
+        workingDates.push(iso)
+      }
+    }
+
+    const netDays =
+      period === 'full' ? workingDates.length : workingDates.length > 0 ? 0.5 : 0
+
+    const remaining = selectedQuota ? Number(selectedQuota.remaining_days || 0) : 0
+    const quotaOk = netDays > 0 && remaining >= netDays
+
+    const overlapDates = []
+    if (!selectedType.allow_team_overlap) {
+      for (const iso of workingDates) {
+        if (teamLeaveDates.has(iso)) {
+          overlapDates.push(iso)
+        }
+      }
+    }
+    const overlapOk = overlapDates.length === 0
+
+    const certThreshold = Number(selectedType.require_medical_cert_days || 0)
+    const certRequired = certThreshold > 0 && netDays >= certThreshold
+    const certOk = !certRequired || Boolean(medicalFile)
+    const probationBlocked = Boolean(isProbation && !selectedType.allow_during_probation)
+
+    return {
+      ready: true,
+      netDays,
+      excludedHolidays,
+      quotaOk,
+      overlapOk,
+      overlapDates,
+      certRequired,
+      certOk,
+      probationBlocked,
+      dateValid: true,
+    }
+  }, [
+    selectedType,
+    selectedQuota,
+    startDate,
+    effectiveEndDate,
+    period,
+    holidaySet,
+    teamLeaveDates,
+    medicalFile,
+    isProbation,
+  ])
+
+  const canSubmit =
+    !submitting &&
+    validation.ready &&
+    validation.dateValid &&
+    validation.netDays > 0 &&
+    validation.quotaOk &&
+    validation.overlapOk &&
+    validation.certOk &&
+    !validation.probationBlocked &&
+    reason.trim().length > 0
+
+  function handlePeriodChange(nextPeriod) {
+    setPeriod(nextPeriod)
+    if (nextPeriod !== 'full' && startDate) {
+      setEndDate(startDate)
+    }
+  }
+
+  function handleStartDateChange(value) {
+    setStartDate(value)
+    if (period !== 'full' || !endDate || endDate < value) {
+      setEndDate(value)
+    }
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    if (!canSubmit || !selectedType) return
+
+    setSubmitting(true)
+    setError(null)
+    setSuccessMsg('')
+
+    try {
+      let payload
+      if (medicalFile) {
+        const fd = new FormData()
+        fd.append('leave_type_id', String(selectedType.id))
+        fd.append('leave_type_name', selectedType.name)
+        fd.append('period', period)
+        fd.append('start_date', startDate)
+        fd.append('end_date', effectiveEndDate)
+        fd.append('total_days', String(validation.netDays))
+        fd.append('reason', reason.trim())
+        fd.append('medical_cert', medicalFile)
+        payload = fd
+      } else {
+        payload = {
+          leave_type_id: selectedType.id,
+          leave_type_name: selectedType.name,
+          period,
+          start_date: startDate,
+          end_date: effectiveEndDate,
+          total_days: validation.netDays,
+          reason: reason.trim(),
+        }
+      }
+
+      const res = await createLeaveRequest(payload)
+      setSuccessMsg(res?.message || 'ยื่นคำขอใบลาเรียบร้อยแล้ว')
+      setReason('')
+      setMedicalFile(null)
+      if (typeof onSubmitted === 'function') {
+        onSubmitted(res?.data || null)
+      }
+    } catch (err) {
+      setError(mapLeaveError(err))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <section className="card card-stack" aria-label="แบบฟอร์มยื่นใบลาใหม่">
+      <div className="lq-section-head">
+        <div>
+          <h3 className="lq-toolbar__title">ยื่นใบลาใหม่</h3>
+          <p className="lq-page-head__sub">
+            ระบบคำนวณวันลาสุทธิ ตรวจโควตาคงเหลือ และการลาซ้อนในทีมให้อัตโนมัติตามกติกาบริษัท
+          </p>
+        </div>
+      </div>
+
+      {successMsg && (
+        <div className="lq-banner lq-banner--success" role="status">
+          <span>{successMsg}</span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setSuccessMsg('')}
+          >
+            ปิด
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <ErrorMessage
+          title="ไม่สามารถยื่นคำขอใบลาได้"
+          error={error}
+          showCode
+          onDismiss={() => setError(null)}
+        />
+      )}
+
+      <form className="lq-form" onSubmit={handleSubmit} noValidate>
+        <div className="lq-form-grid">
+          <div className="lq-field">
+            <label htmlFor={typeId} className="lq-field__label">
+              ประเภทการลา <span className="lq-req">*</span>
+            </label>
+            <select
+              id={typeId}
+              className="input-control lq-touch-input"
+              value={activeLeaveTypeId}
+              onChange={(e) => setLeaveTypeId(e.target.value)}
+              disabled={submitting || leaveTypes.length === 0}
+            >
+              {leaveTypes.map((lt) => (
+                <option key={lt.id} value={String(lt.id)}>
+                  {lt.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lq-field">
+            <label htmlFor={periodId} className="lq-field__label">
+              ช่วงเวลาที่ลา <span className="lq-req">*</span>
+            </label>
+            <select
+              id={periodId}
+              className="input-control lq-touch-input"
+              value={period}
+              onChange={(e) => handlePeriodChange(e.target.value)}
+              disabled={submitting}
+            >
+              {PERIOD_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lq-field">
+            <label htmlFor={startId} className="lq-field__label">
+              วันที่เริ่มลา <span className="lq-req">*</span>
+            </label>
+            <input
+              id={startId}
+              type="date"
+              className="input-control lq-touch-input"
+              value={startDate}
+              onChange={(e) => handleStartDateChange(e.target.value)}
+              disabled={submitting}
+              required
+            />
+          </div>
+
+          <div className="lq-field">
+            <label htmlFor={endId} className="lq-field__label">
+              วันที่สิ้นสุด <span className="lq-req">*</span>
+            </label>
+            <input
+              id={endId}
+              type="date"
+              className="input-control lq-touch-input"
+              value={effectiveEndDate}
+              min={startDate || undefined}
+              onChange={(e) => setEndDate(e.target.value)}
+              disabled={submitting || period !== 'full'}
+              required
+            />
+          </div>
+
+          <div className="lq-field lq-field--full">
+            <label htmlFor={reasonId} className="lq-field__label">
+              เหตุผลการลา <span className="lq-req">*</span>
+            </label>
+            <textarea
+              id={reasonId}
+              className="input-control lq-textarea"
+              rows={3}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="กรุณาระบุเหตุผลการลาให้ชัดเจน..."
+              disabled={submitting}
+              required
+            />
+          </div>
+
+          <div className="lq-field lq-field--full">
+            <label htmlFor={fileId} className="lq-field__label">
+              แนบใบรับรองแพทย์ (PDF, JPG, PNG){' '}
+              {validation.certRequired && <span className="lq-req">* บังคับแนบ</span>}
+            </label>
+            <input
+              id={fileId}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              className="input-control lq-file-input"
+              onChange={(e) => setMedicalFile(e.target.files?.[0] || null)}
+              disabled={submitting}
+            />
+            {selectedType && selectedType.require_medical_cert_days > 0 && (
+              <span className="lq-field__hint">
+                ประเภท {selectedType.name} บังคับแนบใบรับรองแพทย์เมื่อลาติดกันตั้งแต่{' '}
+                {selectedType.require_medical_cert_days} วันขึ้นไป
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Validation Status Box */}
+        <div className="lq-val-box" aria-live="polite">
+          <div className="lq-val-row">
+            <span>จำนวนวันลาสุทธิ</span>
+            <strong>
+              {validation.ready ? `${formatDays(validation.netDays)} วัน` : 'กรุณาเลือกวันที่ลา'}
+              {validation.excludedHolidays > 0 &&
+                ` (หักวันหยุด ${validation.excludedHolidays} วัน)`}
+            </strong>
+          </div>
+
+          {!validation.dateValid && (
+            <div className="lq-val-row">
+              <span>ความถูกต้องของช่วงวันที่</span>
+              <StatusBadge variant="danger" label="วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มลา" />
+            </div>
+          )}
+
+          {validation.probationBlocked && (
+            <div className="lq-val-row">
+              <span>สิทธิ์ช่วงทดลองงาน</span>
+              <StatusBadge variant="danger" label="ยังไม่สามารถใช้สิทธิ์ประเภทนี้ระหว่างทดลองงาน" />
+            </div>
+          )}
+
+          {validation.ready && validation.dateValid && (
+            <>
+              <div className="lq-val-row">
+                <span>
+                  โควตาคงเหลือ ({selectedType?.name || '-'}):{' '}
+                  {selectedQuota ? `${formatDays(selectedQuota.remaining_days)} วัน` : '0 วัน'}
+                </span>
+                <StatusBadge
+                  variant={validation.quotaOk ? 'success' : 'danger'}
+                  label={validation.quotaOk ? 'โควตาเพียงพอ' : 'โควตาไม่เพียงพอ'}
+                />
+              </div>
+
+              <div className="lq-val-row">
+                <span>การลาซ้อนในทีม</span>
+                <StatusBadge
+                  variant={validation.overlapOk ? 'success' : 'danger'}
+                  label={
+                    validation.overlapOk
+                      ? 'ไม่พบการลาซ้อนในทีม'
+                      : `ซ้อนกับเพื่อนร่วมทีม (${validation.overlapDates.length} วัน)`
+                  }
+                />
+              </div>
+
+              {validation.certRequired && (
+                <div className="lq-val-row">
+                  <span>เอกสารใบรับรองแพทย์</span>
+                  <StatusBadge
+                    variant={validation.certOk ? 'success' : 'warning'}
+                    label={validation.certOk ? 'แนบไฟล์เรียบร้อยแล้ว' : 'กรุณาแนบไฟล์ใบรับรองแพทย์'}
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="lq-form-actions">
+          <button
+            type="submit"
+            className="btn btn-primary lq-touch-btn"
+            disabled={!canSubmit}
+          >
+            {submitting ? 'กำลังส่งคำขอ...' : 'ส่งคำขอใบลา'}
+          </button>
+        </div>
+      </form>
+    </section>
+  )
+}
