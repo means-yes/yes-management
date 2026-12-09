@@ -22,17 +22,22 @@ use Illuminate\Support\Facades\DB;
  */
 class QuotaManager
 {
-    /** @return list<int> ปีที่ดูโควตาได้ ตั้งแต่ปีที่เริ่มรอบการจ้างปัจจุบันถึงปีปัจจุบัน (ยังไม่เปิดปีหน้า · er-diagram.md จ.1 ข้อ A12) */
+    /**
+     * @return list<int> ปีที่ดูโควตาได้ ตั้งแต่ปีที่เริ่มรอบการจ้างปัจจุบันถึงปีหน้า
+     *                   ปีหน้าเปิดเพื่อให้ยื่นลาล่วงหน้าได้ (er-diagram.md A12 · ตกลง 10 ธ.ค. 2569)
+     */
     public static function availableYears(Employee $employee): array
     {
         $current = now()->year;
+        $last = $current + 1;
         $start = $employee->currentPeriod?->start_date?->year ?? $current;
         $stored = LeaveQuota::where('employee_id', $employee->id)->pluck('year')->all();
 
-        $years = array_unique([...range(min($start, $current), $current), ...$stored]);
+        // ปีปัจจุบันอยู่ในรายการเสมอ แม้วันเริ่มงานจะอยู่ปีหน้า (เช่น listener หลังผ่านทดลองงานอ่านโควตาปีปัจจุบัน)
+        $years = array_unique([...range(min($start, $current), $last), ...$stored]);
         rsort($years);
 
-        return array_values(array_filter($years, fn (int $y) => $y <= $current));
+        return array_values(array_filter($years, fn (int $y) => $y <= $last));
     }
 
     /** @return Collection<int, LeaveQuota> */
@@ -44,13 +49,21 @@ class QuotaManager
             ]);
         }
 
+        // ปีปัจจุบันตัดสินจากวันนี้ · ปีก่อนจาก 31 ธ.ค. ของปีนั้น · ปีหน้าจาก 1 ม.ค. ของปีนั้น (ใช้สถานะทดลองงานปัจจุบัน)
         $isCurrent = $year === now()->year;
-        $asOf = $isCurrent ? now() : Carbon::create($year, 12, 31, 23, 59, 59);
-        $inProbation = self::inProbation($employee, $asOf, $isCurrent);
+        $isFuture = $year > now()->year;
+        $asOf = match (true) {
+            $isCurrent => now(),
+            $isFuture => Carbon::create($year, 1, 1),
+            default => Carbon::create($year, 12, 31, 23, 59, 59),
+        };
+        $inProbation = self::inProbation($employee, $asOf, $isCurrent || $isFuture);
+        // แถว auto ของปีปัจจุบันและปีหน้าคำนวณใหม่ทุกครั้ง เพราะสถานะทดลองงานและค่าใน LEAVE_TYPE อาจเปลี่ยนก่อนถึงปี
+        $refresh = $isCurrent || $isFuture;
         $periodStart = $employee->currentPeriod?->start_date;
         $existing = LeaveQuota::where('employee_id', $employee->id)->where('year', $year)->get()->keyBy('leave_type_id');
 
-        DB::transaction(function () use ($employee, $year, $isCurrent, $asOf, $inProbation, $periodStart, $existing) {
+        DB::transaction(function () use ($employee, $year, $refresh, $asOf, $inProbation, $periodStart, $existing) {
             foreach (LeaveType::orderBy('id')->get() as $type) {
                 $entitled = QuotaRule::entitled(
                     $type->default_days,
@@ -67,7 +80,7 @@ class QuotaManager
                         ['employee_id' => $employee->id, 'leave_type_id' => $type->id, 'year' => $year],
                         ['entitled_days' => $entitled, 'source' => LeaveQuota::AUTO],
                     );
-                } elseif ($isCurrent && $quota->source === LeaveQuota::AUTO && $quota->entitled_days !== $entitled) {
+                } elseif ($refresh && $quota->source === LeaveQuota::AUTO && $quota->entitled_days !== $entitled) {
                     $quota->update(['entitled_days' => $entitled]);
                 }
             }

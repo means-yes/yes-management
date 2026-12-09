@@ -8125,7 +8125,7 @@
                 }
               ]
             },
-            "description": "ทุก role · data: [{ id, leave_type_id, leave_type_name, period (full / am / pm), start_date, end_date, total_days (Backend คำนวณ), reason, status (pending / need_reason / approved / rejected), ceo_comment, edit_count, medical_cert_name, created_at }] · meta: { reason_edit_limit, server_date, current_year, available_years }"
+            "description": "ทุก role · data: [{ id, leave_type_id, leave_type_name, period (full / am / pm), start_date, end_date, total_days (Backend คำนวณ), original_period, period_change_reason, reason, status (pending / need_reason / approved / rejected / cancelled), ceo_comment, edit_count, medical_cert_name, created_at }] · meta: { reason_edit_limit, server_date, current_year, available_years }"
           },
           "response": []
         },
@@ -8162,10 +8162,56 @@
                 "leaves"
               ]
             },
-            "description": "ทุก role · ตอบ 201 · แนบใบรับรองแพทย์ให้ส่งแบบ form-data ช่อง medical_cert (PDF/JPG/PNG ไม่เกิน 5 MB) · Backend คำนวณจำนวนวันเอง ไม่นับเสาร์-อาทิตย์และวันหยุด ยกเว้นประเภทที่ counts_holidays · ครึ่งวันใช้ end_date = start_date · error 422: LEAVE_DATE_INVALID (นอกปีปัจจุบัน วันหยุดทั้งหมด หรือซ้อนกับใบลาของตนเอง), MEDICAL_CERT_REQUIRED, LEAVE_QUOTA_EXCEEDED (หักใบที่รออนุมัติด้วย), LEAVE_TEAM_OVERLAP",
+            "description": "ทุก role · ตอบ 201 · แนบใบรับรองแพทย์ให้ส่งแบบ form-data ช่อง medical_cert (PDF/JPG/PNG ไม่เกิน 5 MB) · Backend คำนวณจำนวนวันเองและเก็บที่ days · ครึ่งวันใช้ end_date = start_date · ยื่นได้ปีปัจจุบันและปีหน้า ใบหนึ่งอยู่ในปีเดียว (A12) · ลาครึ่งวันกลับไม่ทัน: ส่ง replaces_leave_id (ใบครึ่งวันเดิมสถานะ pending / need_reason / approved) และ period_change_reason ระบบยกเลิกใบเดิมและคืนโควตาถ้าอนุมัติแล้ว (422 LEAVE_REPLACE_INVALID) · error 422: LEAVE_DATE_INVALID, MEDICAL_CERT_REQUIRED, LEAVE_QUOTA_EXCEEDED (หักใบที่รออนุมัติด้วย), LEAVE_TEAM_OVERLAP",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"leave_type_id\": 2,\n  \"period\": \"full\",\n  \"start_date\": \"2027-03-02\",\n  \"end_date\": \"2027-03-03\",\n  \"reason\": \"ธุระส่วนตัว\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ยื่นเต็มวันแทนใบครึ่งวัน (ลาครึ่งวันกลับไม่ทัน)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/leaves",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leaves"
+              ]
+            },
+            "description": "เหมือน \"ยื่นใบลา\" แต่ส่ง replaces_leave_id และ period_change_reason · ใบใหม่ต้องเป็นเต็มวันและครอบคลุมวันของใบเดิม · response มี original_period และ period_change_reason",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"leave_type_id\": 2,\n  \"period\": \"full\",\n  \"start_date\": \"2027-03-02\",\n  \"end_date\": \"2027-03-02\",\n  \"reason\": \"ธุระส่วนตัว\",\n  \"replaces_leave_id\": 1,\n  \"period_change_reason\": \"ไข้ขึ้นช่วงบ่าย กลับมาทำงานไม่ทัน\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -8258,7 +8304,7 @@
                 "cancel"
               ]
             },
-            "description": "ยังไม่เปิด ตอบ 409 LEAVE_CANNOT_CANCEL จนกว่าทีมจะรับข้อเสนอ er-diagram.md จ.1 ข้อ A3 (สถานะ cancelled)"
+            "description": "เจ้าของใบลา · ยกเลิกได้เฉพาะสถานะ pending และ need_reason (A3) · ใบที่อนุมัติแล้วได้ 422 LEAVE_CANNOT_CANCEL · ใบของคนอื่นได้ 404 LEAVE_NOT_FOUND"
           },
           "response": []
         },

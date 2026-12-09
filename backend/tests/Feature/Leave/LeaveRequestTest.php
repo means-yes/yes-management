@@ -7,6 +7,7 @@ use App\Models\Employment;
 use App\Models\EmploymentPeriod;
 use App\Models\Holiday;
 use App\Models\HolidayCalendar;
+use App\Models\LeaveQuota;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Models\Probation;
@@ -170,19 +171,93 @@ class LeaveRequestTest extends EmployeeTestCase
             ->assertCreated()->assertJsonPath('data.total_days', 120);
     }
 
-    public function test_dates_must_be_in_current_year(): void
+    public function test_a12_next_year_allowed_but_not_beyond_or_across_years(): void
     {
-        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2028-01-04'])
+        // ปีหน้าใช้โควตาของปีหน้า จึงไม่ถูกหักจากปีนี้
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02', 'end_date' => '2027-03-04'])->assertCreated();
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2028-01-04', 'end_date' => '2028-01-06'])
+            ->assertCreated()->assertJsonPath('data.total_days', 3);
+
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2029-01-03'])
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_DATE_INVALID');
+        $this->submit('emp', ['leave_type_id' => $this->types['พักร้อน'], 'start_date' => '2027-12-30', 'end_date' => '2028-01-04'])
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_DATE_INVALID');
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2026-12-28'])
             ->assertStatus(422)->assertJsonPath('code', 'LEAVE_DATE_INVALID');
         $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-06']) // วันเสาร์
             ->assertStatus(422)->assertJsonPath('code', 'LEAVE_DATE_INVALID');
     }
 
-    public function test_cancel_is_not_available_yet(): void
+    public function test_a3_days_are_stored_at_submission(): void
+    {
+        $id = $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02', 'end_date' => '2027-03-03'])->json('data.id');
+        $this->assertSame(2.0, LeaveRequest::find($id)->days);
+    }
+
+    public function test_a3_employee_cancels_pending_leave_and_quota_is_freed(): void
+    {
+        $id = $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02', 'end_date' => '2027-03-04'])->json('data.id');
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-10'])->assertStatus(422); // ใช้ครบ 3 วัน
+
+        $this->as('lead')->postJson("/api/v1/leaves/{$id}/cancel")->assertNotFound();
+        $this->as('emp')->postJson("/api/v1/leaves/{$id}/cancel")->assertOk()
+            ->assertJsonPath('data.status', 'cancelled')->assertJsonPath('message', 'ยกเลิกคำขอใบลาเรียบร้อยแล้ว');
+        $this->as('emp')->postJson("/api/v1/leaves/{$id}/cancel")->assertStatus(422)->assertJsonPath('code', 'LEAVE_CANNOT_CANCEL');
+
+        // ใบที่ยกเลิกไม่กันโควตาและไม่นับลาซ้อน
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02'])->assertCreated();
+        $this->as('emp')->getJson('/api/v1/me/leaves?status=cancelled')->assertJsonCount(1, 'data');
+        // ใบที่ยกเลิกไม่ขึ้นในกล่องรออนุมัติ
+        $this->as('sa')->getJson('/api/v1/approvals?type=leave')->assertJsonPath('meta.total', 1);
+    }
+
+    public function test_approved_leave_cannot_be_cancelled_by_employee(): void
     {
         $id = $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02'])->json('data.id');
-        $this->as('emp')->postJson("/api/v1/leaves/{$id}/cancel")->assertStatus(409)->assertJsonPath('code', 'LEAVE_CANNOT_CANCEL');
-        $this->as('lead')->postJson("/api/v1/leaves/{$id}/cancel")->assertNotFound();
+        $this->as('sa')->postJson("/api/v1/approvals/leave/{$id}/approve")->assertOk();
+        $this->as('emp')->postJson("/api/v1/leaves/{$id}/cancel")->assertStatus(422)->assertJsonPath('code', 'LEAVE_CANNOT_CANCEL');
+    }
+
+    public function test_half_day_return_rule_replaces_approved_half_day_and_refunds_quota(): void
+    {
+        $half = $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'period' => 'am', 'start_date' => '2027-03-02'])->json('data.id');
+        $this->as('sa')->postJson("/api/v1/approvals/leave/{$half}/approve")->assertOk();
+        $quota = fn () => LeaveQuota::where('employee_id', $this->employeeId('emp'))->where('leave_type_id', $this->types['ลากิจ'])->where('year', 2027)->sole();
+        $this->assertSame(0.5, $quota()->used_days);
+
+        // ไม่ระบุเหตุผลการเปลี่ยน
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02', 'replaces_leave_id' => $half])
+            ->assertStatus(422)->assertJsonValidationErrors(['period_change_reason']);
+
+        $this->submit('emp', [
+            'leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02', 'replaces_leave_id' => $half,
+            'period_change_reason' => 'ไข้ขึ้นช่วงบ่าย กลับมาทำงานไม่ทัน',
+        ])->assertCreated()
+            ->assertJsonPath('data.original_period', 'am')
+            ->assertJsonPath('data.period_change_reason', 'ไข้ขึ้นช่วงบ่าย กลับมาทำงานไม่ทัน')
+            ->assertJsonPath('data.total_days', 1);
+
+        $this->assertSame(LeaveRequest::CANCELLED, LeaveRequest::find($half)->status);
+        $this->assertSame(0.0, $quota()->used_days); // คืน 0.5 วัน รออนุมัติใบเต็มวันใหม่
+    }
+
+    public function test_half_day_replacement_rules(): void
+    {
+        $full = $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02'])->json('data.id');
+        $half = $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'period' => 'pm', 'start_date' => '2027-03-04'])->json('data.id');
+        $body = ['leave_type_id' => $this->types['ลากิจ'], 'period_change_reason' => 'กลับไม่ทัน'];
+
+        $this->submit('emp', $body + ['start_date' => '2027-03-02', 'replaces_leave_id' => $full])
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_REPLACE_INVALID');
+        $this->submit('emp', $body + ['start_date' => '2027-03-05', 'replaces_leave_id' => $half])
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_REPLACE_INVALID');
+        $this->submit('lead', $body + ['start_date' => '2027-03-04', 'replaces_leave_id' => $half])->assertNotFound();
+        // ล้มเหลวแล้วใบเดิมยังอยู่ (ทำใน transaction เดียว)
+        $this->assertSame(LeaveRequest::PENDING, LeaveRequest::find($half)->status);
+
+        // ใบเดิมยังรออนุมัติ ก็ยื่นแทนได้
+        $this->submit('emp', $body + ['start_date' => '2027-03-04', 'replaces_leave_id' => $half])->assertCreated();
+        $this->assertSame(LeaveRequest::CANCELLED, LeaveRequest::find($half)->status);
     }
 
     public function test_team_leaves_show_only_teammates(): void

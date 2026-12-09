@@ -3,6 +3,7 @@ import { formatDays } from '../../api/leaveQuota.js'
 import {
   cancelLeaveRequest,
   LEAVE_CANCEL_ENABLED,
+  REPLACEABLE_STATUSES,
   formatThaiDateLabel,
   listCompanyHolidays,
   listMyLeaves,
@@ -52,11 +53,12 @@ export default function LeavePage() {
   const [teamLeaves, setTeamLeaves] = useState([])
 
   const [myLeaves, setMyLeaves] = useState([])
+  // วันที่และปีมาจากเซิร์ฟเวอร์ (GET /me/leaves meta) ไม่ตั้งค่าตายตัว มิฉะนั้นปฏิทินเปิดผิดเดือน
   const [leavesMeta, setLeavesMeta] = useState({
     reason_edit_limit: 1,
-    server_date: '2026-04-17',
-    current_year: 2026,
-    available_years: [2026, 2025],
+    server_date: null,
+    current_year: null,
+    available_years: [],
   })
   const [leavesLoading, setLeavesLoading] = useState(true)
   const [leavesError, setLeavesError] = useState(null)
@@ -139,16 +141,30 @@ export default function LeavePage() {
     setFormKey((k) => k + 1)
   }
 
+  // ลาครึ่งวันกลับไม่ทัน: ใบที่ยังมีผล (รออนุมัติ/ขอเหตุผล/อนุมัติแล้ว) ยื่นเต็มวันแทน ส่วนใบที่ไม่อนุมัติแค่เติมฟอร์มใหม่
   function handlePrefillFullDay(row) {
+    const replaces = REPLACEABLE_STATUSES.includes(row.status)
     setFormDraft({
       leave_type_id: row.leave_type_id,
       period: 'full',
       start_date: row.start_date,
       end_date: row.start_date,
       reason: row.reason || '',
+      ...(replaces
+        ? {
+            replaces_leave_id: row.id,
+            original_period: row.period,
+            // ใบที่อนุมัติแล้วถูกหักโควตาไปแล้ว ระบบจะคืนให้ตอนยื่นแทน
+            replace_credit: row.status === 'approved' ? Number(row.total_days || 0) : 0,
+          }
+        : {}),
     })
     setFormKey((k) => k + 1)
-    setActionBanner('นำข้อมูลใบลาเข้าสู่แบบฟอร์มแบบเต็มวันเรียบร้อยแล้ว กรุณาตรวจสอบก่อนส่งคำขอ')
+    setActionBanner(
+      replaces
+        ? 'นำข้อมูลเข้าแบบฟอร์มเต็มวันแล้ว กรุณาระบุเหตุผลที่เปลี่ยน เมื่อส่ง ระบบจะยกเลิกใบครึ่งวันเดิมให้'
+        : 'นำข้อมูลใบลาเข้าสู่แบบฟอร์มแบบเต็มวันเรียบร้อยแล้ว กรุณาตรวจสอบก่อนส่งคำขอ',
+    )
   }
 
   function handleReasonSaved(_updated, message) {
@@ -189,7 +205,11 @@ export default function LeavePage() {
         render: (row) => (
           <div className="lq-type-cell">
             <span className="lq-type-cell__name">{row.leave_type_name}</span>
-            <span className="lq-sub-note">{PERIOD_LABELS[row.period] || row.period}</span>
+            <span className="lq-sub-note">
+              {PERIOD_LABELS[row.period] || row.period}
+              {row.original_period &&
+                ` (เปลี่ยนจาก${PERIOD_LABELS[row.original_period] || row.original_period})`}
+            </span>
           </div>
         ),
       },
@@ -217,6 +237,9 @@ export default function LeavePage() {
         render: (row) => (
           <div>
             <span>{row.reason || '-'}</span>
+            {row.period_change_reason && (
+              <span className="lq-sub-note">เหตุผลที่เปลี่ยนเป็นเต็มวัน: {row.period_change_reason}</span>
+            )}
             {row.ceo_comment && (
               <span className="lq-ceo-comment-note">ความเห็นผู้พิจารณา: {row.ceo_comment}</span>
             )}
@@ -240,10 +263,9 @@ export default function LeavePage() {
             row.status === 'need_reason' && Number(row.edit_count || 0) < reasonEditLimit
           const canCancel =
             LEAVE_CANCEL_ENABLED && (row.status === 'pending' || row.status === 'need_reason')
-          // ใบลาครึ่งวันที่ยังรออนุมัติต้องยกเลิกก่อนยื่นเต็มวัน มิฉะนั้น Backend ปฏิเสธเพราะลาซ้อนวันเดียวกัน
+          // ลาครึ่งวันกลับไม่ทัน: ยื่นเต็มวันแทนได้ทั้งใบที่ยังรออนุมัติและที่อนุมัติแล้ว (Backend ยกเลิกใบเดิมให้)
           const canRequestFullDay =
-            row.period !== 'full' &&
-            (row.status === 'rejected' || (LEAVE_CANCEL_ENABLED && row.status === 'pending'))
+            row.period !== 'full' && (row.status === 'rejected' || REPLACEABLE_STATUSES.includes(row.status))
 
           if (!canEditReason && !canCancel && !canRequestFullDay) {
             return <span className="lq-sub-note">-</span>
@@ -335,17 +357,22 @@ export default function LeavePage() {
         holidays={holidays}
         teamLeaves={teamLeaves}
         isProbation={isProbation}
+        quotaYear={quotaPayload?.year ?? null}
         initialValues={formDraft}
         onSubmitted={handleFormSubmitted}
       />
 
-      <TeamLeaveCalendar
-        serverDate={leavesMeta.server_date}
-        myLeaves={myLeaves}
-        teamLeaves={teamLeaves}
-        holidays={holidays}
-        onSelectDate={handleSelectCalendarDate}
-      />
+      {/* แสดงเมื่อได้วันที่จากเซิร์ฟเวอร์แล้ว ปฏิทินจึงเปิดที่เดือนปัจจุบันเสมอ (useState ในปฏิทินอ่านเดือนเริ่มต้นครั้งเดียว) */}
+      {leavesMeta.server_date && (
+        <TeamLeaveCalendar
+          key={leavesMeta.server_date}
+          serverDate={leavesMeta.server_date}
+          myLeaves={myLeaves}
+          teamLeaves={teamLeaves}
+          holidays={holidays}
+          onSelectDate={handleSelectCalendarDate}
+        />
+      )}
 
       {/* SECTION 3: ตารางประวัติและติดตามสถานะใบลาของฉัน */}
       <section className="card card-stack" aria-label="ประวัติและติดตามสถานะใบลาของฉัน">

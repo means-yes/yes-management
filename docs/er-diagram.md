@@ -498,7 +498,12 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | period | varchar | full / am (9.30–12.30) / pm (12.30–18.30) | am |
 | reason | text | เหตุผลการลา | ไปธุระส่วนตัว |
 | reason\_edit\_count | int | แก้เหตุผลได้สูงสุด 1 ครั้ง · DEFAULT 0 | 0 |
-| status | varchar | pending / need\_reason / approved / rejected | pending |
+| status | varchar | pending / need\_reason / approved / rejected / cancelled · cancelled = พนักงานยกเลิกก่อนพิจารณา หรือระบบยกเลิกเมื่อยื่นเต็มวันแทน **(เพิ่ม 10 ธ.ค. จาก A3)** | pending |
+| days | numeric | จำนวนวันที่หักตอนยื่น (ไม่นับเสาร์-อาทิตย์และวันหยุด ยกเว้น counts\_holidays) · NULL = ใบที่ยื่นก่อนมีคอลัมน์นี้ ระบบคำนวณจากปฏิทินแทน **(เพิ่ม 10 ธ.ค. จาก A3)** | 1.5 |
+| original\_period | varchar | ลาครึ่งวันกลับไม่ทัน: period ของใบครึ่งวันเดิมที่ใบเต็มวันนี้ยื่นแทน · NULL = ใบปกติ **(เพิ่ม 10 ธ.ค. จาก A3)** | am |
+| period\_change\_reason | text | เหตุผลที่เปลี่ยนจากครึ่งวันเป็นเต็มวัน · บังคับเมื่อมี original\_period **(เพิ่ม 10 ธ.ค. จาก A3)** | ไข้ขึ้นช่วงบ่าย |
+
+ยื่นลาได้ทั้งปีปัจจุบันและปีหน้า โดยใบหนึ่งต้องอยู่ในปีเดียว และใช้ LEAVE\_QUOTA ของปีนั้น ระบบสร้างโควตาของปีหน้าเมื่อมีการใช้ครั้งแรก **(ตกลง 10 ธ.ค. จาก A12)**
 
 #### ATTACHMENT · หมวด D
 
@@ -683,7 +688,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 
 ตารางเพิ่มของ ADR-0007 ที่ไม่อยู่ใน ER: `thai_holidays` (รายการวันสำคัญของไทยตามชื่อวัน · `name` UNIQUE, `kind` = public / observance) และ `company_thai_holidays` (บริษัทหยุดวันนั้นหรือไม่ · UNIQUE `company_id` + `thai_holiday_id`, `observed` boolean)
 
-migration ที่สร้างแล้ว (8 ธ.ค. 2569): `roles`, `employees` (เฉพาะ `employee_code` และ `status`), `users`, `companies`, `audit_logs`, `positions`, `teams`, `office_locations` (Feature 2), `system_settings` (ยังไม่มี `carry_over_until` ตามหัวข้อ ก.), `leave_types` (ยังไม่มี `is_active` ตาม จ.1 ข้อ A4) (Feature 14), `employee_profiles`, `employee_contacts`, `employee_addresses`, `emergency_contacts`, `employments` (ยังไม่มี `calendar_id` จนกว่าจะมี HOLIDAY_CALENDAR ใน Feature 9), `employment_periods` (Feature 3), `holiday_calendars`, `holidays` และ `employments.calendar_id` (Feature 9), `attendances` และ `time_corrections` (Feature 4 · 10 ธ.ค. ตาม ER โดยยังไม่มีคอลัมน์ของ จ.1 ข้อ A1, A2 · `attendances.status` เป็น NULL ได้เฉพาะแถวว่างที่สร้างให้คำขอแก้เวลาของวันที่ยังไม่ check in), `leave_quotas` (Feature 6 · 10 ธ.ค. ตาม ER · `carried_days` ยังไม่ใช้จนกว่าหัวข้อ ก. จะตัดสินใจ), `leave_requests` และ `attachments` (Feature 5 · 10 ธ.ค. ตาม ER โดยยังไม่มีคอลัมน์ของ จ.1 ข้อ A3 · `attachments` เพิ่ม `original_name` สำหรับแสดงชื่อไฟล์ และ `file_url` เก็บที่อยู่ใน storage ส่วนตัวแบบเข้ารหัส), `approval_logs` (Feature 7 · 10 ธ.ค. ตาม ER · ตอนนี้ใช้ `request_type` = leave และ time_correction) และ `employee_orgs` (`employee_id`, `company_id`, `team_id`, `position_id`, `location_id`, `job_level`, `start_date` · คอลัมน์หลัง `company_id` เป็น NULL ได้ เพราะบัญชีที่สร้างก่อน Feature 3 ยังไม่มีข้อมูลเหล่านี้ ส่วนพนักงานที่เพิ่มผ่านฟอร์มต้องกรอกครบยกเว้น `team_id`)
+migration ที่สร้างแล้ว (8 ธ.ค. 2569): `roles`, `employees` (เฉพาะ `employee_code` และ `status`), `users`, `companies`, `audit_logs`, `positions`, `teams`, `office_locations` (Feature 2), `system_settings` (ยังไม่มี `carry_over_until` ตามหัวข้อ ก.), `leave_types` (ยังไม่มี `is_active` ตาม จ.1 ข้อ A4) (Feature 14), `employee_profiles`, `employee_contacts`, `employee_addresses`, `emergency_contacts`, `employments` (ยังไม่มี `calendar_id` จนกว่าจะมี HOLIDAY_CALENDAR ใน Feature 9), `employment_periods` (Feature 3), `holiday_calendars`, `holidays` และ `employments.calendar_id` (Feature 9), `attendances` และ `time_corrections` (Feature 4 · 10 ธ.ค. ตาม ER โดยยังไม่มีคอลัมน์ของ จ.1 ข้อ A1, A2 · `attendances.status` เป็น NULL ได้เฉพาะแถวว่างที่สร้างให้คำขอแก้เวลาของวันที่ยังไม่ check in), `leave_quotas` (Feature 6 · 10 ธ.ค. ตาม ER · `carried_days` ยังไม่ใช้จนกว่าหัวข้อ ก. จะตัดสินใจ), `leave_requests` และ `attachments` (Feature 5 · 10 ธ.ค. ตาม ER และเพิ่ม `days`, `original_period`, `period_change_reason` กับสถานะ cancelled ตามข้อ A3 ที่ทีมตกลง 10 ธ.ค. · `attachments` เพิ่ม `original_name` สำหรับแสดงชื่อไฟล์ และ `file_url` เก็บที่อยู่ใน storage ส่วนตัวแบบเข้ารหัส), `approval_logs` (Feature 7 · 10 ธ.ค. ตาม ER · ตอนนี้ใช้ `request_type` = leave และ time_correction) และ `employee_orgs` (`employee_id`, `company_id`, `team_id`, `position_id`, `location_id`, `job_level`, `start_date` · คอลัมน์หลัง `company_id` เป็น NULL ได้ เพราะบัญชีที่สร้างก่อน Feature 3 ยังไม่มีข้อมูลเหล่านี้ ส่วนพนักงานที่เพิ่มผ่านฟอร์มต้องกรอกครบยกเว้น `team_id`)
 
 ค่าที่เก็บในคอลัมน์ตัวเลือกของ Feature 3 ใช้รหัสภาษาอังกฤษแทนข้อความภาษาไทยในตัวอย่างของ ER เพื่อไม่ให้การแก้คำบนหน้าจอกระทบข้อมูลเดิม รายการเต็มอยู่ที่ `GET /api/v1/employees/options`: `job_level` = ceo / director / manager / team_lead / staff · `employee_type` = permanent / part_time / probationary / intern / contract · `employment_type` = hourly / daily / monthly · `manpower_type` = new / replacement
 
@@ -703,7 +708,6 @@ USER_ACCOUNT ใช้ตาราง `users` ของ Laravel โดยเพ�
 | --- | --- | --- | --- | --- |
 | A1 | ATTENDANCE | attendance | สถานะ "ขาดงาน / ลืมลงเวลา" และ "ลา", ตัวกรอง "สาย (ยังไม่ยกเว้น)" กับ "ยกเว้นสายแล้ว", ระยะห่าง GPS ("ห่าง 38 ม.") | เพิ่มค่า `absent` และ `leave` ใน `status` · เพิ่ม `is_exempt` (boolean), `exempted_by` (FK → USER_ACCOUNT), `check_in_lat`, `check_in_lng`, `distance_m` เพื่อเก็บหลักฐานตอน check in ตามหัวข้อความเสี่ยง GPS ในอาคาร |
 | A2 | TIME_CORRECTION | attendance (ฟอร์มขอแก้เวลา) | ขอแก้วันที่ไม่มีการลงเวลาเลย, เหตุผลหลักแบบตัวเลือก + รายละเอียด, แสดง "เวลาเดิม → เวลาที่ขอแก้" | `attendance_id` NULL ได้ แล้วเพิ่ม `employee_id` และ `work_date` · เพิ่ม `reason_category` (forgot_check_in / wrong_time / system_error / offsite / other) · เพิ่ม `old_check_in`, `old_check_out` เก็บเวลาเดิมตอนยื่น |
-| A3 | LEAVE_REQUEST | leave | สถานะ "ยกเลิกแล้ว", คอลัมน์ "จำนวนวัน", คำขอ "เปลี่ยนครึ่งวันเป็นเต็มวัน" พร้อมเหตุผล | เพิ่ม `cancelled` ใน `status` · เพิ่ม `days` (numeric) เก็บจำนวนวันที่หักตอนยื่น · เพิ่ม `original_period` และ `period_change_reason` |
 | A4 | LEAVE_TYPE | settings แท็บ 2 | คอลัมน์ "เปิดใช้งาน" | เพิ่ม `is_active` (boolean) · seed ลาป่วย `default_days` = 30 (mockup ยังเขียน TBD) |
 | A5 | SYSTEM_SETTING | settings แท็บ 1 | จำนวนครั้งแก้เหตุผลใบลา | เพิ่ม `reason_edit_limit` (1) · ส่วนจำนวนวันทดลองงานและวันแจ้งเตือน ทีมตกลงแล้ว 9 ธ.ค. และย้ายไปตาราง SYSTEM_SETTING ด้านบน |
 | A6 (ทำแล้ว 8 ธ.ค.) | HOLIDAY | holidays | คอลัมน์ "ประเภท" และ "แหล่งข้อมูล" | รับใน ADR-0007: `type` (public / substitute / company) และ `source` (google / manual แทน import เพราะแหล่งนำเข้าคือ feed ของ Google) |
@@ -713,7 +717,6 @@ USER_ACCOUNT ใช้ตาราง `users` ของ Laravel โดยเพ�
 | A10 | REPORT_TEMPLATE | reports | ขอบเขต "ใช้ร่วมกันทั้ง 2 บริษัท" และคอลัมน์สถานะ | `company_id` NULL ได้ (NULL = ใช้ทั้ง 2 บริษัท) · ใช้ `is_active` เป็นสถานะ |
 | A11 | USER_ACCOUNT | employees ขั้นที่ 2 | อีเมลบริษัทต้องเป็น `@yesweb.com` | ตรวจโดเมนอีเมลตอนสร้างบัญชี โดยอ่านโดเมนจากการตั้งค่า (ไม่ hard-code) ข้อนี้ตอบเรื่องโดเมนอีเมลที่ค้างอยู่ |
 | A13 | LEAVE_TYPE | settings แท็บ 2 | Feature 6 ต้องรู้ว่าประเภทใดต้องทำงานครบ 1 ปีก่อนได้สิทธิ์ (พักร้อน) ตอนนี้โค้ดระบุด้วยชื่อ "พักร้อน" ซึ่งพังถ้าเปลี่ยนชื่อ | เพิ่ม `min_service_months` (int · DEFAULT 0 · seed พักร้อน = 12) แล้วให้ `QuotaRule` อ่านจากคอลัมน์นี้ |
-| A12 | LEAVE_QUOTA | leave | ยื่นลาล่วงหน้าของปีหน้า (2570) ได้ | ต้องสร้างโควตาของปีหน้าไว้ก่อนสิ้นปี หรือให้ยื่นได้โดยหักเมื่อขึ้นปีใหม่ ต้องตัดสินใจก่อนทำ Feature 5 |
 
 #### จ.2 mockup ขัดกับที่ตกลงไว้
 

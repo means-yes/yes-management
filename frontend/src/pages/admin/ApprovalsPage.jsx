@@ -1,6 +1,6 @@
 // หน้ารออนุมัติ (Feature 7) · ใบลาและคำขอแก้เวลาอนุมัติได้เฉพาะ Super admin · คำขอทรัพย์สินรอ Feature 10
 import { useEffect, useState } from 'react'
-import { approvalsApi } from '../../api/approvals.js'
+import { approvalsApi, openAttachment } from '../../api/approvals.js'
 import { ConfirmDialog, DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { formatDate, formatTime, STATUS_LABELS } from '../attendanceFormat.js'
@@ -270,9 +270,15 @@ export default function ApprovalsPage() {
                     <span className="att-punch__slot-label">ไฟล์แนบ</span>
                     {d.attachments.length === 0 && <span className="att-cell__sub">ไม่มี</span>}
                     {d.attachments.map((a) => (
-                      <a key={a.id} href={approvalsApi.attachmentUrl(a.id)} target="_blank" rel="noreferrer">
-                        {a.name}
-                      </a>
+                      <button
+                        key={a.id}
+                        type="button"
+                        className="btn btn-ghost btn-sm att-attachment"
+                        title={a.name}
+                        onClick={() => openAttachment(a.id).catch((e) => setDetailError(e))}
+                      >
+                        <span className="att-attachment__name">{a.name}</span>
+                      </button>
                     ))}
                   </div>
                 </div>

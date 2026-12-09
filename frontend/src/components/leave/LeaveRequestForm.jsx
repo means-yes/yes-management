@@ -28,7 +28,13 @@ export default function LeaveRequestForm({
   isProbation = false,
   initialValues = null,
   onSubmitted = null,
+  quotaYear = null,
 }) {
+  // ลาครึ่งวันกลับไม่ทัน: ฟอร์มนี้ยื่นเต็มวันแทนใบครึ่งวันเดิม (initialValues.replaces_leave_id)
+  const replacesLeaveId = initialValues?.replaces_leave_id ?? null
+  const replaceCredit = Number(initialValues?.replace_credit || 0)
+  const changeReasonId = useId()
+  const [periodChangeReason, setPeriodChangeReason] = useState('')
   const typeId = useId()
   const periodId = useId()
   const startId = useId()
@@ -133,8 +139,11 @@ export default function LeaveRequestForm({
     const netDays =
       period === 'full' ? workingDates.length : workingDates.length > 0 ? 0.5 : 0
 
-    const remaining = selectedQuota ? Number(selectedQuota.remaining_days || 0) : 0
-    const quotaOk = netDays > 0 && remaining >= netDays
+    // ใบครึ่งวันเดิมที่อนุมัติแล้วจะถูกคืนโควตาตอนยื่นแทน จึงบวกกลับก่อนเทียบ
+    const remaining = (selectedQuota ? Number(selectedQuota.remaining_days || 0) : 0) + replaceCredit
+    // ลาของปีหน้าใช้โควตาปีหน้า (A12) ซึ่งหน้าจอไม่ได้โหลด จึงให้ Backend ตรวจตอนส่ง
+    const otherYear = Boolean(quotaYear) && Number(startDate.slice(0, 4)) !== Number(quotaYear)
+    const quotaOk = netDays > 0 && (otherYear || remaining >= netDays)
 
     const overlapDates = []
     if (!selectedType.allow_team_overlap) {
@@ -162,8 +171,11 @@ export default function LeaveRequestForm({
       certOk,
       probationBlocked,
       dateValid: true,
+      otherYear,
     }
   }, [
+    replaceCredit,
+    quotaYear,
     selectedType,
     selectedQuota,
     startDate,
@@ -184,7 +196,8 @@ export default function LeaveRequestForm({
     validation.overlapOk &&
     validation.certOk &&
     !validation.probationBlocked &&
-    reason.trim().length > 0
+    reason.trim().length > 0 &&
+    (!replacesLeaveId || periodChangeReason.trim().length > 0)
 
   function handlePeriodChange(nextPeriod) {
     setPeriod(nextPeriod)
@@ -220,6 +233,10 @@ export default function LeaveRequestForm({
         fd.append('total_days', String(validation.netDays))
         fd.append('reason', reason.trim())
         fd.append('medical_cert', medicalFile)
+        if (replacesLeaveId) {
+          fd.append('replaces_leave_id', String(replacesLeaveId))
+          fd.append('period_change_reason', periodChangeReason.trim())
+        }
         payload = fd
       } else {
         payload = {
@@ -230,12 +247,16 @@ export default function LeaveRequestForm({
           end_date: effectiveEndDate,
           total_days: validation.netDays,
           reason: reason.trim(),
+          ...(replacesLeaveId
+            ? { replaces_leave_id: replacesLeaveId, period_change_reason: periodChangeReason.trim() }
+            : {}),
         }
       }
 
       const res = await createLeaveRequest(payload)
       setSuccessMsg(res?.message || 'ยื่นคำขอใบลาเรียบร้อยแล้ว')
       setReason('')
+      setPeriodChangeReason('')
       setMedicalFile(null)
       if (typeof onSubmitted === 'function') {
         onSubmitted(res?.data || null)
@@ -280,6 +301,13 @@ export default function LeaveRequestForm({
         />
       )}
 
+      {replacesLeaveId && (
+        <div className="lq-banner lq-banner--warning" role="note">
+          ยื่นเต็มวันแทนใบลา{initialValues?.original_period === 'am' ? 'ครึ่งเช้า' : 'ครึ่งบ่าย'}เดิม · เมื่อส่ง ระบบจะยกเลิกใบครึ่งวันเดิมให้
+          {replaceCredit > 0 ? ` และคืนโควตา ${formatDays(replaceCredit)} วันที่หักไปแล้ว` : ''}
+        </div>
+      )}
+
       <form className="lq-form" onSubmit={handleSubmit} noValidate>
         <div className="lq-form-grid">
           <div className="lq-field">
@@ -310,7 +338,7 @@ export default function LeaveRequestForm({
               className="input-control lq-touch-input"
               value={period}
               onChange={(e) => handlePeriodChange(e.target.value)}
-              disabled={submitting}
+              disabled={submitting || Boolean(replacesLeaveId)}
             >
               {PERIOD_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -367,6 +395,24 @@ export default function LeaveRequestForm({
             />
           </div>
 
+          {replacesLeaveId && (
+            <div className="lq-field lq-field--full">
+              <label htmlFor={changeReasonId} className="lq-field__label">
+                เหตุผลที่เปลี่ยนจากลาครึ่งวันเป็นเต็มวัน <span className="lq-req">*</span>
+              </label>
+              <textarea
+                id={changeReasonId}
+                className="input-control lq-textarea"
+                rows={2}
+                value={periodChangeReason}
+                onChange={(e) => setPeriodChangeReason(e.target.value)}
+                placeholder="เช่น อาการป่วยไม่ดีขึ้น กลับมาทำงานช่วงบ่ายไม่ทัน"
+                disabled={submitting}
+                required
+              />
+            </div>
+          )}
+
           <div className="lq-field lq-field--full">
             <label htmlFor={fileId} className="lq-field__label">
               แนบใบรับรองแพทย์ (PDF, JPG, PNG){' '}
@@ -418,8 +464,11 @@ export default function LeaveRequestForm({
             <>
               <div className="lq-val-row">
                 <span>
-                  โควตาคงเหลือ ({selectedType?.name || '-'}):{' '}
-                  {selectedQuota ? `${formatDays(selectedQuota.remaining_days)} วัน` : '0 วัน'}
+                  {validation.otherYear
+                    ? `โควตาปี ${startDate.slice(0, 4)} (${selectedType?.name || '-'}): ระบบตรวจตอนส่งคำขอ`
+                    : `โควตาคงเหลือ (${selectedType?.name || '-'}): ${
+                        selectedQuota ? `${formatDays(Number(selectedQuota.remaining_days || 0) + replaceCredit)} วัน` : '0 วัน'
+                      }`}
                 </span>
                 <StatusBadge
                   variant={validation.quotaOk ? 'success' : 'danger'}

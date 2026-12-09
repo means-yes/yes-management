@@ -201,4 +201,12 @@ class ApprovalTest extends EmployeeTestCase
         $this->assertSame('%PDF-1.4 test', $file->getContent());
         $this->as('hr')->get("/api/v1/approvals/attachments/{$attachmentId}", ['Accept' => 'application/json'])->assertForbidden();
     }
+
+    public function test_guest_opening_api_link_in_browser_gets_401_not_500(): void
+    {
+        // เปิดลิงก์ API ในแท็บใหม่โดยไม่มี session: ต้องได้ 401 ตาม ADR-0004 ไม่ใช่ 500 จาก route login ที่ไม่มี
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Accept', 'text/html')->get('/api/v1/approvals/attachments/1')
+            ->assertUnauthorized()->assertJsonPath('code', 'UNAUTHENTICATED');
+    }
 }

@@ -16,6 +16,8 @@ class DatabaseSeeder extends Seeder
             SettingsSeeder::class,
             EmployeeSeeder::class,
             HolidaySeeder::class,
+            // หลัง HolidaySeeder เพราะนับวันลาจากปฏิทินวันหยุดของพนักงาน
+            LeaveSeeder::class,
         ]);
     }
 }
