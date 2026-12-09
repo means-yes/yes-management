@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { formatDays } from '../../api/leaveQuota.js'
 import {
   cancelLeaveRequest,
+  LEAVE_CANCEL_ENABLED,
   formatThaiDateLabel,
   listCompanyHolidays,
   listMyLeaves,
@@ -237,9 +238,12 @@ export default function LeavePage() {
         render: (row) => {
           const canEditReason =
             row.status === 'need_reason' && Number(row.edit_count || 0) < reasonEditLimit
-          const canCancel = row.status === 'pending' || row.status === 'need_reason'
+          const canCancel =
+            LEAVE_CANCEL_ENABLED && (row.status === 'pending' || row.status === 'need_reason')
+          // ใบลาครึ่งวันที่ยังรออนุมัติต้องยกเลิกก่อนยื่นเต็มวัน มิฉะนั้น Backend ปฏิเสธเพราะลาซ้อนวันเดียวกัน
           const canRequestFullDay =
-            row.period !== 'full' && (row.status === 'pending' || row.status === 'rejected')
+            row.period !== 'full' &&
+            (row.status === 'rejected' || (LEAVE_CANCEL_ENABLED && row.status === 'pending'))
 
           if (!canEditReason && !canCancel && !canRequestFullDay) {
             return <span className="lq-sub-note">-</span>
@@ -393,7 +397,7 @@ export default function LeavePage() {
               <option value="need_reason">ขอเหตุผลเพิ่ม</option>
               <option value="approved">อนุมัติแล้ว</option>
               <option value="rejected">ไม่อนุมัติ</option>
-              <option value="cancelled">ยกเลิกแล้ว</option>
+              {LEAVE_CANCEL_ENABLED && <option value="cancelled">ยกเลิกแล้ว</option>}
             </select>
           </div>
         </div>

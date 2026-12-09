@@ -10,6 +10,8 @@ use App\Http\Controllers\Api\V1\Employees\EmployeeController;
 use App\Http\Controllers\Api\V1\Holidays\HolidayCalendarController;
 use App\Http\Controllers\Api\V1\Holidays\HolidayController;
 use App\Http\Controllers\Api\V1\Holidays\ThaiHolidayController;
+use App\Http\Controllers\Api\V1\Leave\LeaveController;
+use App\Http\Controllers\Api\V1\LeaveQuota\LeaveQuotaController;
 use App\Http\Controllers\Api\V1\Organization\CompanyController;
 use App\Http\Controllers\Api\V1\Organization\LeadCandidateController;
 use App\Http\Controllers\Api\V1\Organization\OfficeLocationController;
@@ -101,6 +103,31 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/{employee}/rehire', [EmployeeController::class, 'rehire'])->whereNumber('employee')->name('rehire');
     });
 
+    // Feature 6 · โควตาวันลา: ทุก role ดูโควตาของตนเอง
+    // Feature 14 · ประเภทลา: ทุก role อ่านได้ เพราะหน้ากติกาวันลาและฟอร์มยื่นใบลาใช้ (เพิ่มและแก้ได้เฉพาะ Super admin)
+    // Feature 5 · ใบลา: ทุก role ยื่นและดูใบลาของตนเอง และดูการลาของเพื่อนร่วมทีม
+    Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
+        Route::get('/me/leave-quotas', [LeaveQuotaController::class, 'mine'])->name('me.leave-quotas');
+        Route::get('/leave-types', [LeaveTypeController::class, 'index'])->name('leave-types.index');
+        Route::get('/me/leaves', [LeaveController::class, 'mine'])->name('me.leaves');
+        Route::get('/team/leaves', [LeaveController::class, 'team'])->name('team.leaves');
+        Route::post('/leaves', [LeaveController::class, 'store'])->middleware('throttle:20,1')->name('leaves.store');
+        Route::patch('/leaves/{leave}/reason', [LeaveController::class, 'updateReason'])->whereNumber('leave')->name('leaves.reason');
+        Route::post('/leaves/{leave}/cancel', [LeaveController::class, 'cancel'])->whereNumber('leave')->name('leaves.cancel');
+    });
+
+    // Feature 6 · โควตาวันลา: SA, ADMIN, HR (บริษัทตน) และ LEAD (ทีมตน) ดูรายคนและภาพรวม ผ่าน Employee::visibleTo
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD'])->group(function () {
+        Route::get('/employees/{employee}/leave-quotas', [LeaveQuotaController::class, 'show'])->whereNumber('employee')->name('employees.leave-quotas');
+        Route::get('/leave-quotas/summary', [LeaveQuotaController::class, 'summary'])->name('leave-quotas.summary');
+    });
+
+    // Feature 6 · ปรับยอดโควตา: SA, ADMIN, HR
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::post('/employees/{employee}/leave-quotas/{quota}/adjust', [LeaveQuotaController::class, 'adjust'])
+            ->whereNumber(['employee', 'quota'])->name('employees.leave-quotas.adjust');
+    });
+
     // Feature 8 · ทดลองงาน: SA, ADMIN, HR ดูรายการและบันทึกผล (Admin และ HR เฉพาะบริษัทตน ตรวจใน Probation::visibleTo)
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->prefix('probations')->name('probations.')->group(function () {
         Route::get('/', [ProbationController::class, 'index'])->name('index');
@@ -136,7 +163,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/system-settings', [SystemSettingController::class, 'index'])->name('system-settings.index');
         Route::put('/system-settings/{company}', [SystemSettingController::class, 'update'])
             ->whereNumber('company')->name('system-settings.update');
-        Route::apiResource('leave-types', LeaveTypeController::class)->only(['index', 'store', 'update'])
+        Route::apiResource('leave-types', LeaveTypeController::class)->only(['store', 'update'])
             ->parameters(['leave-types' => 'leave_type'])->whereNumber('leave_type');
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     });

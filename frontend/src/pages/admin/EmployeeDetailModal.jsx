@@ -263,6 +263,9 @@ function EmployeeDetailModalContent({
       errors.value = 'สิทธิ์ต่อปีใหม่ต้องไม่น้อยกว่า 0 วัน'
     } else if (adjustMode === 'delta' && parsedNum === 0) {
       errors.value = 'กรุณาระบุจำนวนวันที่ปรับเพิ่มหรือลด (ต้องไม่เป็น 0)'
+    } else if (!Number.isInteger(parsedNum * 2)) {
+      // กติกาเดียวกับ Backend: ลาครึ่งวัน = 0.5 จึงรับเฉพาะทวีคูณของ 0.5
+      errors.value = 'จำนวนวันต้องเป็นทวีคูณของครึ่งวัน (0.5)'
     }
 
     if (!adjustReason.trim()) {
@@ -291,7 +294,16 @@ function EmployeeDetailModalContent({
       setAdjustReason('')
       setQuotaRefreshKey((prev) => prev + 1)
     } catch (err) {
-      setAdjustError(normalizeLeaveQuotaError(err))
+      const normalized = normalizeLeaveQuotaError(err)
+      setAdjustError(normalized)
+      // แปลงชื่อช่องของ Backend (new_entitled_days / delta_days / reason) ให้ตรงกับช่องในฟอร์มนี้
+      const serverErrors = normalized.errors || {}
+      const firstOf = (value) => (Array.isArray(value) ? value[0] : value)
+      const mapped = {}
+      const valueError = firstOf(serverErrors.new_entitled_days ?? serverErrors.delta_days)
+      if (valueError) mapped.value = valueError
+      if (serverErrors.reason) mapped.reason = firstOf(serverErrors.reason)
+      if (Object.keys(mapped).length > 0) setAdjustFieldErrors(mapped)
     } finally {
       setAdjustSaving(false)
     }

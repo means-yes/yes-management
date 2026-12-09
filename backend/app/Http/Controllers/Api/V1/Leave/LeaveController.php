@@ -1,0 +1,190 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Leave;
+
+use App\Exceptions\ApiException;
+use App\Http\Controllers\Controller;
+use App\Models\Employee;
+use App\Models\LeaveRequest;
+use App\Models\User;
+use App\Support\Leave\LeaveService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
+
+/**
+ * ใบลา (Feature 5) · ทุก role ยื่นและดูใบลาของตนเอง · รูปแบบ response ตรงกับ frontend/src/api/leaves.js
+ * การอนุมัติ ปฏิเสธ และขอเหตุผลเพิ่ม (เฉพาะ Super admin · test-plan A1) อยู่ใน Feature 7
+ */
+class LeaveController extends Controller
+{
+    private const RELATIONS = ['leaveType', 'attachments', 'employee.employment'];
+
+    public function mine(Request $request): array
+    {
+        $data = $request->validate([
+            'year' => ['nullable', 'integer', 'between:2000,2100'],
+            'status' => ['nullable', Rule::in(LeaveRequest::STATUSES)],
+        ], ['year.*' => 'ปีไม่ถูกต้อง', 'status.in' => 'สถานะไม่ถูกต้อง']);
+
+        $employee = $this->employeeOf($request->user());
+        $leaves = LeaveRequest::with(self::RELATIONS)
+            ->where('employee_id', $employee->id)
+            ->when(isset($data['year']), fn (Builder $q) => $q->whereYear('start_date', $data['year']))
+            ->when(isset($data['status']), fn (Builder $q) => $q->where('status', $data['status']))
+            ->orderByDesc('start_date')->orderByDesc('id')
+            ->get();
+
+        $years = LeaveRequest::where('employee_id', $employee->id)->pluck('start_date')
+            ->map(fn ($d) => Carbon::parse($d)->year)->push(now()->year)->unique()->sortDesc()->values()->all();
+
+        return [
+            'data' => $leaves->map(fn (LeaveRequest $l) => $this->item($l))->all(),
+            'meta' => [
+                'reason_edit_limit' => LeaveRequest::REASON_EDIT_LIMIT,
+                'server_date' => now()->toDateString(),
+                'current_year' => now()->year,
+                'available_years' => $years,
+            ],
+        ];
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        // total_days และ leave_type_name ที่หน้าจอส่งมาไม่ถูกใช้ เพราะ Backend คำนวณเอง
+        $data = $request->validate([
+            'leave_type_id' => ['required', 'integer', 'exists:leave_types,id'],
+            'period' => ['required', Rule::in(LeaveRequest::PERIODS)],
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            'reason' => ['required', 'string', 'max:1000'],
+            'medical_cert' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+        ], [
+            'leave_type_id.*' => 'กรุณาเลือกประเภทการลา',
+            'period.*' => 'กรุณาเลือกช่วงเวลาลา (เต็มวัน ครึ่งเช้า หรือครึ่งบ่าย)',
+            'start_date.*' => 'กรุณาเลือกวันที่เริ่มลา',
+            'end_date.*' => 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มลา',
+            'reason.required' => 'กรุณาระบุเหตุผลการลา',
+            'reason.max' => 'เหตุผลยาวได้ไม่เกิน 1000 ตัวอักษร',
+            'medical_cert.mimes' => 'ใบรับรองแพทย์ต้องเป็นไฟล์ PDF, JPG หรือ PNG',
+            'medical_cert.max' => 'ไฟล์ใบรับรองแพทย์ต้องมีขนาดไม่เกิน 5 MB',
+            'medical_cert.*' => 'ไฟล์ใบรับรองแพทย์ไม่ถูกต้อง',
+        ]);
+        if (trim($data['reason']) === '') {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', ['reason' => ['กรุณาระบุเหตุผลการลา']]);
+        }
+        $data['end_date'] ??= $data['start_date'];
+
+        $leave = LeaveService::submit($this->employeeOf($request->user()), $data, $request->file('medical_cert'));
+
+        return response()->json([
+            'data' => $this->item($leave->load(self::RELATIONS)),
+            'message' => 'ยื่นคำขอใบลาเรียบร้อยแล้ว รอผู้มีอำนาจพิจารณาอนุมัติ',
+        ], 201);
+    }
+
+    /** แก้เหตุผลเมื่อผู้อนุมัติขอเหตุผลเพิ่ม (test-plan Q11) */
+    public function updateReason(Request $request, int $leave): array
+    {
+        $target = $this->findOwn($request, $leave);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:1000']], [
+            'reason.required' => 'กรุณาระบุเหตุผลการลาเพิ่มเติม',
+            'reason.max' => 'เหตุผลยาวได้ไม่เกิน 1000 ตัวอักษร',
+        ]);
+
+        LeaveService::editReason($target, $data['reason']);
+
+        return ['data' => $this->item($target->fresh(self::RELATIONS)), 'message' => 'ส่งเหตุผลการลาเพิ่มเติมเรียบร้อยแล้ว สถานะเปลี่ยนเป็นรออนุมัติ'];
+    }
+
+    /**
+     * ยกเลิกใบลา: ยังเปิดไม่ได้ เพราะสถานะ cancelled เป็นข้อเสนอ er-diagram.md จ.1 ข้อ A3 ที่ทีมยังไม่ตกลง
+     * ตอบเป็น error ที่อธิบายได้ แทน 404 ที่ทำให้หน้าจอเข้าใจว่าระบบขัดข้อง
+     */
+    public function cancel(Request $request, int $leave): never
+    {
+        $this->findOwn($request, $leave);
+
+        throw new ApiException(409, 'LEAVE_CANNOT_CANCEL', 'ระบบยังไม่เปิดให้ยกเลิกใบลา กรุณาติดต่อฝ่ายบุคคล');
+    }
+
+    /** ปฏิทินการลาของเพื่อนร่วมทีม (ใช้ตรวจการลาซ้อนก่อนยื่น) */
+    public function team(Request $request): array
+    {
+        $data = $request->validate([
+            'year' => ['nullable', 'integer', 'between:2000,2100'],
+            'month' => ['nullable', 'integer', 'between:1,12'],
+        ]);
+        $employee = $this->employeeOf($request->user());
+        $teamIds = LeaveService::teamIdsOf($employee);
+
+        $leaves = $teamIds === [] ? collect() : LeaveRequest::with(['leaveType', 'employee.profile', 'employee.user'])
+            ->where('employee_id', '!=', $employee->id)
+            ->whereHas('employee.org', fn (Builder $q) => $q->whereIn('team_id', $teamIds))
+            ->whereIn('status', LeaveRequest::ACTIVE_STATUSES)
+            ->when(isset($data['year']), fn (Builder $q) => $q->where(fn (Builder $w) => $w
+                ->whereYear('start_date', $data['year'])->orWhereYear('end_date', $data['year'])))
+            ->when(isset($data['year'], $data['month']), function (Builder $q) use ($data) {
+                $from = Carbon::create($data['year'], $data['month'], 1);
+                $q->whereDate('start_date', '<=', $from->copy()->endOfMonth()->toDateString())
+                    ->whereDate('end_date', '>=', $from->toDateString());
+            })
+            ->orderBy('start_date')
+            ->get();
+
+        return [
+            'data' => $leaves->map(fn (LeaveRequest $l) => [
+                'id' => $l->id,
+                'employee_label' => $l->employee->displayName(),
+                'leave_type_name' => $l->leaveType?->name,
+                'start_date' => $l->start_date->format('Y-m-d'),
+                'end_date' => $l->end_date->format('Y-m-d'),
+                'period' => $l->period,
+                'status' => $l->status,
+            ])->values()->all(),
+            'meta' => ['server_date' => now()->toDateString()],
+        ];
+    }
+
+    private function employeeOf(User $user): Employee
+    {
+        $employee = $user->employee?->loadMissing(['org', 'employment', 'currentPeriod']);
+        if ($employee === null) {
+            throw new ApiException(404, 'EMPLOYEE_NOT_FOUND', 'ไม่พบข้อมูลพนักงานในระบบ');
+        }
+
+        return $employee;
+    }
+
+    private function findOwn(Request $request, int $id): LeaveRequest
+    {
+        $leave = LeaveRequest::with(self::RELATIONS)->where('employee_id', $request->user()->employee_id ?? 0)->find($id);
+        if ($leave === null) {
+            throw new ApiException(404, 'LEAVE_NOT_FOUND', 'ไม่พบข้อมูลใบลาที่ต้องการดำเนินการ');
+        }
+
+        return $leave;
+    }
+
+    private function item(LeaveRequest $leave): array
+    {
+        return [
+            'id' => $leave->id,
+            'leave_type_id' => $leave->leave_type_id,
+            'leave_type_name' => $leave->leaveType?->name,
+            'period' => $leave->period,
+            'start_date' => $leave->start_date->format('Y-m-d'),
+            'end_date' => $leave->end_date->format('Y-m-d'),
+            'total_days' => LeaveService::daysOf($leave),
+            'reason' => $leave->reason,
+            'status' => $leave->status,
+            // ความเห็นผู้อนุมัติมาจาก APPROVAL_LOG ของ Feature 7
+            'ceo_comment' => null,
+            'edit_count' => $leave->reason_edit_count,
+            'medical_cert_name' => $leave->attachments->first()?->original_name,
+            'created_at' => $leave->created_at?->toIso8601String(),
+        ];
+    }
+}

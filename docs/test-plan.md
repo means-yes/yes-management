@@ -150,6 +150,8 @@
 
 สถานะ (8 ธ.ค. 2569): R1–R5, R10–R22 มีเทสต์อัตโนมัติแล้วใน `backend/tests/Feature/Auth/` และ `backend/tests/Feature/Accounts/` (R1–R4 และ R10 ทดสอบกับ endpoint ของหน้าบัญชีผู้ใช้ ต้องเพิ่มกรณีเดียวกันให้ endpoint ของ Feature อื่นเมื่อสร้าง) ส่วน R6–R9 เป็นข้อมูลของ Feature 4, 10 และ 12 จะเขียนเมื่อทำ Feature เหล่านั้น
 
+สถานะ (10 ธ.ค. 2569): Feature 6 มีเทสต์อัตโนมัติแล้ว Q1–Q4, E6 และ P5 ใน `backend/tests/Unit/QuotaRuleTest.php` และ `backend/tests/Feature/LeaveQuota/LeaveQuotaTest.php` รวม R1, R2, R6, R7 ของ endpoint โควตา · Q5 (พักร้อนยกมาหมดอายุ) รอ er-diagram.md หัวข้อ ก. · Feature 5 มีเทสต์ Q6–Q14 แล้วใน `backend/tests/Unit/LeaveDaysTest.php` และ `backend/tests/Feature/Leave/LeaveRequestTest.php`
+
 ## ข้อมูลทดสอบ
 
 - ใช้ Factory และ Seeder ที่สร้างข้อมูลสมมติเท่านั้น ห้ามใช้ข้อมูลพนักงานจริง เลขบัตรใช้เลขที่ไม่ผ่าน checksum

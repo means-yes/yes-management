@@ -1,0 +1,168 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\LeaveQuota;
+
+use App\Exceptions\ApiException;
+use App\Http\Controllers\Controller;
+use App\Models\Employee;
+use App\Models\LeaveQuota;
+use App\Models\User;
+use App\Support\LeaveQuota\QuotaManager;
+use App\Support\RoleCatalog;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/**
+ * โควตาวันลา (Feature 6) · รูปแบบ response ตรงกับ frontend/src/api/leaveQuota.js
+ * ADR-0006 ชั้นที่ 1 ตรวจ role ที่ route · ชั้นที่ 2 Employee::visibleTo (บริษัทอื่นและทีมอื่นของ Lead ได้ 404)
+ * ชั้นที่ 3 HR และ Admin ปรับยอดได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead และห้ามปรับของตนเอง
+ */
+class LeaveQuotaController extends Controller
+{
+    /** โควตาของตนเอง (ทุก role) */
+    public function mine(Request $request): array
+    {
+        $employee = $request->user()->employee;
+        if ($employee === null) {
+            throw new ApiException(404, 'EMPLOYEE_NOT_FOUND', 'ไม่พบข้อมูลพนักงานในระบบ');
+        }
+
+        return ['data' => $this->envelope($employee, $this->year($request))];
+    }
+
+    /** โควตาของพนักงานรายคน (SA, ADMIN, HR บริษัทตน · LEAD ทีมตน) */
+    public function show(Request $request, int $employee): array
+    {
+        return ['data' => $this->envelope($this->findVisible($request, $employee), $this->year($request))];
+    }
+
+    /** ปรับยอดสิทธิ์ทั้งปี (SA, ADMIN, HR) */
+    public function adjust(Request $request, int $employee, int $quota): array
+    {
+        $target = $this->findVisible($request, $employee);
+        /** @var User $actor */
+        $actor = $request->user();
+
+        if ($target->id === $actor->employee_id) {
+            throw new ApiException(403, 'FORBIDDEN_ROLE', 'ไม่สามารถปรับยอดโควตาวันลาของตนเองได้');
+        }
+        $targetRole = $target->user?->roleCode();
+        if (! $actor->isSuperAdmin() && $targetRole !== null && ! in_array($targetRole, RoleCatalog::GENERAL_ROLES, true)) {
+            throw new ApiException(403, 'FORBIDDEN_ROLE', 'ท่านปรับยอดโควตาได้เฉพาะพนักงานที่มีบทบาท Employee หรือ Lead');
+        }
+
+        $record = LeaveQuota::with(['leaveType', 'employee.org'])->where('employee_id', $target->id)->find($quota);
+        if ($record === null) {
+            throw new ApiException(404, 'QUOTA_NOT_FOUND', 'ไม่พบรายการโควตาวันลาที่ต้องการปรับยอด');
+        }
+
+        $halfDay = fn (string $attr, mixed $value, \Closure $fail) => fmod((float) $value * 2, 1.0) !== 0.0
+            ? $fail('จำนวนวันต้องเป็นทวีคูณของครึ่งวัน (0.5)') : null;
+        $data = $request->validate([
+            'mode' => ['required', Rule::in(['set', 'delta'])],
+            'new_entitled_days' => ['required_if:mode,set', 'nullable', 'numeric', 'min:0', 'max:365', $halfDay],
+            'delta_days' => ['required_if:mode,delta', 'nullable', 'numeric', 'between:-365,365', 'not_in:0', $halfDay],
+            'reason' => ['required', 'string', 'max:500'],
+        ], [
+            'mode.*' => 'กรุณาเลือกวิธีปรับยอด (set หรือ delta)',
+            'new_entitled_days.required_if' => 'กรุณาระบุสิทธิ์ต่อปีใหม่',
+            'new_entitled_days.min' => 'กรุณาระบุสิทธิ์ต่อปีใหม่ตั้งแต่ 0 ขึ้นไป',
+            'delta_days.required_if' => 'กรุณาระบุจำนวนวันที่ต้องการปรับเพิ่มหรือลด',
+            'delta_days.not_in' => 'กรุณาระบุจำนวนวันที่ต้องการปรับเพิ่มหรือลด (ต้องไม่เป็น 0)',
+            '*.numeric' => 'กรุณาระบุจำนวนวันเป็นตัวเลข',
+            'reason.required' => 'กรุณาระบุเหตุผลในการปรับยอดวันลา',
+            'reason.max' => 'เหตุผลยาวได้ไม่เกิน 500 ตัวอักษร',
+        ]);
+        if (trim($data['reason']) === '') {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', ['reason' => ['กรุณาระบุเหตุผลในการปรับยอดวันลา']]);
+        }
+
+        $value = (float) ($data['mode'] === 'set' ? $data['new_entitled_days'] : $data['delta_days']);
+        QuotaManager::adjust($record, $data['mode'], $value, trim($data['reason']), $actor);
+
+        return ['data' => $this->item($record->fresh('leaveType')), 'message' => 'ปรับยอดโควตาวันลาเรียบร้อยแล้ว'];
+    }
+
+    /** ภาพรวมรายบุคคล (SA, ADMIN, HR บริษัทตน · LEAD ทีมตน) */
+    public function summary(Request $request): array
+    {
+        $data = $request->validate([
+            'year' => ['nullable', 'integer', 'between:2000,2100'],
+            'company_id' => ['nullable', 'integer'],
+            'team_id' => ['nullable', 'integer'],
+        ]);
+        $year = (int) ($data['year'] ?? now()->year);
+
+        $employees = Employee::query()->visibleTo($request->user())
+            ->with(['profile', 'user', 'currentPeriod'])
+            ->where('status', Employee::STATUS_ACTIVE)
+            ->when(isset($data['company_id']), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('company_id', $data['company_id'])))
+            ->when(isset($data['team_id']), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('team_id', $data['team_id'])))
+            ->orderBy('employee_code')
+            ->get()
+            // ปีที่ยังไม่ได้เริ่มงานไม่มีโควตา จึงไม่แสดงในภาพรวม
+            ->filter(fn (Employee $e) => in_array($year, QuotaManager::availableYears($e), true));
+
+        return ['data' => [
+            'year' => $year,
+            'current_year' => now()->year,
+            'available_years' => range(now()->year, now()->year - 2),
+            'items' => $employees->map(fn (Employee $e) => [
+                'employee_id' => $e->id,
+                'employee_code' => $e->employee_code,
+                'full_name_th' => $e->displayName(),
+                'is_probation' => QuotaManager::inProbation($e, now()),
+                'quotas' => QuotaManager::forYear($e, $year)->map(fn (LeaveQuota $q) => $this->item($q))->all(),
+            ])->values()->all(),
+        ]];
+    }
+
+    private function year(Request $request): int
+    {
+        $request->validate(['year' => ['nullable', 'integer', 'between:2000,2100']], ['year.*' => 'ปีไม่ถูกต้อง']);
+
+        return $request->filled('year') ? $request->integer('year') : now()->year;
+    }
+
+    private function findVisible(Request $request, int $id): Employee
+    {
+        $employee = Employee::query()->visibleTo($request->user())->with(['user', 'currentPeriod', 'org'])->find($id);
+        if ($employee === null) {
+            throw new ApiException(404, 'EMPLOYEE_NOT_FOUND', 'ไม่พบข้อมูลพนักงานในระบบ');
+        }
+
+        return $employee;
+    }
+
+    private function envelope(Employee $employee, int $year): array
+    {
+        return [
+            'employee_id' => $employee->id,
+            'year' => $year,
+            'current_year' => now()->year,
+            'available_years' => QuotaManager::availableYears($employee),
+            'is_probation' => QuotaManager::inProbation($employee, now()),
+            // วันหมดอายุของวันยกมายังไม่เปิดใช้ (er-diagram.md หัวข้อ ง.)
+            'carry_over_until' => null,
+            'quotas' => QuotaManager::forYear($employee, $year)->map(fn (LeaveQuota $q) => $this->item($q))->all(),
+        ];
+    }
+
+    private function item(LeaveQuota $quota): array
+    {
+        return [
+            'id' => $quota->id,
+            'leave_type_id' => $quota->leave_type_id,
+            'leave_type_name' => $quota->leaveType?->name,
+            'year' => $quota->year,
+            'entitled_days' => $quota->entitled_days,
+            'carried_days' => $quota->carried_days,
+            'used_days' => $quota->used_days,
+            'remaining_days' => $quota->remaining(),
+            'source' => $quota->source,
+            'carry_over_until' => null,
+            'updated_at' => $quota->updated_at?->toIso8601String(),
+        ];
+    }
+}
