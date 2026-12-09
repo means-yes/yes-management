@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Leave;
 
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
+use App\Models\ApprovalLog;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\User;
@@ -180,8 +181,8 @@ class LeaveController extends Controller
             'total_days' => LeaveService::daysOf($leave),
             'reason' => $leave->reason,
             'status' => $leave->status,
-            // ความเห็นผู้อนุมัติมาจาก APPROVAL_LOG ของ Feature 7
-            'ceo_comment' => null,
+            // ความเห็นล่าสุดของผู้อนุมัติ (ปฏิเสธหรือขอเหตุผลเพิ่ม) จาก APPROVAL_LOG ของ Feature 7
+            'ceo_comment' => ApprovalLog::latestComment(ApprovalLog::TYPE_LEAVE, $leave->id),
             'edit_count' => $leave->reason_edit_count,
             'medical_cert_name' => $leave->attachments->first()?->original_name,
             'created_at' => $leave->created_at?->toIso8601String(),

@@ -155,6 +155,8 @@
 
 สถานะ (10 ธ.ค. 2569): Feature 6 มีเทสต์อัตโนมัติแล้ว Q1–Q4, E6 และ P5 ใน `backend/tests/Unit/QuotaRuleTest.php` และ `backend/tests/Feature/LeaveQuota/LeaveQuotaTest.php` รวม R1, R2, R6, R7 ของ endpoint โควตา · Q5 (พักร้อนยกมาหมดอายุ) รอ er-diagram.md หัวข้อ ก. · Feature 5 มีเทสต์ Q6–Q14 แล้วใน `backend/tests/Unit/LeaveDaysTest.php` และ `backend/tests/Feature/Leave/LeaveRequestTest.php`
 
+สถานะ (10 ธ.ค. 2569): Feature 7 มีเทสต์ A1 และ A3 แล้วใน `backend/tests/Feature/Approvals/ApprovalTest.php` (รวมการหักโควตา การคำนวณสายใหม่หลังอนุมัติแก้เวลา และห้ามตัดสินคำขอของตนเอง) · A2 รอ Feature 10 · A4 รอ Feature 13
+
 ## ข้อมูลทดสอบ
 
 - ใช้ Factory และ Seeder ที่สร้างข้อมูลสมมติเท่านั้น ห้ามใช้ข้อมูลพนักงานจริง เลขบัตรใช้เลขที่ไม่ผ่าน checksum
