@@ -5,6 +5,7 @@ import { AuthProvider } from './contexts/AuthContext.jsx'
 import { useAuth } from './contexts/authContextValue.js'
 import HealthCheckPage from './pages/HealthCheckPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
+import AttendanceAdminPage from './pages/admin/AttendanceAdminPage.jsx'
 import AuditLogPage from './pages/admin/AuditLogPage.jsx'
 import EmployeesPage from './pages/admin/EmployeesPage.jsx'
 import HolidaysPage from './pages/admin/HolidaysPage.jsx'
@@ -15,6 +16,7 @@ import UsersPage from './pages/admin/UsersPage.jsx'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx'
 import LoginPage from './pages/auth/LoginPage.jsx'
 import VerifyEmailPage from './pages/auth/VerifyEmailPage.jsx'
+import AttendancePage from './pages/personal/AttendancePage.jsx'
 import ProfilePage from './pages/personal/ProfilePage.jsx'
 
 function RequireAuth({ children }) {
@@ -102,11 +104,7 @@ export default function App() {
               path="/attendance"
               element={
                 <RequireRole allowedRoles={ALL_ROLES}>
-                  <PlaceholderPage
-                    title="ลงเวลาและประวัติ"
-                    featureLabel="F4 ลงเวลาและแก้เวลา"
-                    description="ลงเวลาเข้า-ออกงาน ดูประวัติการลงเวลา และยื่นคำขอแก้ไขเวลา"
-                  />
+                  <AttendancePage />
                 </RequireRole>
               }
             />
@@ -192,11 +190,7 @@ export default function App() {
               path="/admin/attendance"
               element={
                 <RequireRole allowedRoles={HR_UP}>
-                  <PlaceholderPage
-                    title="การลงเวลาของพนักงาน"
-                    featureLabel="F4 ลงเวลาและแก้เวลา"
-                    description="ตรวจสอบการลงเวลาของพนักงานและพิจารณายกเว้นการสายกรณีเหตุสุดวิสัย"
-                  />
+                  <AttendanceAdminPage />
                 </RequireRole>
               }
             />

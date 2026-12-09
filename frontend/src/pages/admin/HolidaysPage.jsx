@@ -81,9 +81,6 @@ export default function HolidaysPage() {
 
   return (
     <div className="page-stack">
-      <div className="emp-test-banner" role="note">
-        หน้านี้เป็นฉบับทดลองสำหรับทดสอบ API ของ Feature 9 ข้อมูลที่บันทึกจะเข้าฐานข้อมูลจริง
-      </div>
       {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
 
       <section className="card card-stack">

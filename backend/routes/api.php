@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Api\V1\Accounts\AccountController;
 use App\Http\Controllers\Api\V1\Accounts\RoleController;
+use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
+use App\Http\Controllers\Api\V1\Attendance\DevAttendanceController;
+use App\Http\Controllers\Api\V1\Attendance\TimeCorrectionController;
 use App\Http\Controllers\Api\V1\Auth\AccountSetupController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\PasswordController;
@@ -19,6 +22,7 @@ use App\Http\Controllers\Api\V1\Probation\ProbationController;
 use App\Http\Controllers\Api\V1\Settings\LeaveTypeController;
 use App\Http\Controllers\Api\V1\Settings\SystemSettingController;
 use App\Http\Controllers\Api\V1\System\AuditLogController;
+use App\Http\Middleware\DevTimeTravel;
 use Illuminate\Support\Facades\Route;
 
 // ADR-0003: ทุก endpoint อยู่ใต้ /api/v1 ชื่อ resource เป็นพหูพจน์ kebab-case
@@ -99,6 +103,35 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->name('update');
         Route::post('/{employee}/resign', [EmployeeController::class, 'resign'])->whereNumber('employee')->name('resign');
         Route::post('/{employee}/rehire', [EmployeeController::class, 'rehire'])->whereNumber('employee')->name('rehire');
+    });
+
+    // Feature 4 · เครื่องมือทดสอบ: ลงทะเบียนเฉพาะ APP_ENV=local (ล้างการลงเวลาวันนี้ของตนเอง)
+    if (app()->environment('local')) {
+        Route::middleware(['auth:sanctum', 'account.active', DevTimeTravel::class])->group(function () {
+            Route::post('/dev/attendances/reset-today', [DevAttendanceController::class, 'reset'])->name('dev.attendances.reset');
+        });
+    }
+
+    // Feature 4 · ลงเวลาและแก้เวลา: ทุก role ลงเวลาและยื่นขอแก้เวลาของตนเอง (เวลาใช้ของเซิร์ฟเวอร์เท่านั้น
+    // ยกเว้นตอนพัฒนาที่ DevTimeTravel อ่าน header X-Dev-Now ได้)
+    Route::middleware(['auth:sanctum', 'account.active', DevTimeTravel::class])->group(function () {
+        Route::get('/attendances/today', [AttendanceController::class, 'today'])->name('attendances.today');
+        Route::get('/attendances/me', [AttendanceController::class, 'mine'])->name('attendances.me');
+        Route::post('/attendances/check-in', [AttendanceController::class, 'checkIn'])->middleware('throttle:20,1')->name('attendances.check-in');
+        Route::post('/attendances/check-out', [AttendanceController::class, 'checkOut'])->middleware('throttle:20,1')->name('attendances.check-out');
+        Route::get('/time-corrections', [TimeCorrectionController::class, 'index'])->name('time-corrections.index');
+        Route::post('/time-corrections', [TimeCorrectionController::class, 'store'])->name('time-corrections.store');
+    });
+
+    // Feature 4 · ดูการลงเวลาของทุกคน: SA, ADMIN, HR (บริษัทตน) และ Lead (ทีมตน · test-plan R6, R7) ผ่าน Attendance::visibleTo
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD'])->group(function () {
+        Route::get('/attendances', [AttendanceController::class, 'index'])->name('attendances.index');
+        Route::get('/attendances/{attendance}', [AttendanceController::class, 'show'])->whereNumber('attendance')->name('attendances.show');
+    });
+
+    // Feature 4 · ยกเว้นการสาย: HR, Admin และ Super admin
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::post('/attendances/{attendance}/exempt', [AttendanceController::class, 'exempt'])->whereNumber('attendance')->name('attendances.exempt');
     });
 
     // Feature 8 · ทดลองงาน: SA, ADMIN, HR ดูรายการและบันทึกผล (Admin และ HR เฉพาะบริษัทตน ตรวจใน Probation::visibleTo)

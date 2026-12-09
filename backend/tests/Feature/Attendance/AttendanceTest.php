@@ -1,0 +1,465 @@
+<?php
+
+namespace Tests\Feature\Attendance;
+
+use App\Http\Middleware\DevTimeTravel;
+use App\Models\Attendance;
+use App\Models\AuditLog;
+use App\Models\Employment;
+use App\Models\Holiday;
+use App\Models\HolidayCalendar;
+use App\Models\OfficeLocation;
+use App\Models\SystemSetting;
+use App\Models\Team;
+use App\Models\TimeCorrection;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Tests\Feature\Employees\EmployeeTestCase;
+
+/** Feature 4 · ลงเวลาและแก้เวลา (test-plan L5, L7–L9, L13, L14, L16, C1–C6, R1, R2, R6, R7) */
+class AttendanceTest extends EmployeeTestCase
+{
+    private const OFFICE_IP = '203.0.113.10';
+
+    private const LAT = 13.7563;
+
+    private const LNG = 100.5018;
+
+    private OfficeLocation $office;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->office = OfficeLocation::findOrFail($this->org[$this->companyA->id]['location']);
+        $this->office->update(['wifi_ip' => self::OFFICE_IP, 'latitude' => self::LAT, 'longitude' => self::LNG, 'radius_m' => 100]);
+
+        foreach (['emp', 'lead', 'hr', 'admin', 'sa'] as $key) {
+            $this->prepare($key);
+        }
+    }
+
+    /** ให้ผู้ใช้ทดสอบมีเวลาเข้างานรายคนและจุด check in (ปกติกรอกในฟอร์มหน้า 3 ของ Feature 3) */
+    private function prepare(string $key, string $workIn = '09:30:00', ?int $calendarId = null): void
+    {
+        Employment::updateOrCreate(['employee_id' => $this->employeeId($key)], [
+            'employee_type' => 'permanent', 'employment_type' => 'monthly', 'manpower_type' => 'new',
+            'work_in_time' => $workIn, 'work_out_time' => '18:30:00', 'calendar_id' => $calendarId,
+        ]);
+        $this->assignOrg($key, ['location_id' => $this->office->id]);
+    }
+
+    private function at(string $datetime): void
+    {
+        $this->travelTo(Carbon::parse($datetime, 'Asia/Bangkok'));
+    }
+
+    private function checkIn(string $key = 'emp', array $body = [], string $ip = self::OFFICE_IP)
+    {
+        return $this->as($key)->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/v1/attendances/check-in', array_merge(['latitude' => self::LAT, 'longitude' => self::LNG], $body));
+    }
+
+    // ---------- จุด check in ----------
+
+    public function test_c1_matching_ip_within_radius_checks_in(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+
+        $this->checkIn(body: ['latitude' => self::LAT + 0.00034])->assertCreated()
+            ->assertJsonPath('data.status', 'on_time')
+            ->assertJsonPath('data.location.id', $this->office->id)
+            ->assertJsonPath('data.ip_address', self::OFFICE_IP);
+    }
+
+    public function test_c2_wrong_ip_is_rejected(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+        $this->checkIn(ip: '198.51.100.7')->assertStatus(422)->assertJsonPath('code', 'OUTSIDE_NETWORK');
+        $this->assertSame(0, Attendance::count());
+    }
+
+    public function test_c3_matching_ip_outside_radius_is_rejected(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+        $this->checkIn(body: ['latitude' => self::LAT + 0.0018])->assertStatus(422)->assertJsonPath('code', 'OUTSIDE_RADIUS');
+    }
+
+    public function test_c4_missing_coordinates_is_rejected_with_explanation(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+        $this->checkIn(body: ['latitude' => null, 'longitude' => null])->assertStatus(422)
+            ->assertJsonPath('code', 'LOCATION_REQUIRED')
+            ->assertJsonStructure(['message', 'errors' => ['latitude']]);
+    }
+
+    public function test_c5_reads_real_client_ip_behind_proxy(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+        $this->as('emp')->withServerVariables(['REMOTE_ADDR' => '10.0.0.2'])
+            ->withHeader('X-Forwarded-For', self::OFFICE_IP)
+            ->postJson('/api/v1/attendances/check-in', ['latitude' => self::LAT, 'longitude' => self::LNG])
+            ->assertCreated()->assertJsonPath('data.ip_address', self::OFFICE_IP);
+    }
+
+    public function test_c6_new_radius_applies_immediately(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+        // Super admin แก้รัศมีจาก 100 เป็น 50 ผ่าน API ของ Feature 2
+        $this->as('sa')->putJson("/api/v1/office-locations/{$this->office->id}", [
+            'company_id' => $this->companyA->id, 'name' => $this->office->name, 'wifi_name' => $this->office->wifi_name,
+            'wifi_ip' => self::OFFICE_IP, 'latitude' => self::LAT, 'longitude' => self::LNG, 'radius_m' => 50,
+        ])->assertOk();
+
+        // ห่างประมาณ 80 เมตร
+        $this->checkIn(body: ['latitude' => self::LAT + 0.00072])->assertStatus(422)->assertJsonPath('code', 'OUTSIDE_RADIUS');
+    }
+
+    private function checkOut(string $key = 'emp', array $body = [], string $ip = self::OFFICE_IP)
+    {
+        return $this->as($key)->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/v1/attendances/check-out', array_merge(['latitude' => self::LAT, 'longitude' => self::LNG], $body));
+    }
+
+    public function test_check_out_opens_at_company_work_end(): void
+    {
+        $this->at('2027-03-01 09:00:00');
+        $this->checkIn()->assertCreated();
+
+        $this->at('2027-03-01 18:29:59');
+        $this->checkOut()->assertStatus(422)->assertJsonPath('code', 'CHECKOUT_NOT_OPEN');
+        $this->assertNull(Attendance::sole()->check_out);
+
+        $this->at('2027-03-01 18:30:00');
+        $this->checkOut()->assertOk();
+    }
+
+    public function test_check_out_time_is_read_from_settings(): void
+    {
+        $this->configure($this->companyA, ['work_end' => '17:30:00']);
+        $this->at('2027-03-01 09:00:00');
+        $this->checkIn()->assertCreated();
+
+        $this->at('2027-03-01 17:30:00');
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertJsonPath('meta.checkout_open_time', '17:30');
+        $this->checkOut()->assertOk();
+    }
+
+    public function test_check_out_does_not_require_being_at_office(): void
+    {
+        $this->at('2027-03-01 09:00:00');
+        $this->checkIn()->assertCreated();
+        $this->at('2027-03-01 18:35:00');
+
+        // IP นอกบริษัทและไม่ส่งพิกัด ยัง check out ได้
+        $this->as('emp')->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])
+            ->postJson('/api/v1/attendances/check-out')->assertOk();
+    }
+
+    // ---------- เวลาและการสาย ----------
+
+    public function test_l16_checkin_before_open_time_is_rejected(): void
+    {
+        $this->at('2027-03-01 08:29:59');
+        $this->checkIn()->assertStatus(422)->assertJsonPath('code', 'CHECKIN_NOT_OPEN');
+
+        $this->at('2027-03-01 08:30:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'on_time');
+    }
+
+    public function test_l9_server_time_is_used_not_client_time(): void
+    {
+        $this->at('2027-03-01 09:35:00');
+        $this->checkIn(body: ['check_in' => '2027-03-01 09:00:00', 'time' => '09:00:00'])->assertCreated()
+            ->assertJsonPath('data.status', 'late')
+            ->assertJsonPath('data.check_in', Carbon::parse('2027-03-01 09:35:00', 'Asia/Bangkok')->toIso8601String());
+    }
+
+    public function test_status_follows_individual_work_in_time_and_shared_threshold(): void
+    {
+        $this->prepare('emp', '08:30:00');
+        $this->at('2027-03-01 08:45:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'late'); // L6
+
+        $this->prepare('lead', '08:30:00');
+        $this->at('2027-03-01 09:40:00');
+        $this->checkIn('lead')->assertCreated()->assertJsonPath('data.status', 'absent_half_morning'); // L15
+    }
+
+    public function test_late_threshold_is_read_from_settings(): void
+    {
+        $this->configure($this->companyA, ['late_threshold' => '09:45:00']);
+        $this->at('2027-03-01 09:42:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'late');
+    }
+
+    public function test_cannot_check_in_twice(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+        $this->checkIn()->assertCreated();
+        $this->checkIn()->assertStatus(409)->assertJsonPath('code', 'ALREADY_CHECKED_IN');
+    }
+
+    public function test_l8_holiday_is_not_required_and_not_counted_late(): void
+    {
+        $calendar = HolidayCalendar::create(['company_id' => $this->companyA->id, 'name' => 'ปฏิทินสำนักงาน', 'year' => 2027, 'status' => HolidayCalendar::ACTIVE]);
+        Holiday::create(['calendar_id' => $calendar->id, 'holiday_date' => '2027-03-01', 'name' => 'วันหยุดทดสอบ', 'type' => 'company', 'source' => Holiday::SOURCE_MANUAL]);
+        $this->prepare('emp', '09:30:00', $calendar->id);
+
+        $this->at('2027-03-01 10:15:00');
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()->assertJsonPath('meta.is_holiday', true);
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'on_time');
+    }
+
+    public function test_l5_l10_l11_late_count_is_per_calendar_year(): void
+    {
+        // L11: สาย 2 ครั้งใน ธ.ค. 2026 ไม่ยกไปปี 2027
+        foreach (['2026-12-28', '2026-12-29', '2027-01-05', '2027-01-06'] as $day) {
+            $this->at("{$day} 09:35:00");
+            $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'late');
+        }
+        $this->as('emp')->getJson('/api/v1/attendances/me?year=2026')->assertOk()
+            ->assertJsonPath('meta.year_summary.late_count', 2)->assertJsonPath('meta.year_summary.converted_absences', 0);
+        $this->as('emp')->getJson('/api/v1/attendances/me?year=2027')
+            ->assertJsonPath('meta.year_summary.late_count', 2)->assertJsonPath('meta.year_summary.converted_absences', 0);
+
+        // L10 + L5: ครั้งที่ 3 ในเดือนอื่นของปีเดียวกัน นับขาดครึ่งเช้า 1 ครั้ง
+        $this->at('2027-03-02 09:31:00');
+        $this->checkIn()->assertCreated();
+        $this->as('emp')->getJson('/api/v1/attendances/me?year=2027')
+            ->assertJsonPath('meta.year_summary.late_count', 3)
+            ->assertJsonPath('meta.year_summary.converted_absences', 1)
+            ->assertJsonPath('meta.year_summary.remainder', 0)
+            ->assertJsonPath('meta.year_summary.total_half_morning_absences', 1);
+    }
+
+    public function test_today_returns_rules_and_reminder_time(): void
+    {
+        $this->prepare('emp', '08:30:00');
+        $this->at('2027-03-01 08:00:00');
+
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()
+            ->assertJsonPath('data', null)
+            ->assertJsonPath('meta.work_in_time', '08:30')
+            ->assertJsonPath('meta.checkin_open_time', '08:30')
+            ->assertJsonPath('meta.reminder_at', '08:20'); // L12
+    }
+
+    public function test_company_without_rules_cannot_check_in(): void
+    {
+        SystemSetting::where('company_id', $this->companyA->id)->delete();
+        $this->at('2027-03-01 09:00:00');
+        $this->checkIn()->assertStatus(409)->assertJsonPath('code', 'ATTENDANCE_RULES_MISSING');
+    }
+
+    // ---------- เครื่องมือทดสอบตอนพัฒนา ----------
+
+    public function test_dev_time_header_is_ignored_outside_local(): void
+    {
+        // L9: นอก APP_ENV=local ห้ามให้ผู้ใช้กำหนดเวลาเอง
+        $this->at('2027-03-01 09:35:00');
+        $this->checkIn(body: [])->assertCreated()->assertJsonPath('data.status', 'late');
+        $this->as('emp')->postJson('/api/v1/dev/attendances/reset-today')->assertNotFound();
+
+        $this->as('lead')->withHeader('X-Dev-Now', '2027-03-01 09:00:00')->withServerVariables(['REMOTE_ADDR' => self::OFFICE_IP])
+            ->postJson('/api/v1/attendances/check-in', ['latitude' => self::LAT, 'longitude' => self::LNG])
+            ->assertCreated()->assertJsonPath('data.status', 'late');
+    }
+
+    public function test_dev_time_header_sets_server_time_in_local(): void
+    {
+        // เรียก middleware ตรง เพราะเปลี่ยนทั้งแอปเป็น local จะเปิดการตรวจ CSRF ของคำขอทดสอบ
+        $this->app['env'] = 'local';
+        $this->at('2027-03-01 12:00:00');
+        $request = Request::create('/api/v1/attendances/check-in', 'POST', server: ['HTTP_X_DEV_NOW' => '2027-03-01 09:30:01']);
+
+        $seen = null;
+        (new DevTimeTravel)->handle($request, function () use (&$seen) {
+            $seen = now()->format('Y-m-d H:i:s');
+
+            return response()->noContent();
+        });
+
+        $this->assertSame('2027-03-01 09:30:01', $seen);
+        // คืนเวลาที่ตรึงไว้หลังจบคำขอ
+        $this->assertSame('2027-03-01 12:00:00', now()->format('Y-m-d H:i:s'));
+    }
+
+    // ---------- check out ----------
+
+    public function test_check_out_requires_check_in_and_only_once(): void
+    {
+        $this->at('2027-03-01 18:35:00');
+        $this->checkOut()->assertStatus(409)->assertJsonPath('code', 'NOT_CHECKED_IN');
+
+        $this->at('2027-03-01 09:00:00');
+        $this->checkIn()->assertCreated();
+        $this->at('2027-03-01 18:35:00');
+        $this->checkOut()->assertOk()->assertJsonPath('data.check_out', now()->toIso8601String());
+        $this->checkOut()->assertStatus(409)->assertJsonPath('code', 'ALREADY_CHECKED_OUT');
+    }
+
+    // ---------- ยกเว้นการสาย ----------
+
+    public function test_l7_exempted_late_is_not_counted(): void
+    {
+        $this->at('2027-03-01 09:35:00');
+        $id = $this->checkIn()->json('data.id');
+
+        $this->as('hr')->postJson("/api/v1/attendances/{$id}/exempt", ['reason' => 'รถไฟฟ้าขัดข้อง'])->assertOk()
+            ->assertJsonPath('data.is_exempt', true)->assertJsonPath('data.status', 'late');
+
+        $this->as('emp')->getJson('/api/v1/attendances/me?year=2027')->assertJsonPath('meta.year_summary.late_count', 0);
+        $log = AuditLog::where('target_table', 'ATTENDANCE')->where('target_id', $id)->sole();
+        $this->assertSame('รถไฟฟ้าขัดข้อง', $log->reason);
+        $this->assertSame($this->users['hr']->id, $log->user_id);
+    }
+
+    public function test_l13_absent_after_threshold_exempted_with_reason(): void
+    {
+        $this->at('2027-03-01 09:45:00');
+        $id = $this->checkIn()->assertJsonPath('data.status', 'absent_half_morning')->json('data.id');
+
+        $this->as('admin')->postJson("/api/v1/attendances/{$id}/exempt", ['reason' => 'น้ำท่วมฉับพลัน (เหตุสุดวิสัย)'])->assertOk();
+        $this->as('emp')->getJson('/api/v1/attendances/me?year=2027')
+            ->assertJsonPath('meta.year_summary.absent_half_morning', 0)
+            ->assertJsonPath('meta.year_summary.total_half_morning_absences', 0);
+    }
+
+    public function test_l14_exemption_without_reason_is_rejected(): void
+    {
+        $this->at('2027-03-01 09:45:00');
+        $id = $this->checkIn()->json('data.id');
+
+        $this->as('hr')->postJson("/api/v1/attendances/{$id}/exempt", ['reason' => ''])->assertStatus(422)->assertJsonValidationErrors(['reason']);
+        $this->as('hr')->postJson("/api/v1/attendances/{$id}/exempt", ['reason' => '   '])->assertStatus(422);
+        $this->assertFalse(Attendance::find($id)->isExempt());
+    }
+
+    public function test_exemption_rules(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+        $onTime = $this->checkIn()->json('data.id');
+        $this->as('hr')->postJson("/api/v1/attendances/{$onTime}/exempt", ['reason' => 'x'])->assertStatus(409)->assertJsonPath('code', 'NOT_LATE');
+
+        $this->at('2027-03-01 09:35:00');
+        $own = $this->checkIn('hr')->json('data.id');
+        $this->as('hr')->postJson("/api/v1/attendances/{$own}/exempt", ['reason' => 'x'])->assertStatus(403)->assertJsonPath('code', 'CANNOT_DECIDE_SELF');
+
+        // HR ยกเว้นให้ Admin ไม่ได้ (จัดการได้เฉพาะ Employee และ Lead)
+        $admin = $this->checkIn('admin')->json('data.id');
+        $this->as('hr')->postJson("/api/v1/attendances/{$admin}/exempt", ['reason' => 'x'])->assertStatus(403);
+        $this->as('sa')->postJson("/api/v1/attendances/{$admin}/exempt", ['reason' => 'x'])->assertOk();
+
+        $this->as('sa')->postJson("/api/v1/attendances/{$admin}/exempt", ['reason' => 'y'])->assertStatus(409)->assertJsonPath('code', 'ALREADY_EXEMPT');
+    }
+
+    // ---------- สิทธิ์ ----------
+
+    public function test_r1_lead_and_employee_cannot_exempt_and_employee_cannot_list_all(): void
+    {
+        $this->at('2027-03-01 09:35:00');
+        $id = $this->checkIn()->json('data.id');
+
+        $this->as('lead')->postJson("/api/v1/attendances/{$id}/exempt", ['reason' => 'x'])->assertForbidden();
+        $this->as('emp')->postJson("/api/v1/attendances/{$id}/exempt", ['reason' => 'x'])->assertForbidden();
+        $this->as('emp')->getJson('/api/v1/attendances')->assertForbidden(); // R10
+    }
+
+    public function test_r2_hr_of_other_company_gets_404(): void
+    {
+        $this->at('2027-03-01 09:35:00');
+        $id = $this->checkIn()->json('data.id');
+
+        $this->as('hrB')->getJson("/api/v1/attendances/{$id}")->assertNotFound();
+        $this->as('hrB')->postJson("/api/v1/attendances/{$id}/exempt", ['reason' => 'x'])->assertNotFound();
+        $this->as('hrB')->getJson('/api/v1/attendances?date_from=2027-03-01')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->as('hr')->getJson('/api/v1/attendances?date_from=2027-03-01')->assertOk()->assertJsonPath('meta.total', 1);
+    }
+
+    public function test_r6_r7_lead_sees_only_own_team(): void
+    {
+        $team = Team::factory()->create(['company_id' => $this->companyA->id, 'lead_employee_id' => $this->employeeId('lead')]);
+        $this->assignOrg('lead', ['team_id' => $team->id]);
+        $this->assignOrg('emp', ['team_id' => $team->id]);
+        $this->assignOrg('hr', ['team_id' => $this->org[$this->companyA->id]['team']]);
+
+        $this->at('2027-03-01 09:20:00');
+        $this->checkIn('emp')->assertCreated();
+        $other = $this->checkIn('hr')->json('data.id');
+
+        $this->as('lead')->getJson('/api/v1/attendances')->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.employee.id', $this->employeeId('emp'));
+        $this->as('lead')->getJson("/api/v1/attendances/{$other}")->assertNotFound();
+    }
+
+    public function test_index_filters_by_status_and_exempt(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+        $this->checkIn('lead');
+        $this->at('2027-03-01 09:35:00');
+        $late = $this->checkIn('emp')->json('data.id');
+
+        $this->as('hr')->getJson('/api/v1/attendances?status=late')->assertJsonPath('meta.total', 1);
+        $this->as('hr')->getJson('/api/v1/attendances?status=late&exempt=0')->assertJsonPath('meta.total', 1);
+        $this->as('hr')->postJson("/api/v1/attendances/{$late}/exempt", ['reason' => 'เหตุจำเป็น'])->assertOk();
+        $this->as('hr')->getJson('/api/v1/attendances?status=late&exempt=0')->assertJsonPath('meta.total', 0);
+        $this->as('hr')->getJson('/api/v1/attendances?exempt=1')->assertJsonPath('meta.total', 1);
+    }
+
+    // ---------- ขอแก้เวลา ----------
+
+    public function test_time_correction_for_day_without_record_creates_pending_request(): void
+    {
+        $this->at('2027-03-02 10:00:00');
+
+        $this->as('emp')->postJson('/api/v1/time-corrections', [
+            'work_date' => '2027-03-01', 'new_check_in' => '09:25', 'new_check_out' => '18:40', 'reason' => 'ลืมบันทึก check in',
+        ])->assertCreated()
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.work_date', '2027-03-01')
+            ->assertJsonPath('data.current_check_in', null)
+            ->assertJsonPath('data.new_check_in', Carbon::parse('2027-03-01 09:25', 'Asia/Bangkok')->toIso8601String());
+
+        $attendance = Attendance::where('employee_id', $this->employeeId('emp'))->sole();
+        $this->assertNull($attendance->check_in);
+        $this->assertNull($attendance->status);
+        $this->as('emp')->getJson('/api/v1/time-corrections')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->as('lead')->getJson('/api/v1/time-corrections')->assertOk()->assertJsonPath('meta.total', 0);
+
+        // แถวว่างไม่ขึ้นในหน้าดูการลงเวลาของทุกคน
+        $this->as('hr')->getJson('/api/v1/attendances?date_from=2027-03-01')->assertJsonPath('meta.total', 0);
+    }
+
+    public function test_time_correction_validation(): void
+    {
+        $this->at('2027-03-01 09:00:00');
+        $this->checkIn()->assertCreated();
+
+        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'reason' => 'x'])
+            ->assertStatus(422)->assertJsonValidationErrors(['new_check_in']);
+        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-02', 'new_check_in' => '09:00', 'reason' => 'x'])
+            ->assertStatus(422)->assertJsonValidationErrors(['work_date']);
+        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_out' => '08:50', 'reason' => 'x'])
+            ->assertStatus(422)->assertJsonValidationErrors(['new_check_out']);
+        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_out' => '18:30', 'reason' => 'x'])
+            ->assertStatus(422)->assertJsonPath('errors.new_check_out.0', 'ขอแก้เป็นเวลาในอนาคตไม่ได้');
+
+        $this->at('2027-03-01 18:45:00');
+        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_out' => '18:30', 'reason' => 'ลืม check out'])
+            ->assertCreated()->assertJsonPath('data.current_check_in', Carbon::parse('2027-03-01 09:00', 'Asia/Bangkok')->toIso8601String());
+        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_out' => '18:35', 'reason' => 'ซ้ำ'])
+            ->assertStatus(409)->assertJsonPath('code', 'CORRECTION_PENDING');
+        $this->assertSame(1, TimeCorrection::count());
+    }
+
+    public function test_check_in_fills_row_created_by_correction_request(): void
+    {
+        $this->at('2027-03-01 08:45:00');
+        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_in' => '08:40', 'reason' => 'ระบบขัดข้อง'])->assertCreated();
+
+        $this->at('2027-03-01 09:00:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'on_time');
+        $this->assertSame(1, Attendance::count());
+    }
+}

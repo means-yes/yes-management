@@ -7679,6 +7679,406 @@
       ]
     },
     {
+      "name": "F04 ลงเวลาและแก้เวลา",
+      "item": [
+        {
+          "name": "สถานะวันนี้และกติกา",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attendances/today",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attendances",
+                "today"
+              ]
+            },
+            "description": "ทุก role · data เป็น null ถ้ายังไม่ check in · meta มี is_holiday, work_in_time, checkin_open_time, late_threshold, reminder_at (work_in_time ลบ reminder_minutes) และ year_summary · 409 ATTENDANCE_RULES_MISSING / WORK_HOURS_MISSING"
+          },
+          "response": []
+        },
+        {
+          "name": "check in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attendances/check-in",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attendances",
+                "check-in"
+              ]
+            },
+            "description": "ทุก role · ใช้เวลาเซิร์ฟเวอร์เท่านั้น ช่องเวลาที่ส่งมาถูกละเลย · ตรวจ IP สาธารณะ + พิกัด + รัศมี ของจุดที่กำหนดให้พนักงาน (ไม่กำหนด ใช้ทุกจุดของบริษัท) · ตอบ 201 · error: 422 CHECKIN_NOT_OPEN, LOCATION_REQUIRED, OUTSIDE_NETWORK, OUTSIDE_RADIUS · 409 ALREADY_CHECKED_IN, NO_CHECKIN_LOCATION",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "check out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attendances/check-out",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attendances",
+                "check-out"
+              ]
+            },
+            "description": "ทุก role · ไม่บังคับ · ไม่ตรวจ IP และพิกัด (ไม่จำเป็นต้องอยู่ที่บริษัท) · กดได้ตั้งแต่ work_end ของบริษัท (18:30) ก่อนนั้นได้ 422 CHECKOUT_NOT_OPEN · 409 NOT_CHECKED_IN, ALREADY_CHECKED_OUT"
+          },
+          "response": []
+        },
+        {
+          "name": "ประวัติของฉัน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attendances/me?year=2027&month=3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attendances",
+                "me"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2027"
+                },
+                {
+                  "key": "month",
+                  "value": "3"
+                }
+              ]
+            },
+            "description": "ทุก role · เรียงวันล่าสุดก่อน พร้อมคำขอแก้เวลาของแต่ละวัน · meta.year_summary: late_count (ไม่รวมที่ยกเว้น), converted_absences (ครบ late_count_limit นับขาดครึ่งเช้า 1 ครั้ง), remainder, absent_half_morning, total_half_morning_absences"
+          },
+          "response": []
+        },
+        {
+          "name": "ดูการลงเวลาของทุกคน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attendances?date_from=2027-03-01&date_to=2027-03-31&status=late&exempt=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attendances"
+              ],
+              "query": [
+                {
+                  "key": "date_from",
+                  "value": "2027-03-01"
+                },
+                {
+                  "key": "date_to",
+                  "value": "2027-03-31"
+                },
+                {
+                  "key": "status",
+                  "value": "late"
+                },
+                {
+                  "key": "exempt",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "SA, ADMIN, HR (บริษัทตน) และ LEAD (ทีมตน) · Employee ได้ 403 · ไม่ระบุวันที่ใช้วันนี้ · ตัวกรอง status (on_time / late / absent_half_morning), exempt (1 = ยกเว้นแล้ว, 0 = ยังไม่ยกเว้น), employee_id, company_id, team_id, q (รหัสหรือชื่อ)"
+          },
+          "response": []
+        },
+        {
+          "name": "รายละเอียด 1 รายการ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attendances/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attendances",
+                "1"
+              ]
+            },
+            "description": "SA, ADMIN, HR, LEAD · บริษัทอื่นหรือทีมอื่นของ Lead ได้ 404"
+          },
+          "response": []
+        },
+        {
+          "name": "ยกเว้นการสาย",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attendances/1/exempt",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attendances",
+                "1",
+                "exempt"
+              ]
+            },
+            "description": "SA, ADMIN, HR · ต้องกรอกเหตุผลทุกครั้ง (หลัง 09:40 ยกเว้นได้เฉพาะเหตุสุดวิสัย) · บันทึกลง AUDIT_LOG (ATTENDANCE) พร้อมเหตุผล · HR และ Admin ยกเว้นได้เฉพาะ Employee และ Lead · 403 CANNOT_DECIDE_SELF · 409 NOT_LATE, ALREADY_EXEMPT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"รถไฟฟ้าขัดข้อง\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "คำขอแก้เวลาของฉัน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/time-corrections",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "time-corrections"
+              ]
+            },
+            "description": "ทุก role · current_check_in / current_check_out คือเวลาปัจจุบันของวันนั้น · การอนุมัติอยู่ใน Feature 7 (เฉพาะ Super admin)"
+          },
+          "response": []
+        },
+        {
+          "name": "ยื่นขอแก้เวลา",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/time-corrections",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "time-corrections"
+              ]
+            },
+            "description": "ทุก role · กรอกเวลาเข้าหรือออกอย่างน้อย 1 ช่อง (HH:MM) · ขอแก้วันในอนาคตหรือเวลาในอนาคตไม่ได้ · วันที่ยังไม่มีการลงเวลา ระบบสร้างแถว ATTENDANCE ว่างให้ · 409 CORRECTION_PENDING เมื่อมีคำขอรออนุมัติของวันนั้นอยู่แล้ว · ตอบ 201",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"work_date\": \"2027-03-01\",\n  \"new_check_in\": \"09:25\",\n  \"new_check_out\": null,\n  \"reason\": \"ลืมบันทึก check in\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "F08 ทดลองงาน",
       "item": [
         {

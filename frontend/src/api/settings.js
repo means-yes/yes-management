@@ -513,6 +513,11 @@ export async function updateSystemSettings(payload) {
     late_count_limit: Number(payload.late_count_limit),
     reminder_minutes: Number(payload.reminder_minutes),
     approval_deadline_days: Number(payload.approval_deadline_days),
+    // Feature 8 · Backend บังคับส่งครบทุกค่า (SystemSettingRequest) ถ้าขาดจะได้ 422 ทั้งฟอร์ม
+    pre_probation_days: Number(payload.pre_probation_days),
+    pre_probation_alert_days: Number(payload.pre_probation_alert_days),
+    probation_days: Number(payload.probation_days),
+    probation_alert_days: Number(payload.probation_alert_days),
   })
 }
 

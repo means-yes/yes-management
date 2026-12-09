@@ -1,0 +1,312 @@
+/* สไตล์หน้าลงเวลา (/attendance) และการลงเวลาของพนักงาน (/admin/attendance) · ใช้ Design Tokens จาก tokens.css */
+
+.att-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.att-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.att-header__title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.att-header__sub {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.att-card {
+  background: var(--bg-card);
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-5);
+}
+
+.att-card__title {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* ---------- กล่อง check in ---------- */
+.att-clock-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+}
+
+.att-clock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.att-clock__date {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.att-clock__time {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.att-clock__note {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.att-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.att-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  background: var(--color-secondary-2-soft);
+  border: 1px solid var(--color-secondary-2-border);
+  color: var(--color-secondary-2-dark);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.att-chip--holiday {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning);
+  color: var(--color-warning-dark);
+}
+
+.att-punch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.att-punch__times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.att-punch__slot {
+  background: var(--bg-card-subtle);
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.att-punch__slot-label {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.att-punch__slot-value {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.att-punch__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.att-punch__btn {
+  min-height: 52px;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.att-punch__meta {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* ---------- KPI ---------- */
+.att-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.att-kpi {
+  background: var(--bg-card);
+  border: 1px solid var(--sidebar-border);
+  border-left: 4px solid var(--sidebar-border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.att-kpi--warning { border-left-color: var(--color-warning); }
+.att-kpi--danger { border-left-color: var(--color-danger); }
+.att-kpi--info { border-left-color: var(--color-secondary-2); }
+.att-kpi--success { border-left-color: var(--color-success); }
+
+.att-kpi__label {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.att-kpi__value {
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.att-kpi__hint {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* ---------- ฟอร์มและตัวกรอง ---------- */
+.att-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.att-form-grid__full {
+  grid-column: 1 / -1;
+}
+
+.att-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-3);
+}
+
+.att-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.att-filters .input-control {
+  width: auto;
+  min-width: 140px;
+}
+
+.att-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.att-cell__main {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.att-cell__sub {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.att-note {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  max-width: 260px;
+}
+
+.att-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+/* ---------- toast ---------- */
+.att-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.att-toast--success {
+  background: var(--color-success-bg);
+  border: 1px solid var(--color-success-border);
+  color: var(--color-success);
+}
+
+.att-toast--warning {
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning);
+  color: var(--color-warning-dark);
+}
+
+/* ---------- เครื่องมือทดสอบ ---------- */
+.att-devtools {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.att-devtools summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.att-devtools__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-3);
+}
+
+.att-devtools__row .input-control {
+  width: 150px;
+}
+
+@media (max-width: 900px) {
+  .att-clock-card,
+  .att-split {
+    grid-template-columns: 1fr;
+  }
+
+  .att-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .att-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
