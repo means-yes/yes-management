@@ -1,0 +1,200 @@
+<?php
+
+namespace Tests\Feature\Leave;
+
+use App\Models\Attachment;
+use App\Models\Employment;
+use App\Models\EmploymentPeriod;
+use App\Models\Holiday;
+use App\Models\HolidayCalendar;
+use App\Models\LeaveRequest;
+use App\Models\LeaveType;
+use App\Models\Probation;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Tests\Feature\Employees\EmployeeTestCase;
+
+/** Feature 5 · ใบลา (test-plan Q6–Q14 และสิทธิ์) · 2027-03-01 เป็นวันจันทร์ */
+class LeaveRequestTest extends EmployeeTestCase
+{
+    /** @var array<string, int> */
+    private array $types = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        foreach ([
+            ['name' => 'พักร้อน', 'default_days' => 6, 'team_overlap_ok' => false],
+            ['name' => 'ลากิจ', 'default_days' => 3, 'team_overlap_ok' => false],
+            ['name' => 'ลาป่วย', 'default_days' => 30, 'team_overlap_ok' => true, 'cert_required_days' => 3],
+            ['name' => 'ลาคลอด', 'default_days' => 120, 'team_overlap_ok' => true, 'probation_exempt' => true, 'counts_holidays' => true],
+        ] as $type) {
+            $this->types[$type['name']] = LeaveType::create($type)->id;
+        }
+        $this->travelTo(Carbon::parse('2027-03-01 10:00:00', 'Asia/Bangkok'));
+
+        // emp และ lead อยู่ทีมเดียวกัน ทำงานมาเกิน 1 ปี
+        foreach (['emp', 'lead', 'hr'] as $key) {
+            $this->prepare($key);
+        }
+    }
+
+    private function prepare(string $key, string $start = '2026-01-05', ?int $calendarId = null): void
+    {
+        $employeeId = $this->employeeId($key);
+        Employment::updateOrCreate(['employee_id' => $employeeId], [
+            'employee_type' => 'permanent', 'employment_type' => 'monthly', 'manpower_type' => 'new',
+            'work_in_time' => '09:30:00', 'work_out_time' => '18:30:00', 'calendar_id' => $calendarId,
+        ]);
+        EmploymentPeriod::updateOrCreate(['employee_id' => $employeeId], ['company_id' => $this->companyA->id, 'start_date' => $start]);
+        $this->assignOrg($key, ['team_id' => $this->org[$this->companyA->id]['team']]);
+    }
+
+    private function submit(string $key, array $body)
+    {
+        return $this->as($key)->postJson('/api/v1/leaves', array_merge(['period' => 'full', 'reason' => 'ธุระส่วนตัว'], $body));
+    }
+
+    public function test_employee_submits_and_lists_own_leave(): void
+    {
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02', 'end_date' => '2027-03-03', 'total_days' => 99])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.total_days', 2) // ไม่เชื่อ total_days ที่ส่งมา
+            ->assertJsonPath('data.leave_type_name', 'ลากิจ');
+
+        $this->as('emp')->getJson('/api/v1/me/leaves?year=2027')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.reason_edit_limit', 1)
+            ->assertJsonPath('meta.server_date', '2027-03-01');
+        $this->as('lead')->getJson('/api/v1/me/leaves')->assertJsonCount(0, 'data');
+    }
+
+    public function test_all_roles_can_read_leave_types_but_only_sa_edits(): void
+    {
+        $this->as('emp')->getJson('/api/v1/leave-types')->assertOk()->assertJsonCount(4, 'data');
+        $this->as('hr')->postJson('/api/v1/leave-types', ['name' => 'ลาบวช', 'default_days' => 15, 'team_overlap_ok' => true])->assertForbidden();
+    }
+
+    public function test_q6_half_day_and_q7_holiday_not_charged(): void
+    {
+        $calendar = HolidayCalendar::create(['company_id' => $this->companyA->id, 'name' => 'ปฏิทิน', 'year' => 2027, 'status' => HolidayCalendar::ACTIVE]);
+        Holiday::create(['calendar_id' => $calendar->id, 'holiday_date' => '2027-03-08', 'name' => 'วันหยุดทดสอบ', 'type' => 'company', 'source' => Holiday::SOURCE_MANUAL]);
+        $this->prepare('emp', calendarId: $calendar->id);
+
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'period' => 'am', 'start_date' => '2027-03-02', 'end_date' => '2027-03-05'])
+            ->assertCreated()->assertJsonPath('data.total_days', 0.5)->assertJsonPath('data.end_date', '2027-03-02');
+        // ศุกร์ 5 – จันทร์ 8 (วันหยุด) = 1 วัน
+        $this->submit('emp', ['leave_type_id' => $this->types['พักร้อน'], 'start_date' => '2027-03-05', 'end_date' => '2027-03-08'])
+            ->assertCreated()->assertJsonPath('data.total_days', 1);
+        // Q14: ลาคลอดนับวันหยุดด้วย
+        $this->submit('emp', ['leave_type_id' => $this->types['ลาคลอด'], 'start_date' => '2027-03-12', 'end_date' => '2027-03-15'])
+            ->assertCreated()->assertJsonPath('data.total_days', 4);
+    }
+
+    public function test_q8_quota_exceeded_counts_pending_requests(): void
+    {
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02', 'end_date' => '2027-03-03'])->assertCreated();
+        // เหลือ 1 วัน (3 - 2 ที่รออนุมัติ)
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-10', 'end_date' => '2027-03-11'])
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_QUOTA_EXCEEDED');
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-10'])->assertCreated();
+    }
+
+    public function test_q9_team_overlap_blocked_except_sick_and_maternity(): void
+    {
+        $this->submit('lead', ['leave_type_id' => $this->types['พักร้อน'], 'start_date' => '2027-03-02', 'end_date' => '2027-03-03'])->assertCreated();
+
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-03'])
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_TEAM_OVERLAP');
+        $this->submit('emp', ['leave_type_id' => $this->types['ลาป่วย'], 'start_date' => '2027-03-03'])->assertCreated();
+        // ทีมอื่นลาซ้อนได้
+        $this->assignOrg('hr', ['team_id' => null]);
+        $this->submit('hr', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-03'])->assertCreated();
+    }
+
+    public function test_own_overlap_is_rejected_but_am_and_pm_can_coexist(): void
+    {
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'period' => 'am', 'start_date' => '2027-03-02'])->assertCreated();
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'period' => 'pm', 'start_date' => '2027-03-02'])->assertCreated();
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02'])
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_DATE_INVALID');
+    }
+
+    public function test_q10_three_sick_days_require_certificate(): void
+    {
+        $body = ['leave_type_id' => $this->types['ลาป่วย'], 'start_date' => '2027-03-02', 'end_date' => '2027-03-04'];
+        $this->submit('emp', $body)->assertStatus(422)->assertJsonPath('code', 'MEDICAL_CERT_REQUIRED');
+
+        $this->as('emp')->post('/api/v1/leaves', array_merge($body, [
+            'period' => 'full', 'reason' => 'ไข้หวัดใหญ่', 'medical_cert' => UploadedFile::fake()->create('cert.pdf', 100, 'application/pdf'),
+        ]), ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('data.medical_cert_name', 'cert.pdf');
+
+        $attachment = Attachment::sole();
+        Storage::disk('local')->assertExists($attachment->file_url);
+        // เนื้อไฟล์ถูกเข้ารหัส ไม่ใช่ไฟล์ PDF เดิม
+        $this->assertStringNotContainsString('%PDF', Storage::disk('local')->get($attachment->file_url));
+        $this->as('emp')->getJson('/api/v1/me/leaves')->assertJsonMissingPath('data.0.file_url');
+    }
+
+    public function test_q11_reason_can_be_edited_once_after_need_reason(): void
+    {
+        $id = $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02'])->json('data.id');
+        $this->as('emp')->patchJson("/api/v1/leaves/{$id}/reason", ['reason' => 'x'])->assertStatus(409)->assertJsonPath('code', 'LEAVE_NOT_EDITABLE');
+
+        // Feature 7 ขอเหตุผลเพิ่ม
+        LeaveRequest::whereKey($id)->update(['status' => LeaveRequest::NEED_REASON]);
+        $this->as('emp')->patchJson("/api/v1/leaves/{$id}/reason", ['reason' => 'พาบุตรไปฉีดวัคซีน'])->assertOk()
+            ->assertJsonPath('data.status', 'pending')->assertJsonPath('data.edit_count', 1);
+
+        LeaveRequest::whereKey($id)->update(['status' => LeaveRequest::NEED_REASON]);
+        $this->as('emp')->patchJson("/api/v1/leaves/{$id}/reason", ['reason' => 'ครั้งที่สอง'])
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_REASON_EDIT_LIMIT_EXCEEDED');
+        $this->as('lead')->patchJson("/api/v1/leaves/{$id}/reason", ['reason' => 'x'])->assertNotFound()->assertJsonPath('code', 'LEAVE_NOT_FOUND');
+    }
+
+    public function test_q12_q13_maternity_during_probation_up_to_quota(): void
+    {
+        $period = EmploymentPeriod::where('employee_id', $this->employeeId('emp'))->sole();
+        Probation::create(['employee_id' => $this->employeeId('emp'), 'period_id' => $period->id, 'stage' => Probation::STAGE_MAIN,
+            'status' => Probation::STATUS_IN, 'days' => 119, 'start_date' => '2027-01-04', 'end_date' => '2027-05-02', 'alert_date' => '2027-04-12']);
+
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02'])
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_QUOTA_EXCEEDED');
+        // Q13: 121 วันเกินสิทธิ์ 120 วัน
+        $this->submit('emp', ['leave_type_id' => $this->types['ลาคลอด'], 'start_date' => '2027-03-02', 'end_date' => '2027-06-30'])
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_QUOTA_EXCEEDED');
+        $this->submit('emp', ['leave_type_id' => $this->types['ลาคลอด'], 'start_date' => '2027-03-02', 'end_date' => '2027-06-29'])
+            ->assertCreated()->assertJsonPath('data.total_days', 120);
+    }
+
+    public function test_dates_must_be_in_current_year(): void
+    {
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2028-01-04'])
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_DATE_INVALID');
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-06']) // วันเสาร์
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_DATE_INVALID');
+    }
+
+    public function test_cancel_is_not_available_yet(): void
+    {
+        $id = $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02'])->json('data.id');
+        $this->as('emp')->postJson("/api/v1/leaves/{$id}/cancel")->assertStatus(409)->assertJsonPath('code', 'LEAVE_CANNOT_CANCEL');
+        $this->as('lead')->postJson("/api/v1/leaves/{$id}/cancel")->assertNotFound();
+    }
+
+    public function test_team_leaves_show_only_teammates(): void
+    {
+        $this->submit('lead', ['leave_type_id' => $this->types['พักร้อน'], 'start_date' => '2027-03-02'])->assertCreated();
+        $this->assignOrg('hr', ['team_id' => null]);
+        $this->submit('hr', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-04'])->assertCreated();
+
+        $this->as('emp')->getJson('/api/v1/team/leaves?year=2027&month=3')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.leave_type_name', 'พักร้อน')
+            ->assertJsonPath('data.0.start_date', '2027-03-02');
+        $this->as('lead')->getJson('/api/v1/team/leaves')->assertJsonCount(0, 'data');
+    }
+}

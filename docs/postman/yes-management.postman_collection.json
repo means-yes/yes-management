@@ -7679,6 +7679,486 @@
       ]
     },
     {
+      "name": "F05 การลา",
+      "item": [
+        {
+          "name": "ใบลาของฉัน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/me/leaves?year=2027&status=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "leaves"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2027"
+                },
+                {
+                  "key": "status",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "ทุก role · data: [{ id, leave_type_id, leave_type_name, period (full / am / pm), start_date, end_date, total_days (Backend คำนวณ), reason, status (pending / need_reason / approved / rejected), ceo_comment, edit_count, medical_cert_name, created_at }] · meta: { reason_edit_limit, server_date, current_year, available_years }"
+          },
+          "response": []
+        },
+        {
+          "name": "ยื่นใบลา",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/leaves",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leaves"
+              ]
+            },
+            "description": "ทุก role · ตอบ 201 · แนบใบรับรองแพทย์ให้ส่งแบบ form-data ช่อง medical_cert (PDF/JPG/PNG ไม่เกิน 5 MB) · Backend คำนวณจำนวนวันเอง ไม่นับเสาร์-อาทิตย์และวันหยุด ยกเว้นประเภทที่ counts_holidays · ครึ่งวันใช้ end_date = start_date · error 422: LEAVE_DATE_INVALID (นอกปีปัจจุบัน วันหยุดทั้งหมด หรือซ้อนกับใบลาของตนเอง), MEDICAL_CERT_REQUIRED, LEAVE_QUOTA_EXCEEDED (หักใบที่รออนุมัติด้วย), LEAVE_TEAM_OVERLAP",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"leave_type_id\": 2,\n  \"period\": \"full\",\n  \"start_date\": \"2027-03-02\",\n  \"end_date\": \"2027-03-03\",\n  \"reason\": \"ธุระส่วนตัว\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "แก้เหตุผล",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/leaves/1/reason",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leaves",
+                "1",
+                "reason"
+              ]
+            },
+            "description": "เจ้าของใบลา · ได้เฉพาะสถานะ need_reason (409 LEAVE_NOT_EDITABLE) และได้ 1 ครั้ง (422 LEAVE_REASON_EDIT_LIMIT_EXCEEDED) · สถานะกลับเป็น pending · ใบลาของคนอื่นได้ 404 LEAVE_NOT_FOUND",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"พาบุตรไปฉีดวัคซีนตามนัดแพทย์\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ยกเลิกใบลา",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/leaves/1/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leaves",
+                "1",
+                "cancel"
+              ]
+            },
+            "description": "ยังไม่เปิด ตอบ 409 LEAVE_CANNOT_CANCEL จนกว่าทีมจะรับข้อเสนอ er-diagram.md จ.1 ข้อ A3 (สถานะ cancelled)"
+          },
+          "response": []
+        },
+        {
+          "name": "การลาของเพื่อนร่วมทีม",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/team/leaves?year=2027&month=3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "team",
+                "leaves"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2027"
+                },
+                {
+                  "key": "month",
+                  "value": "3"
+                }
+              ]
+            },
+            "description": "ทุก role · เฉพาะเพื่อนในทีมที่สังกัดและทีมที่เป็น Lead ไม่รวมตนเอง · สถานะ pending / need_reason / approved · data: [{ id, employee_label, leave_type_name, start_date, end_date, period, status }]"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "F06 โควตาวันลา",
+      "item": [
+        {
+          "name": "โควตาของฉัน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/me/leave-quotas?year=2027",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "leave-quotas"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2027"
+                }
+              ]
+            },
+            "description": "ทุก role · ไม่ระบุ year ใช้ปีปัจจุบัน · ปีที่ดูได้คือปีเริ่มรอบการจ้างปัจจุบันถึงปีปัจจุบัน ปีอื่นได้ 422 · data: { employee_id, year, current_year, available_years, is_probation, carry_over_until (null จนกว่าจะตัดสินใจเรื่องวันยกมา), quotas: [{ id, leave_type_id, leave_type_name, year, entitled_days, carried_days, used_days, remaining_days, source (auto / manual), carry_over_until, updated_at }] }"
+          },
+          "response": []
+        },
+        {
+          "name": "โควตารายคน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/1/leave-quotas?year=2027",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "1",
+                "leave-quotas"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2027"
+                }
+              ]
+            },
+            "description": "SA, ADMIN, HR (บริษัทตน) และ LEAD (ทีมตน) · Employee ได้ 403 · บริษัทอื่นหรือทีมอื่นได้ 404 EMPLOYEE_NOT_FOUND · data: { employee_id, year, current_year, available_years, is_probation, carry_over_until (null จนกว่าจะตัดสินใจเรื่องวันยกมา), quotas: [{ id, leave_type_id, leave_type_name, year, entitled_days, carried_days, used_days, remaining_days, source (auto / manual), carry_over_until, updated_at }] }"
+          },
+          "response": []
+        },
+        {
+          "name": "ปรับยอด (บวก/ลบ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/1/leave-quotas/1/adjust",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "1",
+                "leave-quotas",
+                "1",
+                "adjust"
+              ]
+            },
+            "description": "SA, ADMIN, HR · mode = delta บวกหรือลบจากสิทธิ์เดิม / set ตั้งสิทธิ์ใหม่ (new_entitled_days) · ทวีคูณของ 0.5 · ต้องมีเหตุผล · บันทึก AUDIT_LOG (LEAVE_QUOTA) · แถวเปลี่ยนเป็น manual · 422 QUOTA_NEGATIVE_NOT_ALLOWED · 404 QUOTA_NOT_FOUND · 403 FORBIDDEN_ROLE (ของตนเอง หรือ HR/Admin ปรับ Admin ขึ้นไป)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"delta\",\n  \"delta_days\": 1.5,\n  \"reason\": \"ชดเชยทำงานวันหยุด\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ปรับยอด (ตั้งค่าใหม่)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/1/leave-quotas/1/adjust",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "1",
+                "leave-quotas",
+                "1",
+                "adjust"
+              ]
+            },
+            "description": "เหมือนรายการด้านบน แต่ใช้ mode = set",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"set\",\n  \"new_entitled_days\": 8,\n  \"reason\": \"แก้ไขยอดตามข้อตกลง\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ภาพรวมรายบุคคล",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/leave-quotas/summary?year=2027&company_id=&team_id=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "leave-quotas",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2027"
+                },
+                {
+                  "key": "company_id",
+                  "value": ""
+                },
+                {
+                  "key": "team_id",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "SA, ADMIN, HR (บริษัทตน) และ LEAD (ทีมตน) · เฉพาะพนักงานที่ทำงานอยู่ · data: { year, current_year, available_years, items: [{ employee_id, employee_code, full_name_th, is_probation, quotas }] }"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "F08 ทดลองงาน",
       "item": [
         {

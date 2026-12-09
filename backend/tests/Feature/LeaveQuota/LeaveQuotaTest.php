@@ -1,0 +1,194 @@
+<?php
+
+namespace Tests\Feature\LeaveQuota;
+
+use App\Models\AuditLog;
+use App\Models\Employee;
+use App\Models\LeaveQuota;
+use App\Models\LeaveType;
+use App\Models\Probation;
+use App\Models\Team;
+use Illuminate\Support\Carbon;
+use Tests\Feature\Employees\EmployeeTestCase;
+
+/** Feature 6 · โควตาวันลา (test-plan Q1–Q4, P5, R1, R2, R6, R7) */
+class LeaveQuotaTest extends EmployeeTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // ข้อมูลตั้งต้นเดียวกับ SettingsSeeder
+        foreach ([
+            ['name' => 'พักร้อน', 'default_days' => 6, 'team_overlap_ok' => false],
+            ['name' => 'ลากิจ', 'default_days' => 3, 'team_overlap_ok' => false],
+            ['name' => 'ลาป่วย', 'default_days' => 30, 'team_overlap_ok' => true, 'cert_required_days' => 3],
+            ['name' => 'ลาคลอด', 'default_days' => 120, 'team_overlap_ok' => true, 'probation_exempt' => true, 'counts_holidays' => true],
+        ] as $type) {
+            LeaveType::create($type);
+        }
+        $this->travelTo(Carbon::parse('2027-03-01 10:00:00', 'Asia/Bangkok'));
+    }
+
+    /** @return array<string, float> ชื่อประเภท => สิทธิ์ทั้งปี */
+    private function entitled(Employee $employee, string $actor = 'hr', string $query = ''): array
+    {
+        $quotas = $this->as($actor)->getJson("/api/v1/employees/{$employee->id}/leave-quotas{$query}")->assertOk()->json('data.quotas');
+
+        return collect($quotas)->mapWithKeys(fn ($q) => [$q['leave_type_name'] => (float) $q['entitled_days']])->all();
+    }
+
+    private function quotaId(Employee $employee, string $type): int
+    {
+        return LeaveQuota::where('employee_id', $employee->id)->whereHas('leaveType', fn ($q) => $q->where('name', $type))->where('year', 2027)->value('id');
+    }
+
+    public function test_q1_probation_has_only_maternity(): void
+    {
+        $employee = $this->createEmployee();
+
+        $this->assertSame(['พักร้อน' => 0.0, 'ลากิจ' => 0.0, 'ลาป่วย' => 0.0, 'ลาคลอด' => 120.0], $this->entitled($employee));
+        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas")
+            ->assertJsonPath('data.is_probation', true)
+            ->assertJsonPath('data.year', 2027)
+            ->assertJsonPath('data.available_years', [2027])
+            ->assertJsonPath('data.quotas.0.source', 'auto')
+            ->assertJsonPath('data.quotas.0.remaining_days', 0);
+    }
+
+    public function test_p5_q2_passing_probation_grants_quota_but_no_vacation_before_one_year(): void
+    {
+        $employee = $this->createEmployee();
+        $probation = Probation::where('employee_id', $employee->id)->sole();
+
+        $this->as('hr')->postJson("/api/v1/probations/{$probation->id}/result", ['status' => 'passed'])->assertOk();
+
+        // listener สร้างโควตาทันทีหลังผ่านทดลองงาน
+        $this->assertSame(3.0, LeaveQuota::find($this->quotaId($employee, 'ลากิจ'))->entitled_days);
+        $this->assertSame(['พักร้อน' => 0.0, 'ลากิจ' => 3.0, 'ลาป่วย' => 30.0, 'ลาคลอด' => 120.0], $this->entitled($employee));
+    }
+
+    public function test_q3_vacation_after_one_full_year(): void
+    {
+        $employee = $this->createEmployee(overrides: ['employment' => ['employee_type' => 'permanent', 'start_date' => '2026-03-02']]);
+        $this->assertSame(0.0, $this->entitled($employee)['พักร้อน']);
+
+        $this->travelTo(Carbon::parse('2027-03-02 08:00:00', 'Asia/Bangkok'));
+        $this->assertSame(6.0, $this->entitled($employee)['พักร้อน']);
+        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas")->assertJsonPath('data.available_years', [2027, 2026]);
+    }
+
+    public function test_q4_new_year_starts_fresh_quota(): void
+    {
+        $employee = $this->createEmployee(overrides: ['employment' => ['employee_type' => 'permanent']]);
+        $this->entitled($employee);
+        LeaveQuota::whereKey($this->quotaId($employee, 'ลากิจ'))->update(['used_days' => 2]);
+
+        $this->travelTo(Carbon::parse('2027-12-31 23:59:59', 'Asia/Bangkok'));
+        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas")->assertJsonPath('data.year', 2027);
+
+        $this->travelTo(Carbon::parse('2028-01-01 00:00:00', 'Asia/Bangkok'));
+        $quotas = collect($this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas")->assertJsonPath('data.year', 2028)->json('data.quotas'));
+        $this->assertSame(0, $quotas->firstWhere('leave_type_name', 'ลากิจ')['used_days']);
+        $this->assertSame(2.0, LeaveQuota::find($this->quotaId($employee, 'ลากิจ'))->used_days);
+        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas?year=2027")->assertOk()
+            ->assertJsonPath('data.quotas.1.used_days', 2);
+    }
+
+    public function test_leave_type_days_are_read_from_settings(): void
+    {
+        $employee = $this->createEmployee(overrides: ['employment' => ['employee_type' => 'permanent']]);
+        $this->assertSame(3.0, $this->entitled($employee)['ลากิจ']);
+
+        LeaveType::where('name', 'ลากิจ')->update(['default_days' => 4]);
+        $this->assertSame(4.0, $this->entitled($employee)['ลากิจ']);
+    }
+
+    public function test_year_without_employment_is_rejected(): void
+    {
+        $employee = $this->createEmployee();
+        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas?year=2025")->assertStatus(422)->assertJsonValidationErrors(['year']);
+        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas?year=2028")->assertStatus(422);
+    }
+
+    public function test_employee_reads_own_quota(): void
+    {
+        $this->as('emp')->getJson('/api/v1/me/leave-quotas')->assertOk()
+            ->assertJsonPath('data.employee_id', $this->employeeId('emp'))
+            ->assertJsonCount(4, 'data.quotas');
+    }
+
+    // ---------- ปรับยอด ----------
+
+    public function test_hr_adjusts_quota_with_delta_and_set(): void
+    {
+        $employee = $this->createEmployee(overrides: ['employment' => ['employee_type' => 'permanent']]);
+        $this->entitled($employee);
+        $id = $this->quotaId($employee, 'ลากิจ');
+
+        $this->as('hr')->postJson("/api/v1/employees/{$employee->id}/leave-quotas/{$id}/adjust", ['mode' => 'delta', 'delta_days' => 1.5, 'reason' => 'ชดเชยทำงานวันหยุด'])
+            ->assertOk()->assertJsonPath('data.entitled_days', 4.5)->assertJsonPath('data.source', 'manual')
+            ->assertJsonPath('message', 'ปรับยอดโควตาวันลาเรียบร้อยแล้ว');
+        $this->as('hr')->postJson("/api/v1/employees/{$employee->id}/leave-quotas/{$id}/adjust", ['mode' => 'set', 'new_entitled_days' => 2, 'reason' => 'แก้ไขยอด'])
+            ->assertOk()->assertJsonPath('data.entitled_days', 2);
+
+        // แถว manual ไม่ถูกคำนวณทับเมื่ออ่านใหม่
+        $this->assertSame(2.0, $this->entitled($employee)['ลากิจ']);
+        $log = AuditLog::where('target_table', 'LEAVE_QUOTA')->where('target_id', $id)->latest('id')->first();
+        $this->assertSame('แก้ไขยอด', $log->reason);
+    }
+
+    public function test_adjust_validation(): void
+    {
+        $employee = $this->createEmployee(overrides: ['employment' => ['employee_type' => 'permanent']]);
+        $this->entitled($employee);
+        $id = $this->quotaId($employee, 'ลากิจ');
+        LeaveQuota::whereKey($id)->update(['used_days' => 2]);
+        $url = "/api/v1/employees/{$employee->id}/leave-quotas/{$id}/adjust";
+
+        $this->as('hr')->postJson($url, ['mode' => 'delta', 'delta_days' => -2, 'reason' => 'x'])->assertStatus(422)->assertJsonPath('code', 'QUOTA_NEGATIVE_NOT_ALLOWED');
+        $this->as('hr')->postJson($url, ['mode' => 'delta', 'delta_days' => 1, 'reason' => ''])->assertStatus(422)->assertJsonValidationErrors(['reason']);
+        $this->as('hr')->postJson($url, ['mode' => 'delta', 'delta_days' => 0, 'reason' => 'x'])->assertStatus(422)->assertJsonValidationErrors(['delta_days']);
+        $this->as('hr')->postJson($url, ['mode' => 'set', 'new_entitled_days' => 2.3, 'reason' => 'x'])->assertStatus(422)->assertJsonValidationErrors(['new_entitled_days']);
+        $this->as('hr')->postJson("/api/v1/employees/{$employee->id}/leave-quotas/999999/adjust", ['mode' => 'delta', 'delta_days' => 1, 'reason' => 'x'])
+            ->assertNotFound()->assertJsonPath('code', 'QUOTA_NOT_FOUND');
+    }
+
+    // ---------- สิทธิ์ ----------
+
+    public function test_permissions(): void
+    {
+        $employee = $this->createEmployee();
+        $this->entitled($employee);
+        $id = $this->quotaId($employee, 'ลาคลอด');
+
+        $this->as('emp')->getJson("/api/v1/employees/{$employee->id}/leave-quotas")->assertForbidden(); // R1
+        $this->as('hrB')->getJson("/api/v1/employees/{$employee->id}/leave-quotas")->assertNotFound()->assertJsonPath('code', 'EMPLOYEE_NOT_FOUND'); // R2
+        $this->as('lead')->postJson("/api/v1/employees/{$employee->id}/leave-quotas/{$id}/adjust", ['mode' => 'delta', 'delta_days' => 1, 'reason' => 'x'])->assertForbidden();
+
+        // HR ปรับยอดของ Admin และของตนเองไม่ได้
+        $this->as('admin')->getJson('/api/v1/me/leave-quotas');
+        $adminQuota = LeaveQuota::where('employee_id', $this->employeeId('admin'))->value('id');
+        $this->as('hr')->postJson("/api/v1/employees/{$this->employeeId('admin')}/leave-quotas/{$adminQuota}/adjust", ['mode' => 'delta', 'delta_days' => 1, 'reason' => 'x'])
+            ->assertForbidden()->assertJsonPath('code', 'FORBIDDEN_ROLE');
+        $this->as('hr')->getJson('/api/v1/me/leave-quotas');
+        $own = LeaveQuota::where('employee_id', $this->employeeId('hr'))->value('id');
+        $this->as('hr')->postJson("/api/v1/employees/{$this->employeeId('hr')}/leave-quotas/{$own}/adjust", ['mode' => 'delta', 'delta_days' => 1, 'reason' => 'x'])
+            ->assertForbidden();
+    }
+
+    public function test_r6_r7_lead_sees_only_own_team_in_summary(): void
+    {
+        $member = $this->createEmployee();
+        $other = $this->createEmployee(overrides: ['employment' => ['team_id' => null]]);
+        Team::whereKey($this->org[$this->companyA->id]['team'])->update(['lead_employee_id' => $this->employeeId('lead')]);
+
+        $codes = collect($this->as('lead')->getJson('/api/v1/leave-quotas/summary')->assertOk()->json('data.items'))->pluck('employee_code');
+        $this->assertContains($member->employee_code, $codes);
+        $this->assertNotContains($other->employee_code, $codes);
+        $this->as('lead')->getJson("/api/v1/employees/{$other->id}/leave-quotas")->assertNotFound();
+
+        $hrB = collect($this->as('hrB')->getJson('/api/v1/leave-quotas/summary')->json('data.items'))->pluck('employee_code');
+        $this->assertNotContains($member->employee_code, $hrB);
+        $this->as('emp')->getJson('/api/v1/leave-quotas/summary')->assertForbidden();
+    }
+}

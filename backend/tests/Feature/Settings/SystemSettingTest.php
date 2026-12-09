@@ -33,7 +33,9 @@ class SystemSettingTest extends OrganizationTestCase
         foreach (['admin', 'hr', 'lead', 'emp'] as $key) {
             $this->as($key)->getJson('/api/v1/system-settings')->assertForbidden();
             $this->as($key)->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules())->assertForbidden();
-            $this->as($key)->getJson('/api/v1/leave-types')->assertForbidden();
+            // รายการประเภทลาอ่านได้ทุก role (หน้ากติกาวันลาและฟอร์มยื่นใบลา · 10 ธ.ค. 2569) แต่เพิ่มและแก้ได้เฉพาะ Super admin
+            $this->as($key)->getJson('/api/v1/leave-types')->assertOk();
+            $this->as($key)->postJson('/api/v1/leave-types', ['name' => 'ลาบวช', 'default_days' => 15, 'team_overlap_ok' => true])->assertForbidden();
         }
         $this->assertSame(0, SystemSetting::count());
     }

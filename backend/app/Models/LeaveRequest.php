@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * ER: LEAVE_REQUEST (Feature 5) · ยื่นแล้วส่งไปอนุมัติที่ Feature 7 (เฉพาะ Super admin)
+ * period: full / am (9.30–12.30) / pm (12.30–18.30) · status: pending / need_reason / approved / rejected
+ */
+class LeaveRequest extends Model
+{
+    public const PENDING = 'pending';
+
+    public const NEED_REASON = 'need_reason';
+
+    public const APPROVED = 'approved';
+
+    public const REJECTED = 'rejected';
+
+    public const STATUSES = [self::PENDING, self::NEED_REASON, self::APPROVED, self::REJECTED];
+
+    /** สถานะที่ยังกันโควตาและนับเป็นการลาซ้อน */
+    public const ACTIVE_STATUSES = [self::PENDING, self::NEED_REASON, self::APPROVED];
+
+    public const PERIODS = ['full', 'am', 'pm'];
+
+    /**
+     * แก้เหตุผลได้สูงสุด 1 ครั้ง ตาม er-diagram.md LEAVE_REQUEST.reason_edit_count
+     * ย้ายไปอ่านจาก SYSTEM_SETTING.reason_edit_limit เมื่อทีมรับข้อเสนอ จ.1 ข้อ A5
+     */
+    public const REASON_EDIT_LIMIT = 1;
+
+    protected $fillable = ['employee_id', 'leave_type_id', 'approver_id', 'start_date', 'end_date', 'period', 'reason', 'reason_edit_count', 'status'];
+
+    protected function casts(): array
+    {
+        return [
+            'start_date' => 'date:Y-m-d',
+            'end_date' => 'date:Y-m-d',
+            'reason_edit_count' => 'integer',
+        ];
+    }
+
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class);
+    }
+
+    public function leaveType(): BelongsTo
+    {
+        return $this->belongsTo(LeaveType::class);
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(Attachment::class);
+    }
+}
