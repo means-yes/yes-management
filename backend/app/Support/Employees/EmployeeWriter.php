@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Notifications\AccountSetupNotification;
 use App\Support\AccountSessions;
 use App\Support\AuditTrail;
+use App\Support\Probation\ProbationManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -33,11 +34,12 @@ class EmployeeWriter
             self::saveProfile($employee, $data['profile']);
             self::saveContact($employee, $data);
             self::saveEmployment($employee, $data['employment']);
-            EmploymentPeriod::create([
+            $period = EmploymentPeriod::create([
                 'employee_id' => $employee->id,
                 'company_id' => $data['employment']['company_id'],
                 'start_date' => $data['employment']['start_date'],
             ]);
+            ProbationManager::startFor($employee, $period, $actor); // Feature 8
 
             // บัญชียังไม่มีรหัสผ่านจนพนักงานตั้งเองจากลิงก์ในอีเมล (Feature 1)
             $user = User::create([
@@ -86,9 +88,20 @@ class EmployeeWriter
                 $new['emergency_contacts'] = 'แก้ไขเป็น '.count($data['emergency_contacts']).' คน';
             }
             if (isset($data['employment'])) {
+                if ($employee->currentPeriod !== null) {
+                    ProbationManager::guardTypeChange($employee, $employee->currentPeriod, $data['employment']['employee_type']);
+                }
                 self::saveEmployment($employee, $data['employment'], $collect);
                 // EMPLOYEE_ORG.start_date ต้องตรงกับ start_date ของรอบปัจจุบัน (er-diagram.md EMPLOYMENT_PERIOD)
-                $employee->currentPeriod?->update(['start_date' => $data['employment']['start_date']]);
+                $period = $employee->currentPeriod;
+                $period?->update(['start_date' => $data['employment']['start_date']]);
+                if ($period !== null) {
+                    // Feature 8: เปลี่ยนเป็นพนักงานทดลองงานแล้วเริ่มนับ แก้วันเริ่มงานแล้วคำนวณวันครบใหม่
+                    // และเปลี่ยนเป็นประเภทอื่นแล้วปิดรอบที่ค้างเป็นผ่าน ให้หน้าทดลองงานตรงกับหน้าพนักงาน
+                    ProbationManager::startFor($employee, $period, $actor);
+                    ProbationManager::reschedule($period, $actor);
+                    ProbationManager::closeIfNoLongerProbationary($employee, $period, $actor);
+                }
             }
 
             if ($new !== []) {
@@ -151,11 +164,13 @@ class EmployeeWriter
         DB::transaction(function () use ($employee, $data, $actor) {
             $employment = $data['employment'];
             self::saveEmployment($employee, $employment);
-            EmploymentPeriod::create([
+            $period = EmploymentPeriod::create([
                 'employee_id' => $employee->id,
                 'company_id' => $employment['company_id'],
                 'start_date' => $employment['start_date'],
             ]);
+            // Feature 8: ทดลองงานรอบใหม่ผูกกับรอบการจ้างใหม่ ไม่รวมกับรอบก่อน (test-plan E5)
+            ProbationManager::startFor($employee, $period, $actor);
             $employee->update(['status' => Employee::STATUS_ACTIVE]);
             $employee->user?->update([
                 'is_active' => true,

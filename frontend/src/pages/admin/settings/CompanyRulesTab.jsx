@@ -16,6 +16,10 @@ const EMPTY_FORM = {
   late_count_limit: '',
   reminder_minutes: '',
   approval_deadline_days: '',
+  pre_probation_days: '',
+  pre_probation_alert_days: '',
+  probation_days: '',
+  probation_alert_days: '',
   carry_over_until: '',
 }
 
@@ -69,6 +73,21 @@ function validateForm(values) {
   const deadline = Number(values.approval_deadline_days)
   if (!values.approval_deadline_days || !Number.isInteger(deadline) || deadline < 1) {
     errors.approval_deadline_days = 'กรุณาระบุจำนวนวันกำหนดอนุมัติเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป'
+  }
+
+  // Feature 8 · ทดลองงาน: วันแจ้งเตือนต้องน้อยกว่าจำนวนวันทดลองงาน (ตรงกับ SystemSettingRequest)
+  for (const [daysField, alertField, label] of [
+    ['pre_probation_days', 'pre_probation_alert_days', 'ทดลองช่วงแรก'],
+    ['probation_days', 'probation_alert_days', 'ทดลองงาน'],
+  ]) {
+    const days = Number(values[daysField])
+    const alert = Number(values[alertField])
+    if (!values[daysField] || !Number.isInteger(days) || days < 1 || days > 365) {
+      errors[daysField] = `กรุณาระบุจำนวนวัน${label}เป็นจำนวนเต็มระหว่าง 1 ถึง 365`
+    }
+    if (values[alertField] === '' || !Number.isInteger(alert) || alert < 0 || alert >= days) {
+      errors[alertField] = `วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวัน${label}`
+    }
   }
 
   const carryOver = values.carry_over_until.trim()
@@ -152,6 +171,10 @@ export default function CompanyRulesTab({ onSuccess }) {
           reminder_minutes: data.reminder_minutes != null ? String(data.reminder_minutes) : '',
           approval_deadline_days:
             data.approval_deadline_days != null ? String(data.approval_deadline_days) : '',
+          pre_probation_days: data.pre_probation_days != null ? String(data.pre_probation_days) : '',
+          pre_probation_alert_days: data.pre_probation_alert_days != null ? String(data.pre_probation_alert_days) : '',
+          probation_days: data.probation_days != null ? String(data.probation_days) : '',
+          probation_alert_days: data.probation_alert_days != null ? String(data.probation_alert_days) : '',
           carry_over_until: data.carry_over_until ?? '',
         })
         setFieldErrors({})
@@ -234,6 +257,10 @@ export default function CompanyRulesTab({ onSuccess }) {
         late_count_limit: Number(form.late_count_limit),
         reminder_minutes: Number(form.reminder_minutes),
         approval_deadline_days: Number(form.approval_deadline_days),
+        pre_probation_days: Number(form.pre_probation_days),
+        pre_probation_alert_days: Number(form.pre_probation_alert_days),
+        probation_days: Number(form.probation_days),
+        probation_alert_days: Number(form.probation_alert_days),
         carry_over_until: form.carry_over_until.trim() || null,
       })
       setConfirmOpen(false)
@@ -476,6 +503,83 @@ export default function CompanyRulesTab({ onSuccess }) {
                   }
                   disabled={saving}
                   aria-invalid={Boolean(fieldErrors.approval_deadline_days)}
+                />
+              </FormField>
+
+              {/* Feature 8 · ทดลองงาน: นับทุกวันรวมวันหยุด ค่าใหม่มีผลกับรอบทดลองงานที่เริ่มหลังบันทึก */}
+              <FormField
+                label="จำนวนวันทดลองช่วงแรก คนต่างชาติ (วัน)"
+                htmlFor={`${idPrefix}-pre-probation-days`}
+                required
+                error={fieldErrors.pre_probation_days}
+              >
+                <input
+                  id={`${idPrefix}-pre-probation-days`}
+                  type="number"
+                  min="1"
+                  step="1"
+                  className="input-control"
+                  value={form.pre_probation_days}
+                  onChange={(event) => handleFieldChange('pre_probation_days', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.pre_probation_days)}
+                />
+              </FormField>
+
+              <FormField
+                label="แจ้ง HR ก่อนครบช่วงแรก (วัน)"
+                htmlFor={`${idPrefix}-pre-probation-alert-days`}
+                required
+                error={fieldErrors.pre_probation_alert_days}
+              >
+                <input
+                  id={`${idPrefix}-pre-probation-alert-days`}
+                  type="number"
+                  min="0"
+                  step="1"
+                  className="input-control"
+                  value={form.pre_probation_alert_days}
+                  onChange={(event) => handleFieldChange('pre_probation_alert_days', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.pre_probation_alert_days)}
+                />
+              </FormField>
+
+              <FormField
+                label="จำนวนวันทดลองงาน (วัน)"
+                htmlFor={`${idPrefix}-probation-days`}
+                required
+                error={fieldErrors.probation_days}
+              >
+                <input
+                  id={`${idPrefix}-probation-days`}
+                  type="number"
+                  min="1"
+                  step="1"
+                  className="input-control"
+                  value={form.probation_days}
+                  onChange={(event) => handleFieldChange('probation_days', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.probation_days)}
+                />
+              </FormField>
+
+              <FormField
+                label="แจ้ง HR ก่อนครบทดลองงาน (วัน)"
+                htmlFor={`${idPrefix}-probation-alert-days`}
+                required
+                error={fieldErrors.probation_alert_days}
+              >
+                <input
+                  id={`${idPrefix}-probation-alert-days`}
+                  type="number"
+                  min="0"
+                  step="1"
+                  className="input-control"
+                  value={form.probation_alert_days}
+                  onChange={(event) => handleFieldChange('probation_alert_days', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.probation_alert_days)}
                 />
               </FormField>
 

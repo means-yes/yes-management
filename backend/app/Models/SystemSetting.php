@@ -14,6 +14,8 @@ class SystemSetting extends Model
     public const RULE_FIELDS = [
         'work_start', 'work_end', 'late_threshold', 'late_count_limit', 'reminder_minutes',
         'checkin_open_time', 'half_day_split', 'approval_deadline_days',
+        // Feature 8 · ทดลองงาน (er-diagram.md จ.1 ข้อ A5)
+        'pre_probation_days', 'pre_probation_alert_days', 'probation_days', 'probation_alert_days',
     ];
 
     protected $fillable = ['company_id', ...self::RULE_FIELDS];
@@ -25,6 +27,10 @@ class SystemSetting extends Model
             'late_count_limit' => 'integer',
             'reminder_minutes' => 'integer',
             'approval_deadline_days' => 'integer',
+            'pre_probation_days' => 'integer',
+            'pre_probation_alert_days' => 'integer',
+            'probation_days' => 'integer',
+            'probation_alert_days' => 'integer',
         ];
     }
 

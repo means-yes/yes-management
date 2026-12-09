@@ -9,6 +9,7 @@ import AuditLogPage from './pages/admin/AuditLogPage.jsx'
 import EmployeesPage from './pages/admin/EmployeesPage.jsx'
 import HolidaysPage from './pages/admin/HolidaysPage.jsx'
 import OrganizationPage from './pages/admin/OrganizationPage.jsx'
+import ProbationPage from './pages/admin/ProbationPage.jsx'
 import SettingsPage from './pages/admin/SettingsPage.jsx'
 import UsersPage from './pages/admin/UsersPage.jsx'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx'
@@ -189,11 +190,7 @@ export default function App() {
               path="/admin/probation"
               element={
                 <RequireRole allowedRoles={HR_UP}>
-                  <PlaceholderPage
-                    title="ทดลองงาน"
-                    featureLabel="F8 ทดลองงาน"
-                    description="ติดตามรอบทดลองงานและบันทึกผลการประเมินผ่านหรือไม่ผ่าน"
-                  />
+                  <ProbationPage />
                 </RequireRole>
               }
             />

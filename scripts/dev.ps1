@@ -1,4 +1,4 @@
-﻿# เปิดระบบสำหรับพัฒนาในคำสั่งเดียว: MySQL -> Laravel (port 8000) -> Vite (port 5173) -> Queue worker แล้วเปิดเบราว์เซอร์
+﻿# เปิดระบบสำหรับพัฒนาในคำสั่งเดียว: MySQL -> migrate + seed -> Laravel (port 8000) -> Vite (port 5173) -> Queue worker แล้วเปิดเบราว์เซอร์
 # วิธีใช้: ดับเบิลคลิก dev.bat ที่ root ของ repo หรือรัน .\dev.bat ใน Terminal
 # ตัวที่เปิดอยู่แล้วจะข้ามไป จึงรันซ้ำได้โดยไม่เปิดซ้อน
 
@@ -56,18 +56,18 @@ foreach ($file in @('backend\.env', 'frontend\.env')) {
 
 # 1. MySQL
 if (Test-Port 3306) {
-    Write-Host '[1/4] MySQL ทำงานอยู่แล้ว (port 3306)' -ForegroundColor Green
+    Write-Host '[1/5] MySQL ทำงานอยู่แล้ว (port 3306)' -ForegroundColor Green
 } else {
     $mysqld = Get-Command mysqld -ErrorAction SilentlyContinue
     if (-not $mysqld) {
-        Write-Host '[1/4] ไม่พบ MySQL ที่ port 3306 และไม่พบคำสั่ง mysqld ใน PATH ให้เปิด MySQL เองแล้วรันใหม่' -ForegroundColor Red
+        Write-Host '[1/5] ไม่พบ MySQL ที่ port 3306 และไม่พบคำสั่ง mysqld ใน PATH ให้เปิด MySQL เองแล้วรันใหม่' -ForegroundColor Red
         Read-Host 'กด Enter เพื่อปิด'
         exit 1
     }
     # my.ini อยู่โฟลเดอร์เดียวกับ bin ของ MySQL (ดู README หัวข้อ "ตั้งค่า MySQL")
     $myIni = Join-Path (Split-Path -Parent (Split-Path -Parent $mysqld.Source)) 'my.ini'
     $mysqlArgs = if (Test-Path $myIni) { @("--defaults-file=`"$myIni`"") } else { @() }
-    Write-Host '[1/4] กำลังเปิด MySQL...' -ForegroundColor Yellow
+    Write-Host '[1/5] กำลังเปิด MySQL...' -ForegroundColor Yellow
     Start-Process -FilePath $mysqld.Source -ArgumentList $mysqlArgs -WindowStyle Minimized
     if (-not (Wait-Port 3306 30)) {
         Write-Host 'MySQL ไม่ตอบใน 30 วินาที ตรวจว่า port 3306 ถูกโปรแกรมอื่นใช้อยู่หรือไม่ (เช่น XAMPP)' -ForegroundColor Red
@@ -77,11 +77,27 @@ if (Test-Port 3306) {
     Write-Host '      MySQL พร้อมแล้ว' -ForegroundColor Green
 }
 
-# 2. Laravel
+# 2. อัปเดตฐานข้อมูลบนเครื่องให้ตรงกับโค้ดล่าสุด (ตารางใหม่และข้อมูลสมมติจาก seeder หลัง merge)
+# seeder ทุกตัวรันซ้ำได้โดยไม่สร้างข้อมูลซ้ำ (tests/Feature/Employees/EmployeeSeederTest) จึงรันทุกครั้งที่เปิดระบบได้
+# ไม่ใส่ --force เพื่อให้ Laravel ถามก่อนเสมอถ้า .env ตั้ง APP_ENV=production ป้องกันการรันกับฐานข้อมูลจริงโดยไม่ตั้งใจ
+Write-Host '[2/5] กำลังอัปเดตฐานข้อมูล (migrate + seed)...' -ForegroundColor Yellow
+Push-Location (Join-Path $root 'backend')
+try {
+    php artisan migrate
+    $migrateOk = $LASTEXITCODE -eq 0
+    if ($migrateOk) { php artisan db:seed }
+    if ($migrateOk -and $LASTEXITCODE -eq 0) {
+        Write-Host '      ฐานข้อมูลเป็นปัจจุบันแล้ว' -ForegroundColor Green
+    } else {
+        Write-Host '      อัปเดตฐานข้อมูลไม่สำเร็จ ดูข้อความ error ด้านบน ระบบจะเปิดต่อด้วยฐานข้อมูลเดิม' -ForegroundColor Red
+    }
+} finally { Pop-Location }
+
+# 3. Laravel
 if (Test-Port 8000) {
-    Write-Host '[2/4] Backend ทำงานอยู่แล้ว (port 8000)' -ForegroundColor Green
+    Write-Host '[3/5] Backend ทำงานอยู่แล้ว (port 8000)' -ForegroundColor Green
 } else {
-    Write-Host '[2/4] กำลังเปิด Backend (Laravel) ในหน้าต่างใหม่...' -ForegroundColor Yellow
+    Write-Host '[3/5] กำลังเปิด Backend (Laravel) ในหน้าต่างใหม่...' -ForegroundColor Yellow
     Start-Process powershell -WorkingDirectory (Join-Path $root 'backend') -ArgumentList @(
         '-NoExit', '-Command',
         "`$Host.UI.RawUI.WindowTitle = 'Yes Web Management - Backend :8000'; php artisan serve --port=8000"
@@ -91,16 +107,16 @@ if (Test-Port 8000) {
     }
 }
 
-# 3. Vite
+# 4. Vite
 if (Test-Port 5173) {
-    Write-Host '[3/4] Frontend ทำงานอยู่แล้ว (port 5173)' -ForegroundColor Green
+    Write-Host '[4/5] Frontend ทำงานอยู่แล้ว (port 5173)' -ForegroundColor Green
 } else {
     $frontend = Join-Path $root 'frontend'
     if (-not (Test-Path (Join-Path $frontend 'node_modules'))) {
         Write-Host '      ยังไม่มี node_modules กำลังรัน npm install...' -ForegroundColor Yellow
         Push-Location $frontend; npm install; Pop-Location
     }
-    Write-Host '[3/4] กำลังเปิด Frontend (Vite) ในหน้าต่างใหม่...' -ForegroundColor Yellow
+    Write-Host '[4/5] กำลังเปิด Frontend (Vite) ในหน้าต่างใหม่...' -ForegroundColor Yellow
     Start-Process powershell -WorkingDirectory $frontend -ArgumentList @(
         '-NoExit', '-Command',
         "`$Host.UI.RawUI.WindowTitle = 'Yes Web Management - Frontend :5173'; npm run dev -- --strictPort"
@@ -110,13 +126,13 @@ if (Test-Port 5173) {
     }
 }
 
-# 4. Queue worker: อีเมลของระบบ (ตั้งรหัสผ่าน ลืมรหัสผ่าน แจ้งเตือน) ส่งผ่าน queue จะไม่ถูกส่งถ้าไม่มีตัวนี้
+# 5. Queue worker: อีเมลของระบบ (ตั้งรหัสผ่าน ลืมรหัสผ่าน แจ้งเตือน) ส่งผ่าน queue จะไม่ถูกส่งถ้าไม่มีตัวนี้
 $worker = Get-CimInstance Win32_Process -Filter "Name = 'php.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -match 'queue:(work|listen)' }
 if ($worker) {
-    Write-Host '[4/4] Queue worker ทำงานอยู่แล้ว' -ForegroundColor Green
+    Write-Host '[5/5] Queue worker ทำงานอยู่แล้ว' -ForegroundColor Green
 } else {
-    Write-Host '[4/4] กำลังเปิด Queue worker ในหน้าต่างใหม่...' -ForegroundColor Yellow
+    Write-Host '[5/5] กำลังเปิด Queue worker ในหน้าต่างใหม่...' -ForegroundColor Yellow
     Start-Process powershell -WorkingDirectory (Join-Path $root 'backend') -ArgumentList @(
         '-NoExit', '-Command',
         "`$Host.UI.RawUI.WindowTitle = 'Yes Web Management - Queue worker'; php artisan queue:listen --tries=3"

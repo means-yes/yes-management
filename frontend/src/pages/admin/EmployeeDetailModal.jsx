@@ -323,10 +323,12 @@ function EmployeeDetailModalContent({
 
   function updateField(name, value) {
     setForm((prev) => (prev ? { ...prev, [name]: value } : prev))
-    if (fieldErrors[name]) {
+    // Backend ส่ง error ของหน้า 3 เป็นชื่อเต็ม เช่น employment.employee_type
+    if (fieldErrors[name] || fieldErrors[`employment.${name}`]) {
       setFieldErrors((prev) => {
         const next = { ...prev }
         delete next[name]
+        delete next[`employment.${name}`]
         return next
       })
     }
@@ -1019,7 +1021,11 @@ function EmployeeDetailModalContent({
                     </select>
                   </FormField>
 
-                  <FormField label="ประเภทพนักงาน" htmlFor={`${baseId}-o-etype`}>
+                  <FormField
+                    label="ประเภทพนักงาน"
+                    htmlFor={`${baseId}-o-etype`}
+                    error={fieldErrors['employment.employee_type']}
+                  >
                     <select
                       id={`${baseId}-o-etype`}
                       className="input-control"

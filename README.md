@@ -134,9 +134,10 @@ npm install
 
 1. อ่าน PATH ล่าสุดจาก Windows แล้วตรวจว่ามี `php`, `npm`, `backend/.env` และ `frontend/.env` ถ้าขาดจะบอกว่าต้องทำอะไร
 2. เปิด MySQL ถ้ายังไม่เปิด (หา `mysqld` จาก PATH และใช้ `my.ini` ในโฟลเดอร์ MySQL)
-3. เปิด Backend และ Frontend คนละหน้าต่าง ถ้า `frontend/node_modules` ยังไม่มีจะรัน `npm install` ให้ก่อน
-4. เปิด Queue worker (`php artisan queue:listen`) อีกหน้าต่าง เพราะอีเมลของระบบ เช่น ลิงก์ตั้งรหัสผ่าน ส่งผ่าน queue ถ้าไม่มีตัวนี้อีเมลจะค้างอยู่
-5. ตรวจว่าเรียก `/api/v1/health` ผ่าน Vite ได้ แล้วเปิดเบราว์เซอร์ที่ http://localhost:5173
+3. รัน `php artisan migrate` และ `php artisan db:seed` ทุกครั้ง หลัง merge งานของเพื่อนจึงได้ตารางใหม่และข้อมูลสมมติใหม่ทันทีโดยไม่ต้องจำคำสั่ง seed สร้างเฉพาะข้อมูลที่ยังไม่มี ไม่เขียนทับค่าที่แก้ไว้ระหว่างทดสอบ (เช่น role รหัสผ่าน ประเภทพนักงาน) ถ้าต้องการกลับไปเป็นข้อมูลตั้งต้นให้รัน `php artisan migrate:fresh --seed`
+4. เปิด Backend และ Frontend คนละหน้าต่าง ถ้า `frontend/node_modules` ยังไม่มีจะรัน `npm install` ให้ก่อน
+5. เปิด Queue worker (`php artisan queue:listen`) อีกหน้าต่าง เพราะอีเมลของระบบ เช่น ลิงก์ตั้งรหัสผ่าน ส่งผ่าน queue ถ้าไม่มีตัวนี้อีเมลจะค้างอยู่
+6. ตรวจว่าเรียก `/api/v1/health` ผ่าน Vite ได้ แล้วเปิดเบราว์เซอร์ที่ http://localhost:5173
 
 ตัวที่เปิดอยู่แล้วจะถูกข้าม จึงรันซ้ำได้โดยไม่เปิดซ้อน ปิดระบบด้วยการปิดหน้าต่าง Backend, Frontend และ Queue worker
 
@@ -192,8 +193,9 @@ npm install
 | ดูอีเมลที่ระบบส่ง (ตอน `MAIL_MAILER=log`) | เปิด `storage/logs/laravel.log` | `backend/` |
 | ส่งลิงก์ยืนยันอีเมลและตั้งรหัสผ่านให้บัญชีที่ยังไม่ตั้งรหัส | `php artisan account:send-setup-link <อีเมล>` | `backend/` |
 | ส่งอีเมลที่ค้างใน queue (ถ้าไม่ได้เปิดผ่าน dev.bat) | `php artisan queue:listen` | `backend/` |
-| เปิดงานตามเวลาของปฏิทินวันหยุด (สร้างร่างปีหน้าในเดือนธันวาคม และขึ้นปีใหม่ 1 ม.ค. · ADR-0007) | `php artisan schedule:work` | `backend/` |
+| เปิดงานตามเวลา (ปฏิทินวันหยุด: สร้างร่างปีหน้าในเดือนธันวาคม และขึ้นปีใหม่ 1 ม.ค. · ADR-0007 · ทดลองงาน: แจ้ง HR ทุกวัน 08:00) | `php artisan schedule:work` | `backend/` |
 | สั่งงานปฏิทินวันหยุดทันทีโดยไม่รอเวลา | `php artisan holidays:prepare-next-year` / `php artisan holidays:rollover` | `backend/` |
+| ส่งอีเมลแจ้ง HR ก่อนครบทดลองงานทันทีโดยไม่รอเวลา (Feature 8) | `php artisan probation:send-alerts` | `backend/` |
 | จัดรูปแบบโค้ด PHP ก่อนเปิด pull request | `./vendor/bin/pint` | `backend/` |
 | ล้าง cache ของ config หลังแก้ `.env` | `php artisan config:clear` | `backend/` |
 | build หน้าเว็บสำหรับเซิร์ฟเวอร์ | `npm run build` (ผลอยู่ใน `dist/`) | `frontend/` |

@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\Organization\LeadCandidateController;
 use App\Http\Controllers\Api\V1\Organization\OfficeLocationController;
 use App\Http\Controllers\Api\V1\Organization\PositionController;
 use App\Http\Controllers\Api\V1\Organization\TeamController;
+use App\Http\Controllers\Api\V1\Probation\ProbationController;
 use App\Http\Controllers\Api\V1\Settings\LeaveTypeController;
 use App\Http\Controllers\Api\V1\Settings\SystemSettingController;
 use App\Http\Controllers\Api\V1\System\AuditLogController;
@@ -98,6 +99,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->name('update');
         Route::post('/{employee}/resign', [EmployeeController::class, 'resign'])->whereNumber('employee')->name('resign');
         Route::post('/{employee}/rehire', [EmployeeController::class, 'rehire'])->whereNumber('employee')->name('rehire');
+    });
+
+    // Feature 8 · ทดลองงาน: SA, ADMIN, HR ดูรายการและบันทึกผล (Admin และ HR เฉพาะบริษัทตน ตรวจใน Probation::visibleTo)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->prefix('probations')->name('probations.')->group(function () {
+        Route::get('/', [ProbationController::class, 'index'])->name('index');
+        Route::get('/{probation}', [ProbationController::class, 'show'])->whereNumber('probation')->name('show');
+        Route::post('/{probation}/result', [ProbationController::class, 'recordResult'])->whereNumber('probation')->name('result');
     });
 
     // Feature 9 · ปฏิทินวันหยุด: ทุก role ดูปฏิทินของบริษัทตน (SA ดูได้ทุกบริษัท)

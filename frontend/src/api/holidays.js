@@ -1,4 +1,4 @@
-import { api } from './client.js'
+﻿import { api } from './client.js'
 
 // Feature 9 · ปฏิทินวันหยุด และวันสำคัญของไทยที่บริษัทหยุด (ADR-0007) · เรียก API จริงเสมอ
 

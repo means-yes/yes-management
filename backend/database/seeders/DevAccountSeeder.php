@@ -45,13 +45,17 @@ class DevAccountSeeder extends Seeder
 
         foreach ($accounts as [$code, $email, $roleCode, $company, $hasPassword]) {
             $employee = Employee::firstOrCreate(['employee_code' => $code], ['status' => Employee::STATUS_ACTIVE]);
-            EmployeeOrg::updateOrCreate(['employee_id' => $employee->id], ['company_id' => $company->id]);
+            EmployeeOrg::firstOrCreate(['employee_id' => $employee->id], ['company_id' => $company->id]);
 
-            $user = User::updateOrCreate(['email' => $email], [
+            // สร้างครั้งแรกเท่านั้น: dev.bat รัน seed ทุกครั้ง ห้ามรีเซ็ต role สถานะ หรือรหัสผ่านที่แก้ไว้ระหว่างทดสอบ
+            $user = User::firstOrCreate(['email' => $email], [
                 'employee_id' => $employee->id,
                 'role_id' => Role::where('code', $roleCode)->value('id'),
                 'is_active' => true,
             ]);
+            if (! $user->wasRecentlyCreated) {
+                continue;
+            }
             $user->forceFill([
                 'password' => $hasPassword ? $password : null,
                 'email_verified_at' => $hasPassword ? now() : null,
