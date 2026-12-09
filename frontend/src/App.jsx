@@ -5,6 +5,7 @@ import { AuthProvider } from './contexts/AuthContext.jsx'
 import { useAuth } from './contexts/authContextValue.js'
 import HealthCheckPage from './pages/HealthCheckPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
+import ApprovalsPage from './pages/admin/ApprovalsPage.jsx'
 import AttendanceAdminPage from './pages/admin/AttendanceAdminPage.jsx'
 import AuditLogPage from './pages/admin/AuditLogPage.jsx'
 import EmployeesPage from './pages/admin/EmployeesPage.jsx'
@@ -156,11 +157,7 @@ export default function App() {
               path="/admin/approvals"
               element={
                 <RequireRole allowedRoles={HR_UP}>
-                  <PlaceholderPage
-                    title="รออนุมัติ"
-                    featureLabel="F7 การอนุมัติ"
-                    description="กล่องคำขอรออนุมัติ อนุมัติ/ปฏิเสธ/ขอเหตุผลเพิ่ม และสถานะการออกรายงาน"
-                  />
+                  <ApprovalsPage />
                 </RequireRole>
               }
             />

@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Support\Approvals;
+
+use App\Exceptions\ApiException;
+use App\Models\ApprovalLog;
+use App\Models\Attendance;
+use App\Models\LeaveQuota;
+use App\Models\LeaveRequest;
+use App\Models\SystemSetting;
+use App\Models\TimeCorrection;
+use App\Models\User;
+use App\Support\Attendance\AttendanceRecorder;
+use App\Support\Attendance\LateRule;
+use App\Support\Leave\LeaveService;
+use App\Support\LeaveQuota\QuotaManager;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * อนุมัติ ปฏิเสธ และขอเหตุผลเพิ่ม (Feature 7) · ทุกการดำเนินการบันทึกลง APPROVAL_LOG (test-plan A3)
+ * ใบลาและคำขอแก้เวลาอนุมัติได้เฉพาะ Super admin (ตรวจที่ route · test-plan A1) และห้ามตัดสินคำขอของตนเอง
+ */
+class ApprovalService
+{
+    /** กำหนดอนุมัติ = วันสิ้นเดือนของคำขอ ลบ approval_deadline_days ของบริษัท (อ่านจาก SYSTEM_SETTING ทุกครั้ง) */
+    public static function deadline(CarbonInterface $requestDate, ?int $companyId): ?string
+    {
+        $days = $companyId !== null ? SystemSetting::forCompany($companyId)?->approval_deadline_days : null;
+
+        return $days === null ? null : Carbon::parse($requestDate)->endOfMonth()->subDays($days)->toDateString();
+    }
+
+    public static function decideLeave(LeaveRequest $leave, string $action, ?string $comment, User $actor): LeaveRequest
+    {
+        return DB::transaction(function () use ($leave, $action, $comment, $actor) {
+            $leave = LeaveRequest::with(['employee.employment', 'employee.currentPeriod', 'leaveType'])->lockForUpdate()->findOrFail($leave->id);
+            self::ensureNotSelf($leave->employee_id, $actor);
+
+            $allowed = $action === ApprovalLog::REJECT ? [LeaveRequest::PENDING, LeaveRequest::NEED_REASON] : [LeaveRequest::PENDING];
+            if (! in_array($leave->status, $allowed, true)) {
+                throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'คำขอนี้ไม่อยู่ในสถานะที่ดำเนินการได้แล้ว');
+            }
+
+            match ($action) {
+                ApprovalLog::APPROVE => self::approveLeave($leave, $actor),
+                ApprovalLog::REJECT => $leave->update(['status' => LeaveRequest::REJECTED, 'approver_id' => $actor->id]),
+                ApprovalLog::ASK_REASON => self::askReason($leave),
+            };
+
+            self::log($actor, ApprovalLog::TYPE_LEAVE, $leave->id, $action, $comment);
+
+            return $leave;
+        });
+    }
+
+    public static function decideCorrection(TimeCorrection $correction, string $action, ?string $comment, User $actor): TimeCorrection
+    {
+        if ($action === ApprovalLog::ASK_REASON) {
+            // TIME_CORRECTION.status มีเพียง pending / approved / rejected ตาม ER
+            throw new ApiException(422, 'ACTION_NOT_SUPPORTED', 'คำขอแก้เวลาไม่มีขั้นขอเหตุผลเพิ่ม กรุณาอนุมัติหรือปฏิเสธ');
+        }
+
+        return DB::transaction(function () use ($correction, $action, $comment, $actor) {
+            $correction = TimeCorrection::with('attendance')->lockForUpdate()->findOrFail($correction->id);
+            self::ensureNotSelf($correction->attendance->employee_id, $actor);
+
+            if ($correction->status !== TimeCorrection::PENDING) {
+                throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'คำขอนี้ไม่อยู่ในสถานะที่ดำเนินการได้แล้ว');
+            }
+
+            if ($action === ApprovalLog::APPROVE) {
+                self::applyCorrection($correction);
+            }
+            $correction->update([
+                'status' => $action === ApprovalLog::APPROVE ? TimeCorrection::APPROVED : TimeCorrection::REJECTED,
+                'approver_id' => $actor->id,
+            ]);
+
+            self::log($actor, ApprovalLog::TYPE_TIME_CORRECTION, $correction->id, $action, $comment);
+
+            return $correction;
+        });
+    }
+
+    /** อนุมัติแล้วหักโควตาของปีที่เริ่มลา · ตรวจคงเหลืออีกครั้ง เพราะ HR อาจปรับยอดหลังยื่น */
+    private static function approveLeave(LeaveRequest $leave, User $actor): void
+    {
+        $days = LeaveService::daysOf($leave);
+        $year = $leave->start_date->year;
+        $quotaId = QuotaManager::forYear($leave->employee, $year)->firstWhere('leave_type_id', $leave->leave_type_id)?->id;
+        $quota = LeaveQuota::whereKey($quotaId)->lockForUpdate()->first();
+
+        if ($quota === null || $days > $quota->remaining()) {
+            throw new ApiException(409, 'LEAVE_QUOTA_EXCEEDED', 'วันลาคงเหลือของพนักงานไม่เพียงพอสำหรับใบลานี้แล้ว');
+        }
+
+        $quota->update(['used_days' => $quota->used_days + $days]);
+        $leave->update(['status' => LeaveRequest::APPROVED, 'approver_id' => $actor->id]);
+    }
+
+    /** ขอเหตุผลเพิ่มได้เมื่อพนักงานยังมีสิทธิ์แก้เหตุผล มิฉะนั้นพนักงานจะแก้ไม่ได้และคำขอค้าง */
+    private static function askReason(LeaveRequest $leave): void
+    {
+        if ($leave->reason_edit_count >= LeaveRequest::REASON_EDIT_LIMIT) {
+            throw new ApiException(409, 'REASON_EDIT_LIMIT_REACHED', 'พนักงานแก้เหตุผลครบจำนวนครั้งแล้ว กรุณาอนุมัติหรือปฏิเสธ');
+        }
+        $leave->update(['status' => LeaveRequest::NEED_REASON]);
+    }
+
+    /** ใช้เวลาที่ขอแก้กับ ATTENDANCE และคำนวณสถานะสายใหม่จากกติกาปัจจุบัน */
+    private static function applyCorrection(TimeCorrection $correction): void
+    {
+        /** @var Attendance $attendance */
+        $attendance = Attendance::with('employee.org', 'employee.employment')->lockForUpdate()->findOrFail($correction->attendance_id);
+        $values = [];
+
+        if ($correction->new_check_in !== null) {
+            ['setting' => $setting, 'employment' => $employment] = AttendanceRecorder::rulesFor($attendance->employee);
+            $values['check_in'] = $correction->new_check_in;
+            $values['status'] = AttendanceRecorder::isHoliday($attendance->employee, $attendance->work_date)
+                ? Attendance::ON_TIME
+                : LateRule::classify($correction->new_check_in, $employment->work_in_time, $setting->late_threshold);
+        }
+        if ($correction->new_check_out !== null) {
+            $values['check_out'] = $correction->new_check_out;
+        }
+
+        $attendance->update($values);
+    }
+
+    private static function ensureNotSelf(int $employeeId, User $actor): void
+    {
+        if ($employeeId === $actor->employee_id) {
+            throw new ApiException(403, 'CANNOT_DECIDE_SELF', 'ไม่สามารถอนุมัติหรือปฏิเสธคำขอของตนเองได้');
+        }
+    }
+
+    private static function log(User $actor, string $type, int $id, string $action, ?string $comment): void
+    {
+        ApprovalLog::create([
+            'actor_id' => $actor->id,
+            'request_type' => $type,
+            'request_id' => $id,
+            'action' => $action,
+            'comment' => $comment !== null && trim($comment) !== '' ? trim($comment) : null,
+            'acted_at' => now(),
+        ]);
+    }
+}

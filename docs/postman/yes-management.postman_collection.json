@@ -8559,6 +8559,291 @@
       ]
     },
     {
+      "name": "F07 การอนุมัติ",
+      "item": [
+        {
+          "name": "กล่องรออนุมัติ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals?type=&status=pending&company_id=&month=2027-03",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "approvals"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": ""
+                },
+                {
+                  "key": "status",
+                  "value": "pending"
+                },
+                {
+                  "key": "company_id",
+                  "value": ""
+                },
+                {
+                  "key": "month",
+                  "value": "2027-03"
+                }
+              ]
+            },
+            "description": "Super admin เท่านั้น (HR, Admin, Lead, Employee ได้ 403) · ไม่ระบุ status ใช้ pending · status = pending / need_reason / approved / rejected / all · เรียงตามกำหนดอนุมัติ · data: [{ type (leave / time_correction), id, employee { id, employee_code, name, team, company }, status, is_open, submitted_at, deadline (สิ้นเดือนของคำขอ ลบ approval_deadline_days), detail (ใบลา: leave_type_name, period, start_date, end_date, total_days, reason, reason_edit_count, attachments[{id, name}] · แก้เวลา: work_date, current_check_in, current_check_out, current_status, new_check_in, new_check_out, reason) }] · meta: { total, counts { leave, time_correction }, overdue, server_date }"
+          },
+          "response": []
+        },
+        {
+          "name": "รายละเอียดคำขอ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/leave/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "approvals",
+                "leave",
+                "1"
+              ]
+            },
+            "description": "Super admin · type = leave หรือ time_correction · เพิ่ม history: [{ id, action (approve / reject / ask_reason), comment, actor, acted_at }] · ไม่พบได้ 404 REQUEST_NOT_FOUND"
+          },
+          "response": []
+        },
+        {
+          "name": "อนุมัติ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/leave/1/approve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "approvals",
+                "leave",
+                "1",
+                "approve"
+              ]
+            },
+            "description": "Super admin · ความเห็นไม่บังคับ · ใบลา: ตรวจโควตาอีกครั้งแล้วเพิ่ม used_days (409 LEAVE_QUOTA_EXCEEDED) · แก้เวลา: ใช้เวลาใหม่กับ ATTENDANCE และคำนวณสถานะสายใหม่ · 409 REQUEST_ALREADY_DECIDED · 403 CANNOT_DECIDE_SELF · บันทึก APPROVAL_LOG",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"อนุมัติ\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ปฏิเสธ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/time_correction/1/reject",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "approvals",
+                "time_correction",
+                "1",
+                "reject"
+              ]
+            },
+            "description": "Super admin · ต้องมีความเห็น · ได้ทั้ง pending และ need_reason · พนักงานเห็นความเห็นเป็น ceo_comment (ใบลา) หรือ approver_comment (แก้เวลา)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"ไม่มีหลักฐานประกอบ\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ขอเหตุผลเพิ่ม",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/leave/1/ask-reason",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "approvals",
+                "leave",
+                "1",
+                "ask-reason"
+              ]
+            },
+            "description": "Super admin · เฉพาะใบลาสถานะ pending (แก้เวลาได้ 422 ACTION_NOT_SUPPORTED) · ต้องมีความเห็น · สถานะเป็น need_reason · พนักงานแก้เหตุผลครบแล้วได้ 409 REASON_EDIT_LIMIT_REACHED",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"กรุณาระบุรายละเอียดธุระเพิ่มเติม\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ไฟล์แนบของใบลา",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/attachments/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "approvals",
+                "attachments",
+                "1"
+              ]
+            },
+            "description": "Super admin · ถอดรหัสแล้วส่งไฟล์เดิม (Content-Disposition: inline · Cache-Control: no-store)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "F08 ทดลองงาน",
       "item": [
         {

@@ -1,0 +1,252 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Approvals;
+
+use App\Exceptions\ApiException;
+use App\Http\Controllers\Controller;
+use App\Models\ApprovalLog;
+use App\Models\Attachment;
+use App\Models\Employee;
+use App\Models\LeaveRequest;
+use App\Models\TimeCorrection;
+use App\Models\User;
+use App\Support\Approvals\ApprovalService;
+use App\Support\Leave\LeaveService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * กล่องรออนุมัติ (Feature 7) · ตอนนี้มีใบลา (Feature 5) และคำขอแก้เวลา (Feature 4) ซึ่งอนุมัติได้เฉพาะ Super admin
+ * คำขอทรัพย์สิน (HR, Admin, Super admin อนุมัติ) จะเพิ่มเป็น request_type = asset เมื่อทำ Feature 10
+ */
+class ApprovalController extends Controller
+{
+    private const TYPES = [ApprovalLog::TYPE_LEAVE, ApprovalLog::TYPE_TIME_CORRECTION];
+
+    private const EMPLOYEE_RELATIONS = ['profile', 'user', 'org.team', 'org.company', 'employment'];
+
+    /** พนักงานของผู้ที่เปิดดู ใช้ตั้ง is_own เพื่อให้หน้าจอซ่อนปุ่มของคำขอตนเอง (ห้ามตัดสินคำขอของตนเอง) */
+    private ?int $viewerEmployeeId = null;
+
+    public function index(Request $request): array
+    {
+        $data = $request->validate([
+            'type' => ['nullable', Rule::in(self::TYPES)],
+            'status' => ['nullable', Rule::in(['pending', 'need_reason', 'approved', 'rejected', 'all'])],
+            'company_id' => ['nullable', 'integer'],
+            'month' => ['nullable', 'date_format:Y-m'],
+        ], [
+            'type.in' => 'ประเภทคำขอต้องเป็น leave หรือ time_correction',
+            'status.in' => 'สถานะต้องเป็น pending, need_reason, approved, rejected หรือ all',
+            'month.date_format' => 'เดือนต้องเป็นรูปแบบ YYYY-MM',
+        ]);
+        $status = $data['status'] ?? 'pending';
+        $actor = $request->user();
+
+        $this->viewerEmployeeId = $actor->employee_id;
+        $items = collect();
+        if (($data['type'] ?? ApprovalLog::TYPE_LEAVE) === ApprovalLog::TYPE_LEAVE) {
+            $items = $items->merge($this->leaves($actor, $status, $data)->map(fn (LeaveRequest $l) => $this->leaveItem($l)));
+        }
+        if (($data['type'] ?? ApprovalLog::TYPE_TIME_CORRECTION) === ApprovalLog::TYPE_TIME_CORRECTION && $status !== 'need_reason') {
+            $items = $items->merge($this->corrections($actor, $status, $data)->map(fn (TimeCorrection $c) => $this->correctionItem($c)));
+        }
+
+        // คำขอที่ใกล้กำหนดอนุมัติอยู่บนสุด
+        $items = $items->sortBy([['deadline', 'asc'], ['submitted_at', 'asc']])->values();
+        $today = now()->toDateString();
+
+        return [
+            'data' => $items->all(),
+            'meta' => [
+                'total' => $items->count(),
+                'counts' => [
+                    'leave' => $items->where('type', ApprovalLog::TYPE_LEAVE)->count(),
+                    'time_correction' => $items->where('type', ApprovalLog::TYPE_TIME_CORRECTION)->count(),
+                ],
+                'overdue' => $items->filter(fn (array $i) => $i['is_open'] && $i['deadline'] !== null && $i['deadline'] < $today)->count(),
+                'server_date' => $today,
+            ],
+        ];
+    }
+
+    public function show(Request $request, string $type, int $id): array
+    {
+        $this->viewerEmployeeId = $request->user()->employee_id;
+        $record = $this->find($request->user(), $type, $id);
+        $item = $record instanceof LeaveRequest ? $this->leaveItem($record) : $this->correctionItem($record);
+
+        $item['history'] = ApprovalLog::with('actor.employee.profile')->for($type, $id)->orderBy('id')->get()
+            ->map(fn (ApprovalLog $log) => [
+                'id' => $log->id,
+                'action' => $log->action,
+                'comment' => $log->comment,
+                'actor' => $log->actor?->employee?->displayName() ?? $log->actor?->email,
+                'acted_at' => $log->acted_at?->toIso8601String(),
+            ])->all();
+
+        return ['data' => $item];
+    }
+
+    public function approve(Request $request, string $type, int $id): array
+    {
+        return $this->decide($request, $type, $id, ApprovalLog::APPROVE, 'อนุมัติคำขอแล้ว');
+    }
+
+    public function reject(Request $request, string $type, int $id): array
+    {
+        return $this->decide($request, $type, $id, ApprovalLog::REJECT, 'ปฏิเสธคำขอแล้ว');
+    }
+
+    public function askReason(Request $request, string $type, int $id): array
+    {
+        return $this->decide($request, $type, $id, ApprovalLog::ASK_REASON, 'ส่งคำขอเหตุผลเพิ่มให้พนักงานแล้ว');
+    }
+
+    /** ใบรับรองแพทย์ของใบลา (ถอดรหัสส่งให้ผู้อนุมัติเท่านั้น) */
+    public function attachment(Request $request, int $attachment): Response
+    {
+        $file = Attachment::findOrFail($attachment);
+        $this->find($request->user(), ApprovalLog::TYPE_LEAVE, $file->leave_request_id);
+
+        $content = Crypt::decrypt(Storage::disk('local')->get($file->file_url));
+        $name = $file->original_name ?: "attachment-{$file->id}";
+
+        return response($content, 200, [
+            'Content-Type' => (new \finfo(FILEINFO_MIME_TYPE))->buffer($content) ?: 'application/octet-stream',
+            'Content-Disposition' => 'inline; filename="'.addcslashes($name, '"\\').'"',
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    private function decide(Request $request, string $type, int $id, string $action, string $message): array
+    {
+        $data = $request->validate([
+            'comment' => [$action === ApprovalLog::APPROVE ? 'nullable' : 'required', 'string', 'max:1000'],
+        ], [
+            'comment.required' => $action === ApprovalLog::REJECT ? 'กรุณาระบุเหตุผลที่ปฏิเสธ' : 'กรุณาระบุสิ่งที่ต้องการให้พนักงานชี้แจงเพิ่ม',
+            'comment.max' => 'ความเห็นยาวได้ไม่เกิน 1000 ตัวอักษร',
+        ]);
+        if ($action !== ApprovalLog::APPROVE && trim($data['comment']) === '') {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', ['comment' => ['กรุณาระบุความเห็น']]);
+        }
+
+        $record = $this->find($request->user(), $type, $id);
+        $record = $record instanceof LeaveRequest
+            ? ApprovalService::decideLeave($record, $action, $data['comment'] ?? null, $request->user())
+            : ApprovalService::decideCorrection($record, $action, $data['comment'] ?? null, $request->user());
+
+        return $this->show($request, $type, $record->id) + ['message' => $message];
+    }
+
+    private function find(User $actor, string $type, int $id): LeaveRequest|TimeCorrection
+    {
+        $visible = fn (Builder $q) => $q->visibleTo($actor);
+        $record = match ($type) {
+            ApprovalLog::TYPE_LEAVE => LeaveRequest::with(['employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS), 'leaveType', 'attachments'])
+                ->whereHas('employee', $visible)->find($id),
+            ApprovalLog::TYPE_TIME_CORRECTION => TimeCorrection::with(['attendance.employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS)])
+                ->whereHas('attendance.employee', $visible)->find($id),
+            default => null,
+        };
+
+        if ($record === null) {
+            throw new ApiException(404, 'REQUEST_NOT_FOUND', 'ไม่พบคำขอที่ต้องการ');
+        }
+
+        return $record;
+    }
+
+    /** @param array<string, mixed> $filters @return Collection<int, LeaveRequest> */
+    private function leaves(User $actor, string $status, array $filters): Collection
+    {
+        return LeaveRequest::with(['employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS), 'leaveType', 'attachments'])
+            ->whereHas('employee', fn (Builder $q) => $q->visibleTo($actor))
+            ->when($status !== 'all', fn (Builder $q) => $q->where('status', $status))
+            ->when(isset($filters['company_id']), fn (Builder $q) => $q->whereHas('employee.org', fn (Builder $o) => $o->where('company_id', $filters['company_id'])))
+            ->when(isset($filters['month']), function (Builder $q) use ($filters) {
+                $m = Carbon::createFromFormat('Y-m', $filters['month'])->startOfMonth();
+                $q->whereDate('start_date', '<=', $m->copy()->endOfMonth()->toDateString())->whereDate('end_date', '>=', $m->toDateString());
+            })
+            ->get();
+    }
+
+    /** @param array<string, mixed> $filters @return Collection<int, TimeCorrection> */
+    private function corrections(User $actor, string $status, array $filters): Collection
+    {
+        return TimeCorrection::with(['attendance.employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS)])
+            ->whereHas('attendance.employee', fn (Builder $q) => $q->visibleTo($actor))
+            ->when($status !== 'all', fn (Builder $q) => $q->where('status', $status))
+            ->when(isset($filters['company_id']), fn (Builder $q) => $q->whereHas('attendance.employee.org', fn (Builder $o) => $o->where('company_id', $filters['company_id'])))
+            ->when(isset($filters['month']), fn (Builder $q) => $q->whereHas('attendance', fn (Builder $a) => $a
+                ->whereYear('work_date', substr($filters['month'], 0, 4))->whereMonth('work_date', substr($filters['month'], 5, 2))))
+            ->get();
+    }
+
+    private function employee(Employee $employee): array
+    {
+        return [
+            'id' => $employee->id,
+            'is_own' => $employee->id === $this->viewerEmployeeId,
+            'employee_code' => $employee->employee_code,
+            'name' => $employee->displayName(),
+            'team' => $employee->org?->team?->name,
+            'company' => $employee->org?->company?->name,
+        ];
+    }
+
+    private function leaveItem(LeaveRequest $leave): array
+    {
+        $open = in_array($leave->status, [LeaveRequest::PENDING, LeaveRequest::NEED_REASON], true);
+
+        return [
+            'type' => ApprovalLog::TYPE_LEAVE,
+            'id' => $leave->id,
+            'employee' => $this->employee($leave->employee),
+            'status' => $leave->status,
+            'is_open' => $open,
+            'submitted_at' => $leave->created_at?->toIso8601String(),
+            'deadline' => ApprovalService::deadline($leave->start_date, $leave->employee->org?->company_id),
+            'detail' => [
+                'leave_type_name' => $leave->leaveType?->name,
+                'period' => $leave->period,
+                'start_date' => $leave->start_date->format('Y-m-d'),
+                'end_date' => $leave->end_date->format('Y-m-d'),
+                'total_days' => LeaveService::daysOf($leave),
+                'reason' => $leave->reason,
+                'reason_edit_count' => $leave->reason_edit_count,
+                'attachments' => $leave->attachments->map(fn (Attachment $a) => ['id' => $a->id, 'name' => $a->original_name])->all(),
+            ],
+        ];
+    }
+
+    private function correctionItem(TimeCorrection $correction): array
+    {
+        $attendance = $correction->attendance;
+
+        return [
+            'type' => ApprovalLog::TYPE_TIME_CORRECTION,
+            'id' => $correction->id,
+            'employee' => $this->employee($attendance->employee),
+            'status' => $correction->status,
+            'is_open' => $correction->status === TimeCorrection::PENDING,
+            'submitted_at' => $correction->created_at?->toIso8601String(),
+            'deadline' => ApprovalService::deadline($attendance->work_date, $attendance->employee->org?->company_id),
+            'detail' => [
+                'work_date' => $attendance->work_date->format('Y-m-d'),
+                'current_check_in' => $attendance->check_in?->toIso8601String(),
+                'current_check_out' => $attendance->check_out?->toIso8601String(),
+                'current_status' => $attendance->status,
+                'new_check_in' => $correction->new_check_in?->toIso8601String(),
+                'new_check_out' => $correction->new_check_out?->toIso8601String(),
+                'reason' => $correction->reason,
+            ],
+        ];
+    }
+}

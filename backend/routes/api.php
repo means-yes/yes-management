@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\Accounts\AccountController;
 use App\Http\Controllers\Api\V1\Accounts\RoleController;
+use App\Http\Controllers\Api\V1\Approvals\ApprovalController;
 use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
 use App\Http\Controllers\Api\V1\Attendance\DevAttendanceController;
 use App\Http\Controllers\Api\V1\Attendance\TimeCorrectionController;
@@ -159,6 +160,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Feature 4 · ยกเว้นการสาย: HR, Admin และ Super admin
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
         Route::post('/attendances/{attendance}/exempt', [AttendanceController::class, 'exempt'])->whereNumber('attendance')->name('attendances.exempt');
+    });
+
+    // Feature 7 · กล่องรออนุมัติ: ใบลาและคำขอแก้เวลาอนุมัติได้เฉพาะ Super admin (test-plan A1)
+    // เมื่อทำ Feature 10 ให้เพิ่ม route ของคำขอทรัพย์สินที่เปิดให้ HR และ Admin ด้วย
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->prefix('approvals')->name('approvals.')->group(function () {
+        $type = 'leave|time_correction';
+        Route::get('/', [ApprovalController::class, 'index'])->name('index');
+        Route::get('/attachments/{attachment}', [ApprovalController::class, 'attachment'])->whereNumber('attachment')->name('attachment');
+        Route::get('/{type}/{id}', [ApprovalController::class, 'show'])->where(['type' => $type])->whereNumber('id')->name('show');
+        Route::post('/{type}/{id}/approve', [ApprovalController::class, 'approve'])->where(['type' => $type])->whereNumber('id')->name('approve');
+        Route::post('/{type}/{id}/reject', [ApprovalController::class, 'reject'])->where(['type' => $type])->whereNumber('id')->name('reject');
+        Route::post('/{type}/{id}/ask-reason', [ApprovalController::class, 'askReason'])->where(['type' => $type])->whereNumber('id')->name('ask-reason');
     });
 
     // Feature 8 · ทดลองงาน: SA, ADMIN, HR ดูรายการและบันทึกผล (Admin และ HR เฉพาะบริษัทตน ตรวจใน Probation::visibleTo)

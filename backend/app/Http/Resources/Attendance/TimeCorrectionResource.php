@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Attendance;
 
+use App\Models\ApprovalLog;
 use App\Models\TimeCorrection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -23,6 +24,8 @@ class TimeCorrectionResource extends JsonResource
             'reason' => $this->reason,
             'status' => $this->status,
             'approver_id' => $this->approver_id,
+            // เหตุผลที่ผู้อนุมัติปฏิเสธ (Feature 7 · APPROVAL_LOG)
+            'approver_comment' => ApprovalLog::latestComment(ApprovalLog::TYPE_TIME_CORRECTION, $this->id),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }
