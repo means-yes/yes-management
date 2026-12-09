@@ -26,6 +26,12 @@ class SettingsSeeder extends Seeder
                 'half_day_split' => '12:30:00',
                 'approval_deadline_days' => 3,
             ]);
+            // Feature 8 (er-diagram.md จ.1 ข้อ A5): เติมเฉพาะแถวที่ยังว่าง จึงไม่ทับค่าที่ Super admin แก้ไว้
+            $setting = SystemSetting::forCompany($company->id);
+            foreach (['pre_probation_days' => 15, 'pre_probation_alert_days' => 5, 'probation_days' => 119, 'probation_alert_days' => 20] as $field => $value) {
+                $setting->{$field} ??= $value;
+            }
+            $setting->save();
         }
 
         // ลาป่วย 30 วันตามกฎหมายแรงงานและข้อเสนอ er-diagram.md จ.1 ข้อ A4 · แนบใบรับรองแพทย์เมื่อลาติดกัน 3 วันตามตัวอย่างใน ER

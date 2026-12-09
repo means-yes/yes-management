@@ -22,6 +22,11 @@ class SystemSettingRequest extends FormRequest
             'late_count_limit' => ['required', 'integer', 'between:1,31'],
             'reminder_minutes' => ['required', 'integer', 'between:0,120'],
             'approval_deadline_days' => ['required', 'integer', 'between:0,28'],
+            // Feature 8: วันแจ้งเตือนต้องน้อยกว่าจำนวนวันทดลองงาน มิฉะนั้นวันแจ้งเตือนจะอยู่ก่อนวันเริ่มงาน
+            'pre_probation_days' => ['required', 'integer', 'between:1,365'],
+            'pre_probation_alert_days' => ['required', 'integer', 'min:0', 'lt:pre_probation_days'],
+            'probation_days' => ['required', 'integer', 'between:1,365'],
+            'probation_alert_days' => ['required', 'integer', 'min:0', 'lt:probation_days'],
         ];
     }
 
@@ -38,6 +43,10 @@ class SystemSettingRequest extends FormRequest
             'late_count_limit.*' => 'กรุณาระบุจำนวนครั้งเป็นจำนวนเต็มระหว่าง 1 ถึง 31',
             'reminder_minutes.*' => 'กรุณาระบุจำนวนนาทีเป็นจำนวนเต็มระหว่าง 0 ถึง 120',
             'approval_deadline_days.*' => 'กรุณาระบุจำนวนวันเป็นจำนวนเต็มระหว่าง 0 ถึง 28',
+            'pre_probation_days.*' => 'กรุณาระบุจำนวนวันทดลองช่วงแรกเป็นจำนวนเต็มระหว่าง 1 ถึง 365',
+            'probation_days.*' => 'กรุณาระบุจำนวนวันทดลองงานเป็นจำนวนเต็มระหว่าง 1 ถึง 365',
+            'pre_probation_alert_days.*' => 'วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวันทดลองช่วงแรก',
+            'probation_alert_days.*' => 'วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวันทดลองงาน',
         ];
     }
 }

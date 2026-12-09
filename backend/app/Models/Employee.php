@@ -64,6 +64,12 @@ class Employee extends Model
         return $this->hasMany(EmploymentPeriod::class)->orderBy('start_date');
     }
 
+    /** Feature 8 · ทดลองงานทุกรอบการจ้าง */
+    public function probations(): HasMany
+    {
+        return $this->hasMany(Probation::class)->orderBy('start_date');
+    }
+
     public function currentPeriod(): HasOne
     {
         return $this->hasOne(EmploymentPeriod::class)->whereNull('end_date');

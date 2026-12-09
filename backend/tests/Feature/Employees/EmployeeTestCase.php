@@ -39,6 +39,7 @@ abstract class EmployeeTestCase extends OrganizationTestCase
         SystemSetting::updateOrCreate(['company_id' => $company->id], array_merge([
             'work_start' => '09:30:00', 'work_end' => '18:30:00', 'late_threshold' => '09:40:00', 'late_count_limit' => 3,
             'reminder_minutes' => 10, 'checkin_open_time' => '08:30:00', 'half_day_split' => '12:30:00', 'approval_deadline_days' => 3,
+            'pre_probation_days' => 15, 'pre_probation_alert_days' => 5, 'probation_days' => 119, 'probation_alert_days' => 20,
         ], $overrides));
     }
 

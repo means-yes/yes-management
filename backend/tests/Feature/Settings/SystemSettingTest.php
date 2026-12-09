@@ -21,6 +21,10 @@ class SystemSettingTest extends OrganizationTestCase
             'late_count_limit' => 3,
             'reminder_minutes' => 10,
             'approval_deadline_days' => 3,
+            'pre_probation_days' => 15,
+            'pre_probation_alert_days' => 5,
+            'probation_days' => 119,
+            'probation_alert_days' => 20,
         ], $overrides);
     }
 
@@ -101,5 +105,16 @@ class SystemSettingTest extends OrganizationTestCase
 
         $this->as('sa')->putJson('/api/v1/system-settings/99999', $this->rules())->assertNotFound();
         $this->assertSame(0, SystemSetting::count());
+    }
+
+    /** Feature 8: วันแจ้งเตือนต้องน้อยกว่าจำนวนวันทดลองงาน */
+    public function test_probation_alert_days_must_be_less_than_probation_days(): void
+    {
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules([
+            'probation_days' => 10, 'probation_alert_days' => 10, 'pre_probation_alert_days' => 20,
+        ]))->assertStatus(422)->assertJsonValidationErrors(['probation_alert_days', 'pre_probation_alert_days']);
+
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules(['probation_days' => 90]))
+            ->assertOk()->assertJsonPath('data.probation_days', 90);
     }
 }

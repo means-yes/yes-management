@@ -178,6 +178,12 @@
 | half\_day\_split | time | เวลาแบ่งครึ่งเช้า / ครึ่งบ่าย **(เพิ่ม 3 ธ.ค.)** | 12:30 |
 | approval\_deadline\_days | int | ต้องอนุมัติคำขอลาและแก้เวลาก่อนสิ้นเดือนกี่วัน **(เพิ่ม 3 ธ.ค.)** | 3 |
 | carry\_over\_until | varchar | วันสุดท้ายที่ใช้พักร้อนยกมาได้ รูปแบบ MM-DD **(เพิ่ม 3 ธ.ค.)** · ยังไม่ทราบค่าจริง | 03-31 |
+| pre\_probation\_days | int | จำนวนวันทดลองช่วงแรกของคนต่างชาติ · 1–365 **(เพิ่ม 9 ธ.ค. ตาม จ.1 ข้อ A5)** | 15 |
+| pre\_probation\_alert\_days | int | แจ้ง HR ก่อนครบช่วงแรกกี่วัน · ต้องน้อยกว่า pre\_probation\_days **(เพิ่ม 9 ธ.ค.)** | 5 |
+| probation\_days | int | จำนวนวันทดลองงาน · 1–365 **(เพิ่ม 9 ธ.ค.)** | 119 |
+| probation\_alert\_days | int | แจ้ง HR ก่อนครบทดลองงานกี่วัน · ต้องน้อยกว่า probation\_days **(เพิ่ม 9 ธ.ค.)** | 20 |
+
+ค่าทดลองงานมีผลกับรอบที่เริ่มหลังบันทึก รอบที่เริ่มไปแล้วใช้จำนวนวันที่เก็บไว้ใน PROBATION.days
 
 #### HOLIDAY\_CALENDAR · หมวด A
 
@@ -355,11 +361,12 @@
 | period\_id | int | FK → EMPLOYMENT\_PERIOD · รอบการจ้างที่ทดลองงานนี้สังกัด **(เพิ่ม 3 ธ.ค.)** | 30 |
 | stage | varchar | pre\_probation (คนต่างชาติ 15 วัน) / probation (119 วัน) · UNIQUE คู่กับ period\_id (เดิมคู่กับ employee\_id ซึ่งรองรับการกลับมาร่วมงานไม่ได้) **(แก้ 3 ธ.ค.)** | probation |
 | status | varchar | in\_probation (ทดลองงาน) / passed (ผ่าน) / failed (ไม่ผ่าน) · ไม่มีการขยายเวลาทดลองงาน | in\_probation |
-| days | int | 15 (stage = pre\_probation) / 119 (stage = probation) · นับทุกวันรวมวันหยุด | 119 |
+| days | int | 15 (stage = pre\_probation) / 119 (stage = probation) · นับทุกวันรวมวันหยุด · คัดลอกจาก SYSTEM\_SETTING ตอนเริ่มรอบ **(แก้ 9 ธ.ค.)** | 119 |
 | start\_date | date | = start\_date ของรอบการจ้างใน EMPLOYMENT\_PERIOD · รอบ 119 วันของคนต่างชาติเริ่มวันถัดจากผ่านช่วง 15 วัน **(แก้ 3 ธ.ค.)** | 2027-01-04 |
 | end\_date | date | วันครบทดลองงาน (นับวันเริ่มเป็นวันที่ 1) | 2027-05-02 |
-| alert\_date | date | end\_date − 20 วัน (stage = probation) / − 5 วัน (stage = pre\_probation) · วันที่ส่งแจ้งเตือน | 2027-04-13 |
+| alert\_date | date | end\_date − 20 วัน (stage = probation) / − 5 วัน (stage = pre\_probation) · วันที่ส่งแจ้งเตือน **(แก้ตัวอย่าง 9 ธ.ค. จาก 2027-04-13 ซึ่งเป็น − 19 วัน)** | 2027-04-12 |
 | result | varchar | ผลประเมินหรือหมายเหตุ · NULL จนกว่าจะประเมิน | ผ่าน |
+| alerted\_at | datetime | เวลาที่ส่งอีเมลแจ้ง HR แล้ว · NULL = ยังไม่ส่ง ใช้กันส่งซ้ำ **(เพิ่ม 9 ธ.ค.)** | 2027-04-12 08:00 |
 
 ### หมวด C · การจ้างงาน (3 ตาราง)
 
@@ -698,7 +705,7 @@ USER_ACCOUNT ใช้ตาราง `users` ของ Laravel โดยเพ�
 | A2 | TIME_CORRECTION | attendance (ฟอร์มขอแก้เวลา) | ขอแก้วันที่ไม่มีการลงเวลาเลย, เหตุผลหลักแบบตัวเลือก + รายละเอียด, แสดง "เวลาเดิม → เวลาที่ขอแก้" | `attendance_id` NULL ได้ แล้วเพิ่ม `employee_id` และ `work_date` · เพิ่ม `reason_category` (forgot_check_in / wrong_time / system_error / offsite / other) · เพิ่ม `old_check_in`, `old_check_out` เก็บเวลาเดิมตอนยื่น |
 | A3 | LEAVE_REQUEST | leave | สถานะ "ยกเลิกแล้ว", คอลัมน์ "จำนวนวัน", คำขอ "เปลี่ยนครึ่งวันเป็นเต็มวัน" พร้อมเหตุผล | เพิ่ม `cancelled` ใน `status` · เพิ่ม `days` (numeric) เก็บจำนวนวันที่หักตอนยื่น · เพิ่ม `original_period` และ `period_change_reason` |
 | A4 | LEAVE_TYPE | settings แท็บ 2 | คอลัมน์ "เปิดใช้งาน" | เพิ่ม `is_active` (boolean) · seed ลาป่วย `default_days` = 30 (mockup ยังเขียน TBD) |
-| A5 | SYSTEM_SETTING | settings แท็บ 1 | แก้จำนวนวันทดลองงาน วันแจ้งเตือน และจำนวนครั้งแก้เหตุผลใบลาได้จากหน้าเว็บ | เพิ่ม `pre_probation_days` (15), `pre_probation_alert_days` (5), `probation_days` (119), `probation_alert_days` (20), `reason_edit_limit` (1) ตามกติกาใน CLAUDE.md ที่ค่ากติกาต้องอ่านจากฐานข้อมูล |
+| A5 | SYSTEM_SETTING | settings แท็บ 1 | จำนวนครั้งแก้เหตุผลใบลา | เพิ่ม `reason_edit_limit` (1) · ส่วนจำนวนวันทดลองงานและวันแจ้งเตือน ทีมตกลงแล้ว 9 ธ.ค. และย้ายไปตาราง SYSTEM_SETTING ด้านบน |
 | A6 (ทำแล้ว 8 ธ.ค.) | HOLIDAY | holidays | คอลัมน์ "ประเภท" และ "แหล่งข้อมูล" | รับใน ADR-0007: `type` (public / substitute / company) และ `source` (google / manual แทน import เพราะแหล่งนำเข้าคือ feed ของ Google) |
 | A7 | ASSET | my-assets, assets | "วันที่รับมอบ", ประเภทอุปกรณ์แบบตัวเลือก | เพิ่ม `assigned_at` (date) · กำหนดค่า `type` เป็น laptop / monitor / tablet / accessory |
 | A8 | ASSET_REQUEST | approvals (ส่งมอบทรัพย์สิน) | ตอนอนุมัติคืนหรือเปลี่ยน ต้องบันทึกสถานะและสภาพของชิ้นเดิม และเลือกชิ้นใหม่ที่จ่ายแทน | เพิ่ม `replacement_asset_id` (FK → ASSET), `returned_status`, `returned_condition` · กันคำขอซ้ำที่ยังรออนุมัติบนทรัพย์สินชิ้นเดียวกัน |
