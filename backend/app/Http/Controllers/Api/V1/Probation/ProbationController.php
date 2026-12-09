@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Probation\ProbationResource;
 use App\Models\Probation;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Probation\ProbationManager;
 use App\Support\RoleCatalog;
@@ -21,7 +22,7 @@ use Illuminate\Validation\Rule;
  */
 class ProbationController extends Controller
 {
-    private const RELATIONS = ['employee.profile', 'employee.user', 'employee.org.company', 'employee.org.team'];
+    private const RELATIONS = ['employee.profile', 'employee.user', 'employee.org.company', 'employee.org.team', 'employee.org.position'];
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -43,7 +44,14 @@ class ProbationController extends Controller
             ->orderBy('end_date')->orderBy('id')
             ->paginate($request->integer('per_page', 20));
 
-        return ProbationResource::collection($probations);
+        // กติกาทดลองงานของบริษัทที่ดูอยู่ (อ่านจาก SYSTEM_SETTING ทุกครั้ง) · Super admin ที่ดูทุกบริษัทได้ null
+        $companyId = $request->user()->isSuperAdmin()
+            ? ($request->filled('company_id') ? $request->integer('company_id') : null)
+            : $request->user()->employee?->org?->company_id;
+        $setting = $companyId !== null ? SystemSetting::forCompany($companyId) : null;
+        $rules = $setting?->only(['pre_probation_days', 'pre_probation_alert_days', 'probation_days', 'probation_alert_days']);
+
+        return ProbationResource::collection($probations)->additional(['meta' => ['rules' => $rules]]);
     }
 
     public function show(Request $request, int $probation): ProbationResource

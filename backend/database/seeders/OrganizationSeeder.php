@@ -47,7 +47,8 @@ class OrganizationSeeder extends Seeder
 
         // บัญชีสมมติจาก DevAccountSeeder (ถ้าข้ามการสร้างบัญชีไว้ ส่วนนี้จะไม่ทำอะไร)
         $lead = Employee::where('employee_code', 'YES904')->first();
-        if ($lead !== null) {
+        // ใส่เฉพาะเมื่อยังว่าง เพราะ dev.bat รัน seed ทุกครั้ง ห้ามเขียนทับที่แก้ไว้ระหว่างทดสอบ
+        if ($lead !== null && $devTeam->lead_employee_id === null) {
             $devTeam->update(['lead_employee_id' => $lead->id]);
         }
 
@@ -59,7 +60,7 @@ class OrganizationSeeder extends Seeder
             if ($employee === null) {
                 continue;
             }
-            EmployeeOrg::where('employee_id', $employee->id)->update([
+            EmployeeOrg::where('employee_id', $employee->id)->whereNull('team_id')->update([
                 'team_id' => $team->id,
                 'position_id' => $positions[$team->company_id][$position]->id,
                 'location_id' => $locations[$team->company_id]->id,

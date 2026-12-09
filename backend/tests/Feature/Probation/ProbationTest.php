@@ -294,4 +294,17 @@ class ProbationTest extends EmployeeTestCase
         $this->assertSame(Probation::STATUS_IN, $this->probationOf($employee, Probation::STAGE_PRE)->status);
         Event::assertNotDispatched(ProbationPassed::class);
     }
+
+    /** หน้าทดลองงานใช้ field เหล่านี้แสดงผลและกติกาของบริษัท */
+    public function test_list_includes_rules_and_display_fields(): void
+    {
+        $employee = $this->createEmployee();
+
+        $this->as('hr')->getJson('/api/v1/probations')->assertOk()
+            ->assertJsonPath('meta.rules.probation_days', 119)
+            ->assertJsonPath('meta.rules.pre_probation_alert_days', 5)
+            ->assertJsonPath('data.0.employee.company_id', $employee->org->company_id)
+            ->assertJsonPath('data.0.alert_days', 20)
+            ->assertJsonPath('data.0.decided_at', null);
+    }
 }
