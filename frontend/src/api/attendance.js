@@ -1,51 +1,1002 @@
-// Feature 4 · ลงเวลาและแก้เวลา (สัญญา API: docs/postman โฟลเดอร์ F04)
-import { apiRequest } from './client.js'
+import { isDevMockEnabled } from './auth.js'
+import { api, ApiError } from './client.js'
 
-// เครื่องมือทดสอบ (ใช้ได้เฉพาะ npm run dev และ Backend APP_ENV=local): เวลาที่ส่งเป็น header X-Dev-Now
-// รูปแบบ YYYY-MM-DD HH:mm:ss · null = ใช้เวลาเซิร์ฟเวอร์จริง
-let devNow = null
+// ================= Server Clock Helpers (Pure Integer Arithmetic — Server Time Only) =================
 
-export function setDevNow(value) {
-  devNow = import.meta.env.DEV && value ? value : null
+const ISO_TIME_REGEX = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/
+
+const THAI_MONTHS_SHORT = [
+  'ม.ค.',
+  'ก.พ.',
+  'มี.ค.',
+  'เม.ย.',
+  'พ.ค.',
+  'มิ.ย.',
+  'ก.ค.',
+  'ส.ค.',
+  'ก.ย.',
+  'ต.ค.',
+  'พ.ย.',
+  'ธ.ค.',
+]
+
+export function parseServerIsoTime(isoString) {
+  const match = String(isoString || '').match(ISO_TIME_REGEX)
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const hours = Number(match[4])
+  const minutes = Number(match[5])
+  const seconds = Number(match[6])
+  return {
+    year,
+    month,
+    day,
+    hours,
+    minutes,
+    seconds,
+    dateIso: `${match[1]}-${match[2]}-${match[3]}`,
+  }
 }
 
-function call(path, method = 'GET', body) {
-  return apiRequest(path, { method, body, headers: devNow ? { 'X-Dev-Now': devNow } : {} })
+export function tickServerTime(clock) {
+  if (!clock) return null
+  const rawSec = clock.seconds + 1
+  const nextSec = rawSec % 60
+  const carryMin = rawSec >= 60 ? 1 : 0
+  const rawMin = clock.minutes + carryMin
+  const nextMin = rawMin % 60
+  const carryHr = rawMin >= 60 ? 1 : 0
+  const nextHr = (clock.hours + carryHr) % 24
+  return {
+    ...clock,
+    hours: nextHr,
+    minutes: nextMin,
+    seconds: nextSec,
+  }
 }
 
-const api = {
-  get: (path) => call(path),
-  post: (path, body) => call(path, 'POST', body),
+export function formatServerClock(clock) {
+  if (!clock) return '--:--:--'
+  const hh = String(clock.hours).padStart(2, '0')
+  const mm = String(clock.minutes).padStart(2, '0')
+  const ss = String(clock.seconds).padStart(2, '0')
+  return `${hh}:${mm}:${ss}`
 }
 
-const qs = (params) => {
-  const entries = Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined)
-  return entries.length ? `?${new URLSearchParams(entries)}` : ''
+export function formatThaiDate(dateIso) {
+  const match = String(dateIso || '').match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!match) return dateIso || '-'
+  const yearBe = Number(match[1]) + 543
+  const monthIdx = Number(match[2]) - 1
+  const day = Number(match[3])
+  const monthLabel = THAI_MONTHS_SHORT[monthIdx] || match[2]
+  return `${day} ${monthLabel} ${yearBe}`
 }
 
-export const attendanceApi = {
-  today: () => api.get('/v1/attendances/today'),
-  checkIn: (latitude, longitude) => api.post('/v1/attendances/check-in', { latitude, longitude }),
-  checkOut: () => api.post('/v1/attendances/check-out'),
-  mine: (params = {}) => api.get(`/v1/attendances/me${qs(params)}`),
-  list: (params = {}) => api.get(`/v1/attendances${qs(params)}`),
-  exempt: (id, reason) => api.post(`/v1/attendances/${id}/exempt`, { reason }),
-  corrections: () => api.get('/v1/time-corrections'),
-  requestCorrection: (body) => api.post('/v1/time-corrections', body),
-  devResetToday: () => api.post('/v1/dev/attendances/reset-today'),
-}
+// ================= GPS Geolocation Helper =================
 
-/** ขอพิกัดจากเบราว์เซอร์ (ต้องเปิดผ่าน localhost หรือ https) */
-export function getPosition() {
+export function getCurrentGpsPosition() {
+  if (isDevMockEnabled) {
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve({
+          latitude: 13.736717,
+          longitude: 100.561248,
+          accuracy_m: 18,
+        })
+      }, 160)
+    })
+  }
+
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) {
-      reject(new Error('เบราว์เซอร์นี้ไม่รองรับการอ่านตำแหน่ง'))
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      reject(
+        new ApiError({
+          status: 0,
+          code: 'GPS_UNAVAILABLE',
+          message: mapAttendanceError({ code: 'GPS_UNAVAILABLE' }),
+        }),
+      )
       return
     }
+
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude }),
-      () => reject(new Error('ไม่ได้รับอนุญาตให้อ่านตำแหน่ง')),
-      { enableHighAccuracy: true, timeout: 10000 },
+      (position) => {
+        resolve({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy_m: Math.round(position.coords.accuracy || 0),
+        })
+      },
+      (geoError) => {
+        let code = 'GPS_UNAVAILABLE'
+        if (geoError?.code === 1) code = 'GPS_PERMISSION_DENIED'
+        else if (geoError?.code === 2) code = 'GPS_UNAVAILABLE'
+        else if (geoError?.code === 3) code = 'GPS_TIMEOUT'
+
+        reject(
+          new ApiError({
+            status: 0,
+            code,
+            message: mapAttendanceError({ code }),
+          }),
+        )
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
     )
   })
+}
+
+// ================= Error Mapping (error.code UPPER_SNAKE_CASE เท่านั้น) =================
+
+const ATTENDANCE_ERROR_MAP = {
+  GPS_PERMISSION_DENIED:
+    'ไม่ได้รับอนุญาตให้เข้าถึงตำแหน่ง GPS กรุณาเปิดสิทธิ์ตำแหน่งในเบราว์เซอร์แล้วลองใหม่อีกครั้ง',
+  GPS_UNAVAILABLE:
+    'ไม่สามารถระบุตำแหน่ง GPS ได้ในขณะนี้ กรุณาตรวจสอบสัญญาณตำแหน่งของอุปกรณ์',
+  GPS_TIMEOUT: 'หมดเวลาในการค้นหาตำแหน่ง GPS กรุณาลองตรวจสอบสัญญาณอีกครั้ง',
+  OUTSIDE_GEOFENCE:
+    'ตำแหน่งปัจจุบันอยู่นอกรัศมีสำนักงานที่กำหนด กรุณาเข้าพื้นที่สำนักงานหรือยื่นคำขอแก้ไขเวลา',
+  INVALID_OFFICE_IP:
+    'ไม่ได้เชื่อมต่อผ่านเครือข่าย Wi-Fi ของสำนักงาน กรุณาปิดอินเทอร์เน็ตมือถือและเชื่อมต่อ Wi-Fi บริษัท',
+  CHECKIN_BEFORE_OPEN_TIME: 'ยังไม่ถึงเวลาเปิดรับการลงเวลาเข้างานตามที่บริษัทกำหนด',
+  ALREADY_CHECKED_IN: 'ท่านได้บันทึกเวลาเข้างานของวันนี้เรียบร้อยแล้ว',
+  NOT_CHECKED_IN: 'ไม่พบข้อมูลการลงเวลาเข้างานของวันนี้ จึงไม่สามารถบันทึกเวลาออกงานได้',
+  TIME_CORRECTION_DUPLICATE: 'มีคำขอแก้ไขเวลาที่อยู่ระหว่างรออนุมัติสำหรับวันที่นี้แล้ว',
+  EXEMPTION_REASON_REQUIRED: 'กรุณาระบุเหตุผลเหตุสุดวิสัยสำหรับการยกเว้นการสายรายการนี้',
+  VALIDATION_ERROR: 'กรุณาตรวจสอบข้อมูลที่กรอกให้ครบถ้วนและถูกต้อง',
+  FORBIDDEN: 'ท่านไม่มีสิทธิ์ดำเนินการในส่วนนี้',
+  FORBIDDEN_ROLE: 'ท่านไม่มีสิทธิ์ดำเนินการในส่วนนี้',
+  BACKEND_UNAVAILABLE:
+    'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง',
+  NETWORK_ERROR:
+    'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง',
+  // รหัสจาก Backend (Feature 4) ที่ไม่มีคู่ในรายการด้านบน
+  LOCATION_REQUIRED:
+    'ระบบต้องใช้ตำแหน่ง GPS เพื่อ check in กรุณาอนุญาตให้เบราว์เซอร์เข้าถึงตำแหน่งแล้วลองใหม่',
+  ALREADY_CHECKED_OUT: 'ท่านได้บันทึกเวลาออกงานของวันนี้เรียบร้อยแล้ว',
+  CHECKOUT_NOT_OPEN: 'ยังไม่ถึงเวลาเลิกงาน จึงยังบันทึกเวลาออกงานไม่ได้',
+  NO_CHECKIN_LOCATION: 'ยังไม่มีจุด check in ของท่าน กรุณาติดต่อผู้ดูแลระบบ',
+  ATTENDANCE_RULES_MISSING: 'บริษัทของท่านยังไม่ได้ตั้งกติกาเวลางาน กรุณาติดต่อผู้ดูแลระบบ',
+  WORK_HOURS_MISSING: 'ยังไม่มีเวลาเข้างานของท่านในข้อมูลการจ้างงาน กรุณาติดต่อฝ่ายบุคคล',
+  NO_EMPLOYEE_RECORD: 'บัญชีนี้ยังไม่ผูกกับข้อมูลพนักงาน กรุณาติดต่อฝ่ายบุคคล',
+  CORRECTION_ALREADY_DECIDED: 'คำขอนี้ได้รับการพิจารณาแล้ว จึงยกเลิกไม่ได้',
+  CANNOT_DECIDE_SELF: 'ไม่สามารถยกเว้นการสายของตนเองได้',
+  NOT_LATE: 'รายการนี้ไม่ได้สายหรือขาดครึ่งเช้า จึงไม่ต้องยกเว้น',
+  ALREADY_EXEMPT: 'รายการนี้ได้รับการยกเว้นแล้ว',
+}
+
+/** รหัสของ Backend ที่ความหมายเดียวกับรหัสที่หน้าจอใช้อยู่แล้ว */
+const BACKEND_CODE_ALIASES = {
+  OUTSIDE_RADIUS: 'OUTSIDE_GEOFENCE',
+  OUTSIDE_NETWORK: 'INVALID_OFFICE_IP',
+  CHECKIN_NOT_OPEN: 'CHECKIN_BEFORE_OPEN_TIME',
+  CORRECTION_PENDING: 'TIME_CORRECTION_DUPLICATE',
+  VALIDATION_FAILED: 'VALIDATION_ERROR',
+}
+
+export function mapAttendanceError(err) {
+  const raw = typeof err === 'string' ? err : err?.code
+  const code = BACKEND_CODE_ALIASES[raw] || raw
+  if (code && ATTENDANCE_ERROR_MAP[code]) {
+    return ATTENDANCE_ERROR_MAP[code]
+  }
+  // รหัสที่ไม่รู้จัก ใช้ข้อความภาษาไทยจาก Backend (ADR-0004) ก่อนข้อความกลาง
+  if (typeof err === 'object' && err?.message) return err.message
+  return 'เกิดข้อผิดพลาดในการทำรายการ กรุณาลองใหม่อีกครั้งหรือติดต่อผู้ดูแลระบบ'
+}
+
+export function toMappedError(err) {
+  const raw = err?.code || 'UNKNOWN_ERROR'
+  return {
+    code: BACKEND_CODE_ALIASES[raw] || raw,
+    message: mapAttendanceError(err || { code: raw }),
+    errors: err?.errors || {},
+  }
+}
+
+// ================= Dev Mock Store (In-Memory เท่านั้น, Non-PII, 2 บริษัท) =================
+
+const MOCK_SERVER_ISO = '2026-12-09T09:28:55+07:00'
+
+const MOCK_RULES = {
+  work_in_time: '09:30',
+  work_out_time: '18:30',
+  checkin_open_time: '08:30',
+  late_cutoff_time: '09:40',
+  late_threshold_count: 3,
+  late_cycle: 'calendar_year',
+  radius_m: 100,
+}
+
+let mockToday = {
+  id: null,
+  work_date: '2026-12-09',
+  check_in_at: null,
+  check_out_at: null,
+  status: 'not_checked_in',
+  is_late_exempted: false,
+  late_exemption_reason: null,
+  office_location_name: 'สำนักงานใหญ่ บริษัท ตัวอย่าง 1 (สุขุมวิท)',
+  wifi_verified: true,
+  wifi_ip_masked: '203.0.113.10',
+  gps_distance_m: 18,
+}
+
+let mockMySummary = {
+  on_time_count: 142,
+  late_count: 2,
+  absent_half_morning_count: 1,
+  exempted_count: 1,
+}
+
+let nextAttendanceId = 300
+let nextCorrectionId = 500
+
+let mockMyHistory = [
+  {
+    id: 101,
+    work_date: '2026-12-08',
+    check_in_at: '09:24',
+    check_out_at: '18:38',
+    location_label: 'สำนักงานใหญ่ (สุขุมวิท)',
+    wifi_ip_masked: '203.0.113.10',
+    status: 'on_time',
+    is_late_exempted: false,
+    late_exemption_reason: null,
+  },
+  {
+    id: 102,
+    work_date: '2026-12-07',
+    check_in_at: '09:36',
+    check_out_at: '18:32',
+    location_label: 'สำนักงานใหญ่ (สุขุมวิท)',
+    wifi_ip_masked: '203.0.113.10',
+    status: 'late',
+    is_late_exempted: false,
+    late_exemption_reason: null,
+  },
+  {
+    id: 103,
+    work_date: '2026-12-04',
+    check_in_at: '09:45',
+    check_out_at: '18:40',
+    location_label: 'สำนักงานใหญ่ (สุขุมวิท)',
+    wifi_ip_masked: '203.0.113.10',
+    status: 'absent_half_morning',
+    is_late_exempted: false,
+    late_exemption_reason: null,
+  },
+  {
+    id: 104,
+    work_date: '2026-12-03',
+    check_in_at: '09:35',
+    check_out_at: '18:30',
+    location_label: 'สำนักงานใหญ่ (สุขุมวิท)',
+    wifi_ip_masked: '203.0.113.10',
+    status: 'exempted',
+    is_late_exempted: true,
+    late_exemption_reason: 'เหตุสุดวิสัยระบบขนส่งสาธารณะขัดข้อง',
+  },
+  {
+    id: 105,
+    work_date: '2026-12-02',
+    check_in_at: '09:21',
+    check_out_at: '18:35',
+    location_label: 'สำนักงานใหญ่ (สุขุมวิท)',
+    wifi_ip_masked: '203.0.113.10',
+    status: 'on_time',
+    is_late_exempted: false,
+    late_exemption_reason: null,
+  },
+]
+
+let mockMyCorrections = [
+  {
+    id: 401,
+    attendance_id: 102,
+    work_date: '2026-12-07',
+    original_in_time: '09:36',
+    original_out_time: '18:32',
+    requested_in_time: '09:25',
+    requested_out_time: '18:32',
+    reason_category: 'wifi_gps_issue',
+    reason_detail: 'สัญญาณ Wi-Fi สำนักงานขัดข้องชั่วคราวขณะถึงอาคาร',
+    status: 'pending',
+    approver_comment: null,
+  },
+  {
+    id: 402,
+    attendance_id: 105,
+    work_date: '2026-11-28',
+    original_in_time: null,
+    original_out_time: '18:30',
+    requested_in_time: '09:20',
+    requested_out_time: '18:30',
+    reason_category: 'forgot_checkin',
+    reason_detail: 'เข้าประชุมร่วมกับทีมทันทีเมื่อถึงสำนักงาน จึงลืมกดลงเวลา',
+    status: 'approved',
+    approver_comment: 'อนุมัติตามหลักฐานการเข้าประชุม',
+  },
+]
+
+let mockAdminRecords = [
+  {
+    id: 201,
+    employee_id: 4,
+    employee_code: 'YES004',
+    full_name: 'กิตติ พัฒนา (ตัวอย่าง)',
+    company_id: 1,
+    company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+    team_id: 1,
+    team_name: 'ทีม Dev',
+    work_date: '2026-12-09',
+    check_in_at: '09:36',
+    check_out_at: null,
+    status: 'late',
+    is_after_cutoff: false,
+    late_count_ytd: 2,
+    is_late_exempted: false,
+    late_exemption_reason: null,
+  },
+  {
+    id: 202,
+    employee_id: 3,
+    employee_code: 'YES003',
+    full_name: 'วิภา บุคคล (ตัวอย่าง)',
+    company_id: 1,
+    company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+    team_id: 4,
+    team_name: 'ทีม HR & Admin',
+    work_date: '2026-12-09',
+    check_in_at: '09:18',
+    check_out_at: null,
+    status: 'on_time',
+    is_after_cutoff: false,
+    late_count_ytd: 0,
+    is_late_exempted: false,
+    late_exemption_reason: null,
+  },
+  {
+    id: 203,
+    employee_id: 6,
+    employee_code: 'YES006',
+    full_name: 'ธนากร ออกแบบ (ตัวอย่าง)',
+    company_id: 1,
+    company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+    team_id: 2,
+    team_name: 'ทีม Design',
+    work_date: '2026-12-09',
+    check_in_at: '09:47',
+    check_out_at: null,
+    status: 'absent_half_morning',
+    is_after_cutoff: true,
+    late_count_ytd: 3,
+    is_late_exempted: false,
+    late_exemption_reason: null,
+  },
+  {
+    id: 204,
+    employee_id: 2,
+    employee_code: 'YES002',
+    full_name: 'สุดา อำนวยการ (ตัวอย่าง)',
+    company_id: 1,
+    company_name: 'บริษัท ตัวอย่าง 1 จำกัด',
+    team_id: 4,
+    team_name: 'ทีม HR & Admin',
+    work_date: '2026-12-09',
+    check_in_at: '09:22',
+    check_out_at: null,
+    status: 'on_time',
+    is_after_cutoff: false,
+    late_count_ytd: 0,
+    is_late_exempted: false,
+    late_exemption_reason: null,
+  },
+  {
+    id: 205,
+    employee_id: 5,
+    employee_code: 'YES005',
+    full_name: 'นภา ทำงาน (ตัวอย่าง)',
+    company_id: 2,
+    company_name: 'บริษัท ตัวอย่าง 2 จำกัด',
+    team_id: 5,
+    team_name: 'ทีม Dev (บริษัท 2)',
+    work_date: '2026-12-09',
+    check_in_at: '09:25',
+    check_out_at: null,
+    status: 'on_time',
+    is_after_cutoff: false,
+    late_count_ytd: 1,
+    is_late_exempted: false,
+    late_exemption_reason: null,
+  },
+  {
+    id: 206,
+    employee_id: 8,
+    employee_code: 'YES008',
+    full_name: 'ปิยะ ระบบ (ตัวอย่าง)',
+    company_id: 2,
+    company_name: 'บริษัท ตัวอย่าง 2 จำกัด',
+    team_id: 5,
+    team_name: 'ทีม Dev (บริษัท 2)',
+    work_date: '2026-12-09',
+    check_in_at: '09:34',
+    check_out_at: null,
+    status: 'exempted',
+    is_after_cutoff: false,
+    late_count_ytd: 1,
+    is_late_exempted: true,
+    late_exemption_reason: 'ติดภารกิจพบลูกค้าช่วงเช้า',
+  },
+]
+
+function delay(ms = 140) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function computeAdminKpi(rows) {
+  return {
+    on_time: rows.filter((r) => r.status === 'on_time').length,
+    late: rows.filter((r) => r.status === 'late').length,
+    absent_or_half: rows.filter((r) => r.status === 'absent_half_morning' || r.status === 'absent').length,
+    leave_or_exempted: rows.filter((r) => r.status === 'exempted' || r.status === 'on_leave').length,
+  }
+}
+
+// ================= Backend Adapters (แปลงข้อมูลจริงของ Backend Feature 4 ให้ตรงกับรูปแบบที่หน้าจอใช้) =================
+// สัญญา API ของ Backend: docs/postman โฟลเดอร์ F04 · เวลาใน Backend เป็น ISO 8601 (Asia/Bangkok) หน้าจอใช้ "HH:MM"
+
+const BACKEND_STATUSES = ['on_time', 'late', 'absent_half_morning']
+
+const CORRECTION_CATEGORY_LABELS = {
+  forgot_checkin: 'ลืมบันทึก Check-in / Check-out',
+  wrong_time: 'เวลาในระบบไม่ถูกต้อง',
+  wifi_gps_issue: 'ระบบ Wi-Fi หรือ GPS ขัดข้อง',
+  offsite_work: 'ออกปฏิบัติงานนอกสถานที่',
+  other: 'อื่น ๆ',
+}
+
+/** "2027-03-01T09:35:12+07:00" → "09:35" (อ่านจากข้อความ ไม่แปลงเขตเวลาของเครื่อง) */
+function hhmm(iso) {
+  const parsed = parseServerIsoTime(iso)
+  return parsed ? `${String(parsed.hours).padStart(2, '0')}:${String(parsed.minutes).padStart(2, '0')}` : null
+}
+
+/** สถานะของหน้าจอ: ยกเว้นแล้ว = exempted · แถวว่างจากคำขอแก้เวลา (ยังไม่ check in) = not_checked_in */
+function viewStatus(row) {
+  if (!row?.status) return 'not_checked_in'
+  if (row.is_exempt) return 'exempted'
+  return row.status
+}
+
+function mapRecord(row) {
+  return {
+    id: row.id,
+    work_date: row.work_date,
+    check_in_at: hhmm(row.check_in),
+    check_out_at: hhmm(row.check_out),
+    status: viewStatus(row),
+    is_late_exempted: Boolean(row.is_exempt),
+    late_exemption_reason: row.is_exempt ? row.exception_note : null,
+    location_label: row.location?.name || null,
+    office_location_name: row.location?.name || null,
+    wifi_ip_masked: row.ip_address || null,
+    // check in ผ่านการตรวจ IP ของสำนักงานแล้วจึงบันทึกได้
+    wifi_verified: Boolean(row.check_in),
+    // Backend ยังไม่เก็บระยะห่าง GPS (er-diagram.md จ.1 ข้อ A1)
+    gps_distance_m: null,
+    employee_id: row.employee?.id ?? null,
+    employee_code: row.employee?.employee_code ?? null,
+    full_name: row.employee?.name ?? null,
+    team_name: row.employee?.team ?? null,
+    is_after_cutoff: row.status === 'absent_half_morning',
+  }
+}
+
+function emptyToday(workDate) {
+  return { ...mapRecord({}), id: null, work_date: workDate, status: 'not_checked_in' }
+}
+
+/** นับสรุปรายปีจากประวัติจริง (ตรงตามกติกา: นับเฉพาะรายการที่ไม่ยกเว้น) */
+function computeSummary(records) {
+  return {
+    on_time_count: records.filter((r) => r.status === 'on_time').length,
+    late_count: records.filter((r) => r.status === 'late').length,
+    absent_half_morning_count: records.filter((r) => r.status === 'absent_half_morning').length,
+    exempted_count: records.filter((r) => r.status === 'exempted').length,
+  }
+}
+
+/** กติกาจาก GET /attendances/today (อ่านจาก SYSTEM_SETTING ทุกครั้ง) */
+function rulesFromMeta(meta) {
+  return {
+    work_in_time: meta?.work_in_time ?? null,
+    work_out_time: meta?.work_out_time ?? null,
+    checkin_open_time: meta?.checkin_open_time ?? null,
+    checkout_open_time: meta?.checkout_open_time ?? null,
+    late_cutoff_time: meta?.late_threshold ?? null,
+    late_threshold_count: meta?.year_summary?.late_count_limit ?? null,
+    late_cycle: 'calendar_year',
+    reminder_at: meta?.reminder_at ?? null,
+    is_holiday: Boolean(meta?.is_holiday),
+    // รัศมีแยกตามจุด check in ไม่อยู่ในกติกาบริษัท หน้าจอจึงแสดงข้อความทั่วไป
+    radius_m: null,
+  }
+}
+
+async function fetchMyYear(year) {
+  const res = await api.get(`/v1/attendances/me?year=${Number(year)}`)
+  return (res?.data || []).map(mapRecord)
+}
+
+function paginate(rows, page, perPage) {
+  const total = rows.length
+  const lastPage = Math.max(1, Math.ceil(total / perPage))
+  const safePage = Math.min(Math.max(1, page), lastPage)
+  const start = (safePage - 1) * perPage
+  return { data: rows.slice(start, start + perPage), meta: { current_page: safePage, last_page: lastPage, per_page: perPage, total } }
+}
+
+function mapCorrection(row) {
+  // เหตุผลเก็บเป็นข้อความเดียว "[หมวด] รายละเอียด" (TIME_CORRECTION.reason) แยกกลับเพื่อแสดง
+  const match = String(row.reason || '').match(/^\[(.+?)\]\s*(.*)$/s)
+  const category = match ? Object.keys(CORRECTION_CATEGORY_LABELS).find((k) => CORRECTION_CATEGORY_LABELS[k] === match[1]) : null
+  return {
+    id: row.id,
+    attendance_id: row.attendance_id,
+    work_date: row.work_date,
+    original_in_time: hhmm(row.current_check_in),
+    original_out_time: hhmm(row.current_check_out),
+    requested_in_time: hhmm(row.new_check_in),
+    requested_out_time: hhmm(row.new_check_out),
+    reason_category: category || 'other',
+    reason_detail: match ? match[2] : row.reason,
+    status: row.status,
+    approver_comment: row.approver_comment ?? null,
+  }
+}
+
+// ================= API Functions =================
+
+export async function getServerTime() {
+  if (isDevMockEnabled) {
+    await delay(80)
+    return {
+      status: 'ok',
+      time: MOCK_SERVER_ISO,
+      timezone: 'Asia/Bangkok',
+    }
+  }
+  return api.get('/v1/health')
+}
+
+export async function getTodayAttendance() {
+  if (isDevMockEnabled) {
+    await delay(120)
+    return {
+      data: { ...mockToday },
+      meta: {
+        server_time: MOCK_SERVER_ISO,
+        calendar_year: 2026,
+        summary: { ...mockMySummary },
+        rules: { ...MOCK_RULES },
+      },
+    }
+  }
+  const res = await api.get('/v1/attendances/today')
+  const meta = res?.meta || {}
+  const year = Number(String(meta.date || '').slice(0, 4)) || null
+  // สรุปรายปีนับจากประวัติจริงของปีนั้น (ตรงยอดกับหน้าประวัติ)
+  const records = year ? await fetchMyYear(year) : []
+  return {
+    data: res?.data ? mapRecord(res.data) : emptyToday(meta.date || null),
+    meta: {
+      server_time: meta.server_time,
+      calendar_year: year,
+      summary: computeSummary(records),
+      rules: rulesFromMeta(meta),
+      year_summary: meta.year_summary ?? null,
+    },
+  }
+}
+
+export async function checkIn({ latitude, longitude, accuracy_m } = {}) {
+  if (isDevMockEnabled) {
+    await delay(180)
+    if (mockToday.check_in_at) {
+      throw new ApiError({
+        status: 409,
+        code: 'ALREADY_CHECKED_IN',
+        message: mapAttendanceError({ code: 'ALREADY_CHECKED_IN' }),
+      })
+    }
+    const newId = nextAttendanceId++
+    mockToday = {
+      ...mockToday,
+      id: newId,
+      check_in_at: '09:29',
+      status: 'on_time',
+      gps_distance_m: typeof accuracy_m === 'number' ? Math.min(accuracy_m, 45) : 18,
+    }
+    mockMySummary = {
+      ...mockMySummary,
+      on_time_count: mockMySummary.on_time_count + 1,
+    }
+    mockMyHistory = [
+      {
+        id: newId,
+        work_date: mockToday.work_date,
+        check_in_at: mockToday.check_in_at,
+        check_out_at: null,
+        location_label: 'สำนักงานใหญ่ (สุขุมวิท)',
+        wifi_ip_masked: mockToday.wifi_ip_masked,
+        status: 'on_time',
+        is_late_exempted: false,
+        late_exemption_reason: null,
+      },
+      ...mockMyHistory,
+    ]
+    return {
+      data: { ...mockToday },
+      meta: {
+        summary: { ...mockMySummary },
+        rules: { ...MOCK_RULES },
+      },
+      message: 'บันทึกเวลาเข้างานเรียบร้อยแล้ว',
+    }
+  }
+  // เวลาบันทึกตามเซิร์ฟเวอร์เท่านั้น ส่งเฉพาะพิกัด (accuracy_m ไม่ได้ใช้ใน Backend)
+  void accuracy_m
+  const res = await api.post('/v1/attendances/check-in', { latitude, longitude })
+  const today = await getTodayAttendance()
+  return { data: mapRecord(res.data), meta: today.meta, message: res.message }
+}
+
+export async function checkOut({ latitude, longitude, accuracy_m } = {}) {
+  if (isDevMockEnabled) {
+    await delay(160)
+    if (!mockToday.check_in_at) {
+      throw new ApiError({
+        status: 409,
+        code: 'NOT_CHECKED_IN',
+        message: mapAttendanceError({ code: 'NOT_CHECKED_IN' }),
+      })
+    }
+    mockToday = {
+      ...mockToday,
+      check_out_at: '18:32',
+    }
+    mockMyHistory = mockMyHistory.map((item) =>
+      item.id === mockToday.id ? { ...item, check_out_at: mockToday.check_out_at } : item,
+    )
+    return {
+      data: { ...mockToday },
+      message: 'บันทึกเวลาออกงานเรียบร้อยแล้ว',
+    }
+  }
+  // check out ไม่ตรวจตำแหน่ง (ยืนยัน 10 ธ.ค. 2569) และรับได้ตั้งแต่เวลาเลิกงานของบริษัท
+  void latitude
+  void longitude
+  void accuracy_m
+  const res = await api.post('/v1/attendances/check-out')
+  return { data: mapRecord(res.data), message: res.message }
+}
+
+export async function listMyAttendance({ month = '', status = '', page = 1, per_page = 10 } = {}) {
+  if (isDevMockEnabled) {
+    await delay(120)
+    let filtered = [...mockMyHistory]
+    if (month) {
+      filtered = filtered.filter((item) => String(item.work_date || '').startsWith(month))
+    }
+    if (status) {
+      filtered = filtered.filter((item) => item.status === status)
+    }
+    const total = filtered.length
+    const lastPage = Math.max(1, Math.ceil(total / per_page))
+    const safePage = Math.min(Math.max(1, page), lastPage)
+    const start = (safePage - 1) * per_page
+    return {
+      data: filtered.slice(start, start + per_page),
+      meta: {
+        current_page: safePage,
+        last_page: lastPage,
+        per_page,
+        total,
+        summary: { ...mockMySummary },
+        rules: { ...MOCK_RULES },
+      },
+    }
+  }
+
+  // Backend ส่งประวัติทั้งปี (GET /attendances/me?year=) จึงกรองเดือน สถานะ และแบ่งหน้าที่นี่
+  let year = Number(String(month || '').slice(0, 4))
+  if (!year) {
+    const today = await api.get('/v1/attendances/today')
+    year = Number(String(today?.meta?.date || '').slice(0, 4))
+  }
+  const all = (await fetchMyYear(year)).filter((r) => r.status !== 'not_checked_in')
+  let filtered = month ? all.filter((r) => String(r.work_date).startsWith(month)) : all
+  if (status) filtered = filtered.filter((r) => r.status === status)
+  const pageResult = paginate(filtered, page, per_page)
+  return { data: pageResult.data, meta: { ...pageResult.meta, summary: computeSummary(all) } }
+}
+
+export async function listMyTimeCorrections({ status = '', page = 1, per_page = 10 } = {}) {
+  if (isDevMockEnabled) {
+    await delay(110)
+    let filtered = [...mockMyCorrections]
+    if (status) {
+      filtered = filtered.filter((item) => item.status === status)
+    }
+    const total = filtered.length
+    const lastPage = Math.max(1, Math.ceil(total / per_page))
+    const safePage = Math.min(Math.max(1, page), lastPage)
+    const start = (safePage - 1) * per_page
+    return {
+      data: filtered.slice(start, start + per_page),
+      meta: {
+        current_page: safePage,
+        last_page: lastPage,
+        per_page,
+        total,
+        pending_count: mockMyCorrections.filter((c) => c.status === 'pending').length,
+      },
+    }
+  }
+
+  // GET /time-corrections คืนเฉพาะคำขอของตนเอง เรียงล่าสุดก่อน
+  const res = await api.get('/v1/time-corrections?per_page=100')
+  const all = (res?.data || []).map(mapCorrection)
+  const filtered = status ? all.filter((c) => c.status === status) : all
+  const pageResult = paginate(filtered, page, per_page)
+  return {
+    data: pageResult.data,
+    meta: { ...pageResult.meta, pending_count: all.filter((c) => c.status === 'pending').length },
+  }
+}
+
+export async function createTimeCorrection(payload) {
+  if (isDevMockEnabled) {
+    await delay(180)
+    const duplicate = mockMyCorrections.find(
+      (c) => c.work_date === payload.work_date && c.status === 'pending',
+    )
+    if (duplicate) {
+      throw new ApiError({
+        status: 409,
+        code: 'TIME_CORRECTION_DUPLICATE',
+        message: mapAttendanceError({ code: 'TIME_CORRECTION_DUPLICATE' }),
+      })
+    }
+    const original = mockMyHistory.find(
+      (h) => h.id === payload.attendance_id || h.work_date === payload.work_date,
+    )
+    const created = {
+      id: nextCorrectionId++,
+      attendance_id: payload.attendance_id ?? original?.id ?? null,
+      work_date: payload.work_date,
+      original_in_time: original?.check_in_at ?? null,
+      original_out_time: original?.check_out_at ?? null,
+      requested_in_time: payload.requested_in_time,
+      requested_out_time: payload.requested_out_time || null,
+      reason_category: payload.reason_category,
+      reason_detail: payload.reason_detail,
+      status: 'pending',
+      approver_comment: null,
+    }
+    mockMyCorrections = [created, ...mockMyCorrections]
+    return {
+      data: created,
+      message: 'ส่งคำขอแก้ไขเวลาเรียบร้อยแล้ว',
+    }
+  }
+  // Backend เก็บเหตุผลเป็นข้อความเดียว จึงรวมหมวดกับรายละเอียดเป็น "[หมวด] รายละเอียด"
+  const label = CORRECTION_CATEGORY_LABELS[payload.reason_category] || CORRECTION_CATEGORY_LABELS.other
+  try {
+    const res = await api.post('/v1/time-corrections', {
+      work_date: payload.work_date,
+      new_check_in: payload.requested_in_time || null,
+      new_check_out: payload.requested_out_time || null,
+      reason: `[${label}] ${String(payload.reason_detail || '').trim()}`,
+    })
+    return { data: mapCorrection(res.data), message: res.message }
+  } catch (err) {
+    // ชื่อช่องของ Backend → ชื่อช่องในฟอร์มขอแก้เวลา
+    const e = err?.errors || {}
+    throw new ApiError({
+      status: err?.status,
+      code: err?.code,
+      message: err?.message,
+      errors: {
+        ...(e.work_date ? { work_date: e.work_date } : {}),
+        ...(e.new_check_in ? { requested_in_time: e.new_check_in } : {}),
+        ...(e.new_check_out ? { requested_out_time: e.new_check_out } : {}),
+        ...(e.reason ? { reason_detail: e.reason } : {}),
+      },
+    })
+  }
+}
+
+/** ถอนคำขอที่ยังรออนุมัติ (DELETE /time-corrections/{id}) */
+export async function cancelTimeCorrection(id) {
+  if (isDevMockEnabled) {
+    await delay(120)
+    mockMyCorrections = mockMyCorrections.filter((c) => c.id !== Number(id))
+    return { message: 'ยกเลิกคำขอแก้เวลาแล้ว' }
+  }
+  return api.delete(`/v1/time-corrections/${Number(id)}`)
+}
+
+export async function listAdminAttendance({
+  q = '',
+  company_id = '',
+  team_id = '',
+  status = '',
+  date_from = '',
+  date_to = '',
+  page = 1,
+  per_page = 20,
+  actorRole = '',
+  actorCompanyId = null,
+} = {}) {
+  if (isDevMockEnabled) {
+    await delay(140)
+    let scoped = [...mockAdminRecords]
+    if (actorRole && actorRole !== 'SA' && actorCompanyId) {
+      scoped = scoped.filter((r) => Number(r.company_id) === Number(actorCompanyId))
+    } else if (company_id) {
+      scoped = scoped.filter((r) => Number(r.company_id) === Number(company_id))
+    }
+
+    const kpi = computeAdminKpi(scoped)
+
+    let filtered = scoped
+    if (q.trim()) {
+      const lower = q.trim().toLowerCase()
+      filtered = filtered.filter(
+        (r) =>
+          r.full_name.toLowerCase().includes(lower) ||
+          r.employee_code.toLowerCase().includes(lower),
+      )
+    }
+    if (team_id) {
+      filtered = filtered.filter((r) => Number(r.team_id) === Number(team_id))
+    }
+    if (status) {
+      filtered = filtered.filter((r) => r.status === status)
+    }
+    if (date_from) {
+      filtered = filtered.filter((r) => r.work_date >= date_from)
+    }
+    if (date_to) {
+      filtered = filtered.filter((r) => r.work_date <= date_to)
+    }
+
+    const total = filtered.length
+    const lastPage = Math.max(1, Math.ceil(total / per_page))
+    const safePage = Math.min(Math.max(1, page), lastPage)
+    const start = (safePage - 1) * per_page
+
+    return {
+      data: filtered.slice(start, start + per_page),
+      meta: {
+        current_page: safePage,
+        last_page: lastPage,
+        per_page,
+        total,
+        kpi,
+        rules: {
+          late_threshold_count: MOCK_RULES.late_threshold_count,
+          late_cycle: MOCK_RULES.late_cycle,
+        },
+      },
+    }
+  }
+
+  // ขอบเขตบริษัทตาม role ตรวจที่ Backend (ADR-0006) จึงไม่ใช้ actorRole / actorCompanyId
+  void actorRole
+  void actorCompanyId
+  const base = new URLSearchParams()
+  if (q) base.set('q', q)
+  if (company_id) base.set('company_id', String(company_id))
+  if (team_id) base.set('team_id', String(team_id))
+  if (date_from) base.set('date_from', date_from)
+  if (date_to) base.set('date_to', date_to)
+
+  const listParams = new URLSearchParams(base)
+  if (status === 'exempted') {
+    listParams.set('exempt', '1')
+  } else if (BACKEND_STATUSES.includes(status)) {
+    listParams.set('status', status)
+    listParams.set('exempt', '0')
+  }
+  listParams.set('page', String(page))
+  listParams.set('per_page', String(per_page))
+  // ขาดงานทั้งวันและลายังไม่มีใน ATTENDANCE (er-diagram.md จ.1 ข้อ A1)
+  const unsupported = Boolean(status) && status !== 'exempted' && !BACKEND_STATUSES.includes(status)
+
+  const kpiParams = new URLSearchParams(base)
+  kpiParams.set('per_page', '100')
+  const [listRes, kpiRes] = await Promise.all([
+    unsupported ? Promise.resolve({ data: [], meta: { current_page: 1, last_page: 1, total: 0 } }) : api.get(`/v1/attendances?${listParams}`),
+    api.get(`/v1/attendances?${kpiParams}`),
+  ])
+
+  const lateCounts = { ...(kpiRes?.meta?.late_count_ytd || {}), ...(listRes?.meta?.late_count_ytd || {}) }
+  const data = (listRes?.data || []).map((row) => ({
+    ...mapRecord(row),
+    late_count_ytd: lateCounts[row.employee?.id] ?? 0,
+  }))
+  const kpiRows = (kpiRes?.data || []).map(mapRecord)
+
+  return {
+    data,
+    meta: {
+      current_page: listRes?.meta?.current_page || 1,
+      last_page: listRes?.meta?.last_page || 1,
+      per_page,
+      total: listRes?.meta?.total || 0,
+      kpi: {
+        on_time: kpiRows.filter((r) => r.status === 'on_time').length,
+        late: kpiRows.filter((r) => r.status === 'late').length,
+        absent_or_half: kpiRows.filter((r) => r.status === 'absent_half_morning').length,
+        leave_or_exempted: kpiRows.filter((r) => r.status === 'exempted').length,
+      },
+      rules: {
+        late_threshold_count: kpiRes?.meta?.late_count_limit ?? null,
+        late_cycle: 'calendar_year',
+      },
+    },
+  }
+}
+
+export async function exemptLate(attendanceId, { reason = '' } = {}) {
+  if (isDevMockEnabled) {
+    await delay(160)
+    const target = mockAdminRecords.find((r) => r.id === Number(attendanceId))
+    if (!target) {
+      throw new ApiError({
+        status: 404,
+        code: 'UNKNOWN_ERROR',
+        message: mapAttendanceError({ code: 'UNKNOWN_ERROR' }),
+      })
+    }
+    if (target.is_after_cutoff && !String(reason || '').trim()) {
+      throw new ApiError({
+        status: 422,
+        code: 'EXEMPTION_REASON_REQUIRED',
+        message: mapAttendanceError({ code: 'EXEMPTION_REASON_REQUIRED' }),
+      })
+    }
+    mockAdminRecords = mockAdminRecords.map((r) =>
+      r.id === Number(attendanceId)
+        ? {
+            ...r,
+            status: 'exempted',
+            is_late_exempted: true,
+            late_exemption_reason: String(reason || '').trim() || 'ยกเว้นการสายโดยผู้ดูแลระบบ',
+            late_count_ytd: Math.max(0, r.late_count_ytd - 1),
+          }
+        : r,
+    )
+    const updated = mockAdminRecords.find((r) => r.id === Number(attendanceId))
+    return {
+      data: updated,
+      message: 'บันทึกการยกเว้นการสายเรียบร้อยแล้ว',
+    }
+  }
+  try {
+    const res = await api.post(`/v1/attendances/${Number(attendanceId)}/exempt`, { reason: String(reason || '').trim() || null })
+    return { data: mapRecord(res.data), message: res.message }
+  } catch (err) {
+    // หลังเวลาตัดขาดครึ่งเช้า Backend บังคับเหตุผล (422 ที่ช่อง reason) → รหัสที่หน้าต่างยกเว้นสายใช้
+    if (err?.status === 422 && err?.errors?.reason) {
+      throw new ApiError({ status: 422, code: 'EXEMPTION_REASON_REQUIRED', message: err.message, errors: err.errors })
+    }
+    throw err
+  }
 }

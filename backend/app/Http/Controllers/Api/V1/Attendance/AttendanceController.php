@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Attendance\AttendanceResource;
 use App\Models\Attendance;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Attendance\AttendanceRecorder;
 use App\Support\Attendance\LateRule;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 /**
@@ -171,7 +173,27 @@ class AttendanceController extends Controller
             ->orderByDesc('work_date')->orderBy('check_in')
             ->paginate($request->integer('per_page', 20));
 
-        return AttendanceResource::collection($records)->additional(['meta' => ['date_from' => $from, 'date_to' => $to]]);
+        // สายสะสมรายปี (ไม่รวมที่ยกเว้น) ของพนักงานในหน้านี้ · ปีตามวันที่สิ้นสุดที่ดู · ใช้ query เดียวแบบ group
+        $year = Carbon::parse($to)->year;
+        $lateCounts = Attendance::query()
+            ->whereIn('employee_id', $records->getCollection()->pluck('employee_id')->unique()->all())
+            ->whereYear('work_date', $year)
+            ->where('status', Attendance::LATE)
+            ->where(fn (Builder $w) => $w->whereNull('exception_note')->orWhere('exception_note', ''))
+            ->selectRaw('employee_id, COUNT(*) as total')->groupBy('employee_id')
+            ->pluck('total', 'employee_id')->map(fn ($n) => (int) $n);
+
+        // กติกาจำนวนครั้งสายของบริษัทผู้ดู (Super admin ที่ไม่ได้กรองบริษัท ใช้บริษัทของตน)
+        $companyId = isset($data['company_id']) && $request->user()->isSuperAdmin() ? (int) $data['company_id'] : $request->user()->companyId();
+        $setting = $companyId !== null ? SystemSetting::forCompany($companyId) : null;
+
+        return AttendanceResource::collection($records)->additional(['meta' => [
+            'date_from' => $from,
+            'date_to' => $to,
+            'late_year' => $year,
+            'late_count_ytd' => (object) $lateCounts->all(),
+            'late_count_limit' => $setting?->late_count_limit,
+        ]]);
     }
 
     public function show(Request $request, int $attendance): AttendanceResource
@@ -196,19 +218,21 @@ class AttendanceController extends Controller
             throw new ApiException(403, 'FORBIDDEN', 'ท่านยกเว้นการสายได้เฉพาะพนักงานที่มีบทบาท Employee หรือ Lead');
         }
 
+        // ER: หลังเวลาตัดขาดครึ่งเช้ายกเว้นได้เฉพาะเหตุสุดวิสัยและต้องกรอกเหตุผล (L14) · สายก่อนเวลานั้นไม่บังคับ
+        $afterCutoff = $target->status === Attendance::ABSENT_HALF_MORNING;
         $data = $request->validate([
-            'reason' => ['required', 'string', 'max:1000'],
+            'reason' => [$afterCutoff ? 'required' : 'nullable', 'string', 'max:1000'],
         ], [
-            'reason.required' => $target->status === Attendance::ABSENT_HALF_MORNING
-                ? 'การเข้างานหลังเวลาตัดขาดครึ่งเช้า ยกเว้นได้เฉพาะเหตุสุดวิสัย กรุณากรอกเหตุผล'
-                : 'กรุณากรอกเหตุผลการยกเว้นการสาย',
+            'reason.required' => 'การเข้างานหลังเวลาตัดขาดครึ่งเช้า ยกเว้นได้เฉพาะเหตุสุดวิสัย กรุณากรอกเหตุผล',
             'reason.max' => 'เหตุผลยาวได้ไม่เกิน 1000 ตัวอักษร',
         ]);
-        if (trim($data['reason']) === '') {
-            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', ['reason' => ['กรุณากรอกเหตุผล']]);
+        $reason = trim((string) ($data['reason'] ?? ''));
+        if ($afterCutoff && $reason === '') {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', ['reason' => ['กรุณากรอกเหตุผลเหตุสุดวิสัย']]);
         }
 
-        AttendanceRecorder::exempt($target, $data['reason'], $actor);
+        // exception_note ที่ไม่ว่างคือเครื่องหมายว่ายกเว้นแล้ว จึงใส่ข้อความแทนเมื่อไม่ได้ระบุเหตุผล
+        AttendanceRecorder::exempt($target, $reason !== '' ? $reason : 'ยกเว้นการสายโดยไม่ระบุเหตุผล', $actor);
 
         return (new AttendanceResource($target->fresh(self::RELATIONS)))->additional(['message' => 'ยกเว้นการสายแล้ว']);
     }

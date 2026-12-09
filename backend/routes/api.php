@@ -149,6 +149,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/attendances/check-out', [AttendanceController::class, 'checkOut'])->middleware('throttle:20,1')->name('attendances.check-out');
         Route::get('/time-corrections', [TimeCorrectionController::class, 'index'])->name('time-corrections.index');
         Route::post('/time-corrections', [TimeCorrectionController::class, 'store'])->name('time-corrections.store');
+        Route::delete('/time-corrections/{correction}', [TimeCorrectionController::class, 'destroy'])->whereNumber('correction')->name('time-corrections.destroy');
     });
 
     // Feature 4 · ดูการลงเวลาของทุกคน: SA, ADMIN, HR (บริษัทตน) และ Lead (ทีมตน · test-plan R6, R7) ผ่าน Attendance::visibleTo

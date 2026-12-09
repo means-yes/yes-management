@@ -7903,7 +7903,7 @@
                 }
               ]
             },
-            "description": "SA, ADMIN, HR (บริษัทตน) และ LEAD (ทีมตน) · Employee ได้ 403 · ไม่ระบุวันที่ใช้วันนี้ · ตัวกรอง status (on_time / late / absent_half_morning), exempt (1 = ยกเว้นแล้ว, 0 = ยังไม่ยกเว้น), employee_id, company_id, team_id, q (รหัสหรือชื่อ)"
+            "description": "SA, ADMIN, HR (บริษัทตน) และ LEAD (ทีมตน) · Employee ได้ 403 · ไม่ระบุวันที่ใช้วันนี้ · ตัวกรอง status (on_time / late / absent_half_morning), exempt (1 = ยกเว้นแล้ว, 0 = ยังไม่ยกเว้น), employee_id, company_id, team_id, q (รหัสหรือชื่อ) · meta.late_count_ytd = { employee_id: สายสะสมที่ไม่ยกเว้นของปี } และ meta.late_count_limit"
           },
           "response": []
         },
@@ -7980,7 +7980,7 @@
                 "exempt"
               ]
             },
-            "description": "SA, ADMIN, HR · ต้องกรอกเหตุผลทุกครั้ง (หลัง 09:40 ยกเว้นได้เฉพาะเหตุสุดวิสัย) · บันทึกลง AUDIT_LOG (ATTENDANCE) พร้อมเหตุผล · HR และ Admin ยกเว้นได้เฉพาะ Employee และ Lead · 403 CANNOT_DECIDE_SELF · 409 NOT_LATE, ALREADY_EXEMPT",
+            "description": "SA, ADMIN, HR · รายการขาดครึ่งเช้า (หลังเวลาตัด) ต้องกรอกเหตุผลเหตุสุดวิสัย (422 ที่ช่อง reason) · รายการสายก่อนเวลาตัดไม่บังคับ ระบบบันทึก \"ยกเว้นการสายโดยไม่ระบุเหตุผล\" · บันทึกลง AUDIT_LOG (ATTENDANCE) · HR และ Admin ยกเว้นได้เฉพาะ Employee และ Lead · 403 CANNOT_DECIDE_SELF · 409 NOT_LATE, ALREADY_EXEMPT",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"รถไฟฟ้าขัดข้อง\"\n}",
@@ -8073,6 +8073,44 @@
                 }
               }
             }
+          },
+          "response": []
+        },
+        {
+          "name": "ถอนคำขอแก้เวลา",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/time-corrections/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "time-corrections",
+                "1"
+              ]
+            },
+            "description": "เจ้าของคำขอ · เฉพาะสถานะ pending (409 CORRECTION_ALREADY_DECIDED) · ลบคำขอและแถวลงเวลาว่างของคำขอนั้น · คำขอของคนอื่นได้ 404"
           },
           "response": []
         }

@@ -335,6 +335,49 @@ class AttendanceTest extends EmployeeTestCase
         $this->assertFalse(Attendance::find($id)->isExempt());
     }
 
+    public function test_late_before_cutoff_can_be_exempted_without_reason(): void
+    {
+        $this->at('2027-03-01 09:35:00');
+        $id = $this->checkIn()->json('data.id');
+
+        $this->as('hr')->postJson("/api/v1/attendances/{$id}/exempt", [])->assertOk()
+            ->assertJsonPath('data.is_exempt', true)
+            ->assertJsonPath('data.exception_note', 'ยกเว้นการสายโดยไม่ระบุเหตุผล');
+    }
+
+    public function test_index_returns_late_count_ytd_and_limit(): void
+    {
+        foreach (['2027-03-01', '2027-03-02'] as $day) {
+            $this->at("{$day} 09:35:00");
+            $this->checkIn()->assertCreated();
+        }
+        $this->as('hr')->getJson('/api/v1/attendances?date_from=2027-03-02')->assertOk()
+            ->assertJsonPath("meta.late_count_ytd.{$this->employeeId('emp')}", 2)
+            ->assertJsonPath('meta.late_count_limit', 3)
+            ->assertJsonPath('meta.late_year', 2027);
+    }
+
+    public function test_employee_withdraws_pending_time_correction(): void
+    {
+        $this->at('2027-03-02 10:00:00');
+        $id = $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_in' => '09:20', 'reason' => 'ลืม'])->json('data.id');
+
+        $this->as('lead')->deleteJson("/api/v1/time-corrections/{$id}")->assertNotFound();
+        $this->as('emp')->deleteJson("/api/v1/time-corrections/{$id}")->assertOk();
+        $this->assertSame(0, TimeCorrection::count());
+        // แถวลงเวลาว่างที่สร้างให้คำขอนี้ถูกลบด้วย
+        $this->assertSame(0, Attendance::count());
+    }
+
+    public function test_decided_time_correction_cannot_be_withdrawn(): void
+    {
+        $this->at('2027-03-02 10:00:00');
+        $id = $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_in' => '09:20', 'reason' => 'ลืม'])->json('data.id');
+        TimeCorrection::whereKey($id)->update(['status' => TimeCorrection::REJECTED]);
+
+        $this->as('emp')->deleteJson("/api/v1/time-corrections/{$id}")->assertStatus(409)->assertJsonPath('code', 'CORRECTION_ALREADY_DECIDED');
+    }
+
     public function test_exemption_rules(): void
     {
         $this->at('2027-03-01 09:20:00');

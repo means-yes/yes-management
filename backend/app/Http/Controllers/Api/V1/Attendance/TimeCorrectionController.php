@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Attendance;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Attendance\TimeCorrectionResource;
 use App\Models\TimeCorrection;
@@ -9,6 +10,7 @@ use App\Support\Attendance\AttendanceRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * ขอแก้เวลา (Feature 4) · ทุก role ยื่นและดูคำขอของตนเอง
@@ -25,6 +27,35 @@ class TimeCorrectionController extends Controller
             ->paginate($request->integer('per_page', 20));
 
         return TimeCorrectionResource::collection($corrections);
+    }
+
+    /**
+     * ถอนคำขอแก้เวลาของตนเองที่ยังรออนุมัติ
+     * ลบแถวแทนการเพิ่มสถานะ เพราะ TIME_CORRECTION.status ตาม ER มีเพียง pending / approved / rejected
+     * และคำขอที่ยังไม่มีผู้พิจารณาไม่มีประวัติใน APPROVAL_LOG ที่ต้องเก็บ
+     * แถว ATTENDANCE ว่างที่สร้างให้คำขอนี้ (ยังไม่ check in และไม่มีคำขออื่น) ถูกลบด้วย
+     */
+    public function destroy(Request $request, int $correction): array
+    {
+        $target = TimeCorrection::with('attendance')
+            ->whereHas('attendance', fn ($q) => $q->where('employee_id', $request->user()->employee_id ?? 0))
+            ->find($correction);
+        if ($target === null) {
+            throw new ApiException(404, 'NOT_FOUND', 'ไม่พบคำขอแก้เวลาที่ต้องการ');
+        }
+        if ($target->status !== TimeCorrection::PENDING) {
+            throw new ApiException(409, 'CORRECTION_ALREADY_DECIDED', 'ยกเลิกได้เฉพาะคำขอที่ยังรออนุมัติ');
+        }
+
+        DB::transaction(function () use ($target) {
+            $attendance = $target->attendance;
+            $target->delete();
+            if ($attendance->check_in === null && $attendance->check_out === null && ! $attendance->corrections()->exists()) {
+                $attendance->delete();
+            }
+        });
+
+        return ['message' => 'ยกเลิกคำขอแก้เวลาแล้ว'];
     }
 
     public function store(Request $request): JsonResponse

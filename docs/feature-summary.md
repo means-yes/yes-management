@@ -259,12 +259,12 @@ HR และ Admin เห็นเฉพาะพนักงานของบ�
 
 | ส่วน | Backend | Frontend |
 | --- | --- | --- |
-| check in / check out | เสร็จ มีเทสต์ C1–C6, L9, L16 (`GET /api/v1/attendances/today`, `POST .../check-in`, `POST .../check-out`) | ยังไม่ต่อ |
-| คำนวณการสาย | เสร็จ มีเทสต์ L1–L8, L10–L13, L15 (`App\Support\Attendance\LateRule`) | ยังไม่ต่อ |
-| ประวัติของตนเองและสรุปการสายรายปี | เสร็จ มีเทสต์ (`GET /api/v1/attendances/me?year=&month=`) | ยังไม่ต่อ |
-| ยกเว้นการสาย | เสร็จ มีเทสต์ L7, L13, L14 (`POST /api/v1/attendances/{id}/exempt`) | ยังไม่ต่อ |
-| ดูการลงเวลาของทุกคน | เสร็จ มีเทสต์ R1, R2, R6, R7 (`GET /api/v1/attendances`, `GET /api/v1/attendances/{id}`) | ยังไม่ต่อ |
-| ขอแก้เวลา | ยื่นและดูคำขอของตนเองเสร็จ มีเทสต์ (`GET`, `POST /api/v1/time-corrections`) · การอนุมัติอยู่ใน Feature 7 | ยังไม่ต่อ |
+| check in / check out | เสร็จ มีเทสต์ C1–C6, L9, L16 (`GET /api/v1/attendances/today`, `POST .../check-in`, `POST .../check-out`) | ต่อแล้ว (`frontend/src/api/attendance.js` แปลงข้อมูลให้หน้าจาก branch `feature/f4-attendance-frontend`) |
+| คำนวณการสาย | เสร็จ มีเทสต์ L1–L8, L10–L13, L15 (`App\Support\Attendance\LateRule`) | ต่อแล้ว (`frontend/src/api/attendance.js` แปลงข้อมูลให้หน้าจาก branch `feature/f4-attendance-frontend`) |
+| ประวัติของตนเองและสรุปการสายรายปี | เสร็จ มีเทสต์ (`GET /api/v1/attendances/me?year=&month=`) | ต่อแล้ว (`frontend/src/api/attendance.js` แปลงข้อมูลให้หน้าจาก branch `feature/f4-attendance-frontend`) |
+| ยกเว้นการสาย | เสร็จ มีเทสต์ L7, L13, L14 (`POST /api/v1/attendances/{id}/exempt`) | ต่อแล้ว (`frontend/src/api/attendance.js` แปลงข้อมูลให้หน้าจาก branch `feature/f4-attendance-frontend`) |
+| ดูการลงเวลาของทุกคน | เสร็จ มีเทสต์ R1, R2, R6, R7 (`GET /api/v1/attendances`, `GET /api/v1/attendances/{id}`) | ต่อแล้ว (`frontend/src/api/attendance.js` แปลงข้อมูลให้หน้าจาก branch `feature/f4-attendance-frontend`) |
+| ขอแก้เวลา | ยื่นและดูคำขอของตนเองเสร็จ มีเทสต์ (`GET`, `POST /api/v1/time-corrections`) · การอนุมัติอยู่ใน Feature 7 | ต่อแล้ว (`frontend/src/api/attendance.js` แปลงข้อมูลให้หน้าจาก branch `feature/f4-attendance-frontend`) |
 
 กำหนดที่ใช้ในโค้ด
 
@@ -273,8 +273,9 @@ HR และ Admin เห็นเฉพาะพนักงานของบ�
 - check out ไม่ตรวจ IP และ GPS จึงไม่จำเป็นต้องอยู่ที่บริษัท และกดได้ตั้งแต่เวลาเลิกงานของบริษัท (SYSTEM_SETTING.`work_end` ค่าเริ่มต้น 18:30) เป็นต้นไปโดยไม่มีกติกาอื่น ก่อนเวลานั้นได้ 422 `CHECKOUT_NOT_OPEN` (ยืนยัน 10 ธ.ค. 2569) · ใช้เวลาเลิกงานของบริษัท ไม่ใช้ `work_out_time` รายคน · API ส่งเวลานี้ใน `meta.checkout_open_time`
 - สถานะเทียบระดับวินาที: ไม่เกิน `work_in_time` = `on_time` · ถึง `late_threshold` = `absent_half_morning` · ระหว่างนั้น = `late` · วันหยุดตามปฏิทินของพนักงาน (EMPLOYMENT.`calendar_id`) ไม่นับสาย หากมาทำงานบันทึกเป็น `on_time` (L8)
 - สรุปรายปีปฏิทินนับเฉพาะรายการที่ไม่ได้รับการยกเว้น: สายครบ `late_count_limit` ครั้งนับขาดครึ่งเช้า 1 ครั้ง เศษเริ่มนับใหม่ทุกปี
-- ยกเว้นการสาย: SA, Admin, HR · ต้องกรอกเหตุผลทุกครั้ง (ข้อความของรายการขาดครึ่งเช้าระบุว่ายกเว้นได้เฉพาะเหตุสุดวิสัย) · ห้ามยกเว้นของตนเอง · HR และ Admin ยกเว้นได้เฉพาะ Employee และ Lead · เก็บเหตุผลที่ `exception_note` (ไม่ว่าง = ยกเว้นแล้ว) และผู้ยกเว้นพร้อมค่าก่อน–หลังใน AUDIT_LOG (`ATTENDANCE`)
-- ขอแก้เวลา: กรอกเวลาเข้าหรือออกอย่างน้อย 1 ช่อง ห้ามวันหรือเวลาในอนาคต และมีคำขอรออนุมัติได้ 1 รายการต่อวัน (409 `CORRECTION_PENDING`) · วันที่ยังไม่มีการลงเวลา ระบบสร้างแถว ATTENDANCE ว่าง (`check_in` และ `status` เป็น NULL) เพราะ `attendance_id` ต้องมีค่าตาม ER แถวนี้ไม่ขึ้นในหน้าดูการลงเวลาของทุกคน และถ้า check in ภายหลังในวันเดียวกัน ระบบเติมแถวเดิม
+- ยกเว้นการสาย: SA, Admin, HR · รายการขาดครึ่งเช้า (หลังเวลาตัด) ต้องกรอกเหตุผลเหตุสุดวิสัยตาม ER · รายการสายก่อนเวลาตัดไม่บังคับเหตุผล ระบบบันทึก "ยกเว้นการสายโดยไม่ระบุเหตุผล" แทน (10 ธ.ค. 2569 ให้ตรงกับหน้าจอ) · ห้ามยกเว้นของตนเอง · HR และ Admin ยกเว้นได้เฉพาะ Employee และ Lead · เก็บเหตุผลที่ `exception_note` (ไม่ว่าง = ยกเว้นแล้ว) และผู้ยกเว้นพร้อมค่าก่อน–หลังใน AUDIT_LOG (`ATTENDANCE`)
+- ขอแก้เวลา: กรอกเวลาเข้าหรือออกอย่างน้อย 1 ช่อง ห้ามวันหรือเวลาในอนาคต และมีคำขอรออนุมัติได้ 1 รายการต่อวัน (409 `CORRECTION_PENDING`) · วันที่ยังไม่มีการลงเวลา ระบบสร้างแถว ATTENDANCE ว่าง (`check_in` และ `status` เป็น NULL) เพราะ `attendance_id` ต้องมีค่าตาม ER แถวนี้ไม่ขึ้นในหน้าดูการลงเวลาของทุกคน และถ้า check in ภายหลังในวันเดียวกัน ระบบเติมแถวเดิม · ถอนคำขอที่ยังรออนุมัติได้ด้วย `DELETE /api/v1/time-corrections/{id}` (ลบแถว เพราะ TIME_CORRECTION.status ตาม ER ไม่มีสถานะยกเลิก และลบแถว ATTENDANCE ว่างของคำขอนั้นด้วย) · หน้าจอแยกเหตุผลเป็นหมวดกับรายละเอียด แต่ Backend เก็บข้อความเดียวรูปแบบ "[หมวด] รายละเอียด"
+- `GET /api/v1/attendances` ส่ง `meta.late_count_ytd` (สายสะสมที่ไม่ยกเว้นของปีตามวันที่สิ้นสุดที่ดู แยกตาม employee_id) และ `meta.late_count_limit` ให้หน้าการลงเวลาของพนักงาน
 - เครื่องมือทดสอบตอนพัฒนา (เฉพาะ `APP_ENV=local`): header `X-Dev-Now` ตั้งเวลาเซิร์ฟเวอร์ของคำขอลงเวลาได้ (middleware `DevTimeTravel`) และ `POST /api/v1/dev/attendances/reset-today` ล้างการลงเวลาวันนี้ของตนเอง · นอก local ระบบไม่ลงทะเบียน route นี้และไม่สนใจ header เพื่อคงกติกา L9 · หน้า `/attendance` มีแผงเครื่องมือทดสอบเฉพาะ `npm run dev`
 - ทำแล้วใน Feature 7 (10 ธ.ค.): อนุมัติคำขอแก้เวลาแล้วคำนวณสถานะใหม่
 - ยังไม่ทำ: ส่งแจ้งเตือนก่อนเวลาเข้างาน (Feature 11 · API ส่งเวลาแจ้งเตือนใน `meta.reminder_at` แล้ว L12) · สถานะขาดงานทั้งวันและลา ระยะห่าง GPS ผู้ยกเว้น และเวลาเดิมตอนยื่นคำขอ รอทีมตกลง er-diagram.md จ.1 ข้อ A1, A2
