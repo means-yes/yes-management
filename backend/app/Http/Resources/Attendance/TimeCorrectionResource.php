@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Http\Resources\Attendance;
+
+use App\Models\TimeCorrection;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/** @mixin TimeCorrection */
+class TimeCorrectionResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'attendance_id' => $this->attendance_id,
+            'work_date' => $this->whenLoaded('attendance', fn () => $this->attendance->work_date?->format('Y-m-d')),
+            // เวลาเดิมอ่านจาก ATTENDANCE ปัจจุบัน (old_check_in ยังเป็นข้อเสนอ er-diagram.md จ.1 ข้อ A2)
+            'current_check_in' => $this->whenLoaded('attendance', fn () => $this->attendance->check_in?->toIso8601String()),
+            'current_check_out' => $this->whenLoaded('attendance', fn () => $this->attendance->check_out?->toIso8601String()),
+            'new_check_in' => $this->new_check_in?->toIso8601String(),
+            'new_check_out' => $this->new_check_out?->toIso8601String(),
+            'reason' => $this->reason,
+            'status' => $this->status,
+            'approver_id' => $this->approver_id,
+            'created_at' => $this->created_at?->toIso8601String(),
+        ];
+    }
+}

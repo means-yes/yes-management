@@ -36,6 +36,7 @@
 | L15 | `work_in_time` เป็น 08:30 และ check in 09:40:00 | ขาดครึ่งเช้า (เกณฑ์ 09:40 เท่ากันทุกคน) |
 | L16 | check in 08:29:59 | ปฏิเสธ เพราะยังไม่ถึงเวลาเปิดรับ check in |
 | L17 | HR กำหนด `work_in_time` เป็น 08:00 หรือ 09:45 | ปฏิเสธ (422) เพราะอยู่นอกช่วง 08:30–09:30 |
+| L18 | check out 18:29:59 และ 18:30:00 (`work_end` ของบริษัท) | 18:29:59 ปฏิเสธ (422) · 18:30:00 สำเร็จ โดยไม่ตรวจ IP และ GPS (ยืนยัน 10 ธ.ค. 2569) |
 
 ยืนยันแล้ว (3 ธ.ค. 2569) ว่าเทียบเวลาระดับวินาที นับครั้งสายสะสมรายปีปฏิทิน และเศษที่ไม่ครบ 3 ครั้งเริ่มนับใหม่ทุกปี ขาดครึ่งเช้าที่ 09:40:00 เท่ากันทุกคน และช่วงสายเริ่มนับจาก `work_in_time` ของแต่ละคน L1–L4 ใช้พนักงานที่ `work_in_time` เป็น 09:30
 
@@ -148,7 +149,9 @@
 | R21 | เปลี่ยนหรือตั้งรหัสใหม่สำเร็จ | ส่งอีเมลแจ้งเจ้าของบัญชี |
 | R22 | ปิดบัญชีขณะผู้ใช้ยังเข้าระบบค้างอยู่ | คำขอถัดไปได้ 401 |
 
-สถานะ (8 ธ.ค. 2569): R1–R5, R10–R22 มีเทสต์อัตโนมัติแล้วใน `backend/tests/Feature/Auth/` และ `backend/tests/Feature/Accounts/` (R1–R4 และ R10 ทดสอบกับ endpoint ของหน้าบัญชีผู้ใช้ ต้องเพิ่มกรณีเดียวกันให้ endpoint ของ Feature อื่นเมื่อสร้าง) ส่วน R6–R9 เป็นข้อมูลของ Feature 4, 10 และ 12 จะเขียนเมื่อทำ Feature เหล่านั้น
+สถานะ (8 ธ.ค. 2569): R1–R5, R10–R22 มีเทสต์อัตโนมัติแล้วใน `backend/tests/Feature/Auth/` และ `backend/tests/Feature/Accounts/` (R1–R4 และ R10 ทดสอบกับ endpoint ของหน้าบัญชีผู้ใช้ ต้องเพิ่มกรณีเดียวกันให้ endpoint ของ Feature อื่นเมื่อสร้าง) ส่วน R8–R9 เป็นข้อมูลของ Feature 10 และ 12 จะเขียนเมื่อทำ Feature เหล่านั้น
+
+สถานะ (10 ธ.ค. 2569): Feature 4 มีเทสต์อัตโนมัติแล้ว L1–L16 และ C1–C6 ใน `backend/tests/Unit/LateRuleTest.php` และ `backend/tests/Feature/Attendance/AttendanceTest.php` รวม R1, R2, R6, R7 และ R10 ของ endpoint ลงเวลา (L12 ทดสอบเวลาแจ้งเตือนที่คำนวณได้ ส่วนการส่งจริงทดสอบใน Feature 11 · L17 อยู่ในการตรวจฟอร์มพนักงานของ Feature 3)
 
 สถานะ (10 ธ.ค. 2569): Feature 6 มีเทสต์อัตโนมัติแล้ว Q1–Q4, E6 และ P5 ใน `backend/tests/Unit/QuotaRuleTest.php` และ `backend/tests/Feature/LeaveQuota/LeaveQuotaTest.php` รวม R1, R2, R6, R7 ของ endpoint โควตา · Q5 (พักร้อนยกมาหมดอายุ) รอ er-diagram.md หัวข้อ ก. · Feature 5 มีเทสต์ Q6–Q14 แล้วใน `backend/tests/Unit/LeaveDaysTest.php` และ `backend/tests/Feature/Leave/LeaveRequestTest.php`
 
