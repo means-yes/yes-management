@@ -53,11 +53,12 @@ export default function LeavePage() {
   const [teamLeaves, setTeamLeaves] = useState([])
 
   const [myLeaves, setMyLeaves] = useState([])
+  // วันที่และปีมาจากเซิร์ฟเวอร์ (GET /me/leaves meta) ไม่ตั้งค่าตายตัว มิฉะนั้นปฏิทินเปิดผิดเดือน
   const [leavesMeta, setLeavesMeta] = useState({
     reason_edit_limit: 1,
-    server_date: '2026-04-17',
-    current_year: 2026,
-    available_years: [2026, 2025],
+    server_date: null,
+    current_year: null,
+    available_years: [],
   })
   const [leavesLoading, setLeavesLoading] = useState(true)
   const [leavesError, setLeavesError] = useState(null)
@@ -361,13 +362,17 @@ export default function LeavePage() {
         onSubmitted={handleFormSubmitted}
       />
 
-      <TeamLeaveCalendar
-        serverDate={leavesMeta.server_date}
-        myLeaves={myLeaves}
-        teamLeaves={teamLeaves}
-        holidays={holidays}
-        onSelectDate={handleSelectCalendarDate}
-      />
+      {/* แสดงเมื่อได้วันที่จากเซิร์ฟเวอร์แล้ว ปฏิทินจึงเปิดที่เดือนปัจจุบันเสมอ (useState ในปฏิทินอ่านเดือนเริ่มต้นครั้งเดียว) */}
+      {leavesMeta.server_date && (
+        <TeamLeaveCalendar
+          key={leavesMeta.server_date}
+          serverDate={leavesMeta.server_date}
+          myLeaves={myLeaves}
+          teamLeaves={teamLeaves}
+          holidays={holidays}
+          onSelectDate={handleSelectCalendarDate}
+        />
+      )}
 
       {/* SECTION 3: ตารางประวัติและติดตามสถานะใบลาของฉัน */}
       <section className="card card-stack" aria-label="ประวัติและติดตามสถานะใบลาของฉัน">

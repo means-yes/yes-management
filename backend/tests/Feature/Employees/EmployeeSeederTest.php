@@ -5,6 +5,8 @@ namespace Tests\Feature\Employees;
 use App\Models\Employee;
 use App\Models\EmployeeProfile;
 use App\Models\EmploymentPeriod;
+use App\Models\LeaveQuota;
+use App\Models\LeaveRequest;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,10 +30,20 @@ class EmployeeSeederTest extends TestCase
             unset($_ENV['SEED_DEFAULT_PASSWORD'], $_SERVER['SEED_DEFAULT_PASSWORD']);
         }
 
-        // 9 คนจากบัญชี dev + 9 คนสำหรับหน้าทดลองงาน (Feature 8) · รันซ้ำแล้วไม่เพิ่ม
-        $this->assertSame(18, Employee::count());
-        $this->assertSame(18, EmployeeProfile::count());
-        $this->assertSame(18, EmploymentPeriod::whereNull('end_date')->count());
+        // 9 คนจากบัญชี dev + 9 คนสำหรับหน้าทดลองงาน (Feature 8) + เพื่อนร่วมทีม Dev 3 คนจาก LeaveSeeder · รันซ้ำแล้วไม่เพิ่ม
+        $this->assertSame(21, Employee::count());
+        $this->assertSame(21, EmployeeProfile::count());
+        $this->assertSame(21, EmploymentPeriod::whereNull('end_date')->count());
+
+        // LeaveSeeder: เพื่อนร่วมทีมอยู่ทีมเดียวกับ Lead และใบลาไม่เพิ่มเมื่อรันซ้ำ
+        $lead = Employee::where('employee_code', 'YES904')->sole();
+        $this->assertSame(3, Employee::whereIn('employee_code', ['YES931', 'YES932', 'YES933'])
+            ->whereHas('org', fn ($q) => $q->where('team_id', $lead->org->team_id))->count());
+        // เพื่อนร่วมทีม 7 ใบ + Lead 6 ใบ + HR 6 ใบ (ถ้าสร้างซ้ำจะได้ 38)
+        $this->assertSame(19, LeaveRequest::count());
+        $this->assertSame(1, LeaveRequest::where('employee_id', $lead->id)->where('status', LeaveRequest::CANCELLED)->count());
+        // ใบที่อนุมัติแล้วหักโควตาเหมือนอนุมัติจริง
+        $this->assertSame(1.5, LeaveQuota::where('employee_id', $lead->id)->sum('used_days') + 0.0);
         $this->assertSame('permanent', Employee::where('employee_code', 'YES928')->sole()->employment->employee_type);
         $this->assertSame(['passed', 'in_probation'], Employee::where('employee_code', 'YES925')->sole()
             ->probations()->orderBy('id')->pluck('status')->all());

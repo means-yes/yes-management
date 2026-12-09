@@ -26,15 +26,16 @@ const DOW_LABELS = [
  * คำนวณวันที่ด้วย pure integer math (อิงวันที่จากเซิร์ฟเวอร์)
  */
 export default function TeamLeaveCalendar({
-  serverDate = '2026-04-17',
+  // วันที่ปัจจุบันจากเซิร์ฟเวอร์ (YYYY-MM-DD) ผู้เรียกต้องส่งเมื่อโหลดแล้ว เพราะเดือนเริ่มต้นอ่านครั้งเดียว
+  serverDate,
   myLeaves = [],
   teamLeaves = [],
   holidays = [],
   onSelectDate = null,
 }) {
-  const initialParsed = parseIsoDate(serverDate) || { year: 2026, month: 4, day: 17 }
-  const [viewYear, setViewYear] = useState(initialParsed.year)
-  const [viewMonth, setViewMonth] = useState(initialParsed.month)
+  const initialParsed = parseIsoDate(serverDate)
+  const [viewYear, setViewYear] = useState(initialParsed?.year ?? 0)
+  const [viewMonth, setViewMonth] = useState(initialParsed?.month ?? 1)
 
   const myLeaveDateMap = useMemo(() => {
     const map = new Map()
@@ -108,6 +109,9 @@ export default function TeamLeaveCalendar({
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 5)
   }, [holidays, serverDate])
+
+  // ไม่มีวันที่จากเซิร์ฟเวอร์ จึงไม่แสดงเดือนที่อาจผิด (ตรวจหลังเรียก hook ครบตามกติกาของ React)
+  if (!initialParsed) return null
 
   function handleShiftMonth(delta) {
     const next = shiftYearMonth(viewYear, viewMonth, delta)
