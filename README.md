@@ -222,6 +222,24 @@ npm install
 | หน้าเว็บขึ้น "ไม่สามารถเชื่อมต่อกับระบบหลังบ้านได้" และ Console แจ้ง `502 (Bad Gateway)` | Vite รันอยู่แต่ Backend ไม่ได้รัน หรือรันคนละ port จึงส่งคำขอต่อไม่ได้ | รัน `php artisan serve --port=8000` หรือแก้ `DEV_API_PROXY_TARGET` ใน `frontend/.env` |
 | เวลาในระบบช้ากว่าจริง 7 ชั่วโมง | เขตเวลาไม่ใช่ Asia/Bangkok | ตรวจ `APP_TIMEZONE` ใน `backend/.env` และ `default-time-zone` ใน `my.ini` แล้วรัน `php artisan config:clear` |
 | ไม่ได้รับอีเมลตั้งรหัสผ่านหรือลืมรหัสผ่าน (ไม่มีใน `laravel.log`) | Queue worker ไม่ได้เปิด อีเมลจึงค้างในตาราง `jobs` | เปิดผ่าน `dev.bat` หรือรัน `php artisan queue:listen` ใน `backend/` |
+| กด "นำเข้าวันหยุดราชการไทย" แล้วขึ้น `HOLIDAY_FEED_UNAVAILABLE` และ `laravel.log` มี `cURL error 60: unable to get local issuer certificate` | PHP ไม่มีรายการใบรับรอง CA จึงตรวจ HTTPS ของ Google ไม่ผ่าน (พบบ่อยใน PHP แบบ zip บน Windows) | ดูหัวข้อ "ตั้งค่าใบรับรอง CA ให้ PHP" ด้านล่าง · ระหว่างนี้ใช้ส่วน "นำเข้าจากไฟล์ .ics" ในหน้าปฏิทินแทนได้ (กดลิงก์ดาวน์โหลดไฟล์แล้วอัปโหลด) · ห้ามแก้โดยปิดการตรวจ SSL ในโค้ด เพราะจะถูกปลอมข้อมูลวันหยุดได้ |
+| ขึ้น `HOLIDAY_FEED_UNAVAILABLE` แต่ `laravel.log` ไม่มี cURL error 60 | เครื่องออกอินเทอร์เน็ตไม่ได้ หรือ feed ของ Google ไม่ตอบชั่วคราว | ลองใหม่ภายหลัง หรือใช้ "นำเข้าจากไฟล์ .ics" ในหน้าปฏิทิน (ดาวน์โหลดไฟล์ผ่านเบราว์เซอร์แล้วอัปโหลด) หรือเพิ่มวันหยุดเอง (ADR-0007) |
+
+### ตั้งค่าใบรับรอง CA ให้ PHP
+
+ทำครั้งเดียวต่อเครื่อง เพื่อให้ Backend เรียก HTTPS ภายนอกได้ เช่น feed วันหยุดของ Google (ADR-0007)
+
+1. ดูตำแหน่ง `php.ini` ที่ใช้อยู่: `php --ini` (บรรทัด "Loaded Configuration File")
+2. ดาวน์โหลด `cacert.pem` จาก https://curl.se/docs/caextract.html ไปไว้โฟลเดอร์เดียวกับ `php.ini`
+3. สำรอง `php.ini` แล้วแก้ 2 บรรทัด (ลบ `;` หน้าบรรทัด และใช้ `/` ในพาธ) เช่น
+   ```ini
+   curl.cainfo = "C:/path/to/php/cacert.pem"
+   openssl.cafile = "C:/path/to/php/cacert.pem"
+   ```
+4. ตรวจว่าใช้ค่าใหม่แล้ว: `php -r "echo ini_get('curl.cainfo');"`
+5. ปิดแล้วเปิด Backend ใหม่ (`php artisan serve` หรือ `dev.bat`) เพราะ PHP อ่าน `php.ini` ตอนเริ่มทำงานเท่านั้น
+
+ควรดาวน์โหลด `cacert.pem` ใหม่ปีละครั้งเพราะรายการ CA มีการปรับปรุง เซิร์ฟเวอร์ Linux ส่วนใหญ่มี CA bundle ของระบบอยู่แล้วจึงไม่ต้องทำขั้นนี้
 | login ได้ 419 ใน Postman | ยังไม่ได้ขอ CSRF cookie | เรียกคำขอ "0. ขอ CSRF cookie" ใน collection ก่อน |
 | แก้ `.env` แล้วไม่มีผล | Laravel cache config ไว้ | รัน `php artisan config:clear` แล้วรัน Backend ใหม่ |
 

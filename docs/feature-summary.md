@@ -331,12 +331,12 @@ Lead และ Employee อนุมัติคำขอไม่ได้
 
 | ส่วน | Backend | Frontend |
 | --- | --- | --- |
-| ปฏิทินรายปีและวันหยุด | เสร็จ มีเทสต์ (`/api/v1/holiday-calendars`, `/api/v1/holiday-calendars/{id}/holidays`, `/api/v1/holidays/{id}`) | หน้าทดลอง `/admin/holidays` แท็บ "ตารางวันหยุดรายปี" เรียก API จริง |
-| นำเข้าวันหยุดราชการไทย | เสร็จ มีเทสต์ (`POST /api/v1/holiday-calendars/{id}/import-thai`) | ปุ่ม "นำเข้าวันหยุดราชการไทย" |
+| ปฏิทินรายปีและวันหยุด | เสร็จ มีเทสต์ (`/api/v1/holiday-calendars`, `/api/v1/holiday-calendars/{id}/holidays`, `/api/v1/holidays/{id}`) | หน้า `/admin/holidays` แท็บ "ตารางวันหยุดรายปี": ปฏิทินรายเดือน (เลื่อนเดือนได้ ข้ามปีแล้วดึงปฏิทินของปีนั้นจาก API และเลือกปฏิทินชื่อเดียวกัน) มุมมองทั้งปี 12 เดือน และรายการวันหยุด · คลิกวันเพื่อเพิ่มหรือแก้วันหยุด |
+| นำเข้าวันหยุดราชการไทย | เสร็จ มีเทสต์ (`POST /api/v1/holiday-calendars/{id}/import-thai` และ `.../import-thai-file` สำหรับอัปโหลดไฟล์ .ics) | ปุ่ม "นำเข้าวันหยุดราชการไทย" และส่วน "นำเข้าจากไฟล์ .ics" (ลิงก์ดาวน์โหลดไฟล์ + ปุ่มอัปโหลด) |
 | เลือกวันสำคัญที่บริษัทหยุด | เสร็จ มีเทสต์ (`GET /api/v1/thai-holidays`, `PUT /api/v1/thai-holidays/preferences`, `POST /api/v1/thai-holidays/sync`) | แท็บ "วันสำคัญที่บริษัทหยุด" |
 | เตรียมปีหน้าและขึ้นปีใหม่อัตโนมัติ | เสร็จ มีเทสต์ (`holidays:prepare-next-year`, `holidays:rollover` ใน Laravel scheduler) | — |
 | เลือกปฏิทินในฟอร์มพนักงาน | เสร็จ มีเทสต์ (`employment.calendar_id` ของ Feature 3) | ช่อง "ปฏิทินวันหยุด" ในหน้าทดลองพนักงาน |
-| นำเข้าจาก Excel | ยังไม่ทำ ยังไม่มีรูปแบบ template ที่ตกลงกัน (ADR-0007) | — |
+| นำเข้าจาก Excel | ยังไม่ทำ ยังไม่มีรูปแบบ template ที่ตกลงกัน (ADR-0007) ใช้การอัปโหลดไฟล์ .ics แทนได้ | — |
 | ผลต่อการลาและการลงเวลา | ใช้ใน Feature 4 และ 5 | — |
 
 กำหนดที่ใช้ในโค้ด

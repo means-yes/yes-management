@@ -238,6 +238,7 @@ button.hcal-cell:hover {
   opacity: 0;
   cursor: pointer;
 }
+<<<<<<< HEAD
 
 /* ส่วนสรุปผลปฏิทินวันหยุด (F9 Summary Section) */
 .hol-summary {
@@ -362,3 +363,5 @@ button.hcal-cell:hover {
     gap: 4px;
   }
 }
+=======
+>>>>>>> a9f5b2436a2feccb12a736ea92c265c5a179c4f2

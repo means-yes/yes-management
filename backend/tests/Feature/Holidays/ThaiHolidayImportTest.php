@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Holidays;
 
+use App\Models\AuditLog;
 use App\Models\Holiday;
 use App\Models\ThaiHoliday;
 use App\Support\Holidays\ThaiHolidayFeed;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 
 /** Feature 9 · นำเข้าวันหยุดราชการไทยและการเลือกวันที่บริษัทหยุด (ADR-0007) */
 class ThaiHolidayImportTest extends HolidayTestCase
@@ -67,6 +70,42 @@ class ThaiHolidayImportTest extends HolidayTestCase
         $this->as('hr')->getJson("/api/v1/thai-holidays?company_id={$this->companyB->id}")->assertNotFound();
         $this->as('sa')->getJson('/api/v1/thai-holidays')->assertStatus(422);
         $this->as('emp')->getJson('/api/v1/thai-holidays')->assertForbidden();
+    }
+
+    public function test_hr_imports_from_uploaded_ics_file_without_server_internet(): void
+    {
+        $calendar = $this->calendar();
+        $this->fakeFeed('down', 503); // ไฟล์ที่อัปโหลดต้องใช้ได้แม้เซิร์ฟเวอร์ดึง feed ไม่ได้
+
+        $this->as('hr')->post("/api/v1/holiday-calendars/{$calendar->id}/import-thai-file", [
+            'file' => UploadedFile::fake()->createWithContent('basic.ics', self::ics()),
+        ])->assertOk()->assertJsonPath('meta.imported', 7)->assertJsonCount(7, 'data.holidays');
+
+        $this->assertSame('basic.ics', $calendar->fresh()->source_file);
+        $this->assertSame('นำเข้าวันหยุดราชการไทยจากไฟล์ basic.ics', AuditLog::where('target_table', 'HOLIDAY_CALENDAR')->latest('id')->value('reason'));
+        Http::assertNothingSent();
+    }
+
+    public function test_uploaded_file_must_be_a_holiday_ics(): void
+    {
+        $calendar = $this->calendar();
+        $url = "/api/v1/holiday-calendars/{$calendar->id}/import-thai-file";
+
+        $this->as('hr')->post($url, ['file' => UploadedFile::fake()->createWithContent('holidays.txt', self::ics())])
+            ->assertStatus(422)->assertJsonValidationErrors(['file']);
+        $this->as('hr')->post($url, ['file' => UploadedFile::fake()->createWithContent('fake.ics', 'not a calendar')])
+            ->assertStatus(422)->assertJsonPath('code', 'HOLIDAY_FILE_INVALID');
+        $this->as('hr')->post($url, [])->assertStatus(422)->assertJsonValidationErrors(['file']);
+        $this->as('emp')->post($url, ['file' => UploadedFile::fake()->createWithContent('basic.ics', self::ics())])->assertForbidden();
+        $this->assertSame(0, $calendar->holidays()->count());
+    }
+
+    public function test_calendar_detail_gives_feed_url_for_download_link(): void
+    {
+        $calendar = $this->calendar();
+
+        $this->as('hr')->getJson("/api/v1/holiday-calendars/{$calendar->id}")->assertOk()
+            ->assertJsonPath('meta.feed_url', config('holidays.feed_url'));
     }
 
     public function test_feed_failure_and_missing_year_are_reported(): void
