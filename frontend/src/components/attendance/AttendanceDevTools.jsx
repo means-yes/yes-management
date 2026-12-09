@@ -1,0 +1,122 @@
+// แผงเครื่องมือทดสอบหน้าลงเวลา (Feature 4) · แสดงเฉพาะ npm run dev และใช้ได้เมื่อ Backend เป็น APP_ENV=local
+// ตั้งเวลาเอง (header X-Dev-Now) · รีเซ็ต check in/out ของวันนี้ · กรอกพิกัดแทน GPS
+import { useEffect, useId, useState } from 'react'
+import { devResetToday, setDevCoords, setDevNow, toMappedError } from '../../api/attendance.js'
+
+const QUICK_TIMES = ['08:29:59', '08:30:00', '09:30:00', '09:30:01', '09:39:59', '09:40:00', '18:29:59', '18:30:00']
+
+/** วันที่วันนี้ตามเขต Asia/Bangkok สำหรับค่าเริ่มต้นของช่องวันที่ (ใช้เฉพาะเครื่องมือทดสอบ) */
+function bangkokToday() {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' })
+}
+
+export default function AttendanceDevTools({ onChanged }) {
+  const ids = { date: useId(), time: useId(), lat: useId(), lng: useId() }
+  const [time, setTime] = useState(() => ({ enabled: false, date: bangkokToday(), time: '09:30:00' }))
+  const [coords, setCoords] = useState({ enabled: false, latitude: '13.7563', longitude: '100.5018' })
+  const [message, setMessage] = useState(null)
+
+  // ออกจากหน้านี้แล้วกลับไปใช้เวลาและ GPS จริง
+  useEffect(
+    () => () => {
+      setDevNow(null)
+      setDevCoords(null)
+    },
+    [],
+  )
+
+  function applyTime(next) {
+    setTime(next)
+    const t = next.time.length === 5 ? `${next.time}:00` : next.time
+    setDevNow(next.enabled && next.date && t ? `${next.date} ${t}` : null)
+    setMessage(null)
+    onChanged?.()
+  }
+
+  function applyCoords(next) {
+    setCoords(next)
+    const num = (v) => (String(v).trim() === '' ? null : Number(v))
+    setDevCoords(next.enabled ? { latitude: num(next.latitude), longitude: num(next.longitude) } : null)
+  }
+
+  async function handleReset() {
+    try {
+      const res = await devResetToday()
+      setMessage({ type: 'success', text: res?.message || 'ล้างการลงเวลาของวันนี้แล้ว' })
+      onChanged?.()
+    } catch (err) {
+      setMessage({
+        type: 'warning',
+        text:
+          err?.status === 404
+            ? 'ไม่พบเครื่องมือรีเซ็ต: Backend ต้องตั้ง APP_ENV=local'
+            : toMappedError(err).message,
+      })
+    }
+  }
+
+  return (
+    <details className="att-card" open>
+      <summary className="att-card__title" style={{ cursor: 'pointer' }}>
+        เครื่องมือทดสอบ (แสดงเฉพาะตอนพัฒนา · Backend ต้องเป็น APP_ENV=local)
+      </summary>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <label>
+            <input type="checkbox" checked={time.enabled} onChange={(e) => applyTime({ ...time, enabled: e.target.checked })} />{' '}
+            ใช้เวลาที่กำหนดเอง
+          </label>
+          <label className="sr-only" htmlFor={ids.date}>วันที่ทดสอบ</label>
+          <input id={ids.date} type="date" className="input-control" style={{ width: 'auto' }} value={time.date}
+            onChange={(e) => applyTime({ ...time, date: e.target.value })} />
+          <label className="sr-only" htmlFor={ids.time}>เวลาทดสอบ</label>
+          <input id={ids.time} type="time" step="1" className="input-control" style={{ width: 'auto' }} value={time.time}
+            onChange={(e) => applyTime({ ...time, time: e.target.value })} />
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {QUICK_TIMES.map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={`att-btn att-btn--sm ${time.enabled && time.time === t ? 'att-btn--primary' : 'att-btn--secondary'}`}
+              onClick={() => applyTime({ ...time, enabled: true, time: t })}
+            >
+              {t}
+            </button>
+          ))}
+          <button type="button" className="att-btn att-btn--sm att-btn--danger" onClick={handleReset}>
+            รีเซ็ต check in/out ของวันนี้
+          </button>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <label>
+            <input type="checkbox" checked={coords.enabled} onChange={(e) => applyCoords({ ...coords, enabled: e.target.checked })} />{' '}
+            ใช้พิกัดที่กรอกเองแทน GPS
+          </label>
+          <label className="sr-only" htmlFor={ids.lat}>latitude</label>
+          <input id={ids.lat} className="input-control" style={{ width: 140 }} placeholder="latitude" value={coords.latitude}
+            onChange={(e) => applyCoords({ ...coords, latitude: e.target.value })} />
+          <label className="sr-only" htmlFor={ids.lng}>longitude</label>
+          <input id={ids.lng} className="input-control" style={{ width: 140 }} placeholder="longitude" value={coords.longitude}
+            onChange={(e) => applyCoords({ ...coords, longitude: e.target.value })} />
+        </div>
+
+        <p className="att-card__desc" style={{ margin: 0 }}>
+          {time.enabled
+            ? `ระบบถือว่าตอนนี้คือ ${time.date} ${time.time} สำหรับทุกคำขอในหน้านี้ (header X-Dev-Now)`
+            : 'ใช้เวลาเซิร์ฟเวอร์จริง'}
+          {' · '}เว้นพิกัดว่างเพื่อทดสอบกรณีไม่ส่งพิกัด · 13.7600 = ห่างประมาณ 400 ม. (นอกรัศมี) · IP ที่ Laravel เห็นต้องตรงกับจุด check in
+        </p>
+
+        {message && (
+          <div className={`att-banner att-banner--${message.type}`} role="status">
+            {message.text}
+          </div>
+        )}
+      </div>
+    </details>
+  )
+}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import AttendanceDevTools from '../../components/attendance/AttendanceDevTools.jsx'
 import {
   cancelTimeCorrection,
   formatThaiDate,
@@ -297,6 +298,14 @@ export default function AttendancePage() {
     loadCalendarMonth()
   }, [loadToday, loadHistory, loadCalendarMonth])
 
+  // เครื่องมือทดสอบ: เปลี่ยนเวลาหรือรีเซ็ตแล้วโหลดทุกส่วนใหม่ตามเวลาทดสอบ
+  const handleDevToolsChanged = useCallback(() => {
+    loadToday()
+    loadHistory(1)
+    loadCalendarMonth()
+    loadCorrections()
+  }, [loadToday, loadHistory, loadCalendarMonth, loadCorrections])
+
   const handleCorrectionSubmitted = useCallback(() => {
     setSuccessBanner('ส่งคำขอแก้ไขเวลาเรียบร้อยแล้ว')
     setActiveTab('corrections')
@@ -577,6 +586,9 @@ export default function AttendancePage() {
 
       {todayError && <ErrorMessage error={todayError} onRetry={loadToday} showCode />}
 
+      {/* เครื่องมือทดสอบ: ไม่ถูกรวมในเวอร์ชันที่ build ใช้งานจริง */}
+      {import.meta.env.DEV && <AttendanceDevTools onChanged={handleDevToolsChanged} />}
+
       {/* Section 1: CheckInCard + Gauge, Mini KPI & Monthly Heatmap */}
       <div className="att-top-grid">
         {loadingToday && !today ? (
@@ -585,6 +597,8 @@ export default function AttendancePage() {
           </section>
         ) : (
           <CheckInCard
+            // เวลาเซิร์ฟเวอร์เปลี่ยน (เช่น ตั้งเวลาทดสอบ) ให้สร้างการ์ดใหม่ นาฬิกาจะเริ่มจากเวลาใหม่
+            key={serverTime}
             today={today}
             rules={rules}
             initialServerTime={serverTime}

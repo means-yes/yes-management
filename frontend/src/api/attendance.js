@@ -1,5 +1,36 @@
 import { isDevMockEnabled } from './auth.js'
-import { api, ApiError } from './client.js'
+import { apiRequest, ApiError } from './client.js'
+
+// ================= เครื่องมือทดสอบ (เฉพาะ npm run dev และ Backend APP_ENV=local) =================
+// devNow: เวลาที่ส่งเป็น header X-Dev-Now ("YYYY-MM-DD HH:mm:ss") · devCoords: พิกัดที่ใช้แทน GPS
+// เวอร์ชันที่ build ใช้งานจริง (import.meta.env.DEV = false) ไม่ส่ง header และไม่ใช้พิกัดที่กรอกเอง
+
+let devNow = null
+let devCoords = null
+
+export function setDevNow(value) {
+  devNow = import.meta.env.DEV && value ? value : null
+}
+
+/** ใช้พิกัดที่กรอกเองแทน GPS · { latitude: null, longitude: null } = จำลองกรณีไม่ส่งพิกัด */
+export function setDevCoords(coords) {
+  devCoords = import.meta.env.DEV && coords ? coords : null
+}
+
+const api = {
+  get: (path) => apiRequest(path, { headers: devHeaders() }),
+  post: (path, body) => apiRequest(path, { method: 'POST', body, headers: devHeaders() }),
+  delete: (path) => apiRequest(path, { method: 'DELETE', headers: devHeaders() }),
+}
+
+function devHeaders() {
+  return devNow ? { 'X-Dev-Now': devNow } : {}
+}
+
+/** ล้างการลงเวลาของวันนี้ (ตามเวลาทดสอบ) ของตนเอง · route มีเฉพาะ Backend APP_ENV=local */
+export function devResetToday() {
+  return api.post('/v1/dev/attendances/reset-today')
+}
 
 // ================= Server Clock Helpers (Pure Integer Arithmetic — Server Time Only) =================
 
@@ -78,6 +109,9 @@ export function formatThaiDate(dateIso) {
 // ================= GPS Geolocation Helper =================
 
 export function getCurrentGpsPosition() {
+  if (devCoords) {
+    return Promise.resolve({ latitude: devCoords.latitude, longitude: devCoords.longitude, accuracy_m: 0 })
+  }
   if (isDevMockEnabled) {
     return new Promise((resolve) => {
       setTimeout(() => {
@@ -569,6 +603,10 @@ export async function getServerTime() {
       time: MOCK_SERVER_ISO,
       timezone: 'Asia/Bangkok',
     }
+  }
+  // /v1/health ไม่ผ่าน middleware ตั้งเวลาทดสอบ จึงคืนเวลาทดสอบเองเมื่อเปิดใช้ ให้นาฬิกาตรงกับที่ Backend ใช้
+  if (devNow) {
+    return { status: 'ok', time: `${devNow.replace(' ', 'T')}+07:00`, timezone: 'Asia/Bangkok' }
   }
   return api.get('/v1/health')
 }

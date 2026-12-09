@@ -1,11 +1,18 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { listCompanies } from '../../api/organization.js'
-import { listProbations, normalizeProbationError } from '../../api/probation.js'
-import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
-import { useAuth } from '../../contexts/authContextValue.js'
-import ProbationHistoryModal from './ProbationHistoryModal.jsx'
-import ProbationResultModal from './ProbationResultModal.jsx'
-import './probation.css'
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { listCompanies } from "../../api/organization.js";
+import {
+  listProbations,
+  normalizeProbationError,
+} from "../../api/probation.js";
+import {
+  DataTable,
+  ErrorMessage,
+  StatusBadge,
+} from "../../components/common/index.js";
+import { useAuth } from "../../contexts/authContextValue.js";
+import ProbationHistoryModal from "./ProbationHistoryModal.jsx";
+import ProbationResultModal from "./ProbationResultModal.jsx";
+import "./probation.css";
 
 const DEFAULT_META = {
   current_page: 1,
@@ -41,111 +48,111 @@ const DEFAULT_META = {
     probation_days: 0,
     probation_alert_days: 0,
   },
-}
+};
 
 function calcAlertPinPercent(totalDays, alertDays) {
-  if (!totalDays || totalDays <= 0) return 0
-  const raw = Math.round(((totalDays - (alertDays || 0)) / totalDays) * 100)
-  return Math.min(100, Math.max(0, raw))
+  if (!totalDays || totalDays <= 0) return 0;
+  const raw = Math.round(((totalDays - (alertDays || 0)) / totalDays) * 100);
+  return Math.min(100, Math.max(0, raw));
 }
 
 function calcProgressPercent(daysElapsed, totalDays) {
-  if (!totalDays || totalDays <= 0) return 0
-  return Math.min(100, Math.max(0, Math.round((daysElapsed / totalDays) * 100)))
+  if (!totalDays || totalDays <= 0) return 0;
+  return Math.min(
+    100,
+    Math.max(0, Math.round((daysElapsed / totalDays) * 100)),
+  );
 }
 
 function renderStageBadge(item) {
-  if (item.stage === 'pre_probation') {
+  if (item.stage === "pre_probation") {
     return (
       <StatusBadge
         variant="warning"
         label={`ขั้นที่ 1: Pre-${item.total_days} วัน`}
       />
-    )
+    );
   }
   return (
-    <StatusBadge
-      variant="info"
-      label={`ขั้นหลัก: ${item.total_days} วัน`}
-    />
-  )
+    <StatusBadge variant="info" label={`ขั้นหลัก: ${item.total_days} วัน`} />
+  );
 }
 
 function renderAlertBadge(item) {
-  if (item.status === 'passed') {
-    return <StatusBadge variant="success" label="ผ่านทดลองงาน" />
+  if (item.status === "passed") {
+    return <StatusBadge variant="success" label="ผ่านทดลองงาน" />;
   }
-  if (item.status === 'failed') {
-    return <StatusBadge variant="danger" label="ไม่ผ่านทดลองงาน" />
+  if (item.status === "failed") {
+    return <StatusBadge variant="danger" label="ไม่ผ่านทดลองงาน" />;
   }
   if (item.is_due_soon || item.alert_sent) {
-    return <StatusBadge variant="danger" label="แจ้งเตือนแล้ว" />
+    return <StatusBadge variant="danger" label="แจ้งเตือนแล้ว" />;
   }
-  return <StatusBadge variant="neutral" label="ยังไม่ถึงเกณฑ์เตือน" />
+  return <StatusBadge variant="neutral" label="ยังไม่ถึงเกณฑ์เตือน" />;
 }
 
 export default function ProbationPage() {
-  const { user, role } = useAuth()
-  const isSuperAdmin = role === 'SA'
+  const { user, role } = useAuth();
+  const isSuperAdmin = role === "SA";
 
-  const companySelectId = useId()
-  const nationalitySelectId = useId()
-  const stageSelectId = useId()
+  const companySelectId = useId();
+  const nationalitySelectId = useId();
+  const stageSelectId = useId();
 
-  const [companyId, setCompanyId] = useState('')
-  const [companies, setCompanies] = useState([])
-  const [activeTab, setActiveTab] = useState('in_probation')
-  const [nationality, setNationality] = useState('')
-  const [stage, setStage] = useState('')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
-  const [refreshKey, setRefreshKey] = useState(0)
+  const [companyId, setCompanyId] = useState("");
+  const [companies, setCompanies] = useState([]);
+  const [activeTab, setActiveTab] = useState("in_probation");
+  const [nationality, setNationality] = useState("");
+  const [stage, setStage] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const [items, setItems] = useState([])
-  const [meta, setMeta] = useState(DEFAULT_META)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [toast, setToast] = useState(null)
+  const [items, setItems] = useState([]);
+  const [meta, setMeta] = useState(DEFAULT_META);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [toast, setToast] = useState(null);
 
-  const [resultTarget, setResultTarget] = useState(null)
-  const [historyTarget, setHistoryTarget] = useState(null)
-  const triggerButtonRef = useRef(null)
+  const [resultTarget, setResultTarget] = useState(null);
+  const [historyTarget, setHistoryTarget] = useState(null);
+  const triggerButtonRef = useRef(null);
 
   const effectiveCompanyId = isSuperAdmin
     ? companyId
     : user?.company_id
       ? String(user.company_id)
-      : ''
+      : "";
 
   // โหลดรายชื่อบริษัทสำหรับตัวสลับบริษัท (SA เท่านั้น)
   useEffect(() => {
-    if (!isSuperAdmin) return
-    let cancelled = false
+    if (!isSuperAdmin) return;
+    let cancelled = false;
 
     async function fetchCompanies() {
       try {
-        const res = await listCompanies()
+        const res = await listCompanies();
         if (!cancelled) {
-          setCompanies(Array.isArray(res?.data) ? res.data : [])
+          setCompanies(Array.isArray(res?.data) ? res.data : []);
         }
       } catch {
         // ไม่บล็อกหน้าหลักหากโหลดรายชื่อบริษัทไม่สำเร็จ
       }
     }
 
-    fetchCompanies()
+    fetchCompanies();
     return () => {
-      cancelled = true
-    }
-  }, [isSuperAdmin])
+      cancelled = true;
+    };
+  }, [isSuperAdmin]);
 
   // โหลดรายการทดลองงาน
   useEffect(() => {
-    let cancelled = false
+    let cancelled = false;
 
     async function fetchProbations() {
-      setLoading(true)
-      setError(null)
+      setLoading(true);
+      setError(null);
       try {
         const response = await listProbations({
           company_id: effectiveCompanyId,
@@ -155,107 +162,127 @@ export default function ProbationPage() {
           search,
           page,
           per_page: 10,
-        })
+        });
         if (!cancelled) {
-          setItems(Array.isArray(response?.data) ? response.data : [])
+          setItems(Array.isArray(response?.data) ? response.data : []);
           setMeta({
             ...DEFAULT_META,
             ...(response?.meta || {}),
-            counts: { ...DEFAULT_META.counts, ...(response?.meta?.counts || {}) },
+            counts: {
+              ...DEFAULT_META.counts,
+              ...(response?.meta?.counts || {}),
+            },
             kpi: { ...DEFAULT_META.kpi, ...(response?.meta?.kpi || {}) },
-            overview: { ...DEFAULT_META.overview, ...(response?.meta?.overview || {}) },
+            overview: {
+              ...DEFAULT_META.overview,
+              ...(response?.meta?.overview || {}),
+            },
             rules: { ...DEFAULT_META.rules, ...(response?.meta?.rules || {}) },
-          })
+          });
         }
       } catch (err) {
         if (!cancelled) {
-          setError(normalizeProbationError(err))
+          setError(normalizeProbationError(err));
         }
       } finally {
         if (!cancelled) {
-          setLoading(false)
+          setLoading(false);
         }
       }
     }
 
-    fetchProbations()
+    fetchProbations();
     return () => {
-      cancelled = true
-    }
-  }, [effectiveCompanyId, activeTab, stage, nationality, search, page, refreshKey])
+      cancelled = true;
+    };
+  }, [
+    effectiveCompanyId,
+    activeTab,
+    stage,
+    nationality,
+    search,
+    page,
+    refreshKey,
+  ]);
 
-  const rules = meta.rules
-  const kpi = meta.kpi
-  const counts = meta.counts
-  const overview = meta.overview
+  const rules = meta.rules;
+  const kpi = meta.kpi;
+  const counts = meta.counts;
+  const overview = meta.overview;
 
   const preAlertPinPercent = calcAlertPinPercent(
     rules.pre_probation_days,
     rules.pre_probation_alert_days,
-  )
+  );
   const mainAlertPinPercent = calcAlertPinPercent(
     rules.probation_days,
     rules.probation_alert_days,
-  )
+  );
 
   const selectedCompanyLabel = useMemo(() => {
     if (!isSuperAdmin) {
-      return user?.company_name || 'บริษัทของท่าน'
+      return user?.company_name || "บริษัทของท่าน";
     }
-    if (!companyId) return 'รวมทั้ง 2 บริษัท'
-    const found = companies.find((c) => String(c.id) === String(companyId))
-    return found ? `${found.name}${found.branch ? ` — ${found.branch}` : ''}` : 'บริษัทที่เลือก'
-  }, [isSuperAdmin, user?.company_name, companyId, companies])
+    if (!companyId) return "รวมทั้ง 2 บริษัท";
+    const found = companies.find((c) => String(c.id) === String(companyId));
+    return found
+      ? `${found.name}${found.branch ? ` — ${found.branch}` : ""}`
+      : "บริษัทที่เลือก";
+  }, [isSuperAdmin, user?.company_name, companyId, companies]);
 
   const tabs = useMemo(
     () => [
-      { id: 'all', label: 'ทั้งหมด', count: counts.all },
-      { id: 'in_probation', label: 'กำลังทดลองงาน', count: counts.in_probation },
-      { id: 'due_soon', label: 'ใกล้ครบกำหนด', count: counts.due_soon },
+      { id: "all", label: "ทั้งหมด", count: counts.all },
       {
-        id: 'pre_probation',
+        id: "in_probation",
+        label: "กำลังทดลองงาน",
+        count: counts.in_probation,
+      },
+      { id: "due_soon", label: "ใกล้ครบกำหนด", count: counts.due_soon },
+      {
+        id: "pre_probation",
         label: rules.pre_probation_days
           ? `ต่างชาติรอบ ${rules.pre_probation_days} วัน`
-          : 'ต่างชาติรอบเบื้องต้น',
+          : "ต่างชาติรอบเบื้องต้น",
         count: counts.pre_probation,
       },
-      { id: 'evaluated', label: 'ประเมินแล้ว', count: counts.evaluated },
+      { id: "evaluated", label: "ประเมินแล้ว", count: counts.evaluated },
     ],
     [counts, rules.pre_probation_days],
-  )
+  );
 
   function openResultModal(row, event) {
-    triggerButtonRef.current = event.currentTarget
-    setResultTarget(row)
+    triggerButtonRef.current = event.currentTarget;
+    setResultTarget(row);
   }
 
   function openHistoryModal(row, event) {
-    triggerButtonRef.current = event.currentTarget
-    setHistoryTarget(row)
+    triggerButtonRef.current = event.currentTarget;
+    setHistoryTarget(row);
   }
 
   function closeModals() {
-    setResultTarget(null)
-    setHistoryTarget(null)
-    const triggerEl = triggerButtonRef.current
-    if (triggerEl && typeof triggerEl.focus === 'function') {
-      requestAnimationFrame(() => triggerEl.focus())
+    setResultTarget(null);
+    setHistoryTarget(null);
+    const triggerEl = triggerButtonRef.current;
+    if (triggerEl && typeof triggerEl.focus === "function") {
+      requestAnimationFrame(() => triggerEl.focus());
     }
   }
 
   function handleResultSuccess(response) {
     setToast({
-      type: 'success',
-      message: response?.message || 'บันทึกผลการประเมินทดลองงานเรียบร้อยแล้ว',
-    })
-    closeModals()
-    setRefreshKey((k) => k + 1)
+      type: "success",
+      message: response?.message || "บันทึกผลการประเมินทดลองงานเรียบร้อยแล้ว",
+    });
+    closeModals();
+    setRefreshKey((k) => k + 1);
   }
 
   const activeColumns = [
     {
-      key: 'employee',
-      label: 'รหัส / พนักงาน',
+      key: "employee",
+      label: "รหัส / พนักงาน",
       render: (row) => (
         <div className="prb-emp-cell">
           <span className="prb-emp-code">{row.employee_code}</span>
@@ -267,8 +294,8 @@ export default function ProbationPage() {
       ),
     },
     {
-      key: 'company_team',
-      label: 'บริษัท / ทีม',
+      key: "company_team",
+      label: "บริษัท / ทีม",
       render: (row) => (
         <div className="prb-emp-cell">
           <span className="prb-emp-name">{row.company_name}</span>
@@ -277,36 +304,38 @@ export default function ProbationPage() {
       ),
     },
     {
-      key: 'stage',
-      label: 'ขั้นทดลองงาน',
+      key: "stage",
+      label: "ขั้นทดลองงาน",
       render: (row) => renderStageBadge(row),
     },
     {
-      key: 'period',
-      label: 'ช่วงวันทดลองงาน',
+      key: "period",
+      label: "ช่วงวันทดลองงาน",
       render: (row) => (
         <div className="prb-emp-cell">
           <span>
             {row.start_date} – {row.due_date}
           </span>
-          <span className="prb-emp-meta">รวม {row.total_days} วัน (นับรวมวันหยุด)</span>
+          <span className="prb-emp-meta">
+            รวม {row.total_days} วัน (นับรวมวันหยุด)
+          </span>
         </div>
       ),
     },
     {
-      key: 'progress',
-      label: 'ความคืบหน้า / คงเหลือ',
+      key: "progress",
+      label: "ความคืบหน้า / คงเหลือ",
       render: (row) => {
-        const pct = calcProgressPercent(row.days_elapsed, row.total_days)
-        const pinPct = calcAlertPinPercent(row.total_days, row.alert_days)
+        const pct = calcProgressPercent(row.days_elapsed, row.total_days);
+        const pinPct = calcAlertPinPercent(row.total_days, row.alert_days);
         const fillClass =
-          row.status === 'passed'
-            ? 'prb-progress-fill--passed'
-            : row.status === 'failed'
-              ? 'prb-progress-fill--failed'
+          row.status === "passed"
+            ? "prb-progress-fill--passed"
+            : row.status === "failed"
+              ? "prb-progress-fill--failed"
               : row.is_due_soon || row.alert_sent
-                ? 'prb-progress-fill--due'
-                : ''
+                ? "prb-progress-fill--due"
+                : "";
         return (
           <div className="prb-progress-wrap">
             <div
@@ -334,10 +363,12 @@ export default function ProbationPage() {
               <span>
                 {row.days_elapsed}/{row.total_days} วัน
               </span>
-              {row.status === 'in_probation' ? (
+              {row.status === "in_probation" ? (
                 <span
                   className={
-                    row.is_due_soon || row.alert_sent ? 'prb-progress-left--due' : ''
+                    row.is_due_soon || row.alert_sent
+                      ? "prb-progress-left--due"
+                      : ""
                   }
                 >
                   เหลือ {row.days_left} วัน
@@ -347,20 +378,20 @@ export default function ProbationPage() {
               )}
             </div>
           </div>
-        )
+        );
       },
     },
     {
-      key: 'alert',
-      label: 'การแจ้งเตือน HR',
+      key: "alert",
+      label: "การแจ้งเตือน HR",
       render: (row) => renderAlertBadge(row),
     },
     {
-      key: 'actions',
-      label: 'จัดการ',
+      key: "actions",
+      label: "จัดการ",
       render: (row) => (
         <div className="prb-row-actions">
-          {row.status === 'in_probation' && (
+          {row.status === "in_probation" && (
             <button
               type="button"
               className="prb-btn prb-btn--primary"
@@ -379,12 +410,12 @@ export default function ProbationPage() {
         </div>
       ),
     },
-  ]
+  ];
 
   const evaluatedColumns = [
     {
-      key: 'employee',
-      label: 'รหัส / พนักงาน',
+      key: "employee",
+      label: "รหัส / พนักงาน",
       render: (row) => (
         <div className="prb-emp-cell">
           <span className="prb-emp-code">{row.employee_code}</span>
@@ -396,8 +427,8 @@ export default function ProbationPage() {
       ),
     },
     {
-      key: 'company_team',
-      label: 'บริษัท / ทีม',
+      key: "company_team",
+      label: "บริษัท / ทีม",
       render: (row) => (
         <div className="prb-emp-cell">
           <span className="prb-emp-name">{row.company_name}</span>
@@ -406,8 +437,8 @@ export default function ProbationPage() {
       ),
     },
     {
-      key: 'stage',
-      label: 'รอบประเมิน',
+      key: "stage",
+      label: "รอบประเมิน",
       render: (row) => (
         <div className="prb-emp-cell">
           {renderStageBadge(row)}
@@ -418,28 +449,28 @@ export default function ProbationPage() {
       ),
     },
     {
-      key: 'status',
-      label: 'ผลการประเมิน',
+      key: "status",
+      label: "ผลการประเมิน",
       render: (row) => renderAlertBadge(row),
     },
     {
-      key: 'note',
-      label: 'หมายเหตุผลประเมิน',
-      render: (row) => row.result_note || '-',
+      key: "note",
+      label: "หมายเหตุผลประเมิน",
+      render: (row) => row.result_note || "-",
     },
     {
-      key: 'decided',
-      label: 'ผู้บันทึก / วันที่',
+      key: "decided",
+      label: "ผู้บันทึก / วันที่",
       render: (row) => (
         <div className="prb-emp-cell">
-          <span>{row.decided_by || '-'}</span>
-          <span className="prb-emp-meta">{row.decided_at || '-'}</span>
+          <span>{row.decided_by || "-"}</span>
+          <span className="prb-emp-meta">{row.decided_at || "-"}</span>
         </div>
       ),
     },
     {
-      key: 'actions',
-      label: 'จัดการ',
+      key: "actions",
+      label: "จัดการ",
       render: (row) => (
         <div className="prb-row-actions">
           <button
@@ -452,42 +483,48 @@ export default function ProbationPage() {
         </div>
       ),
     },
-  ]
+  ];
 
   // คำนวณ SVG Donut จากค่าที่เซิร์ฟเวอร์ส่งมา
   const donutTotal =
-    overview.due_soon + overview.in_probation_normal + overview.passed + overview.failed
-  const radius = 42
-  const circumference = 2 * Math.PI * radius
+    overview.due_soon +
+    overview.in_probation_normal +
+    overview.passed +
+    overview.failed;
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
   const donutSegments = [
-    { key: 'due', value: overview.due_soon, stroke: 'var(--chart-audit-delete)' },
-    { key: 'normal', value: overview.in_probation_normal, stroke: 'var(--chart-audit-update)' },
-    { key: 'passed', value: overview.passed, stroke: 'var(--chart-audit-create)' },
-    { key: 'failed', value: overview.failed, stroke: 'var(--color-neutral)' },
-  ]
+    {
+      key: "due",
+      value: overview.due_soon,
+      stroke: "var(--chart-audit-delete)",
+    },
+    {
+      key: "normal",
+      value: overview.in_probation_normal,
+      stroke: "var(--chart-audit-update)",
+    },
+    {
+      key: "passed",
+      value: overview.passed,
+      stroke: "var(--chart-audit-create)",
+    },
+    { key: "failed", value: overview.failed, stroke: "var(--color-neutral)" },
+  ];
 
-  let accumulatedLength = 0
+  let accumulatedLength = 0;
 
   return (
     <section className="prb-page" aria-label="จัดการทดลองงาน">
       {/* 1. Page Header */}
       <header className="prb-header">
-        <div className="prb-header__info">
-          <h1 className="prb-header__title">ทดลองงาน</h1>
-          <p className="prb-header__sub">
-            <span>
-              ติดตามและประเมินผลทดลองงาน (ต่างชาติ 2 ขั้นตอน: Pre-{rules.pre_probation_days || '-'}{' '}
-              วัน → {rules.probation_days || '-'} วัน · คนไทย {rules.probation_days || '-'} วัน ·
-              นับรวมวันหยุด)
-            </span>
-            <span className="prb-company-badge">{selectedCompanyLabel}</span>
-          </p>
-        </div>
-
         {isSuperAdmin && (
           <div className="prb-header__actions">
             <div className="prb-company-switcher">
-              <label htmlFor={companySelectId} className="prb-company-switcher__label">
+              <label
+                htmlFor={companySelectId}
+                className="prb-company-switcher__label"
+              >
                 ขอบเขตบริษัท:
               </label>
               <select
@@ -495,15 +532,15 @@ export default function ProbationPage() {
                 className="prb-company-switcher__select"
                 value={companyId}
                 onChange={(event) => {
-                  setCompanyId(event.target.value)
-                  setPage(1)
+                  setCompanyId(event.target.value);
+                  setPage(1);
                 }}
               >
                 <option value="">รวมทั้ง 2 บริษัท</option>
                 {companies.map((comp) => (
                   <option key={comp.id} value={String(comp.id)}>
                     {comp.name}
-                    {comp.branch ? ` — ${comp.branch}` : ''}
+                    {comp.branch ? ` — ${comp.branch}` : ""}
                   </option>
                 ))}
               </select>
@@ -529,18 +566,26 @@ export default function ProbationPage() {
 
       {/* 2. Due-Soon Alert Banner */}
       {kpi.due_soon_count > 0 ? (
-        <div className="prb-alert-banner" role="region" aria-label="แจ้งเตือนพนักงานใกล้ครบทดลองงาน">
+        <div
+          className="prb-alert-banner"
+          role="region"
+          aria-label="แจ้งเตือนพนักงานใกล้ครบทดลองงาน"
+        >
           <div className="prb-alert-banner__body">
             <h2 className="prb-alert-banner__title">
               แจ้งเตือน HR: พนักงานทดลองงานใกล้ครบกำหนดประเมิน
             </h2>
             <p className="prb-alert-banner__desc">
-              มีพนักงานถึงเกณฑ์แจ้งเตือนรวม {kpi.due_soon_count} คน (ขั้นที่ 1 ต่างชาติ เตือนล่วงหน้า{' '}
-              {rules.pre_probation_alert_days} วัน: {kpi.due_soon_pre_probation} คน · ขั้นหลัก
-              เตือนล่วงหน้า {rules.probation_alert_days} วัน: {kpi.due_soon_probation} คน)
+              มีพนักงานถึงเกณฑ์แจ้งเตือนรวม {kpi.due_soon_count} คน (ขั้นที่ 1
+              ต่างชาติ เตือนล่วงหน้า {rules.pre_probation_alert_days} วัน:{" "}
+              {kpi.due_soon_pre_probation} คน · ขั้นหลัก เตือนล่วงหน้า{" "}
+              {rules.probation_alert_days} วัน: {kpi.due_soon_probation} คน)
             </p>
           </div>
-          <StatusBadge variant="danger" label={`ต้องประเมิน ${kpi.due_soon_count} คน`} />
+          <StatusBadge
+            variant="danger"
+            label={`ต้องประเมิน ${kpi.due_soon_count} คน`}
+          />
         </div>
       ) : (
         <div
@@ -572,33 +617,37 @@ export default function ProbationPage() {
 
         <article className="prb-kpi-card">
           <span className="prb-kpi-card__label">
-            ต่างชาติ ขั้นที่ 1 (Pre-{rules.pre_probation_days || '-'} วัน)
+            ต่างชาติ ขั้นที่ 1 (Pre-{rules.pre_probation_days || "-"} วัน)
           </span>
           <strong className="prb-kpi-card__value prb-kpi-card__value--warning">
             {kpi.pre_probation_count} คน
           </strong>
           <span className="prb-kpi-card__hint">
-            เตือนล่วงหน้า {rules.pre_probation_alert_days || '-'} วัน
+            เตือนล่วงหน้า {rules.pre_probation_alert_days || "-"} วัน
           </span>
         </article>
 
         <article className="prb-kpi-card">
           <span className="prb-kpi-card__label">
-            รอบ {rules.probation_days || '-'} วัน (ไทย + ต่างชาติขั้น 2)
+            รอบ {rules.probation_days || "-"} วัน (ไทย + ต่างชาติขั้น 2)
           </span>
-          <strong className="prb-kpi-card__value">{kpi.probation_count} คน</strong>
+          <strong className="prb-kpi-card__value">
+            {kpi.probation_count} คน
+          </strong>
           <span className="prb-kpi-card__hint">
-            เตือนล่วงหน้า {rules.probation_alert_days || '-'} วัน
+            เตือนล่วงหน้า {rules.probation_alert_days || "-"} วัน
           </span>
         </article>
 
         <article className="prb-kpi-card">
-          <span className="prb-kpi-card__label">ใกล้ครบกำหนด (แจ้งเตือนแล้ว)</span>
+          <span className="prb-kpi-card__label">
+            ใกล้ครบกำหนด (แจ้งเตือนแล้ว)
+          </span>
           <strong
             className={`prb-kpi-card__value ${
               kpi.due_soon_count > 0
-                ? 'prb-kpi-card__value--danger'
-                : 'prb-kpi-card__value--success'
+                ? "prb-kpi-card__value--danger"
+                : "prb-kpi-card__value--success"
             }`}
           >
             {kpi.due_soon_count} คน
@@ -628,10 +677,10 @@ export default function ProbationPage() {
               />
               {donutTotal > 0 &&
                 donutSegments.map((seg) => {
-                  if (!seg.value) return null
-                  const segLength = (seg.value / donutTotal) * circumference
-                  const dashOffset = -accumulatedLength
-                  accumulatedLength += segLength
+                  if (!seg.value) return null;
+                  const segLength = (seg.value / donutTotal) * circumference;
+                  const dashOffset = -accumulatedLength;
+                  accumulatedLength += segLength;
                   return (
                     <circle
                       key={seg.key}
@@ -645,7 +694,7 @@ export default function ProbationPage() {
                       strokeDashoffset={dashOffset}
                       transform="rotate(-90 56 56)"
                     />
-                  )
+                  );
                 })}
               <text
                 x="56"
@@ -671,28 +720,40 @@ export default function ProbationPage() {
             <ul className="prb-donut-legend">
               <li className="prb-donut-legend__item">
                 <span className="prb-donut-legend__left">
-                  <span className="prb-donut-dot prb-donut-dot--due" aria-hidden="true" />
+                  <span
+                    className="prb-donut-dot prb-donut-dot--due"
+                    aria-hidden="true"
+                  />
                   <span>ถึงเกณฑ์ประเมิน</span>
                 </span>
                 <strong>{overview.due_soon} คน</strong>
               </li>
               <li className="prb-donut-legend__item">
                 <span className="prb-donut-legend__left">
-                  <span className="prb-donut-dot prb-donut-dot--normal" aria-hidden="true" />
+                  <span
+                    className="prb-donut-dot prb-donut-dot--normal"
+                    aria-hidden="true"
+                  />
                   <span>กำลังทดลองงานปกติ</span>
                 </span>
                 <strong>{overview.in_probation_normal} คน</strong>
               </li>
               <li className="prb-donut-legend__item">
                 <span className="prb-donut-legend__left">
-                  <span className="prb-donut-dot prb-donut-dot--passed" aria-hidden="true" />
+                  <span
+                    className="prb-donut-dot prb-donut-dot--passed"
+                    aria-hidden="true"
+                  />
                   <span>ผ่านทดลองงานแล้ว</span>
                 </span>
                 <strong>{overview.passed} คน</strong>
               </li>
               <li className="prb-donut-legend__item">
                 <span className="prb-donut-legend__left">
-                  <span className="prb-donut-dot prb-donut-dot--failed" aria-hidden="true" />
+                  <span
+                    className="prb-donut-dot prb-donut-dot--failed"
+                    aria-hidden="true"
+                  />
                   <span>ไม่ผ่านทดลองงาน</span>
                 </span>
                 <strong>{overview.failed} คน</strong>
@@ -702,16 +763,18 @@ export default function ProbationPage() {
         </div>
 
         <div>
-          <h2 className="prb-viz-section-title">จุดแจ้งเตือนมาตรฐานตามขั้นทดลองงาน</h2>
+          <h2 className="prb-viz-section-title">
+            จุดแจ้งเตือนมาตรฐานตามขั้นทดลองงาน
+          </h2>
           <div className="prb-milestone-list">
             <div className="prb-milestone-item">
               <div className="prb-milestone-item__head">
                 <span className="prb-milestone-item__title">
-                  ขั้นที่ 1: ต่างชาติ Pre-{rules.pre_probation_days || '-'} วัน
+                  ขั้นที่ 1: ต่างชาติ Pre-{rules.pre_probation_days || "-"} วัน
                 </span>
                 <span className="prb-milestone-item__meta">
-                  เฉลี่ย {overview.pre_probation_avg_percent}% · หมุดเตือนล่วงหน้า{' '}
-                  {rules.pre_probation_alert_days || '-'} วัน
+                  เฉลี่ย {overview.pre_probation_avg_percent}% ·
+                  หมุดเตือนล่วงหน้า {rules.pre_probation_alert_days || "-"} วัน
                 </span>
               </div>
               <div
@@ -739,11 +802,11 @@ export default function ProbationPage() {
             <div className="prb-milestone-item">
               <div className="prb-milestone-item__head">
                 <span className="prb-milestone-item__title">
-                  ขั้นหลัก: Full Probation ({rules.probation_days || '-'} วัน)
+                  ขั้นหลัก: Full Probation ({rules.probation_days || "-"} วัน)
                 </span>
                 <span className="prb-milestone-item__meta">
-                  เฉลี่ย {overview.probation_avg_percent}% · หมุดเตือนล่วงหน้า{' '}
-                  {rules.probation_alert_days || '-'} วัน
+                  เฉลี่ย {overview.probation_avg_percent}% · หมุดเตือนล่วงหน้า{" "}
+                  {rules.probation_alert_days || "-"} วัน
                 </span>
               </div>
               <div
@@ -773,25 +836,29 @@ export default function ProbationPage() {
 
       {/* 5. Main Tabbed Table Card */}
       <div className="prb-table-card">
-        <div className="prb-tabs" role="tablist" aria-label="ตัวกรองสถานะทดลองงาน">
+        <div
+          className="prb-tabs"
+          role="tablist"
+          aria-label="ตัวกรองสถานะทดลองงาน"
+        >
           {tabs.map((tab) => {
-            const isActive = activeTab === tab.id
+            const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                className={`prb-tab ${isActive ? 'prb-tab--active' : ''}`}
+                className={`prb-tab ${isActive ? "prb-tab--active" : ""}`}
                 onClick={() => {
-                  setActiveTab(tab.id)
-                  setPage(1)
+                  setActiveTab(tab.id);
+                  setPage(1);
                 }}
               >
                 <span>{tab.label}</span>
                 <span className="prb-tab__count">{tab.count}</span>
               </button>
-            )
+            );
           })}
         </div>
 
@@ -805,19 +872,19 @@ export default function ProbationPage() {
         )}
 
         <DataTable
-          columns={activeTab === 'evaluated' ? evaluatedColumns : activeColumns}
+          columns={activeTab === "evaluated" ? evaluatedColumns : activeColumns}
           rows={items}
           rowKey="id"
           loading={loading}
           emptyMessage={
-            activeTab === 'evaluated'
-              ? 'ยังไม่มีประวัติผลการประเมินทดลองงาน'
-              : 'ไม่พบรายการพนักงานทดลองงานตามเงื่อนไขที่เลือก'
+            activeTab === "evaluated"
+              ? "ยังไม่มีประวัติผลการประเมินทดลองงาน"
+              : "ไม่พบรายการพนักงานทดลองงานตามเงื่อนไขที่เลือก"
           }
           searchValue={search}
           onSearchChange={(value) => {
-            setSearch(value)
-            setPage(1)
+            setSearch(value);
+            setPage(1);
           }}
           searchPlaceholder="ค้นหาชื่อหรือรหัสพนักงาน..."
           filters={
@@ -830,8 +897,8 @@ export default function ProbationPage() {
                 className="prb-filter-select"
                 value={nationality}
                 onChange={(event) => {
-                  setNationality(event.target.value)
-                  setPage(1)
+                  setNationality(event.target.value);
+                  setPage(1);
                 }}
               >
                 <option value="">ทุกสัญชาติ</option>
@@ -847,16 +914,16 @@ export default function ProbationPage() {
                 className="prb-filter-select"
                 value={stage}
                 onChange={(event) => {
-                  setStage(event.target.value)
-                  setPage(1)
+                  setStage(event.target.value);
+                  setPage(1);
                 }}
               >
                 <option value="">ทุกขั้นทดลองงาน</option>
                 <option value="pre_probation">
-                  ขั้นที่ 1: Pre-{rules.pre_probation_days || '-'} วัน
+                  ขั้นที่ 1: Pre-{rules.pre_probation_days || "-"} วัน
                 </option>
                 <option value="probation">
-                  ขั้นหลัก: {rules.probation_days || '-'} วัน
+                  ขั้นหลัก: {rules.probation_days || "-"} วัน
                 </option>
               </select>
             </div>
@@ -884,5 +951,5 @@ export default function ProbationPage() {
         <ProbationHistoryModal item={historyTarget} onClose={closeModals} />
       )}
     </section>
-  )
+  );
 }
