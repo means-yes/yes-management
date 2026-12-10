@@ -276,7 +276,8 @@ HR และ Admin เห็นเฉพาะพนักงานของบ�
 - ยกเว้นการสาย: SA, Admin, HR · รายการขาดครึ่งเช้า (หลังเวลาตัด) ต้องกรอกเหตุผลเหตุสุดวิสัยตาม ER · รายการสายก่อนเวลาตัดไม่บังคับเหตุผล ระบบบันทึก "ยกเว้นการสายโดยไม่ระบุเหตุผล" แทน (10 ธ.ค. 2569 ให้ตรงกับหน้าจอ) · ห้ามยกเว้นของตนเอง · HR และ Admin ยกเว้นได้เฉพาะ Employee และ Lead · เก็บเหตุผลที่ `exception_note` (ไม่ว่าง = ยกเว้นแล้ว) และผู้ยกเว้นพร้อมค่าก่อน–หลังใน AUDIT_LOG (`ATTENDANCE`)
 - ขอแก้เวลา: กรอกเวลาเข้าหรือออกอย่างน้อย 1 ช่อง ห้ามวันหรือเวลาในอนาคต และมีคำขอรออนุมัติได้ 1 รายการต่อวัน (409 `CORRECTION_PENDING`) · วันที่ยังไม่มีการลงเวลา ระบบสร้างแถว ATTENDANCE ว่าง (`check_in` และ `status` เป็น NULL) เพราะ `attendance_id` ต้องมีค่าตาม ER แถวนี้ไม่ขึ้นในหน้าดูการลงเวลาของทุกคน และถ้า check in ภายหลังในวันเดียวกัน ระบบเติมแถวเดิม · ถอนคำขอที่ยังรออนุมัติได้ด้วย `DELETE /api/v1/time-corrections/{id}` (ลบแถว เพราะ TIME_CORRECTION.status ตาม ER ไม่มีสถานะยกเลิก และลบแถว ATTENDANCE ว่างของคำขอนั้นด้วย) · หน้าจอแยกเหตุผลเป็นหมวดกับรายละเอียด แต่ Backend เก็บข้อความเดียวรูปแบบ "[หมวด] รายละเอียด"
 - `GET /api/v1/attendances` ส่ง `meta.late_count_ytd` (สายสะสมที่ไม่ยกเว้นของปีตามวันที่สิ้นสุดที่ดู แยกตาม employee_id) และ `meta.late_count_limit` ให้หน้าการลงเวลาของพนักงาน
-- เครื่องมือทดสอบตอนพัฒนา (เฉพาะ `APP_ENV=local`): header `X-Dev-Now` ตั้งเวลาเซิร์ฟเวอร์ของคำขอลงเวลาและ Dashboard (Feature 12) ได้ (middleware `DevTimeTravel`) · เวลาทดสอบเก็บใน sessionStorage จนกว่าจะปิดในแผง และหน้าแรกกับ Dashboard แสดงข้อความเตือนเมื่อใช้เวลาทดสอบอยู่ และ `POST /api/v1/dev/attendances/reset-today` ล้างการลงเวลาวันนี้ของตนเอง · นอก local ระบบไม่ลงทะเบียน route นี้และไม่สนใจ header เพื่อคงกติกา L9 · หน้า `/attendance` มีแผงเครื่องมือทดสอบเฉพาะ `npm run dev`
+- เครื่องมือทดสอบตอนพัฒนา (เฉพาะ `APP_ENV=local`): header `X-Dev-Now` ตั้งเวลาเซิร์ฟเวอร์ของคำขอลงเวลาและ Dashboard (Feature 12) ได้ (middleware `DevTimeTravel`) · เวลาทดสอบเก็บใน sessionStorage จนกว่าจะปิดในแผง และหน้าแรกกับ Dashboard แสดงข้อความเตือนเมื่อใช้เวลาทดสอบอยู่ และ `POST /api/v1/dev/attendances/reset-today` ล้างการลงเวลาวันนี้ของตนเอง · นอก local ระบบไม่ลงทะเบียน route นี้และไม่สนใจ header เพื่อคงกติกา L9 · หน้า `/attendance` มีแผงเครื่องมือทดสอบเฉพาะ `npm run dev` พิกัดเริ่มต้นและปุ่ม "ใช้พิกัด / นอกรัศมี" อ่านจาก `meta.checkin_locations` (ไม่เขียนพิกัดตายตัว)
+- `GET /attendances/today` ส่ง `meta.checkin_locations` = จุด check in ที่พนักงานใช้ได้ (id, name, latitude, longitude, radius_m) ตามเงื่อนไขเดียวกับตอนตรวจ check in และไม่ส่ง Wi‑Fi IP · หน้า check in แสดงรัศมีเป็นตัวเลขเมื่อมีจุดเดียว
 - ทำแล้วใน Feature 7 (10 ธ.ค.): อนุมัติคำขอแก้เวลาแล้วคำนวณสถานะใหม่
 - ยังไม่ทำ: ส่งแจ้งเตือนก่อนเวลาเข้างาน (Feature 11 · API ส่งเวลาแจ้งเตือนใน `meta.reminder_at` แล้ว L12) · สถานะขาดงานทั้งวันและลา ระยะห่าง GPS ผู้ยกเว้น และเวลาเดิมตอนยื่นคำขอ รอทีมตกลง er-diagram.md จ.1 ข้อ A1, A2
 
@@ -376,7 +377,7 @@ Lead และ Employee อนุมัติคำขอไม่ได้
 
 | ส่วน | Backend | Frontend |
 | --- | --- | --- |
-| กล่องรออนุมัติ | เสร็จ มีเทสต์ (`GET /api/v1/approvals?type=&status=&company_id=&month=`) รวมใบลาและคำขอแก้เวลา | ต่อแล้ว `/admin/approvals` (`ApprovalsPage`) |
+| กล่องรออนุมัติ | เสร็จ มีเทสต์ (`GET /api/v1/approvals?type=&status=&company_id=&month=`) รวมใบลาและคำขอแก้เวลา · `meta.gate` และ `meta.approval_deadline_days` สำหรับ banner เงื่อนไขออกรายงาน (10 ธ.ค. 2569) | ต่อแล้ว `/admin/approvals` (`ApprovalsPage`) · banner เงื่อนไขออกรายงานใช้ `meta.gate` และจำนวนวันจาก `meta.approval_deadline_days` ส่วนกราฟสัดส่วนและการ์ด KPI ใช้ `meta.counts` ตามตัวกรอง |
 | ดูรายละเอียดและประวัติ | เสร็จ มีเทสต์ (`GET /api/v1/approvals/{type}/{id}` · ไฟล์แนบ `GET /api/v1/approvals/attachments/{id}`) | ต่อแล้ว |
 | อนุมัติ ปฏิเสธ ขอเหตุผลเพิ่ม | เสร็จ มีเทสต์ A1, A3 (`POST /api/v1/approvals/{type}/{id}/approve`, `/reject`, `/ask-reason`) | ต่อแล้ว |
 | กำหนดอนุมัติ | แสดงวันกำหนดและจำนวนที่เลยกำหนด | แสดงแล้ว |
@@ -385,6 +386,10 @@ Lead และ Employee อนุมัติคำขอไม่ได้
 | คำขอทรัพย์สิน | ยังไม่ทำ (Feature 10 · HR, Admin, SA อนุมัติ) | หน้า `/admin/approvals` ของ HR และ Admin แสดงข้อความรอ Feature 10 |
 
 กำหนดที่ใช้ในโค้ด
+
+- `meta.gate` = เงื่อนไขออกรายงานประจำเดือน: นับคำขอที่ยังเปิดทุกประเภท (ใบลา `pending` และ `need_reason` · คำขอแก้เวลา `pending`) ตามเดือนและบริษัทที่กรอง โดยไม่ขึ้นกับ `type` และ `status` · ส่ง `leave`, `time_correction`, `total`, `overdue`, `passed`, `month`, `approval_deadline_days` · `meta.counts` ยังนับตามตัวกรองเหมือนเดิม
+- `meta.approval_deadline_days` อ่านจาก SYSTEM_SETTING ของบริษัทที่กรอง หรือบริษัทของผู้ดู
+- ใบลาที่พนักงานยกเลิกเอง (`cancelled`) ไม่แสดงในกล่องรออนุมัติ รวมถึง `status=all` (แท็บประวัติ) เพราะไม่ใช่เรื่องที่ผู้อนุมัติต้องพิจารณา
 
 - `{type}` = `leave` หรือ `time_correction` · route ทั้งกลุ่มเปิดเฉพาะ Super admin (HR และ Admin ได้ 403 ตาม A1) และห้ามตัดสินคำขอของตนเอง (403 `CANNOT_DECIDE_SELF`) · ทุกการดำเนินการบันทึกลง APPROVAL_LOG (A3)
 - อนุมัติและขอเหตุผลเพิ่มได้เฉพาะสถานะ `pending` · ปฏิเสธได้ทั้ง `pending` และ `need_reason` · สถานะอื่นได้ 409 `REQUEST_ALREADY_DECIDED` · ปฏิเสธและขอเหตุผลต้องมีความเห็น

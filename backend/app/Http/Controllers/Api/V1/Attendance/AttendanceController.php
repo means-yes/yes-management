@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Attendance\AttendanceResource;
 use App\Models\Attendance;
+use App\Models\OfficeLocation;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Attendance\AttendanceRecorder;
@@ -54,6 +55,14 @@ class AttendanceController extends Controller
             // test-plan L12: แจ้งเตือนก่อนเวลาเข้างานของบริษัทตาม reminder_minutes (ช่องทางส่งอยู่ใน Feature 11)
             'reminder_at' => LateRule::reminderTime($setting->work_start, $setting->reminder_minutes),
             'year_summary' => AttendanceRecorder::yearSummary($employee, $now->year, $setting),
+            // จุด check in ของพนักงาน (เงื่อนไขเดียวกับตอนตรวจ) ให้หน้าจอแสดงรัศมีและให้เครื่องมือทดสอบใช้พิกัด · ไม่ส่ง IP ของ Wi-Fi
+            'checkin_locations' => AttendanceRecorder::checkinLocations($employee)->map(fn (OfficeLocation $l) => [
+                'id' => $l->id,
+                'name' => $l->name,
+                'latitude' => $l->latitude,
+                'longitude' => $l->longitude,
+                'radius_m' => $l->radius_m,
+            ])->values()->all(),
         ];
 
         return ['data' => $attendance ? new AttendanceResource($attendance) : null, 'meta' => $meta];

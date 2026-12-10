@@ -10,7 +10,10 @@ function bangkokToday() {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' })
 }
 
-export default function AttendanceDevTools({ onChanged }) {
+/** องศา latitude ที่ห่างออกไปประมาณ meters เมตร (1 องศา ≈ 111,320 เมตร) */
+const metersToLat = (meters) => meters / 111320
+
+export default function AttendanceDevTools({ onChanged, locations = [] }) {
   const ids = { date: useId(), time: useId(), lat: useId(), lng: useId() }
   // เวลาทดสอบที่ตั้งไว้ยังใช้อยู่เมื่อกลับมาหน้านี้ (เก็บใน sessionStorage)
   const [time, setTime] = useState(() => {
@@ -19,7 +22,13 @@ export default function AttendanceDevTools({ onChanged }) {
       ? { enabled: true, date: stored.slice(0, 10), time: stored.slice(11) }
       : { enabled: false, date: bangkokToday(), time: '09:30:00' }
   })
-  const [coords, setCoords] = useState({ enabled: false, latitude: '13.7563', longitude: '100.5018' })
+  // พิกัดเริ่มต้นมาจากจุด check in จริงของพนักงาน (GET /attendances/today) จนกว่าผู้ใช้จะแก้เอง
+  const [coordsState, setCoords] = useState({ enabled: false, latitude: '', longitude: '', touched: false })
+  const firstLocation = locations[0]
+  const coords =
+    coordsState.touched || !firstLocation
+      ? coordsState
+      : { ...coordsState, latitude: String(firstLocation.latitude), longitude: String(firstLocation.longitude) }
   const [message, setMessage] = useState(null)
 
   // ออกจากหน้านี้แล้วกลับไปใช้ GPS จริง · เวลาทดสอบคงไว้ให้ Dashboard ใช้เวลาเดียวกัน จนกว่าจะปิดในแผงนี้
@@ -39,6 +48,7 @@ export default function AttendanceDevTools({ onChanged }) {
   }
 
   function applyCoords(next) {
+    next = { ...next, touched: true }
     setCoords(next)
     const num = (v) => (String(v).trim() === '' ? null : Number(v))
     setDevCoords(next.enabled ? { latitude: num(next.latitude), longitude: num(next.longitude) } : null)
@@ -109,11 +119,41 @@ export default function AttendanceDevTools({ onChanged }) {
             onChange={(e) => applyCoords({ ...coords, longitude: e.target.value })} />
         </div>
 
+        {locations.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {locations.map((loc) => (
+              <span key={loc.id} style={{ display: 'contents' }}>
+                <button
+                  type="button"
+                  className="att-btn att-btn--sm att-btn--secondary"
+                  onClick={() => applyCoords({ ...coords, enabled: true, latitude: String(loc.latitude), longitude: String(loc.longitude) })}
+                >
+                  ใช้พิกัด {loc.name} (รัศมี {loc.radius_m} ม.)
+                </button>
+                <button
+                  type="button"
+                  className="att-btn att-btn--sm att-btn--secondary"
+                  onClick={() =>
+                    applyCoords({
+                      ...coords,
+                      enabled: true,
+                      latitude: (loc.latitude + metersToLat(loc.radius_m + 300)).toFixed(6),
+                      longitude: String(loc.longitude),
+                    })
+                  }
+                >
+                  นอกรัศมี {loc.name} (+300 ม.)
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
         <p className="att-card__desc" style={{ margin: 0 }}>
           {time.enabled
             ? `ระบบถือว่าตอนนี้คือ ${time.date} ${time.time} สำหรับทุกคำขอในหน้านี้ (header X-Dev-Now)`
             : 'ใช้เวลาเซิร์ฟเวอร์จริง'}
-          {' · '}เว้นพิกัดว่างเพื่อทดสอบกรณีไม่ส่งพิกัด · 13.7600 = ห่างประมาณ 400 ม. (นอกรัศมี) · IP ที่ Laravel เห็นต้องตรงกับจุด check in
+          {' · '}เว้นพิกัดว่างเพื่อทดสอบกรณีไม่ส่งพิกัด · ปุ่ม "ใช้พิกัด" อ่านจากจุด check in ที่กำหนดให้พนักงาน · IP ที่ Laravel เห็นต้องตรงกับ Wi‑Fi IP ของจุดนั้น
         </p>
 
         {message && (

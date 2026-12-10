@@ -1,203 +1,206 @@
 // หน้ารออนุมัติ (Feature 7) · ใบลาและคำขอแก้เวลาอนุมัติได้เฉพาะ Super admin · คำขอทรัพย์สินรอ Feature 10
-import { useEffect, useId, useMemo, useState } from 'react'
-import { approvalsApi, openAttachment } from '../../api/approvals.js'
+import { useEffect, useId, useMemo, useState } from "react";
+import { approvalsApi, openAttachment } from "../../api/approvals.js";
 import {
   ConfirmDialog,
   DataTable,
   ErrorMessage,
   StatusBadge,
-} from '../../components/common/index.js'
-import { useAuth } from '../../contexts/authContextValue.js'
-import { formatDate, formatTime, STATUS_LABELS } from '../attendanceFormat.js'
-import { Kpi, Toast } from '../attendanceShared.jsx'
-import './approvals.css'
+} from "../../components/common/index.js";
+import { useAuth } from "../../contexts/authContextValue.js";
+import { formatDate, formatTime, STATUS_LABELS } from "../attendanceFormat.js";
+import { Kpi, Toast } from "../attendanceShared.jsx";
+import "./approvals.css";
 
-const TYPE_LABELS = { leave: 'ใบลา', time_correction: 'ขอแก้เวลา' }
+const TYPE_LABELS = { leave: "ใบลา", time_correction: "ขอแก้เวลา" };
 const REQUEST_STATUS = {
-  pending: { label: 'รออนุมัติ', variant: 'info' },
-  need_reason: { label: 'รอพนักงานชี้แจง', variant: 'warning' },
-  approved: { label: 'อนุมัติแล้ว', variant: 'success' },
-  rejected: { label: 'ไม่อนุมัติ', variant: 'danger' },
-}
-const PERIOD_LABELS = { full: 'เต็มวัน', am: 'ครึ่งเช้า', pm: 'ครึ่งบ่าย' }
+  pending: { label: "รออนุมัติ", variant: "info" },
+  need_reason: { label: "รอพนักงานชี้แจง", variant: "warning" },
+  approved: { label: "อนุมัติแล้ว", variant: "success" },
+  rejected: { label: "ไม่อนุมัติ", variant: "danger" },
+};
+const PERIOD_LABELS = { full: "เต็มวัน", am: "ครึ่งเช้า", pm: "ครึ่งบ่าย" };
 const HISTORY_LABELS = {
-  approve: 'อนุมัติ',
-  reject: 'ปฏิเสธ',
-  ask_reason: 'ขอเหตุผลเพิ่ม',
-}
+  approve: "อนุมัติ",
+  reject: "ปฏิเสธ",
+  ask_reason: "ขอเหตุผลเพิ่ม",
+};
 
 const ACTIONS = {
   approve: {
-    title: 'อนุมัติคำขอ',
-    confirm: 'อนุมัติ',
-    variant: 'primary',
+    title: "อนุมัติคำขอ",
+    confirm: "อนุมัติ",
+    variant: "primary",
     requireReason: false,
-    label: 'ความเห็น (ไม่บังคับ)',
+    label: "ความเห็น (ไม่บังคับ)",
   },
   reject: {
-    title: 'ปฏิเสธคำขอ',
-    confirm: 'ปฏิเสธ',
-    variant: 'danger',
+    title: "ปฏิเสธคำขอ",
+    confirm: "ปฏิเสธ",
+    variant: "danger",
     requireReason: true,
-    label: 'เหตุผลที่ปฏิเสธ',
+    label: "เหตุผลที่ปฏิเสธ",
   },
   askReason: {
-    title: 'ขอเหตุผลเพิ่ม',
-    confirm: 'ส่งคำขอ',
-    variant: 'primary',
+    title: "ขอเหตุผลเพิ่ม",
+    confirm: "ส่งคำขอ",
+    variant: "primary",
     requireReason: true,
-    label: 'สิ่งที่ต้องการให้ชี้แจง',
+    label: "สิ่งที่ต้องการให้ชี้แจง",
   },
-}
+};
 
 function formatDateTime(value) {
-  if (!value || typeof value !== 'string') return '-'
-  const datePart = value.slice(0, 10)
-  const timeMatch = value.match(/[T ](\d{2}:\d{2})/)
-  const dateText = formatDate(datePart)
-  return timeMatch ? `${dateText} ${timeMatch[1]} น.` : dateText
+  if (!value || typeof value !== "string") return "-";
+  const datePart = value.slice(0, 10);
+  const timeMatch = value.match(/[T ](\d{2}:\d{2})/);
+  const dateText = formatDate(datePart);
+  return timeMatch ? `${dateText} ${timeMatch[1]} น.` : dateText;
 }
 
 function RequestStatus({ status }) {
-  const s = REQUEST_STATUS[status] ?? { label: status, variant: 'neutral' }
-  return <StatusBadge variant={s.variant} label={s.label} />
+  const s = REQUEST_STATUS[status] ?? { label: status, variant: "neutral" };
+  return <StatusBadge variant={s.variant} label={s.label} />;
 }
 
 function summaryOf(item) {
-  const d = item.detail
-  if (item.type === 'leave') {
+  const d = item.detail;
+  if (item.type === "leave") {
     const range =
       d.start_date === d.end_date
         ? formatDate(d.start_date)
-        : `${formatDate(d.start_date)} – ${formatDate(d.end_date)}`
-    return `${d.leave_type_name} · ${range} · ${PERIOD_LABELS[d.period] ?? d.period} · ${d.total_days} วัน`
+        : `${formatDate(d.start_date)} – ${formatDate(d.end_date)}`;
+    return `${d.leave_type_name} · ${range} · ${PERIOD_LABELS[d.period] ?? d.period} · ${d.total_days} วัน`;
   }
   return `${formatDate(d.work_date)} · ${formatTime(d.current_check_in)}–${formatTime(d.current_check_out)} → ${
-    d.new_check_in ? formatTime(d.new_check_in) : 'คงเดิม'
-  }–${d.new_check_out ? formatTime(d.new_check_out) : 'คงเดิม'}`
+    d.new_check_in ? formatTime(d.new_check_in) : "คงเดิม"
+  }–${d.new_check_out ? formatTime(d.new_check_out) : "คงเดิม"}`;
 }
 
 export default function ApprovalsPage() {
-  const { user, role } = useAuth()
-  const isSuperAdmin = role === 'SA'
-  const isAssetApprover = role === 'HR' || role === 'ADMIN'
+  const { user, role } = useAuth();
+  const isSuperAdmin = role === "SA";
+  const isAssetApprover = role === "HR" || role === "ADMIN";
 
-  const searchInputId = useId()
-  const statusSelectId = useId()
-  const monthInputId = useId()
-  const detailModalTitleId = useId()
+  const searchInputId = useId();
+  const statusSelectId = useId();
+  const monthInputId = useId();
+  const detailModalTitleId = useId();
 
-  const [activeTab, setActiveTab] = useState('all')
+  const [activeTab, setActiveTab] = useState("all");
   const [filters, setFilters] = useState({
-    type: '',
-    status: 'pending',
-    month: '',
-  })
-  const [searchQuery, setSearchQuery] = useState('')
-  const [rows, setRows] = useState([])
-  const [meta, setMeta] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [refreshKey, setRefreshKey] = useState(0)
-  const [toast, setToast] = useState(null)
+    type: "",
+    status: "pending",
+    month: "",
+  });
+  const [searchQuery, setSearchQuery] = useState("");
+  const [rows, setRows] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [toast, setToast] = useState(null);
 
-  const [selected, setSelected] = useState(null)
-  const [detail, setDetail] = useState(null)
-  const [detailError, setDetailError] = useState(null)
-  const [action, setAction] = useState(null)
-  const [saving, setSaving] = useState(false)
+  const [selected, setSelected] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [detailError, setDetailError] = useState(null);
+  const [action, setAction] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!isSuperAdmin || activeTab === 'asset') return undefined
-    let cancelled = false
+    if (!isSuperAdmin || activeTab === "asset") return undefined;
+    let cancelled = false;
     async function fetchRows() {
-      setLoading(true)
-      setError(null)
+      setLoading(true);
+      setError(null);
       try {
-        const res = await approvalsApi.list(filters)
+        const res = await approvalsApi.list(filters);
         if (!cancelled) {
-          setRows(res.data ?? [])
-          setMeta(res.meta ?? null)
+          setRows(res.data ?? []);
+          setMeta(res.meta ?? null);
         }
       } catch (e) {
-        if (!cancelled) setError(e)
+        if (!cancelled) setError(e);
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) setLoading(false);
       }
     }
-    fetchRows()
+    fetchRows();
     return () => {
-      cancelled = true
-    }
-  }, [filters, refreshKey, isSuperAdmin, activeTab])
+      cancelled = true;
+    };
+  }, [filters, refreshKey, isSuperAdmin, activeTab]);
 
   useEffect(() => {
-    if (!selected) return undefined
-    let cancelled = false
+    if (!selected) return undefined;
+    let cancelled = false;
     approvalsApi
       .show(selected.type, selected.id)
       .then((res) => {
         if (!cancelled) {
-          setDetail(res.data)
-          setDetailError(null)
+          setDetail(res.data);
+          setDetailError(null);
         }
       })
       .catch((e) => {
-        if (!cancelled) setDetailError(e)
-      })
+        if (!cancelled) setDetailError(e);
+      });
     return () => {
-      cancelled = true
-    }
-  }, [selected, refreshKey])
+      cancelled = true;
+    };
+  }, [selected, refreshKey]);
 
   // ปิด Detail Modal ด้วยปุ่ม Escape (เมื่อ ConfirmDialog ไม่ได้เปิดทับอยู่)
   useEffect(() => {
-    if (!selected || action) return undefined
+    if (!selected || action) return undefined;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setSelected(null)
-        setDetail(null)
-        setDetailError(null)
+      if (e.key === "Escape") {
+        setSelected(null);
+        setDetail(null);
+        setDetailError(null);
       }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [selected, action])
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selected, action]);
 
   const filteredRows = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
+    const q = searchQuery.trim().toLowerCase();
     return rows.filter((r) => {
-      if (activeTab === 'history' && r.is_open) return false
-      if (!q) return true
-      const name = (r.employee?.name || '').toLowerCase()
-      const code = (r.employee?.employee_code || '').toLowerCase()
-      const idText = String(r.id || '').toLowerCase()
-      return name.includes(q) || code.includes(q) || idText.includes(q)
-    })
-  }, [rows, searchQuery, activeTab])
+      if (activeTab === "history" && r.is_open) return false;
+      if (!q) return true;
+      const name = (r.employee?.name || "").toLowerCase();
+      const code = (r.employee?.employee_code || "").toLowerCase();
+      const idText = String(r.id || "").toLowerCase();
+      return name.includes(q) || code.includes(q) || idText.includes(q);
+    });
+  }, [rows, searchQuery, activeTab]);
 
   function closeDetailModal() {
-    setSelected(null)
-    setDetail(null)
-    setDetailError(null)
+    setSelected(null);
+    setDetail(null);
+    setDetailError(null);
   }
 
   function handleTabChange(nextTab) {
-    setActiveTab(nextTab)
-    closeDetailModal()
-    if (nextTab === 'asset') return
+    setActiveTab(nextTab);
+    closeDetailModal();
+    if (nextTab === "asset") return;
 
     setFilters((prev) => {
-      if (nextTab === 'history') {
-        return { ...prev, type: '', status: 'all' }
+      if (nextTab === "history") {
+        return { ...prev, type: "", status: "all" };
       }
-      const nextStatus = prev.status === 'all' && activeTab === 'history' ? 'pending' : prev.status
+      const nextStatus =
+        prev.status === "all" && activeTab === "history"
+          ? "pending"
+          : prev.status;
       return {
         ...prev,
-        type: nextTab === 'all' ? '' : nextTab,
+        type: nextTab === "all" ? "" : nextTab,
         status: nextStatus,
-      }
-    })
+      };
+    });
   }
 
   async function confirmAction(comment) {
@@ -205,27 +208,27 @@ export default function ApprovalsPage() {
       approve: approvalsApi.approve,
       reject: approvalsApi.reject,
       askReason: approvalsApi.askReason,
-    }[action]
-    setSaving(true)
+    }[action];
+    setSaving(true);
     try {
-      const res = await fn(detail.type, detail.id, comment)
+      const res = await fn(detail.type, detail.id, comment);
       setToast({
-        type: 'success',
+        type: "success",
         message: `${res.message} · ${detail.employee.name}`,
-      })
-      setDetail(res.data)
-      setRefreshKey((k) => k + 1)
+      });
+      setDetail(res.data);
+      setRefreshKey((k) => k + 1);
     } catch (e) {
-      setToast(null)
-      setDetailError(e)
+      setToast(null);
+      setDetailError(e);
     } finally {
-      setSaving(false)
-      setAction(null)
+      setSaving(false);
+      setAction(null);
     }
   }
 
   const setFilter = (key) => (e) =>
-    setFilters((prev) => ({ ...prev, [key]: e.target.value }))
+    setFilters((prev) => ({ ...prev, [key]: e.target.value }));
 
   // Lead / Employee ไม่มีสิทธิ์อนุมัติคำขอ
   if (!isSuperAdmin && !isAssetApprover) {
@@ -239,14 +242,17 @@ export default function ApprovalsPage() {
         </header>
         <section className="att-card apr-denied-card">
           <StatusBadge variant="danger" label="ไม่มีสิทธิ์เข้าถึงหน้านี้" />
-          <h2 className="att-card__title">บทบาทปัจจุบันไม่มีสิทธิ์อนุมัติคำขอ</h2>
+          <h2 className="att-card__title">
+            บทบาทปัจจุบันไม่มีสิทธิ์อนุมัติคำขอ
+          </h2>
           <p className="att-cell__sub">
-            สิทธิ์การอนุมัติจำกัดเฉพาะ Super admin (CEO) สำหรับใบลาและคำขอแก้เวลา และ HR / Admin /
-            Super admin สำหรับคำขอทรัพย์สินเท่านั้น
+            สิทธิ์การอนุมัติจำกัดเฉพาะ Super admin (CEO)
+            สำหรับใบลาและคำขอแก้เวลา และ HR / Admin / Super admin
+            สำหรับคำขอทรัพย์สินเท่านั้น
           </p>
         </section>
       </div>
-    )
+    );
   }
 
   // HR / Admin เห็นเฉพาะขอบเขตคำขอทรัพย์สิน (รอ Feature 10)
@@ -256,162 +262,190 @@ export default function ApprovalsPage() {
         <header className="att-header">
           <div>
             <h1 className="att-header__title">รออนุมัติ</h1>
-            <p className="att-header__sub">คำขอทรัพย์สินภายในบริษัทที่รับผิดชอบ</p>
+            <p className="att-header__sub">
+              คำขอทรัพย์สินภายในบริษัทที่รับผิดชอบ
+            </p>
           </div>
         </header>
         <div className="apr-scope-banner" role="status">
           <div>
-            <strong>สิทธิ์การอนุมัติของท่าน (เฉพาะคำขอทรัพย์สิน):</strong> ใบลาและคำขอแก้ไขเวลาจะถูกส่งตรงถึง
-            Super admin (CEO) เพียงผู้เดียวตามนโยบายบริษัท
+            <strong>สิทธิ์การอนุมัติของท่าน (เฉพาะคำขอทรัพย์สิน):</strong>{" "}
+            ใบลาและคำขอแก้ไขเวลาจะถูกส่งตรงถึง Super admin (CEO)
+            เพียงผู้เดียวตามนโยบายบริษัท
           </div>
-          <StatusBadge variant="info" label={user?.company_name || 'เฉพาะบริษัทที่สังกัด'} />
+          <StatusBadge
+            variant="info"
+            label={user?.company_name || "เฉพาะบริษัทที่สังกัด"}
+          />
         </div>
         <section className="att-card">
           <h2 className="att-card__title">คำขอทรัพย์สินรออนุมัติ</h2>
           <p className="att-cell__sub">
-            คำขอขอยืม ขอคืน และขอเปลี่ยนทรัพย์สินที่ HR และ Admin อนุมัติได้จะแสดงที่หน้านี้เมื่อเปิดใช้
-            Feature 10 (ทรัพย์สิน)
+            คำขอขอยืม ขอคืน และขอเปลี่ยนทรัพย์สินที่ HR และ Admin
+            อนุมัติได้จะแสดงที่หน้านี้เมื่อเปิดใช้ Feature 10 (ทรัพย์สิน)
           </p>
         </section>
       </div>
-    )
+    );
   }
 
-  const leaveCount = meta?.counts?.leave ?? 0
-  const timeCount = meta?.counts?.time_correction ?? 0
-  const totalOpenForGate = leaveCount + timeCount
-  const overdueCount = meta?.overdue ?? 0
-  const gatePassed = filters.status === 'pending' && totalOpenForGate === 0
-  const leavePct = totalOpenForGate > 0 ? Math.round((leaveCount / totalOpenForGate) * 100) : 0
-  const timePct = totalOpenForGate > 0 ? 100 - leavePct : 0
+  const leaveCount = meta?.counts?.leave ?? 0;
+  const timeCount = meta?.counts?.time_correction ?? 0;
+  const filterTotal = leaveCount + timeCount;
+  const overdueCount = meta?.overdue ?? 0;
+  // เงื่อนไขออกรายงานนับคำขอค้างทุกประเภทของเดือนที่เลือกจาก Backend (meta.gate) ไม่ขึ้นกับแท็บหรือสถานะที่เลือก
+  const gateTotal = meta?.gate?.total ?? filterTotal;
+  const gateOverdue = meta?.gate?.overdue ?? overdueCount;
+  const gatePassed = meta?.gate
+    ? meta.gate.passed
+    : filters.status === "pending" && filterTotal === 0;
+  // จำนวนวันก่อนสิ้นเดือนตาม SYSTEM_SETTING.approval_deadline_days ที่ Super admin ตั้ง
+  const deadlineDays = meta?.approval_deadline_days;
+  const deadlineText =
+    deadlineDays === null || deadlineDays === undefined
+      ? "ก่อนกำหนดอนุมัติของบริษัท"
+      : deadlineDays === 0
+        ? "ภายในวันสิ้นเดือน"
+        : `ก่อนสิ้นเดือน ${deadlineDays} วัน`;
+  const leavePct =
+    filterTotal > 0 ? Math.round((leaveCount / filterTotal) * 100) : 0;
+  const timePct = filterTotal > 0 ? 100 - leavePct : 0;
 
   const columns = [
     {
-      key: 'type',
-      label: 'ประเภท',
+      key: "type",
+      label: "ประเภท",
       render: (r) => (
         <StatusBadge
-          variant={r.type === 'leave' ? 'warning' : 'info'}
+          variant={r.type === "leave" ? "warning" : "info"}
           showDot={false}
           label={TYPE_LABELS[r.type] || r.type}
         />
       ),
     },
     {
-      key: 'employee',
-      label: 'พนักงาน',
+      key: "employee",
+      label: "พนักงาน",
       render: (r) => (
         <div className="att-cell">
           <span className="att-cell__main">
             {r.employee.name}
             {r.employee.is_own && (
               <>
-                {' '}
-                <StatusBadge variant="warning" showDot={false} label="คำขอของท่าน" />
+                {" "}
+                <StatusBadge
+                  variant="warning"
+                  showDot={false}
+                  label="คำขอของท่าน"
+                />
               </>
             )}
           </span>
           <span className="att-cell__sub">
-            {r.employee.employee_code} · {r.employee.team ?? 'ไม่มีทีม'} · {r.employee.company}
+            {r.employee.employee_code} · {r.employee.team ?? "ไม่มีทีม"} ·{" "}
+            {r.employee.company}
           </span>
         </div>
       ),
     },
     {
-      key: 'summary',
-      label: 'รายละเอียด',
+      key: "summary",
+      label: "รายละเอียด",
       render: (r) => <span className="att-note">{summaryOf(r)}</span>,
     },
     {
-      key: 'deadline',
-      label: 'กำหนดอนุมัติ',
+      key: "deadline",
+      label: "กำหนดอนุมัติ",
       render: (r) => {
-        const overdue = r.is_open && r.deadline && meta?.server_date && r.deadline < meta.server_date
+        const overdue =
+          r.is_open &&
+          r.deadline &&
+          meta?.server_date &&
+          r.deadline < meta.server_date;
         return r.deadline ? (
           <StatusBadge
-            variant={overdue ? 'danger' : 'neutral'}
+            variant={overdue ? "danger" : "neutral"}
             showDot={Boolean(overdue)}
-            label={`${formatDate(r.deadline)}${overdue ? ' (เลยกำหนด)' : ''}`}
+            label={`${formatDate(r.deadline)}${overdue ? " (เลยกำหนด)" : ""}`}
           />
         ) : (
-          '-'
-        )
+          "-"
+        );
       },
     },
     {
-      key: 'status',
-      label: 'สถานะ',
+      key: "status",
+      label: "สถานะ",
       render: (r) => <RequestStatus status={r.status} />,
     },
     {
-      key: 'open',
-      label: 'จัดการ',
-      align: 'right',
+      key: "open",
+      label: "จัดการ",
+      align: "right",
       render: (r) => (
         <button
           type="button"
           className="btn btn-secondary btn-sm apr-touch-btn"
           onClick={() => {
-            setDetail(null)
-            setDetailError(null)
-            setSelected({ type: r.type, id: r.id })
+            setDetail(null);
+            setDetailError(null);
+            setSelected({ type: r.type, id: r.id });
           }}
         >
           ดูรายละเอียด
         </button>
       ),
     },
-  ]
+  ];
 
-  const d = detail?.detail
-  const isOwn = Boolean(detail?.employee?.is_own)
-  const canDecide = !isOwn && detail?.status === 'pending'
+  const d = detail?.detail;
+  const isOwn = Boolean(detail?.employee?.is_own);
+  const canDecide = !isOwn && detail?.status === "pending";
   const canReject =
-    !isOwn && Boolean(detail) && ['pending', 'need_reason'].includes(detail.status)
+    !isOwn &&
+    Boolean(detail) &&
+    ["pending", "need_reason"].includes(detail.status);
 
   return (
     <div className="att-page">
       <Toast toast={toast} onClose={() => setToast(null)} />
 
-      <header className="att-header">
-        <div>
-          <h1 className="att-header__title">รออนุมัติ</h1>
-          <p className="att-header__sub">
-            กล่องรวมคำขอลา คำขอแก้ไขเวลา และคำขอทรัพย์สิน · อนุมัติครบก่อนสิ้นเดือน 3 วันเพื่อออกรายงานประจำเดือน
-          </p>
-        </div>
-      </header>
-
       {error && (
-        <ErrorMessage error={error} showCode onRetry={() => setRefreshKey((k) => k + 1)} />
+        <ErrorMessage
+          error={error}
+          showCode
+          onRetry={() => setRefreshKey((k) => k + 1)}
+        />
       )}
 
       {/* Monthly Report Approval Gate Banner */}
       {meta && (
         <div
-          className={`apr-gate-banner ${gatePassed ? 'apr-gate-banner--clear' : ''}`}
+          className={`apr-gate-banner ${gatePassed ? "apr-gate-banner--clear" : ""}`}
           role="status"
         >
           <div>
             <strong>
               {gatePassed
-                ? 'สถานะการออกรายงานประจำเดือนพร้อมแล้ว'
-                : 'แจ้งเตือนกำหนดอนุมัติก่อนออกรายงานประจำเดือน'}
+                ? "สถานะการออกรายงานประจำเดือนพร้อมแล้ว"
+                : "แจ้งเตือนกำหนดอนุมัติก่อนออกรายงานประจำเดือน"}
             </strong>
             <div className="apr-gate-banner__sub">
               {gatePassed
-                ? 'ไม่มีคำขอลาหรือคำขอแก้ไขเวลาค้างพิจารณา สามารถดำเนินการออกรายงานประจำเดือนได้'
-                : `ต้องอนุมัติคำขอลาและคำขอแก้ไขเวลาให้ครบก่อนสิ้นเดือน 3 วัน หากยังมีคำขอค้างจะไม่สามารถออกรายงานเดือนนั้นได้${overdueCount > 0 ? ` (เลยกำหนดแล้ว ${overdueCount} รายการ)` : ''}`}
+                ? "ไม่มีคำขอลาหรือคำขอแก้ไขเวลาค้างพิจารณา สามารถดำเนินการออกรายงานประจำเดือนได้"
+                : `ต้องอนุมัติคำขอลาและคำขอแก้ไขเวลาให้ครบ${deadlineText} หากยังมีคำขอค้างจะไม่สามารถออกรายงานเดือนนั้นได้${gateOverdue > 0 ? ` (เลยกำหนดแล้ว ${gateOverdue} รายการ)` : ""}`}
             </div>
           </div>
           <StatusBadge
-            variant={gatePassed ? 'success' : overdueCount > 0 ? 'danger' : 'warning'}
+            variant={
+              gatePassed ? "success" : gateOverdue > 0 ? "danger" : "warning"
+            }
             label={
               gatePassed
-                ? 'พร้อมออกรายงาน'
-                : overdueCount > 0
-                  ? `เลยกำหนด ${overdueCount} รายการ`
-                  : `ค้าง ${totalOpenForGate} รายการ`
+                ? "พร้อมออกรายงาน"
+                : gateOverdue > 0
+                  ? `เลยกำหนด ${gateOverdue} รายการ`
+                  : `ค้าง ${gateTotal} รายการ`
             }
           />
         </div>
@@ -426,22 +460,24 @@ export default function ApprovalsPage() {
           <Kpi
             label="เลยกำหนดอนุมัติ"
             value={overdueCount}
-            hint="ต้องอนุมัติก่อนสิ้นเดือน 3 วัน"
+            hint={`ต้องอนุมัติ${deadlineText}`}
             tone="danger"
           />
         </section>
       )}
 
       {/* Stacked Proportion Bar */}
-      {meta && activeTab !== 'history' && activeTab !== 'asset' && (
+      {meta && activeTab !== "history" && activeTab !== "asset" && (
         <section className="apr-prop-card" aria-label="สัดส่วนคำขอตามประเภท">
           <div className="apr-prop-head">
-            <strong>สัดส่วนคำขอตามตัวกรองปัจจุบัน ({totalOpenForGate} รายการ)</strong>
+            <strong>
+              สัดส่วนคำขอตามตัวกรองปัจจุบัน ({filterTotal} รายการ)
+            </strong>
             <div className="apr-prop-legend">
               <button
                 type="button"
                 className="apr-prop-btn"
-                onClick={() => handleTabChange('leave')}
+                onClick={() => handleTabChange("leave")}
               >
                 <span className="apr-dot apr-dot--leave" />
                 ใบลา <strong>{leaveCount}</strong> ({leavePct}%)
@@ -449,7 +485,7 @@ export default function ApprovalsPage() {
               <button
                 type="button"
                 className="apr-prop-btn"
-                onClick={() => handleTabChange('time_correction')}
+                onClick={() => handleTabChange("time_correction")}
               >
                 <span className="apr-dot apr-dot--time" />
                 ขอแก้เวลา <strong>{timeCount}</strong> ({timePct}%)
@@ -457,7 +493,7 @@ export default function ApprovalsPage() {
             </div>
           </div>
           <div className="apr-bar">
-            {totalOpenForGate > 0 ? (
+            {filterTotal > 0 ? (
               <>
                 {leaveCount > 0 && (
                   <button
@@ -466,7 +502,7 @@ export default function ApprovalsPage() {
                     style={{ width: `${leavePct}%` }}
                     title={`ใบลา: ${leaveCount} รายการ (${leavePct}%)`}
                     aria-label={`กรองเฉพาะใบลา ${leaveCount} รายการ`}
-                    onClick={() => handleTabChange('leave')}
+                    onClick={() => handleTabChange("leave")}
                   />
                 )}
                 {timeCount > 0 && (
@@ -476,12 +512,15 @@ export default function ApprovalsPage() {
                     style={{ width: `${timePct}%` }}
                     title={`ขอแก้เวลา: ${timeCount} รายการ (${timePct}%)`}
                     aria-label={`กรองเฉพาะคำขอแก้เวลา ${timeCount} รายการ`}
-                    onClick={() => handleTabChange('time_correction')}
+                    onClick={() => handleTabChange("time_correction")}
                   />
                 )}
               </>
             ) : (
-              <div className="apr-seg apr-seg--clear" style={{ width: '100%' }} />
+              <div
+                className="apr-seg apr-seg--clear"
+                style={{ width: "100%" }}
+              />
             )}
           </div>
         </section>
@@ -492,9 +531,9 @@ export default function ApprovalsPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'all'}
-          className={`apr-tab ${activeTab === 'all' ? 'apr-tab--active' : ''}`}
-          onClick={() => handleTabChange('all')}
+          aria-selected={activeTab === "all"}
+          className={`apr-tab ${activeTab === "all" ? "apr-tab--active" : ""}`}
+          onClick={() => handleTabChange("all")}
         >
           ทั้งหมด
           {meta && <span className="apr-tab__count">{meta.total}</span>}
@@ -502,9 +541,9 @@ export default function ApprovalsPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'leave'}
-          className={`apr-tab ${activeTab === 'leave' ? 'apr-tab--active' : ''}`}
-          onClick={() => handleTabChange('leave')}
+          aria-selected={activeTab === "leave"}
+          className={`apr-tab ${activeTab === "leave" ? "apr-tab--active" : ""}`}
+          onClick={() => handleTabChange("leave")}
         >
           คำขอลา
           {meta && <span className="apr-tab__count">{leaveCount}</span>}
@@ -512,9 +551,9 @@ export default function ApprovalsPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'time_correction'}
-          className={`apr-tab ${activeTab === 'time_correction' ? 'apr-tab--active' : ''}`}
-          onClick={() => handleTabChange('time_correction')}
+          aria-selected={activeTab === "time_correction"}
+          className={`apr-tab ${activeTab === "time_correction" ? "apr-tab--active" : ""}`}
+          onClick={() => handleTabChange("time_correction")}
         >
           คำขอแก้เวลา
           {meta && <span className="apr-tab__count">{timeCount}</span>}
@@ -522,9 +561,9 @@ export default function ApprovalsPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'asset'}
-          className={`apr-tab ${activeTab === 'asset' ? 'apr-tab--active' : ''}`}
-          onClick={() => handleTabChange('asset')}
+          aria-selected={activeTab === "asset"}
+          className={`apr-tab ${activeTab === "asset" ? "apr-tab--active" : ""}`}
+          onClick={() => handleTabChange("asset")}
         >
           คำขอทรัพย์สิน
           <span className="apr-tab__count">0</span>
@@ -532,21 +571,22 @@ export default function ApprovalsPage() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'history'}
-          className={`apr-tab ${activeTab === 'history' ? 'apr-tab--active' : ''}`}
-          onClick={() => handleTabChange('history')}
+          aria-selected={activeTab === "history"}
+          className={`apr-tab ${activeTab === "history" ? "apr-tab--active" : ""}`}
+          onClick={() => handleTabChange("history")}
         >
           ประวัติที่ดำเนินการแล้ว
         </button>
       </div>
 
       {/* Full-width Table Section */}
-      {activeTab === 'asset' ? (
+      {activeTab === "asset" ? (
         <section className="att-card">
           <h2 className="att-card__title">คำขอทรัพย์สิน</h2>
           <p className="att-cell__sub">
-            คำขอขอยืม ขอคืน และขอเปลี่ยนทรัพย์สินจะแสดงและอนุมัติได้ในแท็บนี้เมื่อเปิดใช้ Feature 10
-            (ทรัพย์สิน)
+            คำขอขอยืม ขอคืน
+            และขอเปลี่ยนทรัพย์สินจะแสดงและอนุมัติได้ในแท็บนี้เมื่อเปิดใช้
+            Feature 10 (ทรัพย์สิน)
           </p>
         </section>
       ) : (
@@ -568,13 +608,13 @@ export default function ApprovalsPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
-                {activeTab !== 'history' && (
+                {activeTab !== "history" && (
                   <select
                     id={statusSelectId}
                     className="input-control apr-touch-input"
                     aria-label="สถานะ"
                     value={filters.status}
-                    onChange={setFilter('status')}
+                    onChange={setFilter("status")}
                   >
                     {Object.entries(REQUEST_STATUS).map(([value, s]) => (
                       <option key={value} value={value}>
@@ -590,7 +630,7 @@ export default function ApprovalsPage() {
                   className="input-control apr-touch-input"
                   aria-label="เดือนของคำขอ"
                   value={filters.month}
-                  onChange={setFilter('month')}
+                  onChange={setFilter("month")}
                 />
               </div>
             }
@@ -606,7 +646,7 @@ export default function ApprovalsPage() {
           aria-modal="true"
           aria-labelledby={detailModalTitleId}
           onClick={(e) => {
-            if (e.target === e.currentTarget) closeDetailModal()
+            if (e.target === e.currentTarget) closeDetailModal();
           }}
         >
           <div className="apr-modal">
@@ -617,8 +657,8 @@ export default function ApprovalsPage() {
                 </h2>
                 {detail && (
                   <p className="att-cell__sub">
-                    {TYPE_LABELS[detail.type] || detail.type} · {detail.employee.name} (
-                    {detail.employee.employee_code})
+                    {TYPE_LABELS[detail.type] || detail.type} ·{" "}
+                    {detail.employee.name} ({detail.employee.employee_code})
                   </p>
                 )}
               </div>
@@ -648,19 +688,22 @@ export default function ApprovalsPage() {
               <div className="att-punch">
                 <div className="apr-modal__meta">
                   <span className="att-cell__sub">
-                    ยื่นเมื่อ {formatDateTime(detail.submitted_at)} · กำหนดอนุมัติ{' '}
-                    {formatDate(detail.deadline)}
+                    ยื่นเมื่อ {formatDateTime(detail.submitted_at)} ·
+                    กำหนดอนุมัติ {formatDate(detail.deadline)}
                   </span>
                   <RequestStatus status={detail.status} />
                 </div>
 
-                {detail.type === 'leave' ? (
+                {detail.type === "leave" ? (
                   <div className="att-punch__times">
                     <div className="att-punch__slot">
                       <span className="att-punch__slot-label">
-                        {d.leave_type_name} · {PERIOD_LABELS[d.period] ?? d.period}
+                        {d.leave_type_name} ·{" "}
+                        {PERIOD_LABELS[d.period] ?? d.period}
                       </span>
-                      <span className="att-punch__slot-value">{d.total_days} วัน</span>
+                      <span className="att-punch__slot-value">
+                        {d.total_days} วัน
+                      </span>
                       <span className="att-cell__sub">
                         {formatDate(d.start_date)} – {formatDate(d.end_date)}
                       </span>
@@ -676,7 +719,9 @@ export default function ApprovalsPage() {
                           type="button"
                           className="btn btn-ghost btn-sm att-attachment apr-touch-btn"
                           title={a.name}
-                          onClick={() => openAttachment(a.id).catch((e) => setDetailError(e))}
+                          onClick={() =>
+                            openAttachment(a.id).catch((e) => setDetailError(e))
+                          }
                         >
                           <span className="att-attachment__name">{a.name}</span>
                         </button>
@@ -690,17 +735,23 @@ export default function ApprovalsPage() {
                         เวลาเดิม · {formatDate(d.work_date)}
                       </span>
                       <span className="att-punch__slot-value">
-                        {formatTime(d.current_check_in)} – {formatTime(d.current_check_out)}
+                        {formatTime(d.current_check_in)} –{" "}
+                        {formatTime(d.current_check_out)}
                       </span>
                       <span className="att-cell__sub">
-                        {d.current_status ? STATUS_LABELS[d.current_status] : 'ไม่มีการลงเวลา'}
+                        {d.current_status
+                          ? STATUS_LABELS[d.current_status]
+                          : "ไม่มีการลงเวลา"}
                       </span>
                     </div>
                     <div className="att-punch__slot">
                       <span className="att-punch__slot-label">ขอแก้เป็น</span>
                       <span className="att-punch__slot-value">
-                        {d.new_check_in ? formatTime(d.new_check_in) : 'คงเดิม'} –{' '}
-                        {d.new_check_out ? formatTime(d.new_check_out) : 'คงเดิม'}
+                        {d.new_check_in ? formatTime(d.new_check_in) : "คงเดิม"}{" "}
+                        –{" "}
+                        {d.new_check_out
+                          ? formatTime(d.new_check_out)
+                          : "คงเดิม"}
                       </span>
                       <span className="att-cell__sub">
                         อนุมัติแล้วระบบคำนวณสถานะสายและขาดใหม่ให้อัตโนมัติ
@@ -710,12 +761,16 @@ export default function ApprovalsPage() {
                 )}
 
                 <div className="att-cell">
-                  <span className="att-punch__slot-label">เหตุผลของพนักงาน</span>
-                  <span>{d.reason || '-'}</span>
+                  <span className="att-punch__slot-label">
+                    เหตุผลของพนักงาน
+                  </span>
+                  <span>{d.reason || "-"}</span>
                 </div>
 
                 <div className="att-cell">
-                  <span className="att-punch__slot-label">ประวัติการอนุมัติ</span>
+                  <span className="att-punch__slot-label">
+                    ประวัติการอนุมัติ
+                  </span>
                   {detail.history.length === 0 && (
                     <span className="att-cell__sub">ยังไม่มีการดำเนินการ</span>
                   )}
@@ -728,7 +783,7 @@ export default function ApprovalsPage() {
                           </div>
                           <div className="att-cell__sub">
                             {formatDateTime(h.acted_at)}
-                            {h.comment ? ` — ${h.comment}` : ''}
+                            {h.comment ? ` — ${h.comment}` : ""}
                           </div>
                         </div>
                       ))}
@@ -738,17 +793,18 @@ export default function ApprovalsPage() {
 
                 {isOwn && detail.is_open && (
                   <div className="att-toast att-toast--warning" role="note">
-                    คำขอนี้เป็นของท่านเอง ต้องให้ Super admin ท่านอื่นเป็นผู้อนุมัติ
+                    คำขอนี้เป็นของท่านเอง ต้องให้ Super admin
+                    ท่านอื่นเป็นผู้อนุมัติ
                   </div>
                 )}
 
                 {(canDecide || canReject) && (
                   <div className="apr-modal__foot">
-                    {canDecide && detail.type === 'leave' && (
+                    {canDecide && detail.type === "leave" && (
                       <button
                         type="button"
                         className="btn btn-secondary apr-touch-btn"
-                        onClick={() => setAction('askReason')}
+                        onClick={() => setAction("askReason")}
                       >
                         ขอเหตุผลเพิ่ม
                       </button>
@@ -757,7 +813,7 @@ export default function ApprovalsPage() {
                       <button
                         type="button"
                         className="btn btn-danger apr-touch-btn"
-                        onClick={() => setAction('reject')}
+                        onClick={() => setAction("reject")}
                       >
                         ปฏิเสธ
                       </button>
@@ -766,7 +822,7 @@ export default function ApprovalsPage() {
                       <button
                         type="button"
                         className="btn btn-primary apr-touch-btn"
-                        onClick={() => setAction('approve')}
+                        onClick={() => setAction("approve")}
                       >
                         อนุมัติ
                       </button>
@@ -781,21 +837,21 @@ export default function ApprovalsPage() {
 
       <ConfirmDialog
         open={Boolean(action)}
-        title={action ? ACTIONS[action].title : ''}
+        title={action ? ACTIONS[action].title : ""}
         description={
           detail
             ? `${TYPE_LABELS[detail.type] || detail.type} ของ ${detail.employee.name} · ${summaryOf(detail)}`
-            : ''
+            : ""
         }
-        confirmLabel={action ? ACTIONS[action].confirm : 'ยืนยัน'}
-        variant={action ? ACTIONS[action].variant : 'primary'}
+        confirmLabel={action ? ACTIONS[action].confirm : "ยืนยัน"}
+        variant={action ? ACTIONS[action].variant : "primary"}
         showReason
         requireReason={action ? ACTIONS[action].requireReason : false}
-        reasonLabel={action ? ACTIONS[action].label : ''}
+        reasonLabel={action ? ACTIONS[action].label : ""}
         loading={saving}
         onConfirm={confirmAction}
         onCancel={() => setAction(null)}
       />
     </div>
-  )
+  );
 }
