@@ -11724,6 +11724,279 @@
       ]
     },
     {
+      "name": "F12 Dashboard",
+      "item": [
+        {
+          "name": "หน้าแรก: ภาพรวมส่วนตัว",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboard/personal",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "personal"
+              ]
+            },
+            "description": "ทุก role · ภาพรวมบริษัทของตน (Lead: ภาพรวมทีม) เป็นตัวเลขรวมเท่านั้น · แจ้งเตือนส่วนตัว และวันหยุดถัดไปตามปฏิทินของพนักงาน · บัญชีที่ไม่ผูกพนักงานได้ 409 NO_EMPLOYEE_RECORD"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/dashboard/personal",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "dashboard",
+                    "personal"
+                  ]
+                },
+                "description": "ทุก role · ภาพรวมบริษัทของตน (Lead: ภาพรวมทีม) เป็นตัวเลขรวมเท่านั้น · แจ้งเตือนส่วนตัว และวันหยุดถัดไปตามปฏิทินของพนักงาน · บัญชีที่ไม่ผูกพนักงานได้ 409 NO_EMPLOYEE_RECORD"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"server_time\": \"2027-03-10T10:00:00+07:00\",\n    \"server_date\": \"2027-03-10\",\n    \"server_date_label\": \"พุธ 10 มี.ค. 2570\",\n    \"company_id\": 1,\n    \"company_name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n    \"team_name\": \"ทีมพัฒนา\",\n    \"pending_actions\": [\n      {\n        \"id\": \"leave-need-reason-12\",\n        \"title\": \"ใบลาถูกขอเหตุผลเพิ่มเติม\",\n        \"subtitle\": \"ลากิจ 20 มี.ค. 2570 · แก้ไขเหตุผลได้อีก 1 ครั้ง\",\n        \"badge_label\": \"ต้องดำเนินการ\",\n        \"badge_variant\": \"warning\",\n        \"to\": \"/leave\"\n      }\n    ],\n    \"overview\": {\n      \"scope_type\": \"company\",\n      \"scope_label\": \"ภาพรวมบริษัท ตัวอย่าง หนึ่ง จำกัดวันนี้\",\n      \"total\": 18,\n      \"on_time\": 12,\n      \"late\": 2,\n      \"absent_half_morning\": 1,\n      \"on_leave\": 1,\n      \"not_checked_in\": 2\n    },\n    \"upcoming_holiday\": {\n      \"date\": \"2027-04-06\",\n      \"date_label\": \"6 เม.ย. 2570\",\n      \"name\": \"วันจักรี\"\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Dashboard ผู้ดูแล",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dashboard/admin?company_id=&date=&team_id=&period_months=6&chart_scope=all&employee_id=&include_resigned=0&status_filter=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "admin"
+              ],
+              "query": [
+                {
+                  "key": "company_id",
+                  "value": "",
+                  "description": "ไม่บังคับ · SA เลือกบริษัท (ไม่ระบุ = ทั้งหมด) · คนอื่นขอบริษัทอื่นได้ 404"
+                },
+                {
+                  "key": "company_ids[]",
+                  "value": "",
+                  "description": "ไม่บังคับ · SA เลือกได้หลายบริษัท ส่งซ้ำได้ (ไม่ส่ง = ทุกบริษัท) · Admin/HR ส่งบริษัทอื่นได้ 404",
+                  "disabled": true
+                },
+                {
+                  "key": "date",
+                  "value": "",
+                  "description": "ไม่บังคับ · YYYY-MM-DD ไม่เกินวันนี้ ดูสถานะย้อนหลัง (อนาคตได้ 422)"
+                },
+                {
+                  "key": "team_id",
+                  "value": "",
+                  "description": "ไม่บังคับ · ทีมนอกขอบเขตได้ 404 TEAM_NOT_FOUND"
+                },
+                {
+                  "key": "period_months",
+                  "value": "6",
+                  "description": "ไม่บังคับ · 3, 6, 9, 12"
+                },
+                {
+                  "key": "chart_scope",
+                  "value": "all",
+                  "description": "ไม่บังคับ · all, team, person (ค่าเริ่มต้น Lead = team)"
+                },
+                {
+                  "key": "employee_id",
+                  "value": "",
+                  "description": "ไม่บังคับ · ใช้กับ chart_scope=person (ไม่ระบุ = ตนเอง)"
+                },
+                {
+                  "key": "include_resigned",
+                  "value": "0",
+                  "description": "ไม่บังคับ · รวมผู้ลาออกในกราฟย้อนหลัง"
+                },
+                {
+                  "key": "status_filter",
+                  "value": "",
+                  "description": "ไม่บังคับ · ALL, on_time, late, absent_half_morning, on_leave, not_checked_in (กรองเฉพาะรายชื่อ)"
+                }
+              ]
+            },
+            "description": "SA, ADMIN, HR, LEAD · Employee ได้ 403 · Lead เห็นเฉพาะทีมตน และ workforce = null, action_center = [] · assets = null จนกว่าจะทำ Feature 10"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/dashboard/admin?company_id=&date=&team_id=&period_months=6&chart_scope=all&employee_id=&include_resigned=0&status_filter=",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "dashboard",
+                    "admin"
+                  ],
+                  "query": [
+                    {
+                      "key": "company_id",
+                      "value": "",
+                      "description": "ไม่บังคับ · SA เลือกบริษัท (ไม่ระบุ = ทั้งหมด) · คนอื่นขอบริษัทอื่นได้ 404"
+                    },
+                    {
+                      "key": "company_ids[]",
+                      "value": "",
+                      "description": "ไม่บังคับ · SA เลือกได้หลายบริษัท ส่งซ้ำได้ (ไม่ส่ง = ทุกบริษัท) · Admin/HR ส่งบริษัทอื่นได้ 404",
+                      "disabled": true
+                    },
+                    {
+                      "key": "date",
+                      "value": "",
+                      "description": "ไม่บังคับ · YYYY-MM-DD ไม่เกินวันนี้ ดูสถานะย้อนหลัง (อนาคตได้ 422)"
+                    },
+                    {
+                      "key": "team_id",
+                      "value": "",
+                      "description": "ไม่บังคับ · ทีมนอกขอบเขตได้ 404 TEAM_NOT_FOUND"
+                    },
+                    {
+                      "key": "period_months",
+                      "value": "6",
+                      "description": "ไม่บังคับ · 3, 6, 9, 12"
+                    },
+                    {
+                      "key": "chart_scope",
+                      "value": "all",
+                      "description": "ไม่บังคับ · all, team, person (ค่าเริ่มต้น Lead = team)"
+                    },
+                    {
+                      "key": "employee_id",
+                      "value": "",
+                      "description": "ไม่บังคับ · ใช้กับ chart_scope=person (ไม่ระบุ = ตนเอง)"
+                    },
+                    {
+                      "key": "include_resigned",
+                      "value": "0",
+                      "description": "ไม่บังคับ · รวมผู้ลาออกในกราฟย้อนหลัง"
+                    },
+                    {
+                      "key": "status_filter",
+                      "value": "",
+                      "description": "ไม่บังคับ · ALL, on_time, late, absent_half_morning, on_leave, not_checked_in (กรองเฉพาะรายชื่อ)"
+                    }
+                  ]
+                },
+                "description": "SA, ADMIN, HR, LEAD · Employee ได้ 403 · Lead เห็นเฉพาะทีมตน และ workforce = null, action_center = [] · assets = null จนกว่าจะทำ Feature 10"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"server_time\": \"2027-03-10T10:00:00+07:00\",\n    \"server_date\": \"2027-03-10\",\n    \"server_date_label\": \"พุธ 10 มี.ค. 2570\",\n    \"calendar_year\": 2027,\n    \"calendar_year_be\": 2570,\n    \"as_of_date\": \"2027-03-10\",\n    \"as_of_date_label\": \"พุธ 10 มี.ค. 2570\",\n    \"is_today\": true,\n    \"generated_at\": \"2027-03-10T10:00:00+07:00\",\n    \"scope\": {\n      \"company_id\": 1,\n      \"company_ids\": [\n        1\n      ],\n      \"all_companies\": false,\n      \"team_id\": null,\n      \"chart_scope\": \"all\",\n      \"period_months\": 6\n    },\n    \"rules\": {\n      \"work_in_time\": \"09:30\",\n      \"late_cutoff_time\": \"09:40\",\n      \"late_threshold_count\": 3\n    },\n    \"companies\": [\n      {\n        \"id\": 1,\n        \"name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n        \"branch\": \"สำนักงานใหญ่\",\n        \"label\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด — สำนักงานใหญ่\"\n      }\n    ],\n    \"action_center\": [\n      {\n        \"id\": \"probation-due\",\n        \"title\": \"ทดลองงานใกล้ครบกำหนด\",\n        \"subtitle\": \"รอบ 15 วัน: 1 คน · รอบ 119 วัน: 2 คน\",\n        \"count\": 3,\n        \"count_label\": \"3 คน\",\n        \"variant\": \"warning\",\n        \"to\": \"/admin/probation\"\n      }\n    ],\n    \"today_status\": {\n      \"kpi\": {\n        \"total\": 18,\n        \"on_time\": 12,\n        \"late\": 2,\n        \"absent_half_morning\": 1,\n        \"on_leave\": 1,\n        \"not_checked_in\": 2\n      },\n      \"teams\": [\n        {\n          \"company_id\": 1,\n          \"company_name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n          \"team_id\": 1,\n          \"team_name\": \"ทีมพัฒนา\",\n          \"lead_name\": \"นายหัวหน้า ตัวอย่าง\",\n          \"total\": 6,\n          \"on_time\": 4,\n          \"late\": 1,\n          \"absent_half_morning\": 0,\n          \"on_leave\": 1,\n          \"not_checked_in\": 0\n        }\n      ],\n      \"employees\": [\n        {\n          \"id\": 5,\n          \"employee_code\": \"YES905\",\n          \"full_name\": \"นายสมมติ ทดสอบ\",\n          \"company_id\": 1,\n          \"company_name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n          \"team_id\": 1,\n          \"team_name\": \"ทีมพัฒนา\",\n          \"check_in_at\": \"09:35\",\n          \"status\": \"late\",\n          \"is_exempted\": false\n        }\n      ]\n    },\n    \"history\": [\n      {\n        \"month\": \"2027-03\",\n        \"month_label\": \"มี.ค.\",\n        \"attendance_rate\": 92.5,\n        \"records\": 40\n      }\n    ],\n    \"watchlist\": [\n      {\n        \"employee_id\": 5,\n        \"employee_code\": \"YES905\",\n        \"full_name\": \"นายสมมติ ทดสอบ\",\n        \"company_id\": 1,\n        \"company_name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n        \"team_id\": 1,\n        \"team_name\": \"ทีมพัฒนา\",\n        \"late_count\": 2,\n        \"late_count_limit\": 3,\n        \"converted_absences\": 0,\n        \"remainder\": 2,\n        \"records\": [\n          {\n            \"id\": 41,\n            \"work_date\": \"2027-03-10\",\n            \"date_label\": \"พ. 10 มี.ค. 2570\",\n            \"check_in_at\": \"09:35 น.\",\n            \"location_label\": \"สำนักงานใหญ่ · 203.0.113.10\",\n            \"is_exempted\": false,\n            \"note\": \"\"\n          }\n        ]\n      }\n    ],\n    \"upcoming_events\": [\n      \"วันหยุดถัดไป: 6 เม.ย. 2570 วันจักรี\",\n      \"วันเกิดใกล้ถึง: นายสมมติ ทดสอบ (อีก 2 วัน)\"\n    ],\n    \"leave_quotas\": [\n      {\n        \"employee_id\": 5,\n        \"employee_code\": \"YES905\",\n        \"full_name\": \"นายสมมติ ทดสอบ\",\n        \"company_id\": 1,\n        \"company_name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n        \"team_id\": 1,\n        \"team_name\": \"ทีมพัฒนา\",\n        \"role\": \"EMP\",\n        \"role_rank\": 1,\n        \"eligibility_status\": \"active\",\n        \"probation_days\": null,\n        \"annual\": {\n          \"entitled\": 6,\n          \"used\": 1,\n          \"remaining\": 5\n        },\n        \"personal\": {\n          \"entitled\": 3,\n          \"used\": 0,\n          \"remaining\": 3\n        },\n        \"sick\": {\n          \"entitled\": 30,\n          \"used\": 2,\n          \"remaining\": 28\n        },\n        \"maternity\": {\n          \"entitled\": 120,\n          \"used\": 0,\n          \"remaining\": 120\n        },\n        \"quotas\": [\n          {\n            \"leave_type_id\": 1,\n            \"leave_type_name\": \"พักร้อน\",\n            \"carried\": 0,\n            \"entitled\": 6,\n            \"used\": 1,\n            \"remaining\": 5\n          }\n        ]\n      }\n    ],\n    \"workforce\": {\n      \"active\": 18,\n      \"thai\": 15,\n      \"foreign\": 3,\n      \"permanent\": 10,\n      \"probation\": 6,\n      \"other\": 2,\n      \"resigned\": 1,\n      \"assets\": null\n    }\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "F14 ตั้งค่าระบบและประวัติระบบ",
       "item": [
         {

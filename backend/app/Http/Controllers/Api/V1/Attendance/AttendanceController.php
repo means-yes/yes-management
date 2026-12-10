@@ -36,7 +36,7 @@ class AttendanceController extends Controller
         if ($employee === null) {
             throw new ApiException(409, 'NO_EMPLOYEE_RECORD', 'บัญชีนี้ยังไม่ผูกกับข้อมูลพนักงาน กรุณาติดต่อฝ่ายบุคคล');
         }
-        ['setting' => $setting, 'employment' => $employment] = AttendanceRecorder::rulesFor($employee);
+        ['setting' => $setting] = AttendanceRecorder::rulesFor($employee);
         $now = now();
 
         $attendance = Attendance::with('location')->where('employee_id', $employee->id)->whereDate('work_date', $now->toDateString())->first();
@@ -44,14 +44,15 @@ class AttendanceController extends Controller
             'date' => $now->toDateString(),
             'server_time' => $now->toIso8601String(),
             'is_holiday' => AttendanceRecorder::isHoliday($employee, $now),
-            'work_in_time' => substr($employment->work_in_time, 0, 5),
-            'work_out_time' => substr($employment->work_out_time, 0, 5),
+            // เวลาเข้า-เลิกงานของบริษัทที่ Super admin ตั้ง ใช้กับทุกคน (ไม่ใช้ EMPLOYMENT.work_in_time · ตัดสินใจ 10 ธ.ค. 2569)
+            'work_in_time' => substr($setting->work_start, 0, 5),
+            'work_out_time' => substr($setting->work_end, 0, 5),
             'checkin_open_time' => substr($setting->checkin_open_time, 0, 5),
             'late_threshold' => substr($setting->late_threshold, 0, 5),
             // check out ได้ตั้งแต่เวลาเลิกงานของบริษัท
             'checkout_open_time' => substr($setting->work_end, 0, 5),
-            // test-plan L12: แจ้งเตือนก่อน work_in_time ของแต่ละคนตาม reminder_minutes (ช่องทางส่งอยู่ใน Feature 11)
-            'reminder_at' => LateRule::reminderTime($employment->work_in_time, $setting->reminder_minutes),
+            // test-plan L12: แจ้งเตือนก่อนเวลาเข้างานของบริษัทตาม reminder_minutes (ช่องทางส่งอยู่ใน Feature 11)
+            'reminder_at' => LateRule::reminderTime($setting->work_start, $setting->reminder_minutes),
             'year_summary' => AttendanceRecorder::yearSummary($employee, $now->year, $setting),
         ];
 

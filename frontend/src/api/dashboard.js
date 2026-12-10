@@ -1,3 +1,4 @@
+import { devTimeHeaders } from './attendance.js'
 import { apiRequest } from './client.js'
 
 const isDevMockEnabled = () => import.meta.env.VITE_USE_DEV_MOCK === 'true'
@@ -164,7 +165,7 @@ export function mapDashboardError(err) {
 
 export async function getPersonalDashboard({ actorRole = 'EMP', actorTeamId = 1, actorCompanyId = 1 } = {}) {
   if (!isDevMockEnabled()) {
-    return apiRequest('/v1/dashboard/personal', { method: 'GET' })
+    return apiRequest('/v1/dashboard/personal', { method: 'GET', headers: devTimeHeaders() })
   }
 
   const isLead = actorRole === 'LEAD'
@@ -229,6 +230,8 @@ export async function getPersonalDashboard({ actorRole = 'EMP', actorTeamId = 1,
 
 export async function getAdminDashboard({
   company_id = '',
+  company_ids = [],
+  date = '',
   period_months = 6,
   chart_scope = 'all',
   include_resigned = false,
@@ -241,13 +244,15 @@ export async function getAdminDashboard({
   if (!isDevMockEnabled()) {
     const params = new URLSearchParams()
     if (company_id) params.set('company_id', String(company_id))
+    for (const id of company_ids) params.append('company_ids[]', String(id))
+    if (date) params.set('date', date)
     if (period_months) params.set('period_months', String(period_months))
     if (chart_scope) params.set('chart_scope', chart_scope)
     if (include_resigned) params.set('include_resigned', '1')
     if (team_id) params.set('team_id', String(team_id))
     if (status_filter) params.set('status_filter', status_filter)
     const qs = params.toString()
-    return apiRequest(`/v1/dashboard/admin${qs ? `?${qs}` : ''}`, { method: 'GET' })
+    return apiRequest(`/v1/dashboard/admin${qs ? `?${qs}` : ''}`, { method: 'GET', headers: devTimeHeaders() })
   }
 
   const isSA = actorRole === 'SA'
@@ -392,6 +397,11 @@ export async function getAdminDashboard({
       server_time: '2026-12-10T09:21:00+07:00',
       server_date_label: 'พฤหัสบดี 10 ธ.ค. 2569',
       calendar_year_be: 2569,
+      server_date: '2026-12-10',
+      as_of_date: date || '2026-12-10',
+      as_of_date_label: date ? date : 'พฤหัสบดี 10 ธ.ค. 2569',
+      is_today: !date || date === '2026-12-10',
+      generated_at: '2026-12-10T09:21:00+07:00',
       rules: {
         work_in_time: '09:30',
         late_cutoff_time: '09:40',

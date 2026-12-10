@@ -5,11 +5,32 @@ import { apiRequest, ApiError } from './client.js'
 // devNow: เวลาที่ส่งเป็น header X-Dev-Now ("YYYY-MM-DD HH:mm:ss") · devCoords: พิกัดที่ใช้แทน GPS
 // เวอร์ชันที่ build ใช้งานจริง (import.meta.env.DEV = false) ไม่ส่ง header และไม่ใช้พิกัดที่กรอกเอง
 
-let devNow = null
+// เก็บเวลาทดสอบใน sessionStorage จนกว่าผู้ใช้จะปิดเอง เพื่อให้หน้าอื่น (เช่น Dashboard) ใช้เวลาเดียวกับหน้าลงเวลา
+const DEV_NOW_KEY = 'yes.devNow'
+
+function readStoredDevNow() {
+  if (!import.meta.env.DEV || typeof sessionStorage === 'undefined') return null
+  return sessionStorage.getItem(DEV_NOW_KEY)
+}
+
+let devNow = readStoredDevNow()
 let devCoords = null
 
 export function setDevNow(value) {
   devNow = import.meta.env.DEV && value ? value : null
+  if (typeof sessionStorage === 'undefined') return
+  if (devNow) sessionStorage.setItem(DEV_NOW_KEY, devNow)
+  else sessionStorage.removeItem(DEV_NOW_KEY)
+}
+
+/** เวลาทดสอบที่ใช้อยู่ ("YYYY-MM-DD HH:mm:ss") หรือ null เมื่อใช้เวลาจริง */
+export function getDevNow() {
+  return devNow
+}
+
+/** header เวลาทดสอบสำหรับ API อื่นที่ต้องใช้เวลาเดียวกับหน้าลงเวลา (Backend รับเฉพาะ APP_ENV=local) */
+export function devTimeHeaders() {
+  return devNow ? { 'X-Dev-Now': devNow } : {}
 }
 
 /** ใช้พิกัดที่กรอกเองแทน GPS · { latitude: null, longitude: null } = จำลองกรณีไม่ส่งพิกัด */
@@ -23,9 +44,7 @@ const api = {
   delete: (path) => apiRequest(path, { method: 'DELETE', headers: devHeaders() }),
 }
 
-function devHeaders() {
-  return devNow ? { 'X-Dev-Now': devNow } : {}
-}
+const devHeaders = devTimeHeaders
 
 /** ล้างการลงเวลาของวันนี้ (ตามเวลาทดสอบ) ของตนเอง · route มีเฉพาะ Backend APP_ENV=local */
 export function devResetToday() {

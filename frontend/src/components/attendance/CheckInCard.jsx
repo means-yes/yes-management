@@ -12,6 +12,13 @@ import {
 } from '../../api/attendance.js'
 import { StatusBadge } from '../common/index.js'
 
+/** 'HH:MM' หรือ 'HH:MM:SS' → วินาทีนับจากเที่ยงคืน · ใช้เทียบกับนาฬิกาเซิร์ฟเวอร์เพื่อเปิดปิดปุ่มตามกติกาบริษัท */
+function toSeconds(time) {
+  const match = String(time || '').match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/)
+  if (!match) return null
+  return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3] || 0)
+}
+
 const STATUS_BADGE_MAP = {
   on_time: { variant: 'success', label: 'มาตรงเวลา' },
   late: { variant: 'warning', label: 'สาย' },
@@ -102,8 +109,8 @@ export default function CheckInCard({
     setActionError(null)
     setSuccessMsg('')
     try {
-      const pos = await getCurrentGpsPosition()
-      const res = await checkOut(pos)
+      // check out ไม่ตรวจ Wi-Fi และ GPS (ยืนยัน 10 ธ.ค. 2569) จึงไม่ขอตำแหน่ง ผู้ใช้ที่ปิดสิทธิ์ GPS หรืออยู่นอกบริษัทก็ check out ได้
+      const res = await checkOut()
       setSuccessMsg('บันทึกเวลาออกงานเรียบร้อยแล้ว')
       onAttendanceUpdated?.(res)
     } catch (err) {
@@ -112,6 +119,13 @@ export default function CheckInCard({
       setSubmitting(false)
     }
   }, [onAttendanceUpdated])
+
+  // เปิดปุ่มตามเวลาเปิดรับที่ Super admin ตั้ง (Backend ตรวจซ้ำเสมอ ปุ่มนี้ช่วยให้ผู้ใช้ไม่กดก่อนเวลา)
+  const nowSec = clock ? clock.hours * 3600 + clock.minutes * 60 + clock.seconds : null
+  const checkinOpenSec = toSeconds(rules?.checkin_open_time)
+  const checkoutOpenSec = toSeconds(rules?.checkout_open_time)
+  const beforeCheckinOpen = nowSec !== null && checkinOpenSec !== null && nowSec < checkinOpenSec
+  const beforeCheckoutOpen = nowSec !== null && checkoutOpenSec !== null && nowSec < checkoutOpenSec
 
   const hasCheckedIn = Boolean(today?.check_in_at)
   const hasCheckedOut = Boolean(today?.check_out_at)
@@ -158,10 +172,15 @@ export default function CheckInCard({
             <button
               type="button"
               className="att-btn att-btn--primary"
-              disabled={submitting}
+              disabled={submitting || beforeCheckinOpen}
               onClick={handleCheckIn}
+              title={beforeCheckinOpen ? `เปิดรับ check in ตั้งแต่ ${rules.checkin_open_time} น.` : undefined}
             >
-              {submitting ? 'กำลังบันทึก...' : 'เช็คอินเข้างาน'}
+              {submitting
+                ? 'กำลังบันทึก...'
+                : beforeCheckinOpen
+                  ? `เช็คอินได้ตั้งแต่ ${rules.checkin_open_time} น.`
+                  : 'เช็คอินเข้างาน'}
             </button>
           ) : (
             <button type="button" className="att-btn att-btn--success" disabled>
@@ -172,14 +191,17 @@ export default function CheckInCard({
           <button
             type="button"
             className="att-btn att-btn--secondary"
-            disabled={!hasCheckedIn || hasCheckedOut || submitting}
+            disabled={!hasCheckedIn || hasCheckedOut || submitting || beforeCheckoutOpen}
             onClick={handleCheckOut}
+            title={beforeCheckoutOpen ? `check out ได้ตั้งแต่ ${rules.checkout_open_time} น.` : undefined}
           >
             {hasCheckedOut
               ? `เช็คเอาต์แล้ว (${today.check_out_at} น.)`
               : submitting && hasCheckedIn
                 ? 'กำลังบันทึก...'
-                : 'เช็คเอาต์ออกงาน (ไม่บังคับ)'}
+                : hasCheckedIn && beforeCheckoutOpen
+                  ? `เช็คเอาต์ได้ตั้งแต่ ${rules.checkout_open_time} น.`
+                  : 'เช็คเอาต์ออกงาน (ไม่บังคับ)'}
           </button>
         </div>
       </div>
@@ -187,7 +209,7 @@ export default function CheckInCard({
       <div className="att-cond-grid">
         <div className="att-cond-box">
           <div className="att-cond-box__top">
-            <span className="att-cond-box__label">เงื่อนไขที่ 1 · Wi-Fi IP บริษัท</span>
+            <span className="att-cond-box__label">เงื่อนไข check in ข้อ 1 · Wi-Fi IP บริษัท</span>
             <StatusBadge
               variant={today?.wifi_verified ? 'success' : 'warning'}
               label={today?.wifi_verified ? 'ผ่าน' : 'รอตรวจสอบ'}
@@ -201,7 +223,7 @@ export default function CheckInCard({
 
         <div className="att-cond-box">
           <div className="att-cond-box__top">
-            <span className="att-cond-box__label">เงื่อนไขที่ 2 · ระยะห่าง GPS</span>
+            <span className="att-cond-box__label">เงื่อนไข check in ข้อ 2 · ระยะห่าง GPS</span>
             <StatusBadge
               variant={
                 gpsState.status === 'error'
@@ -255,7 +277,7 @@ export default function CheckInCard({
 
       <p className="att-card__footer-note">
         {rules?.checkin_open_time && rules?.late_cutoff_time
-          ? `เปิดรับการลงเวลาตั้งแต่ ${rules.checkin_open_time} น. · เกณฑ์ขาดครึ่งเช้าหลัง ${rules.late_cutoff_time} น. · ระบบอ้างอิงเวลาจากเซิร์ฟเวอร์เท่านั้น`
+          ? `เปิดรับ check in ตั้งแต่ ${rules.checkin_open_time} น. · เกณฑ์ขาดครึ่งเช้าตั้งแต่ ${rules.late_cutoff_time} น.${rules.checkout_open_time ? ` · check out ได้ตั้งแต่ ${rules.checkout_open_time} น. โดยไม่ต้องอยู่ในเครือข่ายหรือพื้นที่บริษัท` : ''} · ระบบอ้างอิงเวลาจากเซิร์ฟเวอร์เท่านั้น`
           : 'ระบบอ้างอิงเวลาและกติกาการลงเวลาจากเซิร์ฟเวอร์เท่านั้น'}
       </p>
     </section>

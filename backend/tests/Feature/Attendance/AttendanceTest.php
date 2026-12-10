@@ -174,15 +174,45 @@ class AttendanceTest extends EmployeeTestCase
             ->assertJsonPath('data.check_in', Carbon::parse('2027-03-01 09:35:00', 'Asia/Bangkok')->toIso8601String());
     }
 
-    public function test_status_follows_individual_work_in_time_and_shared_threshold(): void
+    public function test_status_follows_company_work_start_not_individual_work_in_time(): void
     {
+        // เวลาเข้างานรายคนที่บันทึกไว้ไม่มีผลต่อการคิดสาย ทุกคนใช้เวลาเข้างานของบริษัท (ตัดสินใจ 10 ธ.ค. 2569)
         $this->prepare('emp', '08:30:00');
         $this->at('2027-03-01 08:45:00');
-        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'late'); // L6
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'on_time');
 
-        $this->prepare('lead', '08:30:00');
         $this->at('2027-03-01 09:40:00');
         $this->checkIn('lead')->assertCreated()->assertJsonPath('data.status', 'absent_half_morning'); // L15
+    }
+
+    public function test_work_start_edited_by_ceo_applies_immediately(): void
+    {
+        // CEO เลื่อนเวลาเข้างานเร็วขึ้นเป็น 09:00 · พนักงานที่บันทึกเวลารายคนไว้ 09:30 ต้องถูกคิดสายจาก 09:00
+        $this->configure($this->companyA, ['work_start' => '09:00:00']);
+        $this->at('2027-03-01 09:15:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'late');
+
+        // CEO เลื่อนเวลาเข้างานช้าลงเป็น 10:00 และเวลาตัดเป็น 10:10 · มา 09:45 ยังตรงเวลา
+        $this->configure($this->companyA, ['work_start' => '10:00:00', 'late_threshold' => '10:10:00']);
+        $this->checkIn('lead')->assertStatus(201);
+        $this->at('2027-03-01 09:45:00');
+        $this->as('hr')->withServerVariables(['REMOTE_ADDR' => self::OFFICE_IP])
+            ->postJson('/api/v1/attendances/check-in', ['latitude' => self::LAT, 'longitude' => self::LNG])
+            ->assertCreated()->assertJsonPath('data.status', 'on_time');
+    }
+
+    public function test_checkin_open_time_edited_by_ceo_applies_immediately(): void
+    {
+        $this->configure($this->companyA, ['checkin_open_time' => '09:00:00']);
+        $this->at('2027-03-01 08:45:00');
+        $this->checkIn()->assertStatus(422)->assertJsonPath('code', 'CHECKIN_NOT_OPEN');
+    }
+
+    public function test_employee_without_employment_record_can_still_check_in(): void
+    {
+        Employment::where('employee_id', $this->employeeId('emp'))->delete();
+        $this->at('2027-03-01 09:20:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'on_time');
     }
 
     public function test_late_threshold_is_read_from_settings(): void
@@ -232,16 +262,18 @@ class AttendanceTest extends EmployeeTestCase
             ->assertJsonPath('meta.year_summary.total_half_morning_absences', 1);
     }
 
-    public function test_today_returns_rules_and_reminder_time(): void
+    public function test_today_returns_company_rules_and_reminder_time(): void
     {
-        $this->prepare('emp', '08:30:00');
+        $this->prepare('emp', '08:30:00'); // ค่ารายคนไม่ถูกใช้
+        $this->configure($this->companyA, ['work_start' => '09:00:00', 'work_end' => '18:00:00']);
         $this->at('2027-03-01 08:00:00');
 
         $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()
             ->assertJsonPath('data', null)
-            ->assertJsonPath('meta.work_in_time', '08:30')
+            ->assertJsonPath('meta.work_in_time', '09:00')
+            ->assertJsonPath('meta.work_out_time', '18:00')
             ->assertJsonPath('meta.checkin_open_time', '08:30')
-            ->assertJsonPath('meta.reminder_at', '08:20'); // L12
+            ->assertJsonPath('meta.reminder_at', '08:50'); // L12
     }
 
     public function test_company_without_rules_cannot_check_in(): void

@@ -5,7 +5,6 @@ namespace App\Support\Attendance;
 use App\Exceptions\ApiException;
 use App\Models\Attendance;
 use App\Models\Employee;
-use App\Models\Employment;
 use App\Models\Holiday;
 use App\Models\OfficeLocation;
 use App\Models\SystemSetting;
@@ -19,23 +18,28 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * ขั้นตอนลงเวลา (Feature 4) · ทุกเวลาใช้ now() ของเซิร์ฟเวอร์ ไม่รับเวลาจากเครื่องพนักงาน (test-plan L9)
- * กติกาอ่านจาก SYSTEM_SETTING, EMPLOYMENT.work_in_time และ OFFICE_LOCATION ทุกครั้ง ไม่มี cache (test-plan C6, S1)
+ * กติกาอ่านจาก SYSTEM_SETTING และ OFFICE_LOCATION ทุกครั้ง ไม่มี cache (test-plan C6, S1)
+ * ทุกคนคิดสายจากเวลาเข้างานของบริษัท (SYSTEM_SETTING.work_start) ที่ Super admin ตั้ง ไม่ใช้ EMPLOYMENT.work_in_time (ตัดสินใจ 10 ธ.ค. 2569)
  */
 class AttendanceRecorder
 {
-    /** @return array{setting: SystemSetting, employment: Employment} */
+    /** @return array{setting: SystemSetting} */
     public static function rulesFor(Employee $employee): array
     {
         $setting = ($companyId = $employee->org?->company_id) !== null ? SystemSetting::forCompany($companyId) : null;
         if ($setting === null) {
             throw new ApiException(409, 'ATTENDANCE_RULES_MISSING', 'บริษัทของท่านยังไม่ได้ตั้งกติกาเวลางาน กรุณาติดต่อผู้ดูแลระบบ');
         }
-        $employment = $employee->employment;
-        if ($employment === null) {
-            throw new ApiException(409, 'WORK_HOURS_MISSING', 'ยังไม่มีเวลาเข้างานของท่านในข้อมูลการจ้างงาน กรุณาติดต่อฝ่ายบุคคล');
-        }
 
-        return ['setting' => $setting, 'employment' => $employment];
+        return ['setting' => $setting];
+    }
+
+    /** สถานะสายของเวลาเข้างานตามกติกาปัจจุบันของบริษัท · วันหยุดไม่นับสาย หากมาทำงานบันทึกเป็นตรงเวลา (L8) */
+    public static function statusFor(Employee $employee, CarbonInterface $checkIn, SystemSetting $setting): string
+    {
+        return self::isHoliday($employee, $checkIn)
+            ? Attendance::ON_TIME
+            : LateRule::classify($checkIn, $setting->work_start, $setting->late_threshold);
     }
 
     /** วันหยุดตามปฏิทินของพนักงาน (test-plan L8) */
@@ -51,7 +55,7 @@ class AttendanceRecorder
     {
         $employee = self::employeeOf($user);
         $now = now();
-        ['setting' => $setting, 'employment' => $employment] = self::rulesFor($employee);
+        ['setting' => $setting] = self::rulesFor($employee);
 
         if (LateRule::beforeOpen($now, $setting->checkin_open_time)) {
             throw new ApiException(422, 'CHECKIN_NOT_OPEN', 'ยังไม่ถึงเวลาเปิดรับ check in (เริ่ม '.substr($setting->checkin_open_time, 0, 5).' น.)');
@@ -64,10 +68,7 @@ class AttendanceRecorder
 
         $location = self::verifyLocation($employee, $lat, $lng, $ip);
 
-        // วันหยุดไม่ต้อง check in จึงไม่นับสาย หากมาทำงานก็บันทึกเป็นตรงเวลา
-        $status = self::isHoliday($employee, $now)
-            ? Attendance::ON_TIME
-            : LateRule::classify($now, $employment->work_in_time, $setting->late_threshold);
+        $status = self::statusFor($employee, $now, $setting);
 
         $values = ['location_id' => $location->id, 'check_in' => $now, 'ip_address' => $ip, 'status' => $status];
 

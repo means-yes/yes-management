@@ -1,0 +1,361 @@
+<?php
+
+namespace Tests\Feature\Dashboard;
+
+use App\Http\Middleware\DevTimeTravel;
+use App\Models\Attendance;
+use App\Models\Company;
+use App\Models\Employee;
+use App\Models\EmploymentPeriod;
+use App\Models\LeaveRequest;
+use App\Models\LeaveType;
+use App\Models\Team;
+use App\Models\TimeCorrection;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Route;
+use Tests\Feature\Employees\EmployeeTestCase;
+
+/** Feature 12 · Dashboard (สถานะวันนี้ ย้อนหลัง เฝ้าระวังการสาย โควตา บุคลากร · test-plan R1, R2, R6, R7, R10) */
+class DashboardTest extends EmployeeTestCase
+{
+    private LeaveType $personalLeave;
+
+    private Team $teamA;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        foreach ([
+            ['name' => 'พักร้อน', 'default_days' => 6, 'team_overlap_ok' => false],
+            ['name' => 'ลากิจ', 'default_days' => 3, 'team_overlap_ok' => false],
+            ['name' => 'ลาป่วย', 'default_days' => 30, 'team_overlap_ok' => true, 'cert_required_days' => 3],
+            ['name' => 'ลาคลอด', 'default_days' => 120, 'team_overlap_ok' => true, 'probation_exempt' => true, 'counts_holidays' => true],
+        ] as $type) {
+            LeaveType::create($type);
+        }
+        $this->personalLeave = LeaveType::where('name', 'ลากิจ')->sole();
+
+        // ทีม A: Lead เป็นหัวหน้า และ Employee เป็นสมาชิก · HR, Admin, SA ไม่อยู่ในทีม
+        $this->teamA = Team::findOrFail($this->org[$this->companyA->id]['team']);
+        $this->teamA->update(['lead_employee_id' => $this->employeeId('lead')]);
+        $this->assignOrg('lead', ['team_id' => $this->teamA->id]);
+        $this->assignOrg('emp', ['team_id' => $this->teamA->id]);
+
+        $this->travelTo(Carbon::parse('2027-03-10 10:00:00', 'Asia/Bangkok'));
+    }
+
+    private function attend(string $key, string $datetime, string $status, ?string $note = null): Attendance
+    {
+        $at = Carbon::parse($datetime, 'Asia/Bangkok');
+
+        return Attendance::create([
+            'employee_id' => $this->employeeId($key), 'work_date' => $at->toDateString(), 'check_in' => $at,
+            'status' => $status, 'exception_note' => $note,
+        ]);
+    }
+
+    private function leave(string $key, string $start, string $end, string $status): LeaveRequest
+    {
+        return LeaveRequest::create([
+            'employee_id' => $this->employeeId($key), 'leave_type_id' => $this->personalLeave->id,
+            'start_date' => $start, 'end_date' => $end, 'period' => 'full', 'days' => 1,
+            'reason' => 'ธุระส่วนตัว', 'status' => $status,
+        ]);
+    }
+
+    // ---------- สถานะวันนี้ ----------
+
+    public function test_today_status_counts_each_state_of_own_company(): void
+    {
+        $this->attend('lead', '2027-03-10 09:20:00', Attendance::ON_TIME);
+        $this->attend('emp', '2027-03-10 09:35:00', Attendance::LATE);
+        $this->leave('admin', '2027-03-09', '2027-03-11', LeaveRequest::APPROVED);
+        $this->leave('hr', '2027-03-10', '2027-03-10', LeaveRequest::PENDING); // ยังไม่อนุมัติ ไม่นับเป็นลา
+        $this->attend('empB', '2027-03-10 09:45:00', Attendance::ABSENT_HALF_MORNING); // บริษัทอื่น
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.today_status.kpi', [
+                'total' => 5, 'on_time' => 1, 'late' => 1, 'absent_half_morning' => 0, 'on_leave' => 1, 'not_checked_in' => 2,
+            ])
+            ->assertJsonPath('data.today_status.employees.0.status', 'on_time')
+            ->assertJsonPath('data.today_status.employees.0.check_in_at', '09:20')
+            ->assertJsonPath('data.calendar_year_be', 2570)
+            ->assertJsonPath('data.server_date_label', 'พุธ 10 มี.ค. 2570')
+            ->assertJsonPath('data.companies', []);
+    }
+
+    public function test_exempted_late_counts_as_on_time_and_status_filter_limits_list(): void
+    {
+        $this->attend('emp', '2027-03-10 09:35:00', Attendance::LATE, 'รถไฟฟ้าขัดข้อง');
+        $this->attend('lead', '2027-03-10 09:36:00', Attendance::LATE);
+
+        $response = $this->as('hr')->getJson('/api/v1/dashboard/admin?status_filter=late')->assertOk()
+            ->assertJsonPath('data.today_status.kpi.on_time', 1)
+            ->assertJsonPath('data.today_status.kpi.late', 1)
+            ->assertJsonCount(1, 'data.today_status.employees')
+            ->assertJsonPath('data.today_status.employees.0.id', $this->employeeId('lead'));
+
+        $team = collect($response->json('data.today_status.teams'))->firstWhere('team_id', $this->teamA->id);
+        $this->assertSame(2, $team['total']);
+        $this->assertSame($this->teamA->name, $team['team_name']);
+    }
+
+    public function test_resigned_employee_is_not_in_today_status(): void
+    {
+        Employee::whereKey($this->employeeId('emp'))->update(['status' => Employee::STATUS_RESIGNED]);
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.today_status.kpi.total', 4)
+            ->assertJsonPath('data.workforce.active', 4)
+            ->assertJsonPath('data.workforce.resigned', 1);
+    }
+
+    // ---------- สิทธิ์ (ADR-0006) ----------
+
+    public function test_r1_r10_employee_cannot_open_admin_dashboard(): void
+    {
+        $this->as('emp')->getJson('/api/v1/dashboard/admin')->assertForbidden();
+    }
+
+    public function test_r2_hr_requesting_other_company_gets_404(): void
+    {
+        $this->as('hr')->getJson("/api/v1/dashboard/admin?company_id={$this->companyB->id}")->assertNotFound()
+            ->assertJsonPath('code', 'COMPANY_NOT_FOUND');
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?team_id='.$this->org[$this->companyB->id]['team'])->assertNotFound();
+    }
+
+    public function test_super_admin_sees_both_companies_or_selected_one(): void
+    {
+        $this->as('sa')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.today_status.kpi.total', 7)
+            ->assertJsonCount(2, 'data.companies');
+
+        $this->as('sa')->getJson("/api/v1/dashboard/admin?company_id={$this->companyB->id}")->assertOk()
+            ->assertJsonPath('data.today_status.kpi.total', 2)
+            ->assertJsonPath('data.scope.company_id', $this->companyB->id);
+    }
+
+    public function test_r7_lead_sees_only_own_team_without_workforce_or_action_center(): void
+    {
+        $response = $this->as('lead')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.today_status.kpi.total', 2)
+            ->assertJsonPath('data.workforce', null)
+            ->assertJsonPath('data.action_center', []);
+
+        $this->assertEqualsCanonicalizing(
+            [$this->employeeId('lead'), $this->employeeId('emp')],
+            collect($response->json('data.leave_quotas'))->pluck('employee_id')->all(),
+        );
+    }
+
+    public function test_r6_lead_requesting_other_team_or_person_gets_404(): void
+    {
+        $other = Team::factory()->create(['company_id' => $this->companyA->id]);
+
+        $this->as('lead')->getJson("/api/v1/dashboard/admin?team_id={$other->id}")->assertNotFound()
+            ->assertJsonPath('code', 'TEAM_NOT_FOUND');
+        $this->as('lead')->getJson('/api/v1/dashboard/admin?chart_scope=person&employee_id='.$this->employeeId('hr'))->assertNotFound();
+    }
+
+    public function test_invalid_filters_are_rejected(): void
+    {
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?period_months=5&chart_scope=x&status_filter=y')
+            ->assertStatus(422)->assertJsonValidationErrors(['period_months', 'chart_scope', 'status_filter']);
+    }
+
+    // ---------- กติกาอ่านจากฐานข้อมูล ----------
+
+    public function test_rules_and_watchlist_follow_system_setting(): void
+    {
+        $this->attend('emp', '2027-02-01 09:35:00', Attendance::LATE);
+        $this->attend('emp', '2027-03-01 09:36:00', Attendance::LATE);
+        $this->attend('emp', '2027-03-02 09:37:00', Attendance::LATE, 'เหตุสุดวิสัย'); // ยกเว้นแล้ว ไม่นับ
+        $this->attend('lead', '2027-03-03 09:31:00', Attendance::LATE);
+        $this->attend('lead', '2026-12-03 09:31:00', Attendance::LATE); // ปีก่อน ไม่นับ
+
+        // เกณฑ์ 3 ครั้ง: แสดงคนที่สายตั้งแต่ 2 ครั้ง
+        $response = $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.rules', ['work_in_time' => '09:30', 'late_cutoff_time' => '09:40', 'late_threshold_count' => 3])
+            ->assertJsonCount(1, 'data.watchlist')
+            ->assertJsonPath('data.watchlist.0.employee_id', $this->employeeId('emp'))
+            ->assertJsonPath('data.watchlist.0.late_count', 2)
+            ->assertJsonCount(3, 'data.watchlist.0.records')
+            ->assertJsonPath('data.watchlist.0.records.0.date_label', 'อ. 2 มี.ค. 2570')
+            ->assertJsonPath('data.watchlist.0.records.0.is_exempted', true);
+        $this->assertSame('09:37 น.', $response->json('data.watchlist.0.records.0.check_in_at'));
+
+        // Super admin แก้เกณฑ์เป็น 2 ครั้ง มีผลทันที: แสดงคนที่สายตั้งแต่ 1 ครั้ง
+        $this->configure($this->companyA, ['late_count_limit' => 2, 'late_threshold' => '09:45:00']);
+        $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.rules.late_threshold_count', 2)
+            ->assertJsonPath('data.rules.late_cutoff_time', '09:45')
+            ->assertJsonCount(2, 'data.watchlist')
+            ->assertJsonPath('data.watchlist.0.converted_absences', 1);
+    }
+
+    // ---------- ดูย้อนหลัง ----------
+
+    public function test_history_on_time_rate_per_month(): void
+    {
+        $this->attend('emp', '2027-02-01 09:20:00', Attendance::ON_TIME);
+        $this->attend('emp', '2027-02-02 09:35:00', Attendance::LATE);
+        $this->attend('lead', '2027-03-01 09:35:00', Attendance::LATE, 'ยกเว้น');
+        $this->attend('lead', '2026-12-01 09:20:00', Attendance::ON_TIME); // นอกช่วง 3 เดือน
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?period_months=3')->assertOk()
+            ->assertJsonCount(3, 'data.history')
+            ->assertJsonPath('data.history.0', ['month' => '2027-01', 'month_label' => 'ม.ค.', 'attendance_rate' => 0, 'records' => 0])
+            ->assertJsonPath('data.history.1.attendance_rate', 50)
+            ->assertJsonPath('data.history.2.attendance_rate', 100);
+
+        // รายบุคคลของตนเอง (HR ไม่มีการลงเวลา)
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?period_months=3&chart_scope=person')->assertOk()
+            ->assertJsonPath('data.history.1.records', 0);
+        // รายบุคคลของพนักงานที่เลือก
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?period_months=3&chart_scope=person&employee_id='.$this->employeeId('emp'))
+            ->assertOk()->assertJsonPath('data.history.1.records', 2);
+    }
+
+    public function test_history_excludes_resigned_by_default(): void
+    {
+        $this->attend('emp', '2027-02-02 09:35:00', Attendance::LATE);
+        $this->attend('lead', '2027-02-01 09:20:00', Attendance::ON_TIME);
+        Employee::whereKey($this->employeeId('emp'))->update(['status' => Employee::STATUS_RESIGNED]);
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?period_months=3')->assertJsonPath('data.history.1.attendance_rate', 100);
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?period_months=3&include_resigned=1')->assertJsonPath('data.history.1.attendance_rate', 50);
+    }
+
+    // ---------- โควตา และสิ่งที่ต้องจัดการ ----------
+
+    public function test_leave_quota_table_uses_feature6_quota(): void
+    {
+        $response = $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk();
+        $row = collect($response->json('data.leave_quotas'))->firstWhere('employee_id', $this->employeeId('emp'));
+
+        $this->assertSame('EMP', $row['role']);
+        $this->assertSame('active', $row['eligibility_status']);
+        $this->assertEquals(['entitled' => 3, 'used' => 0, 'remaining' => 3], $row['personal']);
+        $this->assertCount(4, $row['quotas']);
+        // เรียงตามสิทธิ์ role จากสูงไปต่ำ
+        $this->assertSame('SA', $response->json('data.leave_quotas.0.role'));
+    }
+
+    public function test_action_center_shows_pending_approvals_only_to_super_admin(): void
+    {
+        $this->leave('emp', '2027-03-15', '2027-03-15', LeaveRequest::PENDING);
+        $attendance = $this->attend('lead', '2027-03-09 09:35:00', Attendance::LATE);
+        TimeCorrection::create(['attendance_id' => $attendance->id, 'new_check_in' => '2027-03-09 09:25:00', 'reason' => '[ลืม] ทดสอบ', 'status' => TimeCorrection::PENDING]);
+
+        $this->as('sa')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.action_center.0.id', 'pending-approvals')
+            ->assertJsonPath('data.action_center.0.count', 2);
+
+        $ids = collect($this->as('hr')->getJson('/api/v1/dashboard/admin')->json('data.action_center'))->pluck('id');
+        $this->assertNotContains('pending-approvals', $ids);
+    }
+
+    // ---------- ดูวันย้อนหลังและหลายบริษัท ----------
+
+    public function test_past_date_shows_status_of_that_day_and_data_date(): void
+    {
+        $this->attend('emp', '2027-03-08 09:35:00', Attendance::LATE);
+        $this->attend('emp', '2027-03-10 09:20:00', Attendance::ON_TIME);
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?date=2027-03-08')->assertOk()
+            ->assertJsonPath('data.as_of_date', '2027-03-08')
+            ->assertJsonPath('data.as_of_date_label', 'จันทร์ 8 มี.ค. 2570')
+            ->assertJsonPath('data.is_today', false)
+            ->assertJsonPath('data.generated_at', now()->toIso8601String())
+            ->assertJsonPath('data.today_status.kpi.late', 1)
+            ->assertJsonPath('data.today_status.kpi.on_time', 0);
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.as_of_date', '2027-03-10')
+            ->assertJsonPath('data.is_today', true)
+            ->assertJsonPath('data.today_status.kpi.on_time', 1);
+    }
+
+    public function test_future_date_is_rejected(): void
+    {
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?date=2027-03-11')
+            ->assertStatus(422)->assertJsonValidationErrors(['date' => 'ดูข้อมูลได้ถึงวันนี้เท่านั้น']);
+    }
+
+    public function test_past_date_counts_employee_who_resigned_later(): void
+    {
+        $id = $this->employeeId('emp');
+        EmploymentPeriod::create(['employee_id' => $id, 'company_id' => $this->companyA->id, 'start_date' => '2026-01-05', 'end_date' => '2027-03-09', 'end_reason' => 'resigned']);
+        Employee::whereKey($id)->update(['status' => Employee::STATUS_RESIGNED]);
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?date=2027-03-08')->assertJsonPath('data.today_status.kpi.total', 5);
+        $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertJsonPath('data.today_status.kpi.total', 4);
+    }
+
+    public function test_super_admin_can_select_several_companies(): void
+    {
+        Company::factory()->create(['name' => 'บริษัท ซี จำกัด']); // บริษัทที่ไม่ได้เลือกต้องไม่ถูกนับ
+        $ids = [$this->companyA->id, $this->companyB->id];
+
+        $this->as('sa')->getJson('/api/v1/dashboard/admin?'.http_build_query(['company_ids' => $ids]))->assertOk()
+            ->assertJsonPath('data.today_status.kpi.total', 7)
+            ->assertJsonPath('data.scope.company_ids', $ids)
+            ->assertJsonPath('data.scope.all_companies', false)
+            ->assertJsonCount(3, 'data.companies');
+
+        $this->as('sa')->getJson('/api/v1/dashboard/admin?'.http_build_query(['company_ids' => [$this->companyB->id]]))
+            ->assertJsonPath('data.today_status.kpi.total', 2)
+            ->assertJsonPath('data.scope.company_id', $this->companyB->id);
+    }
+
+    public function test_r2_hr_cannot_add_other_company_to_company_ids(): void
+    {
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?'.http_build_query(['company_ids' => [$this->companyA->id, $this->companyB->id]]))
+            ->assertNotFound()->assertJsonPath('code', 'COMPANY_NOT_FOUND');
+    }
+
+    // ---------- เครื่องมือทดสอบตอนพัฒนา ----------
+
+    public function test_dashboard_routes_follow_dev_time_like_attendance_routes(): void
+    {
+        // ตอนพัฒนา Dashboard ต้องใช้เวลาทดสอบเดียวกับหน้าลงเวลา มิฉะนั้นการลงเวลาที่ทำด้วยเวลาทดสอบจะไม่ขึ้นใน Dashboard
+        foreach (['api.v1.dashboard.personal', 'api.v1.dashboard.admin', 'api.v1.attendances.check-in'] as $name) {
+            $this->assertContains(DevTimeTravel::class, Route::getRoutes()->getByName($name)->gatherMiddleware(), $name);
+        }
+    }
+
+    public function test_dev_time_header_is_ignored_outside_local(): void
+    {
+        $this->attend('emp', '2027-03-10 09:35:00', Attendance::LATE);
+
+        $this->as('hr')->withHeader('X-Dev-Now', '2027-03-11 10:00:00')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.server_date', '2027-03-10')
+            ->assertJsonPath('data.today_status.kpi.late', 1);
+    }
+
+    // ---------- หน้าแรก (มุมมองส่วนตัว) ----------
+
+    public function test_personal_dashboard_shows_company_overview_for_employee(): void
+    {
+        $this->attend('hr', '2027-03-10 09:20:00', Attendance::ON_TIME);
+        $this->leave('emp', '2027-03-20', '2027-03-20', LeaveRequest::NEED_REASON);
+
+        $this->as('emp')->getJson('/api/v1/dashboard/personal')->assertOk()
+            ->assertJsonPath('data.company_name', $this->companyA->name)
+            ->assertJsonPath('data.overview.scope_type', 'company')
+            ->assertJsonPath('data.overview.total', 5)
+            ->assertJsonPath('data.overview.on_time', 1)
+            ->assertJsonMissingPath('data.overview.employees')
+            ->assertJsonPath('data.pending_actions.0.title', 'ใบลาถูกขอเหตุผลเพิ่มเติม')
+            ->assertJsonPath('data.pending_actions.0.subtitle', 'ลากิจ 20 มี.ค. 2570 · แก้ไขเหตุผลได้อีก 1 ครั้ง');
+    }
+
+    public function test_personal_dashboard_shows_team_overview_for_lead(): void
+    {
+        $this->as('lead')->getJson('/api/v1/dashboard/personal')->assertOk()
+            ->assertJsonPath('data.overview.scope_type', 'team')
+            ->assertJsonPath('data.overview.team_id', $this->teamA->id)
+            ->assertJsonPath('data.overview.total', 2)
+            ->assertJsonPath('data.pending_actions', []);
+    }
+}

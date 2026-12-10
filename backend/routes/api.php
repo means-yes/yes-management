@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Auth\AccountSetupController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\PasswordController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
+use App\Http\Controllers\Api\V1\Dashboard\DashboardController;
 use App\Http\Controllers\Api\V1\Employees\EmployeeController;
 use App\Http\Controllers\Api\V1\Holidays\HolidayCalendarController;
 use App\Http\Controllers\Api\V1\Holidays\HolidayController;
@@ -203,6 +204,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/thai-holidays', [ThaiHolidayController::class, 'index'])->name('thai-holidays.index');
         Route::put('/thai-holidays/preferences', [ThaiHolidayController::class, 'updatePreferences'])->name('thai-holidays.preferences');
         Route::post('/thai-holidays/sync', [ThaiHolidayController::class, 'sync'])->middleware('throttle:10,1')->name('thai-holidays.sync');
+    });
+
+    // Feature 12 · Dashboard: หน้าแรกของทุก role (ภาพรวมบริษัท · Lead ภาพรวมทีม) ส่งเฉพาะตัวเลขรวม ไม่ส่งรายชื่อ
+    // DevTimeTravel: ตอนพัฒนาใช้เวลาทดสอบเดียวกับหน้าลงเวลา เพื่อให้เห็นผลการลงเวลาที่ทำด้วยเวลาทดสอบ (ไม่มีผลนอก local)
+    Route::middleware(['auth:sanctum', 'account.active', DevTimeTravel::class])->group(function () {
+        Route::get('/dashboard/personal', [DashboardController::class, 'personal'])->name('dashboard.personal');
+    });
+
+    // Feature 12 · Dashboard มุมมองผู้ดูแล: SA ทั้ง 2 บริษัท · ADMIN, HR บริษัทตน · LEAD ทีมตน (ผ่าน Employee::visibleTo)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD', DevTimeTravel::class])->group(function () {
+        Route::get('/dashboard/admin', [DashboardController::class, 'admin'])->name('dashboard.admin');
     });
 
     // Feature 14 · ตั้งค่าระบบและประวัติระบบ: Super admin เท่านั้น
