@@ -16,15 +16,15 @@ const DEV_SAMPLE_ACCOUNTS = [
 function getErrorTitleByCode(code) {
   switch (code) {
     case 'ACCOUNT_LOCKED':
-      return 'บัญชีถูกระงับชั่วคราว'
+      return 'Account Temporarily Locked'
     case 'ACCOUNT_INACTIVE':
-      return 'บัญชีถูกปิดการใช้งาน'
+      return 'Account Deactivated'
     case 'EMAIL_NOT_VERIFIED':
-      return 'ยังไม่ได้ยืนยันอีเมล'
+      return 'Email Not Verified'
     case 'INVALID_CREDENTIALS':
-      return 'เข้าสู่ระบบไม่สำเร็จ'
+      return 'Sign-in Failed'
     default:
-      return 'ไม่สามารถเข้าสู่ระบบได้'
+      return 'Unable to Sign In'
   }
 }
 
@@ -34,6 +34,7 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
@@ -49,7 +50,7 @@ export default function LoginPage() {
     setError(null)
     setSubmitting(true)
     try {
-      const nextUser = await login({ email: email.trim(), password })
+      const nextUser = await login({ email: email.trim(), password, remember })
       navigate(getDefaultRouteForRole(nextUser?.role), { replace: true })
     } catch (err) {
       setError(err)
@@ -67,14 +68,14 @@ export default function LoginPage() {
           </div>
           <div>
             <h1 className="auth-brand__title">Yes Web Management</h1>
-            <p className="auth-brand__subtitle">ระบบบริหารงานบุคคลภายในองค์กร</p>
+            <p className="auth-brand__subtitle">Internal HR Management System</p>
           </div>
         </div>
 
         <h2 id="login-heading" className="auth-heading">
-          เข้าสู่ระบบ
+          Sign In
         </h2>
-        <p className="auth-lead">กรุณาใช้อีเมลบริษัทและรหัสผ่านของท่านในการเข้าสู่ระบบ</p>
+        <p className="auth-lead">Please enter your company email and password to continue.</p>
 
         {error && (
           <div className="auth-alert-wrap">
@@ -89,7 +90,7 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} noValidate>
           <FormField
-            label="อีเมลบริษัท"
+            label="Company Email"
             htmlFor="login-email"
             required
             error={fieldErrors.email}
@@ -108,7 +109,7 @@ export default function LoginPage() {
           </FormField>
 
           <FormField
-            label="รหัสผ่าน"
+            label="Password"
             htmlFor="login-password"
             required
             error={fieldErrors.password}
@@ -121,7 +122,7 @@ export default function LoginPage() {
                 className="input-control"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="กรอกรหัสผ่านของท่าน"
+                placeholder="Enter your password"
                 disabled={submitting}
                 aria-invalid={Boolean(fieldErrors.password)}
               />
@@ -130,26 +131,49 @@ export default function LoginPage() {
                 className="btn btn-secondary"
                 onClick={() => setShowPassword((prev) => !prev)}
                 disabled={submitting}
-                aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
-                {showPassword ? 'ซ่อน' : 'แสดง'}
+                {showPassword ? 'Hide' : 'Show'}
               </button>
             </div>
           </FormField>
 
+          <label
+            htmlFor="login-remember"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              minHeight: '44px',
+              marginBottom: '8px',
+              fontSize: '14px',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              id="login-remember"
+              type="checkbox"
+              checked={remember}
+              onChange={(event) => setRemember(event.target.checked)}
+              disabled={submitting}
+            />
+            <span>Remember me</span>
+          </label>
+
           <button type="submit" className="btn btn-primary auth-submit" disabled={submitting}>
-            {submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
+            {submitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
 
         <div className="auth-links">
-          <Link to="/forgot-password">ลืมรหัสผ่าน?</Link>
-          <Link to="/verify-email">ยืนยันอีเมลครั้งแรก</Link>
+          <Link to="/forgot-password">Forgot password?</Link>
+          <Link to="/verify-email">First-time email verification</Link>
         </div>
 
         {isDevMode && (
           <div className="auth-dev-box">
-            <strong>โหมดพัฒนา (Dev Mock):</strong> เลือกอีเมลทดสอบแล้วกรอกรหัสผ่านใดก็ได้เพื่อเข้าสู่ระบบ
+            <strong>Dev Mock Mode:</strong> Select a sample account to prefill credentials.
             <div className="auth-dev-box__list">
               {DEV_SAMPLE_ACCOUNTS.map((account) => (
                 <button

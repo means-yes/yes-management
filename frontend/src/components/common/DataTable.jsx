@@ -2,19 +2,19 @@ import { useId } from 'react'
 import './common.css'
 
 /**
- * ตารางข้อมูลกลางของระบบ (ADR-0005)
- * รองรับการค้นหา ตัวกรอง แบ่งหน้า สถานะกำลังโหลด/ไม่มีข้อมูล
- * และแปลงเป็น Mobile Card View อัตโนมัติเมื่อหน้าจอ <= 767px (อิงจาก responsive.css)
+ * Shared Data Table component (ADR-0005)
+ * Supports search, filters, pagination, loading/empty states,
+ * and automatic Mobile Card View on screens <= 767px.
  */
 export default function DataTable({
   columns = [],
   rows = [],
   rowKey = 'id',
   loading = false,
-  emptyMessage = 'ไม่พบข้อมูลที่ตรงตามเงื่อนไข',
+  emptyMessage = 'No records found.',
   searchValue,
   onSearchChange,
-  searchPlaceholder = 'ค้นหา...',
+  searchPlaceholder = 'Search...',
   filters,
   pagination,
   mobileCardView = true,
@@ -67,7 +67,7 @@ export default function DataTable({
             {loading ? (
               <tr>
                 <td colSpan={Math.max(columns.length, 1)} className="data-table__state">
-                  กำลังโหลดข้อมูล...
+                  Loading...
                 </td>
               </tr>
             ) : rows.length === 0 ? (
@@ -104,8 +104,8 @@ export default function DataTable({
       {pagination && pagination.totalPages > 1 && (
         <div className="data-table__pagination">
           <span>
-            หน้า {pagination.page} จาก {pagination.totalPages}
-            {typeof pagination.total === 'number' ? ` (ทั้งหมด ${pagination.total} รายการ)` : ''}
+            Page {pagination.page} of {pagination.totalPages}
+            {typeof pagination.total === 'number' ? ` (${pagination.total} total)` : ''}
           </span>
 
           <div className="data-table__page-actions">
@@ -115,7 +115,7 @@ export default function DataTable({
               disabled={pagination.page <= 1 || loading}
               onClick={() => pagination.onPageChange?.(pagination.page - 1)}
             >
-              ก่อนหน้า
+              Previous
             </button>
             <button
               type="button"
@@ -123,7 +123,7 @@ export default function DataTable({
               disabled={pagination.page >= pagination.totalPages || loading}
               onClick={() => pagination.onPageChange?.(pagination.page + 1)}
             >
-              ถัดไป
+              Next
             </button>
           </div>
         </div>

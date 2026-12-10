@@ -1,12 +1,12 @@
 import './common.css'
 
 /**
- * แสดงข้อความข้อผิดพลาดมาตรฐานตาม ADR-0004
- * รองรับทั้ง ApiError ({ message, code, status, errors }) และข้อความทั่วไป
+ * Standard error banner (ADR-0004)
+ * Supports ApiError ({ message, code, status, errors }) and plain strings.
  */
 export default function ErrorMessage({
   error,
-  title = 'ไม่สามารถดำเนินการได้',
+  title = 'Action Failed',
   onRetry,
   onDismiss,
   showCode = false,
@@ -16,7 +16,7 @@ export default function ErrorMessage({
   const message =
     typeof error === 'string'
       ? error
-      : error.message || 'ระบบไม่สามารถดำเนินการได้ กรุณาลองใหม่อีกครั้ง'
+      : error.message || 'An unexpected error occurred. Please try again.'
   const code = typeof error === 'object' ? error.code : null
 
   return (
@@ -24,14 +24,14 @@ export default function ErrorMessage({
       <div className="error-banner__content">
         {title && <p className="error-banner__title">{title}</p>}
         <p className="error-banner__message">{message}</p>
-        {showCode && code && <span className="error-banner__code">รหัสอ้างอิง: {code}</span>}
+        {showCode && code && <span className="error-banner__code">Ref code: {code}</span>}
       </div>
 
       {(onRetry || onDismiss) && (
         <div className="error-banner__actions">
           {onRetry && (
             <button type="button" className="btn btn-secondary" onClick={onRetry}>
-              ลองใหม่อีกครั้ง
+              Retry
             </button>
           )}
           {onDismiss && (
@@ -39,9 +39,9 @@ export default function ErrorMessage({
               type="button"
               className="btn btn-ghost"
               onClick={onDismiss}
-              aria-label="ปิดข้อความแจ้งเตือน"
+              aria-label="Dismiss error message"
             >
-              ปิด
+              Close
             </button>
           )}
         </div>

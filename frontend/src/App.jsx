@@ -20,20 +20,17 @@ import VerifyEmailPage from './pages/auth/VerifyEmailPage.jsx'
 import AttendancePage from './pages/personal/AttendancePage.jsx'
 import LeavePage from './pages/personal/LeavePage.jsx'
 import ProfilePage from './pages/personal/ProfilePage.jsx'
-<<<<<<< HEAD
 import HomePage from './pages/personal/HomePage.jsx'
 import DashboardPage from './pages/admin/DashboardPage.jsx'
-=======
 import MyAssetsPage from './pages/personal/MyAssetsPage.jsx'
 import AdminAssetsPage from './pages/admin/AdminAssetsPage.jsx'
->>>>>>> feature/f10-assets-frontend
 
 function RequireAuth({ children }) {
   const { isAuthenticated, loading } = useAuth()
   if (loading) {
     return (
       <main style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-        กำลังตรวจสอบสิทธิ์การเข้าใช้งาน...
+        Verifying session...
       </main>
     )
   }
@@ -48,10 +45,11 @@ function RequireRole({ allowedRoles, children }) {
   if (!role || !allowedRoles.includes(role)) {
     return (
       <ErrorMessage
-        title="ไม่มีสิทธิ์เข้าถึงหน้านี้"
+        title="Access Denied"
         error={{
           code: 'FORBIDDEN_ROLE',
-          message: 'บัญชีของท่านไม่มีสิทธิ์เข้าถึงหน้านี้ กรุณาติดต่อผู้ดูแลระบบหากต้องการขอสิทธิ์เพิ่มเติม',
+          message:
+            'Your account does not have permission to access this page. Please contact an administrator if needed.',
         }}
         showCode
       />
@@ -61,7 +59,10 @@ function RequireRole({ allowedRoles, children }) {
 }
 
 function HomeEntryRoute() {
-  const { canSwitchView, viewMode } = useAuth()
+  const { role, canSwitchView, viewMode } = useAuth()
+  if (role === ROLES.EMP) {
+    return <Navigate to="/attendance" replace />
+  }
   if (canSwitchView && viewMode === 'admin') {
     return <Navigate to="/admin/dashboard" replace />
   }
@@ -78,15 +79,14 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          {/* ตรวจการเชื่อมต่อระบบหลังบ้าน */}
           <Route path="/health" element={<HealthCheckPage />} />
 
-          {/* กลุ่มที่ 1: หน้าก่อนเข้าระบบ (Public) */}
+          {/* Public Auth Routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
 
-          {/* กลุ่มที่ 2 และ 3: หน้าหลังเข้าสู่ระบบ ภายใต้ AppLayout */}
+          {/* Authenticated Routes */}
           <Route
             element={
               <RequireAuth>
@@ -94,7 +94,7 @@ export default function App() {
               </RequireAuth>
             }
           >
-            {/* มุมมองส่วนตัว (ทุก Role) */}
+            {/* Personal Workspace */}
             <Route
               path="/"
               element={
@@ -137,7 +137,7 @@ export default function App() {
               }
             />
 
-            {/* มุมมองผู้ดูแล (Lead ขึ้นไป ตามตารางสิทธิ์ ADR-0006) */}
+            {/* Admin Workspace */}
             <Route
               path="/admin/dashboard"
               element={
@@ -207,9 +207,9 @@ export default function App() {
               element={
                 <RequireRole allowedRoles={HR_UP}>
                   <PlaceholderPage
-                    title="รายงานรายเดือน"
-                    featureLabel="F13 รายงาน"
-                    description="จัดการ template รายงาน ตรวจสอบสถานะการออกรายงาน และส่งออกไฟล์ Excel"
+                    title="Monthly Reports"
+                    featureLabel="F13 Reports"
+                    description="Manage report templates, check approval gate status, and export Excel files."
                   />
                 </RequireRole>
               }
@@ -219,9 +219,9 @@ export default function App() {
               element={
                 <RequireRole allowedRoles={HR_UP}>
                   <PlaceholderPage
-                    title="การแจ้งเตือน"
-                    featureLabel="F11 การแจ้งเตือน"
-                    description="ประวัติการแจ้งเตือนและตั้งค่ากติกาการแจ้งเตือนของระบบ"
+                    title="Notifications"
+                    featureLabel="F11 Notifications"
+                    description="View automated notification history and configure alert rules."
                   />
                 </RequireRole>
               }

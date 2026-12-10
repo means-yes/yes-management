@@ -231,17 +231,17 @@ export async function getMe() {
   return withUiUser(await api.get('/v1/auth/me'))
 }
 
-export async function login({ email, password }) {
+export async function login({ email, password, remember = false }) {
   if (isDevMockEnabled) {
     await delay()
     const fieldErrors = {}
-    if (!email?.trim()) fieldErrors.email = ['กรุณาระบุอีเมลบริษัท']
-    if (!password) fieldErrors.password = ['กรุณาระบุรหัสผ่าน']
+    if (!email?.trim()) fieldErrors.email = ['Please enter your company email.']
+    if (!password) fieldErrors.password = ['Please enter your password.']
     if (Object.keys(fieldErrors).length > 0) {
       throw new ApiError({
         status: 422,
         code: 'VALIDATION_ERROR',
-        message: 'กรุณาตรวจสอบข้อมูลที่กรอกให้ครบถ้วน',
+        message: 'Please check the required fields.',
         errors: fieldErrors,
       })
     }
@@ -251,21 +251,21 @@ export async function login({ email, password }) {
       throw new ApiError({
         status: 401,
         code: 'INVALID_CREDENTIALS',
-        message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+        message: 'Invalid email or password.',
       })
     }
     if (!user.is_active) {
       throw new ApiError({
         status: 403,
         code: 'ACCOUNT_INACTIVE',
-        message: 'บัญชีผู้ใช้งานนี้ถูกปิดการใช้งานแล้ว กรุณาติดต่อฝ่ายบุคคล',
+        message: 'This account has been deactivated. Please contact HR.',
       })
     }
     if (!user.email_verified) {
       throw new ApiError({
         status: 403,
         code: 'EMAIL_NOT_VERIFIED',
-        message: 'บัญชีนี้ยังไม่ได้ยืนยันอีเมล กรุณาตรวจสอบอีเมลหรือติดต่อฝ่ายบุคคลเพื่อส่งลิงก์ใหม่',
+        message: 'Email not verified. Please check your inbox or contact HR.',
       })
     }
 
@@ -273,7 +273,7 @@ export async function login({ email, password }) {
     return { data: { ...user } }
   }
 
-  return withUiUser(await api.post('/v1/auth/login', { email, password }))
+  return withUiUser(await api.post('/v1/auth/login', { email, password, remember }))
 }
 
 export async function logout() {

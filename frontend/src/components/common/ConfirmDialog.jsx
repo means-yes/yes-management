@@ -3,8 +3,8 @@ import FormField from './FormField.jsx'
 import './common.css'
 
 /**
- * หน้าต่างยืนยันการดำเนินการ (ADR-0005)
- * รองรับการปิดด้วยปุ่ม Escape และช่องกรอกเหตุผลเสริม (เช่น ปฏิเสธ/ยกเว้นสาย/ปิดบัญชี)
+ * Confirmation dialog (ADR-0005)
+ * Supports Escape key dismissal and optional/required reason input.
  */
 export default function ConfirmDialog(props) {
   if (!props.open) return null
@@ -14,13 +14,13 @@ export default function ConfirmDialog(props) {
 function ConfirmDialogContent({
   title,
   description,
-  confirmLabel = 'ยืนยัน',
-  cancelLabel = 'ยกเลิก',
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
   variant = 'primary',
   showReason = false,
   requireReason = false,
-  reasonLabel = 'เหตุผลประกอบ',
-  reasonPlaceholder = 'กรุณาระบุเหตุผล...',
+  reasonLabel = 'Reason',
+  reasonPlaceholder = 'Enter reason...',
   loading = false,
   onConfirm,
   onCancel,
@@ -47,7 +47,7 @@ function ConfirmDialogContent({
   function handleConfirm() {
     const trimmed = reason.trim()
     if ((showReason || requireReason) && requireReason && !trimmed) {
-      setReasonError('กรุณาระบุเหตุผลประกอบก่อนยืนยัน')
+      setReasonError('Please provide a reason before confirming.')
       return
     }
     setReasonError('')
@@ -116,7 +116,7 @@ function ConfirmDialogContent({
             onClick={handleConfirm}
             disabled={loading}
           >
-            {loading ? 'กำลังดำเนินการ...' : confirmLabel}
+            {loading ? 'Processing...' : confirmLabel}
           </button>
         </div>
       </div>

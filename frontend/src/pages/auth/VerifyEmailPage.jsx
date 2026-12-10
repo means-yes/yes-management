@@ -30,7 +30,7 @@ export default function VerifyEmailPage() {
         password_confirmation: passwordConfirmation,
       })
       setSuccessMessage(
-        response?.message || 'ยืนยันอีเมลและตั้งรหัสผ่านเรียบร้อยแล้ว สามารถเข้าสู่ระบบได้ทันที',
+        response?.message || 'Email verified and password set successfully. You can now sign in.',
       )
       setPassword('')
       setPasswordConfirmation('')
@@ -50,15 +50,15 @@ export default function VerifyEmailPage() {
           </div>
           <div>
             <h1 className="auth-brand__title">Yes Web Management</h1>
-            <p className="auth-brand__subtitle">ระบบบริหารงานบุคคลภายในองค์กร</p>
+            <p className="auth-brand__subtitle">Internal HR Management System</p>
           </div>
         </div>
 
         <h2 id="verify-heading" className="auth-heading">
-          ยืนยันอีเมลและตั้งรหัสผ่านครั้งแรก
+          Verify Email &amp; Set Password
         </h2>
         <p className="auth-lead">
-          สำหรับพนักงานใหม่ กรุณากำหนดรหัสผ่านของท่านเพื่อเปิดใช้งานบัญชีและเข้าสู่ระบบ
+          For new employees, please set your password to activate your account and sign in.
         </p>
 
         {error && (
@@ -70,27 +70,27 @@ export default function VerifyEmailPage() {
         {successMessage ? (
           <div>
             <div className="auth-success-box" role="status">
-              <p className="auth-success-box__title">ยืนยันอีเมลสำเร็จ</p>
+              <p className="auth-success-box__title">Email Verified</p>
               <p style={{ margin: 0 }}>{successMessage}</p>
             </div>
             <Link to="/login" className="btn btn-primary auth-submit">
-              ไปยังหน้าเข้าสู่ระบบ
+              Go to Sign In
             </Link>
           </div>
         ) : (
           <form onSubmit={handleSubmit} noValidate>
             <ul className="auth-rules">
-              <li>ความยาวอย่างน้อย 8 ตัวอักษร</li>
-              <li>ประกอบด้วยตัวอักษรภาษาอังกฤษและตัวเลข</li>
-              <li>ต้องไม่ตรงกับอีเมลผู้ใช้งาน</li>
+              <li>At least 8 characters long</li>
+              <li>Contains both letters and numbers</li>
+              <li>Must not match your email address</li>
             </ul>
 
             {!hasTokenFromUrl && (
               <FormField
-                label="รหัสยืนยันจากอีเมล (Token)"
+                label="Verification Token"
                 htmlFor="verify-token"
                 required
-                helperText="ปกติระบบจะกรอกอัตโนมัติเมื่อเปิดจากลิงก์ในอีเมล"
+                helperText="Usually filled automatically when opened from your verification email."
                 error={fieldErrors.token}
               >
                 <input
@@ -106,7 +106,7 @@ export default function VerifyEmailPage() {
             )}
 
             <FormField
-              label="อีเมลบริษัท"
+              label="Company Email"
               htmlFor="verify-email"
               required
               error={fieldErrors.email}
@@ -125,7 +125,7 @@ export default function VerifyEmailPage() {
             </FormField>
 
             <FormField
-              label="ตั้งรหัสผ่าน"
+              label="Password"
               htmlFor="verify-password"
               required
               error={fieldErrors.password}
@@ -143,7 +143,7 @@ export default function VerifyEmailPage() {
             </FormField>
 
             <FormField
-              label="ยืนยันรหัสผ่าน"
+              label="Confirm Password"
               htmlFor="verify-password-confirm"
               required
               error={fieldErrors.password_confirmation}
@@ -161,13 +161,13 @@ export default function VerifyEmailPage() {
             </FormField>
 
             <button type="submit" className="btn btn-primary auth-submit" disabled={submitting}>
-              {submitting ? 'กำลังยืนยัน...' : 'ยืนยันอีเมลและตั้งรหัสผ่าน'}
+              {submitting ? 'Verifying...' : 'Verify Email & Set Password'}
             </button>
           </form>
         )}
 
         <div className="auth-links">
-          <Link to="/login">กลับไปหน้าเข้าสู่ระบบ</Link>
+          <Link to="/login">Back to Sign In</Link>
         </div>
       </section>
     </main>
