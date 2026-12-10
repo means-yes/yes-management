@@ -276,6 +276,25 @@ class AttendanceTest extends EmployeeTestCase
             ->assertJsonPath('meta.reminder_at', '08:50'); // L12
     }
 
+    public function test_today_lists_checkin_locations_of_employee_without_wifi_ip(): void
+    {
+        // พนักงานที่กำหนดจุดไว้เห็นเฉพาะจุดนั้น (เงื่อนไขเดียวกับตอนตรวจ check in) และไม่เปิดเผย IP ของ Wi-Fi
+        OfficeLocation::factory()->create(['company_id' => $this->companyA->id]);
+        $this->at('2027-03-01 08:00:00');
+
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()
+            ->assertJsonCount(1, 'meta.checkin_locations')
+            ->assertJsonPath('meta.checkin_locations.0', [
+                'id' => $this->office->id, 'name' => $this->office->name,
+                'latitude' => self::LAT, 'longitude' => self::LNG, 'radius_m' => 100,
+            ]);
+
+        // ไม่ได้กำหนดจุด: ใช้ทุกจุดของบริษัท
+        $this->assignOrg('emp', ['location_id' => null]);
+        $this->users['emp']->refresh(); // คำขอจริงโหลดผู้ใช้ใหม่ทุกครั้ง
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertJsonCount(2, 'meta.checkin_locations');
+    }
+
     public function test_company_without_rules_cannot_check_in(): void
     {
         SystemSetting::where('company_id', $this->companyA->id)->delete();

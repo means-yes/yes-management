@@ -587,7 +587,9 @@ export default function AttendancePage() {
       {todayError && <ErrorMessage error={todayError} onRetry={loadToday} showCode />}
 
       {/* เครื่องมือทดสอบ: ไม่ถูกรวมในเวอร์ชันที่ build ใช้งานจริง */}
-      {import.meta.env.DEV && <AttendanceDevTools onChanged={handleDevToolsChanged} />}
+      {import.meta.env.DEV && (
+        <AttendanceDevTools onChanged={handleDevToolsChanged} locations={rules?.checkin_locations ?? []} />
+      )}
 
       {/* Section 1: CheckInCard + Gauge, Mini KPI & Monthly Heatmap */}
       <div className="att-top-grid">

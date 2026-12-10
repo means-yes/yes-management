@@ -95,6 +95,45 @@ class ApprovalTest extends EmployeeTestCase
         $this->as('sa')->getJson("/api/v1/approvals?company_id={$this->companyB->id}")->assertJsonPath('meta.total', 1);
     }
 
+    public function test_report_gate_counts_every_open_request_regardless_of_tab(): void
+    {
+        $this->leave();
+        $this->correction();
+        $asked = $this->leave('emp', ['start_date' => '2027-03-08', 'end_date' => '2027-03-08']);
+        $this->as('sa')->postJson("/api/v1/approvals/leave/{$asked}/ask-reason", ['comment' => 'ขอรายละเอียด'])->assertOk();
+
+        // แท็บใบลา: รายการและ counts ตามตัวกรอง แต่ gate ต้องนับคำขอแก้เวลาที่ค้างด้วย และนับใบที่รอพนักงานชี้แจงเป็นค้าง
+        $this->as('sa')->getJson('/api/v1/approvals?type=leave&status=pending')->assertOk()
+            ->assertJsonPath('meta.counts.time_correction', 0)
+            ->assertJsonPath('meta.gate', [
+                'leave' => 2, 'time_correction' => 1, 'total' => 3, 'overdue' => 1, 'passed' => false,
+                'month' => null, 'approval_deadline_days' => 3,
+            ]);
+
+        // gate ตามเดือนที่เลือก: เดือน ก.พ. มีเพียงคำขอแก้เวลา
+        $this->as('sa')->getJson('/api/v1/approvals?month=2027-02')
+            ->assertJsonPath('meta.gate.total', 1)->assertJsonPath('meta.gate.month', '2027-02');
+        $this->as('sa')->getJson('/api/v1/approvals?month=2027-05')->assertJsonPath('meta.gate.passed', true);
+    }
+
+    public function test_approval_deadline_days_follows_system_setting(): void
+    {
+        $this->configure($this->companyA, ['approval_deadline_days' => 5]);
+        $this->as('sa')->getJson('/api/v1/approvals')->assertOk()
+            ->assertJsonPath('meta.approval_deadline_days', 5)
+            ->assertJsonPath('meta.gate.approval_deadline_days', 5);
+    }
+
+    public function test_history_excludes_leaves_cancelled_by_employee(): void
+    {
+        $cancelled = $this->leave();
+        $this->as('emp')->postJson("/api/v1/leaves/{$cancelled}/cancel")->assertOk();
+        $kept = $this->leave('emp', ['start_date' => '2027-03-09', 'end_date' => '2027-03-09']);
+
+        $ids = collect($this->as('sa')->getJson('/api/v1/approvals?status=all')->assertOk()->json('data'))->pluck('id')->all();
+        $this->assertSame([$kept], $ids);
+    }
+
     public function test_a3_approving_leave_logs_and_deducts_quota(): void
     {
         $id = $this->leave();

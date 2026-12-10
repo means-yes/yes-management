@@ -12,6 +12,7 @@ use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\AuditTrail;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -118,6 +119,23 @@ class AttendanceRecorder
      * ยืนยันจุด check in ด้วย IP สาธารณะ + พิกัด GPS + รัศมี (ชื่อ Wi‑Fi เป็นป้ายกำกับเท่านั้น)
      * ใช้จุดที่กำหนดให้พนักงาน (EMPLOYEE_ORG.location_id) ถ้าไม่ได้กำหนด ใช้ทุกจุดของบริษัท
      */
+    /**
+     * จุด check in ที่พนักงานใช้ได้: จุดที่กำหนดให้ (EMPLOYEE_ORG.location_id) ถ้าไม่ได้กำหนดใช้ทุกจุดของบริษัท
+     *
+     * @return Collection<int, OfficeLocation>
+     */
+    public static function checkinLocations(Employee $employee): Collection
+    {
+        $locationId = $employee->org?->location_id;
+
+        return OfficeLocation::query()
+            ->when($locationId !== null,
+                fn ($q) => $q->whereKey($locationId),
+                fn ($q) => $q->where('company_id', $employee->org?->company_id ?? 0))
+            ->orderBy('id')
+            ->get();
+    }
+
     private static function verifyLocation(Employee $employee, ?float $lat, ?float $lng, ?string $ip): OfficeLocation
     {
         if ($lat === null || $lng === null) {
@@ -126,12 +144,7 @@ class AttendanceRecorder
             ]);
         }
 
-        $locationId = $employee->org?->location_id;
-        $candidates = OfficeLocation::query()
-            ->when($locationId !== null,
-                fn ($q) => $q->whereKey($locationId),
-                fn ($q) => $q->where('company_id', $employee->org?->company_id ?? 0))
-            ->get();
+        $candidates = self::checkinLocations($employee);
 
         if ($candidates->isEmpty()) {
             throw new ApiException(409, 'NO_CHECKIN_LOCATION', 'ยังไม่มีจุด check in ของท่าน กรุณาติดต่อผู้ดูแลระบบ');

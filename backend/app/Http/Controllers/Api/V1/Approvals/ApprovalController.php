@@ -8,6 +8,7 @@ use App\Models\ApprovalLog;
 use App\Models\Attachment;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
+use App\Models\SystemSetting;
 use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\Approvals\ApprovalService;
@@ -61,6 +62,7 @@ class ApprovalController extends Controller
         // คำขอที่ใกล้กำหนดอนุมัติอยู่บนสุด
         $items = $items->sortBy([['deadline', 'asc'], ['submitted_at', 'asc']])->values();
         $today = now()->toDateString();
+        $isOverdue = fn (array $i) => $i['is_open'] && $i['deadline'] !== null && $i['deadline'] < $today;
 
         return [
             'data' => $items->all(),
@@ -70,8 +72,10 @@ class ApprovalController extends Controller
                     'leave' => $items->where('type', ApprovalLog::TYPE_LEAVE)->count(),
                     'time_correction' => $items->where('type', ApprovalLog::TYPE_TIME_CORRECTION)->count(),
                 ],
-                'overdue' => $items->filter(fn (array $i) => $i['is_open'] && $i['deadline'] !== null && $i['deadline'] < $today)->count(),
+                'overdue' => $items->filter($isOverdue)->count(),
                 'server_date' => $today,
+                'approval_deadline_days' => $this->deadlineDays($actor, $data),
+                'gate' => $this->gate($actor, $data, $isOverdue),
             ],
         ];
     }
@@ -164,11 +168,13 @@ class ApprovalController extends Controller
     }
 
     /** @param array<string, mixed> $filters @return Collection<int, LeaveRequest> */
-    private function leaves(User $actor, string $status, array $filters): Collection
+    private function leaves(User $actor, string|array $status, array $filters): Collection
     {
         return LeaveRequest::with(['employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS), 'leaveType', 'attachments'])
             ->whereHas('employee', fn (Builder $q) => $q->visibleTo($actor))
-            ->when($status !== 'all', fn (Builder $q) => $q->where('status', $status))
+            // ใบที่พนักงานยกเลิกเองไม่ใช่เรื่องที่ผู้อนุมัติต้องพิจารณา จึงไม่แสดงในกล่องรออนุมัติและแท็บประวัติ
+            ->where('status', '!=', LeaveRequest::CANCELLED)
+            ->when($status !== 'all', fn (Builder $q) => $q->whereIn('status', (array) $status))
             ->when(isset($filters['company_id']), fn (Builder $q) => $q->whereHas('employee.org', fn (Builder $o) => $o->where('company_id', $filters['company_id'])))
             ->when(isset($filters['month']), function (Builder $q) use ($filters) {
                 $m = Carbon::createFromFormat('Y-m', $filters['month'])->startOfMonth();
@@ -177,12 +183,44 @@ class ApprovalController extends Controller
             ->get();
     }
 
+    /**
+     * เงื่อนไขออกรายงานประจำเดือน (Feature 13 · test-plan A4): คำขอที่ยังเปิดอยู่ทุกประเภทของเดือนที่เลือก (ไม่เลือก = ทุกเดือน)
+     * ไม่ขึ้นกับแท็บประเภทและสถานะที่หน้าจอเลือก เพราะรายงานออกไม่ได้ถ้ายังมีคำขอใดค้าง · ใบลาที่รอพนักงานชี้แจงนับเป็นค้าง
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function gate(User $actor, array $data, \Closure $isOverdue): array
+    {
+        $filters = array_intersect_key($data, array_flip(['company_id', 'month']));
+        $leaves = $this->leaves($actor, [LeaveRequest::PENDING, LeaveRequest::NEED_REASON], $filters)->toBase()->map(fn (LeaveRequest $l) => $this->leaveItem($l));
+        $corrections = $this->corrections($actor, [TimeCorrection::PENDING], $filters)->toBase()->map(fn (TimeCorrection $c) => $this->correctionItem($c));
+        $total = $leaves->count() + $corrections->count();
+
+        return [
+            'leave' => $leaves->count(),
+            'time_correction' => $corrections->count(),
+            'total' => $total,
+            'overdue' => $leaves->concat($corrections)->filter($isOverdue)->count(),
+            'passed' => $total === 0,
+            'month' => $data['month'] ?? null,
+            'approval_deadline_days' => $this->deadlineDays($actor, $data),
+        ];
+    }
+
+    /** จำนวนวันก่อนสิ้นเดือนที่ต้องอนุมัติให้ครบ จาก SYSTEM_SETTING ของบริษัทที่กรอง หรือบริษัทของผู้ดู */
+    private function deadlineDays(User $actor, array $data): ?int
+    {
+        $companyId = isset($data['company_id']) ? (int) $data['company_id'] : $actor->companyId();
+
+        return $companyId !== null ? SystemSetting::forCompany($companyId)?->approval_deadline_days : null;
+    }
+
     /** @param array<string, mixed> $filters @return Collection<int, TimeCorrection> */
-    private function corrections(User $actor, string $status, array $filters): Collection
+    private function corrections(User $actor, string|array $status, array $filters): Collection
     {
         return TimeCorrection::with(['attendance.employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS)])
             ->whereHas('attendance.employee', fn (Builder $q) => $q->visibleTo($actor))
-            ->when($status !== 'all', fn (Builder $q) => $q->where('status', $status))
+            ->when($status !== 'all', fn (Builder $q) => $q->whereIn('status', (array) $status))
             ->when(isset($filters['company_id']), fn (Builder $q) => $q->whereHas('attendance.employee.org', fn (Builder $o) => $o->where('company_id', $filters['company_id'])))
             ->when(isset($filters['month']), fn (Builder $q) => $q->whereHas('attendance', fn (Builder $a) => $a
                 ->whereYear('work_date', substr($filters['month'], 0, 4))->whereMonth('work_date', substr($filters['month'], 5, 2))))
