@@ -20,6 +20,8 @@ import VerifyEmailPage from './pages/auth/VerifyEmailPage.jsx'
 import AttendancePage from './pages/personal/AttendancePage.jsx'
 import LeavePage from './pages/personal/LeavePage.jsx'
 import ProfilePage from './pages/personal/ProfilePage.jsx'
+import HomePage from './pages/personal/HomePage.jsx'
+import DashboardPage from './pages/admin/DashboardPage.jsx'
 
 function RequireAuth({ children }) {
   const { isAuthenticated, loading } = useAuth()
@@ -58,13 +60,7 @@ function HomeEntryRoute() {
   if (canSwitchView && viewMode === 'admin') {
     return <Navigate to="/admin/dashboard" replace />
   }
-  return (
-    <PlaceholderPage
-      title="หน้าแรก"
-      featureLabel="F4 / F6 / F12"
-      description="แสดงปุ่ม Check-in / Check-out, ตารางโควตาวันลาของตนเอง และภาพรวมบริษัทหรือทีม"
-    />
-  )
+  return <HomePage />
 }
 
 const ALL_ROLES = [ROLES.EMP, ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
@@ -145,11 +141,7 @@ export default function App() {
               path="/admin/dashboard"
               element={
                 <RequireRole allowedRoles={LEAD_UP}>
-                  <PlaceholderPage
-                    title="Dashboard"
-                    featureLabel="F12 Dashboard"
-                    description="ภาพรวมสถานะวันนี้ สถิติย้อนหลัง ภาพรวมบุคลากร และตารางโควตาวันลา"
-                  />
+                  <DashboardPage />
                 </RequireRole>
               }
             />
