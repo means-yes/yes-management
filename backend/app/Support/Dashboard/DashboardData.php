@@ -1,0 +1,414 @@
+<?php
+
+namespace App\Support\Dashboard;
+
+use App\Models\Attendance;
+use App\Models\Employee;
+use App\Models\EmployeeProfile;
+use App\Models\Employment;
+use App\Models\Holiday;
+use App\Models\HolidayCalendar;
+use App\Models\LeaveQuota;
+use App\Models\LeaveRequest;
+use App\Models\Probation;
+use App\Models\Role;
+use App\Models\SystemSetting;
+use App\Models\TimeCorrection;
+use App\Models\User;
+use App\Support\Attendance\LateRule;
+use App\Support\LeaveQuota\QuotaManager;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+
+/**
+ * ข้อมูลของหน้า Dashboard (Feature 12) · ไม่มีตารางของตนเอง อ่านจาก ATTENDANCE, LEAVE_REQUEST, EMPLOYEE, LEAVE_QUOTA
+ * ผู้เรียกต้องจำกัดขอบเขตพนักงานด้วย Employee::visibleTo ก่อนส่งเข้ามา (ADR-0006 ชั้นที่ 2)
+ * กติกา (เวลาเข้างาน เวลาตัดสาย จำนวนครั้งสาย) อ่านจาก SYSTEM_SETTING ทุกครั้ง ไม่มี cache
+ */
+class DashboardData
+{
+    public const ON_LEAVE = 'on_leave';
+
+    public const NOT_CHECKED_IN = 'not_checked_in';
+
+    /** ลำดับสถานะวันนี้ ใช้ทั้งเรียงรายชื่อและเป็นตัวกรอง status_filter */
+    public const TODAY_STATUSES = [Attendance::ON_TIME, Attendance::LATE, Attendance::ABSENT_HALF_MORNING, self::ON_LEAVE, self::NOT_CHECKED_IN];
+
+    /**
+     * คอลัมน์ของตารางโควตาใน Dashboard ระบุประเภทลาด้วยชื่อ แบบเดียวกับ QuotaRule::VACATION_NAME
+     * (LEAVE_TYPE ยังไม่มีรหัสประเภท) ประเภทอื่นหรือที่เปลี่ยนชื่อยังอยู่ครบใน quotas ของแต่ละแถว
+     */
+    public const QUOTA_COLUMNS = ['พักร้อน' => 'annual', 'ลากิจ' => 'personal', 'ลาป่วย' => 'sick', 'ลาคลอด' => 'maternity'];
+
+    /** ลำดับสิทธิ์ของ role (Super admin ⊇ Admin ⊇ HR) ใช้เรียงตารางโควตา */
+    public const ROLE_RANK = [Role::SUPER_ADMIN => 5, Role::ADMIN => 4, Role::HR => 3, Role::LEAD => 2, Role::EMPLOYEE => 1];
+
+    private const RELATIONS = ['profile', 'user.role', 'employment', 'currentPeriod', 'org.company', 'org.team.lead.profile', 'org.team.lead.user'];
+
+    /**
+     * พนักงานที่อยู่ในรอบการจ้าง ณ วันที่ดู (EMPLOYMENT_PERIOD เริ่มแล้วและยังไม่สิ้นสุดก่อนวันนั้น)
+     * ดูวันย้อนหลังจึงนับผู้ที่ลาออกภายหลังด้วย · พนักงานที่ยังไม่มีรอบการจ้างนับเมื่อสถานะยังทำงานอยู่
+     *
+     * @return Collection<int, Employee>
+     */
+    public static function workingOn(Builder $employees, CarbonInterface $date): Collection
+    {
+        $day = $date->toDateString();
+
+        return $employees
+            ->where(fn (Builder $q) => $q
+                ->whereHas('periods', fn (Builder $p) => $p->whereDate('start_date', '<=', $day)
+                    ->where(fn (Builder $end) => $end->whereNull('end_date')->orWhereDate('end_date', '>=', $day)))
+                ->orWhere(fn (Builder $none) => $none->doesntHave('periods')->where('status', Employee::STATUS_ACTIVE)))
+            ->with(self::RELATIONS)
+            ->orderBy('employee_code')
+            ->get();
+    }
+
+    /**
+     * สถานะวันนี้รายคน: ลงเวลาแล้วใช้สถานะการลงเวลา (ยกเว้นสายแล้วนับตรงเวลา) · ยังไม่ลงเวลาแต่มีใบลาที่อนุมัติแล้วครอบวันนี้ = ลา
+     * นอกนั้น = ยังไม่ลงเวลา · ใบลาครึ่งวันที่มาทำงานด้วยจึงแสดงตามการลงเวลา
+     *
+     * @param  Collection<int, Employee>  $employees
+     * @return Collection<int, array<string, mixed>>
+     */
+    public static function todayRows(Collection $employees, CarbonInterface $date): Collection
+    {
+        $ids = $employees->pluck('id')->all();
+        $day = $date->toDateString();
+
+        $attendances = Attendance::whereIn('employee_id', $ids)->whereDate('work_date', $day)
+            ->whereNotNull('check_in')->get()->keyBy('employee_id');
+        $onLeave = LeaveRequest::whereIn('employee_id', $ids)->where('status', LeaveRequest::APPROVED)
+            ->whereDate('start_date', '<=', $day)->whereDate('end_date', '>=', $day)
+            ->pluck('employee_id')->flip();
+
+        $order = array_flip(self::TODAY_STATUSES);
+
+        return $employees->map(function (Employee $e) use ($attendances, $onLeave) {
+            /** @var Attendance|null $attendance */
+            $attendance = $attendances->get($e->id);
+            $exempt = $attendance?->isExempt() ?? false;
+            $status = match (true) {
+                $attendance !== null => $exempt ? Attendance::ON_TIME : ($attendance->status ?? Attendance::ON_TIME),
+                $onLeave->has($e->id) => self::ON_LEAVE,
+                default => self::NOT_CHECKED_IN,
+            };
+
+            return [
+                'id' => $e->id,
+                'employee_code' => $e->employee_code,
+                'full_name' => $e->displayName(),
+                ...self::orgFields($e),
+                'check_in_at' => $attendance?->check_in?->format('H:i'),
+                'status' => $status,
+                'is_exempted' => $exempt,
+            ];
+        })->sortBy([fn ($a, $b) => $order[$a['status']] <=> $order[$b['status']], ['employee_code', 'asc']])->values();
+    }
+
+    /** @param Collection<int, array<string, mixed>> $rows */
+    public static function summarize(Collection $rows): array
+    {
+        $kpi = ['total' => $rows->count()];
+        foreach (self::TODAY_STATUSES as $status) {
+            $kpi[$status] = $rows->where('status', $status)->count();
+        }
+
+        return $kpi;
+    }
+
+    /**
+     * ภาพรวมรายทีม · พนักงานที่ยังไม่มีทีมรวมเป็นกลุ่ม "ไม่ระบุทีม" ของแต่ละบริษัท
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     * @param  Collection<int, Employee>  $employees
+     */
+    public static function teams(Collection $rows, Collection $employees): array
+    {
+        $leads = $employees->mapWithKeys(fn (Employee $e) => [$e->org?->team_id ?? 0 => $e->org?->team?->lead?->displayName()]);
+
+        return $rows->groupBy(fn (array $r) => $r['company_id'].'-'.($r['team_id'] ?? 0))
+            ->map(function (Collection $group) use ($leads) {
+                $first = $group->first();
+
+                return [
+                    'company_id' => $first['company_id'],
+                    'company_name' => $first['company_name'],
+                    'team_id' => $first['team_id'],
+                    'team_name' => $first['team_name'] ?? 'ไม่ระบุทีม',
+                    'lead_name' => $first['team_id'] !== null ? $leads->get($first['team_id']) : null,
+                    ...self::summarize($group),
+                ];
+            })
+            ->sortBy([['company_id', 'asc'], fn ($a, $b) => ($a['team_id'] === null) <=> ($b['team_id'] === null), ['team_name', 'asc']])
+            ->values()->all();
+    }
+
+    /**
+     * อัตรามาตรงเวลารายเดือน (%) = รายการลงเวลาที่ตรงเวลาหรือได้รับการยกเว้นสาย ÷ รายการลงเวลาทั้งหมดของเดือน
+     * เดือนที่ไม่มีการลงเวลาเป็น 0 และ records = 0 ให้หน้าจอแยกออกจากเดือนที่มาสายทั้งหมด
+     *
+     * @param  list<int>  $employeeIds
+     */
+    public static function history(array $employeeIds, CarbonInterface $today, int $months): array
+    {
+        $start = $today->copy()->startOfMonth()->subMonths($months - 1);
+        $records = Attendance::whereIn('employee_id', $employeeIds)->whereNotNull('check_in')
+            ->whereDate('work_date', '>=', $start->toDateString())->whereDate('work_date', '<=', $today->toDateString())
+            ->get(['work_date', 'status', 'exception_note'])
+            ->groupBy(fn (Attendance $a) => $a->work_date->format('Y-m'));
+
+        return collect(range(0, $months - 1))->map(function (int $i) use ($start, $records) {
+            $month = $start->copy()->addMonths($i);
+            /** @var Collection<int, Attendance> $items */
+            $items = $records->get($month->format('Y-m'), collect());
+            $onTime = $items->filter(fn (Attendance $a) => $a->status === Attendance::ON_TIME || $a->isExempt())->count();
+
+            return [
+                'month' => $month->format('Y-m'),
+                'month_label' => ThaiDate::month($month->month),
+                'attendance_rate' => $items->isEmpty() ? 0 : round($onTime * 100 / $items->count(), 1),
+                'records' => $items->count(),
+            ];
+        })->all();
+    }
+
+    /**
+     * เฝ้าระวังการสาย: นับสายที่ไม่ได้รับการยกเว้นของปีปฏิทิน แสดงคนที่สายตั้งแต่ (late_count_limit − 1) ครั้งขึ้นไป
+     * เกณฑ์อ่านจาก SYSTEM_SETTING ของบริษัทพนักงานแต่ละคน
+     *
+     * @param  Collection<int, Employee>  $employees
+     * @param  Collection<int, SystemSetting>  $settings  keyBy company_id
+     */
+    public static function watchlist(Collection $employees, int $year, Collection $settings): array
+    {
+        $lates = Attendance::with('location')
+            ->whereIn('employee_id', $employees->pluck('id')->all())
+            ->whereYear('work_date', $year)
+            ->where('status', Attendance::LATE)
+            ->orderByDesc('work_date')
+            ->get()
+            ->groupBy('employee_id');
+
+        return $employees->map(function (Employee $e) use ($lates, $settings) {
+            /** @var Collection<int, Attendance> $records */
+            $records = $lates->get($e->id, collect());
+            $count = $records->reject(fn (Attendance $a) => $a->isExempt())->count();
+            $limit = $settings->get($e->org?->company_id)?->late_count_limit;
+            if ($count === 0 || $count < max(1, ($limit ?? 1) - 1)) {
+                return null;
+            }
+
+            return [
+                'employee_id' => $e->id,
+                'employee_code' => $e->employee_code,
+                'full_name' => $e->displayName(),
+                ...self::orgFields($e),
+                'late_count' => $count,
+                'late_count_limit' => $limit,
+                ...($limit !== null ? array_diff_key(LateRule::yearSummary($count, $limit), ['late_count' => true]) : []),
+                'records' => $records->map(fn (Attendance $a) => [
+                    'id' => $a->id,
+                    'work_date' => $a->work_date->toDateString(),
+                    'date_label' => ThaiDate::withShortDay($a->work_date),
+                    'check_in_at' => $a->check_in?->format('H:i').' น.',
+                    'location_label' => $a->location ? trim($a->location->name.($a->ip_address ? ' · '.$a->ip_address : '')) : ($a->ip_address ?? '-'),
+                    'is_exempted' => $a->isExempt(),
+                    'note' => $a->exception_note ?? '',
+                ])->values()->all(),
+            ];
+        })->filter()->sortBy([['late_count', 'desc'], ['employee_code', 'asc']])->values()->all();
+    }
+
+    /**
+     * ตารางโควตาวันลาของปี · ใช้ QuotaManager เดียวกับ Feature 6 จึงได้ยอดตรงกับหน้ารายละเอียดพนักงาน
+     *
+     * @param  Collection<int, Employee>  $employees
+     */
+    public static function leaveQuotas(Collection $employees, int $year): array
+    {
+        $probations = Probation::whereIn('employee_id', $employees->pluck('id')->all())
+            ->where('status', Probation::STATUS_IN)->get()->keyBy('employee_id');
+
+        return $employees
+            ->filter(fn (Employee $e) => in_array($year, QuotaManager::availableYears($e), true))
+            ->map(function (Employee $e) use ($year, $probations) {
+                $role = $e->user?->roleCode();
+                $probation = $probations->get($e->id);
+                $row = [
+                    'employee_id' => $e->id,
+                    'employee_code' => $e->employee_code,
+                    'full_name' => $e->displayName(),
+                    ...self::orgFields($e),
+                    'role' => $role,
+                    'role_rank' => self::ROLE_RANK[$role] ?? 0,
+                    'eligibility_status' => match ($probation?->stage) {
+                        Probation::STAGE_PRE => 'probation_15',
+                        Probation::STAGE_MAIN => 'probation_119',
+                        default => 'active',
+                    },
+                    'probation_days' => $probation?->days,
+                ];
+                foreach (self::QUOTA_COLUMNS as $key) {
+                    $row[$key] = ['entitled' => 0.0, 'used' => 0.0, 'remaining' => 0.0];
+                }
+
+                $row['quotas'] = QuotaManager::forYear($e, $year)->map(function (LeaveQuota $q) use (&$row) {
+                    $cell = ['entitled' => $q->entitled_days + $q->carried_days, 'used' => $q->used_days, 'remaining' => $q->remaining()];
+                    if (($key = self::QUOTA_COLUMNS[$q->leaveType?->name] ?? null) !== null) {
+                        $row[$key] = $cell;
+                    }
+
+                    return ['leave_type_id' => $q->leave_type_id, 'leave_type_name' => $q->leaveType?->name, 'carried' => $q->carried_days, ...$cell];
+                })->values()->all();
+
+                return $row;
+            })
+            ->sortBy([['role_rank', 'desc'], ['employee_code', 'asc']])
+            ->values()->all();
+    }
+
+    /**
+     * ภาพรวมบุคลากร (HR, Admin, Super admin) · ค่าเริ่มต้นไม่นับผู้ที่ลาออกแล้ว จึงแยกจำนวนผู้ลาออกไว้ต่างหาก
+     * ทรัพย์สินเป็น null จนกว่าจะทำ Feature 10
+     */
+    public static function workforce(Builder $employees): array
+    {
+        $active = (clone $employees)->where('status', Employee::STATUS_ACTIVE)->with(['profile', 'employment'])->get();
+        $type = fn (string $t) => $active->filter(fn (Employee $e) => $e->employment?->employee_type === $t)->count();
+        $permanent = $type('permanent');
+        $probation = $type(Employment::PROBATIONARY);
+
+        return [
+            'active' => $active->count(),
+            'thai' => $active->filter(fn (Employee $e) => $e->profile?->nationality_type === EmployeeProfile::THAI)->count(),
+            'foreign' => $active->filter(fn (Employee $e) => $e->profile?->nationality_type === EmployeeProfile::FOREIGN)->count(),
+            'permanent' => $permanent,
+            'probation' => $probation,
+            'other' => $active->count() - $permanent - $probation,
+            'resigned' => (clone $employees)->where('status', Employee::STATUS_RESIGNED)->count(),
+            'assets' => null,
+        ];
+    }
+
+    /**
+     * สิ่งที่ต้องจัดการวันนี้ (HR, Admin, Super admin) แสดงเฉพาะรายการที่มีจำนวนมากกว่า 0
+     *
+     * @param  list<int>  $employeeIds  พนักงานในขอบเขตที่ผู้ใช้มองเห็น
+     */
+    public static function actionCenter(User $actor, array $employeeIds, CarbonInterface $today): array
+    {
+        $items = [];
+
+        // ใบลาและคำขอแก้เวลาอนุมัติได้เฉพาะ Super admin (ใบที่ถูกขอเหตุผลรอพนักงานแก้ จึงไม่นับ)
+        if ($actor->isSuperAdmin()) {
+            $leaves = LeaveRequest::whereIn('employee_id', $employeeIds)->where('status', LeaveRequest::PENDING)->count();
+            $corrections = TimeCorrection::where('status', TimeCorrection::PENDING)
+                ->whereHas('attendance', fn (Builder $a) => $a->whereIn('employee_id', $employeeIds))->count();
+            if ($leaves + $corrections > 0) {
+                $items[] = [
+                    'id' => 'pending-approvals',
+                    'title' => 'คำขอลาและแก้เวลารออนุมัติ',
+                    'subtitle' => "ใบลา {$leaves} · คำขอแก้เวลา {$corrections} · ต้องอนุมัติครบก่อนออกรายงานประจำเดือน",
+                    'count' => $leaves + $corrections,
+                    'count_label' => ($leaves + $corrections).' ใบ',
+                    'variant' => 'danger',
+                    'to' => '/admin/approvals',
+                ];
+            }
+        }
+
+        $due = Probation::whereIn('employee_id', $employeeIds)->where('status', Probation::STATUS_IN)
+            ->whereDate('alert_date', '<=', $today->toDateString())->get();
+        if ($due->isNotEmpty()) {
+            $items[] = [
+                'id' => 'probation-due',
+                'title' => 'ทดลองงานใกล้ครบกำหนด',
+                'subtitle' => $due->groupBy('days')->sortKeys()
+                    ->map(fn (Collection $g, int $days) => "รอบ {$days} วัน: {$g->count()} คน")->implode(' · '),
+                'count' => $due->count(),
+                'count_label' => $due->count().' คน',
+                'variant' => 'warning',
+                'to' => '/admin/probation',
+            ];
+        }
+
+        $pendingSetup = User::whereIn('employee_id', $employeeIds)->where('is_active', true)->whereNull('password')->count();
+        if ($pendingSetup > 0) {
+            $items[] = [
+                'id' => 'pending-setup',
+                'title' => 'บัญชีรอยืนยันอีเมลและตั้งรหัสผ่าน',
+                'subtitle' => "ยังไม่ตั้งรหัสผ่าน {$pendingSetup} บัญชี · ส่งลิงก์ใหม่ได้ที่หน้าบัญชีผู้ใช้",
+                'count' => $pendingSetup,
+                'count_label' => $pendingSetup.' บัญชี',
+                'variant' => 'info',
+                'to' => '/admin/users',
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * เหตุการณ์ใกล้ถึง: วันหยุดถัดไปจากปฏิทินที่ใช้งานของบริษัท และวันเกิดของพนักงานในขอบเขตตั้งแต่วันนี้ถึงสิ้นเดือน
+     *
+     * @param  list<int>  $companyIds
+     * @param  Collection<int, Employee>  $employees
+     */
+    public static function upcomingEvents(array $companyIds, Collection $employees, CarbonInterface $today): array
+    {
+        $events = [];
+        $holiday = self::nextHoliday(
+            fn (Builder $q) => $q->whereHas('calendar', fn (Builder $c) => $c->whereIn('company_id', $companyIds)->where('status', HolidayCalendar::ACTIVE)),
+            $today,
+        );
+        if ($holiday !== null) {
+            $events[] = "วันหยุดถัดไป: {$holiday['date_label']} {$holiday['name']}";
+        }
+
+        $employees
+            ->map(function (Employee $e) use ($today) {
+                $birth = $e->profile?->birth_date;
+                if ($birth === null || $birth->month !== $today->month || $birth->day < $today->day) {
+                    return null;
+                }
+
+                return ['name' => $e->displayName(), 'in_days' => $birth->day - $today->day];
+            })
+            ->filter()->sortBy('in_days')
+            ->each(function (array $b) use (&$events) {
+                $events[] = 'วันเกิดใกล้ถึง: '.$b['name'].($b['in_days'] === 0 ? ' (วันนี้)' : " (อีก {$b['in_days']} วัน)");
+            });
+
+        return $events;
+    }
+
+    /** @return array{date: string, date_label: string, name: string}|null */
+    public static function nextHoliday(\Closure $scope, CarbonInterface $today): ?array
+    {
+        /** @var Holiday|null $holiday */
+        $holiday = Holiday::query()->tap($scope)
+            ->whereDate('holiday_date', '>=', $today->toDateString())
+            ->orderBy('holiday_date')->first();
+
+        return $holiday === null ? null : [
+            'date' => $holiday->holiday_date->toDateString(),
+            'date_label' => ThaiDate::short(Carbon::parse($holiday->holiday_date)),
+            'name' => $holiday->name,
+        ];
+    }
+
+    /** @return array{company_id: int|null, company_name: string|null, team_id: int|null, team_name: string|null} */
+    private static function orgFields(Employee $e): array
+    {
+        return [
+            'company_id' => $e->org?->company_id,
+            'company_name' => $e->org?->company?->name,
+            'team_id' => $e->org?->team_id,
+            'team_name' => $e->org?->team?->name,
+        ];
+    }
+}

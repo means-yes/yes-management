@@ -1,0 +1,298 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Dashboard;
+
+use App\Exceptions\ApiException;
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use App\Models\Employee;
+use App\Models\LeaveRequest;
+use App\Models\Role;
+use App\Models\SystemSetting;
+use App\Models\Team;
+use App\Models\TimeCorrection;
+use App\Models\User;
+use App\Support\Dashboard\DashboardData;
+use App\Support\Dashboard\ThaiDate;
+use App\Support\Leave\LeaveService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
+
+/**
+ * Dashboard (Feature 12) · รูปแบบ response ตรงกับ frontend/src/api/dashboard.js
+ * ADR-0006 ชั้นที่ 1 ตรวจ role ที่ route · ชั้นที่ 2 Employee::visibleTo (บริษัทอื่นและทีมอื่นของ Lead ได้ 404)
+ * หน้าส่วนตัวส่งเฉพาะตัวเลขรวมของบริษัทหรือทีม ไม่ส่งรายชื่อ เพราะ Employee เห็นได้เพียงภาพรวมบริษัท
+ */
+class DashboardController extends Controller
+{
+    private const CHART_SCOPES = ['all', 'team', 'person'];
+
+    private const PERIODS = [3, 6, 9, 12];
+
+    /** หน้าแรกของทุก role: แจ้งเตือนส่วนตัว ภาพรวมบริษัท (Lead: ภาพรวมทีม) และวันหยุดถัดไป */
+    public function personal(Request $request): array
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $employee = $user->employee?->loadMissing(['org.company', 'org.team', 'employment']);
+        if ($employee?->org?->company_id === null) {
+            throw new ApiException(409, 'NO_EMPLOYEE_RECORD', 'บัญชีนี้ยังไม่ผูกกับข้อมูลพนักงาน กรุณาติดต่อฝ่ายบุคคล');
+        }
+        $now = now();
+        $company = $employee->org->company;
+
+        // Lead เห็นภาพรวมทีมที่ตนเป็นหัวหน้าก่อน ถ้าไม่มีใช้ทีมที่ตนสังกัด · ไม่มีทีมเลยใช้ภาพรวมบริษัท
+        $team = $user->hasRole(Role::LEAD)
+            ? (Team::with('lead.profile', 'lead.user')->where('lead_employee_id', $employee->id)->orderBy('id')->first() ?? $employee->org->team?->loadMissing('lead.profile', 'lead.user'))
+            : null;
+
+        $scope = Employee::query()
+            ->whereHas('org', fn (Builder $o) => $team !== null
+                ? $o->where('team_id', $team->id)
+                : $o->where('company_id', $company->id));
+        $kpi = DashboardData::summarize(DashboardData::todayRows(DashboardData::workingOn($scope, $now), $now));
+
+        $overview = $team !== null
+            ? ['scope_type' => 'team', 'scope_label' => "ภาพรวม{$team->name}วันนี้", 'team_id' => $team->id, 'team_name' => $team->name, 'lead_name' => $team->lead?->displayName(), ...$kpi]
+            : ['scope_type' => 'company', 'scope_label' => "ภาพรวม{$company->name}วันนี้", ...$kpi];
+
+        $calendarId = $employee->employment?->calendar_id;
+
+        return ['data' => [
+            'server_time' => $now->toIso8601String(),
+            'server_date' => $now->toDateString(),
+            'server_date_label' => ThaiDate::full($now),
+            'company_id' => $company->id,
+            'company_name' => $company->name,
+            'team_name' => $team?->name ?? $employee->org->team?->name,
+            'pending_actions' => $this->pendingActions($employee),
+            'overview' => $overview,
+            'upcoming_holiday' => $calendarId === null ? null
+                : DashboardData::nextHoliday(fn (Builder $q) => $q->where('calendar_id', $calendarId), $now),
+        ]];
+    }
+
+    /** Dashboard มุมมองผู้ดูแล: SA ทั้ง 2 บริษัท (หรือเลือกบริษัท) · Admin, HR บริษัทตน · Lead ทีมตน */
+    public function admin(Request $request): array
+    {
+        $data = $request->validate([
+            'company_id' => ['nullable', 'integer'],
+            'company_ids' => ['nullable', 'array', 'max:50'],
+            'company_ids.*' => ['integer', 'distinct'],
+            'date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now()->toDateString()],
+            'team_id' => ['nullable', 'integer'],
+            'employee_id' => ['nullable', 'integer'],
+            'period_months' => ['nullable', 'integer', Rule::in(self::PERIODS)],
+            'chart_scope' => ['nullable', Rule::in(self::CHART_SCOPES)],
+            'include_resigned' => ['nullable', 'boolean'],
+            'status_filter' => ['nullable', Rule::in(['ALL', ...DashboardData::TODAY_STATUSES])],
+        ], [
+            'period_months.in' => 'ช่วงย้อนหลังต้องเป็น 3, 6, 9 หรือ 12 เดือน',
+            'chart_scope.in' => 'รูปแบบกราฟต้องเป็น all, team หรือ person',
+            'status_filter.in' => 'สถานะต้องเป็น on_time, late, absent_half_morning, on_leave หรือ not_checked_in',
+            '*.integer' => 'รหัสที่ระบุต้องเป็นตัวเลข',
+            'include_resigned.boolean' => 'ค่ารวมผู้ลาออกต้องเป็น true หรือ false',
+            'company_ids.*' => 'รายการบริษัทต้องเป็นรหัสบริษัทที่ไม่ซ้ำกัน',
+            'date.date_format' => 'วันที่ต้องเป็นรูปแบบ YYYY-MM-DD',
+            'date.before_or_equal' => 'ดูข้อมูลได้ถึงวันนี้เท่านั้น',
+        ]);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $now = now();
+        $isLead = $actor->hasRole(Role::LEAD);
+        $requested = array_map('intval', [...($data['company_ids'] ?? []), ...(isset($data['company_id']) ? [$data['company_id']] : [])]);
+        // null = SA ดูทุกบริษัท
+        $selected = $this->resolveCompanies($actor, array_values(array_unique($requested)));
+        $teamId = $this->resolveTeam($actor, $selected, isset($data['team_id']) ? (int) $data['team_id'] : null);
+
+        $scope = fn () => Employee::query()->visibleTo($actor)
+            ->when($selected !== null, fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->whereIn('company_id', $selected)))
+            ->when($teamId !== null, fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('team_id', $teamId)));
+
+        // สถานะของวันที่เลือก (ค่าเริ่มต้นวันนี้) · ดูย้อนหลังได้ไม่เกินวันนี้
+        $asOf = isset($data['date']) ? Carbon::parse($data['date'])->setTimeFrom($now) : $now;
+        $isToday = $asOf->isSameDay($now);
+        $employeesOnDate = DashboardData::workingOn($scope(), $asOf);
+        $rows = DashboardData::todayRows($employeesOnDate, $asOf);
+        $statusFilter = $data['status_filter'] ?? 'ALL';
+        // ตารางโควตาและเหตุการณ์ใกล้ถึงเป็นข้อมูลปัจจุบันเสมอ
+        $employees = $isToday ? $employeesOnDate : DashboardData::workingOn($scope(), $now);
+
+        // กติกาอ่านจาก SYSTEM_SETTING ทุกครั้ง · ดูหลายบริษัทแสดงกติกาของบริษัทผู้ดูถ้าอยู่ในรายการ มิฉะนั้นใช้บริษัทแรก
+        $companyIds = $selected ?? Company::orderBy('id')->pluck('id')->all();
+        $settings = SystemSetting::whereIn('company_id', $companyIds)->get()->keyBy('company_id');
+        $ruleCompany = in_array($actor->companyId(), $companyIds, true) ? $actor->companyId() : ($companyIds[0] ?? null);
+        $ruleSetting = $settings->get($ruleCompany);
+        $companyId = $selected !== null && count($selected) === 1 ? $selected[0] : null;
+
+        $months = (int) ($data['period_months'] ?? 6);
+        $chartScope = $data['chart_scope'] ?? ($isLead ? 'team' : 'all');
+
+        return ['data' => [
+            'server_time' => $now->toIso8601String(),
+            'server_date' => $now->toDateString(),
+            'server_date_label' => ThaiDate::full($now),
+            'calendar_year' => $now->year,
+            'calendar_year_be' => $now->year + 543,
+            // วันที่ของข้อมูลสถานะ และเวลาที่เซิร์ฟเวอร์สร้างข้อมูลชุดนี้ (ใช้แสดง "อัปเดตล่าสุด")
+            'as_of_date' => $asOf->toDateString(),
+            'as_of_date_label' => ThaiDate::full($asOf),
+            'is_today' => $isToday,
+            'generated_at' => $now->toIso8601String(),
+            'scope' => [
+                'company_id' => $companyId,
+                'company_ids' => $selected ?? [],
+                'all_companies' => $selected === null,
+                'team_id' => $teamId,
+                'chart_scope' => $chartScope,
+                'period_months' => $months,
+            ],
+            'rules' => [
+                'work_in_time' => $ruleSetting ? substr($ruleSetting->work_start, 0, 5) : null,
+                'late_cutoff_time' => $ruleSetting ? substr($ruleSetting->late_threshold, 0, 5) : null,
+                'late_threshold_count' => $ruleSetting?->late_count_limit,
+            ],
+            'companies' => $actor->isSuperAdmin()
+                ? Company::orderBy('id')->get()->map(fn (Company $c) => ['id' => $c->id, 'name' => $c->name, 'branch' => $c->branch, 'label' => $c->label()])->all()
+                : [],
+            'action_center' => $isLead ? [] : DashboardData::actionCenter($actor, $scope()->pluck('id')->all(), $now),
+            'today_status' => [
+                'kpi' => DashboardData::summarize($rows),
+                'teams' => DashboardData::teams($rows, $employees),
+                'employees' => ($statusFilter === 'ALL' ? $rows : $rows->where('status', $statusFilter))->values()->all(),
+            ],
+            'history' => DashboardData::history(
+                $this->historyEmployeeIds($actor, $scope, $chartScope, $teamId, isset($data['employee_id']) ? (int) $data['employee_id'] : null, $request->boolean('include_resigned')),
+                $now,
+                $months,
+            ),
+            // เฝ้าระวังการสายนับสายของปีปฏิทินของวันที่เลือก
+            'watchlist' => DashboardData::watchlist($employeesOnDate, $asOf->year, $settings),
+            'upcoming_events' => DashboardData::upcomingEvents($companyIds, $employees, $now),
+            'leave_quotas' => DashboardData::leaveQuotas($employees, $now->year),
+            // ภาพรวมบุคลากรเฉพาะ HR, Admin, Super admin และไม่กรองตามทีม
+            'workforce' => $isLead ? null : DashboardData::workforce(Employee::query()->visibleTo($actor)
+                ->when($selected !== null, fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->whereIn('company_id', $selected)))),
+        ]];
+    }
+
+    /**
+     * SA เลือกได้หลายบริษัท (ไม่เลือก = ทุกบริษัท คืน null) · คนอื่นใช้บริษัทตนเสมอ และขอบริษัทอื่นได้ 404 (test-plan R2)
+     *
+     * @param  list<int>  $requested
+     * @return list<int>|null
+     */
+    private function resolveCompanies(User $actor, array $requested): ?array
+    {
+        if ($requested !== [] && Company::query()->visibleTo($actor)->whereKey($requested)->count() !== count($requested)) {
+            throw new ApiException(404, 'COMPANY_NOT_FOUND', 'ไม่พบบริษัทที่ต้องการ');
+        }
+        if (! $actor->isSuperAdmin()) {
+            return [$actor->companyId() ?? 0];
+        }
+        sort($requested);
+
+        return $requested === [] ? null : $requested;
+    }
+
+    /**
+     * ทีมต้องอยู่ในบริษัทที่เลือก และ Lead ขอได้เฉพาะทีมของตน (test-plan R6)
+     *
+     * @param  list<int>|null  $companyIds
+     */
+    private function resolveTeam(User $actor, ?array $companyIds, ?int $requested): ?int
+    {
+        if ($requested === null) {
+            return null;
+        }
+        $team = Team::query()->visibleTo($actor)->find($requested);
+        $allowed = $team !== null
+            && ($companyIds === null || in_array((int) $team->company_id, $companyIds, true))
+            && (! $actor->hasRole(Role::LEAD) || ($actor->employee !== null && in_array($team->id, LeaveService::teamIdsOf($actor->employee), true)));
+        if (! $allowed) {
+            throw new ApiException(404, 'TEAM_NOT_FOUND', 'ไม่พบทีมที่ต้องการ');
+        }
+
+        return $team->id;
+    }
+
+    /**
+     * พนักงานที่ใช้คำนวณกราฟย้อนหลัง · all = ทั้งขอบเขต · team = ทีมที่เลือก หรือทีมของผู้ดู · person = พนักงานที่เลือก หรือตนเอง
+     * ค่าเริ่มต้นไม่นับผู้ที่ลาออกแล้ว (feature-summary.md Feature 12)
+     *
+     * @return list<int>
+     */
+    private function historyEmployeeIds(User $actor, \Closure $scope, string $chartScope, ?int $teamId, ?int $employeeId, bool $includeResigned): array
+    {
+        if ($chartScope === 'person') {
+            if ($employeeId === null || $employeeId === (int) $actor->employee_id) {
+                return array_filter([$actor->employee_id]);
+            }
+            if (! $scope()->whereKey($employeeId)->exists()) {
+                throw new ApiException(404, 'EMPLOYEE_NOT_FOUND', 'ไม่พบข้อมูลพนักงานในระบบ');
+            }
+
+            return [$employeeId];
+        }
+
+        $query = $scope()->when(! $includeResigned, fn (Builder $q) => $q->where('status', Employee::STATUS_ACTIVE));
+        if ($chartScope === 'team' && $teamId === null) {
+            $teamIds = $actor->employee !== null ? LeaveService::teamIdsOf($actor->employee) : [];
+            $query->whereHas('org', fn (Builder $o) => $o->whereIn('team_id', $teamIds ?: [0]));
+        }
+
+        return $query->pluck('id')->all();
+    }
+
+    /** แจ้งเตือนส่วนตัว: ใบลาที่ถูกขอเหตุผล ใบลาและคำขอแก้เวลาที่รออนุมัติ */
+    private function pendingActions(Employee $employee): array
+    {
+        $actions = LeaveRequest::with('leaveType')->where('employee_id', $employee->id)
+            ->where('status', LeaveRequest::NEED_REASON)->orderBy('start_date')->get()
+            ->map(function (LeaveRequest $leave) {
+                $left = max(0, LeaveRequest::REASON_EDIT_LIMIT - $leave->reason_edit_count);
+                $dates = $leave->start_date->equalTo($leave->end_date)
+                    ? ThaiDate::short($leave->start_date)
+                    : ThaiDate::short($leave->start_date).' – '.ThaiDate::short($leave->end_date);
+
+                return [
+                    'id' => "leave-need-reason-{$leave->id}",
+                    'title' => 'ใบลาถูกขอเหตุผลเพิ่มเติม',
+                    'subtitle' => trim(($leave->leaveType?->name ?? 'ใบลา')." {$dates}").' · '.($left > 0 ? "แก้ไขเหตุผลได้อีก {$left} ครั้ง" : 'แก้ไขเหตุผลครบจำนวนครั้งแล้ว'),
+                    'badge_label' => 'ต้องดำเนินการ',
+                    'badge_variant' => 'warning',
+                    'to' => '/leave',
+                ];
+            })->all();
+
+        $pendingLeaves = LeaveRequest::where('employee_id', $employee->id)->where('status', LeaveRequest::PENDING)->count();
+        if ($pendingLeaves > 0) {
+            $actions[] = [
+                'id' => 'leave-pending',
+                'title' => 'ใบลารออนุมัติ',
+                'subtitle' => 'อยู่ระหว่างรอผู้บังคับบัญชาพิจารณา',
+                'badge_label' => "{$pendingLeaves} ใบ",
+                'badge_variant' => 'info',
+                'to' => '/leave',
+            ];
+        }
+
+        $pendingCorrections = TimeCorrection::where('status', TimeCorrection::PENDING)
+            ->whereHas('attendance', fn (Builder $a) => $a->where('employee_id', $employee->id))->count();
+        if ($pendingCorrections > 0) {
+            $actions[] = [
+                'id' => 'time-correction-pending',
+                'title' => 'คำขอแก้เวลารออนุมัติ',
+                'subtitle' => 'อยู่ระหว่างรอผู้บังคับบัญชาพิจารณา',
+                'badge_label' => "{$pendingCorrections} รายการ",
+                'badge_variant' => 'info',
+                'to' => '/attendance',
+            ];
+        }
+
+        return $actions;
+    }
+}

@@ -11,7 +11,6 @@ use App\Models\SystemSetting;
 use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\Attendance\AttendanceRecorder;
-use App\Support\Attendance\LateRule;
 use App\Support\Leave\LeaveService;
 use App\Support\LeaveQuota\QuotaManager;
 use Carbon\CarbonInterface;
@@ -117,11 +116,9 @@ class ApprovalService
         $values = [];
 
         if ($correction->new_check_in !== null) {
-            ['setting' => $setting, 'employment' => $employment] = AttendanceRecorder::rulesFor($attendance->employee);
+            ['setting' => $setting] = AttendanceRecorder::rulesFor($attendance->employee);
             $values['check_in'] = $correction->new_check_in;
-            $values['status'] = AttendanceRecorder::isHoliday($attendance->employee, $attendance->work_date)
-                ? Attendance::ON_TIME
-                : LateRule::classify($correction->new_check_in, $employment->work_in_time, $setting->late_threshold);
+            $values['status'] = AttendanceRecorder::statusFor($attendance->employee, $correction->new_check_in, $setting);
         }
         if ($correction->new_check_out !== null) {
             $values['check_out'] = $correction->new_check_out;

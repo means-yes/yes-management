@@ -1,7 +1,7 @@
 // แผงเครื่องมือทดสอบหน้าลงเวลา (Feature 4) · แสดงเฉพาะ npm run dev และใช้ได้เมื่อ Backend เป็น APP_ENV=local
 // ตั้งเวลาเอง (header X-Dev-Now) · รีเซ็ต check in/out ของวันนี้ · กรอกพิกัดแทน GPS
 import { useEffect, useId, useState } from 'react'
-import { devResetToday, setDevCoords, setDevNow, toMappedError } from '../../api/attendance.js'
+import { devResetToday, getDevNow, setDevCoords, setDevNow, toMappedError } from '../../api/attendance.js'
 
 const QUICK_TIMES = ['08:29:59', '08:30:00', '09:30:00', '09:30:01', '09:39:59', '09:40:00', '18:29:59', '18:30:00']
 
@@ -12,14 +12,19 @@ function bangkokToday() {
 
 export default function AttendanceDevTools({ onChanged }) {
   const ids = { date: useId(), time: useId(), lat: useId(), lng: useId() }
-  const [time, setTime] = useState(() => ({ enabled: false, date: bangkokToday(), time: '09:30:00' }))
+  // เวลาทดสอบที่ตั้งไว้ยังใช้อยู่เมื่อกลับมาหน้านี้ (เก็บใน sessionStorage)
+  const [time, setTime] = useState(() => {
+    const stored = getDevNow()
+    return stored
+      ? { enabled: true, date: stored.slice(0, 10), time: stored.slice(11) }
+      : { enabled: false, date: bangkokToday(), time: '09:30:00' }
+  })
   const [coords, setCoords] = useState({ enabled: false, latitude: '13.7563', longitude: '100.5018' })
   const [message, setMessage] = useState(null)
 
-  // ออกจากหน้านี้แล้วกลับไปใช้เวลาและ GPS จริง
+  // ออกจากหน้านี้แล้วกลับไปใช้ GPS จริง · เวลาทดสอบคงไว้ให้ Dashboard ใช้เวลาเดียวกัน จนกว่าจะปิดในแผงนี้
   useEffect(
     () => () => {
-      setDevNow(null)
       setDevCoords(null)
     },
     [],
