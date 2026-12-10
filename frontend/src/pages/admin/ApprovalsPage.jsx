@@ -10,6 +10,7 @@ import {
 import { useAuth } from "../../contexts/authContextValue.js";
 import { formatDate, formatTime, STATUS_LABELS } from "../attendanceFormat.js";
 import { Kpi, Toast } from "../attendanceShared.jsx";
+import AssetApprovalsPanel from '../../components/assets/AssetApprovalsPanel.jsx'
 
 const TYPE_LABELS = { leave: "ใบลา", time_correction: "ขอแก้เวลา" };
 const REQUEST_STATUS = {
@@ -171,10 +172,7 @@ export default function ApprovalsPage() {
             </p>
           </div>
         </header>
-        <section className="att-card">
-          คำขอทรัพย์สินที่ HR และ Admin อนุมัติได้จะแสดงที่หน้านี้เมื่อเปิดใช้
-          Feature 10 ทรัพย์สิน
-        </section>
+        <AssetApprovalsPanel/>
       </div>
     );
   }
@@ -504,6 +502,8 @@ export default function ApprovalsPage() {
           )}
         </section>
       </div>
+
+      <AssetApprovalsPanel />
 
       <ConfirmDialog
         open={Boolean(action)}
