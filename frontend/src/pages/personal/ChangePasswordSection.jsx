@@ -4,9 +4,6 @@ import { ErrorMessage, FormField } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import '../admin/users.css'
 
-/**
- * ส่วนเปลี่ยนรหัสผ่านด้วยตนเองในหน้า ข้อมูลของฉัน (อิงจาก profile.html)
- */
 export default function ChangePasswordSection() {
   const { user } = useAuth()
   const [currentPassword, setCurrentPassword] = useState('')
@@ -46,7 +43,7 @@ export default function ChangePasswordSection() {
       })
       setSuccessMessage(
         response?.message ||
-          'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว ระบบจะออกจากระบบอุปกรณ์อื่นและส่งอีเมลแจ้งเตือนให้ท่าน',
+          'Password changed successfully. Other active sessions have been signed out.',
       )
       setCurrentPassword('')
       setNewPassword('')
@@ -62,9 +59,9 @@ export default function ChangePasswordSection() {
     <div className="sub-card" aria-labelledby="change-password-heading">
       <div>
         <h3 id="change-password-heading" className="h3">
-          เปลี่ยนรหัสผ่านด้วยตนเอง
+          Change Password
         </h3>
-        <div className="mut">ยกเลิกเซสชันเดิมอัตโนมัติหลังเปลี่ยนรหัสผ่านสำเร็จ</div>
+        <div className="mut">Existing sessions will be revoked automatically after updating.</div>
       </div>
 
       {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
@@ -79,7 +76,7 @@ export default function ChangePasswordSection() {
         <div className="pw-form-grid">
           <div className="pw-form-grid__full">
             <FormField
-              label="รหัสผ่านปัจจุบัน"
+              label="Current Password"
               htmlFor="current-password"
               required
               error={fieldErrors.current_password}
@@ -91,7 +88,7 @@ export default function ChangePasswordSection() {
                 className="input-control"
                 value={currentPassword}
                 onChange={(event) => setCurrentPassword(event.target.value)}
-                placeholder="กรอกรหัสผ่านเดิมเพื่อยืนยันตัวตน"
+                placeholder="Enter your current password"
                 disabled={submitting}
                 aria-invalid={Boolean(fieldErrors.current_password)}
               />
@@ -99,7 +96,7 @@ export default function ChangePasswordSection() {
           </div>
 
           <FormField
-            label="รหัสผ่านใหม่"
+            label="New Password"
             htmlFor="new-password"
             required
             error={fieldErrors.password}
@@ -111,14 +108,14 @@ export default function ChangePasswordSection() {
               className="input-control"
               value={newPassword}
               onChange={(event) => setNewPassword(event.target.value)}
-              placeholder="อย่างน้อย 8 ตัวอักษร"
+              placeholder="At least 8 characters"
               disabled={submitting}
               aria-invalid={Boolean(fieldErrors.password)}
             />
           </FormField>
 
           <FormField
-            label="ยืนยันรหัสผ่านใหม่"
+            label="Confirm New Password"
             htmlFor="confirm-new-password"
             required
             error={fieldErrors.password_confirmation}
@@ -130,31 +127,31 @@ export default function ChangePasswordSection() {
               className="input-control"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
-              placeholder="กรอกรหัสผ่านใหม่อีกครั้ง"
+              placeholder="Re-enter your new password"
               disabled={submitting}
               aria-invalid={Boolean(fieldErrors.password_confirmation)}
             />
           </FormField>
         </div>
 
-        <div className="pw-rules" aria-label="เกณฑ์ความปลอดภัยรหัสผ่าน">
+        <div className="pw-rules" aria-label="Password requirements">
           <div className={passMinLength ? 'pw-rule--pass' : ''}>
-            {passMinLength ? '✓' : '○'} ความยาวอย่างน้อย 8 ตัวอักษร
+            {passMinLength ? '✓' : '○'} At least 8 characters long
           </div>
           <div className={passAlphanumeric ? 'pw-rule--pass' : ''}>
-            {passAlphanumeric ? '✓' : '○'} ประกอบด้วยตัวอักษรภาษาอังกฤษและตัวเลข
+            {passAlphanumeric ? '✓' : '○'} Contains both letters and numbers
           </div>
           <div className={passNotEmail ? 'pw-rule--pass' : ''}>
-            {passNotEmail ? '✓' : '○'} ต้องไม่ตรงกับอีเมลผู้ใช้งาน
+            {passNotEmail ? '✓' : '○'} Must not match your email address
           </div>
           <div className={passMatches ? 'pw-rule--pass' : ''}>
-            {passMatches ? '✓' : '○'} รหัสผ่านใหม่ทั้งสองช่องตรงกัน
+            {passMatches ? '✓' : '○'} New passwords match
           </div>
         </div>
 
         <div className="row-actions">
           <button type="submit" className="btn btn-primary btn-sm" disabled={submitting}>
-            {submitting ? 'กำลังบันทึก...' : 'บันทึกรหัสผ่านใหม่'}
+            {submitting ? 'Saving...' : 'Save New Password'}
           </button>
           <button
             type="button"
@@ -162,7 +159,7 @@ export default function ChangePasswordSection() {
             onClick={handleClear}
             disabled={submitting}
           >
-            ล้างช่อง
+            Clear
           </button>
         </div>
       </form>

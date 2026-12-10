@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { createTimeCorrection, formatThaiDate, toMappedError } from '../../api/attendance.js'
+import { createTimeCorrection, toMappedError } from '../../api/attendance.js'
+import { formatDate } from '../../pages/attendanceFormat.js'
 import { ErrorMessage, FormField } from '../common/index.js'
 
 const REASON_CATEGORIES = [
-  { value: 'forgot_checkin', label: 'ลืมบันทึก Check-in / Check-out' },
-  { value: 'wrong_time', label: 'เวลาในระบบไม่ถูกต้อง' },
-  { value: 'wifi_gps_issue', label: 'ระบบ Wi-Fi หรือ GPS ขัดข้อง' },
-  { value: 'offsite_work', label: 'ออกปฏิบัติงานนอกสถานที่' },
-  { value: 'other', label: 'อื่น ๆ' },
+  { value: 'forgot_checkin', label: 'Forgot to Check-in / Check-out' },
+  { value: 'wrong_time', label: 'Incorrect recorded time' },
+  { value: 'wifi_gps_issue', label: 'Wi-Fi or GPS signal issue' },
+  { value: 'offsite_work', label: 'Off-site work' },
+  { value: 'other', label: 'Other' },
 ]
 
 export default function TimeCorrectionModal({ open, record, defaultDate, onClose, onSubmitted }) {
@@ -54,10 +55,10 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
   async function handleSubmit(event) {
     event.preventDefault()
     const nextErrors = {}
-    if (!workDate) nextErrors.work_date = 'กรุณาระบุวันที่ที่ต้องการแก้ไข'
-    if (!requestedIn) nextErrors.requested_in_time = 'กรุณาระบุเวลาเข้างานที่ถูกต้อง'
-    if (!reasonCategory) nextErrors.reason_category = 'กรุณาเลือกเหตุผลหลัก'
-    if (!reasonDetail.trim()) nextErrors.reason_detail = 'กรุณาระบุรายละเอียดเพิ่มเติม'
+    if (!workDate) nextErrors.work_date = 'Please select a date.'
+    if (!requestedIn) nextErrors.requested_in_time = 'Please enter the correct check-in time.'
+    if (!reasonCategory) nextErrors.reason_category = 'Please select a reason.'
+    if (!reasonDetail.trim()) nextErrors.reason_detail = 'Please provide additional details.'
 
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors)
@@ -106,7 +107,7 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
         <div className="att-modal__handle" aria-hidden="true" />
         <div className="att-modal__header">
           <h2 id={titleId} className="att-modal__title">
-            ยื่นคำขอแก้ไขเวลา
+            Request Time Correction
           </h2>
           <button
             ref={closeBtnRef}
@@ -114,9 +115,9 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
             className="att-btn att-btn--secondary att-btn--sm"
             disabled={submitting}
             onClick={onClose}
-            aria-label="ปิดหน้าต่าง"
+            aria-label="Close modal"
           >
-            ปิด
+            Close
           </button>
         </div>
 
@@ -125,7 +126,7 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
             {submitError && <ErrorMessage error={submitError} showCode />}
 
             <FormField
-              label="วันที่ที่ต้องการแก้ไข"
+              label="Date"
               htmlFor={dateInputId}
               required
               error={fieldErrors.work_date}
@@ -140,21 +141,21 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
               />
             </FormField>
 
-            <div className="att-readonly-box" aria-label="เวลาเดิมในระบบ">
+            <div className="att-readonly-box" aria-label="Original recorded time">
               <span>
-                <strong>วันที่อ้างอิง:</strong> {workDate ? formatThaiDate(workDate) : 'ยังไม่ได้เลือก'}
+                <strong>Reference Date:</strong> {workDate ? formatDate(workDate) : 'Not selected'}
               </span>
               <span>
-                <strong>เวลาเข้าเดิม:</strong> {record?.check_in_at ? `${record.check_in_at} น.` : 'ไม่มีข้อมูล'}
+                <strong>Original Check-in:</strong> {record?.check_in_at || 'No record'}
               </span>
               <span>
-                <strong>เวลาออกเดิม:</strong> {record?.check_out_at ? `${record.check_out_at} น.` : 'ไม่มีข้อมูล'}
+                <strong>Original Check-out:</strong> {record?.check_out_at || 'No record'}
               </span>
             </div>
 
             <div className="att-form-row-2">
               <FormField
-                label="เวลาเข้าที่ถูกต้อง"
+                label="Correct Check-in Time"
                 htmlFor={inTimeId}
                 required
                 error={fieldErrors.requested_in_time}
@@ -170,7 +171,7 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
               </FormField>
 
               <FormField
-                label="เวลาออกที่ถูกต้อง (ไม่บังคับ)"
+                label="Correct Check-out Time"
                 htmlFor={outTimeId}
                 error={fieldErrors.requested_out_time}
               >
@@ -186,7 +187,7 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
             </div>
 
             <FormField
-              label="เหตุผลหลัก"
+              label="Primary Reason"
               htmlFor={categoryId}
               required
               error={fieldErrors.reason_category}
@@ -207,7 +208,7 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
             </FormField>
 
             <FormField
-              label="รายละเอียดเพิ่มเติม"
+              label="Details"
               htmlFor={detailId}
               required
               error={fieldErrors.reason_detail}
@@ -217,14 +218,14 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
                 className="att-textarea"
                 value={reasonDetail}
                 disabled={submitting}
-                placeholder="กรุณาระบุสาเหตุและรายละเอียดประกอบการพิจารณา"
+                placeholder="Provide details to support your time correction request"
                 onChange={(e) => setReasonDetail(e.target.value)}
               />
             </FormField>
 
             <div className="att-banner att-banner--warning">
               <span>
-                คำขอแก้ไขเวลานี้จะถูกส่งไปยัง <strong>Super admin (CEO)</strong> เพื่อพิจารณาอนุมัติ
+                This request will be sent to <strong>Super Admin (CEO)</strong> for approval.
               </span>
             </div>
           </div>
@@ -236,10 +237,10 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
               disabled={submitting}
               onClick={onClose}
             >
-              ยกเลิก
+              Cancel
             </button>
             <button type="submit" className="att-btn att-btn--primary" disabled={submitting}>
-              {submitting ? 'กำลังส่งคำขอ...' : 'ส่งคำขอแก้ไขเวลา'}
+              {submitting ? 'Submitting...' : 'Submit Request'}
             </button>
           </div>
         </form>

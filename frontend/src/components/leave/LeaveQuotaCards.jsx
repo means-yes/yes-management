@@ -12,10 +12,6 @@ const RING_TONES = [
   'lq-ring-card--warning',
 ]
 
-/**
- * การ์ดโควตาวันลาแบบ SVG Ring Chart (อ้างอิง mockup leave.html SECTION 1)
- * แสดงยอดคงเหลือ / สิทธิ์ต่อปี / ยกมา / รออนุมัติ แยกตามประเภทลาจาก API
- */
 export default function LeaveQuotaCards({ quotas = [], myLeaves = [], loading = false }) {
   const pendingByType = useMemo(() => {
     const map = new Map()
@@ -30,11 +26,11 @@ export default function LeaveQuotaCards({ quotas = [], myLeaves = [], loading = 
 
   if (loading && quotas.length === 0) {
     return (
-      <div className="lq-kpi-grid" aria-busy="true" aria-label="กำลังโหลดการ์ดโควตาวันลา">
+      <div className="lq-kpi-grid" aria-busy="true" aria-label="Loading leave quota cards">
         {[1, 2, 3, 4].map((idx) => (
           <div key={idx} className="lq-kpi-card lq-kpi-card--skeleton">
             <div className="lq-kpi-card__body">
-              <span className="lq-kpi-card__label">กำลังโหลด...</span>
+              <span className="lq-kpi-card__label">Loading...</span>
               <span className="lq-kpi-card__val">-</span>
             </div>
           </div>
@@ -48,7 +44,7 @@ export default function LeaveQuotaCards({ quotas = [], myLeaves = [], loading = 
   }
 
   return (
-    <div className="lq-kpi-grid" aria-label="สรุปโควตาวันลาคงเหลือแบบการ์ด">
+    <div className="lq-kpi-grid" aria-label="Leave quota summary cards">
       {quotas.map((item, idx) => {
         const total = roundHalfDay(Number(item.entitled_days || 0) + Number(item.carried_days || 0))
         const remaining = roundHalfDay(item.remaining_days || 0)
@@ -63,13 +59,13 @@ export default function LeaveQuotaCards({ quotas = [], myLeaves = [], loading = 
               <span className="lq-kpi-card__label">{item.leave_type_name}</span>
               <div className="lq-kpi-card__val-row">
                 <span className="lq-kpi-card__val">{formatDays(remaining)}</span>
-                <span className="lq-kpi-card__unit">วันคงเหลือ</span>
+                <span className="lq-kpi-card__unit">days left</span>
               </div>
               <div className="lq-kpi-card__meta">
-                <span>สิทธิ์ {formatDays(item.entitled_days)} วัน</span>
-                {item.carried_days > 0 && <span>· ยกมา {formatDays(item.carried_days)} วัน</span>}
+                <span>Entitled {formatDays(item.entitled_days)}d</span>
+                {item.carried_days > 0 && <span>· Carried {formatDays(item.carried_days)}d</span>}
                 {pending > 0 && (
-                  <span className="lq-kpi-card__pending">· รออนุมัติ {formatDays(pending)} วัน</span>
+                  <span className="lq-kpi-card__pending">· Pending {formatDays(pending)}d</span>
                 )}
               </div>
             </div>
