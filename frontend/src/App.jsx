@@ -20,13 +20,17 @@ import VerifyEmailPage from './pages/auth/VerifyEmailPage.jsx'
 import AttendancePage from './pages/personal/AttendancePage.jsx'
 import LeavePage from './pages/personal/LeavePage.jsx'
 import ProfilePage from './pages/personal/ProfilePage.jsx'
+import HomePage from './pages/personal/HomePage.jsx'
+import DashboardPage from './pages/admin/DashboardPage.jsx'
+import MyAssetsPage from './pages/personal/MyAssetsPage.jsx'
+import AdminAssetsPage from './pages/admin/AdminAssetsPage.jsx'
 
 function RequireAuth({ children }) {
   const { isAuthenticated, loading } = useAuth()
   if (loading) {
     return (
       <main style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-        กำลังตรวจสอบสิทธิ์การเข้าใช้งาน...
+        Verifying session...
       </main>
     )
   }
@@ -41,10 +45,11 @@ function RequireRole({ allowedRoles, children }) {
   if (!role || !allowedRoles.includes(role)) {
     return (
       <ErrorMessage
-        title="ไม่มีสิทธิ์เข้าถึงหน้านี้"
+        title="Access Denied"
         error={{
           code: 'FORBIDDEN_ROLE',
-          message: 'บัญชีของท่านไม่มีสิทธิ์เข้าถึงหน้านี้ กรุณาติดต่อผู้ดูแลระบบหากต้องการขอสิทธิ์เพิ่มเติม',
+          message:
+            'Your account does not have permission to access this page. Please contact an administrator if needed.',
         }}
         showCode
       />
@@ -54,17 +59,14 @@ function RequireRole({ allowedRoles, children }) {
 }
 
 function HomeEntryRoute() {
-  const { canSwitchView, viewMode } = useAuth()
+  const { role, canSwitchView, viewMode } = useAuth()
+  if (role === ROLES.EMP) {
+    return <Navigate to="/attendance" replace />
+  }
   if (canSwitchView && viewMode === 'admin') {
     return <Navigate to="/admin/dashboard" replace />
   }
-  return (
-    <PlaceholderPage
-      title="หน้าแรก"
-      featureLabel="F4 / F6 / F12"
-      description="แสดงปุ่ม Check-in / Check-out, ตารางโควตาวันลาของตนเอง และภาพรวมบริษัทหรือทีม"
-    />
-  )
+  return <HomePage />
 }
 
 const ALL_ROLES = [ROLES.EMP, ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
@@ -77,15 +79,14 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          {/* ตรวจการเชื่อมต่อระบบหลังบ้าน */}
           <Route path="/health" element={<HealthCheckPage />} />
 
-          {/* กลุ่มที่ 1: หน้าก่อนเข้าระบบ (Public) */}
+          {/* Public Auth Routes */}
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
 
-          {/* กลุ่มที่ 2 และ 3: หน้าหลังเข้าสู่ระบบ ภายใต้ AppLayout */}
+          {/* Authenticated Routes */}
           <Route
             element={
               <RequireAuth>
@@ -93,7 +94,7 @@ export default function App() {
               </RequireAuth>
             }
           >
-            {/* มุมมองส่วนตัว (ทุก Role) */}
+            {/* Personal Workspace */}
             <Route
               path="/"
               element={
@@ -123,11 +124,7 @@ export default function App() {
               path="/my-assets"
               element={
                 <RequireRole allowedRoles={ALL_ROLES}>
-                  <PlaceholderPage
-                    title="ทรัพย์สินของฉัน"
-                    featureLabel="F10 ทรัพย์สิน"
-                    description="ตรวจสอบรายการทรัพย์สินที่ถือครอง ยื่นขอยืม/คืน/เปลี่ยน และสแกน QR"
-                  />
+                  <MyAssetsPage />
                 </RequireRole>
               }
             />
@@ -140,16 +137,12 @@ export default function App() {
               }
             />
 
-            {/* มุมมองผู้ดูแล (Lead ขึ้นไป ตามตารางสิทธิ์ ADR-0006) */}
+            {/* Admin Workspace */}
             <Route
               path="/admin/dashboard"
               element={
                 <RequireRole allowedRoles={LEAD_UP}>
-                  <PlaceholderPage
-                    title="Dashboard"
-                    featureLabel="F12 Dashboard"
-                    description="ภาพรวมสถานะวันนี้ สถิติย้อนหลัง ภาพรวมบุคลากร และตารางโควตาวันลา"
-                  />
+                  <DashboardPage />
                 </RequireRole>
               }
             />
@@ -197,11 +190,7 @@ export default function App() {
               path="/admin/assets"
               element={
                 <RequireRole allowedRoles={HR_UP}>
-                  <PlaceholderPage
-                    title="ทรัพย์สิน"
-                    featureLabel="F10 ทรัพย์สิน"
-                    description="ภาพรวมทรัพย์สิน ทะเบียนทรัพย์สิน เพิ่มรายการ สแกน QR และคำขอทั้งหมด"
-                  />
+                  <AdminAssetsPage />
                 </RequireRole>
               }
             />
@@ -218,9 +207,9 @@ export default function App() {
               element={
                 <RequireRole allowedRoles={HR_UP}>
                   <PlaceholderPage
-                    title="รายงานรายเดือน"
-                    featureLabel="F13 รายงาน"
-                    description="จัดการ template รายงาน ตรวจสอบสถานะการออกรายงาน และส่งออกไฟล์ Excel"
+                    title="Monthly Reports"
+                    featureLabel="F13 Reports"
+                    description="Manage report templates, check approval gate status, and export Excel files."
                   />
                 </RequireRole>
               }
@@ -230,9 +219,9 @@ export default function App() {
               element={
                 <RequireRole allowedRoles={HR_UP}>
                   <PlaceholderPage
-                    title="การแจ้งเตือน"
-                    featureLabel="F11 การแจ้งเตือน"
-                    description="ประวัติการแจ้งเตือนและตั้งค่ากติกาการแจ้งเตือนของระบบ"
+                    title="Notifications"
+                    featureLabel="F11 Notifications"
+                    description="View automated notification history and configure alert rules."
                   />
                 </RequireRole>
               }

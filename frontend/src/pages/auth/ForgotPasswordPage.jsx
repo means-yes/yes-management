@@ -28,7 +28,7 @@ export default function ForgotPasswordPage() {
       const response = await requestPasswordReset({ email: email.trim() })
       setSuccessMessage(
         response?.message ||
-          'หากอีเมลดังกล่าวมีอยู่ในระบบ ระบบได้ส่งลิงก์สำหรับตั้งรหัสผ่านใหม่เรียบร้อยแล้ว',
+          'If this email is registered, a password reset link has been sent to your inbox.',
       )
     } catch (err) {
       setError(err)
@@ -50,7 +50,7 @@ export default function ForgotPasswordPage() {
         password_confirmation: passwordConfirmation,
       })
       setSuccessMessage(
-        response?.message || 'ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่',
+        response?.message || 'Password reset successfully. Please sign in with your new password.',
       )
       setPassword('')
       setPasswordConfirmation('')
@@ -70,17 +70,17 @@ export default function ForgotPasswordPage() {
           </div>
           <div>
             <h1 className="auth-brand__title">Yes Web Management</h1>
-            <p className="auth-brand__subtitle">ระบบบริหารงานบุคคลภายในองค์กร</p>
+            <p className="auth-brand__subtitle">Internal HR Management System</p>
           </div>
         </div>
 
         <h2 id="forgot-heading" className="auth-heading">
-          {isResetMode ? 'ตั้งรหัสผ่านใหม่' : 'ลืมรหัสผ่าน'}
+          {isResetMode ? 'Reset Password' : 'Forgot Password'}
         </h2>
         <p className="auth-lead">
           {isResetMode
-            ? 'กรุณากำหนดรหัสผ่านใหม่สำหรับบัญชีของท่าน เมื่อบันทึกสำเร็จระบบจะออกจากระบบทุกอุปกรณ์'
-            : 'ระบุอีเมลบริษัทของท่าน เพื่อรับลิงก์สำหรับตั้งรหัสผ่านใหม่ทางอีเมล'}
+            ? 'Please set a new password for your account. Once saved, you will be signed out of all devices.'
+            : 'Enter your company email to receive a password reset link.'}
         </p>
 
         {error && (
@@ -91,7 +91,7 @@ export default function ForgotPasswordPage() {
 
         {successMessage && (
           <div className="auth-success-box" role="status">
-            <p className="auth-success-box__title">ดำเนินการเรียบร้อยแล้ว</p>
+            <p className="auth-success-box__title">Success</p>
             <p style={{ margin: 0 }}>{successMessage}</p>
           </div>
         )}
@@ -99,7 +99,7 @@ export default function ForgotPasswordPage() {
         {!isResetMode ? (
           <form onSubmit={handleRequestLink} noValidate>
             <FormField
-              label="อีเมลบริษัท"
+              label="Company Email"
               htmlFor="forgot-email"
               required
               error={fieldErrors.email}
@@ -118,19 +118,19 @@ export default function ForgotPasswordPage() {
             </FormField>
 
             <button type="submit" className="btn btn-primary auth-submit" disabled={submitting}>
-              {submitting ? 'กำลังส่งลิงก์...' : 'ส่งลิงก์ตั้งรหัสผ่านใหม่'}
+              {submitting ? 'Sending link...' : 'Send Reset Link'}
             </button>
           </form>
         ) : (
           <form onSubmit={handleResetPassword} noValidate>
             <ul className="auth-rules">
-              <li>ความยาวอย่างน้อย 8 ตัวอักษร</li>
-              <li>ประกอบด้วยตัวอักษรภาษาอังกฤษและตัวเลข</li>
-              <li>ต้องไม่ตรงกับอีเมลผู้ใช้งาน</li>
+              <li>At least 8 characters long</li>
+              <li>Contains both letters and numbers</li>
+              <li>Must not match your email address</li>
             </ul>
 
             <FormField
-              label="อีเมลบริษัท"
+              label="Company Email"
               htmlFor="reset-email"
               required
               error={fieldErrors.email}
@@ -147,7 +147,7 @@ export default function ForgotPasswordPage() {
             </FormField>
 
             <FormField
-              label="รหัสผ่านใหม่"
+              label="New Password"
               htmlFor="reset-password"
               required
               error={fieldErrors.password}
@@ -165,7 +165,7 @@ export default function ForgotPasswordPage() {
             </FormField>
 
             <FormField
-              label="ยืนยันรหัสผ่านใหม่"
+              label="Confirm New Password"
               htmlFor="reset-password-confirm"
               required
               error={fieldErrors.password_confirmation}
@@ -183,13 +183,13 @@ export default function ForgotPasswordPage() {
             </FormField>
 
             <button type="submit" className="btn btn-primary auth-submit" disabled={submitting}>
-              {submitting ? 'กำลังบันทึก...' : 'บันทึกรหัสผ่านใหม่'}
+              {submitting ? 'Saving...' : 'Save New Password'}
             </button>
           </form>
         )}
 
         <div className="auth-links">
-          <Link to="/login">กลับไปหน้าเข้าสู่ระบบ</Link>
+          <Link to="/login">Back to Sign In</Link>
         </div>
       </section>
     </main>

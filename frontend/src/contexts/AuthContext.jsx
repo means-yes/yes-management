@@ -69,8 +69,8 @@ export function AuthProvider({ children }) {
     [canSwitchView],
   )
 
-  const login = useCallback(async ({ email, password }) => {
-    const response = await loginApi({ email, password })
+  const login = useCallback(async ({ email, password, remember = false }) => {
+    const response = await loginApi({ email, password, remember })
     const nextUser = response?.data ?? response ?? null
     setUser(nextUser)
     setViewModeState(canAccessAdminView(nextUser?.role) ? 'admin' : 'personal')
