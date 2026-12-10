@@ -6,10 +6,11 @@ import {
   DataTable,
   ErrorMessage,
   StatusBadge,
-} from '../../components/common/index.js'
-import { useAuth } from '../../contexts/authContextValue.js'
-import { formatDate, formatTime, STATUS_LABELS } from '../attendanceFormat.js'
-import { Kpi, Toast } from '../attendanceShared.jsx'
+} from "../../components/common/index.js";
+import { useAuth } from "../../contexts/authContextValue.js";
+import { formatDate, formatTime, STATUS_LABELS } from "../attendanceFormat.js";
+import { Kpi, Toast } from "../attendanceShared.jsx";
+import AssetApprovalsPanel from '../../components/assets/AssetApprovalsPanel.jsx'
 import './approvals.css'
 
 const TYPE_LABELS = { leave: 'ใบลา', time_correction: 'ขอแก้เวลา' }
@@ -266,13 +267,7 @@ export default function ApprovalsPage() {
           </div>
           <StatusBadge variant="info" label={user?.company_name || 'เฉพาะบริษัทที่สังกัด'} />
         </div>
-        <section className="att-card">
-          <h2 className="att-card__title">คำขอทรัพย์สินรออนุมัติ</h2>
-          <p className="att-cell__sub">
-            คำขอขอยืม ขอคืน และขอเปลี่ยนทรัพย์สินที่ HR และ Admin อนุมัติได้จะแสดงที่หน้านี้เมื่อเปิดใช้
-            Feature 10 (ทรัพย์สิน)
-          </p>
-        </section>
+        <AssetApprovalsPanel />
       </div>
     )
   }
@@ -542,13 +537,7 @@ export default function ApprovalsPage() {
 
       {/* Full-width Table Section */}
       {activeTab === 'asset' ? (
-        <section className="att-card">
-          <h2 className="att-card__title">คำขอทรัพย์สิน</h2>
-          <p className="att-cell__sub">
-            คำขอขอยืม ขอคืน และขอเปลี่ยนทรัพย์สินจะแสดงและอนุมัติได้ในแท็บนี้เมื่อเปิดใช้ Feature 10
-            (ทรัพย์สิน)
-          </p>
-        </section>
+        <AssetApprovalsPanel />
       ) : (
         <section className="att-card apr-full-card">
           <DataTable
@@ -742,39 +731,39 @@ export default function ApprovalsPage() {
                   </div>
                 )}
 
-                {(canDecide || canReject) && (
-                  <div className="apr-modal__foot">
-                    {canDecide && detail.type === 'leave' && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary apr-touch-btn"
-                        onClick={() => setAction('askReason')}
-                      >
-                        ขอเหตุผลเพิ่ม
-                      </button>
-                    )}
-                    {canReject && (
-                      <button
-                        type="button"
-                        className="btn btn-danger apr-touch-btn"
-                        onClick={() => setAction('reject')}
-                      >
-                        ปฏิเสธ
-                      </button>
-                    )}
-                    {canDecide && (
-                      <button
-                        type="button"
-                        className="btn btn-primary apr-touch-btn"
-                        onClick={() => setAction('approve')}
-                      >
-                        อนุมัติ
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
+              {(canDecide || canReject) && (
+                <div className="att-filters">
+                  {canDecide && (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => setAction("approve")}
+                    >
+                      อนุมัติ
+                    </button>
+                  )}
+                  {canReject && (
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      onClick={() => setAction("reject")}
+                    >
+                      ปฏิเสธ
+                    </button>
+                  )}
+                  {canDecide && detail.type === "leave" && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setAction("askReason")}
+                    >
+                      ขอเหตุผลเพิ่ม
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           </div>
         </div>
       )}
