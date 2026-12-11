@@ -16,7 +16,7 @@ class EmployeeOptions
 
     /** 5 ระดับเดียวกับตาราง Role ใน Feature 1 (er-diagram.md EMPLOYEE_ORG.job_level) */
     public const JOB_LEVELS = [
-        'ceo' => 'ผู้บังคับบัญชา / CEO',
+        'ceo' => 'ประธานเจ้าหน้าที่บริหาร / CEO',
         'director' => 'ผู้อำนวยการ / Director',
         'manager' => 'ผู้จัดการ / Manager',
         'team_lead' => 'หัวหน้าทีม / Team Lead',
@@ -34,6 +34,9 @@ class EmployeeOptions
     public const EMPLOYMENT_TYPES = ['hourly' => 'รายชั่วโมง', 'daily' => 'รายวัน', 'monthly' => 'รายเดือน'];
 
     public const MANPOWER_TYPES = ['new' => 'ใหม่', 'replacement' => 'ทดแทน'];
+
+    /** สถานที่ทำงาน (EMPLOYEE_ORG.work_place) · office แสดงเป็นชื่อบริษัทที่สังกัดบนหน้าจอ */
+    public const WORK_PLACES = ['office' => 'บริษัทที่สังกัด', 'wfh' => 'Work From Home'];
 
     public const END_REASONS = [
         'resigned' => 'ลาออก',
@@ -54,6 +57,7 @@ class EmployeeOptions
             'employment_types' => self::EMPLOYMENT_TYPES,
             'manpower_types' => self::MANPOWER_TYPES,
             'end_reasons' => self::END_REASONS,
+            'work_places' => self::WORK_PLACES,
         ];
 
         return array_map(

@@ -211,6 +211,27 @@ class AccountManagementTest extends AuthTestCase
         $this->as('sa')->getJson('/api/v1/accounts?status=pending_setup')->assertOk()->assertJsonCount(1, 'data');
     }
 
+    public function test_summary_counts_every_visible_account_not_only_current_page(): void
+    {
+        // การ์ด KPI ต้องนับทุกบัญชี แม้หน้าจอเปิดทีละ 5 แถว และไม่ขึ้นกับตัวกรอง
+        foreach (range(1, 6) as $n) {
+            User::factory()->withRole(Role::EMPLOYEE)->forCompany($this->companyA)->create(['email' => "extra{$n}@example.com"]);
+        }
+        $this->users['emp']->forceFill(['is_active' => false])->save();
+        $this->users['lead']->forceFill(['email_verified_at' => null])->save();
+
+        // บริษัท A: sa admin hr lead emp + extra 6 = 11 · ปิดใช้งาน 1 (emp) · สิทธิ์สูง 2 (sa, admin)
+        $this->as('hr')->getJson('/api/v1/accounts?per_page=5&role=HR')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.summary', ['total' => 11, 'active' => 10, 'unverified' => 1, 'inactive' => 1, 'privileged' => 2]);
+
+        // Super admin เห็น 2 บริษัท (+ hrB, empB)
+        $this->as('sa')->getJson('/api/v1/accounts?per_page=5')->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.summary.total', 13)
+            ->assertJsonPath('meta.total', 13);
+    }
+
     public function test_invalid_role_code_is_rejected_in_thai(): void
     {
         $this->as('sa')->putJson('/api/v1/accounts/'.$this->id('emp').'/role', ['role_code' => 'BOSS'])

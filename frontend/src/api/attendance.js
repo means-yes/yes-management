@@ -575,6 +575,8 @@ function rulesFromMeta(meta) {
     late_cycle: 'calendar_year',
     reminder_at: meta?.reminder_at ?? null,
     is_holiday: Boolean(meta?.is_holiday),
+    // office = check in ต้องผ่าน Wi-Fi + GPS ของจุดลงเวลา · wfh = Work From Home ไม่ตรวจจุด (ทีมตกลง 11 ธ.ค. 2569)
+    work_place: meta?.work_place ?? 'office',
     // จุด check in ของพนักงาน (ชื่อ พิกัด รัศมี) · รัศมีแสดงเป็นตัวเลขเมื่อมีจุดเดียว
     checkin_locations: meta?.checkin_locations ?? [],
     radius_m: meta?.checkin_locations?.length === 1 ? meta.checkin_locations[0].radius_m : null,

@@ -20,6 +20,8 @@ class DatabaseSeeder extends Seeder
             LeaveSeeder::class,
             // หลัง EmployeeSeeder และ DevAccountSeeder เพราะกำหนดผู้ถือครองจากพนักงานที่มีอยู่
             AssetSeeder::class,
+            // ท้ายสุด: ให้พนักงานสมมติทุกคนมีบัญชีผู้ใช้ เหมือนการเพิ่มพนักงานผ่านฟอร์มที่สร้างบัญชีพร้อมกัน
+            EmployeeAccountSeeder::class,
         ]);
     }
 }

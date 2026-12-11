@@ -178,6 +178,8 @@ npm install
 | `hr2@example.com` | HR (Manager) | บริษัท ตัวอย่าง สอง | ใช้ทดสอบการแยกข้อมูลตามบริษัท |
 | `employee2@example.com` | Employee | บริษัท ตัวอย่าง สอง | |
 
+พนักงานสมมติอื่น (เช่น YES921–YES929 ของทดลองงาน และ YES931–YES933 ของใบลา) ได้บัญชี Employee อีเมล `<รหัสพนักงานตัวเล็ก>@example.com` สถานะรอตั้งรหัสผ่าน จาก `EmployeeAccountSeeder` เพื่อให้จำนวนบัญชีเท่ากับจำนวนพนักงานเหมือนระบบจริง
+
 ทดสอบ API ด้วย Postman: นำเข้า `docs/postman/yes-management.postman_collection.json` และ `docs/postman/local.postman_environment.json` ใส่รหัสผ่านในตัวแปร `password` ของ environment แล้วเรียก "0. ขอ CSRF cookie" ก่อนคำขออื่น
 
 ### คำสั่งที่ใช้บ่อย

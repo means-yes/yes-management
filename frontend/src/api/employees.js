@@ -8,57 +8,93 @@ import {
 } from './organization.js'
 import { getSystemSettings } from './settings.js'
 
-// ================= Domain Options (ป้ายตัวเลือก UI ไม่ใช่ค่ากติกาธุรกิจ) =================
+// ================= ตัวเลือกของฟอร์มพนักงาน (Feature 3) =================
+// รายการตัวเลือกมาจาก Backend ที่เดียว (GET /v1/employees/options · App\Support\Employees\EmployeeOptions)
+// เพื่อให้ 2 ฝั่งใช้รายการชุดเดียวกัน ไม่ hard-code ในหน้าจอ · โหลดครั้งเดียวต่อการเปิดแอปแล้วเก็บไว้ในหน่วยความจำ
+// หน้าจอใช้ชื่อภาษาไทย (label) เป็นค่าในฟอร์ม และแปลงเป็นรหัสตอนส่ง Backend ด้วยตารางที่สร้างจากรายการนี้
 
-export const NATIONALITY_OPTIONS = [
-  { value: 'thai', label: 'ไทย (ใช้เลขประจำตัวประชาชน 13 หลัก)' },
-  { value: 'foreign', label: 'ต่างชาติ (ใช้เลขหนังสือเดินทาง / Passport)' },
-]
-
-export const TITLE_PREFIX_OPTIONS = ['นาย', 'นางสาว', 'นาง', 'Mr.', 'Ms.', 'Mrs.']
-
-export const GENDER_OPTIONS = [
-  { value: 'male', label: 'ชาย' },
-  { value: 'female', label: 'หญิง' },
-  { value: 'other', label: 'อื่นๆ' },
-]
-
-export const GENDER_LABELS = {
-  male: 'ชาย',
-  female: 'หญิง',
-  other: 'อื่นๆ',
+// ใช้เฉพาะโหมดข้อมูลจำลอง (VITE_USE_DEV_MOCK=true) ที่ไม่มี Backend · ค่าเท่ากับ EmployeeOptions ของ Backend
+const MOCK_OPTIONS = {
+  nationality_types: [
+    { value: 'thai', label: 'คนไทย' },
+    { value: 'foreign', label: 'ชาวต่างชาติ' },
+  ],
+  title_prefixes: ['นาย', 'นาง', 'นางสาว', 'Mr.', 'Ms.', 'Mrs.'].map((v) => ({ value: v, label: v })),
+  genders: [
+    { value: 'male', label: 'ชาย' },
+    { value: 'female', label: 'หญิง' },
+    { value: 'other', label: 'อื่น ๆ' },
+  ],
+  job_levels: [
+    { value: 'ceo', label: 'ประธานเจ้าหน้าที่บริหาร / CEO' },
+    { value: 'director', label: 'ผู้อำนวยการ / Director' },
+    { value: 'manager', label: 'ผู้จัดการ / Manager' },
+    { value: 'team_lead', label: 'หัวหน้าทีม / Team Lead' },
+    { value: 'staff', label: 'พนักงาน' },
+  ],
+  employee_types: [
+    { value: 'permanent', label: 'พนักงานประจำ' },
+    { value: 'part_time', label: 'พนักงานพาร์ตไทม์' },
+    { value: 'probationary', label: 'พนักงานทดลองงาน' },
+    { value: 'intern', label: 'นักศึกษาฝึกงาน' },
+    { value: 'contract', label: 'พนักงานสัญญาจ้าง' },
+  ],
+  employment_types: [
+    { value: 'hourly', label: 'รายชั่วโมง' },
+    { value: 'daily', label: 'รายวัน' },
+    { value: 'monthly', label: 'รายเดือน' },
+  ],
+  manpower_types: [
+    { value: 'new', label: 'ใหม่' },
+    { value: 'replacement', label: 'ทดแทน' },
+  ],
+  end_reasons: [
+    { value: 'resigned', label: 'ลาออก' },
+    { value: 'contract_end', label: 'สิ้นสุดสัญญาจ้าง' },
+    { value: 'probation_failed', label: 'ไม่ผ่านทดลองงาน' },
+    { value: 'terminated', label: 'เลิกจ้าง' },
+  ],
+  work_places: [
+    { value: 'office', label: 'บริษัทที่สังกัด' },
+    { value: 'wfh', label: 'Work From Home' },
+  ],
 }
 
-export const EMPLOYEE_TYPE_OPTIONS = [
-  'พนักงานทดลองงาน',
-  'พนักงานประจำ',
-  'สัญญาจ้าง',
-  'พาร์ตไทม์',
-  'ฝึกงาน',
-]
+let optionsPromise = null
 
-export const EMPLOYMENT_TYPE_OPTIONS = ['รายเดือน', 'รายวัน']
+/** ตัวเลือกทุกชุดของฟอร์มพนักงาน { nationality_types, title_prefixes, genders, job_levels, employee_types, employment_types, manpower_types, end_reasons, work_places } แต่ละชุดเป็น [{ value, label }] */
+export function loadEmployeeOptions() {
+  if (isDevMockEnabled) {
+    applyOptions(MOCK_OPTIONS)
+    return Promise.resolve(MOCK_OPTIONS)
+  }
+  if (!optionsPromise) {
+    optionsPromise = api
+      .get('/v1/employees/options')
+      .then((res) => {
+        const options = res?.data || {}
+        applyOptions(options)
+        return options
+      })
+      .catch((err) => {
+        // ให้ลองโหลดใหม่ได้ในครั้งถัดไป
+        optionsPromise = null
+        throw err
+      })
+  }
+  return optionsPromise
+}
 
-export const MANPOWER_TYPE_OPTIONS = ['ใหม่', 'ทดแทน']
-
-// ขั้นตอนเพิ่มพนักงานอนุญาตให้กำหนดบทบาทเริ่มต้นเฉพาะ EMP และ LEAD เท่านั้น (ADR-0006)
+// บทบาทเริ่มต้นตอนเพิ่มพนักงานหรือรับกลับเข้าทำงาน กำหนดได้เฉพาะ EMP และ LEAD (ADR-0006 · Backend ตรวจซ้ำ)
+// Admin และ Super admin แต่งตั้งได้จากหน้าบัญชีผู้ใช้เท่านั้น
 export const CREATE_ACCOUNT_ROLE_OPTIONS = [
   { value: 'EMP', label: 'Employee · พนักงานทั่วไป' },
   { value: 'LEAD', label: 'Lead · หัวหน้าทีม' },
 ]
 
-export const RESIGN_REASON_OPTIONS = [
-  { value: 'resigned', label: 'ลาออก (Resigned)' },
-  { value: 'contract_end', label: 'สิ้นสุดสัญญาจ้าง (Contract End)' },
-  { value: 'probation_failed', label: 'ไม่ผ่านทดลองงาน (Probation Failed)' },
-  { value: 'terminated', label: 'เลิกจ้าง (Terminated)' },
-]
-
-export const RESIGN_REASON_LABELS = {
-  resigned: 'ลาออก',
-  contract_end: 'สิ้นสุดสัญญาจ้าง',
-  probation_failed: 'ไม่ผ่านทดลองงาน',
-  terminated: 'เลิกจ้าง',
+/** ชื่อของรหัสในชุดตัวเลือก (ไม่พบคืนรหัสเดิม) */
+export function optionLabel(list, value) {
+  return (list || []).find((o) => o.value === value)?.label ?? value
 }
 
 // ================= Error Code Mapping (ADR-0004: ตรวจจาก error.code เท่านั้น) =================
@@ -1223,24 +1259,40 @@ async function validateWorkTimeAgainstSettings(companyId, workInTime, workOutTim
 // Backend ใช้รหัสภาษาอังกฤษและแบ่งตามหน้าฟอร์ม (profile, contact, addresses, emergency_contacts, employment)
 // แปลงที่นี่จุดเดียว เพื่อให้หน้าจอไม่ต้องรู้รูปแบบของ Backend (ดู docs/postman โฟลเดอร์ F03)
 
-const EMPLOYEE_TYPE_CODES = {
-  พนักงานทดลองงาน: 'probationary',
-  พนักงานประจำ: 'permanent',
-  สัญญาจ้าง: 'contract',
-  พาร์ตไทม์: 'part_time',
-  ฝึกงาน: 'intern',
-}
-const EMPLOYMENT_TYPE_CODES = { รายเดือน: 'monthly', รายวัน: 'daily', รายชั่วโมง: 'hourly' }
-const MANPOWER_TYPE_CODES = { ใหม่: 'new', ทดแทน: 'replacement' }
-const invert = (map) => Object.fromEntries(Object.entries(map).map(([label, code]) => [code, label]))
-const EMPLOYEE_TYPE_LABELS = invert(EMPLOYEE_TYPE_CODES)
-const EMPLOYMENT_TYPE_LABELS = invert(EMPLOYMENT_TYPE_CODES)
-const MANPOWER_TYPE_LABELS = invert(MANPOWER_TYPE_CODES)
+// ตารางแปลงชื่อ ↔ รหัส สร้างจากตัวเลือกของ Backend (applyOptions) · ค่าเริ่มต้นจาก MOCK_OPTIONS ใช้จนกว่าจะโหลดเสร็จ
+// ยอมรับทั้งชื่อและรหัส (codeOf) เพื่อให้ข้อมูลเดิมที่เป็นรหัสส่งต่อได้
+const labelToCode = (list) => Object.fromEntries((list || []).map((o) => [o.label, o.value]))
+const codeToLabel = (list) => Object.fromEntries((list || []).map((o) => [o.value, o.label]))
+let EMPLOYEE_TYPE_CODES = labelToCode(MOCK_OPTIONS.employee_types)
+let EMPLOYMENT_TYPE_CODES = labelToCode(MOCK_OPTIONS.employment_types)
+let MANPOWER_TYPE_CODES = labelToCode(MOCK_OPTIONS.manpower_types)
+let JOB_LEVEL_CODES = labelToCode(MOCK_OPTIONS.job_levels)
+let EMPLOYEE_TYPE_LABELS = codeToLabel(MOCK_OPTIONS.employee_types)
+let EMPLOYMENT_TYPE_LABELS = codeToLabel(MOCK_OPTIONS.employment_types)
+let MANPOWER_TYPE_LABELS = codeToLabel(MOCK_OPTIONS.manpower_types)
 
-// ช่องระดับตำแหน่งของหน้าจอเป็นข้อความอิสระ แต่ Backend รับ 5 ระดับตาม ER จึงจับคู่จากคำสำคัญ ไม่เข้าเงื่อนไขใดถือเป็นพนักงาน
+function applyOptions(options) {
+  EMPLOYEE_TYPE_CODES = labelToCode(options.employee_types)
+  EMPLOYMENT_TYPE_CODES = labelToCode(options.employment_types)
+  MANPOWER_TYPE_CODES = labelToCode(options.manpower_types)
+  JOB_LEVEL_CODES = labelToCode(options.job_levels)
+  EMPLOYEE_TYPE_LABELS = codeToLabel(options.employee_types)
+  EMPLOYMENT_TYPE_LABELS = codeToLabel(options.employment_types)
+  MANPOWER_TYPE_LABELS = codeToLabel(options.manpower_types)
+}
+
+/** แปลงชื่อเป็นรหัส · ถ้าเป็นรหัสอยู่แล้วคืนค่าเดิม */
+function codeOf(map, value) {
+  if (value === undefined || value === null || value === '') return undefined
+  return map[value] || (Object.values(map).includes(value) ? value : undefined)
+}
+
+// ระดับตำแหน่งเลือกจากรายการ 5 ระดับของ Backend · ข้อมูลเดิมที่เป็นข้อความอิสระจับคู่จากคำสำคัญ ไม่เข้าเงื่อนไขใดถือเป็นพนักงาน
 function toJobLevelCode(text) {
+  const known = codeOf(JOB_LEVEL_CODES, text)
+  if (known) return known
   const value = String(text || '').toLowerCase()
-  if (/ceo|ผู้บังคับบัญชา|ผู้บริหารสูงสุด|ผู้บริหารระดับสูง/.test(value)) return 'ceo'
+  if (/ceo|ประธานเจ้าหน้าที่บริหาร|ผู้บังคับบัญชา|ผู้บริหารสูงสุด|ผู้บริหารระดับสูง/.test(value)) return 'ceo'
   if (/director|ผู้อำนวยการ/.test(value)) return 'director'
   if (/manager|ผู้จัดการ/.test(value)) return 'manager'
   if (/lead|หัวหน้า/.test(value)) return 'team_lead'
@@ -1344,6 +1396,9 @@ function toUiDetail(d) {
       position_name: e.position_name,
       location_id: e.location_id,
       location_name: e.location_name,
+      // office = บริษัทที่สังกัด (ค่าเริ่มต้น) · wfh = Work From Home (check in ไม่ตรวจจุดลงเวลา)
+      work_place: e.work_place || 'office',
+      work_place_label: e.work_place_label || '',
       job_level: e.job_level_label || '',
       start_date: e.start_date,
       tenure_label: tenureLabel(e.start_date),
@@ -1400,14 +1455,16 @@ function toBackendPayload(payload, current = null) {
     company_id: idOrNull(org.company_id ?? cur.company_id),
     position_id: idOrNull(org.position_id ?? cur.position_id),
     team_id: idOrNull(org.team_id ?? cur.team_id),
-    location_id: idOrNull(org.location_id ?? cur.location_id),
+    // ไม่ผูกจุดลงเวลารายคน (ตัดสินใจ 11 ธ.ค. 2569) check in ได้ทุกจุดของบริษัท
+    location_id: null,
+    work_place: org.work_place || cur.work_place || 'office',
     job_level: org.job_level !== undefined ? toJobLevelCode(org.job_level) : cur.job_level,
     start_date: org.start_date ?? cur.start_date,
     supervisor_id: idOrNull(emp.supervisor_id ?? cur.supervisor_id),
     calendar_id: idOrNull(emp.calendar_id ?? cur.calendar_id),
-    employee_type: EMPLOYEE_TYPE_CODES[emp.employee_type] || cur.employee_type,
-    employment_type: EMPLOYMENT_TYPE_CODES[emp.employment_type] || cur.employment_type,
-    manpower_type: MANPOWER_TYPE_CODES[emp.manpower_type] || cur.manpower_type,
+    employee_type: codeOf(EMPLOYEE_TYPE_CODES, emp.employee_type) || cur.employee_type,
+    employment_type: codeOf(EMPLOYMENT_TYPE_CODES, emp.employment_type) || cur.employment_type,
+    manpower_type: codeOf(MANPOWER_TYPE_CODES, emp.manpower_type) || cur.manpower_type,
     contract_end_date: blankToNull(emp.contract_end_date !== undefined ? emp.contract_end_date : cur.contract_end_date),
     work_in_time: emp.work_in_time ?? cur.work_in_time,
     work_out_time: emp.work_out_time ?? cur.work_out_time,
@@ -1564,7 +1621,10 @@ export async function listEmployees({
   if (search.trim()) params.set('q', search.trim())
   if (company_id) params.set('company_id', String(company_id))
   if (team_id) params.set('team_id', String(team_id))
-  if (employee_type) params.set('employee_type', EMPLOYEE_TYPE_CODES[employee_type] || employee_type)
+  if (employee_type) {
+    await loadEmployeeOptions()
+    params.set('employee_type', codeOf(EMPLOYEE_TYPE_CODES, employee_type) || employee_type)
+  }
   params.set('status', include_resigned ? 'all' : 'active')
   params.set('page', String(page))
   params.set('per_page', String(per_page))
@@ -1832,6 +1892,7 @@ export async function createEmployee(payload) {
         position_name: positionObj?.name || '-',
         location_id: Number(org.location_id),
         location_name: locationObj?.name || '-',
+        work_place: org.work_place || 'office',
         job_level: (org.job_level || 'พนักงาน').trim(),
         start_date: org.start_date,
         tenure_label: isProbation ? 'อยู่ระหว่างทดลองงาน' : 'พนักงานใหม่',
@@ -1907,6 +1968,7 @@ export async function createEmployee(payload) {
     }
   }
 
+  await loadEmployeeOptions()
   return withUiDetail(await callBackend(() => api.post('/v1/employees', toBackendPayload(payload))))
 }
 
@@ -2009,6 +2071,7 @@ export async function updateEmployee(id, payload) {
         position_name: positionObj?.name || existing.org.position_name,
         location_id: nextLocationId,
         location_name: locationObj?.name || existing.org.location_name,
+        work_place: payload?.org?.work_place ?? existing.org.work_place ?? 'office',
         job_level: payload?.org?.job_level ?? existing.org.job_level,
         start_date: payload?.org?.start_date ?? existing.org.start_date,
       },
@@ -2030,7 +2093,7 @@ export async function updateEmployee(id, payload) {
   }
 
   // ฟอร์มแก้ไขไม่ได้ส่งบางช่องที่ Backend บังคับ (เช่น สัญชาติ อีเมลบริษัท บริษัท) จึงอ่านข้อมูลเดิมมาเติมก่อนส่ง
-  const current = (await api.get(`/v1/employees/${id}`))?.data
+  const [current] = await Promise.all([api.get(`/v1/employees/${id}`).then((res) => res?.data), loadEmployeeOptions()])
   return withUiDetail(await callBackend(() => api.put(`/v1/employees/${id}`, toBackendPayload(payload, current))))
 }
 
@@ -2131,6 +2194,48 @@ export async function resignEmployee(id, { end_date, end_reason, deactivate_acco
 
   // Backend ปิดบัญชีทุกครั้งที่บันทึกลาออก (test-plan R11) จึงไม่ส่ง deactivate_account
   return withUiDetail(await callBackend(() => api.post(`/v1/employees/${id}/resign`, { end_date, end_reason })))
+}
+
+/**
+ * รับพนักงานที่ลาออกกลับเข้าทำงาน (POST /v1/employees/{id}/rehire) · ใช้รหัสพนักงานเดิม และเปิดรอบการจ้างใหม่
+ * ทดลองงานและอายุงานนับใหม่ ไม่รวมกับรอบก่อน (CLAUDE.md) · form ใช้ชื่อตัวเลือกภาษาไทยเหมือนฟอร์มเพิ่มพนักงาน
+ */
+export async function rehireEmployee(id, form) {
+  if (isDevMockEnabled) {
+    await delay(180)
+    const target = mockEmployees.find((e) => e.id === Number(id))
+    if (!target) {
+      throw new ApiError({ status: 404, code: 'EMPLOYEE_NOT_FOUND', message: 'ไม่พบข้อมูลพนักงานที่ต้องการ' })
+    }
+    const updated = { ...target, status: 'active', account: { ...target.account, is_active: true } }
+    mockEmployees = mockEmployees.map((e) => (e.id === target.id ? updated : e))
+    return {
+      data: toEmployeeDetail(updated, true),
+      message: `รับ ${updated.employee_code} กลับเข้าทำงานเรียบร้อยแล้ว (รหัสเดิม รอบการจ้างใหม่)`,
+    }
+  }
+
+  await loadEmployeeOptions()
+  const employment = {
+    company_id: idOrNull(form.company_id),
+    position_id: idOrNull(form.position_id),
+    team_id: idOrNull(form.team_id),
+    location_id: null,
+    work_place: form.work_place || 'office',
+    job_level: toJobLevelCode(form.job_level),
+    start_date: form.start_date,
+    supervisor_id: null,
+    calendar_id: idOrNull(form.calendar_id),
+    employee_type: codeOf(EMPLOYEE_TYPE_CODES, form.employee_type),
+    employment_type: codeOf(EMPLOYMENT_TYPE_CODES, form.employment_type),
+    manpower_type: codeOf(MANPOWER_TYPE_CODES, form.manpower_type),
+    contract_end_date: blankToNull(form.contract_end_date),
+    work_in_time: form.work_in_time,
+    work_out_time: form.work_out_time,
+    role_code: form.role_code,
+  }
+  if (blankToNull(form.license_no)) employment.license_no = form.license_no
+  return withUiDetail(await callBackend(() => api.post(`/v1/employees/${id}/rehire`, { employment })))
 }
 
 export async function getMyProfile() {

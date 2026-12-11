@@ -67,11 +67,12 @@ class AttendanceRecorder
             throw new ApiException(409, 'ALREADY_CHECKED_IN', 'ท่าน check in ของวันนี้แล้ว');
         }
 
-        $location = self::verifyLocation($employee, $lat, $lng, $ip);
+        // Work From Home ไม่ตรวจ IP และ GPS ของจุดลงเวลา (ทีมตกลง 11 ธ.ค. 2569) แต่ยังคิดสายตามกติกาเดิม
+        $location = $employee->org?->isWorkFromHome() ? null : self::verifyLocation($employee, $lat, $lng, $ip);
 
         $status = self::statusFor($employee, $now, $setting);
 
-        $values = ['location_id' => $location->id, 'check_in' => $now, 'ip_address' => $ip, 'status' => $status];
+        $values = ['location_id' => $location?->id, 'check_in' => $now, 'ip_address' => $ip, 'status' => $status];
 
         try {
             if ($existing !== null) {
@@ -116,18 +117,15 @@ class AttendanceRecorder
     }
 
     /**
-     * จุด check in ที่พนักงานใช้ได้: จุดที่กำหนดให้ (EMPLOYEE_ORG.location_id) ถ้าไม่ได้กำหนดใช้ทุกจุดของบริษัท
+     * จุด check in ที่พนักงานใช้ได้: ทุกจุดของบริษัทที่สังกัด (ตั้งในหน้าองค์กรครั้งเดียวต่อบริษัท)
+     * ไม่ผูกจุดรายคนแล้ว (ตัดสินใจ 11 ธ.ค. 2569) · EMPLOYEE_ORG.location_id ของข้อมูลเดิมไม่มีผล
      *
      * @return Collection<int, OfficeLocation>
      */
     public static function checkinLocations(Employee $employee): Collection
     {
-        $locationId = $employee->org?->location_id;
-
         return OfficeLocation::query()
-            ->when($locationId !== null,
-                fn ($q) => $q->whereKey($locationId),
-                fn ($q) => $q->where('company_id', $employee->org?->company_id ?? 0))
+            ->where('company_id', $employee->org?->company_id ?? 0)
             ->orderBy('id')
             ->get();
     }
