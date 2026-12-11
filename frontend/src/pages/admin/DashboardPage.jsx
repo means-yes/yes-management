@@ -414,29 +414,6 @@ export default function DashboardPage() {
     <div className="dash-page">
       {/* Header & Role Scope */}
       <header className="dash-header">
-        <div>
-          <h1 className="dash-header__title">Dashboard</h1>
-          <p className="dash-header__subtitle">
-            <span>
-              {isLead
-                ? 'ภาพรวมทีมที่ดูแลวันนี้'
-                : isSA
-                  ? 'ภาพรวมสถานะบุคลากรทั้ง 2 บริษัท'
-                  : 'ภาพรวมสถานะบุคลากรบริษัทที่ดูแล'}
-              {data?.server_date_label ? ` · ${data.server_date_label}` : ''}
-            </span>
-            <span className="dash-scope-pill">
-              {isLead
-                ? `ขอบเขต: เฉพาะทีมที่ดูแล`
-                : isSA
-                  ? selectedCompany
-                    ? `บริษัทที่เลือก`
-                    : 'ขอบเขต: ทั้ง 2 บริษัท'
-                  : user?.company_name || 'บริษัทที่สังกัด'}
-            </span>
-          </p>
-        </div>
-
         {isSA && (data?.companies?.length || 0) > 0 && (
           <div className="dash-header__actions">
             <label htmlFor={companySelectId} className="dash-filter-label">

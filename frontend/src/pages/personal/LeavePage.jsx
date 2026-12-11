@@ -312,12 +312,6 @@ export default function LeavePage() {
     <div className="page-stack">
       {/* Header + ปุ่มดูกติกาวันลา */}
       <div className="lq-page-head">
-        <div>
-          <h2 className="lq-page-head__title">ใบลาและโควตาวันลาของฉัน</h2>
-          <p className="lq-page-head__sub">
-            ตรวจสอบโควตาวันลา ยื่นคำขอใบลา ดูปฏิทินการลาของทีม และติดตามสถานะการอนุมัติ
-          </p>
-        </div>
         <div className="lq-toolbar__controls">
           <button
             type="button"

@@ -56,23 +56,6 @@ export default function HomePage() {
   return (
     <div className="dash-page">
       <header className="dash-header">
-        <div>
-          <h1 className="dash-header__title">หน้าแรก</h1>
-          <p className="dash-header__subtitle">
-            <span>
-              {dashboard?.server_date_label
-                ? `ภาพรวมการทำงานประจำวัน · ${dashboard.server_date_label}`
-                : 'ภาพรวมสถานะการทำงานและโควตาวันลาของฉัน'}
-            </span>
-            {dashboard?.company_name && (
-              <span className="dash-scope-pill">
-                {isLead && dashboard?.team_name
-                  ? `${dashboard.company_name} · ${dashboard.team_name}`
-                  : dashboard.company_name}
-              </span>
-            )}
-          </p>
-        </div>
         <div className="dash-header__actions">
           <Link to="/attendance" className="dash-btn dash-btn--primary">
             ลงเวลาเข้า–ออก

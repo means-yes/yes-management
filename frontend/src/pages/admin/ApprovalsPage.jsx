@@ -367,16 +367,6 @@ export default function ApprovalsPage() {
   return (
     <div className="att-page">
       <Toast toast={toast} onClose={() => setToast(null)} />
-
-      <header className="att-header">
-        <div>
-          <h1 className="att-header__title">รออนุมัติ</h1>
-          <p className="att-header__sub">
-            กล่องรวมคำขอลา คำขอแก้ไขเวลา และคำขอทรัพย์สิน · อนุมัติครบก่อนสิ้นเดือน 3 วันเพื่อออกรายงานประจำเดือน
-          </p>
-        </div>
-      </header>
-
       {error && (
         <ErrorMessage error={error} showCode onRetry={() => setRefreshKey((k) => k + 1)} />
       )}

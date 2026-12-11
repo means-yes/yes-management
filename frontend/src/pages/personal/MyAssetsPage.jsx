@@ -342,12 +342,6 @@ export default function MyAssetsPage() {
       <Toast toast={toast} onClose={() => setToast(null)} />
 
       <header className="ast-header">
-        <div>
-          <h1 className="ast-header__title">ทรัพย์สินของฉัน</h1>
-          <p className="ast-header__sub">
-            ดูรายการอุปกรณ์ที่ถือครอง สแกนรหัส QR และยื่นคำขอยืม คืน หรือเปลี่ยนทรัพย์สิน
-          </p>
-        </div>
         <div className="ast-header__actions">
           <button
             type="button"

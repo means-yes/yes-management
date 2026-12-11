@@ -437,9 +437,7 @@ export default function AdminAssetsPage() {
 
       <header className="ast-header">
         <div>
-          <h1 className="ast-header__title">ทรัพย์สิน</h1>
           <p className="ast-header__sub">
-            <span>ทะเบียนอุปกรณ์ ผู้ถือครอง ภาพรวมสถานะ และ QR Code</span>
             <span className="ast-scope-pill">
               {isSuperAdmin
                 ? companyScope === 'ALL'
