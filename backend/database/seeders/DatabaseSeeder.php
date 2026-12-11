@@ -18,6 +18,8 @@ class DatabaseSeeder extends Seeder
             HolidaySeeder::class,
             // หลัง HolidaySeeder เพราะนับวันลาจากปฏิทินวันหยุดของพนักงาน
             LeaveSeeder::class,
+            // หลัง EmployeeSeeder และ DevAccountSeeder เพราะกำหนดผู้ถือครองจากพนักงานที่มีอยู่
+            AssetSeeder::class,
         ]);
     }
 }

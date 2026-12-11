@@ -175,7 +175,7 @@ class DashboardController extends Controller
             'leave_quotas' => DashboardData::leaveQuotas($employees, $now->year),
             // ภาพรวมบุคลากรเฉพาะ HR, Admin, Super admin และไม่กรองตามทีม
             'workforce' => $isLead ? null : DashboardData::workforce(Employee::query()->visibleTo($actor)
-                ->when($selected !== null, fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->whereIn('company_id', $selected)))),
+                ->when($selected !== null, fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->whereIn('company_id', $selected))), $actor, $selected),
         ]];
     }
 

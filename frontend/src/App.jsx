@@ -22,6 +22,8 @@ import LeavePage from './pages/personal/LeavePage.jsx'
 import ProfilePage from './pages/personal/ProfilePage.jsx'
 import HomePage from './pages/personal/HomePage.jsx'
 import DashboardPage from './pages/admin/DashboardPage.jsx'
+import MyAssetsPage from './pages/personal/MyAssetsPage.jsx'
+import AdminAssetsPage from './pages/admin/AdminAssetsPage.jsx'
 
 function RequireAuth({ children }) {
   const { isAuthenticated, loading } = useAuth()
@@ -119,11 +121,7 @@ export default function App() {
               path="/my-assets"
               element={
                 <RequireRole allowedRoles={ALL_ROLES}>
-                  <PlaceholderPage
-                    title="ทรัพย์สินของฉัน"
-                    featureLabel="F10 ทรัพย์สิน"
-                    description="ตรวจสอบรายการทรัพย์สินที่ถือครอง ยื่นขอยืม/คืน/เปลี่ยน และสแกน QR"
-                  />
+                  <MyAssetsPage />
                 </RequireRole>
               }
             />
@@ -189,11 +187,7 @@ export default function App() {
               path="/admin/assets"
               element={
                 <RequireRole allowedRoles={HR_UP}>
-                  <PlaceholderPage
-                    title="ทรัพย์สิน"
-                    featureLabel="F10 ทรัพย์สิน"
-                    description="ภาพรวมทรัพย์สิน ทะเบียนทรัพย์สิน เพิ่มรายการ สแกน QR และคำขอทั้งหมด"
-                  />
+                  <AdminAssetsPage />
                 </RequireRole>
               }
             />

@@ -3,6 +3,8 @@
 namespace Tests\Feature\Dashboard;
 
 use App\Http\Middleware\DevTimeTravel;
+use App\Models\Asset;
+use App\Models\AssetRequest;
 use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\Employee;
@@ -331,6 +333,24 @@ class DashboardTest extends EmployeeTestCase
         $this->as('hr')->withHeader('X-Dev-Now', '2027-03-11 10:00:00')->getJson('/api/v1/dashboard/admin')->assertOk()
             ->assertJsonPath('data.server_date', '2027-03-10')
             ->assertJsonPath('data.today_status.kpi.late', 1);
+    }
+
+    public function test_workforce_includes_asset_overview_and_pending_asset_requests(): void
+    {
+        $base = ['company_id' => $this->companyA->id, 'type' => 'laptop', 'condition' => 'ดี'];
+        $free = Asset::create($base + ['asset_code' => 'D-1', 'name' => 'A', 'status' => Asset::AVAILABLE]);
+        Asset::create($base + ['asset_code' => 'D-2', 'name' => 'B', 'status' => Asset::IN_USE, 'holder_id' => $this->employeeId('emp'), 'warranty_end' => '2027-03-20']);
+        Asset::create($base + ['asset_code' => 'D-3', 'name' => 'C', 'status' => Asset::RETIRED]);
+        Asset::create(['company_id' => $this->companyB->id] + $base + ['asset_code' => 'D-4', 'name' => 'D', 'status' => Asset::AVAILABLE]);
+        AssetRequest::create(['asset_id' => $free->id, 'employee_id' => $this->employeeId('lead'), 'type' => AssetRequest::BORROW, 'reason' => 'ใช้งาน', 'status' => AssetRequest::PENDING]);
+
+        $response = $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.workforce.assets', ['total' => 3, 'available' => 1, 'in_use' => 1, 'repair' => 0, 'retired' => 1, 'warranty_soon' => 1]);
+        $item = collect($response->json('data.action_center'))->firstWhere('id', 'pending-asset-requests');
+        $this->assertSame(1, $item['count']);
+        $this->assertStringContainsString('ขอยืม 1', $item['subtitle']);
+
+        $this->as('sa')->getJson('/api/v1/dashboard/admin')->assertJsonPath('data.workforce.assets.total', 4);
     }
 
     // ---------- หน้าแรก (มุมมองส่วนตัว) ----------

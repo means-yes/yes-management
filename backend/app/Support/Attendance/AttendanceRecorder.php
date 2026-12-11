@@ -116,10 +116,6 @@ class AttendanceRecorder
     }
 
     /**
-     * ยืนยันจุด check in ด้วย IP สาธารณะ + พิกัด GPS + รัศมี (ชื่อ Wi‑Fi เป็นป้ายกำกับเท่านั้น)
-     * ใช้จุดที่กำหนดให้พนักงาน (EMPLOYEE_ORG.location_id) ถ้าไม่ได้กำหนด ใช้ทุกจุดของบริษัท
-     */
-    /**
      * จุด check in ที่พนักงานใช้ได้: จุดที่กำหนดให้ (EMPLOYEE_ORG.location_id) ถ้าไม่ได้กำหนดใช้ทุกจุดของบริษัท
      *
      * @return Collection<int, OfficeLocation>
@@ -136,6 +132,10 @@ class AttendanceRecorder
             ->get();
     }
 
+    /**
+     * ยืนยันจุด check in ด้วย IP สาธารณะ + พิกัด GPS + รัศมี (ชื่อ Wi‑Fi เป็นป้ายกำกับเท่านั้น) · ใช้เฉพาะ check in
+     * check out ไม่เรียกฟังก์ชันนี้ จึงไม่ตรวจเครือข่ายและพิกัด
+     */
     private static function verifyLocation(Employee $employee, ?float $lat, ?float $lng, ?string $ip): OfficeLocation
     {
         if ($lat === null || $lng === null) {

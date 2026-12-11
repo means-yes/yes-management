@@ -2,6 +2,8 @@
 
 namespace App\Support\Dashboard;
 
+use App\Models\Asset;
+use App\Models\AssetRequest;
 use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\EmployeeProfile;
@@ -273,9 +275,11 @@ class DashboardData
 
     /**
      * ภาพรวมบุคลากร (HR, Admin, Super admin) · ค่าเริ่มต้นไม่นับผู้ที่ลาออกแล้ว จึงแยกจำนวนผู้ลาออกไว้ต่างหาก
-     * ทรัพย์สินเป็น null จนกว่าจะทำ Feature 10
+     * พร้อมภาพรวมทรัพย์สิน (Feature 10) ของบริษัทเดียวกัน
+     *
+     * @param  list<int>|null  $companyIds  null = ทุกบริษัทที่ผู้ใช้มองเห็น
      */
-    public static function workforce(Builder $employees): array
+    public static function workforce(Builder $employees, User $actor, ?array $companyIds): array
     {
         $active = (clone $employees)->where('status', Employee::STATUS_ACTIVE)->with(['profile', 'employment'])->get();
         $type = fn (string $t) => $active->filter(fn (Employee $e) => $e->employment?->employee_type === $t)->count();
@@ -290,7 +294,25 @@ class DashboardData
             'probation' => $probation,
             'other' => $active->count() - $permanent - $probation,
             'resigned' => (clone $employees)->where('status', Employee::STATUS_RESIGNED)->count(),
-            'assets' => null,
+            'assets' => self::assets($actor, $companyIds),
+        ];
+    }
+
+    /** @param list<int>|null $companyIds */
+    private static function assets(User $actor, ?array $companyIds): array
+    {
+        $assets = Asset::query()->visibleTo($actor)
+            ->when($companyIds !== null, fn (Builder $q) => $q->whereIn('company_id', $companyIds))
+            ->get(['id', 'status', 'warranty_end']);
+        $count = fn (string $status) => $assets->where('status', $status)->count();
+
+        return [
+            'total' => $assets->count(),
+            'available' => $count(Asset::AVAILABLE),
+            'in_use' => $count(Asset::IN_USE),
+            'repair' => $count(Asset::REPAIR),
+            'retired' => $count(Asset::RETIRED),
+            'warranty_soon' => $assets->filter(fn (Asset $a) => $a->warrantyExpiringSoon())->count(),
         ];
     }
 
@@ -333,6 +355,23 @@ class DashboardData
                 'count_label' => $due->count().' คน',
                 'variant' => 'warning',
                 'to' => '/admin/probation',
+            ];
+        }
+
+        // คำขอทรัพย์สินอนุมัติได้ทั้ง HR, Admin และ Super admin (Feature 10)
+        $assetRequests = AssetRequest::whereIn('employee_id', $employeeIds)->where('status', AssetRequest::PENDING)
+            ->pluck('type')->countBy();
+        if ($assetRequests->sum() > 0) {
+            $items[] = [
+                'id' => 'pending-asset-requests',
+                'title' => 'คำขอทรัพย์สินรออนุมัติ',
+                'subtitle' => collect(AssetRequest::TYPE_LABELS)
+                    ->map(fn (string $label, string $type) => $assetRequests->get($type) ? "{$label} {$assetRequests->get($type)}" : null)
+                    ->filter()->implode(' · ').' (อัปเดตผู้ถือครองอัตโนมัติเมื่ออนุมัติ)',
+                'count' => $assetRequests->sum(),
+                'count_label' => $assetRequests->sum().' รายการ',
+                'variant' => 'warning',
+                'to' => '/admin/approvals',
             ];
         }
 

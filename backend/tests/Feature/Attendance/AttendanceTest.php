@@ -349,6 +349,18 @@ class AttendanceTest extends EmployeeTestCase
         $this->checkOut()->assertStatus(409)->assertJsonPath('code', 'ALREADY_CHECKED_OUT');
     }
 
+    public function test_check_out_does_not_require_office_network_or_gps(): void
+    {
+        // check out ไม่ตรวจ Wi-Fi และพิกัด (ยืนยัน 10 ธ.ค. 2569): ออกจากบริษัทแล้วกดจากเครือข่ายอื่นโดยไม่ส่งพิกัดได้
+        $this->at('2027-03-01 09:00:00');
+        $this->checkIn()->assertCreated();
+
+        $this->at('2027-03-01 18:40:00');
+        $this->as('emp')->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])
+            ->postJson('/api/v1/attendances/check-out')
+            ->assertOk()->assertJsonPath('data.check_out', now()->toIso8601String());
+    }
+
     // ---------- ยกเว้นการสาย ----------
 
     public function test_l7_exempted_late_is_not_counted(): void

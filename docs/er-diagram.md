@@ -543,10 +543,11 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | company\_id | int | FK → COMPANY | 1 |
 | holder\_id | int | FK → EMPLOYEE · ผู้ถือครอง · NULL = อยู่คลัง | 23 |
 | name | varchar | ชื่อทรัพย์สิน | MacBook Pro 14 |
-| type | varchar | ประเภท | Notebook |
-| status | varchar | available / in\_use / repair / retired | in\_use |
+| type | varchar | laptop / monitor / tablet / accessory (A7 · ตกลง 11 ธ.ค. 2569) | laptop |
+| status | varchar | available / in\_use / repair / retired (API แสดง in\_use เป็น borrowed) | in\_use |
 | condition | varchar | สภาพ | ดี |
 | warranty\_end | date | วันหมดประกัน · NULL ได้ | 2028-06-30 |
+| assigned\_at | date | วันที่รับมอบให้ผู้ถือครองปัจจุบัน · NULL เมื่ออยู่คลัง (A7 · ตกลง 11 ธ.ค. 2569) | 2027-01-15 |
 
 #### ASSET\_REQUEST · หมวด E
 
@@ -558,9 +559,14 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | asset\_id | int | FK → ASSET | 42 |
 | employee\_id | int | FK → EMPLOYEE · ผู้ยื่น | 23 |
 | approver\_id | int | FK → USER\_ACCOUNT · NULL ระหว่างรออนุมัติ | 3 |
-| type | varchar | borrow / return / change (เปลี่ยน = คืนชิ้นเดิมแล้วยืมชิ้นใหม่) | change |
+| type | varchar | borrow / return / change (เปลี่ยน = คืนชิ้นเดิมแล้วยืมชิ้นใหม่ · API แสดง change เป็น replace) | change |
 | reason | text | เหตุผล | จอเดิมเสีย |
 | status | varchar | pending / approved / rejected | pending |
+| replacement\_asset\_id | int | FK → ASSET · ชิ้นใหม่ที่จ่ายแทน (คำขอเปลี่ยน) · NULL ได้ (A8 · ตกลง 11 ธ.ค. 2569) | 57 |
+| returned\_status | varchar | available / repair / retired · สถานะของชิ้นที่รับคืน บันทึกตอนอนุมัติคืนหรือเปลี่ยน · NULL ได้ (A8) | repair |
+| returned\_condition | varchar | สภาพของชิ้นที่รับคืน · NULL ได้ (A8) | จอมีจุดสีเพี้ยน |
+
+คำขอที่ยังรออนุมัติบนทรัพย์สินชิ้นเดียวกัน (เป็นชิ้นหลักหรือชิ้นที่ขอเปลี่ยนเป็น) มีได้ 1 รายการ (A8)
 
 #### AUDIT\_LOG · หมวด E
 
@@ -712,8 +718,6 @@ USER_ACCOUNT ใช้ตาราง `users` ของ Laravel โดยเพ�
 | A4 | LEAVE_TYPE | settings แท็บ 2 | คอลัมน์ "เปิดใช้งาน" | เพิ่ม `is_active` (boolean) · seed ลาป่วย `default_days` = 30 (mockup ยังเขียน TBD) |
 | A5 | SYSTEM_SETTING | settings แท็บ 1 | จำนวนครั้งแก้เหตุผลใบลา | เพิ่ม `reason_edit_limit` (1) · ส่วนจำนวนวันทดลองงานและวันแจ้งเตือน ทีมตกลงแล้ว 9 ธ.ค. และย้ายไปตาราง SYSTEM_SETTING ด้านบน |
 | A6 (ทำแล้ว 8 ธ.ค.) | HOLIDAY | holidays | คอลัมน์ "ประเภท" และ "แหล่งข้อมูล" | รับใน ADR-0007: `type` (public / substitute / company) และ `source` (google / manual แทน import เพราะแหล่งนำเข้าคือ feed ของ Google) |
-| A7 | ASSET | my-assets, assets | "วันที่รับมอบ", ประเภทอุปกรณ์แบบตัวเลือก | เพิ่ม `assigned_at` (date) · กำหนดค่า `type` เป็น laptop / monitor / tablet / accessory |
-| A8 | ASSET_REQUEST | approvals (ส่งมอบทรัพย์สิน) | ตอนอนุมัติคืนหรือเปลี่ยน ต้องบันทึกสถานะและสภาพของชิ้นเดิม และเลือกชิ้นใหม่ที่จ่ายแทน | เพิ่ม `replacement_asset_id` (FK → ASSET), `returned_status`, `returned_condition` · กันคำขอซ้ำที่ยังรออนุมัติบนทรัพย์สินชิ้นเดียวกัน |
 | A9 (ทำแล้ว 8 ธ.ค.) | AUDIT_LOG | audit-log, accounts, attendance | ปุ่ม "ดู Diff ก่อน–หลัง", คอลัมน์บริษัท, เหตุผลการแต่งตั้ง role และเหตุผลยกเว้นสาย | เพิ่ม `old_values`, `new_values` (json), `company_id`, `reason` · ข้อนี้ตอบหัวข้อ ก. ข้อ 1 ว่าต้องเก็บค่าก่อนและหลังแก้ |
 | A10 | REPORT_TEMPLATE | reports | ขอบเขต "ใช้ร่วมกันทั้ง 2 บริษัท" และคอลัมน์สถานะ | `company_id` NULL ได้ (NULL = ใช้ทั้ง 2 บริษัท) · ใช้ `is_active` เป็นสถานะ |
 | A11 | USER_ACCOUNT | employees ขั้นที่ 2 | อีเมลบริษัทต้องเป็น `@yesweb.com` | ตรวจโดเมนอีเมลตอนสร้างบัญชี โดยอ่านโดเมนจากการตั้งค่า (ไม่ hard-code) ข้อนี้ตอบเรื่องโดเมนอีเมลที่ค้างอยู่ |
