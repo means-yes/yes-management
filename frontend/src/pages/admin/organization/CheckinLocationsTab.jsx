@@ -11,15 +11,10 @@ import {
   FormField,
   StatusBadge,
 } from '../../../components/common/index.js'
+import AddressPinSearch from './AddressPinSearch.jsx'
+import GoogleMapPicker from './GoogleMapPicker.jsx'
 import '../organization.css'
 import '../users.css'
-
-// สเกลจำลองสำหรับแผนที่ทดสอบปักหมุด (อิงจาก organization.html)
-const BASE_LAT = 13.736717
-const BASE_LNG = 100.561248
-const DEG_PER_PERCENT_LAT = 0.00009
-const DEG_PER_PERCENT_LNG = 0.000095
-const METERS_PER_PIXEL = 2.2
 
 function calcHaversineMeters(lat1, lng1, lat2, lng2) {
   const toRad = (deg) => (deg * Math.PI) / 180
@@ -30,15 +25,6 @@ function calcHaversineMeters(lat1, lng1, lat2, lng2) {
     Math.sin(dLat / 2) ** 2 +
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
   return Math.round(2 * earthRadius * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))
-}
-
-function coordsToPercent(lat, lng) {
-  const numLat = Number(lat)
-  const numLng = Number(lng)
-  if (Number.isNaN(numLat) || Number.isNaN(numLng)) return { x: 50, y: 50 }
-  const x = Math.min(88, Math.max(12, 50 + (numLng - BASE_LNG) / DEG_PER_PERCENT_LNG))
-  const y = Math.min(86, Math.max(14, 50 - (numLat - BASE_LAT) / DEG_PER_PERCENT_LAT))
-  return { x, y }
 }
 
 function buildFormFromLocation(location, fallbackCompanyId) {
@@ -74,29 +60,27 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
   const [selectedId, setSelectedId] = useState(locations[0]?.id ?? null)
   const [form, setForm] = useState(() => buildFormFromLocation(locations[0], defaultCompanyId))
   const [simPinMode, setSimPinMode] = useState(false)
-  const [empPinCoords, setEmpPinCoords] = useState({ lat: 13.73698, lng: 100.56152 })
+  // ตำแหน่งมือถือพนักงานทดสอบ (ไม่บันทึกลงฐานข้อมูล) ได้จากคลิก/ลากบนแผนที่ หรือ GPS ของเครื่องนี้
+  const [empPinCoords, setEmpPinCoords] = useState(null)
+  const [empAccuracy, setEmpAccuracy] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [geoLoading, setGeoLoading] = useState(false)
+  const [geoLoading, setGeoLoading] = useState(null)
   const [error, setError] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const fieldErrors = error?.errors || {}
   const radiusValue = Number(form.radius_m) || 0
-  const officePos = coordsToPercent(form.latitude || BASE_LAT, form.longitude || BASE_LNG)
-  const empPos = coordsToPercent(empPinCoords.lat, empPinCoords.lng)
+  const officeLat = Number(form.latitude)
+  const officeLng = Number(form.longitude)
+  const hasOfficeCoords =
+    form.latitude !== '' && form.longitude !== '' && !Number.isNaN(officeLat) && !Number.isNaN(officeLng)
 
   const distanceMeters =
-    form.latitude && form.longitude
-      ? calcHaversineMeters(
-          Number(form.latitude),
-          Number(form.longitude),
-          empPinCoords.lat,
-          empPinCoords.lng,
-        )
+    hasOfficeCoords && empPinCoords
+      ? calcHaversineMeters(officeLat, officeLng, empPinCoords.lat, empPinCoords.lng)
       : null
 
   const isWithinRadius = distanceMeters !== null && radiusValue > 0 && distanceMeters <= radiusValue
-  const circleDiameterPx = Math.min(260, Math.max(40, Math.round((radiusValue / METERS_PER_PIXEL) * 2)))
 
   function selectLocation(loc) {
     setSelectedId(loc.id)
@@ -110,15 +94,13 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
     setError(null)
   }
 
-  function handleMapClick(event) {
-    const rect = event.currentTarget.getBoundingClientRect()
-    const pctX = Math.min(92, Math.max(8, ((event.clientX - rect.left) / rect.width) * 100))
-    const pctY = Math.min(90, Math.max(10, ((event.clientY - rect.top) / rect.height) * 100))
-    const nextLat = Number((BASE_LAT + (50 - pctY) * DEG_PER_PERCENT_LAT).toFixed(6))
-    const nextLng = Number((BASE_LNG + (pctX - 50) * DEG_PER_PERCENT_LNG).toFixed(6))
-
-    if (simPinMode) {
+  // target: 'office' = หมุดจุด Check-in (เติม Lat/Lng ในฟอร์ม), 'employee' = หมุดมือถือทดสอบ
+  function applyPin(target, lat, lng, accuracy = null) {
+    const nextLat = Number(lat.toFixed(6))
+    const nextLng = Number(lng.toFixed(6))
+    if (target === 'employee') {
       setEmpPinCoords({ lat: nextLat, lng: nextLng })
+      setEmpAccuracy(accuracy)
     } else {
       setForm((prev) => ({
         ...prev,
@@ -128,33 +110,45 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
     }
   }
 
-  function handleUseCurrentGps() {
-    if (!navigator.geolocation) {
+  // ปักหมุดจุด Check-in จากปุ่มหมุดสำนักงานหรือผลค้นหาที่อยู่ (ยังไม่บันทึก ต้องกดบันทึกในฟอร์ม)
+  function handleAddressSelect({ lat, lng, name }) {
+    setSimPinMode(false)
+    applyPin('office', lat, lng)
+    if (name) {
+      setForm((prev) => (prev.name.trim() ? prev : { ...prev, name }))
+    }
+  }
+
+  function handleUseCurrentGps(target) {    if (!navigator.geolocation) {
       setError({
         code: 'GEOLOCATION_UNSUPPORTED',
         message: t('organization.geoUnsupportedMsg'),
       })
       return
     }
-    setGeoLoading(true)
+    setGeoLoading(target)
     setError(null)
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        setForm((prev) => ({
-          ...prev,
-          latitude: position.coords.latitude.toFixed(6),
-          longitude: position.coords.longitude.toFixed(6),
-        }))
-        setGeoLoading(false)
+        applyPin(
+          target,
+          position.coords.latitude,
+          position.coords.longitude,
+          Math.round(position.coords.accuracy),
+        )
+        setGeoLoading(null)
       },
-      () => {
+      (geoError) => {
         setError({
-          code: 'GEOLOCATION_DENIED',
-          message: t('organization.geoDeniedMsg'),
+          code: geoError.code === geoError.TIMEOUT ? 'GEOLOCATION_TIMEOUT' : 'GEOLOCATION_DENIED',
+          message:
+            geoError.code === geoError.TIMEOUT
+              ? t('organization.geoTimeoutMsg')
+              : t('organization.geoDeniedMsg'),
         })
-        setGeoLoading(false)
+        setGeoLoading(null)
       },
-      { enableHighAccuracy: true, timeout: 10000 },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     )
   }
 
@@ -388,10 +382,10 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={handleUseCurrentGps}
-              disabled={saving || geoLoading}
+              onClick={() => handleUseCurrentGps('office')}
+              disabled={saving || Boolean(geoLoading)}
             >
-              {geoLoading ? t('organization.fetchingGps') : t('organization.useCurrentGpsBtn')}
+              {geoLoading === 'office' ? t('organization.fetchingGps') : t('organization.useCurrentGpsBtn')}
             </button>
             <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
               {saving ? t('organization.savingBtn') : selectedId ? t('organization.saveEditLocBtn') : t('organization.saveNewLocBtn')}
@@ -448,70 +442,46 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                 : t('organization.mapPinSubtitle')}
             </div>
           </div>
-          <button
-            type="button"
-            className={`btn btn-sm ${simPinMode ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setSimPinMode((prev) => !prev)}
-          >
-            {simPinMode ? t('organization.backToOfficePinBtn') : t('organization.testEmpPinBtn')}
-          </button>
+          <div className="map-head-actions">
+            {simPinMode && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => handleUseCurrentGps('employee')}
+                disabled={Boolean(geoLoading)}
+              >
+                {geoLoading === 'employee' ? t('organization.fetchingGps') : t('organization.useDeviceGpsTestBtn')}
+              </button>
+            )}
+            <button
+              type="button"
+              className={`btn btn-sm ${simPinMode ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setSimPinMode((prev) => !prev)}
+            >
+              {simPinMode ? t('organization.backToOfficePinBtn') : t('organization.testEmpPinBtn')}
+            </button>
+          </div>
         </div>
 
-        <div
-          className="map-canvas"
-          onClick={handleMapClick}
-          role="region"
-          aria-label={t('organization.mapRegionAria')}
-        >
-          <div className="map-road-h" style={{ top: '34%' }} />
-          <div className="map-road-h" style={{ top: '72%' }} />
-          <div className="map-road-v" style={{ left: '28%' }} />
-          <div className="map-road-v" style={{ left: '66%' }} />
-          <div className="map-label" style={{ top: 12, left: 12 }}>
-            {t('organization.mapGridLabel')}
-          </div>
-          <div className="map-label" style={{ bottom: 10, right: 10 }}>
-            {t('organization.mapScaleLabel', { meters: METERS_PER_PIXEL })}
-          </div>
+        <AddressPinSearch onSelect={handleAddressSelect} disabled={saving} />
 
-          <div
-            className="geofence-circle"
-            style={{
-              left: `${officePos.x}%`,
-              top: `${officePos.y}%`,
-              width: `${circleDiameterPx}px`,
-              height: `${circleDiameterPx}px`,
-            }}
-          />
-
-          <div
-            className="office-pin"
-            style={{ left: `${officePos.x}%`, top: `${officePos.y}%` }}
-          >
-            <div className="office-pin-tag">
-              {form.name || t('organization.defaultPinName')} ({radiusValue || 0} m)
-            </div>
-            <svg width="26" height="32" viewBox="0 0 24 30" fill="none" aria-hidden="true">
-              <path
-                className="office-pin-svg"
-                d="M12 0C5.37 0 0 5.37 0 12c0 8.25 12 18 12 18s12-9.75 12-18C24 5.37 18.63 0 12 0z"
-                fill="currentColor"
-              />
-              <circle className="office-pin-dot" cx="12" cy="11" r="4.5" fill="currentColor" />
-            </svg>
-          </div>
-
-          <div
-            className={`emp-pin ${isWithinRadius ? 'emp-pin--pass' : 'emp-pin--fail'}`}
-            style={{ left: `${empPos.x}%`, top: `${empPos.y}%` }}
-            title={t('organization.empPinTitle')}
-          />
-        </div>
+        <GoogleMapPicker
+          office={hasOfficeCoords ? { lat: officeLat, lng: officeLng } : null}
+          radius={radiusValue}
+          employee={empPinCoords}
+          employeePass={isWithinRadius}
+          officeLabel={`${form.name || t('organization.defaultPinName')} (${radiusValue || 0} m)`}
+          mode={simPinMode ? 'employee' : 'office'}
+          onPick={applyPin}
+        />
 
         <div className="haversine-bar">
           <div>
             <div className="haversine-bar__title">{t('organization.haversineTitle')}</div>
-            <div className="mut">{t('organization.haversineSubtitle')}</div>
+            <div className="mut">
+              {t('organization.haversineSubtitle')}
+              {empAccuracy !== null && ` · ${t('organization.gpsAccuracy', { meters: empAccuracy })}`}
+            </div>
           </div>
           {distanceMeters !== null && radiusValue > 0 ? (
             <StatusBadge
@@ -524,7 +494,15 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
               showDot={false}
             />
           ) : (
-            <StatusBadge variant="neutral" label={t('organization.specifyCoordsRadius')} showDot={false} />
+            <StatusBadge
+              variant="neutral"
+              label={
+                hasOfficeCoords && radiusValue > 0
+                  ? t('organization.empPinNotSet')
+                  : t('organization.specifyCoordsRadius')
+              }
+              showDot={false}
+            />
           )}
         </div>
 
