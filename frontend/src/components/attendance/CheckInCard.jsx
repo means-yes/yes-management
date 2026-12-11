@@ -19,6 +19,26 @@ function toSeconds(time) {
   return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3] || 0)
 }
 
+/** ระยะทางระหว่างพิกัด 2 จุด (เมตร) สูตร haversine แบบเดียวกับ Backend (GeoDistance) ใช้แสดงผลก่อน check in เท่านั้น */
+function distanceMeters(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
+  return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+/** จุด check in ที่ใกล้ที่สุดจากพิกัดปัจจุบัน และอยู่ในรัศมีหรือไม่ */
+function nearestLocation(pos, locations) {
+  if (!pos || !Array.isArray(locations) || locations.length === 0) return null
+  return locations
+    .map((loc) => {
+      const distance = Math.round(distanceMeters(pos.latitude, pos.longitude, loc.latitude, loc.longitude))
+      return { ...loc, distance, inside: distance <= loc.radius_m }
+    })
+    .sort((a, b) => Number(b.inside) - Number(a.inside) || a.distance - b.distance)[0]
+}
+
 const STATUS_BADGE_MAP = {
   on_time: { variant: 'success', label: 'มาตรงเวลา' },
   late: { variant: 'warning', label: 'สาย' },
@@ -39,7 +59,14 @@ export default function CheckInCard({
   const [clock, setClock] = useState(() => parseServerIsoTime(initialServerTime))
   const [submitting, setSubmitting] = useState(false)
   const [checkingSignal, setCheckingSignal] = useState(false)
-  const [gpsState, setGpsState] = useState({ status: 'idle', distance_m: today?.gps_distance_m ?? null })
+  // ข้อ 2 · GPS ก่อน check in: idle / checking / ready (มีพิกัด) / error · หลัง check in ใช้ผลที่ Backend ตรวจแล้ว
+  // ยังไม่ check in: เริ่มที่ "กำลังตรวจสอบ" แล้ว effect ด้านล่างอ่านพิกัดให้อัตโนมัติ
+  const needsGpsCheck = !today?.check_in_at
+  const [gpsState, setGpsState] = useState(() => ({
+    status: needsGpsCheck ? 'checking' : 'idle',
+    pos: null,
+    errorMessage: null,
+  }))
   const [actionError, setActionError] = useState(null)
   const [successMsg, setSuccessMsg] = useState('')
 
@@ -70,19 +97,41 @@ export default function CheckInCard({
     return () => clearInterval(timer)
   }, [])
 
-  const handleCheckSignal = useCallback(async () => {
+  // อ่านพิกัดเพื่อแสดงระยะห่างจากจุด check in · showError: แสดงกล่องแจ้งปัญหาด้วย (เฉพาะเมื่อผู้ใช้กดเอง)
+  const checkGps = useCallback(async ({ showError = false } = {}) => {
     setCheckingSignal(true)
-    setActionError(null)
+    setGpsState((prev) => ({ ...prev, status: 'checking' }))
+    if (showError) setActionError(null)
     try {
       const pos = await getCurrentGpsPosition()
-      setGpsState({ status: 'ready', distance_m: pos.accuracy_m })
+      setGpsState({ status: 'ready', pos, errorMessage: null })
     } catch (err) {
-      setGpsState({ status: 'error', distance_m: null })
-      setActionError(toMappedError(err))
+      const mapped = toMappedError(err)
+      setGpsState({ status: 'error', pos: null, errorMessage: mapped.message })
+      if (showError) setActionError(mapped)
     } finally {
       setCheckingSignal(false)
     }
   }, [])
+
+  const handleCheckSignal = useCallback(() => checkGps({ showError: true }), [checkGps])
+
+  // ยังไม่ check in: อ่านตำแหน่งให้อัตโนมัติเมื่อเปิดการ์ด เพื่อให้เห็นสถานะข้อ 2 ก่อนกดปุ่ม
+  // ตั้งค่าเฉพาะตอนได้ผลจาก GPS (ระบบภายนอก) และไม่แสดงกล่องแจ้งปัญหา เพราะผู้ใช้ยังไม่ได้กดอะไร
+  useEffect(() => {
+    if (!needsGpsCheck) return undefined
+    let cancelled = false
+    getCurrentGpsPosition()
+      .then((pos) => {
+        if (!cancelled) setGpsState({ status: 'ready', pos, errorMessage: null })
+      })
+      .catch((err) => {
+        if (!cancelled) setGpsState({ status: 'error', pos: null, errorMessage: toMappedError(err).message })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [needsGpsCheck])
 
   const handleCheckIn = useCallback(async () => {
     setSubmitting(true)
@@ -90,13 +139,13 @@ export default function CheckInCard({
     setSuccessMsg('')
     try {
       const pos = await getCurrentGpsPosition()
-      setGpsState({ status: 'ready', distance_m: pos.accuracy_m })
+      setGpsState({ status: 'ready', pos, errorMessage: null })
       const res = await checkIn(pos)
       setSuccessMsg('บันทึกเวลาเข้างานเรียบร้อยแล้ว')
       onAttendanceUpdated?.(res)
     } catch (err) {
       if (['GPS_PERMISSION_DENIED', 'GPS_UNAVAILABLE', 'GPS_TIMEOUT'].includes(err?.code)) {
-        setGpsState({ status: 'error', distance_m: null })
+        setGpsState({ status: 'error', pos: null, errorMessage: toMappedError(err).message })
       }
       setActionError(toMappedError(err))
     } finally {
@@ -139,6 +188,30 @@ export default function CheckInCard({
 
   const radiusText =
     typeof rules?.radius_m === 'number' ? `รัศมีที่กำหนด ${rules.radius_m} เมตร` : 'ตามรัศมีสำนักงานที่กำหนด'
+
+  // สถานะข้อ 2: check in แล้ว = ผ่าน (Backend ตรวจพิกัดและรัศมีแล้ว) · ก่อน check in คำนวณจากพิกัดปัจจุบันกับจุด check in
+  const nearest = nearestLocation(gpsState.pos, rules?.checkin_locations)
+  const accuracyText = gpsState.pos?.accuracy_m ? ` · ความแม่นยำ ±${gpsState.pos.accuracy_m} ม.` : ''
+  const gpsCondition = (() => {
+    if (today?.check_in_at) {
+      return { variant: 'success', label: 'ผ่าน', detail: `ผ่านการตรวจตำแหน่งตอน check in · ${radiusText}` }
+    }
+    if (gpsState.status === 'checking') {
+      return { variant: 'neutral', label: 'กำลังตรวจสอบ', detail: 'กำลังอ่านตำแหน่ง GPS ของอุปกรณ์...' }
+    }
+    if (gpsState.status === 'error') {
+      return { variant: 'danger', label: 'ไม่ผ่าน', detail: gpsState.errorMessage || 'ไม่สามารถอ่านตำแหน่ง GPS ได้' }
+    }
+    if (gpsState.status === 'ready' && nearest) {
+      return nearest.inside
+        ? { variant: 'success', label: 'อยู่ในรัศมี', detail: `ห่างจาก ${nearest.name} ประมาณ ${nearest.distance} ม. (รัศมี ${nearest.radius_m} ม.)${accuracyText}` }
+        : { variant: 'danger', label: 'นอกรัศมี', detail: `ห่างจาก ${nearest.name} ประมาณ ${nearest.distance} ม. เกินรัศมี ${nearest.radius_m} ม.${accuracyText}` }
+    }
+    if (gpsState.status === 'ready') {
+      return { variant: 'info', label: 'อ่านตำแหน่งได้', detail: `ระบบจะตรวจรัศมีตอน check in · ${radiusText}${accuracyText}` }
+    }
+    return { variant: 'neutral', label: 'รอตรวจสอบ', detail: radiusText }
+  })()
 
   return (
     <section className="att-card" aria-label="การ์ดลงเวลาประจำวัน">
@@ -224,28 +297,19 @@ export default function CheckInCard({
         <div className="att-cond-box">
           <div className="att-cond-box__top">
             <span className="att-cond-box__label">เงื่อนไข check in ข้อ 2 · ระยะห่าง GPS</span>
-            <StatusBadge
-              variant={
-                gpsState.status === 'error'
-                  ? 'danger'
-                  : gpsState.status === 'ready' || typeof today?.gps_distance_m === 'number'
-                    ? 'success'
-                    : 'neutral'
-              }
-              label={
-                gpsState.status === 'error'
-                  ? 'ไม่ผ่าน'
-                  : gpsState.status === 'ready' || typeof today?.gps_distance_m === 'number'
-                    ? 'พร้อมใช้งาน'
-                    : 'รอตรวจสอบ'
-              }
-            />
+            <StatusBadge variant={gpsCondition.variant} label={gpsCondition.label} />
           </div>
-          <p className="att-cond-box__detail">
-            {typeof gpsState.distance_m === 'number'
-              ? `ความแม่นยำประมาณ ${gpsState.distance_m} ม. · ${radiusText}`
-              : radiusText}
-          </p>
+          <p className="att-cond-box__detail">{gpsCondition.detail}</p>
+          {!today?.check_in_at && (
+            <button
+              type="button"
+              className="att-btn att-btn--secondary att-btn--sm"
+              disabled={checkingSignal}
+              onClick={handleCheckSignal}
+            >
+              {checkingSignal ? 'กำลังตรวจสอบ...' : 'ตรวจสอบตำแหน่งอีกครั้ง'}
+            </button>
+          )}
         </div>
       </div>
 

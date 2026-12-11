@@ -157,6 +157,8 @@
 
 สถานะ (10 ธ.ค. 2569): Feature 12 มีเทสต์ R1, R2, R6, R7 และ R10 ของ endpoint Dashboard แล้วใน `backend/tests/Feature/Dashboard/DashboardTest.php` รวมการนับสถานะวันนี้ อัตราการมาทำงานย้อนหลัง เฝ้าระวังการสายตามค่าใน SYSTEM_SETTING และโควตาที่ตรงกับ Feature 6
 
+สถานะ (11 ธ.ค. 2569): Feature 10 มีเทสต์ A2, R1, R2, R8 และ R9 แล้วใน `backend/tests/Feature/Assets/AssetTest.php` รวมการกันคำขอซ้ำ การบันทึกสถานะและสภาพตอนรับคืน การจ่ายชิ้นแทนในคำขอเปลี่ยน และห้ามตัดสินคำขอของตนเอง
+
 สถานะ (10 ธ.ค. 2569): Feature 7 มีเทสต์ A1 และ A3 แล้วใน `backend/tests/Feature/Approvals/ApprovalTest.php` (รวมการหักโควตา การคำนวณสายใหม่หลังอนุมัติแก้เวลา และห้ามตัดสินคำขอของตนเอง) · A2 รอ Feature 10 · A4 รอ Feature 13
 
 ## ข้อมูลทดสอบ

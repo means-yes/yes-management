@@ -13,6 +13,8 @@ class ApprovalLog extends Model
 
     public const TYPE_TIME_CORRECTION = 'time_correction';
 
+    public const TYPE_ASSET = 'asset';
+
     public const APPROVE = 'approve';
 
     public const REJECT = 'reject';

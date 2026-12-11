@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\V1\Accounts\AccountController;
 use App\Http\Controllers\Api\V1\Accounts\RoleController;
 use App\Http\Controllers\Api\V1\Approvals\ApprovalController;
+use App\Http\Controllers\Api\V1\Assets\AssetController;
+use App\Http\Controllers\Api\V1\Assets\AssetRequestController;
 use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
 use App\Http\Controllers\Api\V1\Attendance\DevAttendanceController;
 use App\Http\Controllers\Api\V1\Attendance\TimeCorrectionController;
@@ -165,7 +167,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     });
 
     // Feature 7 · กล่องรออนุมัติ: ใบลาและคำขอแก้เวลาอนุมัติได้เฉพาะ Super admin (test-plan A1)
-    // เมื่อทำ Feature 10 ให้เพิ่ม route ของคำขอทรัพย์สินที่เปิดให้ HR และ Admin ด้วย
+    // คำขอทรัพย์สิน (Feature 10) อนุมัติได้ทั้ง HR, Admin และ SA จึงแยก route ไว้ที่ /approvals/asset ในกลุ่ม Feature 10
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->prefix('approvals')->name('approvals.')->group(function () {
         $type = 'leave|time_correction';
         Route::get('/', [ApprovalController::class, 'index'])->name('index');
@@ -204,6 +206,25 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/thai-holidays', [ThaiHolidayController::class, 'index'])->name('thai-holidays.index');
         Route::put('/thai-holidays/preferences', [ThaiHolidayController::class, 'updatePreferences'])->name('thai-holidays.preferences');
         Route::post('/thai-holidays/sync', [ThaiHolidayController::class, 'sync'])->middleware('throttle:10,1')->name('thai-holidays.sync');
+    });
+
+    // Feature 10 · ทรัพย์สิน: ทุก role ดูทรัพย์สินของตนเอง สแกน QR ดูชิ้นที่ว่าง และยื่นคำขอยืม คืน เปลี่ยน (บริษัทตน)
+    Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
+        Route::get('/assets/my', [AssetController::class, 'my'])->name('assets.my');
+        Route::get('/assets/available', [AssetController::class, 'available'])->name('assets.available');
+        Route::get('/assets/scan/{code}', [AssetController::class, 'scan'])->where('code', '[A-Za-z0-9-]+')->name('assets.scan');
+        Route::get('/asset-requests/my', [AssetRequestController::class, 'my'])->name('asset-requests.my');
+        Route::post('/asset-requests', [AssetRequestController::class, 'store'])->middleware('throttle:20,1')->name('asset-requests.store');
+    });
+
+    // Feature 10 · ทะเบียนทรัพย์สินและการอนุมัติคำขอ: HR, Admin (บริษัทตน) และ Super admin (test-plan A2, R9)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::get('/assets', [AssetController::class, 'index'])->name('assets.index');
+        Route::post('/assets', [AssetController::class, 'store'])->name('assets.store');
+        Route::patch('/assets/{asset}', [AssetController::class, 'update'])->whereNumber('asset')->name('assets.update');
+        Route::get('/asset-requests', [AssetRequestController::class, 'index'])->name('asset-requests.index');
+        Route::post('/approvals/asset/{id}/approve', [AssetRequestController::class, 'approve'])->whereNumber('id')->name('approvals.asset.approve');
+        Route::post('/approvals/asset/{id}/reject', [AssetRequestController::class, 'reject'])->whereNumber('id')->name('approvals.asset.reject');
     });
 
     // Feature 12 · Dashboard: หน้าแรกของทุก role (ภาพรวมบริษัท · Lead ภาพรวมทีม) ส่งเฉพาะตัวเลขรวม ไม่ส่งรายชื่อ

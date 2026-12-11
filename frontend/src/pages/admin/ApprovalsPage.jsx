@@ -10,6 +10,7 @@ import {
 import { useAuth } from "../../contexts/authContextValue.js";
 import { formatDate, formatTime, STATUS_LABELS } from "../attendanceFormat.js";
 import { Kpi, Toast } from "../attendanceShared.jsx";
+import AssetApprovalsPanel from "../../components/assets/AssetApprovalsPanel.jsx";
 import "./approvals.css";
 
 const TYPE_LABELS = { leave: "ใบลา", time_correction: "ขอแก้เวลา" };
@@ -255,18 +256,11 @@ export default function ApprovalsPage() {
     );
   }
 
-  // HR / Admin เห็นเฉพาะขอบเขตคำขอทรัพย์สิน (รอ Feature 10)
+  // HR / Admin เห็นเฉพาะขอบเขตคำขอทรัพย์สิน (Feature 10)
   if (!isSuperAdmin) {
     return (
       <div className="att-page">
-        <header className="att-header">
-          <div>
-            <h1 className="att-header__title">รออนุมัติ</h1>
-            <p className="att-header__sub">
-              คำขอทรัพย์สินภายในบริษัทที่รับผิดชอบ
-            </p>
-          </div>
-        </header>
+        <header className="att-header"></header>
         <div className="apr-scope-banner" role="status">
           <div>
             <strong>สิทธิ์การอนุมัติของท่าน (เฉพาะคำขอทรัพย์สิน):</strong>{" "}
@@ -278,13 +272,8 @@ export default function ApprovalsPage() {
             label={user?.company_name || "เฉพาะบริษัทที่สังกัด"}
           />
         </div>
-        <section className="att-card">
-          <h2 className="att-card__title">คำขอทรัพย์สินรออนุมัติ</h2>
-          <p className="att-cell__sub">
-            คำขอขอยืม ขอคืน และขอเปลี่ยนทรัพย์สินที่ HR และ Admin
-            อนุมัติได้จะแสดงที่หน้านี้เมื่อเปิดใช้ Feature 10 (ทรัพย์สิน)
-          </p>
-        </section>
+        {/* HR และ Admin อนุมัติได้เฉพาะคำขอทรัพย์สิน (Feature 10) */}
+        <AssetApprovalsPanel />
       </div>
     );
   }
@@ -581,14 +570,8 @@ export default function ApprovalsPage() {
 
       {/* Full-width Table Section */}
       {activeTab === "asset" ? (
-        <section className="att-card">
-          <h2 className="att-card__title">คำขอทรัพย์สิน</h2>
-          <p className="att-cell__sub">
-            คำขอขอยืม ขอคืน
-            และขอเปลี่ยนทรัพย์สินจะแสดงและอนุมัติได้ในแท็บนี้เมื่อเปิดใช้
-            Feature 10 (ทรัพย์สิน)
-          </p>
-        </section>
+        // Super admin อนุมัติคำขอทรัพย์สินในแท็บนี้ (Feature 10)
+        <AssetApprovalsPanel />
       ) : (
         <section className="att-card apr-full-card">
           <DataTable

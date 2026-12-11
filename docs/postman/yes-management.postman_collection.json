@@ -11724,6 +11724,521 @@
       ]
     },
     {
+      "name": "F10 ทรัพย์สิน",
+      "item": [
+        {
+          "name": "ทรัพย์สินของฉัน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/assets/my",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets",
+                "my"
+              ]
+            },
+            "description": "ทุก role · ทรัพย์สินที่ตนถือครอง · data[] = { id, asset_code, company_id, company_name, name, type, type_label, status (available / borrowed / repair / retired), holder_employee_id, holder_employee_code, holder_name, condition, assigned_at, warranty_expires_at, warranty_expiring_soon }"
+          },
+          "response": []
+        },
+        {
+          "name": "ทรัพย์สินว่างในคลัง",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/assets/available?company_id=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets",
+                "available"
+              ],
+              "query": [
+                {
+                  "key": "company_id",
+                  "value": "",
+                  "description": "ไม่บังคับ"
+                }
+              ]
+            },
+            "description": "ทุก role · บริษัทตน (SA ทุกบริษัทหรือกรอง company_id) · บริษัทอื่นได้ 404"
+          },
+          "response": []
+        },
+        {
+          "name": "สแกน QR / ค้นด้วยรหัส",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/assets/scan/AST-0001",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets",
+                "scan",
+                "AST-0001"
+              ]
+            },
+            "description": "ทุก role · ไม่สนตัวพิมพ์ · ไม่พบหรือเป็นของบริษัทอื่นได้ 404 ASSET_NOT_FOUND"
+          },
+          "response": []
+        },
+        {
+          "name": "คำขอของฉัน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/asset-requests/my",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "asset-requests",
+                "my"
+              ]
+            },
+            "description": "ทุก role · data[] = { id, request_code (AR-{id}), type (borrow / return / replace), type_label, company_id, company_name, employee_id, employee_code, employee_name, team_name, is_own, asset_id, asset_code, asset_name, asset_condition, replacement_asset_id, replacement_asset_code, replacement_asset_name, reason, status, returned_status, returned_condition, submitted_at, history[{ id, action (submitted / approve / reject), actor, acted_at, comment }] }"
+          },
+          "response": []
+        },
+        {
+          "name": "ยื่นคำขอ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/asset-requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "asset-requests"
+              ]
+            },
+            "description": "ทุก role · borrow: ชิ้นว่างเท่านั้น (409 ASSET_NOT_AVAILABLE) · return / replace: ชิ้นที่ตนถือครอง (422 ASSET_NOT_HELD) · replacement_asset_id ไม่บังคับ (ผู้อนุมัติเลือกได้) · คำขอรออนุมัติบนชิ้นเดียวกันซ้ำได้ 409 ASSET_DUPLICATE_PENDING_REQUEST · ตอบ 201",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"replace\",\n  \"asset_id\": 1,\n  \"replacement_asset_id\": 2,\n  \"reason\": \"หน้าจอมีจุดสีเพี้ยน ขอเปลี่ยนเครื่องสำรอง\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ทะเบียนทรัพย์สิน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/assets?company_id=&type=&status=&search=&warranty_soon=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets"
+              ],
+              "query": [
+                {
+                  "key": "company_id",
+                  "value": "",
+                  "description": "ไม่บังคับ"
+                },
+                {
+                  "key": "type",
+                  "value": "",
+                  "description": "ไม่บังคับ · ALL / laptop / monitor / tablet / accessory"
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "ไม่บังคับ · ALL / available / borrowed / repair / retired"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "ไม่บังคับ · รหัส ชื่อทรัพย์สิน รหัสหรือชื่อผู้ถือครอง"
+                },
+                {
+                  "key": "warranty_soon",
+                  "value": "",
+                  "description": "ไม่บังคับ · 1 = เฉพาะประกันใกล้หมดใน 30 วัน"
+                }
+              ]
+            },
+            "description": "SA, ADMIN, HR · บริษัทอื่นได้ 404 · meta.summary = { total, available, borrowed, repair, retired, warranty_expiring_soon, warranty_soon_days, pending_requests, by_type[{ type, label, total, borrowed, available, repair }] } ไม่ขึ้นกับตัวกรอง type, status, search"
+          },
+          "response": []
+        },
+        {
+          "name": "เพิ่มทรัพย์สิน",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/assets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets"
+              ]
+            },
+            "description": "SA, ADMIN, HR · asset_code ไม่บังคับ (สร้าง AST-0001 ให้) · ซ้ำได้ 409 ASSET_CODE_DUPLICATE · status = borrowed ต้องมี holder_employee_code ของพนักงานในบริษัทเดียวกัน · บันทึก AUDIT_LOG · ตอบ 201",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": 1,\n  \"asset_code\": \"\",\n  \"name\": \"MacBook Air 13\\\"\",\n  \"type\": \"laptop\",\n  \"status\": \"available\",\n  \"condition\": \"ของใหม่\",\n  \"warranty_expires_at\": \"2028-12-31\",\n  \"holder_employee_code\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "แก้ไขทรัพย์สิน",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/assets/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assets",
+                "1"
+              ]
+            },
+            "description": "SA, ADMIN, HR · ส่งเฉพาะช่องที่แก้ · ย้ายบริษัทไม่ได้ · เปลี่ยนเป็นสถานะอื่นที่ไม่ใช่ borrowed แล้วล้างผู้ถือครอง · บันทึก AUDIT_LOG",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"repair\",\n  \"condition\": \"ส่งศูนย์ซ่อม\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "คำขอทั้งหมด",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/asset-requests?company_id=&status=pending",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "asset-requests"
+              ],
+              "query": [
+                {
+                  "key": "company_id",
+                  "value": "",
+                  "description": "ไม่บังคับ"
+                },
+                {
+                  "key": "status",
+                  "value": "pending",
+                  "description": "pending / approved / rejected / all"
+                }
+              ]
+            },
+            "description": "SA, ADMIN, HR · บริษัทตน (SA ทุกบริษัท) · ไม่ระบุ status ใช้ pending"
+          },
+          "response": []
+        },
+        {
+          "name": "อนุมัติคำขอ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/asset/1/approve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "approvals",
+                "asset",
+                "1",
+                "approve"
+              ]
+            },
+            "description": "SA, ADMIN, HR · ห้ามอนุมัติของตนเอง (403 CANNOT_DECIDE_SELF) · บริษัทอื่นได้ 404 · returned_status ใช้กับคืน/เปลี่ยน (ค่าเริ่มต้น คืน = available, เปลี่ยน = repair) · replace ต้องมีชิ้นที่จ่ายแทน (จากคำขอหรือ replacement_asset_id) · อัปเดตผู้ถือครองทันทีและบันทึก APPROVAL_LOG",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": null,\n  \"returned_status\": \"repair\",\n  \"returned_condition\": \"จอมีจุดสีเพี้ยน\",\n  \"replacement_asset_id\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ปฏิเสธคำขอ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/asset/1/reject",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "approvals",
+                "asset",
+                "1",
+                "reject"
+              ]
+            },
+            "description": "SA, ADMIN, HR · ต้องมีเหตุผล · ตัดสินแล้วได้ 409 REQUEST_ALREADY_DECIDED",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"ของสำรองสำหรับทีมอื่น\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "F12 Dashboard",
       "item": [
         {
