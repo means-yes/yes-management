@@ -119,114 +119,136 @@
   margin-top: 2px;
 }
 
-/* Interactive GPS Map Canvas (ORG-04 — organization.html) */
-.map-canvas {
+/* แผนที่ Google Maps ปักหมุด GPS และวงกลมรัศมี (ORG-04) */
+.map-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.gmap-frame {
   position: relative;
   width: 100%;
   height: 320px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-secondary-2-border);
-  background:
-    linear-gradient(to right, var(--map-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--map-grid-line) 1px, transparent 1px),
-    linear-gradient(135deg, var(--map-bg-start) 0%, var(--map-bg-mid) 50%, var(--map-bg-end) 100%);
-  background-size: 32px 32px, 32px 32px, 100% 100%;
   overflow: hidden;
-  cursor: crosshair;
-  user-select: none;
+  background-color: var(--bg-card);
 }
 
-.map-road-h {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 14px;
-  background-color: var(--map-road-bg);
-  border-top: 1px solid var(--map-road-border);
-  border-bottom: 1px solid var(--map-road-border);
-  pointer-events: none;
+.gmap-canvas,
+.gmap-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
 }
 
-.map-road-v {
+.gmap-loading {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 14px;
-  background-color: var(--map-road-bg);
-  border-left: 1px solid var(--map-road-border);
-  border-right: 1px solid var(--map-road-border);
-  pointer-events: none;
-}
-
-.map-label {
-  position: absolute;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--map-label-color);
-  background-color: var(--map-label-bg);
-  padding: 2px 6px;
-  border-radius: 4px;
-  pointer-events: none;
-}
-
-.geofence-circle {
-  position: absolute;
-  border-radius: 50%;
-  background-color: var(--geofence-bg);
-  border: 2px dashed var(--color-secondary-2);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  transition: width 0.15s ease, height 0.15s ease;
-}
-
-.office-pin {
-  position: absolute;
-  transform: translate(-50%, -100%);
-  pointer-events: none;
+  inset: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  background-color: var(--bg-card);
 }
 
-.office-pin-tag {
-  background-color: var(--bg-dark-banner);
-  color: var(--text-inverse);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-  white-space: nowrap;
-  margin-bottom: 3px;
+.gmap-note {
+  margin-top: 6px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+/* หมุดบนแผนที่ OpenStreetMap (Leaflet) */
+.osm-map {
+  cursor: crosshair;
+}
+
+.osm-map .leaflet-grab {
+  cursor: crosshair;
+}
+
+.osm-pin span {
+  display: block;
+  width: 100%;
+  height: 100%;
   box-shadow: var(--pin-shadow);
 }
 
-.office-pin-svg {
-  color: var(--color-secondary-2);
+.osm-pin--office span {
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background-color: var(--color-secondary-2);
+  border: 3px solid var(--text-inverse);
 }
 
-.office-pin-dot {
-  color: var(--text-inverse);
-}
-
-.emp-pin {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  width: 16px;
-  height: 16px;
+.osm-pin--emp span {
   border-radius: 50%;
   border: 3px solid var(--text-inverse);
-  box-shadow: var(--pin-shadow);
 }
 
-.emp-pin--pass {
+.osm-pin--pass span {
   background-color: var(--color-success);
 }
 
-.emp-pin--fail {
+.osm-pin--fail span {
   background-color: var(--color-primary);
 }
+/* ปุ่มหมุดสำนักงานและค้นหาที่อยู่ (Nominatim) */
+.addr-pin {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
 
+.addr-pin__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.addr-pin__search {
+  display: flex;
+  gap: 8px;
+}
+
+.addr-pin__search .input-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.addr-pin__results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.addr-pin__results button {
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  font-size: var(--text-xs);
+  color: var(--text-primary);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border-color);
+  cursor: pointer;
+}
+
+.addr-pin__results li:last-child button {
+  border-bottom: 0;
+}
+
+.addr-pin__results button:hover {
+  background-color: var(--bg-card);
+}
 .haversine-bar {
   display: flex;
   flex-wrap: wrap;
