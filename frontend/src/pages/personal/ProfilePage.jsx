@@ -6,6 +6,7 @@ import {
   normalizeEmployeeError,
 } from '../../api/employees.js'
 import { ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import ProfileWorkInfoTab from '../../components/profile/ProfileWorkInfoTab.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -14,7 +15,8 @@ import ChangePasswordSection from './ChangePasswordSection.jsx'
 import '../admin/users.css'
 import '../admin/employees.css'
 
-const PROFILE_TAB_IDS = ['personal', 'contact', 'org', 'security']
+// แท็บ about (ข้อมูลการทำงาน: สรุปสายและประวัติลงเวลา) ย้ายมาจากหน้าลงเวลา (UI ใหม่ feat/phase1-attendance-profile-frontend)
+const PROFILE_TAB_IDS = ['about', 'personal', 'contact', 'org', 'security']
 
 function getRoleScopeItems(role, companyName, t) {
   const compLabel = companyName || '-'
@@ -65,7 +67,7 @@ export default function ProfilePage() {
   const setHeaderActions = outletContext?.setHeaderActions
   const baseId = useId()
 
-  const [activeTab, setActiveTab] = useState('personal')
+  const [activeTab, setActiveTab] = useState('about')
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -251,7 +253,13 @@ export default function ProfilePage() {
           ))}
         </div>
 
-        {loading && activeTab !== 'security' && (
+        {activeTab === 'about' && (
+          <div id={`${baseId}-panel-about`} role="tabpanel" aria-labelledby={`${baseId}-tab-about`}>
+            <ProfileWorkInfoTab />
+          </div>
+        )}
+
+        {loading && !['about', 'security'].includes(activeTab) && (
           <div className="data-table__state">{t('profile.loading')}</div>
         )}
 

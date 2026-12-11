@@ -328,6 +328,9 @@ export default {
     tipWeekend: 'Weekend',
     tipNoRecord: 'No Record',
     todayTag: 'Today',
+    calendarRuleNote: 'Late ({count} times = half-day absent) · ≥ {cutoff} = half-day absent · Exempted lates do not count',
+    historyMovedPrefix: 'View your full attendance history and accumulated late count in ',
+    historyMovedLink: 'Profile → Work Info',
   },
   profile: {
     changePassword: 'Change Password',
@@ -348,6 +351,7 @@ export default {
       contact: 'Contact & Address',
       org: 'Organization & Employment',
       security: 'Account & Security',
+      about: 'Work Info',
     },
     personalTitle: 'Personal Information',
     personalSub: 'Employee master record · Read-only',
@@ -435,6 +439,16 @@ export default {
       ownProfileOnly: 'Own profile only',
       adminDirectory: 'Admin Directory',
       noAccess: 'No access',
+    },
+    work: {
+      summaryTitle: 'Work Information — Attendance Summary & Accumulated Late',
+      summarySub: '{year} · Late count resets every calendar year',
+      lateBadge: 'Accumulated late {count} / {limit}',
+      loadingSummary: 'Loading attendance summary...',
+      lateThisYear: 'Late This Year',
+      quotaTitle: 'Leave Quota',
+      quotaSub: 'Remaining leave balance for {year}',
+      historySub: 'Filter your daily check-in and check-out records',
     },
   },
   leaveQuota: {
@@ -532,6 +546,13 @@ export default {
     recheckLocation: 'Recheck Location',
     checkInOpensTitle: 'Check-in opens at {time}',
     checkOutOpensTitle: 'Check-out opens at {time}',
+    conditionsBtn: 'Check-in Conditions',
+    conditionsTitle: 'Check-in Conditions',
+    conditionsDesc: 'Check-in is verified with the office Wi‑Fi IP, your device GPS location, and server time.',
+    checkInTime: 'Check-in Time',
+    checkOutTime: 'Check-out Time',
+    totalHours: 'Total Working Hours',
+    duration: '{h}h {m}m',
   },
   leave: {
     status: {

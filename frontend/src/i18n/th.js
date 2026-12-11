@@ -328,6 +328,9 @@ export default {
     tipWeekend: 'วันหยุดสุดสัปดาห์',
     tipNoRecord: 'ไม่มีบันทึก',
     todayTag: 'วันนี้',
+    calendarRuleNote: 'สาย ({count} ครั้ง = ขาดครึ่งเช้า) · ตั้งแต่ {cutoff} = ขาดครึ่งเช้า · รายการที่ยกเว้นไม่นับ',
+    historyMovedPrefix: 'ดูประวัติการลงเวลาทั้งหมดและจำนวนสายสะสมได้ที่ ',
+    historyMovedLink: 'โปรไฟล์ → ข้อมูลการทำงาน',
   },
   profile: {
     changePassword: 'เปลี่ยนรหัสผ่าน',
@@ -348,6 +351,7 @@ export default {
       contact: 'การติดต่อและที่อยู่',
       org: 'องค์กรและการจ้างงาน',
       security: 'บัญชีและความปลอดภัย',
+      about: 'ข้อมูลการทำงาน',
     },
     personalTitle: 'ข้อมูลส่วนบุคคล',
     personalSub: 'ข้อมูลทะเบียนกลางของพนักงาน · แสดงผลแบบอ่านอย่างเดียว',
@@ -435,6 +439,16 @@ export default {
       ownProfileOnly: 'เข้าถึงได้เฉพาะข้อมูลของตนเอง',
       adminDirectory: 'หน้าจัดการทะเบียนพนักงาน',
       noAccess: 'ไม่มีสิทธิ์เข้าถึง',
+    },
+    work: {
+      summaryTitle: 'ข้อมูลการทำงาน — สรุปการลงเวลาและสายสะสม',
+      summarySub: '{year} · จำนวนสายเริ่มนับใหม่ทุกปีปฏิทิน',
+      lateBadge: 'สายสะสม {count} / {limit}',
+      loadingSummary: 'กำลังโหลดสรุปการลงเวลา...',
+      lateThisYear: 'สายปีนี้',
+      quotaTitle: 'โควตาวันลา',
+      quotaSub: 'วันลาคงเหลือของ{year}',
+      historySub: 'กรองประวัติการ check in และ check out รายวัน',
     },
   },
   leaveQuota: {
@@ -539,6 +553,13 @@ export default {
     recheckLocation: 'ตรวจสอบตำแหน่งอีกครั้ง',
     checkInOpensTitle: 'เปิดรับ check in ตั้งแต่ {time} น.',
     checkOutOpensTitle: 'check out ได้ตั้งแต่ {time} น.',
+    conditionsBtn: 'เงื่อนไข check in',
+    conditionsTitle: 'เงื่อนไข check in',
+    conditionsDesc: 'ระบบตรวจการลงเวลาด้วย IP Wi‑Fi ของบริษัท ตำแหน่ง GPS ของอุปกรณ์ และเวลาเซิร์ฟเวอร์',
+    checkInTime: 'เวลาเข้างาน',
+    checkOutTime: 'เวลาออกงาน',
+    totalHours: 'ชั่วโมงทำงานรวม',
+    duration: '{h} ชม. {m} นาที',
   },
   leave: {
     status: {

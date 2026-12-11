@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   checkIn,
   checkOut,
@@ -51,6 +51,22 @@ const STATUS_VARIANTS = {
   not_checked_in: 'neutral',
 }
 
+/** เวลา 'HH:MM' จากค่า ISO หรือ 'HH:MM(:SS)' · ใช้แสดงในสรุปเวลาเข้า-ออก (UI ใหม่จาก feat/phase1-attendance-profile-frontend) */
+function extractHm(value) {
+  if (!value) return null
+  const str = String(value).trim()
+  const iso = str.match(/[T ](\d{2}):(\d{2})/)
+  if (iso) return `${iso[1]}:${iso[2]}`
+  const hm = str.match(/^(\d{2}):(\d{2})/)
+  return hm ? `${hm[1]}:${hm[2]}` : null
+}
+
+function hmToMinutes(hm) {
+  if (!hm) return null
+  const [h, m] = hm.split(':').map(Number)
+  return Number.isNaN(h) || Number.isNaN(m) ? null : h * 60 + m
+}
+
 export default function CheckInCard({
   today,
   rules,
@@ -73,6 +89,8 @@ export default function CheckInCard({
     errorMessage: null,
   }))
   const [actionError, setActionError] = useState(null)
+  // เงื่อนไข check in แสดงในหน้าต่าง popup (UI ใหม่)
+  const [showConditionsModal, setShowConditionsModal] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
 
   // ซิงก์เวลาเซิร์ฟเวอร์จาก /api/v1/health (Asia/Bangkok) โดยไม่อิงเวลาเครื่องผู้ใช้
@@ -101,6 +119,16 @@ export default function CheckInCard({
     }, 1000)
     return () => clearInterval(timer)
   }, [])
+
+  // ปิด popup เงื่อนไขด้วย Escape
+  useEffect(() => {
+    if (!showConditionsModal) return undefined
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowConditionsModal(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showConditionsModal])
 
   // อ่านพิกัดเพื่อแสดงระยะห่างจากจุด check in · showError: แสดงกล่องแจ้งปัญหาด้วย (เฉพาะเมื่อผู้ใช้กดเอง)
   const checkGps = useCallback(async ({ showError = false } = {}) => {
@@ -226,6 +254,17 @@ export default function CheckInCard({
     return { variant: 'neutral', label: t('checkInCard.pendingCheck'), detail: radiusText }
   })()
 
+  // สรุปเวลาเข้า-ออกและชั่วโมงทำงานรวม (ยังไม่ check out นับถึงเวลาเซิร์ฟเวอร์ปัจจุบัน)
+  const checkInHm = extractHm(today?.check_in_at)
+  const checkOutHm = extractHm(today?.check_out_at)
+  const totalWorkingText = useMemo(() => {
+    const start = hmToMinutes(checkInHm)
+    if (start === null) return '-'
+    const end = hmToMinutes(checkOutHm) ?? (clock ? clock.hours * 60 + clock.minutes : null)
+    if (end === null || end < start) return '-'
+    return t('checkInCard.duration', { h: Math.floor((end - start) / 60), m: String((end - start) % 60).padStart(2, '0') })
+  }, [checkInHm, checkOutHm, clock, t])
+
   return (
     <section className="att-card" aria-label={t('checkInCard.ariaLabel')}>
       <div className="att-card__header">
@@ -233,7 +272,16 @@ export default function CheckInCard({
           <h2 className="att-card__title">{t('checkInCard.title')}</h2>
           <p className="att-card__desc">{workScheduleText}</p>
         </div>
-        <StatusBadge variant="info" label={dateDisplay} showDot={false} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <StatusBadge variant="info" label={dateDisplay} showDot={false} />
+          <button
+            type="button"
+            className="att-btn att-btn--secondary att-btn--sm"
+            onClick={() => setShowConditionsModal(true)}
+          >
+            {t('checkInCard.conditionsBtn')}
+          </button>
+        </div>
       </div>
 
       {successMsg && (
@@ -293,37 +341,22 @@ export default function CheckInCard({
         </div>
       </div>
 
-      <div className="att-cond-grid">
-        <div className="att-cond-box">
-          <div className="att-cond-box__top">
-            <span className="att-cond-box__label">{t('checkInCard.cond1Label')}</span>
-            <StatusBadge
-              variant={isWfh || today?.wifi_verified ? 'success' : 'warning'}
-              label={isWfh ? t('checkInCard.notRequired') : today?.wifi_verified ? t('checkInCard.passed') : t('checkInCard.pendingCheck')}
-            />
-          </div>
-          <p className="att-cond-box__detail">
-            {isWfh ? t('checkInCard.wfhNetworkDetail') : today?.office_location_name || t('checkInCard.officeNetwork')}
-            {!isWfh && today?.wifi_ip_masked ? ` (${today.wifi_ip_masked})` : ''}
-          </p>
+      {/* สรุปเวลาเข้า / ออก / ชั่วโมงทำงานรวม (UI ใหม่) */}
+      <div
+        className="att-mini-kpi-grid"
+        style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginTop: 'var(--space-4)' }}
+      >
+        <div className="att-mini-kpi">
+          <span className="att-mini-kpi__label">{t('checkInCard.checkInTime')}</span>
+          <span className="att-mini-kpi__value">{checkInHm || '-'}</span>
         </div>
-
-        <div className="att-cond-box">
-          <div className="att-cond-box__top">
-            <span className="att-cond-box__label">{t('checkInCard.cond2Label')}</span>
-            <StatusBadge variant={gpsCondition.variant} label={gpsCondition.label} />
-          </div>
-          <p className="att-cond-box__detail">{gpsCondition.detail}</p>
-          {!today?.check_in_at && !isWfh && (
-            <button
-              type="button"
-              className="att-btn att-btn--secondary att-btn--sm"
-              disabled={checkingSignal}
-              onClick={handleCheckSignal}
-            >
-              {checkingSignal ? t('checkInCard.checkingSignal') : t('checkInCard.recheckLocation')}
-            </button>
-          )}
+        <div className="att-mini-kpi">
+          <span className="att-mini-kpi__label">{t('checkInCard.checkOutTime')}</span>
+          <span className="att-mini-kpi__value">{checkOutHm || '-'}</span>
+        </div>
+        <div className="att-mini-kpi">
+          <span className="att-mini-kpi__label">{t('checkInCard.totalHours')}</span>
+          <span className="att-mini-kpi__value att-mini-kpi__value--success">{totalWorkingText}</span>
         </div>
       </div>
 
@@ -353,17 +386,73 @@ export default function CheckInCard({
         </div>
       )}
 
-      <p className="att-card__footer-note">
-        {rules?.checkin_open_time && rules?.late_cutoff_time
-          ? t('checkInCard.footerRule', {
-              open: rules.checkin_open_time,
-              cutoff: rules.late_cutoff_time,
-              checkoutPart: rules.checkout_open_time
-                ? t('checkInCard.footerCheckoutPart', { time: rules.checkout_open_time })
-                : '',
-            })
-          : t('checkInCard.footerFallback')}
-      </p>
+      {/* popup เงื่อนไข check in: Wi‑Fi + GPS (WFH ไม่ตรวจ) และกติกาเวลา · ข้อมูลเดิมย้ายมาจากตัวการ์ด */}
+      {showConditionsModal && (
+        <div
+          className="dialog-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowConditionsModal(false)
+          }}
+        >
+          <div className="dialog-panel" role="dialog" aria-modal="true" aria-label={t('checkInCard.conditionsTitle')}>
+            <h2 className="dialog-panel__title">{t('checkInCard.conditionsTitle')}</h2>
+            <p className="dialog-panel__description">{t('checkInCard.conditionsDesc')}</p>
+
+            <div className="att-cond-grid">
+              <div className="att-cond-box">
+                <div className="att-cond-box__top">
+                  <span className="att-cond-box__label">{t('checkInCard.cond1Label')}</span>
+                  <StatusBadge
+                    variant={isWfh || today?.wifi_verified ? 'success' : 'warning'}
+                    label={isWfh ? t('checkInCard.notRequired') : today?.wifi_verified ? t('checkInCard.passed') : t('checkInCard.pendingCheck')}
+                  />
+                </div>
+                <p className="att-cond-box__detail">
+                  {isWfh ? t('checkInCard.wfhNetworkDetail') : today?.office_location_name || t('checkInCard.officeNetwork')}
+                  {!isWfh && today?.wifi_ip_masked ? ` (${today.wifi_ip_masked})` : ''}
+                </p>
+              </div>
+
+              <div className="att-cond-box">
+                <div className="att-cond-box__top">
+                  <span className="att-cond-box__label">{t('checkInCard.cond2Label')}</span>
+                  <StatusBadge variant={gpsCondition.variant} label={gpsCondition.label} />
+                </div>
+                <p className="att-cond-box__detail">{gpsCondition.detail}</p>
+                {!today?.check_in_at && !isWfh && (
+                  <button
+                    type="button"
+                    className="att-btn att-btn--secondary att-btn--sm"
+                    disabled={checkingSignal}
+                    onClick={handleCheckSignal}
+                  >
+                    {checkingSignal ? t('checkInCard.checkingSignal') : t('checkInCard.recheckLocation')}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <p className="att-card__footer-note">
+              {rules?.checkin_open_time && rules?.late_cutoff_time
+                ? t('checkInCard.footerRule', {
+                    open: rules.checkin_open_time,
+                    cutoff: rules.late_cutoff_time,
+                    checkoutPart: rules.checkout_open_time
+                      ? t('checkInCard.footerCheckoutPart', { time: rules.checkout_open_time })
+                      : '',
+                  })
+                : t('checkInCard.footerFallback')}
+            </p>
+
+            <div className="dialog-panel__actions">
+              <button type="button" className="btn btn-primary" onClick={() => setShowConditionsModal(false)}>
+                {t('common.close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
