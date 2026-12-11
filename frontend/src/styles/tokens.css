@@ -155,7 +155,7 @@
   --diff-after-border: var(--color-success-border);
 
   /* ฟอนต์และขนาดตัวอักษร (อิงจาก mockup: base 14px) */
-  --font-sans: 'Noto Sans Thai', 'Leelawadee UI', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Wix Madefor Display', 'Noto Sans Thai', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --text-xs: 12px;
   --text-sm: 13px;

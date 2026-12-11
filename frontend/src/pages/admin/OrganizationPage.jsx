@@ -7,6 +7,7 @@ import {
   listTeams,
 } from '../../api/organization.js'
 import { ErrorMessage } from '../../components/common/index.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 import CheckinLocationsTab from './organization/CheckinLocationsTab.jsx'
 import CompaniesTab from './organization/CompaniesTab.jsx'
 import PositionsTab from './organization/PositionsTab.jsx'
@@ -14,11 +15,8 @@ import TeamsTab from './organization/TeamsTab.jsx'
 import './organization.css'
 import './users.css'
 
-/**
- * หน้าจัดการโครงสร้างองค์กร — Feature 2 (จำกัดสิทธิ์เฉพาะ Super Admin ตาม ADR-0006)
- * อิงโครงสร้างจาก d:\yeswebmanage\mockup\organization.html
- */
 export default function OrganizationPage() {
+  const { t } = useLang()
   const [activeTab, setActiveTab] = useState('company')
   const [companies, setCompanies] = useState([])
   const [locations, setLocations] = useState([])
@@ -68,37 +66,38 @@ export default function OrganizationPage() {
   }
 
   const tabs = [
-    { id: 'company', label: 'บริษัทและสาขา', count: companies.length },
-    { id: 'checkin', label: 'จุด Check-in (IP + GPS)', count: locations.length },
-    { id: 'team', label: 'ทีมและ Team Lead', count: teams.length },
-    { id: 'position', label: 'ตำแหน่งงาน', count: positions.length },
+    { id: 'company', label: t('organization.tabCompany'), count: companies.length },
+    { id: 'checkin', label: t('organization.tabCheckin'), count: locations.length },
+    { id: 'team', label: t('organization.tabTeam'), count: teams.length },
+    { id: 'position', label: t('organization.tabPosition'), count: positions.length },
   ]
 
   const uniqueCompanyCount = new Set(companies.map((c) => c.name)).size
 
   return (
     <div className="page-stack">
-      {/* KPI Strip 4 การ์ด (organization.html) */}
-      <section className="kpi-grid" aria-label="สรุปโครงสร้างองค์กร">
+      <section className="kpi-grid" aria-label={t('organization.kpiAria')}>
         <div className="kpi">
-          <div className="kpi-label">บริษัท / สาขาทั้งหมด</div>
+          <div className="kpi-label">{t('organization.kpiCompanies')}</div>
           <div className="kpi-val">{companies.length}</div>
-          <div className="kpi-sub">ครอบคลุม {uniqueCompanyCount} บริษัท (Auto-fill ฟอร์มพนักงาน)</div>
+          <div className="kpi-sub">
+            {t('organization.kpiCompaniesSub', { count: uniqueCompanyCount })}
+          </div>
         </div>
         <div className="kpi">
-          <div className="kpi-label">จุด Check-in (IP + GPS)</div>
+          <div className="kpi-label">{t('organization.kpiCheckin')}</div>
           <div className="kpi-val">{locations.length}</div>
-          <div className="kpi-sub">ตรวจ IP สาธารณะ + พิกัด GPS + รัศมี</div>
+          <div className="kpi-sub">{t('organization.kpiCheckinSub')}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label">สังกัด / ทีม</div>
+          <div className="kpi-label">{t('organization.kpiTeams')}</div>
           <div className="kpi-val">{teams.length}</div>
-          <div className="kpi-sub">ใช้ตรวจลาซ้อนและขอบเขตของ Lead</div>
+          <div className="kpi-sub">{t('organization.kpiTeamsSub')}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label">ตำแหน่งงาน</div>
+          <div className="kpi-label">{t('organization.kpiPositions')}</div>
           <div className="kpi-val">{positions.length}</div>
-          <div className="kpi-sub">แยกตามบริษัทและป้องกันชื่อซ้ำ</div>
+          <div className="kpi-sub">{t('organization.kpiPositionsSub')}</div>
         </div>
       </section>
 
@@ -119,14 +118,13 @@ export default function OrganizationPage() {
             className="btn btn-ghost btn-sm"
             onClick={() => setSuccessMessage('')}
           >
-            ปิด
+            {t('common.close')}
           </button>
         </div>
       )}
 
-      {/* Main Tabbed Workspace Card (organization.html) */}
       <section className="card card-stack">
-        <div className="tabs-bar" role="tablist" aria-label="หมวดข้อมูลโครงสร้างองค์กร">
+        <div className="tabs-bar" role="tablist" aria-label={t('organization.tabsAria')}>
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -143,11 +141,7 @@ export default function OrganizationPage() {
         </div>
 
         {activeTab === 'company' && (
-          <CompaniesTab
-            companies={companies}
-            loading={loading}
-            onChanged={handleDataChanged}
-          />
+          <CompaniesTab companies={companies} loading={loading} onChanged={handleDataChanged} />
         )}
 
         {activeTab === 'checkin' && (

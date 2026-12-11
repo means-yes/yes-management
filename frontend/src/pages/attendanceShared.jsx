@@ -1,5 +1,6 @@
 // คอมโพเนนต์ที่หน้าลงเวลา (ส่วนตัว) และหน้าการลงเวลาของพนักงาน (ผู้ดูแล) ใช้ร่วมกัน · Feature 4
 import { StatusBadge } from '../components/common/index.js'
+import { useLang } from '../contexts/languageContextValue.js'
 import { CORRECTION_LABELS, STATUS_LABELS } from './attendanceFormat.js'
 import './attendance.css'
 
@@ -7,8 +8,9 @@ const STATUS_VARIANTS = { on_time: 'success', late: 'warning', absent_half_morni
 const CORRECTION_VARIANTS = { pending: 'info', approved: 'success', rejected: 'danger' }
 
 export function AttendanceStatusBadge({ row }) {
-  if (!row?.status) return <StatusBadge variant="neutral" label="ไม่มีการลงเวลา" />
-  if (row.is_exempt) return <StatusBadge variant="info" label={`${STATUS_LABELS[row.status]} (ยกเว้นแล้ว)`} />
+  const { t } = useLang()
+  if (!row?.status) return <StatusBadge variant="neutral" label={t('attendance.status.noRecord')} />
+  if (row.is_exempt) return <StatusBadge variant="info" label={t('attendance.status.exemptSuffix', { label: STATUS_LABELS[row.status] })} />
   return <StatusBadge variant={STATUS_VARIANTS[row.status] ?? 'neutral'} label={STATUS_LABELS[row.status] ?? row.status} />
 }
 
@@ -17,12 +19,13 @@ export function CorrectionBadge({ status }) {
 }
 
 export function Toast({ toast, onClose }) {
+  const { t } = useLang()
   if (!toast) return null
   return (
     <div className={`att-toast att-toast--${toast.type}`} role="status">
       <span>{toast.message}</span>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="ปิดข้อความ">
-        ปิด
+      <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label={t('attendance.closeToast')}>
+        {t('common.close')}
       </button>
     </div>
   )

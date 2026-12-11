@@ -1,11 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useLang } from '../../contexts/languageContextValue.js'
 import FormField from './FormField.jsx'
 import './common.css'
 
-/**
- * หน้าต่างยืนยันการดำเนินการ (ADR-0005)
- * รองรับการปิดด้วยปุ่ม Escape และช่องกรอกเหตุผลเสริม (เช่น ปฏิเสธ/ยกเว้นสาย/ปิดบัญชี)
- */
 export default function ConfirmDialog(props) {
   if (!props.open) return null
   return <ConfirmDialogContent {...props} />
@@ -14,17 +11,18 @@ export default function ConfirmDialog(props) {
 function ConfirmDialogContent({
   title,
   description,
-  confirmLabel = 'ยืนยัน',
-  cancelLabel = 'ยกเลิก',
+  confirmLabel,
+  cancelLabel,
   variant = 'primary',
   showReason = false,
   requireReason = false,
-  reasonLabel = 'เหตุผลประกอบ',
-  reasonPlaceholder = 'กรุณาระบุเหตุผล...',
+  reasonLabel,
+  reasonPlaceholder,
   loading = false,
   onConfirm,
   onCancel,
 }) {
+  const { t } = useLang()
   const [reason, setReason] = useState('')
   const [reasonError, setReasonError] = useState('')
   const titleId = useId()
@@ -47,7 +45,7 @@ function ConfirmDialogContent({
   function handleConfirm() {
     const trimmed = reason.trim()
     if ((showReason || requireReason) && requireReason && !trimmed) {
-      setReasonError('กรุณาระบุเหตุผลประกอบก่อนยืนยัน')
+      setReasonError(t('common.reasonRequired'))
       return
     }
     setReasonError('')
@@ -66,12 +64,7 @@ function ConfirmDialogContent({
         }
       }}
     >
-      <div
-        className="dialog-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-      >
+      <div className="dialog-panel" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <h2 id={titleId} className="dialog-panel__title">
           {title}
         </h2>
@@ -80,7 +73,7 @@ function ConfirmDialogContent({
 
         {(showReason || requireReason) && (
           <FormField
-            label={reasonLabel}
+            label={reasonLabel ?? t('common.reason')}
             htmlFor={reasonId}
             required={requireReason}
             error={reasonError}
@@ -93,7 +86,7 @@ function ConfirmDialogContent({
                 setReason(event.target.value)
                 if (reasonError) setReasonError('')
               }}
-              placeholder={reasonPlaceholder}
+              placeholder={reasonPlaceholder ?? t('common.reasonPlaceholder')}
               disabled={loading}
               aria-invalid={Boolean(reasonError)}
             />
@@ -108,7 +101,7 @@ function ConfirmDialogContent({
             onClick={onCancel}
             disabled={loading}
           >
-            {cancelLabel}
+            {cancelLabel ?? t('common.cancel')}
           </button>
           <button
             type="button"
@@ -116,7 +109,7 @@ function ConfirmDialogContent({
             onClick={handleConfirm}
             disabled={loading}
           >
-            {loading ? 'กำลังดำเนินการ...' : confirmLabel}
+            {loading ? t('common.processing') : (confirmLabel ?? t('common.confirm'))}
           </button>
         </div>
       </div>

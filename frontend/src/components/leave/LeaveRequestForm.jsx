@@ -7,19 +7,10 @@ import {
   mapLeaveError,
   parseIsoDate,
 } from '../../api/leaves.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 import { ErrorMessage, StatusBadge } from '../common/index.js'
 import './leave-quota.css'
 
-const PERIOD_OPTIONS = [
-  { value: 'full', label: 'เต็มวัน (1 วัน)' },
-  { value: 'am', label: 'ครึ่งเช้า (0.5 วัน)' },
-  { value: 'pm', label: 'ครึ่งบ่าย (0.5 วัน)' },
-]
-
-/**
- * ฟอร์มยื่นใบลาใหม่ + กล่องตรวจสอบเงื่อนไขแบบเรียลไทม์ (อ้างอิง mockup leave.html SECTION 2)
- * อ่านกติกาทุกข้อจาก API (leaveTypes, quotas, holidays, teamLeaves) ห้าม hard-code
- */
 export default function LeaveRequestForm({
   leaveTypes = [],
   quotas = [],
@@ -30,7 +21,7 @@ export default function LeaveRequestForm({
   onSubmitted = null,
   quotaYear = null,
 }) {
-  // ลาครึ่งวันกลับไม่ทัน: ฟอร์มนี้ยื่นเต็มวันแทนใบครึ่งวันเดิม (initialValues.replaces_leave_id)
+  const { t } = useLang()
   const replacesLeaveId = initialValues?.replaces_leave_id ?? null
   const replaceCredit = Number(initialValues?.replace_credit || 0)
   const changeReasonId = useId()
@@ -76,7 +67,7 @@ export default function LeaveRequestForm({
       const dates = expandDateRange(item.start_date, item.end_date)
       for (const d of dates) {
         const list = map.get(d) || []
-        list.push(item.employee_label || 'เพื่อนร่วมทีม')
+        list.push(item.employee_label || 'Teammate')
         map.set(d, list)
       }
     }
@@ -117,7 +108,7 @@ export default function LeaveRequestForm({
     }
 
     const rawDates = expandDateRange(startDate, effectiveEndDate)
-    let workingDates = []
+    const workingDates = []
     let excludedHolidays = 0
 
     for (const iso of rawDates) {
@@ -136,12 +127,8 @@ export default function LeaveRequestForm({
       }
     }
 
-    const netDays =
-      period === 'full' ? workingDates.length : workingDates.length > 0 ? 0.5 : 0
-
-    // ใบครึ่งวันเดิมที่อนุมัติแล้วจะถูกคืนโควตาตอนยื่นแทน จึงบวกกลับก่อนเทียบ
+    const netDays = period === 'full' ? workingDates.length : workingDates.length > 0 ? 0.5 : 0
     const remaining = (selectedQuota ? Number(selectedQuota.remaining_days || 0) : 0) + replaceCredit
-    // ลาของปีหน้าใช้โควตาปีหน้า (A12) ซึ่งหน้าจอไม่ได้โหลด จึงให้ Backend ตรวจตอนส่ง
     const otherYear = Boolean(quotaYear) && Number(startDate.slice(0, 4)) !== Number(quotaYear)
     const quotaOk = netDays > 0 && (otherYear || remaining >= netDays)
 
@@ -254,7 +241,7 @@ export default function LeaveRequestForm({
       }
 
       const res = await createLeaveRequest(payload)
-      setSuccessMsg(res?.message || 'ยื่นคำขอใบลาเรียบร้อยแล้ว')
+      setSuccessMsg(res?.message || t('leave.form.submitSuccessFallback'))
       setReason('')
       setPeriodChangeReason('')
       setMedicalFile(null)
@@ -268,14 +255,18 @@ export default function LeaveRequestForm({
     }
   }
 
+  const periodOptions = [
+    { value: 'full', label: t('leave.period.fullOpt') },
+    { value: 'am', label: t('leave.period.amOpt') },
+    { value: 'pm', label: t('leave.period.pmOpt') },
+  ]
+
   return (
-    <section className="card card-stack" aria-label="แบบฟอร์มยื่นใบลาใหม่">
+    <section className="card card-stack" aria-label={t('leave.form.ariaLabel')}>
       <div className="lq-section-head">
         <div>
-          <h3 className="lq-toolbar__title">ยื่นใบลาใหม่</h3>
-          <p className="lq-page-head__sub">
-            ระบบคำนวณวันลาสุทธิ ตรวจโควตาคงเหลือ และการลาซ้อนในทีมให้อัตโนมัติตามกติกาบริษัท
-          </p>
+          <h3 className="lq-toolbar__title">{t('leave.form.title')}</h3>
+          <p className="lq-page-head__sub">{t('leave.form.sub')}</p>
         </div>
       </div>
 
@@ -287,14 +278,14 @@ export default function LeaveRequestForm({
             className="btn btn-secondary btn-sm"
             onClick={() => setSuccessMsg('')}
           >
-            ปิด
+            {t('common.close')}
           </button>
         </div>
       )}
 
       {error && (
         <ErrorMessage
-          title="ไม่สามารถยื่นคำขอใบลาได้"
+          title={t('leave.form.errorTitle')}
           error={error}
           showCode
           onDismiss={() => setError(null)}
@@ -303,8 +294,13 @@ export default function LeaveRequestForm({
 
       {replacesLeaveId && (
         <div className="lq-banner lq-banner--warning" role="note">
-          ยื่นเต็มวันแทนใบลา{initialValues?.original_period === 'am' ? 'ครึ่งเช้า' : 'ครึ่งบ่าย'}เดิม · เมื่อส่ง ระบบจะยกเลิกใบครึ่งวันเดิมให้
-          {replaceCredit > 0 ? ` และคืนโควตา ${formatDays(replaceCredit)} วันที่หักไปแล้ว` : ''}
+          {t('leave.form.replaceNotice', {
+            period: t(`leave.period.${initialValues?.original_period === 'am' ? 'am' : 'pm'}`),
+            credit:
+              replaceCredit > 0
+                ? t('leave.form.replaceCreditPart', { days: formatDays(replaceCredit) })
+                : '',
+          })}
         </div>
       )}
 
@@ -312,7 +308,7 @@ export default function LeaveRequestForm({
         <div className="lq-form-grid">
           <div className="lq-field">
             <label htmlFor={typeId} className="lq-field__label">
-              ประเภทการลา <span className="lq-req">*</span>
+              {t('leave.form.leaveType')} <span className="lq-req">*</span>
             </label>
             <select
               id={typeId}
@@ -331,7 +327,7 @@ export default function LeaveRequestForm({
 
           <div className="lq-field">
             <label htmlFor={periodId} className="lq-field__label">
-              ช่วงเวลาที่ลา <span className="lq-req">*</span>
+              {t('leave.form.periodLabel')} <span className="lq-req">*</span>
             </label>
             <select
               id={periodId}
@@ -340,7 +336,7 @@ export default function LeaveRequestForm({
               onChange={(e) => handlePeriodChange(e.target.value)}
               disabled={submitting || Boolean(replacesLeaveId)}
             >
-              {PERIOD_OPTIONS.map((opt) => (
+              {periodOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
@@ -350,7 +346,7 @@ export default function LeaveRequestForm({
 
           <div className="lq-field">
             <label htmlFor={startId} className="lq-field__label">
-              วันที่เริ่มลา <span className="lq-req">*</span>
+              {t('leave.form.startDate')} <span className="lq-req">*</span>
             </label>
             <input
               id={startId}
@@ -365,7 +361,7 @@ export default function LeaveRequestForm({
 
           <div className="lq-field">
             <label htmlFor={endId} className="lq-field__label">
-              วันที่สิ้นสุด <span className="lq-req">*</span>
+              {t('leave.form.endDate')} <span className="lq-req">*</span>
             </label>
             <input
               id={endId}
@@ -381,7 +377,7 @@ export default function LeaveRequestForm({
 
           <div className="lq-field lq-field--full">
             <label htmlFor={reasonId} className="lq-field__label">
-              เหตุผลการลา <span className="lq-req">*</span>
+              {t('leave.form.reasonLabel')} <span className="lq-req">*</span>
             </label>
             <textarea
               id={reasonId}
@@ -389,7 +385,7 @@ export default function LeaveRequestForm({
               rows={3}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="กรุณาระบุเหตุผลการลาให้ชัดเจน..."
+              placeholder={t('leave.form.reasonPlaceholder')}
               disabled={submitting}
               required
             />
@@ -398,7 +394,7 @@ export default function LeaveRequestForm({
           {replacesLeaveId && (
             <div className="lq-field lq-field--full">
               <label htmlFor={changeReasonId} className="lq-field__label">
-                เหตุผลที่เปลี่ยนจากลาครึ่งวันเป็นเต็มวัน <span className="lq-req">*</span>
+                {t('leave.form.changeReasonLabel')} <span className="lq-req">*</span>
               </label>
               <textarea
                 id={changeReasonId}
@@ -406,7 +402,7 @@ export default function LeaveRequestForm({
                 rows={2}
                 value={periodChangeReason}
                 onChange={(e) => setPeriodChangeReason(e.target.value)}
-                placeholder="เช่น อาการป่วยไม่ดีขึ้น กลับมาทำงานช่วงบ่ายไม่ทัน"
+                placeholder={t('leave.form.changeReasonPlaceholder')}
                 disabled={submitting}
                 required
               />
@@ -415,8 +411,10 @@ export default function LeaveRequestForm({
 
           <div className="lq-field lq-field--full">
             <label htmlFor={fileId} className="lq-field__label">
-              แนบใบรับรองแพทย์ (PDF, JPG, PNG){' '}
-              {validation.certRequired && <span className="lq-req">* บังคับแนบ</span>}
+              {t('leave.form.medCertLabel')}{' '}
+              {validation.certRequired && (
+                <span className="lq-req">{t('leave.form.medCertRequiredTag')}</span>
+              )}
             </label>
             <input
               id={fileId}
@@ -428,35 +426,38 @@ export default function LeaveRequestForm({
             />
             {selectedType && selectedType.require_medical_cert_days > 0 && (
               <span className="lq-field__hint">
-                ประเภท {selectedType.name} บังคับแนบใบรับรองแพทย์เมื่อลาติดกันตั้งแต่{' '}
-                {selectedType.require_medical_cert_days} วันขึ้นไป
+                {t('leave.form.medCertHint', {
+                  type: selectedType.name,
+                  days: selectedType.require_medical_cert_days,
+                })}
               </span>
             )}
           </div>
         </div>
 
-        {/* Validation Status Box */}
         <div className="lq-val-box" aria-live="polite">
           <div className="lq-val-row">
-            <span>จำนวนวันลาสุทธิ</span>
+            <span>{t('leave.form.netDaysLabel')}</span>
             <strong>
-              {validation.ready ? `${formatDays(validation.netDays)} วัน` : 'กรุณาเลือกวันที่ลา'}
+              {validation.ready
+                ? t('leave.page.daysUnit', { days: formatDays(validation.netDays) })
+                : t('leave.form.selectDatePrompt')}
               {validation.excludedHolidays > 0 &&
-                ` (หักวันหยุด ${validation.excludedHolidays} วัน)`}
+                t('leave.form.excludedHolidays', { count: validation.excludedHolidays })}
             </strong>
           </div>
 
           {!validation.dateValid && (
             <div className="lq-val-row">
-              <span>ความถูกต้องของช่วงวันที่</span>
-              <StatusBadge variant="danger" label="วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มลา" />
+              <span>{t('leave.form.dateValidityLabel')}</span>
+              <StatusBadge variant="danger" label={t('leave.form.dateInvalidBadge')} />
             </div>
           )}
 
           {validation.probationBlocked && (
             <div className="lq-val-row">
-              <span>สิทธิ์ช่วงทดลองงาน</span>
-              <StatusBadge variant="danger" label="ยังไม่สามารถใช้สิทธิ์ประเภทนี้ระหว่างทดลองงาน" />
+              <span>{t('leave.form.probationLabel')}</span>
+              <StatusBadge variant="danger" label={t('leave.form.probationBlockedBadge')} />
             </div>
           )}
 
@@ -465,35 +466,47 @@ export default function LeaveRequestForm({
               <div className="lq-val-row">
                 <span>
                   {validation.otherYear
-                    ? `โควตาปี ${startDate.slice(0, 4)} (${selectedType?.name || '-'}): ระบบตรวจตอนส่งคำขอ`
-                    : `โควตาคงเหลือ (${selectedType?.name || '-'}): ${
-                        selectedQuota ? `${formatDays(Number(selectedQuota.remaining_days || 0) + replaceCredit)} วัน` : '0 วัน'
-                      }`}
+                    ? t('leave.form.quotaOtherYear', {
+                        year: startDate.slice(0, 4),
+                        type: selectedType?.name || '-',
+                      })
+                    : t('leave.form.quotaRemaining', {
+                        type: selectedType?.name || '-',
+                        days: selectedQuota
+                          ? formatDays(Number(selectedQuota.remaining_days || 0) + replaceCredit)
+                          : '0',
+                      })}
                 </span>
                 <StatusBadge
                   variant={validation.quotaOk ? 'success' : 'danger'}
-                  label={validation.quotaOk ? 'โควตาเพียงพอ' : 'โควตาไม่เพียงพอ'}
+                  label={
+                    validation.quotaOk ? t('leave.form.quotaOk') : t('leave.form.quotaInsufficient')
+                  }
                 />
               </div>
 
               <div className="lq-val-row">
-                <span>การลาซ้อนในทีม</span>
+                <span>{t('leave.form.overlapLabel')}</span>
                 <StatusBadge
                   variant={validation.overlapOk ? 'success' : 'danger'}
                   label={
                     validation.overlapOk
-                      ? 'ไม่พบการลาซ้อนในทีม'
-                      : `ซ้อนกับเพื่อนร่วมทีม (${validation.overlapDates.length} วัน)`
+                      ? t('leave.form.overlapOk')
+                      : t('leave.form.overlapConflict', { count: validation.overlapDates.length })
                   }
                 />
               </div>
 
               {validation.certRequired && (
                 <div className="lq-val-row">
-                  <span>เอกสารใบรับรองแพทย์</span>
+                  <span>{t('leave.form.medCertStatusLabel')}</span>
                   <StatusBadge
                     variant={validation.certOk ? 'success' : 'warning'}
-                    label={validation.certOk ? 'แนบไฟล์เรียบร้อยแล้ว' : 'กรุณาแนบไฟล์ใบรับรองแพทย์'}
+                    label={
+                      validation.certOk
+                        ? t('leave.form.medCertAttached')
+                        : t('leave.form.medCertMissing')
+                    }
                   />
                 </div>
               )}
@@ -502,12 +515,8 @@ export default function LeaveRequestForm({
         </div>
 
         <div className="lq-form-actions">
-          <button
-            type="submit"
-            className="btn btn-primary lq-touch-btn"
-            disabled={!canSubmit}
-          >
-            {submitting ? 'กำลังส่งคำขอ...' : 'ส่งคำขอใบลา'}
+          <button type="submit" className="btn btn-primary lq-touch-btn" disabled={!canSubmit}>
+            {submitting ? t('leave.form.submittingBtn') : t('leave.form.submitBtn')}
           </button>
         </div>
       </form>

@@ -18,6 +18,7 @@ import {
   StatusBadge,
   StepForm,
 } from '../../components/common/index.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 
 const EMPTY_ADDRESS = {
   country: 'Thailand',
@@ -84,6 +85,7 @@ export default function EmployeeCreateForm({
   onCancel,
   onCreated,
 }) {
+  const { t } = useLang()
   const baseId = useId()
   const defaultCompanyId = isSuperAdmin
     ? companies[0]?.id ?? userCompanyId ?? ''
@@ -242,21 +244,21 @@ export default function EmployeeCreateForm({
     if (!isForeign) {
       const digits = form.national_id.replace(/\D/g, '')
       if (!/^\d{13}$/.test(digits)) {
-        errors.national_id = 'กรุณาระบุเลขประจำตัวประชาชน 13 หลักให้ถูกต้อง'
+        errors.national_id = t('employees.createForm.errNationalId')
       }
     } else {
       const passport = form.passport_no.trim()
       if (passport.length < 6 || passport.length > 20) {
-        errors.passport_no = 'กรุณาระบุเลขหนังสือเดินทาง (ความยาว 6–20 ตัวอักษร)'
+        errors.passport_no = t('employees.createForm.errPassportNo')
       }
     }
-    if (!form.title_prefix) errors.title_prefix = 'กรุณาเลือกคำนำหน้า'
-    if (!form.gender) errors.gender = 'กรุณาเลือกเพศ'
-    if (!form.first_name_th.trim()) errors.first_name_th = 'กรุณาระบุชื่อ (ภาษาไทย)'
-    if (!form.last_name_th.trim()) errors.last_name_th = 'กรุณาระบุนามสกุล (ภาษาไทย)'
-    if (!form.first_name_en.trim()) errors.first_name_en = 'กรุณาระบุชื่อ (ภาษาอังกฤษ)'
-    if (!form.last_name_en.trim()) errors.last_name_en = 'กรุณาระบุนามสกุล (ภาษาอังกฤษ)'
-    if (!form.birth_date) errors.birth_date = 'กรุณาระบุวันเดือนปีเกิด'
+    if (!form.title_prefix) errors.title_prefix = t('employees.createForm.errTitlePrefix')
+    if (!form.gender) errors.gender = t('employees.createForm.errGender')
+    if (!form.first_name_th.trim()) errors.first_name_th = t('employees.createForm.errFirstNameTh')
+    if (!form.last_name_th.trim()) errors.last_name_th = t('employees.createForm.errLastNameTh')
+    if (!form.first_name_en.trim()) errors.first_name_en = t('employees.createForm.errFirstNameEn')
+    if (!form.last_name_en.trim()) errors.last_name_en = t('employees.createForm.errLastNameEn')
+    if (!form.birth_date) errors.birth_date = t('employees.createForm.errBirthDate')
 
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
@@ -265,39 +267,39 @@ export default function EmployeeCreateForm({
   function validateStep2() {
     const errors = {}
     if (!form.email.trim() || !form.email.includes('@')) {
-      errors.email = 'กรุณาระบุอีเมลบริษัทให้ถูกต้อง'
+      errors.email = t('employees.createForm.errEmail')
     }
     if (!['EMP', 'LEAD'].includes(form.role_code)) {
-      errors.role_code = 'ขั้นตอนเพิ่มพนักงานเลือกบทบาทเริ่มต้นได้เฉพาะ Employee หรือ Lead เท่านั้น'
+      errors.role_code = t('employees.createForm.errRoleCode')
     }
     if (!form.personal_phone.trim()) {
-      errors.personal_phone = 'กรุณาระบุเบอร์โทรศัพท์มือถือ'
+      errors.personal_phone = t('employees.createForm.errPersonalPhone')
     }
     if (!form.personal_email.trim() || !form.personal_email.includes('@')) {
-      errors.personal_email = 'กรุณาระบุอีเมลส่วนตัวให้ถูกต้อง'
+      errors.personal_email = t('employees.createForm.errPersonalEmail')
     }
     if (!form.registered_address.address_line.trim()) {
-      errors['registered_address.address_line'] = 'กรุณาระบุที่อยู่ตามทะเบียนบ้าน'
+      errors['registered_address.address_line'] = t('employees.createForm.errRegAddress')
     }
     if (!form.registered_address.province.trim()) {
-      errors['registered_address.province'] = 'กรุณาระบุจังหวัดตามทะเบียนบ้าน'
+      errors['registered_address.province'] = t('employees.createForm.errRegProvince')
     }
     if (!form.same_as_registered) {
       if (!form.current_address.address_line.trim()) {
-        errors['current_address.address_line'] = 'กรุณาระบุที่อยู่ปัจจุบัน'
+        errors['current_address.address_line'] = t('employees.createForm.errCurAddress')
       }
       if (!form.current_address.province.trim()) {
-        errors['current_address.province'] = 'กรุณาระบุจังหวัดที่อยู่ปัจจุบัน'
+        errors['current_address.province'] = t('employees.createForm.errCurProvince')
       }
     }
     if (!form.emergency_first_name.trim()) {
-      errors.emergency_first_name = 'กรุณาระบุชื่อผู้ติดต่อกรณีฉุกเฉิน'
+      errors.emergency_first_name = t('employees.createForm.errEmFirstName')
     }
     if (!form.emergency_relationship.trim()) {
-      errors.emergency_relationship = 'กรุณาระบุความสัมพันธ์'
+      errors.emergency_relationship = t('employees.createForm.errEmRelationship')
     }
     if (!form.emergency_phone.trim()) {
-      errors.emergency_phone = 'กรุณาระบุเบอร์ติดต่อกรณีฉุกเฉิน'
+      errors.emergency_phone = t('employees.createForm.errEmPhone')
     }
 
     setFieldErrors(errors)
@@ -306,27 +308,30 @@ export default function EmployeeCreateForm({
 
   function validateStep3() {
     const errors = {}
-    if (!form.company_id) errors.company_id = 'กรุณาเลือกบริษัทที่สังกัด'
-    if (!form.team_id) errors.team_id = 'กรุณาเลือกทีม / สังกัด'
-    if (!form.position_id) errors.position_id = 'กรุณาเลือกตำแหน่งงาน'
-    if (!form.employee_type) errors.employee_type = 'กรุณาเลือกประเภทพนักงาน'
-    if (!form.start_date) errors.start_date = 'กรุณาระบุวันเริ่มงาน'
-    if (!form.location_id) errors.location_id = 'กรุณาเลือกสถานที่ทำงาน / จุดลงเวลา'
-    if (!form.calendar_id) errors.calendar_id = 'กรุณาเลือกปฏิทินวันหยุด'
+    if (!form.company_id) errors.company_id = t('employees.createForm.errCompany')
+    if (!form.team_id) errors.team_id = t('employees.createForm.errTeam')
+    if (!form.position_id) errors.position_id = t('employees.createForm.errPosition')
+    if (!form.employee_type) errors.employee_type = t('employees.createForm.errEmployeeType')
+    if (!form.start_date) errors.start_date = t('employees.createForm.errStartDate')
+    if (!form.location_id) errors.location_id = t('employees.createForm.errLocation')
+    if (!form.calendar_id) errors.calendar_id = t('employees.createForm.errCalendar')
     if (!form.work_in_time) {
-      errors.work_in_time = 'กรุณาระบุเวลาเข้างานรายบุคคล'
+      errors.work_in_time = t('employees.createForm.errWorkInTime')
     } else if (
       companySettings?.checkin_open_time &&
       companySettings?.work_start &&
       (form.work_in_time < companySettings.checkin_open_time ||
         form.work_in_time > companySettings.work_start)
     ) {
-      errors.work_in_time = `เวลาเข้างานต้องอยู่ระหว่าง ${companySettings.checkin_open_time} ถึง ${companySettings.work_start} ตามที่บริษัทกำหนด`
+      errors.work_in_time = t('employees.createForm.errWorkInRange', {
+        open: companySettings.checkin_open_time,
+        start: companySettings.work_start,
+      })
     }
     if (!form.work_out_time) {
-      errors.work_out_time = 'กรุณาระบุเวลาเลิกงานรายบุคคล'
+      errors.work_out_time = t('employees.createForm.errWorkOutTime')
     } else if (form.work_in_time && form.work_out_time <= form.work_in_time) {
-      errors.work_out_time = 'เวลาเลิกงานต้องช้ากว่าเวลาเข้างาน'
+      errors.work_out_time = t('employees.createForm.errWorkOutAfterIn')
     }
 
     setFieldErrors(errors)
@@ -415,13 +420,13 @@ export default function EmployeeCreateForm({
   const steps = [
     {
       id: 'personal',
-      title: 'ข้อมูลส่วนตัวและเอกสาร',
-      description: 'สัญชาติ เลขเอกสาร ชื่อ–นามสกุล',
+      title: t('employees.createForm.step1Title'),
+      description: t('employees.createForm.step1Desc'),
       validate: validateStep1,
       content: (
         <div>
           <div className="emp-form-grid">
-            <FormField label="สัญชาติ" htmlFor={`${baseId}-nat`} required error={fieldErrors.nationality_type}>
+            <FormField label={t('employees.createForm.nationality')} htmlFor={`${baseId}-nat`} required error={fieldErrors.nationality_type}>
               <select
                 id={`${baseId}-nat`}
                 className="input-control"
@@ -452,10 +457,10 @@ export default function EmployeeCreateForm({
 
             {!isForeign ? (
               <FormField
-                label="เลขประจำตัวประชาชน (13 หลัก)"
+                label={t('employees.createForm.nationalId')}
                 htmlFor={`${baseId}-nid`}
                 required
-                helperText="ระบบจะเข้ารหัสและปกปิดเลขประจำตัวประชาชนอัตโนมัติ"
+                helperText={t('employees.createForm.nationalIdHelper')}
                 error={fieldErrors.national_id}
               >
                 <input
@@ -465,17 +470,17 @@ export default function EmployeeCreateForm({
                   className="input-control"
                   value={form.national_id}
                   onChange={(e) => updateField('national_id', e.target.value)}
-                  placeholder="กรอกตัวเลข 13 หลัก"
+                  placeholder={t('employees.createForm.nationalIdPlaceholder')}
                   maxLength={17}
                   aria-invalid={Boolean(fieldErrors.national_id)}
                 />
               </FormField>
             ) : (
               <FormField
-                label="เลขหนังสือเดินทาง (Passport No.)"
+                label={t('employees.createForm.passportNo')}
                 htmlFor={`${baseId}-passport`}
                 required
-                helperText="ระบบจะเข้ารหัสเลขหนังสือเดินทางและติดตามรอบทดลองงานตามนโยบายบริษัท"
+                helperText={t('employees.createForm.passportNoHelper')}
                 error={fieldErrors.passport_no}
               >
                 <input
@@ -484,7 +489,7 @@ export default function EmployeeCreateForm({
                   className="input-control"
                   value={form.passport_no}
                   onChange={(e) => updateField('passport_no', e.target.value)}
-                  placeholder="เช่น AA0000018"
+                  placeholder={t('employees.createForm.passportNoPlaceholder')}
                   maxLength={20}
                   aria-invalid={Boolean(fieldErrors.passport_no)}
                 />
@@ -494,13 +499,13 @@ export default function EmployeeCreateForm({
             {isForeign && (
               <div className="emp-form-grid__full" style={{ marginBottom: 'var(--space-4)' }}>
                 <div className="emp-warn-note">
-                  <strong>โหมดพนักงานต่างชาติ (Passport):</strong> ระบบจะใช้เลขหนังสือเดินทางแทนเลขประจำตัวประชาชน
-                  และกำหนดรอบการประเมินทดลองงานตามกติกาของบริษัทโดยอัตโนมัติ
+                  <strong>{t('employees.createForm.foreignModeTitle')}</strong>{' '}
+                  {t('employees.createForm.foreignModeDesc')}
                 </div>
               </div>
             )}
 
-            <FormField label="คำนำหน้า" htmlFor={`${baseId}-prefix`} required error={fieldErrors.title_prefix}>
+            <FormField label={t('employees.createForm.titlePrefix')} htmlFor={`${baseId}-prefix`} required error={fieldErrors.title_prefix}>
               <select
                 id={`${baseId}-prefix`}
                 className="input-control"
@@ -515,7 +520,7 @@ export default function EmployeeCreateForm({
               </select>
             </FormField>
 
-            <FormField label="เพศ" htmlFor={`${baseId}-gender`} required error={fieldErrors.gender}>
+            <FormField label={t('employees.createForm.gender')} htmlFor={`${baseId}-gender`} required error={fieldErrors.gender}>
               <select
                 id={`${baseId}-gender`}
                 className="input-control"
@@ -530,7 +535,7 @@ export default function EmployeeCreateForm({
               </select>
             </FormField>
 
-            <FormField label="ชื่อ (ภาษาไทย)" htmlFor={`${baseId}-fn-th`} required error={fieldErrors.first_name_th}>
+            <FormField label={t('employees.createForm.firstNameTh')} htmlFor={`${baseId}-fn-th`} required error={fieldErrors.first_name_th}>
               <input
                 id={`${baseId}-fn-th`}
                 type="text"
@@ -541,7 +546,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label="นามสกุล (ภาษาไทย)" htmlFor={`${baseId}-ln-th`} required error={fieldErrors.last_name_th}>
+            <FormField label={t('employees.createForm.lastNameTh')} htmlFor={`${baseId}-ln-th`} required error={fieldErrors.last_name_th}>
               <input
                 id={`${baseId}-ln-th`}
                 type="text"
@@ -552,7 +557,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label="ชื่อ (ภาษาอังกฤษ)" htmlFor={`${baseId}-fn-en`} required error={fieldErrors.first_name_en}>
+            <FormField label={t('employees.createForm.firstNameEn')} htmlFor={`${baseId}-fn-en`} required error={fieldErrors.first_name_en}>
               <input
                 id={`${baseId}-fn-en`}
                 type="text"
@@ -563,7 +568,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label="นามสกุล (ภาษาอังกฤษ)" htmlFor={`${baseId}-ln-en`} required error={fieldErrors.last_name_en}>
+            <FormField label={t('employees.createForm.lastNameEn')} htmlFor={`${baseId}-ln-en`} required error={fieldErrors.last_name_en}>
               <input
                 id={`${baseId}-ln-en`}
                 type="text"
@@ -574,7 +579,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label="ชื่อเล่น (ภาษาไทย)" htmlFor={`${baseId}-nn-th`}>
+            <FormField label={t('employees.createForm.nicknameTh')} htmlFor={`${baseId}-nn-th`}>
               <input
                 id={`${baseId}-nn-th`}
                 type="text"
@@ -584,7 +589,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label="ชื่อเล่น (ภาษาอังกฤษ)" htmlFor={`${baseId}-nn-en`}>
+            <FormField label={t('employees.createForm.nicknameEn')} htmlFor={`${baseId}-nn-en`}>
               <input
                 id={`${baseId}-nn-en`}
                 type="text"
@@ -594,7 +599,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label="วันเดือนปีเกิด" htmlFor={`${baseId}-dob`} required error={fieldErrors.birth_date}>
+            <FormField label={t('employees.createForm.birthDate')} htmlFor={`${baseId}-dob`} required error={fieldErrors.birth_date}>
               <input
                 id={`${baseId}-dob`}
                 type="date"
@@ -606,9 +611,9 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField
-              label="เลขที่ใบขับขี่"
+              label={t('employees.createForm.licenseNo')}
               htmlFor={`${baseId}-license`}
-              helperText="ไม่บังคับ — ระบบจะจัดเก็บแบบเข้ารหัส"
+              helperText={t('employees.createForm.licenseNoHelper')}
             >
               <input
                 id={`${baseId}-license`}
@@ -616,7 +621,7 @@ export default function EmployeeCreateForm({
                 className="input-control"
                 value={form.license_no}
                 onChange={(e) => updateField('license_no', e.target.value)}
-                placeholder="ระบุหากมี"
+                placeholder={t('employees.createForm.licenseNoPlaceholder')}
               />
             </FormField>
           </div>
@@ -625,21 +630,21 @@ export default function EmployeeCreateForm({
     },
     {
       id: 'contact',
-      title: 'การติดต่อ ที่อยู่ และบัญชีผู้ใช้',
-      description: 'สร้างบัญชีผู้ใช้ ที่อยู่ และผู้ติดต่อฉุกเฉิน',
+      title: t('employees.createForm.step2Title'),
+      description: t('employees.createForm.step2Desc'),
       validate: validateStep2,
       content: (
         <div>
           {/* กล่องสร้างบัญชีผู้ใช้พร้อมกัน */}
           <div className="emp-sec-box">
             <div className="emp-sec-box__head">
-              <h4 className="emp-sec-box__title">สร้างบัญชีผู้ใช้งานและส่งอีเมลยืนยันอัตโนมัติ</h4>
-              <StatusBadge variant="info" label="รวมไว้ในขั้นตอนเพิ่มพนักงาน" showDot={false} />
+              <h4 className="emp-sec-box__title">{t('employees.createForm.accountBoxTitle')}</h4>
+              <StatusBadge variant="info" label={t('employees.createForm.accountBoxBadge')} showDot={false} />
             </div>
 
             <div className="emp-form-grid">
               <FormField
-                label="อีเมลบริษัท (ใช้เข้าสู่ระบบ)"
+                label={t('employees.createForm.workEmail')}
                 htmlFor={`${baseId}-email`}
                 required
                 error={fieldErrors.email}
@@ -656,7 +661,7 @@ export default function EmployeeCreateForm({
               </FormField>
 
               <FormField
-                label="บทบาทเริ่มต้น (Role)"
+                label={t('employees.createForm.initialRole')}
                 htmlFor={`${baseId}-role`}
                 required
                 error={fieldErrors.role_code}
@@ -678,15 +683,14 @@ export default function EmployeeCreateForm({
             </div>
 
             <div className="mut">
-              ระบบจะส่งลิงก์ยืนยันอีเมลเพื่อให้พนักงานตั้งรหัสผ่านด้วยตนเอง (การกำหนดบทบาท HR, Admin หรือ Super
-              admin ให้ดำเนินการผ่านหน้าบัญชีผู้ใช้ตามสิทธิ์)
+              {t('employees.createForm.accountBoxNote')}
             </div>
           </div>
 
-          <h4 className="emp-section-title">ข้อมูลการติดต่อส่วนตัว</h4>
+          <h4 className="emp-section-title">{t('employees.createForm.personalContactTitle')}</h4>
           <div className="emp-form-grid">
             <FormField
-              label="เบอร์โทรศัพท์มือถือ"
+              label={t('employees.createForm.personalPhone')}
               htmlFor={`${baseId}-phone`}
               required
               error={fieldErrors.personal_phone}
@@ -703,7 +707,7 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField
-              label="อีเมลส่วนตัว"
+              label={t('employees.createForm.personalEmail')}
               htmlFor={`${baseId}-pemail`}
               required
               error={fieldErrors.personal_email}
@@ -730,11 +734,11 @@ export default function EmployeeCreateForm({
             </FormField>
           </div>
 
-          <h4 className="emp-section-title">ที่อยู่ตามทะเบียนบ้าน</h4>
+          <h4 className="emp-section-title">{t('employees.createForm.regAddressTitle')}</h4>
           <div className="emp-address-grid">
             <div className="emp-form-grid__full">
               <FormField
-                label="บ้านเลขที่ / อาคาร / ซอย / ถนน"
+                label={t('employees.createForm.addressLine')}
                 htmlFor={`${baseId}-reg-line`}
                 required
                 error={fieldErrors['registered_address.address_line']}
@@ -749,7 +753,7 @@ export default function EmployeeCreateForm({
                 />
               </FormField>
             </div>
-            <FormField label="แขวง / ตำบล" htmlFor={`${baseId}-reg-sub`}>
+            <FormField label={t('employees.createForm.subdistrict')} htmlFor={`${baseId}-reg-sub`}>
               <input
                 id={`${baseId}-reg-sub`}
                 type="text"
@@ -758,7 +762,7 @@ export default function EmployeeCreateForm({
                 onChange={(e) => updateAddress('registered_address', 'subdistrict', e.target.value)}
               />
             </FormField>
-            <FormField label="เขต / อำเภอ" htmlFor={`${baseId}-reg-dist`}>
+            <FormField label={t('employees.createForm.district')} htmlFor={`${baseId}-reg-dist`}>
               <input
                 id={`${baseId}-reg-dist`}
                 type="text"
@@ -768,7 +772,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
             <FormField
-              label="จังหวัด"
+              label={t('employees.createForm.province')}
               htmlFor={`${baseId}-reg-prov`}
               required
               error={fieldErrors['registered_address.province']}
@@ -782,7 +786,7 @@ export default function EmployeeCreateForm({
                 aria-invalid={Boolean(fieldErrors['registered_address.province'])}
               />
             </FormField>
-            <FormField label="รหัสไปรษณีย์" htmlFor={`${baseId}-reg-zip`}>
+            <FormField label={t('employees.createForm.postalCode')} htmlFor={`${baseId}-reg-zip`}>
               <input
                 id={`${baseId}-reg-zip`}
                 type="text"
@@ -796,7 +800,7 @@ export default function EmployeeCreateForm({
 
           <div className="card-head" style={{ marginTop: 'var(--space-2)' }}>
             <h4 className="emp-section-title" style={{ borderBottom: 'none', marginBottom: 0 }}>
-              ที่อยู่ปัจจุบัน
+              {t('employees.createForm.curAddressTitle')}
             </h4>
             <label className="emp-chk-inline">
               <input
@@ -804,7 +808,7 @@ export default function EmployeeCreateForm({
                 checked={form.same_as_registered}
                 onChange={(e) => handleToggleSameAddress(e.target.checked)}
               />
-              <span>เหมือนที่อยู่ตามทะเบียนบ้าน</span>
+              <span>{t('employees.createForm.sameAsRegistered')}</span>
             </label>
           </div>
 
@@ -812,7 +816,7 @@ export default function EmployeeCreateForm({
             <div className="emp-address-grid">
               <div className="emp-form-grid__full">
                 <FormField
-                  label="บ้านเลขที่ / อาคาร / ซอย / ถนน"
+                  label={t('employees.createForm.addressLine')}
                   htmlFor={`${baseId}-cur-line`}
                   required
                   error={fieldErrors['current_address.address_line']}
@@ -827,7 +831,7 @@ export default function EmployeeCreateForm({
                   />
                 </FormField>
               </div>
-              <FormField label="แขวง / ตำบล" htmlFor={`${baseId}-cur-sub`}>
+              <FormField label={t('employees.createForm.subdistrict')} htmlFor={`${baseId}-cur-sub`}>
                 <input
                   id={`${baseId}-cur-sub`}
                   type="text"
@@ -836,7 +840,7 @@ export default function EmployeeCreateForm({
                   onChange={(e) => updateAddress('current_address', 'subdistrict', e.target.value)}
                 />
               </FormField>
-              <FormField label="เขต / อำเภอ" htmlFor={`${baseId}-cur-dist`}>
+              <FormField label={t('employees.createForm.district')} htmlFor={`${baseId}-cur-dist`}>
                 <input
                   id={`${baseId}-cur-dist`}
                   type="text"
@@ -846,7 +850,7 @@ export default function EmployeeCreateForm({
                 />
               </FormField>
               <FormField
-                label="จังหวัด"
+                label={t('employees.createForm.province')}
                 htmlFor={`${baseId}-cur-prov`}
                 required
                 error={fieldErrors['current_address.province']}
@@ -860,7 +864,7 @@ export default function EmployeeCreateForm({
                   aria-invalid={Boolean(fieldErrors['current_address.province'])}
                 />
               </FormField>
-              <FormField label="รหัสไปรษณีย์" htmlFor={`${baseId}-cur-zip`}>
+              <FormField label={t('employees.createForm.postalCode')} htmlFor={`${baseId}-cur-zip`}>
                 <input
                   id={`${baseId}-cur-zip`}
                   type="text"
@@ -873,10 +877,10 @@ export default function EmployeeCreateForm({
             </div>
           )}
 
-          <h4 className="emp-section-title">ผู้ติดต่อกรณีฉุกเฉิน</h4>
+          <h4 className="emp-section-title">{t('employees.createForm.emergencyTitle')}</h4>
           <div className="emp-form-grid">
             <FormField
-              label="ชื่อผู้ติดต่อกรณีฉุกเฉิน"
+              label={t('employees.createForm.emFirstName')}
               htmlFor={`${baseId}-em-fn`}
               required
               error={fieldErrors.emergency_first_name}
@@ -891,7 +895,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label="นามสกุลผู้ติดต่อกรณีฉุกเฉิน" htmlFor={`${baseId}-em-ln`}>
+            <FormField label={t('employees.createForm.emLastName')} htmlFor={`${baseId}-em-ln`}>
               <input
                 id={`${baseId}-em-ln`}
                 type="text"
@@ -902,7 +906,7 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField
-              label="ความสัมพันธ์"
+              label={t('employees.createForm.emRelationship')}
               htmlFor={`${baseId}-em-rel`}
               required
               error={fieldErrors.emergency_relationship}
@@ -913,13 +917,13 @@ export default function EmployeeCreateForm({
                 className="input-control"
                 value={form.emergency_relationship}
                 onChange={(e) => updateField('emergency_relationship', e.target.value)}
-                placeholder="เช่น บิดา มารดา คู่สมรส"
+                placeholder={t('employees.createForm.emRelationshipPlaceholder')}
                 aria-invalid={Boolean(fieldErrors.emergency_relationship)}
               />
             </FormField>
 
             <FormField
-              label="เบอร์โทรศัพท์ติดต่อฉุกเฉิน"
+              label={t('employees.createForm.emPhone')}
               htmlFor={`${baseId}-em-phone`}
               required
               error={fieldErrors.emergency_phone}
@@ -940,18 +944,18 @@ export default function EmployeeCreateForm({
     },
     {
       id: 'org',
-      title: 'องค์กรและการจ้างงาน',
-      description: 'สังกัดบริษัท ทีม ตำแหน่ง และเวลาทำงาน',
+      title: t('employees.createForm.step3Title'),
+      description: t('employees.createForm.step3Desc'),
       validate: validateStep3,
       content: (
         <div>
           <div className="emp-form-grid">
             <FormField
-              label="บริษัทที่สังกัด"
+              label={t('employees.createForm.company')}
               htmlFor={`${baseId}-company`}
               required
               error={fieldErrors.company_id}
-              helperText={!isSuperAdmin ? 'ล็อกตามบริษัทที่บัญชีของท่านสังกัด' : undefined}
+              helperText={!isSuperAdmin ? t('employees.createForm.companyLockedHelper') : undefined}
             >
               <select
                 id={`${baseId}-company`}
@@ -961,7 +965,7 @@ export default function EmployeeCreateForm({
                 onChange={(e) => handleCompanyChange(e.target.value)}
                 aria-invalid={Boolean(fieldErrors.company_id)}
               >
-                <option value="">-- เลือกบริษัทและสาขา --</option>
+                <option value="">{t('employees.createForm.selectCompany')}</option>
                 {companies.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name} — {c.branch}
@@ -970,7 +974,7 @@ export default function EmployeeCreateForm({
               </select>
             </FormField>
 
-            <FormField label="เบอร์ติดต่อที่ทำงาน (Auto-fill จากบริษัท)" htmlFor={`${baseId}-wphone`}>
+            <FormField label={t('employees.createForm.workPhone')} htmlFor={`${baseId}-wphone`}>
               <input
                 id={`${baseId}-wphone`}
                 type="text"
@@ -981,7 +985,7 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <div className="emp-form-grid__full">
-              <FormField label="ที่อยู่ที่ทำงาน / สาขา (Auto-fill จากบริษัท)" htmlFor={`${baseId}-waddr`}>
+              <FormField label={t('employees.createForm.workAddress')} htmlFor={`${baseId}-waddr`}>
                 <input
                   id={`${baseId}-waddr`}
                   type="text"
@@ -992,7 +996,7 @@ export default function EmployeeCreateForm({
               </FormField>
             </div>
 
-            <FormField label="ทีม / สังกัด" htmlFor={`${baseId}-team`} required error={fieldErrors.team_id}>
+            <FormField label={t('employees.createForm.team')} htmlFor={`${baseId}-team`} required error={fieldErrors.team_id}>
               <select
                 id={`${baseId}-team`}
                 className="input-control"
@@ -1000,7 +1004,7 @@ export default function EmployeeCreateForm({
                 onChange={(e) => updateField('team_id', e.target.value)}
                 aria-invalid={Boolean(fieldErrors.team_id)}
               >
-                <option value="">-- เลือกทีม --</option>
+                <option value="">{t('employees.createForm.selectTeam')}</option>
                 {filteredTeams.map((t) => (
                   <option key={t.id} value={String(t.id)}>
                     {t.name}
@@ -1009,7 +1013,7 @@ export default function EmployeeCreateForm({
               </select>
             </FormField>
 
-            <FormField label="ตำแหน่งงาน" htmlFor={`${baseId}-pos`} required error={fieldErrors.position_id}>
+            <FormField label={t('employees.createForm.position')} htmlFor={`${baseId}-pos`} required error={fieldErrors.position_id}>
               <select
                 id={`${baseId}-pos`}
                 className="input-control"
@@ -1017,7 +1021,7 @@ export default function EmployeeCreateForm({
                 onChange={(e) => updateField('position_id', e.target.value)}
                 aria-invalid={Boolean(fieldErrors.position_id)}
               >
-                <option value="">-- เลือกตำแหน่งงาน --</option>
+                <option value="">{t('employees.createForm.selectPosition')}</option>
                 {filteredPositions.map((p) => (
                   <option key={p.id} value={String(p.id)}>
                     {p.name}
@@ -1026,7 +1030,7 @@ export default function EmployeeCreateForm({
               </select>
             </FormField>
 
-            <FormField label="ประเภทพนักงาน" htmlFor={`${baseId}-emptype`} required error={fieldErrors.employee_type}>
+            <FormField label={t('employees.createForm.employeeType')} htmlFor={`${baseId}-emptype`} required error={fieldErrors.employee_type}>
               <select
                 id={`${baseId}-emptype`}
                 className="input-control"
@@ -1041,7 +1045,7 @@ export default function EmployeeCreateForm({
               </select>
             </FormField>
 
-            <FormField label="วันเริ่มงาน" htmlFor={`${baseId}-start`} required error={fieldErrors.start_date}>
+            <FormField label={t('employees.createForm.startDate')} htmlFor={`${baseId}-start`} required error={fieldErrors.start_date}>
               <input
                 id={`${baseId}-start`}
                 type="date"
@@ -1052,7 +1056,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label="ระดับตำแหน่ง (Job Level)" htmlFor={`${baseId}-level`}>
+            <FormField label={t('employees.createForm.jobLevel')} htmlFor={`${baseId}-level`}>
               <input
                 id={`${baseId}-level`}
                 type="text"
@@ -1062,14 +1066,14 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label="ประเภทการจ้างงาน / อัตรากำลัง" htmlFor={`${baseId}-empmode`}>
+            <FormField label={t('employees.createForm.employmentAndManpower')} htmlFor={`${baseId}-empmode`}>
               <div className="emp-address-grid">
                 <select
                   id={`${baseId}-empmode`}
                   className="input-control"
                   value={form.employment_type}
                   onChange={(e) => updateField('employment_type', e.target.value)}
-                  aria-label="ประเภทการจ้างงาน"
+                  aria-label={t('employees.createForm.employmentTypeAria')}
                 >
                   {EMPLOYMENT_TYPE_OPTIONS.map((t) => (
                     <option key={t} value={t}>
@@ -1081,7 +1085,7 @@ export default function EmployeeCreateForm({
                   className="input-control"
                   value={form.manpower_type}
                   onChange={(e) => updateField('manpower_type', e.target.value)}
-                  aria-label="ประเภทอัตรากำลัง"
+                  aria-label={t('employees.createForm.manpowerTypeAria')}
                 >
                   {MANPOWER_TYPE_OPTIONS.map((m) => (
                     <option key={m} value={m}>
@@ -1093,7 +1097,7 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField
-              label="สถานที่ทำงาน / จุดลงเวลา"
+              label={t('employees.createForm.location')}
               htmlFor={`${baseId}-loc`}
               required
               error={fieldErrors.location_id}
@@ -1105,7 +1109,7 @@ export default function EmployeeCreateForm({
                 onChange={(e) => updateField('location_id', e.target.value)}
                 aria-invalid={Boolean(fieldErrors.location_id)}
               >
-                <option value="">-- เลือกสถานที่ทำงาน --</option>
+                <option value="">{t('employees.createForm.selectLocation')}</option>
                 {filteredLocations.map((l) => (
                   <option key={l.id} value={String(l.id)}>
                     {l.name}
@@ -1115,11 +1119,11 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField
-              label="ปฏิทินวันหยุด"
+              label={t('employees.createForm.calendar')}
               htmlFor={`${baseId}-cal`}
               required
               error={fieldErrors.calendar_id}
-              helperText={loadingCompanyConfig ? 'กำลังโหลดปฏิทินของบริษัท...' : undefined}
+              helperText={loadingCompanyConfig ? t('employees.createForm.loadingCalendar') : undefined}
             >
               <select
                 id={`${baseId}-cal`}
@@ -1129,7 +1133,7 @@ export default function EmployeeCreateForm({
                 disabled={loadingCompanyConfig}
                 aria-invalid={Boolean(fieldErrors.calendar_id)}
               >
-                <option value="">-- เลือกปฏิทินวันหยุด --</option>
+                <option value="">{t('employees.createForm.selectCalendar')}</option>
                 {calendars.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
@@ -1139,14 +1143,17 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField
-              label="เวลาเข้างานรายบุคคล (work_in_time)"
+              label={t('employees.createForm.workInTime')}
               htmlFor={`${baseId}-win`}
               required
               error={fieldErrors.work_in_time}
               helperText={
                 companySettings
-                  ? `ช่วงเวลาเข้างานที่บริษัทอนุญาต: ${companySettings.checkin_open_time} – ${companySettings.work_start}`
-                  : 'กำลังโหลดค่าเริ่มต้นจากกติกาบริษัท...'
+                  ? t('employees.createForm.workInHelper', {
+                      open: companySettings.checkin_open_time,
+                      start: companySettings.work_start,
+                    })
+                  : t('employees.createForm.loadingSettings')
               }
             >
               <input
@@ -1160,13 +1167,13 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField
-              label="เวลาเลิกงานรายบุคคล (work_out_time)"
+              label={t('employees.createForm.workOutTime')}
               htmlFor={`${baseId}-wout`}
               required
               error={fieldErrors.work_out_time}
               helperText={
                 companySettings
-                  ? `เวลาเลิกงานมาตรฐานของบริษัท: ${companySettings.work_end}`
+                  ? t('employees.createForm.workOutHelper', { end: companySettings.work_end })
                   : undefined
               }
             >
@@ -1180,7 +1187,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label="วันสิ้นสุดสัญญาจ้าง (ถ้ามี)" htmlFor={`${baseId}-cend`}>
+            <FormField label={t('employees.createForm.contractEndDate')} htmlFor={`${baseId}-cend`}>
               <input
                 id={`${baseId}-cend`}
                 type="date"
@@ -1193,9 +1200,12 @@ export default function EmployeeCreateForm({
 
           {companySettings && (
             <div className="info-note">
-              กติกาเวลาทำงานของบริษัทที่เลือก: เปิดรับลงเวลา {companySettings.checkin_open_time} ·
-              เวลาเข้างานมาตรฐาน {companySettings.work_start} · เกณฑ์สาย {companySettings.late_threshold} ·
-              เวลาเลิกงานมาตรฐาน {companySettings.work_end} (อ่านค่าจากตั้งค่าระบบอัตโนมัติ)
+              {t('employees.createForm.companyRulesNote', {
+                open: companySettings.checkin_open_time,
+                start: companySettings.work_start,
+                late: companySettings.late_threshold,
+                end: companySettings.work_end,
+              })}
             </div>
           )}
         </div>
@@ -1204,23 +1214,22 @@ export default function EmployeeCreateForm({
   ]
 
   return (
-    <section className="card card-stack" aria-label="ฟอร์มเพิ่มพนักงานใหม่">
+    <section className="card card-stack" aria-label={t('employees.createForm.ariaLabel')}>
       <div className="card-head">
         <div>
-          <h2 className="h2">เพิ่มพนักงานใหม่ (3 ขั้นตอน)</h2>
+          <h2 className="h2">{t('employees.createForm.title')}</h2>
           <div className="mut">
-            ระบบจะสร้างรหัสพนักงานรูปแบบ YESxxx อัตโนมัติ เข้ารหัสข้อมูลเอกสารลับ
-            และส่งอีเมลยืนยันตัวตนให้พนักงานทันที
+            {t('employees.createForm.subtitle')}
           </div>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={onCancel} disabled={submitting}>
-          ← กลับไปรายชื่อพนักงาน
+          {t('employees.createForm.backBtn')}
         </button>
       </div>
 
       {submitError && (
         <ErrorMessage
-          title="ไม่สามารถบันทึกข้อมูลพนักงานได้"
+          title={t('employees.createForm.submitError')}
           error={submitError}
           onDismiss={() => setSubmitError(null)}
           showCode
@@ -1231,7 +1240,7 @@ export default function EmployeeCreateForm({
         steps={steps}
         onSubmit={handleSubmit}
         onCancel={onCancel}
-        submitLabel="บันทึกพนักงานและส่งอีเมลเชิญ"
+        submitLabel={t('employees.createForm.submitLabel')}
         loading={submitting}
       />
     </section>

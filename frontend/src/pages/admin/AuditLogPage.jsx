@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { listAuditLogs, normalizeSettingsError } from '../../api/settings.js'
 import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 import './settings.css'
 
 const THAI_SHORT_MONTHS = [
@@ -19,10 +20,26 @@ const THAI_SHORT_MONTHS = [
   'ธ.ค.',
 ]
 
-const ACTION_META = {
-  create: { variant: 'success', label: 'สร้างใหม่ (create)' },
-  update: { variant: 'info', label: 'แก้ไข (update)' },
-  delete: { variant: 'danger', label: 'ลบ/ปิดใช้งาน (delete)' },
+const EN_SHORT_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+]
+
+function getActionMeta(action, t) {
+  if (action === 'create') return { variant: 'success', label: t('auditLog.actionCreate') }
+  if (action === 'update') return { variant: 'info', label: t('auditLog.actionUpdate') }
+  if (action === 'delete') return { variant: 'danger', label: t('auditLog.actionDelete') }
+  return { variant: 'neutral', label: action || '-' }
 }
 
 const INITIAL_FILTERS = {
@@ -132,18 +149,21 @@ function parseIsoToBangkok(isoString) {
   }
 }
 
-function formatBangkokDateTime(isoString) {
+function formatBangkokDateTime(isoString, lang = 'th') {
   const parts = parseIsoToBangkok(isoString)
   if (!parts) return isoString || '-'
-  const beYear = parts.year + 543
-  const monthLabel = THAI_SHORT_MONTHS[parts.month - 1] || pad2(parts.month)
-  return `${parts.day} ${monthLabel} ${beYear} ${pad2(parts.hour)}:${pad2(parts.minute)}:${pad2(parts.second)}`
+  const isEn = lang === 'en'
+  const year = isEn ? parts.year : parts.year + 543
+  const months = isEn ? EN_SHORT_MONTHS : THAI_SHORT_MONTHS
+  const monthLabel = months[parts.month - 1] || pad2(parts.month)
+  return `${parts.day} ${monthLabel} ${year} ${pad2(parts.hour)}:${pad2(parts.minute)}:${pad2(parts.second)}`
 }
 
-function formatShortThaiDate(dateKey) {
+function formatShortDate(dateKey, lang = 'th') {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ''))
   if (!match) return dateKey
-  const monthLabel = THAI_SHORT_MONTHS[Number(match[2]) - 1] || match[2]
+  const months = lang === 'en' ? EN_SHORT_MONTHS : THAI_SHORT_MONTHS
+  const monthLabel = months[Number(match[2]) - 1] || match[2]
   return `${Number(match[3])} ${monthLabel}`
 }
 
@@ -157,17 +177,17 @@ function escapeCsvCell(value) {
   return `"${text.replace(/"/g, '""')}"`
 }
 
-function buildAuditCsvContent(rows) {
+function buildAuditCsvContent(rows, t, lang) {
   const headers = [
-    'รหัส',
-    'วัน-เวลา (Asia/Bangkok)',
-    'ผู้ดำเนินการ',
-    'บริษัท',
-    'การกระทำ',
-    'ตารางเป้าหมาย',
-    'รหัสเป้าหมาย',
-    'สรุปการเปลี่ยนแปลง',
-    'เหตุผล',
+    t('auditLog.csvId'),
+    t('auditLog.csvDateTime'),
+    t('auditLog.csvActor'),
+    t('auditLog.csvCompany'),
+    t('auditLog.csvAction'),
+    t('auditLog.csvTargetTable'),
+    t('auditLog.csvTargetId'),
+    t('auditLog.csvSummary'),
+    t('auditLog.csvReason'),
   ]
 
   const lines = [
@@ -175,9 +195,9 @@ function buildAuditCsvContent(rows) {
     ...rows.map((row) =>
       [
         row.id,
-        formatBangkokDateTime(row.acted_at),
-        row.actor?.email || 'ระบบอัตโนมัติ',
-        row.company?.name || 'ทั้งระบบ',
+        formatBangkokDateTime(row.acted_at, lang),
+        row.actor?.email || t('auditLog.systemActor'),
+        row.company?.name || t('auditLog.systemWide'),
         row.action || '',
         row.target_table || '',
         row.target_id ?? '',
@@ -202,6 +222,7 @@ function formatDiffJson(value, emptyFallback) {
 }
 
 export default function AuditLogPage() {
+  const { t, lang } = useLang()
   const outletContext = useOutletContext()
   const setHeaderActions = outletContext?.setHeaderActions
 
@@ -266,7 +287,7 @@ export default function AuditLogPage() {
   const displayError = dateRangeInvalid
     ? {
         code: 'VALIDATION_FAILED',
-        message: 'เงื่อนไขการกรองไม่ถูกต้อง กรุณาตรวจสอบช่วงวันที่ (วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มต้น)',
+        message: t('auditLog.invalidDateRange'),
       }
     : error
 
@@ -283,8 +304,8 @@ export default function AuditLogPage() {
     if (!q) return rows
     return rows.filter((item) => {
       const hay = [
-        item.actor?.email || 'ระบบอัตโนมัติ',
-        item.company?.name || 'ทั้งระบบ',
+        item.actor?.email || t('auditLog.systemActor'),
+        item.company?.name || t('auditLog.systemWide'),
         item.target_table || '',
         String(item.target_id ?? ''),
         item.summary || '',
@@ -294,7 +315,7 @@ export default function AuditLogPage() {
         .toLowerCase()
       return hay.includes(q)
     })
-  }, [rows, filters.search])
+  }, [rows, filters.search, t])
 
   // KPI นับจากรายการที่แสดงผล
   let createCount = 0
@@ -333,7 +354,7 @@ export default function AuditLogPage() {
       if (key) {
         buckets.set(key, {
           dateKey: key,
-          label: formatShortThaiDate(key),
+          label: formatShortDate(key, lang),
           create: 0,
           update: 0,
           delete: 0,
@@ -356,11 +377,11 @@ export default function AuditLogPage() {
     const list = Array.from(buckets.values())
     const maxTotal = list.reduce((max, item) => Math.max(max, item.total), 0)
     return list.map((item) => ({ ...item, maxTotal }))
-  }, [anchorDate, visibleRows])
+  }, [anchorDate, visibleRows, lang])
 
   const handleExportCsv = useCallback(() => {
     if (visibleRows.length === 0) return
-    const csvContent = buildAuditCsvContent(visibleRows)
+    const csvContent = buildAuditCsvContent(visibleRows, t, lang)
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -370,8 +391,8 @@ export default function AuditLogPage() {
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
-    setSuccessMessage(`ส่งออกไฟล์ประวัติระบบ (จำนวน ${visibleRows.length} รายการ) เรียบร้อยแล้ว`)
-  }, [visibleRows, anchorDate])
+    setSuccessMessage(t('auditLog.exportSuccess', { count: visibleRows.length }))
+  }, [visibleRows, anchorDate, t, lang])
 
   // ส่งปุ่ม Export CSV ไปวางบน Topbar ขวาบนผ่าน AppLayout context
   useEffect(() => {
@@ -450,49 +471,49 @@ export default function AuditLogPage() {
   const columns = [
     {
       key: 'acted_at',
-      label: 'วัน–เวลา',
+      label: t('auditLog.colDateTime'),
       render: (row) => (
         <div>
-          <div className="audit-cell-primary">{formatBangkokDateTime(row.acted_at)}</div>
+          <div className="audit-cell-primary">{formatBangkokDateTime(row.acted_at, lang)}</div>
           <div className="audit-cell-sub mono">#{row.id}</div>
         </div>
       ),
     },
     {
       key: 'actor',
-      label: 'ผู้ดำเนินการ',
+      label: t('auditLog.colActor'),
       render: (row) => (
-        <span className="audit-cell-primary">{row.actor?.email || 'ระบบอัตโนมัติ'}</span>
+        <span className="audit-cell-primary">{row.actor?.email || t('auditLog.systemActor')}</span>
       ),
     },
     {
       key: 'company',
-      label: 'บริษัท',
+      label: t('auditLog.colCompany'),
       render: (row) => (
-        <StatusBadge variant="neutral" label={row.company?.name || 'ทั้งระบบ'} />
+        <StatusBadge variant="neutral" label={row.company?.name || t('auditLog.systemWide')} />
       ),
     },
     {
       key: 'action',
-      label: 'การกระทำ',
+      label: t('auditLog.colAction'),
       render: (row) => {
-        const badge = ACTION_META[row.action] || { variant: 'neutral', label: row.action || '-' }
+        const badge = getActionMeta(row.action, t)
         return <StatusBadge variant={badge.variant} label={badge.label} />
       },
     },
     {
       key: 'target',
-      label: 'ตาราง / รหัสเป้าหมาย',
+      label: t('auditLog.colTarget'),
       render: (row) => (
         <div>
           <div className="mono">{row.target_table || '-'}</div>
-          <div className="audit-cell-sub">รหัส: {row.target_id ?? '-'}</div>
+          <div className="audit-cell-sub">{t('auditLog.targetIdPrefix', { id: row.target_id ?? '-' })}</div>
         </div>
       ),
     },
     {
       key: 'reason',
-      label: 'เหตุผล / สรุปการเปลี่ยนแปลง',
+      label: t('auditLog.colReason'),
       render: (row) => (
         <div>
           <div className="audit-cell-primary">{row.reason || row.summary || '-'}</div>
@@ -502,14 +523,14 @@ export default function AuditLogPage() {
     },
     {
       key: 'diff',
-      label: 'รายละเอียด',
+      label: t('auditLog.colDiff'),
       render: (row) => (
         <button
           type="button"
           className="btn btn-secondary"
           onClick={(event) => handleOpenDiff(row, event)}
         >
-          ดู Diff ก่อน–หลัง
+          {t('auditLog.viewDiffBtn')}
         </button>
       ),
     },
@@ -518,17 +539,16 @@ export default function AuditLogPage() {
   return (
     <div className="settings-page-stack">
       {/* Harmonized Light Red Immutable Banner */}
-      <section className="append-banner" aria-label="คำชี้แจงประวัติระบบแบบแก้ไขย้อนหลังไม่ได้">
+      <section className="append-banner" aria-label={t('auditLog.bannerAria')}>
         <div>
           <div className="append-banner__title">
-            บันทึกประวัติแบบแก้ไขย้อนหลังไม่ได้ (Immutable)
+            {t('auditLog.bannerTitle')}
           </div>
           <div className="append-banner__desc">
-            ทุกเหตุการณ์ถูกบันทึกอัตโนมัติพร้อมข้อมูลก่อนและหลังการเปลี่ยนแปลง
-            และไม่สามารถแก้ไขหรือลบย้อนหลังได้
+            {t('auditLog.bannerDesc')}
           </div>
         </div>
-        <span className="append-banner__badge">Immutable Log</span>
+        <span className="append-banner__badge">{t('auditLog.bannerBadge')}</span>
       </section>
 
       {successMessage && (
@@ -538,9 +558,9 @@ export default function AuditLogPage() {
             type="button"
             className="btn btn-ghost"
             onClick={() => setSuccessMessage('')}
-            aria-label="ปิดข้อความแจ้งผลสำเร็จ"
+            aria-label={t('auditLog.closeSuccessAria')}
           >
-            ปิด
+            {t('common.close')}
           </button>
         </div>
       )}
@@ -548,7 +568,7 @@ export default function AuditLogPage() {
       {displayError && (
         <ErrorMessage
           error={displayError}
-          title="ไม่สามารถโหลดข้อมูลประวัติระบบได้"
+          title={t('auditLog.loadErrorTitle')}
           onRetry={dateRangeInvalid ? undefined : triggerReload}
           onDismiss={dateRangeInvalid ? undefined : () => setError(null)}
           showCode
@@ -556,60 +576,60 @@ export default function AuditLogPage() {
       )}
 
       {/* KPI Strip 4 การ์ด */}
-      <section className="audit-kpi-grid" aria-label="สรุปสถิติประวัติระบบ">
+      <section className="audit-kpi-grid" aria-label={t('auditLog.kpiAria')}>
         <article className="audit-kpi">
-          <span className="audit-kpi__label">รายการที่ตรงเงื่อนไข</span>
+          <span className="audit-kpi__label">{t('auditLog.kpiTotalLabel')}</span>
           <span className="audit-kpi__val audit-kpi__val--blue">{kpiCounts.total}</span>
-          <span className="audit-kpi__sub">เรียงจากล่าสุดอยู่ด้านบน</span>
+          <span className="audit-kpi__sub">{t('auditLog.kpiTotalSub')}</span>
         </article>
 
         <article className="audit-kpi">
-          <span className="audit-kpi__label">สร้างใหม่ (create)</span>
+          <span className="audit-kpi__label">{t('auditLog.actionCreate')}</span>
           <span className="audit-kpi__val audit-kpi__val--success">{kpiCounts.create}</span>
-          <span className="audit-kpi__sub">เพิ่มข้อมูลใหม่ในระบบ (หน้าปัจจุบัน)</span>
+          <span className="audit-kpi__sub">{t('auditLog.kpiCreateSub')}</span>
         </article>
 
         <article className="audit-kpi">
-          <span className="audit-kpi__label">แก้ไขข้อมูล (update)</span>
+          <span className="audit-kpi__label">{t('auditLog.kpiUpdateLabel')}</span>
           <span className="audit-kpi__val audit-kpi__val--blue">{kpiCounts.update}</span>
-          <span className="audit-kpi__sub">ปรับปรุงข้อมูลที่มีอยู่ (หน้าปัจจุบัน)</span>
+          <span className="audit-kpi__sub">{t('auditLog.kpiUpdateSub')}</span>
         </article>
 
         <article className="audit-kpi">
-          <span className="audit-kpi__label">ลบ / ปิดใช้งาน (delete)</span>
+          <span className="audit-kpi__label">{t('auditLog.kpiDeleteLabel')}</span>
           <span className="audit-kpi__val audit-kpi__val--danger">{kpiCounts.delete}</span>
-          <span className="audit-kpi__sub">ลบหรือปิดการใช้งานข้อมูล (หน้าปัจจุบัน)</span>
+          <span className="audit-kpi__sub">{t('auditLog.kpiDeleteSub')}</span>
         </article>
       </section>
 
       {/* กราฟแท่งกิจกรรมย้อนหลัง 7 วัน (CSS Stacked Bar) */}
-      <section className="act-chart-card" aria-label="กราฟกิจกรรมระบบย้อนหลัง 7 วัน">
+      <section className="act-chart-card" aria-label={t('auditLog.chartAria')}>
         <div className="act-chart-head">
           <div>
-            <h2 className="settings-section-title">กิจกรรมระบบย้อนหลัง 7 วัน</h2>
+            <h2 className="settings-section-title">{t('auditLog.chartTitle')}</h2>
             <p className="settings-section-sub">
-              จำนวนการสร้าง แก้ไข และลบข้อมูลรายวัน (อ้างอิงเวลาเซิร์ฟเวอร์ Asia/Bangkok)
+              {t('auditLog.chartSubtitle')}
             </p>
           </div>
 
-          <div className="act-legend" aria-label="คำอธิบายสีกราฟ">
+          <div className="act-legend" aria-label={t('auditLog.chartLegendAria')}>
             <span className="act-legend__item">
               <span className="act-legend__dot act-legend__dot--create" aria-hidden="true" />
-              สร้างใหม่ (create)
+              {t('auditLog.actionCreate')}
             </span>
             <span className="act-legend__item">
               <span className="act-legend__dot act-legend__dot--update" aria-hidden="true" />
-              แก้ไข (update)
+              {t('auditLog.actionUpdate')}
             </span>
             <span className="act-legend__item">
               <span className="act-legend__dot act-legend__dot--delete" aria-hidden="true" />
-              ลบ/ปิดใช้งาน (delete)
+              {t('auditLog.actionDelete')}
             </span>
           </div>
         </div>
 
         {chartDays.length === 0 ? (
-          <div className="settings-loading-box">ไม่มีข้อมูลกิจกรรมสำหรับแสดงกราฟในช่วงที่เลือก</div>
+          <div className="settings-loading-box">{t('auditLog.chartEmpty')}</div>
         ) : (
           <div className="act-bars">
             {chartDays.map((day) => {
@@ -617,7 +637,13 @@ export default function AuditLogPage() {
               const createH = day.create > 0 ? Math.max(6, Math.round(day.create * scale)) : 0
               const updateH = day.update > 0 ? Math.max(6, Math.round(day.update * scale)) : 0
               const deleteH = day.delete > 0 ? Math.max(6, Math.round(day.delete * scale)) : 0
-              const summaryText = `วันที่ ${day.label}: ทั้งหมด ${day.total} รายการ (สร้างใหม่ ${day.create}, แก้ไข ${day.update}, ลบ ${day.delete})`
+              const summaryText = t('auditLog.chartDaySummary', {
+                label: day.label,
+                total: day.total,
+                create: day.create,
+                update: day.update,
+                del: day.delete,
+              })
 
               return (
                 <div
@@ -665,10 +691,9 @@ export default function AuditLogPage() {
       <section className="card settings-card-stack">
         <div className="settings-section-head">
           <div>
-            <h2 className="settings-section-title">รายการประวัติการเปลี่ยนแปลงในระบบ</h2>
+            <h2 className="settings-section-title">{t('auditLog.tableTitle')}</h2>
             <p className="settings-section-sub">
-              เรียงจากเหตุการณ์ล่าสุด · กด &ldquo;ดู Diff ก่อน–หลัง&rdquo;
-              เพื่อตรวจสอบข้อมูลที่เปลี่ยนแปลงอย่างละเอียด
+              {t('auditLog.tableSubtitle')}
             </p>
           </div>
 
@@ -678,16 +703,16 @@ export default function AuditLogPage() {
             onClick={handleResetFilters}
             disabled={!hasActiveFilters || loading}
           >
-            ล้างตัวกรอง
+            {t('auditLog.resetFiltersBtn')}
           </button>
         </div>
 
-        <div className="audit-filter-bar" role="search" aria-label="ตัวกรองประวัติระบบ">
+        <div className="audit-filter-bar" role="search" aria-label={t('auditLog.filterBarAria')}>
           <input
             type="search"
             className="input-control audit-filter-search"
-            placeholder="ค้นหาผู้ดำเนินการ, รหัสเป้าหมาย หรือเหตุผล..."
-            aria-label="ค้นหาประวัติระบบ"
+            placeholder={t('auditLog.searchPlaceholder')}
+            aria-label={t('auditLog.searchAria')}
             value={filters.search}
             onChange={(event) => handleFilterChange('search', event.target.value)}
           />
@@ -696,15 +721,15 @@ export default function AuditLogPage() {
             <input
               type="date"
               className="input-control"
-              aria-label="ตั้งแต่วันที่"
+              aria-label={t('auditLog.fromDateAria')}
               value={filters.from}
               onChange={(event) => handleFilterChange('from', event.target.value)}
             />
-            <span className="audit-date-sep">ถึง</span>
+            <span className="audit-date-sep">{t('auditLog.dateSep')}</span>
             <input
               type="date"
               className="input-control"
-              aria-label="ถึงวันที่"
+              aria-label={t('auditLog.toDateAria')}
               value={filters.to}
               onChange={(event) => handleFilterChange('to', event.target.value)}
             />
@@ -712,11 +737,11 @@ export default function AuditLogPage() {
 
           <select
             className="input-control audit-filter-select"
-            aria-label="กรองตามตารางเป้าหมาย"
+            aria-label={t('auditLog.filterTableAria')}
             value={filters.target_table}
             onChange={(event) => handleFilterChange('target_table', event.target.value)}
           >
-            <option value="">ทุกตารางเป้าหมาย</option>
+            <option value="">{t('auditLog.allTables')}</option>
             {targetTables.map((tableName) => (
               <option key={tableName} value={tableName}>
                 {tableName}
@@ -726,14 +751,14 @@ export default function AuditLogPage() {
 
           <select
             className="input-control audit-filter-select"
-            aria-label="กรองตามการกระทำ"
+            aria-label={t('auditLog.filterActionAria')}
             value={filters.action}
             onChange={(event) => handleFilterChange('action', event.target.value)}
           >
-            <option value="">ทุกการกระทำ</option>
-            <option value="create">create (สร้างใหม่)</option>
-            <option value="update">update (แก้ไข)</option>
-            <option value="delete">delete (ลบ/ปิดใช้งาน)</option>
+            <option value="">{t('auditLog.allActions')}</option>
+            <option value="create">{t('auditLog.actionCreate')}</option>
+            <option value="update">{t('auditLog.actionUpdate')}</option>
+            <option value="delete">{t('auditLog.actionDelete')}</option>
           </select>
         </div>
 
@@ -744,14 +769,14 @@ export default function AuditLogPage() {
           loading={loading}
           emptyMessage={
             <div className="audit-empty-wrap">
-              <span>ไม่พบรายการประวัติระบบที่ตรงตามเงื่อนไขที่เลือก</span>
+              <span>{t('auditLog.emptyMessage')}</span>
               {hasActiveFilters && (
                 <button
                   type="button"
                   className="btn btn-secondary"
                   onClick={handleResetFilters}
                 >
-                  ล้างตัวกรอง
+                  {t('auditLog.resetFiltersBtn')}
                 </button>
               )}
             </div>
@@ -787,10 +812,10 @@ export default function AuditLogPage() {
             <div className="diff-modal__head">
               <div>
                 <h2 id={modalTitleId} className="diff-modal__title">
-                  รายละเอียดประวัติระบบ (#{selectedLog.id})
+                  {t('auditLog.modalTitle', { id: selectedLog.id })}
                 </h2>
                 <p className="diff-modal__sub">
-                  {selectedLog.reason || selectedLog.summary || 'ไม่มีข้อความเหตุผลเพิ่มเติม'}
+                  {selectedLog.reason || selectedLog.summary || t('auditLog.noReasonFallback')}
                 </p>
               </div>
               <button
@@ -798,52 +823,52 @@ export default function AuditLogPage() {
                 type="button"
                 className="btn btn-secondary"
                 onClick={handleCloseDiff}
-                aria-label="ปิดหน้าต่างรายละเอียดประวัติระบบ"
+                aria-label={t('auditLog.closeModalAria')}
               >
-                ปิด
+                {t('common.close')}
               </button>
             </div>
 
             <div className="diff-modal__body">
               <div className="diff-meta-grid">
                 <div className="diff-meta-item">
-                  <span className="diff-meta-label">วัน–เวลา (Asia/Bangkok)</span>
+                  <span className="diff-meta-label">{t('auditLog.csvDateTime')}</span>
                   <span className="diff-meta-val">
-                    {formatBangkokDateTime(selectedLog.acted_at)}
+                    {formatBangkokDateTime(selectedLog.acted_at, lang)}
                   </span>
                 </div>
 
                 <div className="diff-meta-item">
-                  <span className="diff-meta-label">ผู้ดำเนินการ</span>
+                  <span className="diff-meta-label">{t('auditLog.colActor')}</span>
                   <span className="diff-meta-val">
-                    {selectedLog.actor?.email || 'ระบบอัตโนมัติ'}
+                    {selectedLog.actor?.email || t('auditLog.systemActor')}
                   </span>
                 </div>
 
                 <div className="diff-meta-item">
-                  <span className="diff-meta-label">บริษัท</span>
+                  <span className="diff-meta-label">{t('auditLog.colCompany')}</span>
                   <span className="diff-meta-val">
-                    {selectedLog.company?.name || 'ทั้งระบบ'}
+                    {selectedLog.company?.name || t('auditLog.systemWide')}
                   </span>
                 </div>
 
                 <div className="diff-meta-item">
-                  <span className="diff-meta-label">การกระทำ</span>
+                  <span className="diff-meta-label">{t('auditLog.colAction')}</span>
                   <span className="diff-meta-val">
                     <StatusBadge
-                      variant={ACTION_META[selectedLog.action]?.variant || 'neutral'}
-                      label={ACTION_META[selectedLog.action]?.label || selectedLog.action || '-'}
+                      variant={getActionMeta(selectedLog.action, t).variant}
+                      label={getActionMeta(selectedLog.action, t).label}
                     />
                   </span>
                 </div>
 
                 <div className="diff-meta-item">
-                  <span className="diff-meta-label">ตารางเป้าหมาย</span>
+                  <span className="diff-meta-label">{t('auditLog.csvTargetTable')}</span>
                   <span className="diff-meta-val mono">{selectedLog.target_table || '-'}</span>
                 </div>
 
                 <div className="diff-meta-item">
-                  <span className="diff-meta-label">รหัสเป้าหมาย</span>
+                  <span className="diff-meta-label">{t('auditLog.csvTargetId')}</span>
                   <span className="diff-meta-val mono">{selectedLog.target_id ?? '-'}</span>
                 </div>
               </div>
@@ -851,22 +876,22 @@ export default function AuditLogPage() {
               <div className="diff-grid">
                 <div className="diff-box diff-box--before">
                   <h3 className="diff-box__title diff-box__title--before">
-                    ข้อมูลก่อนแก้ไข (old_values)
+                    {t('auditLog.oldValuesTitle')}
                   </h3>
                   <pre className="json-pre">
                     {formatDiffJson(
                       selectedLog.old_values,
-                      '(ไม่มีข้อมูลเดิม — รายการสร้างใหม่)',
+                      t('auditLog.oldValuesEmpty'),
                     )}
                   </pre>
                 </div>
 
                 <div className="diff-box diff-box--after">
                   <h3 className="diff-box__title diff-box__title--after">
-                    ข้อมูลหลังแก้ไข (new_values)
+                    {t('auditLog.newValuesTitle')}
                   </h3>
                   <pre className="json-pre">
-                    {formatDiffJson(selectedLog.new_values, '(ข้อมูลถูกลบออกแล้ว)')}
+                    {formatDiffJson(selectedLog.new_values, t('auditLog.newValuesEmpty'))}
                   </pre>
                 </div>
               </div>
@@ -874,7 +899,7 @@ export default function AuditLogPage() {
 
             <div className="diff-modal__foot">
               <button type="button" className="btn btn-primary" onClick={handleCloseDiff}>
-                ปิดหน้าต่าง
+                {t('auditLog.closeWindowBtn')}
               </button>
             </div>
           </div>

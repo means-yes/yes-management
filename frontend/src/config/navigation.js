@@ -1,4 +1,4 @@
-// โครงสร้าง Role และเมนูนำทางกลางของระบบ (อิงจาก Mockup ใน d:\yeswebmanage\mockup\ และ ADR-0006)
+// โครงสร้าง Role และเมนูนำทางกลางของระบบ (รองรับ i18n EN/TH + Phase 1 Employee starts at /attendance)
 // หมายเหตุ: การซ่อนเมนูฝั่ง Frontend เป็นเพียงการแสดงผล Backend ตรวจสิทธิ์จริง 3 ชั้นเสมอ
 
 export const ROLES = {
@@ -10,11 +10,11 @@ export const ROLES = {
 }
 
 export const ROLE_LABELS = {
-  SA: 'Super admin · CEO',
-  ADMIN: 'Admin · ผู้อำนวยการ',
-  HR: 'HR · ผู้จัดการ',
-  LEAD: 'Lead · หัวหน้าทีม',
-  EMP: 'Employee · พนักงาน',
+  SA: 'Super Admin · CEO',
+  ADMIN: 'Admin · Director',
+  HR: 'HR · Manager',
+  LEAD: 'Lead · Team Lead',
+  EMP: 'Employee',
 }
 
 export const ADMIN_VIEW_ROLES = [ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
@@ -27,17 +27,39 @@ const SA_ONLY = [ROLES.SA]
 export const PERSONAL_NAV_GROUPS = [
   {
     id: 'overview',
-    label: 'ภาพรวม',
-    items: [{ path: '/', label: 'หน้าแรก', icon: 'dashboard', roles: ALL_ROLES }],
+    label: 'Overview',
+    labelKey: 'nav.groups.overview',
+    items: [
+      { path: '/', label: 'Home', labelKey: 'nav.items.home', icon: 'dashboard', roles: LEAD_UP },
+    ],
   },
   {
     id: 'personal',
-    label: 'งานของฉัน',
+    label: 'My Workspace',
+    labelKey: 'nav.groups.personal',
     items: [
-      { path: '/attendance', label: 'ลงเวลาและประวัติ', icon: 'clock', roles: ALL_ROLES },
-      { path: '/leave', label: 'ใบลา', icon: 'file', roles: ALL_ROLES },
-      { path: '/my-assets', label: 'ทรัพย์สินของฉัน', icon: 'monitor', roles: ALL_ROLES },
-      { path: '/profile', label: 'ข้อมูลของฉัน', icon: 'user', roles: ALL_ROLES },
+      {
+        path: '/attendance',
+        label: 'Attendance',
+        labelKey: 'nav.items.attendance',
+        icon: 'clock',
+        roles: ALL_ROLES,
+      },
+      { path: '/leave', label: 'Leave', labelKey: 'nav.items.leave', icon: 'file', roles: ALL_ROLES },
+      {
+        path: '/my-assets',
+        label: 'My Assets',
+        labelKey: 'nav.items.myAssets',
+        icon: 'monitor',
+        roles: ALL_ROLES,
+      },
+      {
+        path: '/profile',
+        label: 'Profile',
+        labelKey: 'nav.items.profile',
+        icon: 'user',
+        roles: ALL_ROLES,
+      },
     ],
   },
 ]
@@ -45,33 +67,113 @@ export const PERSONAL_NAV_GROUPS = [
 export const ADMIN_NAV_GROUPS = [
   {
     id: 'overview',
-    label: 'ภาพรวม',
-    items: [{ path: '/admin/dashboard', label: 'Dashboard', icon: 'dashboard', roles: LEAD_UP }],
+    label: 'Overview',
+    labelKey: 'nav.groups.overview',
+    items: [
+      {
+        path: '/admin/dashboard',
+        label: 'Dashboard',
+        labelKey: 'nav.items.dashboard',
+        icon: 'dashboard',
+        roles: LEAD_UP,
+      },
+    ],
   },
   {
     id: 'manage',
-    label: 'จัดการ',
+    label: 'Management',
+    labelKey: 'nav.groups.manage',
     items: [
-      { path: '/admin/approvals', label: 'รออนุมัติ', icon: 'check', roles: HR_UP },
-      { path: '/admin/employees', label: 'รายชื่อพนักงาน', icon: 'users', roles: LEAD_UP },
-      { path: '/admin/attendance', label: 'การลงเวลาพนักงาน', icon: 'clock', roles: HR_UP },
-      { path: '/admin/probation', label: 'ทดลองงาน', icon: 'userCheck', roles: HR_UP },
-      { path: '/admin/assets', label: 'ทรัพย์สิน', icon: 'briefcase', roles: HR_UP },
-      { path: '/admin/holidays', label: 'ปฏิทินวันหยุด', icon: 'calendar', roles: HR_UP },
-      { path: '/admin/reports', label: 'รายงานรายเดือน', icon: 'chart', roles: HR_UP },
-      { path: '/admin/users', label: 'บัญชีผู้ใช้และ Role', icon: 'shield', roles: HR_UP },
-      { path: '/admin/organization', label: 'องค์กร', icon: 'org', tag: 'CEO', roles: SA_ONLY },
+      {
+        path: '/admin/approvals',
+        label: 'Approvals',
+        labelKey: 'nav.items.approvals',
+        icon: 'check',
+        roles: HR_UP,
+      },
+      {
+        path: '/admin/employees',
+        label: 'Employees',
+        labelKey: 'nav.items.employees',
+        icon: 'users',
+        roles: LEAD_UP,
+      },
+      {
+        path: '/admin/attendance',
+        label: 'Employee Attendance',
+        labelKey: 'nav.items.adminAttendance',
+        icon: 'clock',
+        roles: HR_UP,
+      },
+      {
+        path: '/admin/probation',
+        label: 'Probation',
+        labelKey: 'nav.items.probation',
+        icon: 'userCheck',
+        roles: HR_UP,
+      },
+      {
+        path: '/admin/assets',
+        label: 'Assets',
+        labelKey: 'nav.items.assets',
+        icon: 'briefcase',
+        roles: HR_UP,
+      },
+      {
+        path: '/admin/holidays',
+        label: 'Holidays',
+        labelKey: 'nav.items.holidays',
+        icon: 'calendar',
+        roles: HR_UP,
+      },
+      {
+        path: '/admin/reports',
+        label: 'Monthly Reports',
+        labelKey: 'nav.items.reports',
+        icon: 'chart',
+        roles: HR_UP,
+      },
+      {
+        path: '/admin/users',
+        label: 'User Accounts & Roles',
+        labelKey: 'nav.items.users',
+        icon: 'shield',
+        roles: HR_UP,
+      },
+      {
+        path: '/admin/organization',
+        label: 'Organization',
+        labelKey: 'nav.items.organization',
+        icon: 'org',
+        tag: 'CEO',
+        roles: SA_ONLY,
+      },
     ],
   },
   {
     id: 'system',
-    label: 'ระบบ',
+    label: 'System',
+    labelKey: 'nav.groups.system',
     items: [
-      { path: '/admin/notifications', label: 'การแจ้งเตือน', icon: 'bell', roles: HR_UP },
-      { path: '/admin/settings', label: 'ตั้งค่าระบบ', icon: 'settings', tag: 'CEO', roles: SA_ONLY },
+      {
+        path: '/admin/notifications',
+        label: 'Notifications',
+        labelKey: 'nav.items.notifications',
+        icon: 'bell',
+        roles: HR_UP,
+      },
+      {
+        path: '/admin/settings',
+        label: 'System Settings',
+        labelKey: 'nav.items.settings',
+        icon: 'settings',
+        tag: 'CEO',
+        roles: SA_ONLY,
+      },
       {
         path: '/admin/audit-log',
-        label: 'ประวัติระบบ (Audit)',
+        label: 'Audit Log',
+        labelKey: 'nav.items.auditLog',
         icon: 'file',
         tag: 'CEO',
         roles: SA_ONLY,
@@ -82,84 +184,84 @@ export const ADMIN_NAV_GROUPS = [
 
 const PAGE_META = {
   '/': {
-    title: 'หน้าแรก',
-    subtitle: 'ลงเวลาเข้า-ออกงาน ตรวจสอบโควตาวันลา และภาพรวมการทำงานประจำวัน',
+    title: 'Home',
+    subtitle: 'Daily work overview, attendance summary, and quick actions',
   },
   '/attendance': {
-    title: 'ลงเวลาและประวัติ',
-    subtitle: 'บันทึกเวลาเข้า-ออกงาน ดูประวัติการลงเวลา และยื่นคำขอแก้เวลา',
+    title: 'Attendance',
+    subtitle: 'Check-in, check-out, working hours, and time correction requests',
   },
   '/leave': {
-    title: 'ใบลา',
-    subtitle: 'ยื่นใบลา แนบใบรับรองแพทย์ และติดตามสถานะคำขอลาของตนเอง',
+    title: 'Leave',
+    subtitle: 'Submit leave requests, attach documents, and track approval status',
   },
   '/leave-rules': {
-    title: 'กติกาวันลา',
-    subtitle: 'รายละเอียดกติกาการลาแต่ละประเภทและปฏิทินวันหยุดของบริษัท',
+    title: 'Leave Policy',
+    subtitle: 'Company leave rules and holiday calendar',
   },
   '/my-assets': {
-    title: 'ทรัพย์สินของฉัน',
-    subtitle: 'ตรวจสอบรายการทรัพย์สินที่ถือครอง และยื่นคำขอยืม คืน หรือเปลี่ยนทรัพย์สิน',
+    title: 'My Assets',
+    subtitle: 'View assigned assets and submit borrow, return, or replace requests',
   },
   '/profile': {
-    title: 'ข้อมูลของฉัน',
-    subtitle: 'ข้อมูลส่วนตัว สังกัด และความปลอดภัยบัญชี',
+    title: 'Profile',
+    subtitle: 'Work information, attendance history, leave quota, and account security',
   },
   '/admin/dashboard': {
     title: 'Dashboard',
-    subtitle: 'ภาพรวมสถานะบุคลากร การลงเวลา การลา และตารางโควตาวันลา',
+    subtitle: 'Workforce overview, attendance, leave summary, and quota tracking',
   },
   '/admin/approvals': {
-    title: 'รออนุมัติ',
-    subtitle: 'ตรวจสอบและพิจารณาคำขอที่รออนุมัติพร้อมประวัติการอนุมัติ',
+    title: 'Approvals',
+    subtitle: 'Review and process pending requests with approval history',
   },
   '/admin/employees': {
-    title: 'รายชื่อพนักงาน',
-    subtitle: 'ทะเบียนพนักงาน ค้นหา กรองตามสถานะ และเพิ่มพนักงานใหม่พร้อมสร้างบัญชีผู้ใช้',
+    title: 'Employees',
+    subtitle: 'Employee directory, status filters, and onboarding management',
   },
   '/admin/attendance': {
-    title: 'การลงเวลาของพนักงาน',
-    subtitle: 'ตรวจสอบการลงเวลาของพนักงานทั้งหมดและพิจารณายกเว้นการสาย',
+    title: 'Employee Attendance',
+    subtitle: 'Monitor company-wide attendance records and manage late exemptions',
   },
   '/admin/probation': {
-    title: 'ทดลองงาน',
-    subtitle: 'ติดตามรอบทดลองงานและบันทึกผลการประเมินผ่านหรือไม่ผ่าน',
+    title: 'Probation',
+    subtitle: 'Track probation periods and record evaluation outcomes',
   },
   '/admin/holidays': {
-    title: 'ปฏิทินวันหยุด',
-    subtitle: 'จัดการปฏิทินวันหยุดรายปี เตรียม template และนำเข้าไฟล์ Excel',
+    title: 'Holidays',
+    subtitle: 'Manage annual holiday calendars and Excel imports',
   },
   '/admin/assets': {
-    title: 'ทรัพย์สิน',
-    subtitle: 'ภาพรวมและทะเบียนทรัพย์สินของบริษัท สแกน QR และติดตามคำขอ',
+    title: 'Assets',
+    subtitle: 'Company asset registry, QR codes, and status overview',
   },
   '/admin/users': {
-    title: 'บัญชีผู้ใช้และ Role',
-    subtitle: 'จัดการสถานะบัญชีและสิทธิ์ Role ตามขอบเขตบริษัท',
+    title: 'User Accounts & Roles',
+    subtitle: 'Manage account status and role permissions by company scope',
   },
   '/admin/reports': {
-    title: 'รายงานรายเดือน',
-    subtitle: 'ตรวจสอบสถานะการออกรายงาน สรุปการลา เวลาทำงาน และส่งออกไฟล์ Excel',
+    title: 'Monthly Reports',
+    subtitle: 'Review approval gate, leave & working days summary, and Excel export',
   },
   '/admin/notifications': {
-    title: 'การแจ้งเตือน',
-    subtitle: 'ประวัติการแจ้งเตือนอัตโนมัติและการตั้งค่ากติกาการแจ้งเตือน',
+    title: 'Notifications',
+    subtitle: 'Automated notification history and alert rules',
   },
   '/admin/organization': {
-    title: 'องค์กร',
-    subtitle: 'จัดการบริษัท/สาขา ตำแหน่งงาน ทีมและหัวหน้าทีม รวมถึงจุด Check-in',
+    title: 'Organization',
+    subtitle: 'Manage companies, positions, and teams',
   },
   '/admin/settings': {
-    title: 'ตั้งค่าระบบ',
-    subtitle: 'กำหนดกติกาทั้งบริษัทและจัดการประเภทการลา',
+    title: 'System Settings',
+    subtitle: 'Configure company-wide rules and leave types',
   },
   '/admin/audit-log': {
-    title: 'ประวัติระบบ (Audit)',
-    subtitle: 'ตรวจสอบประวัติการแก้ไขข้อมูลสำคัญและการเปลี่ยนแปลงสิทธิ์ย้อนหลัง',
+    title: 'Audit Log',
+    subtitle: 'Track critical data changes and permission updates',
   },
   '/health': {
-    title: 'ตรวจสอบการเชื่อมต่อระบบ',
-    subtitle: 'ตรวจสอบสถานะการเชื่อมต่อระหว่าง Frontend และ Laravel REST API',
+    title: 'System Health Check',
+    subtitle: 'Verify connection between Frontend and Laravel REST API',
   },
 }
 
@@ -168,7 +270,7 @@ export function canAccessAdminView(role) {
 }
 
 export function getDefaultRouteForRole(role) {
-  return canAccessAdminView(role) ? '/admin/dashboard' : '/'
+  return canAccessAdminView(role) ? '/admin/dashboard' : '/attendance'
 }
 
 export function getGroupedNavItems(role, viewMode = 'personal') {
@@ -183,11 +285,28 @@ export function getGroupedNavItems(role, viewMode = 'personal') {
     .filter((group) => group.items.length > 0)
 }
 
-export function getPageMetaByPath(pathname) {
+export function getPageMetaByPath(pathname, t) {
+  if (typeof t === 'function') {
+    const titleKey = `pageMeta.${pathname}.title`
+    const subtitleKey = `pageMeta.${pathname}.subtitle`
+    const title = t(titleKey)
+    const subtitle = t(subtitleKey)
+    if (title !== titleKey) {
+      return {
+        title,
+        subtitle: subtitle !== subtitleKey ? subtitle : t('pageMeta.defaultSubtitle'),
+      }
+    }
+    return {
+      title: t('pageMeta.defaultTitle'),
+      subtitle: t('pageMeta.defaultSubtitle'),
+    }
+  }
+
   return (
     PAGE_META[pathname] || {
       title: 'Yes Web Management',
-      subtitle: 'ระบบบริหารงานบุคคลภายในองค์กร',
+      subtitle: 'Internal HR Management System',
     }
   )
 }

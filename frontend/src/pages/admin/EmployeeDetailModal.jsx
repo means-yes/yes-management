@@ -20,11 +20,12 @@ import {
 import { getSystemSettings } from '../../api/settings.js'
 import { ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
+import { useLang } from '../../contexts/languageContextValue.js'
 
 const BASE_DETAIL_TABS = [
-  { id: 'personal', label: 'ข้อมูลส่วนตัว' },
-  { id: 'contact', label: 'การติดต่อและที่อยู่' },
-  { id: 'org', label: 'องค์กรและการจ้างงาน' },
+  { id: 'personal', labelKey: 'employees.detailModal.tabPersonal' },
+  { id: 'contact', labelKey: 'employees.detailModal.tabContact' },
+  { id: 'org', labelKey: 'employees.detailModal.tabOrg' },
 ]
 
 function buildFormFromDetail(detail) {
@@ -109,6 +110,7 @@ function EmployeeDetailModalContent({
   onClose,
   onSaved,
 }) {
+  const { t } = useLang()
   const baseId = useId()
   const titleId = `${baseId}-title`
   const closeBtnRef = useRef(null)
@@ -143,7 +145,9 @@ function EmployeeDetailModalContent({
 
   const detailTabs = useMemo(
     () =>
-      canManage ? [...BASE_DETAIL_TABS, { id: 'leave-quota', label: 'โควตาวันลา' }] : BASE_DETAIL_TABS,
+      canManage
+        ? [...BASE_DETAIL_TABS, { id: 'leave-quota', labelKey: 'employees.detailModal.tabLeaveQuota' }]
+        : BASE_DETAIL_TABS,
     [canManage],
   )
 
@@ -257,19 +261,19 @@ function EmployeeDetailModalContent({
     if (adjustValue === '' || !Number.isFinite(parsedNum)) {
       errors.value =
         adjustMode === 'set'
-          ? 'กรุณาระบุสิทธิ์ต่อปีใหม่เป็นตัวเลข'
-          : 'กรุณาระบุจำนวนวันที่ต้องการปรับเป็นตัวเลข'
+          ? t('employees.detailModal.errAdjustSetRequired')
+          : t('employees.detailModal.errAdjustDeltaRequired')
     } else if (adjustMode === 'set' && parsedNum < 0) {
-      errors.value = 'สิทธิ์ต่อปีใหม่ต้องไม่น้อยกว่า 0 วัน'
+      errors.value = t('employees.detailModal.errAdjustSetMin')
     } else if (adjustMode === 'delta' && parsedNum === 0) {
-      errors.value = 'กรุณาระบุจำนวนวันที่ปรับเพิ่มหรือลด (ต้องไม่เป็น 0)'
+      errors.value = t('employees.detailModal.errAdjustDeltaZero')
     } else if (!Number.isInteger(parsedNum * 2)) {
       // กติกาเดียวกับ Backend: ลาครึ่งวัน = 0.5 จึงรับเฉพาะทวีคูณของ 0.5
-      errors.value = 'จำนวนวันต้องเป็นทวีคูณของครึ่งวัน (0.5)'
+      errors.value = t('employees.detailModal.errAdjustHalfDay')
     }
 
     if (!adjustReason.trim()) {
-      errors.reason = 'กรุณาระบุเหตุผลในการปรับยอดวันลา'
+      errors.reason = t('employees.detailModal.errAdjustReason')
     }
 
     if (Object.keys(errors).length > 0) {
@@ -288,7 +292,7 @@ function EmployeeDetailModalContent({
           : { mode: 'delta', delta_days: parsedNum, reason: adjustReason.trim() }
 
       const response = await adjustEmployeeLeaveQuota(detail.id, adjustTarget.id, payload)
-      setAdjustSuccess(response?.message || 'ปรับยอดโควตาวันลาเรียบร้อยแล้ว')
+      setAdjustSuccess(response?.message || t('employees.detailModal.adjustSuccess'))
       setAdjustTarget(null)
       setAdjustValue('')
       setAdjustReason('')
@@ -355,8 +359,8 @@ function EmployeeDetailModalContent({
     if (!canManage || !form || !detail) return
 
     const errors = {}
-    if (!form.first_name_th.trim()) errors.first_name_th = 'กรุณาระบุชื่อ (ภาษาไทย)'
-    if (!form.last_name_th.trim()) errors.last_name_th = 'กรุณาระบุนามสกุล (ภาษาไทย)'
+    if (!form.first_name_th.trim()) errors.first_name_th = t('employees.createForm.errFirstNameTh')
+    if (!form.last_name_th.trim()) errors.last_name_th = t('employees.createForm.errLastNameTh')
     if (
       companySettings?.checkin_open_time &&
       companySettings?.work_start &&
@@ -364,17 +368,20 @@ function EmployeeDetailModalContent({
       (form.work_in_time < companySettings.checkin_open_time ||
         form.work_in_time > companySettings.work_start)
     ) {
-      errors.work_in_time = `เวลาเข้างานต้องอยู่ระหว่าง ${companySettings.checkin_open_time} ถึง ${companySettings.work_start}`
+      errors.work_in_time = t('employees.detailModal.errWorkInRange', {
+        open: companySettings.checkin_open_time,
+        start: companySettings.work_start,
+      })
     }
     if (form.work_in_time && form.work_out_time && form.work_out_time <= form.work_in_time) {
-      errors.work_out_time = 'เวลาเลิกงานต้องช้ากว่าเวลาเข้างาน'
+      errors.work_out_time = t('employees.createForm.errWorkOutAfterIn')
     }
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       setSaveError({
         code: 'VALIDATION_ERROR',
-        message: 'กรุณาตรวจสอบข้อมูลที่กรอกให้ครบถ้วนและถูกต้อง',
+        message: t('employees.detailModal.errValidation'),
       })
       return
     }
@@ -449,20 +456,23 @@ function EmployeeDetailModalContent({
 
   const isForeign = detail?.profile?.nationality_type === 'foreign'
   const canRevealDoc = Boolean(canManage && detail?.sensitive_fields?.can_reveal)
-  const docLabel = isForeign ? 'เลขหนังสือเดินทาง (Passport No.)' : 'เลขประจำตัวประชาชน (13 หลัก)'
+  const docLabel = isForeign
+    ? t('employees.createForm.passportNo')
+    : t('employees.createForm.nationalId')
+  const notSpecified = t('employees.detailModal.notSpecified')
   const docDisplayValue = canRevealDoc
     ? revealSensitive
       ? (isForeign ? detail?.sensitive_fields?.passport_no : detail?.sensitive_fields?.national_id) ||
-        'ไม่ได้ระบุ'
+        notSpecified
       : (isForeign
           ? detail?.sensitive_fields?.passport_no_masked
-          : detail?.sensitive_fields?.national_id_masked) || 'ไม่ได้ระบุ'
+          : detail?.sensitive_fields?.national_id_masked) || notSpecified
     : null
 
   const licenseDisplayValue = canRevealDoc
     ? revealSensitive
-      ? detail?.sensitive_fields?.license_no || 'ไม่ได้ระบุ'
-      : detail?.sensitive_fields?.license_no_masked || 'ไม่ได้ระบุ'
+      ? detail?.sensitive_fields?.license_no || notSpecified
+      : detail?.sensitive_fields?.license_no_masked || notSpecified
     : null
 
   return (
@@ -484,12 +494,12 @@ function EmployeeDetailModalContent({
         <div className="emp-modal-head">
           <div>
             <h2 id={titleId} className="emp-modal-title">
-              <span>{detail?.full_name_th || 'รายละเอียดข้อมูลพนักงาน'}</span>
+              <span>{detail?.full_name_th || t('employees.detailModal.titleFallback')}</span>
               {detail?.employee_code && (
                 <StatusBadge variant="neutral" label={detail.employee_code} showDot={false} />
               )}
               {detail?.status === 'resigned' && (
-                <StatusBadge variant="danger" label="ลาออกแล้ว" />
+                <StatusBadge variant="danger" label={t('employees.detailModal.resignedBadge')} />
               )}
             </h2>
             {detail && (
@@ -506,17 +516,17 @@ function EmployeeDetailModalContent({
             onClick={onClose}
             disabled={isBusy}
           >
-            ปิด
+            {t('common.close')}
           </button>
         </div>
 
         {loading && (
-          <div className="data-table__state">กำลังโหลดข้อมูลรายละเอียดพนักงาน...</div>
+          <div className="data-table__state">{t('employees.detailModal.loading')}</div>
         )}
 
         {!loading && loadError && (
           <ErrorMessage
-            title="ไม่สามารถโหลดรายละเอียดพนักงานได้"
+            title={t('employees.detailModal.loadError')}
             error={loadError}
             onRetry={() => {
               setLoading(true)
@@ -531,7 +541,7 @@ function EmployeeDetailModalContent({
         {!loading && !loadError && detail && form && (
           <div className="emp-modal-body">
             {/* Tabs (3 แท็บสำหรับ LEAD, 4 แท็บสำหรับ HR / ADMIN / SA) */}
-            <div className="tabs-bar" role="tablist" aria-label="หมวดข้อมูลพนักงาน">
+            <div className="tabs-bar" role="tablist" aria-label={t('employees.detailModal.tabsAria')}>
               {detailTabs.map((tab, idx) => (
                 <button
                   key={tab.id}
@@ -544,7 +554,7 @@ function EmployeeDetailModalContent({
                   onClick={() => handleTabChange(tab.id)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
                 >
-                  {tab.label}
+                  {t(tab.labelKey)}
                 </button>
               ))}
             </div>
@@ -553,7 +563,7 @@ function EmployeeDetailModalContent({
               <form onSubmit={handleSave} className="lq-stack" noValidate>
                 {saveError && (
                   <ErrorMessage
-                    title="ไม่สามารถบันทึกการแก้ไขได้"
+                    title={t('employees.detailModal.saveError')}
                     error={saveError}
                     onDismiss={() => setSaveError(null)}
                     showCode
@@ -571,10 +581,10 @@ function EmployeeDetailModalContent({
                 <div className="sensitive-box" style={{ marginBottom: 'var(--space-4)' }}>
                   <div className="sensitive-row">
                     <div>
-                      <div className="kv-k">ข้อมูลเอกสารยืนยันตัวตน (เข้ารหัส)</div>
+                      <div className="kv-k">{t('employees.detailModal.sensitiveTitle')}</div>
                       {!canRevealDoc && (
                         <div className="mut">
-                          สงวนสิทธิ์การเข้าถึงข้อมูลเอกสารลับ (แสดงเฉพาะฝ่าย HR / Admin / Super admin)
+                          {t('employees.detailModal.sensitiveRestricted')}
                         </div>
                       )}
                     </div>
@@ -584,10 +594,10 @@ function EmployeeDetailModalContent({
                         className="btn btn-secondary btn-sm"
                         onClick={() => setRevealSensitive((prev) => !prev)}
                       >
-                        {revealSensitive ? 'ซ่อนเลข' : 'แสดงเลขเต็ม'}
+                        {revealSensitive ? t('employees.detailModal.hideDoc') : t('employees.detailModal.revealDoc')}
                       </button>
                     ) : (
-                      <StatusBadge variant="neutral" label="สงวนสิทธิ์" showDot={false} />
+                      <StatusBadge variant="neutral" label={t('employees.detailModal.restrictedBadge')} showDot={false} />
                     )}
                   </div>
 
@@ -598,7 +608,7 @@ function EmployeeDetailModalContent({
                         <span className="mono">{docDisplayValue}</span>
                       </div>
                       <div className="sensitive-row">
-                        <span className="kv-k">เลขที่ใบขับขี่</span>
+                        <span className="kv-k">{t('employees.createForm.licenseNo')}</span>
                         <span className="mono">{licenseDisplayValue}</span>
                       </div>
                     </>
@@ -606,17 +616,17 @@ function EmployeeDetailModalContent({
                 </div>
 
                 <div className="emp-form-grid">
-                  <FormField label="สัญชาติ" htmlFor={`${baseId}-d-nat`}>
+                  <FormField label={t('employees.createForm.nationality')} htmlFor={`${baseId}-d-nat`}>
                     <input
                       id={`${baseId}-d-nat`}
                       type="text"
                       className="input-control emp-readonly-input"
-                      value={isForeign ? 'ต่างชาติ (Passport)' : 'ไทย'}
+                      value={isForeign ? t('employees.detailModal.natForeign') : t('employees.detailModal.natThai')}
                       readOnly
                     />
                   </FormField>
 
-                  <FormField label="คำนำหน้า" htmlFor={`${baseId}-d-prefix`}>
+                  <FormField label={t('employees.createForm.titlePrefix')} htmlFor={`${baseId}-d-prefix`}>
                     <select
                       id={`${baseId}-d-prefix`}
                       className="input-control"
@@ -633,7 +643,7 @@ function EmployeeDetailModalContent({
                   </FormField>
 
                   <FormField
-                    label="ชื่อ (ภาษาไทย)"
+                    label={t('employees.createForm.firstNameTh')}
                     htmlFor={`${baseId}-d-fnth`}
                     required={canManage}
                     error={fieldErrors.first_name_th}
@@ -649,7 +659,7 @@ function EmployeeDetailModalContent({
                   </FormField>
 
                   <FormField
-                    label="นามสกุล (ภาษาไทย)"
+                    label={t('employees.createForm.lastNameTh')}
                     htmlFor={`${baseId}-d-lnth`}
                     required={canManage}
                     error={fieldErrors.last_name_th}
@@ -664,7 +674,7 @@ function EmployeeDetailModalContent({
                     />
                   </FormField>
 
-                  <FormField label="ชื่อ (ภาษาอังกฤษ)" htmlFor={`${baseId}-d-fnen`}>
+                  <FormField label={t('employees.createForm.firstNameEn')} htmlFor={`${baseId}-d-fnen`}>
                     <input
                       id={`${baseId}-d-fnen`}
                       type="text"
@@ -675,7 +685,7 @@ function EmployeeDetailModalContent({
                     />
                   </FormField>
 
-                  <FormField label="นามสกุล (ภาษาอังกฤษ)" htmlFor={`${baseId}-d-lnen`}>
+                  <FormField label={t('employees.createForm.lastNameEn')} htmlFor={`${baseId}-d-lnen`}>
                     <input
                       id={`${baseId}-d-lnen`}
                       type="text"
@@ -686,7 +696,7 @@ function EmployeeDetailModalContent({
                     />
                   </FormField>
 
-                  <FormField label="ชื่อเล่น (ไทย)" htmlFor={`${baseId}-d-nnth`}>
+                  <FormField label={t('employees.detailModal.nicknameTh')} htmlFor={`${baseId}-d-nnth`}>
                     <input
                       id={`${baseId}-d-nnth`}
                       type="text"
@@ -697,7 +707,7 @@ function EmployeeDetailModalContent({
                     />
                   </FormField>
 
-                  <FormField label="ชื่อเล่น (อังกฤษ)" htmlFor={`${baseId}-d-nnen`}>
+                  <FormField label={t('employees.detailModal.nicknameEn')} htmlFor={`${baseId}-d-nnen`}>
                     <input
                       id={`${baseId}-d-nnen`}
                       type="text"
@@ -708,7 +718,7 @@ function EmployeeDetailModalContent({
                     />
                   </FormField>
 
-                  <FormField label="เพศ" htmlFor={`${baseId}-d-gender`}>
+                  <FormField label={t('employees.createForm.gender')} htmlFor={`${baseId}-d-gender`}>
                     {canManage ? (
                       <select
                         id={`${baseId}-d-gender`}
@@ -733,7 +743,7 @@ function EmployeeDetailModalContent({
                     )}
                   </FormField>
 
-                  <FormField label="วันเดือนปีเกิด" htmlFor={`${baseId}-d-dob`}>
+                  <FormField label={t('employees.createForm.birthDate')} htmlFor={`${baseId}-d-dob`}>
                     <input
                       id={`${baseId}-d-dob`}
                       type="date"
@@ -745,14 +755,14 @@ function EmployeeDetailModalContent({
                   </FormField>
 
                   {canManage && revealSensitive && (
-                    <FormField label="แก้ไขเลขที่ใบขับขี่" htmlFor={`${baseId}-d-lic`}>
+                    <FormField label={t('employees.detailModal.editLicenseNo')} htmlFor={`${baseId}-d-lic`}>
                       <input
                         id={`${baseId}-d-lic`}
                         type="text"
                         className="input-control"
                         value={form.license_no}
                         onChange={(e) => updateField('license_no', e.target.value)}
-                        placeholder="เว้นว่างหากไม่มี"
+                        placeholder={t('employees.detailModal.editLicensePlaceholder')}
                       />
                     </FormField>
                   )}
@@ -768,7 +778,7 @@ function EmployeeDetailModalContent({
                 aria-labelledby={`${baseId}-tab-contact`}
               >
                 <div className="emp-form-grid">
-                  <FormField label="อีเมลบริษัท (แก้ไขผ่านหน้าบัญชีผู้ใช้)" htmlFor={`${baseId}-c-email`}>
+                  <FormField label={t('employees.detailModal.workEmailReadonly')} htmlFor={`${baseId}-c-email`}>
                     <input
                       id={`${baseId}-c-email`}
                       type="email"
@@ -778,7 +788,7 @@ function EmployeeDetailModalContent({
                     />
                   </FormField>
 
-                  <FormField label="เบอร์โทรศัพท์มือถือ" htmlFor={`${baseId}-c-phone`}>
+                  <FormField label={t('employees.createForm.personalPhone')} htmlFor={`${baseId}-c-phone`}>
                     <input
                       id={`${baseId}-c-phone`}
                       type="tel"
@@ -789,7 +799,7 @@ function EmployeeDetailModalContent({
                     />
                   </FormField>
 
-                  <FormField label="เบอร์โทรศัพท์ที่ทำงาน" htmlFor={`${baseId}-c-wphone`}>
+                  <FormField label={t('employees.detailModal.workPhone')} htmlFor={`${baseId}-c-wphone`}>
                     <input
                       id={`${baseId}-c-wphone`}
                       type="tel"
@@ -800,7 +810,7 @@ function EmployeeDetailModalContent({
                     />
                   </FormField>
 
-                  <FormField label="อีเมลส่วนตัว" htmlFor={`${baseId}-c-pemail`}>
+                  <FormField label={t('employees.createForm.personalEmail')} htmlFor={`${baseId}-c-pemail`}>
                     <input
                       id={`${baseId}-c-pemail`}
                       type="email"
@@ -823,10 +833,10 @@ function EmployeeDetailModalContent({
                   </FormField>
                 </div>
 
-                <h4 className="emp-section-title">ที่อยู่ตามทะเบียนบ้าน</h4>
+                <h4 className="emp-section-title">{t('employees.createForm.regAddressTitle')}</h4>
                 <div className="emp-address-grid">
                   <div className="emp-form-grid__full">
-                    <FormField label="ที่อยู่" htmlFor={`${baseId}-c-regline`}>
+                    <FormField label={t('employees.detailModal.addressShort')} htmlFor={`${baseId}-c-regline`}>
                       <input
                         id={`${baseId}-c-regline`}
                         type="text"
@@ -837,7 +847,7 @@ function EmployeeDetailModalContent({
                       />
                     </FormField>
                   </div>
-                  <FormField label="แขวง / ตำบล" htmlFor={`${baseId}-c-regsub`}>
+                  <FormField label={t('employees.createForm.subdistrict')} htmlFor={`${baseId}-c-regsub`}>
                     <input
                       id={`${baseId}-c-regsub`}
                       type="text"
@@ -847,7 +857,7 @@ function EmployeeDetailModalContent({
                       onChange={(e) => updateAddress('registered_address', 'subdistrict', e.target.value)}
                     />
                   </FormField>
-                  <FormField label="เขต / อำเภอ" htmlFor={`${baseId}-c-regdist`}>
+                  <FormField label={t('employees.createForm.district')} htmlFor={`${baseId}-c-regdist`}>
                     <input
                       id={`${baseId}-c-regdist`}
                       type="text"
@@ -857,7 +867,7 @@ function EmployeeDetailModalContent({
                       onChange={(e) => updateAddress('registered_address', 'district', e.target.value)}
                     />
                   </FormField>
-                  <FormField label="จังหวัด" htmlFor={`${baseId}-c-regprov`}>
+                  <FormField label={t('employees.createForm.province')} htmlFor={`${baseId}-c-regprov`}>
                     <input
                       id={`${baseId}-c-regprov`}
                       type="text"
@@ -867,7 +877,7 @@ function EmployeeDetailModalContent({
                       onChange={(e) => updateAddress('registered_address', 'province', e.target.value)}
                     />
                   </FormField>
-                  <FormField label="รหัสไปรษณีย์" htmlFor={`${baseId}-c-regzip`}>
+                  <FormField label={t('employees.createForm.postalCode')} htmlFor={`${baseId}-c-regzip`}>
                     <input
                       id={`${baseId}-c-regzip`}
                       type="text"
@@ -879,10 +889,10 @@ function EmployeeDetailModalContent({
                   </FormField>
                 </div>
 
-                <h4 className="emp-section-title">ที่อยู่ปัจจุบัน</h4>
+                <h4 className="emp-section-title">{t('employees.createForm.curAddressTitle')}</h4>
                 <div className="emp-address-grid">
                   <div className="emp-form-grid__full">
-                    <FormField label="ที่อยู่" htmlFor={`${baseId}-c-curline`}>
+                    <FormField label={t('employees.detailModal.addressShort')} htmlFor={`${baseId}-c-curline`}>
                       <input
                         id={`${baseId}-c-curline`}
                         type="text"
@@ -893,7 +903,7 @@ function EmployeeDetailModalContent({
                       />
                     </FormField>
                   </div>
-                  <FormField label="แขวง / ตำบล" htmlFor={`${baseId}-c-cursub`}>
+                  <FormField label={t('employees.createForm.subdistrict')} htmlFor={`${baseId}-c-cursub`}>
                     <input
                       id={`${baseId}-c-cursub`}
                       type="text"
@@ -903,7 +913,7 @@ function EmployeeDetailModalContent({
                       onChange={(e) => updateAddress('current_address', 'subdistrict', e.target.value)}
                     />
                   </FormField>
-                  <FormField label="เขต / อำเภอ" htmlFor={`${baseId}-c-curdist`}>
+                  <FormField label={t('employees.createForm.district')} htmlFor={`${baseId}-c-curdist`}>
                     <input
                       id={`${baseId}-c-curdist`}
                       type="text"
@@ -913,7 +923,7 @@ function EmployeeDetailModalContent({
                       onChange={(e) => updateAddress('current_address', 'district', e.target.value)}
                     />
                   </FormField>
-                  <FormField label="จังหวัด" htmlFor={`${baseId}-c-curprov`}>
+                  <FormField label={t('employees.createForm.province')} htmlFor={`${baseId}-c-curprov`}>
                     <input
                       id={`${baseId}-c-curprov`}
                       type="text"
@@ -923,7 +933,7 @@ function EmployeeDetailModalContent({
                       onChange={(e) => updateAddress('current_address', 'province', e.target.value)}
                     />
                   </FormField>
-                  <FormField label="รหัสไปรษณีย์" htmlFor={`${baseId}-c-curzip`}>
+                  <FormField label={t('employees.createForm.postalCode')} htmlFor={`${baseId}-c-curzip`}>
                     <input
                       id={`${baseId}-c-curzip`}
                       type="text"
@@ -935,9 +945,9 @@ function EmployeeDetailModalContent({
                   </FormField>
                 </div>
 
-                <h4 className="emp-section-title">ผู้ติดต่อกรณีฉุกเฉิน</h4>
+                <h4 className="emp-section-title">{t('employees.createForm.emergencyTitle')}</h4>
                 <div className="emp-form-grid">
-                  <FormField label="ชื่อ" htmlFor={`${baseId}-c-emfn`}>
+                  <FormField label={t('employees.detailModal.firstNameShort')} htmlFor={`${baseId}-c-emfn`}>
                     <input
                       id={`${baseId}-c-emfn`}
                       type="text"
@@ -947,7 +957,7 @@ function EmployeeDetailModalContent({
                       onChange={(e) => updateField('emergency_first_name', e.target.value)}
                     />
                   </FormField>
-                  <FormField label="นามสกุล" htmlFor={`${baseId}-c-emln`}>
+                  <FormField label={t('employees.detailModal.lastNameShort')} htmlFor={`${baseId}-c-emln`}>
                     <input
                       id={`${baseId}-c-emln`}
                       type="text"
@@ -957,7 +967,7 @@ function EmployeeDetailModalContent({
                       onChange={(e) => updateField('emergency_last_name', e.target.value)}
                     />
                   </FormField>
-                  <FormField label="ความสัมพันธ์" htmlFor={`${baseId}-c-emrel`}>
+                  <FormField label={t('employees.createForm.emRelationship')} htmlFor={`${baseId}-c-emrel`}>
                     <input
                       id={`${baseId}-c-emrel`}
                       type="text"
@@ -967,7 +977,7 @@ function EmployeeDetailModalContent({
                       onChange={(e) => updateField('emergency_relationship', e.target.value)}
                     />
                   </FormField>
-                  <FormField label="เบอร์ติดต่อฉุกเฉิน" htmlFor={`${baseId}-c-emphone`}>
+                  <FormField label={t('employees.detailModal.emPhoneShort')} htmlFor={`${baseId}-c-emphone`}>
                     <input
                       id={`${baseId}-c-emphone`}
                       type="tel"
@@ -990,7 +1000,7 @@ function EmployeeDetailModalContent({
               >
                 <div className="emp-form-grid">
                   <div className="emp-form-grid__full">
-                    <FormField label="บริษัทที่สังกัด (1 คน ต่อ 1 บริษัท)" htmlFor={`${baseId}-o-comp`}>
+                    <FormField label={t('employees.detailModal.companyReadonly')} htmlFor={`${baseId}-o-comp`}>
                       <input
                         id={`${baseId}-o-comp`}
                         type="text"
@@ -1001,7 +1011,7 @@ function EmployeeDetailModalContent({
                     </FormField>
                   </div>
 
-                  <FormField label="ทีม / สังกัด" htmlFor={`${baseId}-o-team`}>
+                  <FormField label={t('employees.createForm.team')} htmlFor={`${baseId}-o-team`}>
                     <select
                       id={`${baseId}-o-team`}
                       className="input-control"
@@ -1017,7 +1027,7 @@ function EmployeeDetailModalContent({
                     </select>
                   </FormField>
 
-                  <FormField label="ตำแหน่งงาน" htmlFor={`${baseId}-o-pos`}>
+                  <FormField label={t('employees.createForm.position')} htmlFor={`${baseId}-o-pos`}>
                     <select
                       id={`${baseId}-o-pos`}
                       className="input-control"
@@ -1034,7 +1044,7 @@ function EmployeeDetailModalContent({
                   </FormField>
 
                   <FormField
-                    label="ประเภทพนักงาน"
+                    label={t('employees.createForm.employeeType')}
                     htmlFor={`${baseId}-o-etype`}
                     error={fieldErrors['employment.employee_type']}
                   >
@@ -1053,7 +1063,7 @@ function EmployeeDetailModalContent({
                     </select>
                   </FormField>
 
-                  <FormField label="ประเภทการจ้าง" htmlFor={`${baseId}-o-empmode`}>
+                  <FormField label={t('employees.detailModal.employmentType')} htmlFor={`${baseId}-o-empmode`}>
                     <select
                       id={`${baseId}-o-empmode`}
                       className="input-control"
@@ -1069,7 +1079,7 @@ function EmployeeDetailModalContent({
                     </select>
                   </FormField>
 
-                  <FormField label="วันเริ่มงาน" htmlFor={`${baseId}-o-start`}>
+                  <FormField label={t('employees.createForm.startDate')} htmlFor={`${baseId}-o-start`}>
                     <input
                       id={`${baseId}-o-start`}
                       type="date"
@@ -1080,7 +1090,7 @@ function EmployeeDetailModalContent({
                     />
                   </FormField>
 
-                  <FormField label="สถานที่ทำงาน / จุดลงเวลา" htmlFor={`${baseId}-o-loc`}>
+                  <FormField label={t('employees.createForm.location')} htmlFor={`${baseId}-o-loc`}>
                     <select
                       id={`${baseId}-o-loc`}
                       className="input-control"
@@ -1097,12 +1107,15 @@ function EmployeeDetailModalContent({
                   </FormField>
 
                   <FormField
-                    label="เวลาเข้างานรายบุคคล"
+                    label={t('employees.detailModal.workInTime')}
                     htmlFor={`${baseId}-o-win`}
                     error={fieldErrors.work_in_time}
                     helperText={
                       companySettings
-                        ? `ช่วงที่อนุญาต: ${companySettings.checkin_open_time} – ${companySettings.work_start}`
+                        ? t('employees.detailModal.workInHelper', {
+                            open: companySettings.checkin_open_time,
+                            start: companySettings.work_start,
+                          })
                         : undefined
                     }
                   >
@@ -1117,7 +1130,7 @@ function EmployeeDetailModalContent({
                   </FormField>
 
                   <FormField
-                    label="เวลาเลิกงานรายบุคคล"
+                    label={t('employees.detailModal.workOutTime')}
                     htmlFor={`${baseId}-o-wout`}
                     error={fieldErrors.work_out_time}
                   >
@@ -1132,7 +1145,7 @@ function EmployeeDetailModalContent({
                   </FormField>
 
                   <div className="emp-form-grid__full">
-                    <FormField label="ปฏิทินวันหยุด" htmlFor={`${baseId}-o-cal`}>
+                    <FormField label={t('employees.createForm.calendar')} htmlFor={`${baseId}-o-cal`}>
                       {canManage && calendars.length > 0 ? (
                         <select
                           id={`${baseId}-o-cal`}
@@ -1161,7 +1174,7 @@ function EmployeeDetailModalContent({
 
                 {/* ทรัพย์สินที่ถือครองอยู่ */}
                 <h4 className="emp-section-title">
-                  ทรัพย์สินบริษัทที่ถือครองอยู่ ({detail.held_assets?.length || 0} รายการ)
+                  {t('employees.detailModal.heldAssetsTitle', { count: detail.held_assets?.length || 0 })}
                 </h4>
                 {detail.held_assets && detail.held_assets.length > 0 ? (
                   <div className="emp-assets-list" style={{ marginBottom: 'var(--space-4)' }}>
@@ -1176,22 +1189,22 @@ function EmployeeDetailModalContent({
                   </div>
                 ) : (
                   <p className="mut" style={{ marginBottom: 'var(--space-4)' }}>
-                    ไม่มีรายการทรัพย์สินที่ถือครองค้างอยู่
+                    {t('employees.detailModal.noHeldAssets')}
                   </p>
                 )}
 
                 {/* ประวัติรอบการจ้างงาน (EMPLOYMENT_PERIOD) */}
-                <h4 className="emp-section-title">ประวัติรอบการจ้างงาน (EMPLOYMENT_PERIOD)</h4>
+                <h4 className="emp-section-title">{t('employees.detailModal.periodsTitle')}</h4>
                 <div className="emp-periods-scroll">
                   <table className="emp-periods-table">
                     <thead>
                       <tr>
-                        <th>รอบที่</th>
-                        <th>บริษัท</th>
-                        <th>วันที่เริ่มงาน</th>
-                        <th>วันที่สิ้นสุด</th>
-                        <th>เหตุผล</th>
-                        <th>สถานะ</th>
+                        <th>{t('employees.detailModal.periodColRound')}</th>
+                        <th>{t('employees.detailModal.periodColCompany')}</th>
+                        <th>{t('employees.detailModal.periodColStart')}</th>
+                        <th>{t('employees.detailModal.periodColEnd')}</th>
+                        <th>{t('employees.detailModal.periodColReason')}</th>
+                        <th>{t('employees.detailModal.periodColStatus')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1209,7 +1222,7 @@ function EmployeeDetailModalContent({
                           <td>
                             <StatusBadge
                               variant={period.is_current ? 'success' : 'neutral'}
-                              label={period.is_current ? 'ปัจจุบัน' : 'สิ้นสุดแล้ว'}
+                              label={period.is_current ? t('employees.detailModal.periodCurrent') : t('employees.detailModal.periodEnded')}
                               showDot={false}
                             />
                           </td>
@@ -1225,8 +1238,8 @@ function EmployeeDetailModalContent({
             <div className="emp-modal-foot">
               <div className="mut">
                 {canManage
-                  ? 'ทุกการบันทึกแก้ไขจะถูกบันทึกลงประวัติระบบ (Audit Log) อัตโนมัติ'
-                  : 'มุมมองอ่านอย่างเดียวสำหรับหัวหน้าทีม'}
+                  ? t('employees.detailModal.auditNote')
+                  : t('employees.detailModal.readonlyLeadNote')}
               </div>
               <div className="emp-modal-foot__actions">
                 <button
@@ -1235,11 +1248,11 @@ function EmployeeDetailModalContent({
                   onClick={onClose}
                   disabled={saving}
                 >
-                  ปิด
+                  {t('common.close')}
                 </button>
                 {canManage && (
                   <button type="submit" className="btn btn-primary" disabled={saving}>
-                    {saving ? 'กำลังบันทึกข้อมูล...' : 'บันทึกการแก้ไข'}
+                    {saving ? t('employees.detailModal.saving') : t('employees.detailModal.saveBtn')}
                   </button>
                 )}
               </div>
@@ -1261,7 +1274,7 @@ function EmployeeDetailModalContent({
                         className="btn btn-secondary btn-sm"
                         onClick={() => setAdjustSuccess('')}
                       >
-                        ปิด
+                        {t('common.close')}
                       </button>
                     </div>
                   )}
@@ -1275,28 +1288,32 @@ function EmployeeDetailModalContent({
                       <div className="lq-adjust-box__head">
                         <div>
                           <h4 className="lq-adjust-box__title">
-                            ปรับยอด / เพิ่มวันลา — {adjustTarget.leave_type_name}
-                            {adjustYear ? ` (ปี ${adjustYear})` : ''}
+                            {t('employees.detailModal.adjustTitle', {
+                              name: adjustTarget.leave_type_name,
+                              yearSuffix: adjustYear ? t('employees.detailModal.adjustYearSuffix', { year: adjustYear }) : '',
+                            })}
                           </h4>
                           <p className="lq-adjust-box__summary">
-                            สิทธิ์ปัจจุบัน: {formatDays(adjustTarget.entitled_days)} วัน · ยกมา:{' '}
-                            {formatDays(adjustTarget.carried_days)} วัน · ใช้ไป:{' '}
-                            {formatDays(adjustTarget.used_days)} วัน · คงเหลือ:{' '}
-                            {formatDays(adjustTarget.remaining_days)} วัน
+                            {t('employees.detailModal.adjustSummary', {
+                              entitled: formatDays(adjustTarget.entitled_days),
+                              carried: formatDays(adjustTarget.carried_days),
+                              used: formatDays(adjustTarget.used_days),
+                              remaining: formatDays(adjustTarget.remaining_days),
+                            })}
                           </p>
                         </div>
                       </div>
 
                       {adjustError && (
                         <ErrorMessage
-                          title="ไม่สามารถบันทึกการปรับยอดได้"
+                          title={t('employees.detailModal.adjustErrorTitle')}
                           error={adjustError}
                           onDismiss={() => setAdjustError(null)}
                           showCode
                         />
                       )}
 
-                      <div className="lq-mode-group" role="group" aria-label="รูปแบบการปรับยอดวันลา">
+                      <div className="lq-mode-group" role="group" aria-label={t('employees.detailModal.adjustModeAria')}>
                         <button
                           type="button"
                           className={`lq-mode-btn ${adjustMode === 'delta' ? 'lq-mode-btn--active' : ''}`}
@@ -1306,7 +1323,7 @@ function EmployeeDetailModalContent({
                             setAdjustFieldErrors({})
                           }}
                         >
-                          ปรับเพิ่ม / ลดจำนวนวัน
+                          {t('employees.detailModal.adjustModeDelta')}
                         </button>
                         <button
                           type="button"
@@ -1317,7 +1334,7 @@ function EmployeeDetailModalContent({
                             setAdjustFieldErrors({})
                           }}
                         >
-                          กำหนดสิทธิ์ต่อปีใหม่
+                          {t('employees.detailModal.adjustModeSet')}
                         </button>
                       </div>
 
@@ -1325,8 +1342,8 @@ function EmployeeDetailModalContent({
                         <FormField
                           label={
                             adjustMode === 'set'
-                              ? 'สิทธิ์ต่อปีใหม่ (วัน)'
-                              : 'จำนวนวันที่ปรับ (วัน — ใส่เครื่องหมายลบเพื่อลด)'
+                              ? t('employees.detailModal.adjustValSetLabel')
+                              : t('employees.detailModal.adjustValDeltaLabel')
                           }
                           htmlFor={`${baseId}-lq-val`}
                           required
@@ -1338,7 +1355,11 @@ function EmployeeDetailModalContent({
                             step="0.5"
                             className="input-control"
                             value={adjustValue}
-                            placeholder={adjustMode === 'set' ? 'เช่น 8 หรือ 6.5' : 'เช่น 2, -1 หรือ 0.5'}
+                            placeholder={
+                              adjustMode === 'set'
+                                ? t('employees.detailModal.adjustValSetPlaceholder')
+                                : t('employees.detailModal.adjustValDeltaPlaceholder')
+                            }
                             onChange={(e) => {
                               setAdjustValue(e.target.value)
                               if (adjustFieldErrors.value) {
@@ -1355,19 +1376,27 @@ function EmployeeDetailModalContent({
                             }`}
                           >
                             <span>
-                              สิทธิ์ต่อปีหลังปรับ:{' '}
-                              <strong>{formatDays(adjustPreview.entitled)} วัน</strong>
+                              {t('employees.detailModal.adjustPreviewEntitled')}{' '}
+                              <strong>
+                                {t('employees.detailModal.daysUnit', {
+                                  days: formatDays(adjustPreview.entitled),
+                                })}
+                              </strong>
                             </span>
                             <span>
-                              คงเหลือคาดการณ์:{' '}
-                              <strong>{formatDays(adjustPreview.remaining)} วัน</strong>
+                              {t('employees.detailModal.adjustPreviewRemaining')}{' '}
+                              <strong>
+                                {t('employees.detailModal.daysUnit', {
+                                  days: formatDays(adjustPreview.remaining),
+                                })}
+                              </strong>
                             </span>
                           </div>
                         )}
 
                         <div className="lq-adjust-grid__full">
                           <FormField
-                            label="เหตุผลในการปรับยอด"
+                            label={t('employees.detailModal.adjustReasonLabel')}
                             htmlFor={`${baseId}-lq-reason`}
                             required
                             error={adjustFieldErrors.reason}
@@ -1377,7 +1406,7 @@ function EmployeeDetailModalContent({
                               rows={2}
                               className="input-control"
                               value={adjustReason}
-                              placeholder="ระบุเหตุผล เช่น ปรับสิทธิ์ตามอายุงาน หรืออนุมัติวันลาพิเศษ"
+                              placeholder={t('employees.detailModal.adjustReasonPlaceholder')}
                               onChange={(e) => {
                                 setAdjustReason(e.target.value)
                                 if (adjustFieldErrors.reason) {
@@ -1390,8 +1419,7 @@ function EmployeeDetailModalContent({
                       </div>
 
                       <div className="lq-banner lq-banner--warning" role="note">
-                        หมายเหตุ: การปรับยอดวันลาทุกครั้งจะถูกบันทึกชื่อผู้ดำเนินการ วันเวลา
-                        และเหตุผลลงในประวัติระบบ (Audit Log) โดยอัตโนมัติ
+                        {t('employees.detailModal.adjustAuditNote')}
                       </div>
 
                       <div className="lq-adjust-actions">
@@ -1401,14 +1429,14 @@ function EmployeeDetailModalContent({
                           onClick={handleCancelAdjust}
                           disabled={adjustSaving}
                         >
-                          ยกเลิก
+                          {t('common.cancel')}
                         </button>
                         <button
                           type="submit"
                           className="btn btn-primary"
                           disabled={adjustSaving}
                         >
-                          {adjustSaving ? 'กำลังบันทึก...' : 'บันทึกการปรับยอด'}
+                          {adjustSaving ? t('employees.detailModal.adjustSaving') : t('employees.detailModal.adjustSaveBtn')}
                         </button>
                       </div>
                     </form>
@@ -1424,7 +1452,7 @@ function EmployeeDetailModalContent({
 
                   <div className="emp-modal-foot">
                     <div className="mut">
-                      ทุกการปรับยอดโควตาวันลาจะถูกบันทึกลงประวัติระบบ (Audit Log) อัตโนมัติ
+                      {t('employees.detailModal.adjustFooterAudit')}
                     </div>
                     <div className="emp-modal-foot__actions">
                       <button
@@ -1433,7 +1461,7 @@ function EmployeeDetailModalContent({
                         onClick={onClose}
                         disabled={adjustSaving}
                       >
-                        ปิด
+                        {t('common.close')}
                       </button>
                     </div>
                   </div>

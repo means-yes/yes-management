@@ -1,17 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { normalizeProbationError, submitProbationResult } from '../../api/probation.js'
 import { ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 
-function getStageTitle(stage, rules) {
+function getStageTitle(stage, rules, t) {
   const preDays = rules?.pre_probation_days ?? '-'
   const mainDays = rules?.probation_days ?? '-'
   if (stage === 'pre_probation') {
-    return `ขั้นที่ 1: Pre-Probation (${preDays} วัน)`
+    return t('probation.resultModal.stagePre', { days: preDays })
   }
-  return `ขั้นหลัก: Full Probation (${mainDays} วัน)`
+  return t('probation.resultModal.stageFull', { days: mainDays })
 }
 
 export default function ProbationResultModal({ item, rules, onClose, onSuccess }) {
+  const { t } = useLang()
   const titleId = useId()
   const noteFieldId = useId()
   const closeBtnRef = useRef(null)
@@ -49,7 +51,7 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
   async function handleSubmit(decision) {
     const trimmed = note.trim()
     if (!trimmed) {
-      setNoteError('กรุณากรอกหมายเหตุผลการประเมินก่อนบันทึก')
+      setNoteError(t('probation.resultModal.noteRequired'))
       noteInputRef.current?.focus()
       return
     }
@@ -101,11 +103,16 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
         <div className="prb-modal__header">
           <div>
             <h2 id={titleId} className="prb-modal__title">
-              บันทึกผลประเมิน: {item.full_name}
+              {t('probation.resultModal.title', { name: item.full_name })}
             </h2>
             <p className="prb-modal__subtitle">
-              {item.employee_code} · {item.company_name} · {item.team_name} · ครบกำหนด{' '}
-              {item.due_date} (เหลือ {item.days_left} วัน)
+              {t('probation.resultModal.subtitle', {
+                code: item.employee_code,
+                company: item.company_name,
+                team: item.team_name,
+                dueDate: item.due_date,
+                daysLeft: item.days_left,
+              })}
             </p>
           </div>
           <button
@@ -115,7 +122,7 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
             onClick={onClose}
             disabled={submitting}
           >
-            ปิด
+            {t('common.close')}
           </button>
         </div>
 
@@ -129,17 +136,25 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
                 }`}
               >
                 <div className="prb-stage-card__title">
-                  <span>ขั้นที่ 1: Pre-Probation ({preDays} วัน)</span>
+                  <span>{t('probation.resultModal.stagePre', { days: preDays })}</span>
                   <StatusBadge
                     variant={isPreStage ? 'warning' : 'success'}
-                    label={isPreStage ? 'กำลังประเมิน' : 'ผ่านแล้ว'}
+                    label={
+                      isPreStage
+                        ? t('probation.resultModal.evaluating')
+                        : t('probation.resultModal.passed')
+                    }
                     showDot={false}
                   />
                 </div>
                 <span className="prb-stage-card__meta">
                   {isPreStage
-                    ? `${item.start_date} – ${item.due_date} (เหลือ ${item.days_left} วัน)`
-                    : 'ผ่านรอบเบื้องต้นแล้ว'}
+                    ? t('probation.resultModal.stageRange', {
+                        start: item.start_date,
+                        due: item.due_date,
+                        daysLeft: item.days_left,
+                      })
+                    : t('probation.resultModal.passedPre')}
                 </span>
               </div>
 
@@ -149,29 +164,48 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
                 }`}
               >
                 <div className="prb-stage-card__title">
-                  <span>ขั้นที่ 2: Full Probation ({mainDays} วัน)</span>
+                  <span>{t('probation.resultModal.stageFull2', { days: mainDays })}</span>
                   <StatusBadge
                     variant={!isPreStage ? 'info' : 'neutral'}
-                    label={!isPreStage ? 'กำลังประเมิน' : 'รอส่งต่อ'}
+                    label={
+                      !isPreStage
+                        ? t('probation.resultModal.evaluating')
+                        : t('probation.resultModal.waitingForward')
+                    }
                     showDot={false}
                   />
                 </div>
                 <span className="prb-stage-card__meta">
                   {!isPreStage
-                    ? `${item.start_date} – ${item.due_date} (เหลือ ${item.days_left} วัน)`
-                    : `เตือนล่วงหน้า ${mainAlertDays} วัน`}
+                    ? t('probation.resultModal.stageRange', {
+                        start: item.start_date,
+                        due: item.due_date,
+                        daysLeft: item.days_left,
+                      })
+                    : t('probation.resultModal.alertDaysBefore', { days: mainAlertDays })}
                 </span>
               </div>
             </div>
           ) : (
             <div className="prb-stage-card prb-stage-card--active">
               <div className="prb-stage-card__title">
-                <span>{getStageTitle(item.stage, rules)} (นับรวมวันหยุด)</span>
-                <StatusBadge variant="info" label="กำลังทดลองงาน" showDot={false} />
+                <span>
+                  {getStageTitle(item.stage, rules, t)} ({t('probation.resultModal.includeHolidays')})
+                </span>
+                <StatusBadge
+                  variant="info"
+                  label={t('probation.resultModal.inProbation')}
+                  showDot={false}
+                />
               </div>
               <span className="prb-stage-card__meta">
-                ช่วงวันที่ {item.start_date} – {item.due_date} · ผ่านไปแล้ว {item.days_elapsed}/
-                {item.total_days} วัน (เหลือ {item.days_left} วัน)
+                {t('probation.resultModal.thaiStageMeta', {
+                  start: item.start_date,
+                  due: item.due_date,
+                  elapsed: item.days_elapsed,
+                  total: item.total_days,
+                  daysLeft: item.days_left,
+                })}
               </span>
             </div>
           )}
@@ -180,16 +214,16 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
           <div className="prb-info-note">
             {isPreStage ? (
               <>
-                <strong>ผลอัตโนมัติเมื่อกด &ldquo;ผ่าน (ส่งต่อขั้นหลัก)&rdquo;:</strong>{' '}
-                ระบบจะส่งต่อพนักงานต่างชาติรายนี้เข้าสู่ขั้นที่ 2: Full Probation ({mainDays} วัน)
-                พร้อมตั้งการแจ้งเตือน HR ล่วงหน้า {mainAlertDays} วันโดยอัตโนมัติ
-                โดยโควตาวันลายังเป็น 0 วันจนกว่าจะผ่านขั้นหลัก
+                <strong>{t('probation.resultModal.passPreTitle')}</strong>{' '}
+                {t('probation.resultModal.passPreDesc', {
+                  mainDays,
+                  alertDays: mainAlertDays,
+                })}
               </>
             ) : (
               <>
-                <strong>ผลอัตโนมัติเมื่อกด &ldquo;ผ่านทดลองงาน&rdquo;:</strong>{' '}
-                ระบบจะปรับสถานะพนักงานเป็นพนักงานประจำ และสร้างโควตาวันลาอัตโนมัติตามเงื่อนไขบริษัท
-                (Feature 6) พร้อมบันทึกประวัติระบบ (Audit Log)
+                <strong>{t('probation.resultModal.passFullTitle')}</strong>{' '}
+                {t('probation.resultModal.passFullDesc')}
               </>
             )}
           </div>
@@ -197,22 +231,22 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
           {/* Held Assets Warning Box */}
           {heldAssets.length > 0 && (
             <div className="prb-warn-note" role="note">
-              <strong>หมายเหตุทรัพย์สินถือครอง:</strong> พนักงานรายนี้ถือครอง{' '}
-              {heldAssets.map((a) => `${a.name} (${a.asset_code})`).join(', ')} หากบันทึก
-              &ldquo;ไม่ผ่านทดลองงาน&rdquo; กรุณาติดตามรับคืนทรัพย์สินให้ครบถ้วนก่อนพ้นสภาพ
+              <strong>{t('probation.resultModal.heldAssetsTitle')}</strong>{' '}
+              {t('probation.resultModal.heldAssetsDesc', {
+                assets: heldAssets.map((a) => `${a.name} (${a.asset_code})`).join(', '),
+              })}
             </div>
           )}
 
           {/* ไม่ผ่าน: ระบบไม่ปิดการจ้างเอง (ตกลง 9 ธ.ค. 2569) */}
           <div className="prb-warn-note" role="note">
-            <strong>กรณีบันทึก &ldquo;ไม่ผ่านทดลองงาน&rdquo;:</strong> ระบบบันทึกผลประเมินเท่านั้น
-            หากสิ้นสุดการจ้าง กรุณาบันทึกลาออกที่หน้ารายชื่อพนักงานด้วยเหตุผล &ldquo;ไม่ผ่านทดลองงาน&rdquo;
-            ระบบจึงจะปิดบัญชีผู้ใช้
+            <strong>{t('probation.resultModal.failNoteTitle')}</strong>{' '}
+            {t('probation.resultModal.failNoteDesc')}
           </div>
 
           {/* Required Evaluation Note */}
           <FormField
-            label="หมายเหตุผลการประเมิน"
+            label={t('probation.resultModal.noteLabel')}
             htmlFor={noteFieldId}
             required
             error={noteError}
@@ -226,14 +260,14 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
                 setNote(event.target.value)
                 if (noteError) setNoteError('')
               }}
-              placeholder="ระบุสรุปผลการประเมิน พฤติกรรมการทำงาน หรือเหตุผลประกอบ..."
+              placeholder={t('probation.resultModal.notePlaceholder')}
               disabled={submitting}
             />
           </FormField>
 
           {apiError && (
             <ErrorMessage
-              title="ไม่สามารถบันทึกผลประเมินได้"
+              title={t('probation.resultModal.submitError')}
               error={apiError}
               onDismiss={() => setApiError(null)}
               showCode
@@ -248,7 +282,7 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
             onClick={onClose}
             disabled={submitting}
           >
-            ยกเลิก
+            {t('common.cancel')}
           </button>
 
           <button
@@ -258,8 +292,8 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
             disabled={submitting}
           >
             {submitting && submitAction === 'failed'
-              ? 'กำลังบันทึก...'
-              : 'ไม่ผ่านทดลองงาน'}
+              ? t('probation.resultModal.saving')
+              : t('probation.resultModal.failBtn')}
           </button>
 
           <button
@@ -269,10 +303,10 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
             disabled={submitting}
           >
             {submitting && submitAction === 'passed'
-              ? 'กำลังบันทึก...'
+              ? t('probation.resultModal.saving')
               : isPreStage
-                ? `ผ่าน → ส่งต่อขั้น ${mainDays} วัน`
-                : `ผ่านทดลองงาน (${mainDays} วัน)`}
+                ? t('probation.resultModal.passPreBtn', { days: mainDays })
+                : t('probation.resultModal.passFullBtn', { days: mainDays })}
           </button>
         </div>
       </div>

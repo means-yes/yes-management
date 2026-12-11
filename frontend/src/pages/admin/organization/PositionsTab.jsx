@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { createPosition, deletePosition, updatePosition } from '../../../api/organization.js'
+import { useLang } from '../../../contexts/languageContextValue.js'
 import {
   ConfirmDialog,
   DataTable,
@@ -14,6 +15,7 @@ import '../users.css'
  * แท็บ 4: ตำแหน่งงาน (POSITION — ORG-02) อิงจาก organization.html
  */
 export default function PositionsTab({ companies, positions, loading, onChanged }) {
+  const { t } = useLang()
   const defaultCompanyId = companies[0]?.id ? String(companies[0].id) : ''
   const [formOpen, setFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
@@ -62,7 +64,7 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
         ? await updatePosition(editingId, payload)
         : await createPosition(payload)
       closeForm()
-      onChanged(response?.message || 'บันทึกตำแหน่งงานเรียบร้อยแล้ว')
+      onChanged(response?.message || t('organization.positionSaveSuccess'))
     } catch (err) {
       setError(err)
     } finally {
@@ -77,7 +79,7 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
     try {
       const response = await deletePosition(deleteTarget.id)
       setDeleteTarget(null)
-      onChanged(response?.message || 'ลบตำแหน่งงานเรียบร้อยแล้ว')
+      onChanged(response?.message || t('organization.positionDeleteSuccess'))
     } catch (err) {
       setError(err)
       setDeleteTarget(null)
@@ -89,41 +91,41 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
   const columns = [
     {
       key: 'name',
-      label: 'ชื่อตำแหน่งงาน',
+      label: t('organization.colPositionName'),
       render: (row) => <span className="user-cell__name">{row.name}</span>,
     },
     {
       key: 'company_label',
-      label: 'บริษัท',
+      label: t('organization.colCompany'),
       render: (row) => <StatusBadge variant="info" label={row.company_label || '-'} showDot={false} />,
     },
     {
       key: 'employees_count',
-      label: 'พนักงานที่ใช้อยู่',
+      label: t('organization.colUsedEmployees'),
       render: (row) => (
         <StatusBadge
           variant={row.employees_count > 0 ? 'neutral' : 'success'}
-          label={`${row.employees_count ?? 0} คน`}
+          label={t('organization.personCount', { count: row.employees_count ?? 0 })}
           showDot={false}
         />
       ),
     },
     {
       key: 'actions',
-      label: 'จัดการ',
+      label: t('organization.colActions'),
       render: (row) => (
         <div className="row-actions">
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(row)}>
-            แก้ไข
+            {t('organization.editBtn')}
           </button>
           <button
             type="button"
             className="btn btn-danger btn-sm"
             disabled={row.employees_count > 0}
-            title={row.employees_count > 0 ? 'ห้ามลบหากยังมีพนักงานอ้างอิงอยู่' : undefined}
+            title={row.employees_count > 0 ? t('organization.cannotDeletePosition') : undefined}
             onClick={() => setDeleteTarget(row)}
           >
-            ลบ
+            {t('organization.deleteBtn')}
           </button>
         </div>
       ),
@@ -134,13 +136,13 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
     <div className="card-stack">
       <div className="card-head">
         <div>
-          <h2 className="h2">ตำแหน่งงาน</h2>
+          <h2 className="h2">{t('organization.positionsTitle')}</h2>
           <div className="mut">
-            แยกตามบริษัท ป้องกันชื่อตำแหน่งซ้ำในบริษัทเดียวกัน และห้ามลบหากยังมีพนักงานอ้างอิงอยู่
+            {t('organization.positionsSubtitle')}
           </div>
         </div>
         <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>
-          + เพิ่มตำแหน่งงาน
+          {t('organization.addPositionBtn')}
         </button>
       </div>
 
@@ -149,12 +151,12 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
       {formOpen && (
         <form className="inline-form-box" onSubmit={handleSubmit} noValidate>
           <div className="inline-form-box__title">
-            {editingId ? 'แก้ไขตำแหน่งงาน' : 'เพิ่มตำแหน่งงานใหม่'}
+            {editingId ? t('organization.editPositionTitle') : t('organization.addPositionTitle')}
           </div>
 
           <div className="org-form-grid">
             <FormField
-              label="บริษัท / สาขา"
+              label={t('organization.companyBranchLabel')}
               htmlFor="pf-company"
               required
               error={fieldErrors.company_id}
@@ -174,14 +176,14 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
               </select>
             </FormField>
 
-            <FormField label="ชื่อตำแหน่งงาน" htmlFor="pf-name" required error={fieldErrors.name}>
+            <FormField label={t('organization.colPositionName')} htmlFor="pf-name" required error={fieldErrors.name}>
               <input
                 id="pf-name"
                 type="text"
                 className="input-control"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="เช่น Senior Frontend Developer"
+                placeholder={t('organization.positionNamePlaceholder')}
                 disabled={saving}
                 aria-invalid={Boolean(fieldErrors.name)}
               />
@@ -195,10 +197,10 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
               onClick={closeForm}
               disabled={saving}
             >
-              ยกเลิก
+              {t('organization.cancelBtn')}
             </button>
             <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-              {saving ? 'กำลังบันทึก...' : 'บันทึกตำแหน่งงาน'}
+              {saving ? t('organization.savingBtn') : t('organization.savePositionBtn')}
             </button>
           </div>
         </form>
@@ -208,14 +210,14 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
         columns={columns}
         rows={positions}
         loading={loading}
-        emptyMessage="ยังไม่มีข้อมูลตำแหน่งงานในระบบ"
+        emptyMessage={t('organization.emptyPositions')}
       />
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title={`ยืนยันการลบตำแหน่งงาน "${deleteTarget?.name}"`}
-        description="ต้องการลบตำแหน่งงานนี้ออกจากระบบใช่หรือไม่"
-        confirmLabel="ยืนยันลบตำแหน่งงาน"
+        title={t('organization.deletePositionTitle', { name: deleteTarget?.name || '' })}
+        description={t('organization.deletePositionDesc')}
+        confirmLabel={t('organization.confirmDeletePosition')}
         variant="danger"
         loading={saving}
         onCancel={() => setDeleteTarget(null)}

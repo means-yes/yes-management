@@ -12,8 +12,9 @@ import {
   listTeams,
 } from '../../api/organization.js'
 import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
-import { ROLE_LABELS, ROLES } from '../../config/navigation.js'
+import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 import EmployeeCreateForm from './EmployeeCreateForm.jsx'
 import EmployeeDetailModal from './EmployeeDetailModal.jsx'
 import ResignModal from './ResignModal.jsx'
@@ -30,6 +31,7 @@ const ROLE_BADGE_VARIANT = {
 
 export default function EmployeesPage() {
   const { user, role } = useAuth()
+  const { t } = useLang()
   const outletContext = useOutletContext()
   const setHeaderActions = outletContext?.setHeaderActions
 
@@ -49,7 +51,6 @@ export default function EmployeesPage() {
   const [error, setError] = useState(null)
   const [feedback, setFeedback] = useState(null)
 
-  // Filters
   const [search, setSearch] = useState('')
   const [companyId, setCompanyId] = useState('')
   const [teamId, setTeamId] = useState('')
@@ -58,18 +59,15 @@ export default function EmployeesPage() {
   const [page, setPage] = useState(1)
   const [reloadKey, setReloadKey] = useState(0)
 
-  // Master Data
   const [companies, setCompanies] = useState([])
   const [teams, setTeams] = useState([])
   const [positions, setPositions] = useState([])
   const [locations, setLocations] = useState([])
 
-  // UI Mode
   const [showCreateWizard, setShowCreateWizard] = useState(false)
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(null)
   const [resignTarget, setResignTarget] = useState(null)
 
-  // ปุ่ม + เพิ่มพนักงาน ใน Topbar (แสดงเฉพาะ SA/ADMIN/HR และซ่อนขณะเปิด Wizard)
   useEffect(() => {
     if (!setHeaderActions) return undefined
     if (canManage && !showCreateWizard) {
@@ -82,16 +80,15 @@ export default function EmployeesPage() {
             setShowCreateWizard(true)
           }}
         >
-          + เพิ่มพนักงาน
+          {t('employees.addEmployeeBtn')}
         </button>,
       )
     } else {
       setHeaderActions(null)
     }
     return () => setHeaderActions(null)
-  }, [setHeaderActions, canManage, showCreateWizard])
+  }, [setHeaderActions, canManage, showCreateWizard, t])
 
-  // โหลด Master Data ครั้งเดียว (Companies, Teams, Positions, Locations)
   useEffect(() => {
     let cancelled = false
     Promise.all([listCompanies(), listTeams(), listPositions(), listOfficeLocations()])
@@ -102,19 +99,14 @@ export default function EmployeesPage() {
         setPositions(posRes?.data || [])
         setLocations(locRes?.data || [])
       })
-      .catch(() => {
-        // ไม่บล็อกตารางหลักหาก master data บางรายการไม่พร้อม
-      })
-
+      .catch(() => {})
     return () => {
       cancelled = true
     }
   }, [])
 
-  // โหลดรายชื่อพนักงานตามตัวกรองและสิทธิ์
   useEffect(() => {
     let cancelled = false
-
     listEmployees({
       search,
       company_id: isSuperAdmin ? companyId : '',
@@ -137,22 +129,30 @@ export default function EmployeesPage() {
         })
       })
       .catch((err) => {
-        if (cancelled) return
-        setError(normalizeEmployeeError(err))
+        if (!cancelled) setError(normalizeEmployeeError(err))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
-
     return () => {
       cancelled = true
     }
-  }, [search, companyId, teamId, employeeType, includeResigned, page, reloadKey, isSuperAdmin, isLeadReadOnly])
+  }, [
+    search,
+    companyId,
+    teamId,
+    employeeType,
+    includeResigned,
+    page,
+    reloadKey,
+    isSuperAdmin,
+    isLeadReadOnly,
+  ])
 
   const visibleTeams = useMemo(() => {
     if (isLeadReadOnly) return []
     const filterCompId = isSuperAdmin ? companyId : user?.company_id
-    return teams.filter((t) => !filterCompId || String(t.company_id) === String(filterCompId))
+    return teams.filter((team) => !filterCompId || String(team.company_id) === String(filterCompId))
   }, [teams, isLeadReadOnly, isSuperAdmin, companyId, user?.company_id])
 
   const summary = meta.summary
@@ -212,9 +212,7 @@ export default function EmployeesPage() {
     const email = response?.data?.account?.email || ''
     setFeedback({
       type: 'success',
-      message:
-        response?.message ||
-        `เพิ่มพนักงานรหัส ${code} เรียบร้อยแล้ว และระบบได้ส่งอีเมลยืนยันบัญชีไปยัง ${email} แล้ว`,
+      message: response?.message || t('employees.createdFallback', { code, email }),
     })
   }
 
@@ -223,7 +221,7 @@ export default function EmployeesPage() {
     const code = response?.data?.employee_code || ''
     setFeedback({
       type: 'success',
-      message: response?.message || `บันทึกการแก้ไขข้อมูลพนักงานรหัส ${code} เรียบร้อยแล้ว`,
+      message: response?.message || t('employees.savedFallback', { code }),
     })
   }
 
@@ -233,14 +231,14 @@ export default function EmployeesPage() {
     const code = response?.data?.employee_code || ''
     setFeedback({
       type: 'success',
-      message: response?.message || `ปรับสถานะพนักงานรหัส ${code} เป็นลาออกเรียบร้อยแล้ว`,
+      message: response?.message || t('employees.resignedFallback', { code }),
     })
   }
 
   const columns = [
     {
       key: 'employee',
-      label: 'รหัส / ชื่อพนักงาน',
+      label: t('employees.colEmployee'),
       render: (row) => (
         <div className="emp-cell-stack">
           <div className="emp-cell-row">
@@ -253,7 +251,7 @@ export default function EmployeesPage() {
     },
     {
       key: 'nationality',
-      label: 'สัญชาติ / เอกสาร',
+      label: t('employees.colNationality'),
       render: (row) => {
         const isForeign = row.nationality_type === 'foreign'
         return (
@@ -261,14 +259,14 @@ export default function EmployeesPage() {
             <div>
               <StatusBadge
                 variant={isForeign ? 'warning' : 'info'}
-                label={isForeign ? 'ต่างชาติ' : 'ไทย'}
+                label={isForeign ? t('profile.foreignShort') : t('profile.thaiShort')}
                 showDot={false}
               />
             </div>
             <span className="emp-cell-sub">
               {isLeadReadOnly
-                ? 'สงวนสิทธิ์การเข้าถึง'
-                : row.masked_document_no || 'ไม่ได้ระบุ'}
+                ? t('employees.restrictedDoc')
+                : row.masked_document_no || t('profile.notSpecified')}
             </span>
           </div>
         )
@@ -276,7 +274,7 @@ export default function EmployeesPage() {
     },
     {
       key: 'org',
-      label: 'บริษัท / ทีม',
+      label: t('employees.colOrg'),
       render: (row) => (
         <div className="emp-cell-stack">
           <span className="emp-cell-title">{row.company?.name || '-'}</span>
@@ -286,18 +284,18 @@ export default function EmployeesPage() {
     },
     {
       key: 'position',
-      label: 'ตำแหน่ง',
+      label: t('employees.colPosition'),
       render: (row) => row.position?.name || '-',
     },
     {
       key: 'employee_type',
-      label: 'ประเภทพนักงาน',
+      label: t('employees.colEmpType'),
       render: (row) => (
         <div className="emp-cell-stack">
           <span>{row.employee_type || '-'}</span>
           {row.probation_status && (
             <div>
-              <StatusBadge variant="warning" label="ทดลองงาน" showDot={false} />
+              <StatusBadge variant="warning" label={t('dashboard.probation')} showDot={false} />
             </div>
           )}
         </div>
@@ -305,18 +303,18 @@ export default function EmployeesPage() {
     },
     {
       key: 'account',
-      label: 'บัญชีผู้ใช้ / บทบาท',
+      label: t('employees.colAccount'),
       render: (row) => (
         <div className="emp-cell-stack">
           <span className="emp-cell-sub">{row.account?.email || '-'}</span>
           <div className="emp-cell-row">
             <StatusBadge
               variant={ROLE_BADGE_VARIANT[row.account?.role] || 'neutral'}
-              label={ROLE_LABELS[row.account?.role] || row.account?.role || '-'}
+              label={row.account?.role ? t(`roles.${row.account.role}`) : '-'}
               showDot={false}
             />
             {row.account && !row.account.email_verified && (
-              <StatusBadge variant="warning" label="รอยืนยันอีเมล" showDot={false} />
+              <StatusBadge variant="warning" label={t('profile.pendingVerify')} showDot={false} />
             )}
           </div>
         </div>
@@ -324,17 +322,17 @@ export default function EmployeesPage() {
     },
     {
       key: 'status',
-      label: 'สถานะ',
+      label: t('employees.colStatus'),
       render: (row) => (
         <StatusBadge
           variant={row.status === 'active' ? 'success' : 'danger'}
-          label={row.status === 'active' ? 'ปกติ' : 'ลาออก'}
+          label={row.status === 'active' ? t('employees.statusActive') : t('employees.statusResigned')}
         />
       ),
     },
     {
       key: 'actions',
-      label: 'จัดการ',
+      label: t('employees.colActions'),
       align: 'right',
       render: (row) => {
         const isSelf = row.user_id === user?.id || row.employee_code === user?.employee_code
@@ -345,7 +343,7 @@ export default function EmployeesPage() {
               className="btn btn-secondary btn-sm"
               onClick={() => setSelectedEmployeeId(row.id)}
             >
-              {canManage ? 'ดู / แก้ไข' : 'ดูข้อมูล'}
+              {canManage ? t('employees.viewEditBtn') : t('employees.viewBtn')}
             </button>
             {canManage && row.status === 'active' && !isSelf && (
               <button
@@ -353,7 +351,7 @@ export default function EmployeesPage() {
                 className="btn btn-danger-outline btn-sm"
                 onClick={() => setResignTarget(row)}
               >
-                ลาออก
+                {t('employees.resignBtn')}
               </button>
             )}
           </div>
@@ -369,9 +367,9 @@ export default function EmployeesPage() {
           className="filter-select"
           value={companyId}
           onChange={(e) => handleCompanyFilterChange(e.target.value)}
-          aria-label="กรองตามบริษัท"
+          aria-label={t('employees.allCompanies')}
         >
-          <option value="">ทั้ง 2 บริษัท</option>
+          <option value="">{t('employees.allCompanies')}</option>
           {companies.map((c) => (
             <option key={c.id} value={String(c.id)}>
               {c.name} — {c.branch}
@@ -385,12 +383,12 @@ export default function EmployeesPage() {
           className="filter-select"
           value={teamId}
           onChange={(e) => handleTeamFilterChange(e.target.value)}
-          aria-label="กรองตามทีม"
+          aria-label={t('employees.allTeams')}
         >
-          <option value="">ทุกทีม</option>
-          {visibleTeams.map((t) => (
-            <option key={t.id} value={String(t.id)}>
-              {t.name}
+          <option value="">{t('employees.allTeams')}</option>
+          {visibleTeams.map((team) => (
+            <option key={team.id} value={String(team.id)}>
+              {team.name}
             </option>
           ))}
         </select>
@@ -400,9 +398,9 @@ export default function EmployeesPage() {
         className="filter-select"
         value={employeeType}
         onChange={(e) => handleEmployeeTypeChange(e.target.value)}
-        aria-label="กรองตามประเภทพนักงาน"
+        aria-label={t('employees.allTypes')}
       >
-        <option value="">ทุกประเภทพนักงาน</option>
+        <option value="">{t('employees.allTypes')}</option>
         {EMPLOYEE_TYPE_OPTIONS.map((type) => (
           <option key={type} value={type}>
             {type}
@@ -416,14 +414,13 @@ export default function EmployeesPage() {
           checked={includeResigned}
           onChange={(e) => handleIncludeResignedChange(e.target.checked)}
         />
-        <span>แสดงผู้ลาออกแล้ว</span>
+        <span>{t('employees.showResigned')}</span>
       </label>
     </>
   )
 
   return (
     <div className="page-stack">
-      {/* Feedback Banner */}
       {feedback && (
         <div className="notice-banner--success" role="status" aria-live="polite">
           <span>{feedback.message}</span>
@@ -431,61 +428,59 @@ export default function EmployeesPage() {
             type="button"
             className="btn btn-ghost btn-sm"
             onClick={() => setFeedback(null)}
-            aria-label="ปิดข้อความแจ้งเตือน"
+            aria-label={t('common.close')}
           >
-            ปิด
+            {t('common.close')}
           </button>
         </div>
       )}
 
-      {/* Error Banner */}
       {error && (
         <ErrorMessage
-          title="ไม่สามารถโหลดข้อมูลทะเบียนพนักงานได้"
+          title={t('employees.loadErrorTitle')}
           error={error}
           onRetry={() => triggerReload(false)}
           showCode
         />
       )}
 
-      {/* Lead Read-Only Banner */}
       {isLeadReadOnly && (
         <div className="info-note" role="note">
-          <strong>มุมมองหัวหน้าทีม (Lead):</strong> แสดงเฉพาะสมาชิกภายในทีมของท่านแบบอ่านอย่างเดียว
-          ไม่สามารถเพิ่ม แก้ไข บันทึกการลาออก หรือดูข้อมูลเอกสารลับของพนักงานได้
+          <strong>{t('employees.leadBannerTitle')}</strong> {t('employees.leadBannerDesc')}
         </div>
       )}
 
-      {/* KPI Summary Strip (4 Cards) */}
-      <section className="emp-kpi-grid" aria-label="สรุปจำนวนพนักงาน">
+      <section className="emp-kpi-grid" aria-label={t('employees.dirTitle')}>
         <div className="emp-kpi">
-          <div className="emp-kpi__label">พนักงานปัจจุบัน (Active)</div>
+          <div className="emp-kpi__label">{t('employees.kpiActive')}</div>
           <div className="emp-kpi__val emp-kpi__val--blue">
-            {summary ? `${summary.active_count} คน` : '—'}
+            {summary ? t('employees.peopleCount', { count: summary.active_count }) : '—'}
           </div>
           <div className="emp-kpi__sub">
-            {summary ? `ไม่นับผู้ลาออก (${summary.resigned_count} คน)` : 'กำลังโหลดข้อมูล...'}
+            {summary
+              ? t('employees.kpiActiveSub', { count: summary.resigned_count })
+              : t('common.loading')}
           </div>
         </div>
 
         <div className="emp-kpi">
-          <div className="emp-kpi__label">กำลังทดลองงาน</div>
+          <div className="emp-kpi__label">{t('employees.kpiProbation')}</div>
           <div className="emp-kpi__val emp-kpi__val--warning">
-            {summary ? `${summary.probation_count} คน` : '—'}
+            {summary ? t('employees.peopleCount', { count: summary.probation_count }) : '—'}
           </div>
-          <div className="emp-kpi__sub">อยู่ระหว่างติดตามผลทดลองงาน</div>
+          <div className="emp-kpi__sub">{t('employees.kpiProbationSub')}</div>
         </div>
 
         <div className="emp-kpi">
-          <div className="emp-kpi__label">พนักงานต่างชาติ (Passport)</div>
+          <div className="emp-kpi__label">{t('employees.kpiForeign')}</div>
           <div className="emp-kpi__val emp-kpi__val--navy">
-            {summary ? `${summary.foreign_count} คน` : '—'}
+            {summary ? t('employees.peopleCount', { count: summary.foreign_count }) : '—'}
           </div>
-          <div className="emp-kpi__sub">จัดเก็บหนังสือเดินทางแบบเข้ารหัส</div>
+          <div className="emp-kpi__sub">{t('employees.kpiForeignSub')}</div>
         </div>
 
         <div className="emp-kpi">
-          <div className="emp-kpi__label">รอยืนยันอีเมลตั้งรหัสผ่าน</div>
+          <div className="emp-kpi__label">{t('employees.kpiPendingVerify')}</div>
           <div
             className={`emp-kpi__val ${
               summary && summary.pending_verification_count > 0
@@ -493,13 +488,14 @@ export default function EmployeesPage() {
                 : 'emp-kpi__val--success'
             }`}
           >
-            {summary ? `${summary.pending_verification_count} บัญชี` : '—'}
+            {summary
+              ? t('employees.accountsCount', { count: summary.pending_verification_count })
+              : '—'}
           </div>
-          <div className="emp-kpi__sub">รอพนักงานยืนยันตัวตนผ่านอีเมล</div>
+          <div className="emp-kpi__sub">{t('employees.kpiPendingVerifySub')}</div>
         </div>
       </section>
 
-      {/* Inline 3-Step Add Employee Wizard */}
       {showCreateWizard && canManage && (
         <EmployeeCreateForm
           isSuperAdmin={isSuperAdmin}
@@ -513,21 +509,17 @@ export default function EmployeesPage() {
         />
       )}
 
-      {/* Employee Directory Card */}
       <section className="card card-stack">
         <div className="card-head">
           <div>
-            <h2 className="h2">ทะเบียนพนักงาน</h2>
+            <h2 className="h2">{t('employees.dirTitle')}</h2>
             <div className="mut">
-              ค่าเริ่มต้นซ่อนพนักงานที่ลาออกแล้ว ·{' '}
-              {canManage
-                ? 'เลือก "ดู / แก้ไข" เพื่อจัดการข้อมูลแยกตามหมวดหมู่'
-                : 'เลือก "ดูข้อมูล" เพื่อตรวจสอบรายละเอียดสมาชิกในทีม'}
+              {canManage ? t('employees.dirSubManage') : t('employees.dirSubReadOnly')}
             </div>
           </div>
           <StatusBadge
             variant="info"
-            label={`ทั้งหมด ${meta.total} รายการ`}
+            label={t('employees.totalBadge', { total: meta.total })}
             showDot={false}
           />
         </div>
@@ -539,12 +531,12 @@ export default function EmployeesPage() {
           loading={loading}
           emptyMessage={
             search || companyId || teamId || employeeType || includeResigned
-              ? 'ไม่พบข้อมูลพนักงานที่ตรงตามเงื่อนไขการค้นหา'
-              : 'ยังไม่มีรายชื่อพนักงานในขอบเขตที่ดูแล'
+              ? t('employees.emptyFiltered')
+              : t('employees.emptyDefault')
           }
           searchValue={search}
           onSearchChange={handleSearchChange}
-          searchPlaceholder="ค้นหาชื่อ รหัส YESxxx หรืออีเมล..."
+          searchPlaceholder={t('employees.searchPlaceholder')}
           filters={filterControls}
           pagination={{
             page: meta.current_page,
@@ -561,7 +553,6 @@ export default function EmployeesPage() {
         />
       </section>
 
-      {/* 3-Tab Detail & Edit Modal */}
       <EmployeeDetailModal
         employeeId={selectedEmployeeId}
         canManage={canManage}
@@ -572,7 +563,6 @@ export default function EmployeesPage() {
         onSaved={handleEmployeeSaved}
       />
 
-      {/* Resign Confirmation Modal */}
       <ResignModal
         employee={resignTarget}
         onClose={() => setResignTarget(null)}

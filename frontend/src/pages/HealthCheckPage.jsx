@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client.js'
 import { ErrorMessage, StatusBadge } from '../components/common/index.js'
+import { useLang } from '../contexts/languageContextValue.js'
 
 /**
  * หน้าตรวจสอบการเชื่อมต่อระหว่าง Frontend และ Laravel Backend (GET /api/v1/health)
  */
 export default function HealthCheckPage() {
+  const { t } = useLang()
   const [requestId, setRequestId] = useState(0)
   const [state, setState] = useState({ status: 'loading', data: null, error: null })
 
@@ -45,19 +47,24 @@ export default function HealthCheckPage() {
           }}
         >
           <h1 style={{ margin: 0, fontSize: 'var(--text-xl)' }}>
-            ตรวจสอบการเชื่อมต่อระบบหลังบ้าน
+            {t('healthCheck.title')}
           </h1>
-          {state.status === 'loading' && <StatusBadge variant="info" label="กำลังตรวจสอบ" />}
-          {state.status === 'ok' && <StatusBadge variant="success" label="เชื่อมต่อสำเร็จ" />}
-          {state.status === 'error' && <StatusBadge variant="danger" label="เชื่อมต่อไม่สำเร็จ" />}
+          {state.status === 'loading' && (
+            <StatusBadge variant="info" label={t('healthCheck.statusLoading')} />
+          )}
+          {state.status === 'ok' && (
+            <StatusBadge variant="success" label={t('healthCheck.statusOk')} />
+          )}
+          {state.status === 'error' && (
+            <StatusBadge variant="danger" label={t('healthCheck.statusError')} />
+          )}
         </div>
 
-        {state.status === 'loading' && <p>กำลังตรวจสอบการเชื่อมต่อกับระบบหลังบ้าน...</p>}
+        {state.status === 'loading' && <p>{t('healthCheck.loadingMsg')}</p>}
 
         {state.status === 'ok' && (
           <p style={{ marginBottom: '1rem' }}>
-            เชื่อมต่อกับระบบหลังบ้านสำเร็จ เวลาของเซิร์ฟเวอร์ {state.data.time} (
-            {state.data.timezone})
+            {t('healthCheck.okMsg', { time: state.data.time, timezone: state.data.timezone })}
           </p>
         )}
 
@@ -69,10 +76,10 @@ export default function HealthCheckPage() {
 
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-secondary" onClick={handleRetry}>
-            ตรวจสอบอีกครั้ง
+            {t('healthCheck.retryBtn')}
           </button>
           <Link to="/" className="btn btn-primary">
-            กลับสู่หน้าแรก
+            {t('healthCheck.backHomeBtn')}
           </Link>
         </div>
       </div>

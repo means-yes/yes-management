@@ -3,10 +3,11 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   getGroupedNavItems,
   getPageMetaByPath,
-  ROLE_LABELS,
   ROLES,
 } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import LanguageSwitcher from './LanguageSwitcher.jsx'
 import './common.css'
 
 function NavIcon({ name }) {
@@ -157,31 +158,29 @@ function NavIcon({ name }) {
   }
 }
 
-/**
- * โครงหน้าหลักของระบบ (อิงจาก Mockup ใน d:\yeswebmanage\mockup\ + responsive.css + ADR-0005)
- * - Desktop (>= 1025px): Sidebar sticky ด้านซ้าย
- * - Tablet (768–1024px): Slide-over Drawer
- * - Mobile (<= 767px): Slide-over Drawer + Fixed 5-Tab Bottom Navigation Bar (ปุ่มกลาง "เช็คอิน")
- */
 export default function AppLayout({ title, subtitle, children }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [headerActions, setHeaderActions] = useState(null)
   const location = useLocation()
   const navigate = useNavigate()
   const { user, role, viewMode, canSwitchView, setViewMode, logout } = useAuth()
+  const { t } = useLang()
 
   const navGroups = getGroupedNavItems(role, viewMode)
-  const meta = getPageMetaByPath(location.pathname)
+  const meta = getPageMetaByPath(location.pathname, t)
   const pageTitle = title || meta.title
   const pageSubtitle = subtitle || meta.subtitle
-  const avatarChar = user?.full_name ? user.full_name.trim().charAt(0) : 'Y'
-  const companyScopeText =
-    role === ROLES.SA ? 'ขอบเขต: ทั้ง 2 บริษัท' : user?.company_name || 'บริษัทที่สังกัด'
-
+  const avatarChar = user?.full_name ? user.full_name.trim().charAt(0).toUpperCase() : 'Y'
   const isMgmtRole = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
+  const logoTarget =
+    viewMode === 'admin' && canSwitchView
+      ? '/admin/dashboard'
+      : role === ROLES.EMP
+        ? '/attendance'
+        : '/'
 
   useEffect(() => {
-    if (!drawerOpen) return
+    if (!drawerOpen) return undefined
     function handleKeyDown(event) {
       if (event.key === 'Escape') setDrawerOpen(false)
     }
@@ -195,7 +194,7 @@ export default function AppLayout({ title, subtitle, children }) {
     if (nextMode === 'admin') {
       navigate('/admin/dashboard')
     } else {
-      navigate('/')
+      navigate(role === ROLES.EMP ? '/attendance' : '/')
     }
   }
 
@@ -214,16 +213,28 @@ export default function AppLayout({ title, subtitle, children }) {
 
   const bottomNavItems = isMgmtRole
     ? [
-        { path: '/leave', label: 'ใบลา', icon: 'file', mode: 'personal' },
-        { path: '/my-assets', label: 'ทรัพย์สิน', icon: 'monitor', mode: 'personal' },
-        { path: '/attendance', label: 'เช็คอิน', icon: 'clock', mode: 'personal', center: true },
-        { path: '/admin/approvals', label: 'รออนุมัติ', icon: 'check', mode: 'admin' },
+        { path: '/leave', label: t('nav.bottom.leave'), icon: 'file', mode: 'personal' },
+        { path: '/my-assets', label: t('nav.bottom.assets'), icon: 'monitor', mode: 'personal' },
+        {
+          path: '/attendance',
+          label: t('nav.bottom.checkin'),
+          icon: 'clock',
+          mode: 'personal',
+          center: true,
+        },
+        { path: '/admin/approvals', label: t('nav.bottom.approvals'), icon: 'check', mode: 'admin' },
       ]
     : [
-        { path: '/leave', label: 'ใบลา', icon: 'file', mode: 'personal' },
-        { path: '/my-assets', label: 'ทรัพย์สิน', icon: 'monitor', mode: 'personal' },
-        { path: '/attendance', label: 'เช็คอิน', icon: 'clock', mode: 'personal', center: true },
-        { path: '/profile', label: 'โปรไฟล์', icon: 'user', mode: 'personal' },
+        { path: '/leave', label: t('nav.bottom.leave'), icon: 'file', mode: 'personal' },
+        { path: '/my-assets', label: t('nav.bottom.assets'), icon: 'monitor', mode: 'personal' },
+        {
+          path: '/attendance',
+          label: t('nav.bottom.checkin'),
+          icon: 'clock',
+          mode: 'personal',
+          center: true,
+        },
+        { path: '/profile', label: t('nav.bottom.profile'), icon: 'user', mode: 'personal' },
       ]
 
   const bottomPaths = bottomNavItems.map((it) => it.path)
@@ -232,7 +243,7 @@ export default function AppLayout({ title, subtitle, children }) {
   return (
     <div className="app-shell">
       <a href="#main-content" className="skip-link">
-        ข้ามไปยังเนื้อหาหลัก
+        {t('common.skipToContent')}
       </a>
 
       {drawerOpen && (
@@ -245,11 +256,11 @@ export default function AppLayout({ title, subtitle, children }) {
 
       <aside
         className={`app-sidebar ${drawerOpen ? 'app-sidebar--open' : ''}`}
-        aria-label="เมนูหลัก"
+        aria-label={t('nav.mainNav')}
       >
         <div className="app-sidebar__brand">
           <Link
-            to={viewMode === 'admin' && canSwitchView ? '/admin/dashboard' : '/'}
+            to={logoTarget}
             className="app-sidebar__logo"
             onClick={() => setDrawerOpen(false)}
           >
@@ -265,23 +276,22 @@ export default function AppLayout({ title, subtitle, children }) {
             type="button"
             className="app-sidebar__close"
             onClick={() => setDrawerOpen(false)}
-            aria-label="ปิดเมนูนำทาง"
+            aria-label={t('nav.closeNav')}
           >
             ✕
           </button>
         </div>
 
-        {/* ตัวสลับมุมมองแบบ Segmented Control สำหรับ Role ระดับ Lead ขึ้นไป */}
         {canSwitchView && (
           <div className="app-sidebar__switcher">
-            <div className="view-switcher" role="group" aria-label="สลับมุมมองการใช้งาน">
+            <div className="view-switcher" role="group" aria-label={t('nav.switchView')}>
               <button
                 type="button"
                 className={`view-switcher__btn ${viewMode === 'personal' ? 'view-switcher__btn--active' : ''}`}
                 aria-pressed={viewMode === 'personal'}
                 onClick={() => handleSwitchView('personal')}
               >
-                ส่วนตัว
+                {t('nav.personal')}
               </button>
               <button
                 type="button"
@@ -289,7 +299,7 @@ export default function AppLayout({ title, subtitle, children }) {
                 aria-pressed={viewMode === 'admin'}
                 onClick={() => handleSwitchView('admin')}
               >
-                ผู้ดูแล
+                {t('nav.admin')}
               </button>
             </div>
           </div>
@@ -298,7 +308,9 @@ export default function AppLayout({ title, subtitle, children }) {
         <nav className="app-sidebar__nav">
           {navGroups.map((group) => (
             <div key={group.id} className="app-sidebar__group">
-              <div className="nav-group">{group.label}</div>
+              <div className="nav-group">
+                {group.labelKey ? t(group.labelKey) : group.label}
+              </div>
               <ul className="app-sidebar__list">
                 {group.items.map((item) => (
                   <li key={item.path}>
@@ -311,7 +323,7 @@ export default function AppLayout({ title, subtitle, children }) {
                       }
                     >
                       <NavIcon name={item.icon} />
-                      <span>{item.label}</span>
+                      <span>{item.labelKey ? t(item.labelKey) : item.label}</span>
                       {item.tag && <span className="nav-tag">{item.tag}</span>}
                     </NavLink>
                   </li>
@@ -334,7 +346,7 @@ export default function AppLayout({ title, subtitle, children }) {
               <polyline points="16 17 21 12 16 7" />
               <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
-            <span>ออกจากระบบ</span>
+            <span>{t('nav.logout')}</span>
           </button>
         </div>
       </aside>
@@ -343,26 +355,16 @@ export default function AppLayout({ title, subtitle, children }) {
         <header className="app-topbar">
           <div className="app-topbar__left">
             <div className="app-topbar__title-row">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm mob-menu-btn"
-                onClick={() => setDrawerOpen(true)}
-                aria-label="เปิดเมนูนำทาง"
-                aria-expanded={drawerOpen}
-              >
-                ☰ เมนู
-              </button>
               <h1 className="app-topbar__title">{pageTitle}</h1>
             </div>
             <div className="app-topbar__sub">
               <span>{pageSubtitle}</span>
-              <span className="company-badge">{companyScopeText}</span>
             </div>
           </div>
 
           <div className="app-topbar__right">
             {headerActions}
-            {role && <span className="role-pill">{ROLE_LABELS[role] || role}</span>}
+            <LanguageSwitcher />
             {user && (
               <div className="user-chip">
                 <div className="avatar" aria-hidden="true">
@@ -379,8 +381,7 @@ export default function AppLayout({ title, subtitle, children }) {
         </div>
       </main>
 
-      {/* Mobile 5-Tab Bottom Navigation Bar (แสดงเฉพาะ <= 767px อิงจาก responsive.css) */}
-      <nav className="mobile-bottom-nav" aria-label="เมนูหลักมือถือ">
+      <nav className="mobile-bottom-nav" aria-label={t('nav.mobileNav')}>
         {bottomNavItems.map((item) => {
           const isActive = location.pathname === item.path
           if (item.center) {
@@ -418,7 +419,7 @@ export default function AppLayout({ title, subtitle, children }) {
           aria-expanded={drawerOpen}
         >
           <NavIcon name="menu" />
-          <span>เมนู</span>
+          <span>{t('nav.menu')}</span>
         </button>
       </nav>
     </div>

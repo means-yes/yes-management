@@ -16,12 +16,14 @@ import {
 } from '../../components/common/index.js'
 import { ROLE_LABELS, ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 import './users.css'
 
 const GENERAL_ROLE_OPTIONS = [ROLES.EMP, ROLES.LEAD]
 const ALL_ROLE_OPTIONS = [ROLES.SA, ROLES.ADMIN, ROLES.HR, ROLES.LEAD, ROLES.EMP]
 
 function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
+  const { t } = useLang()
   const titleId = useId()
   const userSelectId = useId()
   const roleSelectId = useId()
@@ -72,7 +74,7 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
         company_scope: selectedRole === ROLES.SA ? 'ALL' : companyScope,
         reason: reason.trim(),
       })
-      onSaved(response?.message || 'อัปเดตบทบาทระดับผู้ดูแลเรียบร้อยแล้ว')
+      onSaved(response?.message || t('users.privModal.savedFallback'))
     } catch (err) {
       setError(err)
     } finally {
@@ -95,10 +97,10 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
           <div>
             <span className="b-priv">AUTH-06 · PRIVILEGED ACCESS</span>
             <h2 id={titleId} className="priv-modal-top__title">
-              หน้าต่างแยกพิเศษ: กำหนด Role Admin / Super Admin
+              {t('users.privModal.title')}
             </h2>
             <div className="priv-modal-top__sub">
-              สำหรับแต่งตั้งหรือปรับเปลี่ยนสิทธิ์ผู้ดูแลระดับสูง และกำหนดขอบเขตบริษัทที่รับผิดชอบ
+              {t('users.privModal.sub')}
             </div>
           </div>
           <button
@@ -107,14 +109,14 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
             onClick={onClose}
             disabled={submitting}
           >
-            ปิด
+            {t('users.closeBtn')}
           </button>
         </div>
 
         <form className="priv-modal-body" onSubmit={handleSubmit} noValidate>
           {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
 
-          <FormField label="เลือกบัญชีพนักงานที่ต้องการปรับสิทธิ์" htmlFor={userSelectId} required>
+          <FormField label={t('users.privModal.selectUser')} htmlFor={userSelectId} required>
             <select
               id={userSelectId}
               className="input-control"
@@ -131,7 +133,7 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
           </FormField>
 
           <div className="pw-form-grid">
-            <FormField label="บทบาท (Role) ที่ต้องการกำหนด" htmlFor={roleSelectId} required>
+            <FormField label={t('users.privModal.selectRole')} htmlFor={roleSelectId} required>
               <select
                 id={roleSelectId}
                 className="input-control"
@@ -152,7 +154,7 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
             </FormField>
 
             <FormField
-              label="ขอบเขตบริษัทที่รับผิดชอบ"
+              label={t('users.privModal.selectScope')}
               htmlFor={scopeSelectId}
               required
             >
@@ -163,15 +165,15 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
                 onChange={(event) => setCompanyScope(event.target.value)}
                 disabled={submitting || selectedRole === ROLES.SA}
               >
-                <option value="ALL">ทั้ง 2 บริษัท (เฉพาะ Super Admin)</option>
-                <option value="C1">บริษัท ตัวอย่าง 1 จำกัด</option>
-                <option value="C2">บริษัท ตัวอย่าง 2 จำกัด</option>
+                <option value="ALL">{t('users.privModal.scopeAll')}</option>
+                <option value="C1">C1</option>
+                <option value="C2">C2</option>
               </select>
             </FormField>
           </div>
 
           <FormField
-            label="เหตุผลการแต่งตั้ง / ปรับเปลี่ยนสิทธิ์ (บันทึกลง Audit Log)"
+            label={t('users.privModal.reasonLabel')}
             htmlFor={reasonId}
             required
             error={fieldErrors.reason}
@@ -181,14 +183,14 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
               className="input-control"
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="ระบุเหตุผลหรือคำสั่งแต่งตั้ง เช่น มติผู้บริหารแต่งตั้งผู้อำนวยการดูแลบริษัท..."
+              placeholder={t('users.privModal.reasonPlaceholder')}
               disabled={submitting}
               aria-invalid={Boolean(fieldErrors.reason)}
             />
           </FormField>
 
           <FormField
-            label="เหตุผลการแต่งตั้ง / ปรับเปลี่ยนสิทธิ์ (บันทึกลง Audit Log)"
+            label={t('users.privModal.reasonLabel')}
             htmlFor={reasonId}
             required
             error={error?.errors?.reason?.[0]}
@@ -204,8 +206,7 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
           </FormField>
 
           <div className="warn-note">
-            <strong>คำเตือนด้านความปลอดภัย:</strong> การแต่งตั้งบทบาท Admin หรือ Super Admin
-            มีผลต่อสิทธิ์การเข้าถึงข้อมูลพนักงานและการอนุมัติในระบบ และจะถูกบันทึกประวัติลง Audit Log
+            <strong>{t('users.privModal.warnTitle')}</strong> {t('users.privModal.warnBody')}
           </div>
 
           <label className="chk-wrap" htmlFor={guardId}>
@@ -216,7 +217,7 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
               onChange={(event) => setConfirmed(event.target.checked)}
               disabled={submitting}
             />
-            <span>ยืนยันว่าตรวจสอบรายชื่อและขอบเขตสิทธิ์ของบัญชีนี้เรียบร้อยแล้ว</span>
+            <span>{t('users.privModal.confirmCheck')}</span>
           </label>
 
           <div className="modal-foot">
@@ -226,14 +227,14 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
               onClick={onClose}
               disabled={submitting}
             >
-              ยกเลิก
+              {t('users.cancelBtn')}
             </button>
             <button
               type="submit"
               className="btn btn-primary btn-sm"
               disabled={submitting || !selectedUserId || !confirmed || !reason.trim()}
             >
-              {submitting ? 'กำลังบันทึก...' : 'ยืนยันบันทึกบทบาท'}
+              {submitting ? t('users.privModal.savingBtn') : t('users.privModal.submitBtn')}
             </button>
           </div>
         </form>
@@ -244,6 +245,7 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
 
 export default function UsersPage() {
   const { user: currentUser, role: currentRole } = useAuth()
+  const { t } = useLang()
   const outletContext = useOutletContext()
   const setHeaderActions = outletContext?.setHeaderActions
   const isSuperAdmin = currentRole === ROLES.SA
@@ -276,11 +278,11 @@ export default function UsersPage() {
     if (!setHeaderActions) return undefined
     setHeaderActions(
       <Link to="/admin/employees" className="btn btn-secondary btn-sm">
-        + เพิ่มพนักงาน (สร้างบัญชีใหม่)
+        {t('users.addEmpAccountBtn')}
       </Link>,
     )
     return () => setHeaderActions(null)
-  }, [setHeaderActions])
+  }, [setHeaderActions, t])
 
   useEffect(() => {
     let cancelled = false
@@ -347,7 +349,7 @@ export default function UsersPage() {
     setBusyUserId(targetUser.id)
     try {
       const response = await updateUserRole(targetUser.id, { role_code: nextRole })
-      setSuccessMessage(response?.message || 'อัปเดตบทบาทผู้ใช้งานเรียบร้อยแล้ว')
+      setSuccessMessage(response?.message || t('users.roleUpdatedFallback'))
       triggerReload()
     } catch (err) {
       setError(err)
@@ -367,7 +369,7 @@ export default function UsersPage() {
         is_active: nextActive,
         reason,
       })
-      setSuccessMessage(response?.message || 'อัปเดตสถานะบัญชีเรียบร้อยแล้ว')
+      setSuccessMessage(response?.message || t('users.statusUpdatedFallback'))
       setStatusDialogUser(null)
       triggerReload()
     } catch (err) {
@@ -383,7 +385,7 @@ export default function UsersPage() {
     setBusyUserId(targetUser.id)
     try {
       const response = await resendVerificationEmail(targetUser.id)
-      setSuccessMessage(response?.message || 'ส่งอีเมลยืนยันซ้ำเรียบร้อยแล้ว')
+      setSuccessMessage(response?.message || t('users.resendFallback'))
     } catch (err) {
       setError(err)
     } finally {
@@ -396,7 +398,7 @@ export default function UsersPage() {
   const userColumns = [
     {
       key: 'full_name',
-      label: 'พนักงาน / อีเมลเข้าสู่ระบบ',
+      label: t('users.colUser'),
       render: (row) => (
         <div>
           <div className="user-cell__name">
@@ -408,12 +410,12 @@ export default function UsersPage() {
     },
     {
       key: 'company_name',
-      label: 'ขอบเขตบริษัท',
+      label: t('users.colCompany'),
       render: (row) => <StatusBadge variant="info" label={row.company_name} showDot={false} />,
     },
     {
       key: 'role',
-      label: 'Role ปัจจุบัน',
+      label: t('users.colRole'),
       render: (row) => {
         const isPrivileged = [ROLES.SA, ROLES.ADMIN].includes(row.role)
         const canEditGeneralRole =
@@ -427,7 +429,7 @@ export default function UsersPage() {
         }
         return (
           <select
-            aria-label={`เปลี่ยนบทบาทของ ${row.full_name}`}
+            aria-label={t('users.changeRoleAria', { name: row.full_name })}
             className="role-select"
             value={row.role}
             disabled={busyUserId === row.id}
@@ -444,27 +446,27 @@ export default function UsersPage() {
     },
     {
       key: 'email_verified',
-      label: 'ยืนยันอีเมล',
+      label: t('users.colVerify'),
       render: (row) =>
         row.email_verified ? (
-          <StatusBadge variant="success" label="ยืนยันแล้ว" showDot={false} />
+          <StatusBadge variant="success" label={t('users.verified')} showDot={false} />
         ) : (
-          <StatusBadge variant="warning" label="รอยืนยันอีเมล" showDot={false} />
+          <StatusBadge variant="warning" label={t('users.unverified')} showDot={false} />
         ),
     },
     {
       key: 'is_active',
-      label: 'สถานะบัญชี',
+      label: t('users.colStatus'),
       render: (row) =>
         row.is_active ? (
-          <StatusBadge variant="success" label="เปิดใช้งาน" showDot={false} />
+          <StatusBadge variant="success" label={t('users.activeOpt')} showDot={false} />
         ) : (
-          <StatusBadge variant="danger" label="ปิดใช้งาน" showDot={false} />
+          <StatusBadge variant="danger" label={t('users.inactiveOpt')} showDot={false} />
         ),
     },
     {
       key: 'actions',
-      label: 'จัดการ',
+      label: t('users.colActions'),
       render: (row) => {
         const isSelf = row.id === currentUser?.id
         const isPrivilegedRow = [ROLES.SA, ROLES.ADMIN].includes(row.role)
@@ -477,15 +479,15 @@ export default function UsersPage() {
               className="btn btn-secondary btn-sm"
               onClick={() => openPrivilegedModal(row.id)}
             >
-              ปรับในหน้าต่างพิเศษ
+              {t('users.adjustPrivBtn')}
             </button>
           ) : (
-            <StatusBadge variant="neutral" label="ล็อกตามสิทธิ์ (เฉพาะ CEO)" showDot={false} />
+            <StatusBadge variant="neutral" label={t('users.lockedCeo')} showDot={false} />
           )
         }
 
         if (isLockedForHr || isSelf) {
-          return <StatusBadge variant="neutral" label="ล็อกตามสิทธิ์ HR" showDot={false} />
+          return <StatusBadge variant="neutral" label={t('users.lockedHr')} showDot={false} />
         }
 
         return (
@@ -497,7 +499,7 @@ export default function UsersPage() {
                 disabled={busyUserId === row.id}
                 onClick={() => handleResendVerification(row)}
               >
-                ส่งอีเมลซ้ำ
+                {t('users.resendEmailBtn')}
               </button>
             )}
             <button
@@ -506,7 +508,7 @@ export default function UsersPage() {
               disabled={busyUserId === row.id}
               onClick={() => setStatusDialogUser(row)}
             >
-              {row.is_active ? 'ปิดบัญชี' : 'เปิดคืนบัญชี'}
+              {row.is_active ? t('users.deactivateBtn') : t('users.reactivateBtn')}
             </button>
           </div>
         )
@@ -517,12 +519,12 @@ export default function UsersPage() {
   const roleColumns = [
     {
       key: 'name',
-      label: 'บทบาท (Role)',
+      label: t('users.colRoleName'),
       render: (row) => <StatusBadge variant="info" label={row.name} showDot={false} />,
     },
-    { key: 'position_equivalent', label: 'เทียบตำแหน่ง' },
-    { key: 'scope', label: 'ขอบเขตข้อมูล' },
-    { key: 'permissions_summary', label: 'สิทธิ์หลักในระบบ' },
+    { key: 'position_equivalent', label: t('users.colPosEquiv') },
+    { key: 'scope', label: t('users.colScope') },
+    { key: 'permissions_summary', label: t('users.colPerms') },
   ]
 
   return (
@@ -532,11 +534,10 @@ export default function UsersPage() {
         <div className="priv-banner">
           <div>
             <div className="priv-banner__title">
-              หน้าต่างแยกพิเศษ: กำหนด Role ระดับสูง (Admin / Super Admin · AUTH-06)
+              {t('users.privBannerTitle')}
             </div>
             <div className="priv-banner__desc">
-              Role Admin และ Super Admin ไม่สามารถเลือกจากตารางปกติหรือหน้าเพิ่มพนักงานได้
-              ต้องกำหนดจากหน้าต่างพิเศษนี้พร้อม Confirmation Guard เท่านั้น
+              {t('users.privBannerDesc')}
             </div>
           </div>
           <button
@@ -544,7 +545,7 @@ export default function UsersPage() {
             className="btn btn-primary btn-sm"
             onClick={() => openPrivilegedModal(null)}
           >
-            เปิดหน้าต่างแต่งตั้ง Admin / CEO
+            {t('users.openPrivModalBtn')}
           </button>
         </div>
       ) : (
@@ -552,47 +553,48 @@ export default function UsersPage() {
           <span>
             {currentRole === ROLES.HR ? (
               <>
-                <strong>ขอบเขตสิทธิ์ HR:</strong> สามารถเปลี่ยน Role (
-                <strong>Employee ↔ Lead</strong>), ส่งอีเมลยืนยันซ้ำ และเปิด/ปิดบัญชีได้เฉพาะ{' '}
-                <strong>Employee / Lead ในบริษัทที่สังกัด</strong> เท่านั้น (บัญชี HR, Admin, Super
-                admin ถูกล็อกสิทธิ์)
+                <strong>{t('users.hrScopeTitle')}</strong> {t('users.hrScopeDesc')}
+                {t('users.hrScopeLockedNote')}
               </>
             ) : (
               <>
-                <strong>ขอบเขตสิทธิ์ Admin:</strong> สามารถดูแลบัญชีภายในบริษัทที่สังกัดได้
-                (การแต่งตั้ง Role Admin / Super admin ต้องดำเนินการผ่านหน้าต่างพิเศษโดย CEO)
+                <strong>{t('users.adminScopeTitle')}</strong> {t('users.adminScopeDesc')}
               </>
             )}
           </span>
-          <StatusBadge variant="info" label={currentUser?.company_name || 'บริษัทที่สังกัด'} showDot={false} />
+          <StatusBadge
+            variant="info"
+            label={currentUser?.company_name || t('users.companyFallback')}
+            showDot={false}
+          />
         </div>
       )}
 
       {/* KPI Strip 4 การ์ด ตรงตาม accounts.html (ใช้ยอดรวมจาก meta.summary) */}
-      <section className="kpi-grid" aria-label="สรุปจำนวนบัญชีผู้ใช้งาน">
+      <section className="kpi-grid" aria-label={t('users.kpiAria')}>
         <div className="kpi">
-          <div className="kpi-label">บัญชีที่เปิดใช้งาน (Active)</div>
-          <div className="kpi-val kpi-val--blue">{summary.active} บัญชี</div>
-          <div className="kpi-sub">จาก {summary.total} บัญชี</div>
+          <div className="kpi-label">{t('users.kpiActive')}</div>
+          <div className="kpi-val kpi-val--blue">{t('users.accountCount', { count: summary.active })}</div>
+          <div className="kpi-sub">{t('users.kpiOfTotal', { total: summary.total })}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label">รอยืนยันอีเมลครั้งแรก</div>
+          <div className="kpi-label">{t('users.kpiUnverified')}</div>
           <div
             className={`kpi-val ${summary.unverified > 0 ? 'kpi-val--warning' : 'kpi-val--success'}`}
           >
-            {summary.unverified} บัญชี
+            {t('users.accountCount', { count: summary.unverified })}
           </div>
-          <div className="kpi-sub">ส่งอีเมลซ้ำได้</div>
+          <div className="kpi-sub">{t('users.kpiUnverifiedSub')}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label">บัญชีถูกปิดใช้งาน (Inactive)</div>
-          <div className="kpi-val kpi-val--muted">{summary.inactive} บัญชี</div>
-          <div className="kpi-sub">เก็บประวัติเดิมไว้</div>
+          <div className="kpi-label">{t('users.kpiInactive')}</div>
+          <div className="kpi-val kpi-val--muted">{t('users.accountCount', { count: summary.inactive })}</div>
+          <div className="kpi-sub">{t('users.kpiInactiveSub')}</div>
         </div>
         <div className="kpi">
-          <div className="kpi-label">ผู้ดูแลระดับสูง (Admin / CEO)</div>
-          <div className="kpi-val kpi-val--navy">{summary.privileged} บัญชี</div>
-          <div className="kpi-sub">จัดการโดย CEO</div>
+          <div className="kpi-label">{t('users.kpiPrivileged')}</div>
+          <div className="kpi-val kpi-val--navy">{t('users.accountCount', { count: summary.privileged })}</div>
+          <div className="kpi-sub">{t('users.kpiPrivilegedSub')}</div>
         </div>
       </section>
 
@@ -602,7 +604,7 @@ export default function UsersPage() {
         <div className="notice-banner--success" role="status">
           <span>{successMessage}</span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSuccessMessage('')}>
-            ปิด
+            {t('users.closeBtn')}
           </button>
         </div>
       )}
@@ -611,10 +613,9 @@ export default function UsersPage() {
       <section className="card card-stack">
         <div className="card-head">
           <div>
-            <h2 className="h2">รายชื่อบัญชีผู้ใช้งาน</h2>
+            <h2 className="h2">{t('users.listTitle')}</h2>
             <div className="mut">
-              ในตารางปกติเปลี่ยน Role ได้เฉพาะระดับทั่วไป (Employee ↔ Lead) · ทุกการเปลี่ยน Role
-              หรือเปิด/ปิดบัญชีจะถูกบันทึกลงประวัติระบบ
+              {t('users.listSub')}
             </div>
           </div>
         </div>
@@ -623,17 +624,17 @@ export default function UsersPage() {
           columns={userColumns}
           rows={users}
           loading={loading}
-          emptyMessage="ไม่พบบัญชีผู้ใช้งานตามเงื่อนไขที่ค้นหา"
+          emptyMessage={t('users.emptyList')}
           searchValue={search}
           onSearchChange={(value) => {
             setSearch(value)
             setPage(1)
           }}
-          searchPlaceholder="ค้นหาชื่อ รหัส YESxxx หรืออีเมล..."
+          searchPlaceholder={t('users.searchPlaceholder')}
           filters={
             <>
               <select
-                aria-label="กรองตามบทบาท"
+                aria-label={t('users.filterRoleAria')}
                 className="filter-select"
                 value={roleFilter}
                 onChange={(event) => {
@@ -641,7 +642,7 @@ export default function UsersPage() {
                   setPage(1)
                 }}
               >
-                <option value="">ทุก Role</option>
+                <option value="">{t('users.allRoles')}</option>
                 {ALL_ROLE_OPTIONS.map((code) => (
                   <option key={code} value={code}>
                     {ROLE_LABELS[code]}
@@ -650,7 +651,7 @@ export default function UsersPage() {
               </select>
 
               <select
-                aria-label="กรองตามสถานะยืนยันอีเมล"
+                aria-label={t('users.filterVerifyAria')}
                 className="filter-select"
                 value={verifyFilter}
                 onChange={(event) => {
@@ -658,13 +659,13 @@ export default function UsersPage() {
                   setPage(1)
                 }}
               >
-                <option value="">สถานะยืนยันทั้งหมด</option>
-                <option value="verified">ยืนยันอีเมลแล้ว</option>
-                <option value="unverified">รอยืนยันอีเมล</option>
+                <option value="">{t('users.allVerify')}</option>
+                <option value="verified">{t('users.verified')}</option>
+                <option value="unverified">{t('users.unverified')}</option>
               </select>
 
               <select
-                aria-label="กรองตามสถานะบัญชี"
+                aria-label={t('users.filterStatusAria')}
                 className="filter-select"
                 value={activeFilter}
                 onChange={(event) => {
@@ -672,9 +673,9 @@ export default function UsersPage() {
                   setPage(1)
                 }}
               >
-                <option value="">สถานะบัญชีทั้งหมด</option>
-                <option value="active">เปิดใช้งาน (Active)</option>
-                <option value="inactive">ปิดใช้งาน (Inactive)</option>
+                <option value="">{t('users.allStatus')}</option>
+                <option value="active">{t('users.activeOpt')}</option>
+                <option value="inactive">{t('users.inactiveOpt')}</option>
               </select>
             </>
           }
@@ -690,9 +691,9 @@ export default function UsersPage() {
       {/* Role Permission Table */}
       <section className="card card-stack">
         <div>
-          <h2 className="h2">ตารางสิทธิ์ตามบทบาท</h2>
+          <h2 className="h2">{t('users.roleMatrixTitle')}</h2>
           <div className="mut">
-            สรุปขอบเขตข้อมูลและสิทธิ์หลักของทั้ง 5 บทบาทในระบบ (Backend ตรวจสอบสิทธิ์ 3 ชั้นทุกคำขอตาม ADR-0006)
+            {t('users.roleMatrixSub')}
           </div>
         </div>
         <DataTable columns={roleColumns} rows={roles} rowKey="code" />
@@ -702,18 +703,20 @@ export default function UsersPage() {
         open={Boolean(statusDialogUser)}
         title={
           statusDialogUser?.is_active
-            ? `ยืนยันการปิดการใช้งานบัญชีของ ${statusDialogUser?.full_name}`
-            : `ยืนยันการเปิดใช้งานบัญชีคืนให้ ${statusDialogUser?.full_name}`
+            ? t('users.deactivateTitle', { name: statusDialogUser?.full_name })
+            : t('users.reactivateTitle', { name: statusDialogUser?.full_name })
         }
         description={
           statusDialogUser?.is_active
-            ? 'เมื่อปิดบัญชีแล้ว ผู้ใช้งานจะไม่สามารถเข้าสู่ระบบหรือขอลิงก์ลืมรหัสผ่านได้ และระบบจะตัด session ที่ค้างอยู่ทันที โดยไม่ลบข้อมูลเดิม'
-            : 'บัญชีนี้จะกลับมาสามารถเข้าสู่ระบบได้ตามบทบาทเดิม'
+            ? t('users.deactivateDesc')
+            : t('users.reactivateDesc')
         }
-        confirmLabel={statusDialogUser?.is_active ? 'ยืนยันปิดบัญชี' : 'ยืนยันเปิดบัญชี'}
+        confirmLabel={
+          statusDialogUser?.is_active ? t('users.deactivateConfirm') : t('users.reactivateConfirm')
+        }
         variant={statusDialogUser?.is_active ? 'danger' : 'primary'}
         showReason={Boolean(statusDialogUser?.is_active)}
-        reasonLabel="หมายเหตุ / เหตุผลการปิดบัญชี (ถ้ามี)"
+        reasonLabel={t('users.deactivateReasonLabel')}
         loading={busyUserId === statusDialogUser?.id}
         onCancel={() => setStatusDialogUser(null)}
         onConfirm={handleConfirmToggleStatus}

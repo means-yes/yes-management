@@ -1,54 +1,59 @@
+import { useLang } from '../../../contexts/languageContextValue.js'
 import { StatusBadge } from '../../../components/common/index.js'
 
-const CHANNELS = [
-  {
-    id: 'email',
-    title: 'Email (SMTP / Transactional)',
-    active: true,
-    badgeVariant: 'success',
-    badgeLabel: 'เปิดใช้งานหลัก',
-    description: 'ส่งการแจ้งเตือนอัตโนมัติสำหรับทุกเหตุการณ์สำคัญในระบบ',
-    meta: 'รองรับการแจ้งเตือนการอนุมัติใบลา คำขอแก้ไขเวลา ครบกำหนดทดลองงาน และการตั้งค่าบัญชี',
-  },
-  {
-    id: 'line',
-    title: 'LINE Messaging API',
-    active: false,
-    badgeVariant: 'neutral',
-    badgeLabel: 'รอดำเนินการ',
-    description: 'รองรับการขยายเพื่อเชื่อมต่อ LINE OA ในระยะถัดไป',
-    meta: 'พร้อมเชื่อมต่อผ่าน Webhook และ Channel Access Token เมื่อเปิดใช้งานในระยะถัดไป',
-  },
-  {
-    id: 'slack',
-    title: 'Slack Webhook / Bot API',
-    active: false,
-    badgeVariant: 'neutral',
-    badgeLabel: 'รอดำเนินการ',
-    description: 'รองรับการขยายเพื่อเชื่อมต่อ Slack Webhook ในระยะถัดไป',
-    meta: 'เหมาะสำหรับการแจ้งเตือนสรุปประจำวันไปยังช่องสื่อสารของแต่ละทีม',
-  },
-]
+function buildChannels(t) {
+  return [
+    {
+      id: 'email',
+      title: t('settings.notifyEmailTitle'),
+      active: true,
+      badgeVariant: 'success',
+      badgeLabel: t('settings.notifyBadgeActive'),
+      description: t('settings.notifyEmailDesc'),
+      meta: t('settings.notifyEmailMeta'),
+    },
+    {
+      id: 'line',
+      title: t('settings.notifyLineTitle'),
+      active: false,
+      badgeVariant: 'neutral',
+      badgeLabel: t('settings.notifyBadgePending'),
+      description: t('settings.notifyLineDesc'),
+      meta: t('settings.notifyLineMeta'),
+    },
+    {
+      id: 'slack',
+      title: t('settings.notifySlackTitle'),
+      active: false,
+      badgeVariant: 'neutral',
+      badgeLabel: t('settings.notifyBadgePending'),
+      description: t('settings.notifySlackDesc'),
+      meta: t('settings.notifySlackMeta'),
+    },
+  ]
+}
 
 export default function NotificationRulesTab() {
+  const { t } = useLang()
+  const channels = buildChannels(t)
+
   return (
     <div className="settings-card-stack">
       <div className="settings-section-head">
         <div>
-          <h2 className="settings-section-title">ภาพรวมช่องทางการแจ้งเตือนของระบบ</h2>
+          <h2 className="settings-section-title">{t('settings.notifyTitle')}</h2>
           <p className="settings-section-sub">
-            สถานะช่องทางการส่งข้อความแจ้งเตือนอัตโนมัติขององค์กร
+            {t('settings.notifySubtitle')}
           </p>
         </div>
       </div>
 
       <div className="settings-info-note">
-        การตั้งค่ารายละเอียดกติกาการแจ้งเตือนรายเหตุการณ์ (ผู้รับและระยะเวลาแจ้งเตือนล่วงหน้า)
-        จะเปิดให้จัดการเต็มรูปแบบในเมนู &ldquo;การแจ้งเตือน&rdquo; (Feature 11)
+        {t('settings.notifyInfoNote')}
       </div>
 
       <div className="settings-grid-3">
-        {CHANNELS.map((channel) => (
+        {channels.map((channel) => (
           <article
             key={channel.id}
             className={`ch-card ${channel.active ? 'ch-card--active' : ''}`}

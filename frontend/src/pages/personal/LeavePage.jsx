@@ -4,7 +4,6 @@ import {
   cancelLeaveRequest,
   LEAVE_CANCEL_ENABLED,
   REPLACEABLE_STATUSES,
-  formatThaiDateLabel,
   listCompanyHolidays,
   listMyLeaves,
   listTeamLeaves,
@@ -19,27 +18,20 @@ import LeaveQuotaCards from '../../components/leave/LeaveQuotaCards.jsx'
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 import LeaveRequestForm from '../../components/leave/LeaveRequestForm.jsx'
 import TeamLeaveCalendar from '../../components/leave/TeamLeaveCalendar.jsx'
+import { useLang } from '../../contexts/languageContextValue.js'
+import { formatDate } from '../attendanceFormat.js'
 import '../../components/leave/leave-quota.css'
 
-const STATUS_META = {
-  pending: { label: 'รออนุมัติ', variant: 'warning' },
-  need_reason: { label: 'ขอเหตุผลเพิ่ม', variant: 'info' },
-  approved: { label: 'อนุมัติแล้ว', variant: 'success' },
-  rejected: { label: 'ไม่อนุมัติ', variant: 'danger' },
-  cancelled: { label: 'ยกเลิกแล้ว', variant: 'neutral' },
+const STATUS_VARIANTS = {
+  pending: 'warning',
+  need_reason: 'info',
+  approved: 'success',
+  rejected: 'danger',
+  cancelled: 'neutral',
 }
 
-const PERIOD_LABELS = {
-  full: 'เต็มวัน',
-  am: 'ครึ่งเช้า',
-  pm: 'ครึ่งบ่าย',
-}
-
-/**
- * หน้าใบลาและโควตาวันลา (`/leave`) — รวม Feature 5 (การลา) + Feature 6 (โควตาวันลา)
- * อ้างอิง mockup `leave.html` และ `frontend-plan.md` บรรทัดที่ 84
- */
 export default function LeavePage() {
+  const { t } = useLang()
   const yearFilterId = useId()
   const statusFilterId = useId()
 
@@ -53,7 +45,6 @@ export default function LeavePage() {
   const [teamLeaves, setTeamLeaves] = useState([])
 
   const [myLeaves, setMyLeaves] = useState([])
-  // วันที่และปีมาจากเซิร์ฟเวอร์ (GET /me/leaves meta) ไม่ตั้งค่าตายตัว มิฉะนั้นปฏิทินเปิดผิดเดือน
   const [leavesMeta, setLeavesMeta] = useState({
     reason_edit_limit: 1,
     server_date: null,
@@ -76,7 +67,6 @@ export default function LeavePage() {
   const [actionBanner, setActionBanner] = useState('')
   const [actionError, setActionError] = useState(null)
 
-  // โหลดข้อมูลอ้างอิง (ประเภทการลา, วันหยุดบริษัท, ปฏิทินการลาของทีม)
   useEffect(() => {
     let cancelled = false
     Promise.all([listLeaveTypes(), listCompanyHolidays(), listTeamLeaves()])
@@ -90,14 +80,13 @@ export default function LeavePage() {
         setTeamLeaves(Array.isArray(teamRes?.data) ? teamRes.data : [])
       })
       .catch(() => {
-        // คงค่าเดิมไว้หากโหลดข้อมูลเสริมบางส่วนไม่สำเร็จ
+        // Keep existing state on auxiliary fetch failure
       })
     return () => {
       cancelled = true
     }
   }, [leavesReloadTick])
 
-  // โหลดรายการประวัติใบลาของฉัน
   useEffect(() => {
     let cancelled = false
     listMyLeaves({ year: filterYear, status: filterStatus })
@@ -128,7 +117,7 @@ export default function LeavePage() {
 
   function handleFormSubmitted() {
     setLeavesLoading(true)
-    setLeavesReloadTick((t) => t + 1)
+    setLeavesReloadTick((tick) => tick + 1)
     setQuotaRefreshKey((k) => k + 1)
   }
 
@@ -141,37 +130,36 @@ export default function LeavePage() {
     setFormKey((k) => k + 1)
   }
 
-  // ลาครึ่งวันกลับไม่ทัน: ใบที่ยังมีผล (รออนุมัติ/ขอเหตุผล/อนุมัติแล้ว) ยื่นเต็มวันแทน ส่วนใบที่ไม่อนุมัติแค่เติมฟอร์มใหม่
-  function handlePrefillFullDay(row) {
-    const replaces = REPLACEABLE_STATUSES.includes(row.status)
-    setFormDraft({
-      leave_type_id: row.leave_type_id,
-      period: 'full',
-      start_date: row.start_date,
-      end_date: row.start_date,
-      reason: row.reason || '',
-      ...(replaces
-        ? {
-            replaces_leave_id: row.id,
-            original_period: row.period,
-            // ใบที่อนุมัติแล้วถูกหักโควตาไปแล้ว ระบบจะคืนให้ตอนยื่นแทน
-            replace_credit: row.status === 'approved' ? Number(row.total_days || 0) : 0,
-          }
-        : {}),
-    })
-    setFormKey((k) => k + 1)
-    setActionBanner(
-      replaces
-        ? 'นำข้อมูลเข้าแบบฟอร์มเต็มวันแล้ว กรุณาระบุเหตุผลที่เปลี่ยน เมื่อส่ง ระบบจะยกเลิกใบครึ่งวันเดิมให้'
-        : 'นำข้อมูลใบลาเข้าสู่แบบฟอร์มแบบเต็มวันเรียบร้อยแล้ว กรุณาตรวจสอบก่อนส่งคำขอ',
-    )
-  }
+  const handlePrefillFullDay = useCallback(
+    (row) => {
+      const replaces = REPLACEABLE_STATUSES.includes(row.status)
+      setFormDraft({
+        leave_type_id: row.leave_type_id,
+        period: 'full',
+        start_date: row.start_date,
+        end_date: row.start_date,
+        reason: row.reason || '',
+        ...(replaces
+          ? {
+              replaces_leave_id: row.id,
+              original_period: row.period,
+              replace_credit: row.status === 'approved' ? Number(row.total_days || 0) : 0,
+            }
+          : {}),
+      })
+      setFormKey((k) => k + 1)
+      setActionBanner(
+        replaces ? t('leave.page.prefillReplaceBanner') : t('leave.page.prefillNewBanner'),
+      )
+    },
+    [t],
+  )
 
   function handleReasonSaved(_updated, message) {
     setEditingLeave(null)
-    setActionBanner(message || 'ส่งเหตุผลการลาเพิ่มเติมเรียบร้อยแล้ว')
+    setActionBanner(message || t('leave.page.reasonSavedFallback'))
     setLeavesLoading(true)
-    setLeavesReloadTick((t) => t + 1)
+    setLeavesReloadTick((tick) => tick + 1)
   }
 
   async function handleConfirmCancel() {
@@ -181,9 +169,9 @@ export default function LeavePage() {
     try {
       const res = await cancelLeaveRequest(cancellingLeave.id)
       setCancellingLeave(null)
-      setActionBanner(res?.message || 'ยกเลิกคำขอใบลาเรียบร้อยแล้ว')
+      setActionBanner(res?.message || t('leave.page.cancelSuccessFallback'))
       setLeavesLoading(true)
-      setLeavesReloadTick((t) => t + 1)
+      setLeavesReloadTick((tick) => tick + 1)
       setQuotaRefreshKey((k) => k + 1)
     } catch (err) {
       setActionError(mapLeaveError(err))
@@ -201,71 +189,90 @@ export default function LeavePage() {
     () => [
       {
         key: 'leave_type_name',
-        label: 'ประเภทการลา',
-        render: (row) => (
-          <div className="lq-type-cell">
-            <span className="lq-type-cell__name">{row.leave_type_name}</span>
-            <span className="lq-sub-note">
-              {PERIOD_LABELS[row.period] || row.period}
-              {row.original_period &&
-                ` (เปลี่ยนจาก${PERIOD_LABELS[row.original_period] || row.original_period})`}
-            </span>
-          </div>
-        ),
+        label: t('leave.page.colType'),
+        render: (row) => {
+          const periodText = t(`leave.period.${row.period}`)
+          const origPeriodText = row.original_period ? t(`leave.period.${row.original_period}`) : ''
+          return (
+            <div className="lq-type-cell">
+              <span className="lq-type-cell__name">{row.leave_type_name}</span>
+              <span className="lq-sub-note">
+                {periodText !== `leave.period.${row.period}` ? periodText : row.period}
+                {row.original_period &&
+                  t('leave.page.changedFrom', {
+                    period:
+                      origPeriodText !== `leave.period.${row.original_period}`
+                        ? origPeriodText
+                        : row.original_period,
+                  })}
+              </span>
+            </div>
+          )
+        },
       },
       {
         key: 'dates',
-        label: 'วันที่ลา',
+        label: t('leave.page.colDates'),
         render: (row) => (
           <span className="lq-num">
-            {formatThaiDateLabel(row.start_date)}
-            {row.end_date && row.end_date !== row.start_date
-              ? ` – ${formatThaiDateLabel(row.end_date)}`
-              : ''}
+            {formatDate(row.start_date)}
+            {row.end_date && row.end_date !== row.start_date ? ` – ${formatDate(row.end_date)}` : ''}
           </span>
         ),
       },
       {
         key: 'total_days',
-        label: 'จำนวนวัน',
+        label: t('leave.page.colDays'),
         align: 'right',
-        render: (row) => <span className="lq-num">{formatDays(row.total_days)} วัน</span>,
+        render: (row) => (
+          <span className="lq-num">
+            {t('leave.page.daysUnit', { days: formatDays(row.total_days) })}
+          </span>
+        ),
       },
       {
         key: 'reason',
-        label: 'เหตุผลการลา',
+        label: t('leave.page.colReason'),
         render: (row) => (
           <div>
             <span>{row.reason || '-'}</span>
             {row.period_change_reason && (
-              <span className="lq-sub-note">เหตุผลที่เปลี่ยนเป็นเต็มวัน: {row.period_change_reason}</span>
+              <span className="lq-sub-note">
+                {t('leave.page.periodChangeReasonPrefix')}
+                {row.period_change_reason}
+              </span>
             )}
             {row.ceo_comment && (
-              <span className="lq-ceo-comment-note">ความเห็นผู้พิจารณา: {row.ceo_comment}</span>
+              <span className="lq-ceo-comment-note">
+                {t('leave.page.ceoCommentPrefix')}
+                {row.ceo_comment}
+              </span>
             )}
           </div>
         ),
       },
       {
         key: 'status',
-        label: 'สถานะ',
+        label: t('leave.page.colStatus'),
         render: (row) => {
-          const meta = STATUS_META[row.status] || { label: row.status, variant: 'neutral' }
-          return <StatusBadge variant={meta.variant} label={meta.label} />
+          const variant = STATUS_VARIANTS[row.status] || 'neutral'
+          const labelKey = `leave.status.${row.status}`
+          const label = t(labelKey)
+          return <StatusBadge variant={variant} label={label !== labelKey ? label : row.status} />
         },
       },
       {
         key: 'actions',
-        label: 'จัดการ',
+        label: t('leave.page.colAction'),
         align: 'right',
         render: (row) => {
           const canEditReason =
             row.status === 'need_reason' && Number(row.edit_count || 0) < reasonEditLimit
           const canCancel =
             LEAVE_CANCEL_ENABLED && (row.status === 'pending' || row.status === 'need_reason')
-          // ลาครึ่งวันกลับไม่ทัน: ยื่นเต็มวันแทนได้ทั้งใบที่ยังรออนุมัติและที่อนุมัติแล้ว (Backend ยกเลิกใบเดิมให้)
           const canRequestFullDay =
-            row.period !== 'full' && (row.status === 'rejected' || REPLACEABLE_STATUSES.includes(row.status))
+            row.period !== 'full' &&
+            (row.status === 'rejected' || REPLACEABLE_STATUSES.includes(row.status))
 
           if (!canEditReason && !canCancel && !canRequestFullDay) {
             return <span className="lq-sub-note">-</span>
@@ -279,7 +286,7 @@ export default function LeavePage() {
                   className="btn btn-primary btn-sm lq-action-btn"
                   onClick={() => setEditingLeave(row)}
                 >
-                  แก้เหตุผล
+                  {t('leave.page.editReasonBtn')}
                 </button>
               )}
               {canRequestFullDay && (
@@ -288,7 +295,7 @@ export default function LeavePage() {
                   className="btn btn-secondary btn-sm lq-action-btn"
                   onClick={() => handlePrefillFullDay(row)}
                 >
-                  ยื่นเต็มวัน
+                  {t('leave.page.requestFullDayBtn')}
                 </button>
               )}
               {canCancel && (
@@ -297,7 +304,7 @@ export default function LeavePage() {
                   className="btn btn-danger btn-sm lq-action-btn"
                   onClick={() => setCancellingLeave(row)}
                 >
-                  ยกเลิก
+                  {t('leave.page.cancelBtn')}
                 </button>
               )}
             </div>
@@ -305,18 +312,15 @@ export default function LeavePage() {
         },
       },
     ],
-    [reasonEditLimit],
+    [reasonEditLimit, handlePrefillFullDay, t],
   )
 
   return (
     <div className="page-stack">
-      {/* Header + ปุ่มดูกติกาวันลา */}
       <div className="lq-page-head">
         <div>
-          <h2 className="lq-page-head__title">ใบลาและโควตาวันลาของฉัน</h2>
-          <p className="lq-page-head__sub">
-            ตรวจสอบโควตาวันลา ยื่นคำขอใบลา ดูปฏิทินการลาของทีม และติดตามสถานะการอนุมัติ
-          </p>
+          <h2 className="lq-page-head__title">{t('leave.page.title')}</h2>
+          <p className="lq-page-head__sub">{t('leave.page.sub')}</p>
         </div>
         <div className="lq-toolbar__controls">
           <button
@@ -324,23 +328,22 @@ export default function LeavePage() {
             className="btn btn-secondary lq-touch-btn"
             onClick={() => setShowQuotaTable((v) => !v)}
           >
-            {showQuotaTable ? 'ซ่อนตารางโควตา' : 'แสดงตารางโควตา'}
+            {showQuotaTable ? t('leave.page.hideQuotaTable') : t('leave.page.showQuotaTable')}
           </button>
           <button
             type="button"
             className="btn btn-secondary lq-touch-btn"
             onClick={() => setPolicyOpen(true)}
           >
-            ดูกติกาวันลา
+            {t('leave.page.viewPolicy')}
           </button>
         </div>
       </div>
 
-      {/* SECTION 1: การ์ดโควตาวันลาแบบ Ring Chart + ตารางโควตา */}
       <LeaveQuotaCards quotas={quotas} myLeaves={myLeaves} loading={!quotaPayload} />
 
       {showQuotaTable && (
-        <section className="card card-stack" aria-label="ตารางโควตาวันลาของตนเอง">
+        <section className="card card-stack" aria-label={t('leaveQuota.titleDefault')}>
           <LeaveQuotaTable
             mode="self"
             refreshKey={quotaRefreshKey}
@@ -349,7 +352,6 @@ export default function LeavePage() {
         </section>
       )}
 
-      {/* SECTION 2: แบบฟอร์มยื่นใบลาใหม่ + ปฏิทินการลาของทีม */}
       <LeaveRequestForm
         key={formKey}
         leaveTypes={leaveTypes}
@@ -362,7 +364,6 @@ export default function LeavePage() {
         onSubmitted={handleFormSubmitted}
       />
 
-      {/* แสดงเมื่อได้วันที่จากเซิร์ฟเวอร์แล้ว ปฏิทินจึงเปิดที่เดือนปัจจุบันเสมอ (useState ในปฏิทินอ่านเดือนเริ่มต้นครั้งเดียว) */}
       {leavesMeta.server_date && (
         <TeamLeaveCalendar
           key={leavesMeta.server_date}
@@ -374,57 +375,62 @@ export default function LeavePage() {
         />
       )}
 
-      {/* SECTION 3: ตารางประวัติและติดตามสถานะใบลาของฉัน */}
-      <section className="card card-stack" aria-label="ประวัติและติดตามสถานะใบลาของฉัน">
+      <section className="card card-stack" aria-label={t('leave.page.historyTitle')}>
         <div className="lq-toolbar">
           <div className="lq-toolbar__title-group">
-            <h3 className="lq-toolbar__title">ประวัติและสถานะใบลาของฉัน</h3>
+            <h3 className="lq-toolbar__title">{t('leave.page.historyTitle')}</h3>
             {!leavesLoading && !leavesError && (
-              <StatusBadge variant="neutral" label={`${myLeaves.length} รายการ`} showDot={false} />
+              <StatusBadge
+                variant="neutral"
+                label={t('leave.page.itemCount', { count: myLeaves.length })}
+                showDot={false}
+              />
             )}
           </div>
 
           <div className="lq-filter-row">
             <label htmlFor={yearFilterId} className="sr-only">
-              กรองตามปี
+              {t('leave.page.filterYearAria')}
             </label>
             <select
               id={yearFilterId}
               className="input-control lq-touch-input"
-              aria-label="กรองประวัติใบลาตามปี"
+              aria-label={t('leave.page.filterYearAria')}
               value={filterYear}
               onChange={(e) => {
                 setLeavesLoading(true)
                 setFilterYear(e.target.value)
               }}
             >
-              <option value="">ทุกปี</option>
+              <option value="">{t('leave.page.allYears')}</option>
               {(leavesMeta.available_years || []).map((yr) => (
                 <option key={yr} value={String(yr)}>
-                  ปี {yr} (พ.ศ. {yr + 543})
+                  {t('leave.page.yearOption', { year: yr })}
                 </option>
               ))}
             </select>
 
             <label htmlFor={statusFilterId} className="sr-only">
-              กรองตามสถานะ
+              {t('leave.page.filterStatusAria')}
             </label>
             <select
               id={statusFilterId}
               className="input-control lq-touch-input"
-              aria-label="กรองประวัติใบลาตามสถานะ"
+              aria-label={t('leave.page.filterStatusAria')}
               value={filterStatus}
               onChange={(e) => {
                 setLeavesLoading(true)
                 setFilterStatus(e.target.value)
               }}
             >
-              <option value="">ทุกสถานะ</option>
-              <option value="pending">รออนุมัติ</option>
-              <option value="need_reason">ขอเหตุผลเพิ่ม</option>
-              <option value="approved">อนุมัติแล้ว</option>
-              <option value="rejected">ไม่อนุมัติ</option>
-              {LEAVE_CANCEL_ENABLED && <option value="cancelled">ยกเลิกแล้ว</option>}
+              <option value="">{t('leave.page.allStatuses')}</option>
+              <option value="pending">{t('leave.status.pending')}</option>
+              <option value="need_reason">{t('leave.status.need_reason')}</option>
+              <option value="approved">{t('leave.status.approved')}</option>
+              <option value="rejected">{t('leave.status.rejected')}</option>
+              {LEAVE_CANCEL_ENABLED && (
+                <option value="cancelled">{t('leave.status.cancelled')}</option>
+              )}
             </select>
           </div>
         </div>
@@ -437,14 +443,14 @@ export default function LeavePage() {
               className="btn btn-secondary btn-sm"
               onClick={() => setActionBanner('')}
             >
-              ปิด
+              {t('common.close')}
             </button>
           </div>
         )}
 
         {actionError && (
           <ErrorMessage
-            title="ไม่สามารถดำเนินการกับใบลาได้"
+            title={t('leave.page.actionErrorTitle')}
             error={actionError}
             showCode
             onDismiss={() => setActionError(null)}
@@ -453,12 +459,12 @@ export default function LeavePage() {
 
         {leavesError ? (
           <ErrorMessage
-            title="ไม่สามารถโหลดประวัติใบลาได้"
+            title={t('leave.page.loadErrorTitle')}
             error={leavesError}
             showCode
             onRetry={() => {
               setLeavesLoading(true)
-              setLeavesReloadTick((t) => t + 1)
+              setLeavesReloadTick((tick) => tick + 1)
             }}
           />
         ) : (
@@ -467,7 +473,7 @@ export default function LeavePage() {
             rows={myLeaves}
             rowKey="id"
             loading={leavesLoading}
-            emptyMessage="ยังไม่มีประวัติการยื่นใบลาตามเงื่อนไขที่เลือก"
+            emptyMessage={t('leave.page.emptyHistory')}
           />
         )}
       </section>
@@ -484,14 +490,17 @@ export default function LeavePage() {
 
       <ConfirmDialog
         open={Boolean(cancellingLeave)}
-        title="ยืนยันการยกเลิกคำขอใบลา"
+        title={t('leave.page.cancelDialogTitle')}
         description={
           cancellingLeave
-            ? `ท่านต้องการยกเลิกคำขอ${cancellingLeave.leave_type_name} วันที่ ${formatThaiDateLabel(cancellingLeave.start_date)} ใช่หรือไม่`
+            ? t('leave.page.cancelDialogDesc', {
+                type: cancellingLeave.leave_type_name,
+                date: formatDate(cancellingLeave.start_date),
+              })
             : ''
         }
-        confirmLabel="ยืนยันการยกเลิก"
-        cancelLabel="กลับ"
+        confirmLabel={t('leave.page.cancelConfirm')}
+        cancelLabel={t('leave.page.cancelKeep')}
         variant="danger"
         loading={cancelLoading}
         onConfirm={handleConfirmCancel}

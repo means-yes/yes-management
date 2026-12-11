@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useLang } from '../../../contexts/languageContextValue.js'
 import { listCompanies } from '../../../api/organization.js'
 import {
   getSystemSettings,
@@ -26,73 +27,74 @@ const EMPTY_FORM = {
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 const CARRY_OVER_PATTERN = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
 
-function validateForm(values) {
+function validateForm(values, t) {
   const errors = {}
 
   if (!TIME_PATTERN.test(values.checkin_open_time)) {
-    errors.checkin_open_time = 'กรุณาระบุเวลาเปิดรับการลงเวลาเข้างาน'
+    errors.checkin_open_time = t('settings.rulesErrCheckinOpen')
   }
   if (!TIME_PATTERN.test(values.work_start)) {
-    errors.work_start = 'กรุณาระบุเวลาเข้างาน'
+    errors.work_start = t('settings.rulesErrWorkStart')
   }
   if (!TIME_PATTERN.test(values.late_threshold)) {
-    errors.late_threshold = 'กรุณาระบุเกณฑ์เวลาขาดครึ่งเช้าทันที'
+    errors.late_threshold = t('settings.rulesErrLateThreshold')
   }
   if (!TIME_PATTERN.test(values.half_day_split)) {
-    errors.half_day_split = 'กรุณาระบุเวลาแบ่งครึ่งวัน'
+    errors.half_day_split = t('settings.rulesErrHalfDaySplit')
   }
   if (!TIME_PATTERN.test(values.work_end)) {
-    errors.work_end = 'กรุณาระบุเวลาออกงาน'
+    errors.work_end = t('settings.rulesErrWorkEnd')
   }
 
   if (Object.keys(errors).length === 0) {
     if (values.checkin_open_time > values.work_start) {
-      errors.checkin_open_time = 'เวลาเปิดรับการลงเวลาต้องไม่ช้ากว่าเวลาเข้างาน'
+      errors.checkin_open_time = t('settings.rulesErrCheckinAfterStart')
     }
     if (values.late_threshold < values.work_start) {
-      errors.late_threshold = 'เกณฑ์ขาดครึ่งเช้าต้องไม่ก่อนเวลาเข้างาน'
+      errors.late_threshold = t('settings.rulesErrLateBeforeStart')
     }
     if (values.late_threshold >= values.half_day_split) {
-      errors.half_day_split = 'เวลาแบ่งครึ่งวันต้องช้ากว่าเกณฑ์ขาดครึ่งเช้า'
+      errors.half_day_split = t('settings.rulesErrHalfDayBeforeLate')
     }
     if (values.half_day_split >= values.work_end) {
-      errors.work_end = 'เวลาออกงานต้องช้ากว่าเวลาแบ่งครึ่งวัน'
+      errors.work_end = t('settings.rulesErrWorkEndBeforeHalfDay')
     }
   }
 
   const lateLimit = Number(values.late_count_limit)
   if (!values.late_count_limit || !Number.isInteger(lateLimit) || lateLimit < 1) {
-    errors.late_count_limit = 'กรุณาระบุจำนวนครั้งสายสะสมเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป'
+    errors.late_count_limit = t('settings.rulesErrLateCountLimit')
   }
 
   const reminder = Number(values.reminder_minutes)
   if (values.reminder_minutes === '' || !Number.isInteger(reminder) || reminder < 0) {
-    errors.reminder_minutes = 'กรุณาระบุเวลาแจ้งเตือนเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป'
+    errors.reminder_minutes = t('settings.rulesErrReminderMinutes')
   }
 
   const deadline = Number(values.approval_deadline_days)
   if (!values.approval_deadline_days || !Number.isInteger(deadline) || deadline < 1) {
-    errors.approval_deadline_days = 'กรุณาระบุจำนวนวันกำหนดอนุมัติเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป'
+    errors.approval_deadline_days = t('settings.rulesErrApprovalDeadline')
   }
 
   // Feature 8 · ทดลองงาน: วันแจ้งเตือนต้องน้อยกว่าจำนวนวันทดลองงาน (ตรงกับ SystemSettingRequest)
-  for (const [daysField, alertField, label] of [
-    ['pre_probation_days', 'pre_probation_alert_days', 'ทดลองช่วงแรก'],
-    ['probation_days', 'probation_alert_days', 'ทดลองงาน'],
+  for (const [daysField, alertField, labelKey] of [
+    ['pre_probation_days', 'pre_probation_alert_days', 'settings.rulesLabelPreProbation'],
+    ['probation_days', 'probation_alert_days', 'settings.rulesLabelProbation'],
   ]) {
+    const label = t(labelKey)
     const days = Number(values[daysField])
     const alert = Number(values[alertField])
     if (!values[daysField] || !Number.isInteger(days) || days < 1 || days > 365) {
-      errors[daysField] = `กรุณาระบุจำนวนวัน${label}เป็นจำนวนเต็มระหว่าง 1 ถึง 365`
+      errors[daysField] = t('settings.rulesErrProbationDays', { label })
     }
     if (values[alertField] === '' || !Number.isInteger(alert) || alert < 0 || alert >= days) {
-      errors[alertField] = `วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวัน${label}`
+      errors[alertField] = t('settings.rulesErrProbationAlert', { label })
     }
   }
 
   const carryOver = values.carry_over_until.trim()
   if (carryOver && !CARRY_OVER_PATTERN.test(carryOver)) {
-    errors.carry_over_until = 'รูปแบบต้องเป็น MM-DD (เช่น 03-31) หรือเว้นว่าง'
+    errors.carry_over_until = t('settings.rulesErrCarryOver')
   }
 
   return errors
@@ -104,6 +106,7 @@ function formatCompanyOption(company) {
 }
 
 export default function CompanyRulesTab({ onSuccess }) {
+  const { t } = useLang()
   const [companies, setCompanies] = useState([])
   const [selectedCompanyId, setSelectedCompanyId] = useState('')
   const [form, setForm] = useState(EMPTY_FORM)
@@ -230,12 +233,12 @@ export default function CompanyRulesTab({ onSuccess }) {
   function handleRequestSave(event) {
     event.preventDefault()
     setError(null)
-    const validation = validateForm(form)
+    const validation = validateForm(form, t)
     if (Object.keys(validation).length > 0) {
       setFieldErrors(validation)
       setError({
         code: 'VALIDATION_ERROR',
-        message: 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบช่องที่มีข้อความแจ้งเตือน',
+        message: t('settings.rulesValidationSummary'),
       })
       return
     }
@@ -264,7 +267,7 @@ export default function CompanyRulesTab({ onSuccess }) {
         carry_over_until: form.carry_over_until.trim() || null,
       })
       setConfirmOpen(false)
-      onSuccess?.('บันทึกกติกาบริษัทเรียบร้อยแล้ว การเปลี่ยนแปลงมีผลกับการคำนวณครั้งถัดไปทันที')
+      onSuccess?.(t('settings.rulesSaveSuccess'))
     } catch (err) {
       const normalized = normalizeSettingsError(err)
       setError(normalized)
@@ -278,22 +281,22 @@ export default function CompanyRulesTab({ onSuccess }) {
   }
 
   const selectedCompany = companies.find((c) => String(c.id) === String(selectedCompanyId))
-  const selectedCompanyLabel = selectedCompany ? formatCompanyOption(selectedCompany) : 'บริษัทที่เลือก'
+  const selectedCompanyLabel = selectedCompany ? formatCompanyOption(selectedCompany) : t('settings.rulesSelectedCompanyFallback')
   const isBusy = loadingCompanies || loadingSettings || saving
 
   return (
     <form className="settings-card-stack" onSubmit={handleRequestSave} noValidate>
       <div className="settings-section-head">
         <div>
-          <h2 className="settings-section-title">ตั้งค่ากติกาบริษัท</h2>
+          <h2 className="settings-section-title">{t('settings.rulesTitle')}</h2>
           <p className="settings-section-sub">
-            ปรับกติกาแยกตามบริษัท การเปลี่ยนแปลงจะมีผลกับการคำนวณครั้งถัดไปทันที
+            {t('settings.rulesSubtitle')}
           </p>
         </div>
 
         <div className="settings-section-actions">
           <label className="settings-company-picker" htmlFor={`${idPrefix}-company`}>
-            <span>ชุดค่าของ:</span>
+            <span>{t('settings.rulesCompanyPickerLabel')}</span>
             <select
               id={`${idPrefix}-company`}
               className="input-control"
@@ -302,7 +305,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               disabled={loadingCompanies || saving || companies.length === 0}
             >
               {companies.length === 0 ? (
-                <option value="">กำลังโหลดรายชื่อบริษัท...</option>
+                <option value="">{t('settings.rulesLoadingCompanies')}</option>
               ) : (
                 companies.map((company) => (
                   <option key={company.id} value={String(company.id)}>
@@ -318,7 +321,7 @@ export default function CompanyRulesTab({ onSuccess }) {
             className="btn btn-primary"
             disabled={isBusy || !selectedCompanyId}
           >
-            {saving ? 'กำลังบันทึก...' : 'บันทึกกติกาทั้งหมด'}
+            {saving ? t('settings.rulesSaving') : t('settings.rulesSaveBtn')}
           </button>
         </div>
       </div>
@@ -326,7 +329,7 @@ export default function CompanyRulesTab({ onSuccess }) {
       {error && (
         <ErrorMessage
           error={error}
-          title="ไม่สามารถดำเนินการตั้งค่ากติกาบริษัทได้"
+          title={t('settings.rulesErrorTitle')}
           onRetry={loadingCompanies || !form.work_start ? handleRetryLoad : undefined}
           onDismiss={() => setError(null)}
           showCode
@@ -335,18 +338,18 @@ export default function CompanyRulesTab({ onSuccess }) {
 
       {loadingCompanies || loadingSettings ? (
         <div className="settings-loading-box" role="status" aria-live="polite">
-          กำลังโหลดข้อมูลการตั้งค่าระบบ...
+          {t('settings.rulesLoadingSettings')}
         </div>
       ) : (
         <div className="settings-grid-2">
           <section className="settings-sub-card" aria-labelledby={`${idPrefix}-work-heading`}>
             <h3 id={`${idPrefix}-work-heading`} className="settings-sub-title">
-              เวลาทำงานและการลงเวลา
+              {t('settings.rulesWorkHeading')}
             </h3>
 
             <div className="settings-form-grid">
               <FormField
-                label="เวลาเข้างาน"
+                label={t('settings.rulesWorkStart')}
                 htmlFor={`${idPrefix}-work-start`}
                 required
                 error={fieldErrors.work_start}
@@ -363,7 +366,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               </FormField>
 
               <FormField
-                label="เวลาออกงาน"
+                label={t('settings.rulesWorkEnd')}
                 htmlFor={`${idPrefix}-work-end`}
                 required
                 error={fieldErrors.work_end}
@@ -380,7 +383,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               </FormField>
 
               <FormField
-                label="เวลาเปิดรับการลงเวลาเข้างาน"
+                label={t('settings.rulesCheckinOpen')}
                 htmlFor={`${idPrefix}-checkin-open`}
                 required
                 error={fieldErrors.checkin_open_time}
@@ -397,7 +400,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               </FormField>
 
               <FormField
-                label="เวลาแบ่งครึ่งวัน"
+                label={t('settings.rulesHalfDaySplit')}
                 htmlFor={`${idPrefix}-half-day`}
                 required
                 error={fieldErrors.half_day_split}
@@ -414,7 +417,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               </FormField>
 
               <FormField
-                label="เกณฑ์เวลาขาดครึ่งเช้าทันที"
+                label={t('settings.rulesLateThreshold')}
                 htmlFor={`${idPrefix}-late-threshold`}
                 required
                 error={fieldErrors.late_threshold}
@@ -431,7 +434,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               </FormField>
 
               <FormField
-                label="จำนวนครั้งสายสะสมต่อเดือน = ขาดครึ่งเช้า"
+                label={t('settings.rulesLateCountLimit')}
                 htmlFor={`${idPrefix}-late-limit`}
                 required
                 error={fieldErrors.late_count_limit}
@@ -452,22 +455,27 @@ export default function CompanyRulesTab({ onSuccess }) {
 
             {form.work_start && form.work_end && (
               <div className="settings-info-note">
-                <strong>สรุปกติกาปัจจุบันของ {selectedCompanyLabel}:</strong> เปิดลงเวลา{' '}
-                {form.checkin_open_time || '-'} น. · เวลาทำงาน {form.work_start}–{form.work_end} น.
-                · เกณฑ์ขาดครึ่งเช้าทันทีหลัง {form.late_threshold || '-'} น. · แบ่งครึ่งวันเวลา{' '}
-                {form.half_day_split || '-'} น. · สายสะสมครบ {form.late_count_limit || '-'} ครั้งต่อเดือนคิดเป็นขาดครึ่งเช้า
+                <strong>{t('settings.rulesSummaryPrefix', { company: selectedCompanyLabel })}</strong>{' '}
+                {t('settings.rulesSummaryBody', {
+                  checkinOpen: form.checkin_open_time || '-',
+                  workStart: form.work_start,
+                  workEnd: form.work_end,
+                  lateThreshold: form.late_threshold || '-',
+                  halfDaySplit: form.half_day_split || '-',
+                  lateCountLimit: form.late_count_limit || '-',
+                })}
               </div>
             )}
           </section>
 
           <section className="settings-sub-card" aria-labelledby={`${idPrefix}-policy-heading`}>
             <h3 id={`${idPrefix}-policy-heading`} className="settings-sub-title">
-              การแจ้งเตือน การอนุมัติ และการยกยอดวันลา
+              {t('settings.rulesPolicyHeading')}
             </h3>
 
             <div className="settings-form-grid">
               <FormField
-                label="แจ้งเตือนลงเวลาก่อนเข้างาน (นาที)"
+                label={t('settings.rulesReminderMinutes')}
                 htmlFor={`${idPrefix}-reminder`}
                 required
                 error={fieldErrors.reminder_minutes}
@@ -486,7 +494,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               </FormField>
 
               <FormField
-                label="กำหนดแจ้งเตือนอนุมัติค้างก่อนสิ้นเดือน (วัน)"
+                label={t('settings.rulesApprovalDeadline')}
                 htmlFor={`${idPrefix}-deadline`}
                 required
                 error={fieldErrors.approval_deadline_days}
@@ -508,7 +516,7 @@ export default function CompanyRulesTab({ onSuccess }) {
 
               {/* Feature 8 · ทดลองงาน: นับทุกวันรวมวันหยุด ค่าใหม่มีผลกับรอบทดลองงานที่เริ่มหลังบันทึก */}
               <FormField
-                label="จำนวนวันทดลองช่วงแรก คนต่างชาติ (วัน)"
+                label={t('settings.rulesPreProbationDays')}
                 htmlFor={`${idPrefix}-pre-probation-days`}
                 required
                 error={fieldErrors.pre_probation_days}
@@ -527,7 +535,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               </FormField>
 
               <FormField
-                label="แจ้ง HR ก่อนครบช่วงแรก (วัน)"
+                label={t('settings.rulesPreProbationAlert')}
                 htmlFor={`${idPrefix}-pre-probation-alert-days`}
                 required
                 error={fieldErrors.pre_probation_alert_days}
@@ -546,7 +554,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               </FormField>
 
               <FormField
-                label="จำนวนวันทดลองงาน (วัน)"
+                label={t('settings.rulesProbationDays')}
                 htmlFor={`${idPrefix}-probation-days`}
                 required
                 error={fieldErrors.probation_days}
@@ -565,7 +573,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               </FormField>
 
               <FormField
-                label="แจ้ง HR ก่อนครบทดลองงาน (วัน)"
+                label={t('settings.rulesProbationAlert')}
                 htmlFor={`${idPrefix}-probation-alert-days`}
                 required
                 error={fieldErrors.probation_alert_days}
@@ -585,16 +593,16 @@ export default function CompanyRulesTab({ onSuccess }) {
 
               <div className="settings-field-full">
                 <FormField
-                  label="วันสิ้นสุดการใช้ยอดพักร้อนยกมา"
+                  label={t('settings.rulesCarryOverUntil')}
                   htmlFor={`${idPrefix}-carry-over`}
-                  helperText="รูปแบบ MM-DD (เว้นว่างได้หากไม่มีนโยบายยกยอดวันลาข้ามปี)"
+                  helperText={t('settings.rulesCarryOverHelper')}
                   error={fieldErrors.carry_over_until}
                 >
                   <input
                     id={`${idPrefix}-carry-over`}
                     type="text"
                     className="input-control"
-                    placeholder="MM-DD เช่น 03-31"
+                    placeholder={t('settings.rulesCarryOverPlaceholder')}
                     value={form.carry_over_until}
                     onChange={(event) => handleFieldChange('carry_over_until', event.target.value)}
                     disabled={saving}
@@ -605,7 +613,7 @@ export default function CompanyRulesTab({ onSuccess }) {
             </div>
 
             <div className="settings-info-note">
-              ทุกการบันทึกกติกาจะถูกบันทึกลงประวัติระบบ (Audit Log) อัตโนมัติ พร้อมข้อมูลก่อนและหลังการแก้ไข
+              {t('settings.rulesAuditNote')}
             </div>
           </section>
         </div>
@@ -613,11 +621,11 @@ export default function CompanyRulesTab({ onSuccess }) {
 
       <ConfirmDialog
         open={confirmOpen}
-        title="ยืนยันการบันทึกกติกาบริษัท"
-        description={`การปรับเปลี่ยนกติกาของ ${selectedCompanyLabel} จะมีผลกับการคำนวณการลงเวลา การสาย และการลาในครั้งถัดไปทันที ท่านต้องการบันทึกการเปลี่ยนแปลงใช่หรือไม่`}
+        title={t('settings.rulesConfirmTitle')}
+        description={t('settings.rulesConfirmDesc', { company: selectedCompanyLabel })}
         variant="primary"
-        confirmLabel="ยืนยันการบันทึก"
-        cancelLabel="ยกเลิก"
+        confirmLabel={t('settings.rulesConfirmBtn')}
+        cancelLabel={t('settings.rulesCancelBtn')}
         loading={saving}
         onConfirm={handleConfirmSave}
         onCancel={() => setConfirmOpen(false)}

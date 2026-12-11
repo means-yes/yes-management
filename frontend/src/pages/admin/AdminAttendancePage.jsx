@@ -1,110 +1,105 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import {
-  formatThaiDate,
-  listAdminAttendance,
-  toMappedError,
-} from "../../api/attendance.js";
-import { listCompanies, listTeams } from "../../api/organization.js";
-import LateExemptionModal from "../../components/attendance/LateExemptionModal.jsx";
-import {
-  DataTable,
-  ErrorMessage,
-  StatusBadge,
-} from "../../components/common/index.js";
-import { ROLES } from "../../config/navigation.js";
-import { useAuth } from "../../contexts/authContextValue.js";
-import "./attendance.css";
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { listAdminAttendance, toMappedError } from '../../api/attendance.js'
+import { listCompanies, listTeams } from '../../api/organization.js'
+import LateExemptionModal from '../../components/attendance/LateExemptionModal.jsx'
+import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { ROLES } from '../../config/navigation.js'
+import { useAuth } from '../../contexts/authContextValue.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import { formatDate } from '../attendanceFormat.js'
+import './attendance.css'
 
-const STATUS_MAP = {
-  on_time: { variant: "success", label: "มาตรงเวลา" },
-  late: { variant: "warning", label: "สาย" },
-  absent_half_morning: { variant: "danger", label: "ขาดครึ่งเช้า" },
-  absent: { variant: "danger", label: "ขาดงาน" },
-  exempted: { variant: "info", label: "ยกเว้นสายแล้ว" },
-  on_leave: { variant: "info", label: "ลา" },
-  not_checked_in: { variant: "neutral", label: "ยังไม่ลงเวลา" },
-};
+const STATUS_VARIANTS = {
+  on_time: 'success',
+  late: 'warning',
+  absent_half_morning: 'danger',
+  absent: 'danger',
+  exempted: 'info',
+  on_leave: 'info',
+  not_checked_in: 'neutral',
+}
 
 export default function AdminAttendancePage() {
-  const { user, role } = useAuth();
-  const isSuperAdmin = role === ROLES.SA;
-  const canManageExemption = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role);
+  const { user, role } = useAuth()
+  const { t } = useLang()
+  const isSuperAdmin = role === ROLES.SA
+  const canManageExemption = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
 
-  const searchId = useId();
-  const companyId = useId();
-  const teamId = useId();
-  const statusId = useId();
-  const dateFromId = useId();
-  const dateToId = useId();
+  const searchId = useId()
+  const companyId = useId()
+  const teamId = useId()
+  const statusId = useId()
+  const dateFromId = useId()
+  const dateToId = useId()
 
-  const [companies, setCompanies] = useState([]);
-  const [teams, setTeams] = useState([]);
+  const [companies, setCompanies] = useState([])
+  const [teams, setTeams] = useState([])
 
-  const [q, setQ] = useState("");
-  const [debouncedQ, setDebouncedQ] = useState("");
-  const [selectedCompany, setSelectedCompany] = useState("");
-  const [selectedTeam, setSelectedTeam] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [q, setQ] = useState('')
+  const [debouncedQ, setDebouncedQ] = useState('')
+  const [selectedCompany, setSelectedCompany] = useState('')
+  const [selectedTeam, setSelectedTeam] = useState('')
+  const [selectedStatus, setSelectedStatus] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
 
-  const [rows, setRows] = useState([]);
+  const [rows, setRows] = useState([])
   const [kpi, setKpi] = useState({
     on_time: 0,
     late: 0,
     absent_or_half: 0,
     leave_or_exempted: 0,
-  });
-  const [rules, setRules] = useState(null);
-  const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 });
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
+  })
+  const [rules, setRules] = useState(null)
+  const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 })
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
 
   const [exemptModal, setExemptModal] = useState({
     open: false,
     record: null,
     key: 0,
-  });
-  const [successBanner, setSuccessBanner] = useState("");
+  })
+  const [successBanner, setSuccessBanner] = useState('')
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedQ(q.trim());
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [q]);
+      setDebouncedQ(q.trim())
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [q])
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
+    let cancelled = false
+    ;(async () => {
       try {
         const [compRes, teamRes] = await Promise.all([
           isSuperAdmin
             ? listCompanies().catch(() => ({ data: [] }))
             : Promise.resolve({ data: [] }),
           listTeams().catch(() => ({ data: [] })),
-        ]);
+        ])
         if (!cancelled) {
-          setCompanies(compRes?.data || []);
-          setTeams(teamRes?.data || []);
+          setCompanies(compRes?.data || [])
+          setTeams(teamRes?.data || [])
         }
       } catch {
-        // คงค่าว่างหากโหลดตัวเลือกไม่สำเร็จ
+        // Keep empty options on failure
       }
-    })();
+    })()
     return () => {
-      cancelled = true;
-    };
-  }, [isSuperAdmin]);
+      cancelled = true
+    }
+  }, [isSuperAdmin])
 
   const loadAttendance = useCallback(
     async (page = 1) => {
-      setLoading(true);
-      setLoadError(null);
+      setLoading(true)
+      setLoadError(null)
       try {
         const res = await listAdminAttendance({
           q: debouncedQ,
-          company_id: isSuperAdmin ? selectedCompany : "",
+          company_id: isSuperAdmin ? selectedCompany : '',
           team_id: selectedTeam,
           status: selectedStatus,
           date_from: dateFrom,
@@ -113,19 +108,19 @@ export default function AdminAttendancePage() {
           per_page: 20,
           actorRole: role,
           actorCompanyId: user?.company_id ?? null,
-        });
-        setRows(res?.data || []);
-        if (res?.meta?.kpi) setKpi(res.meta.kpi);
-        if (res?.meta?.rules) setRules(res.meta.rules);
+        })
+        setRows(res?.data || [])
+        if (res?.meta?.kpi) setKpi(res.meta.kpi)
+        if (res?.meta?.rules) setRules(res.meta.rules)
         setMeta({
           current_page: res?.meta?.current_page || 1,
           last_page: res?.meta?.last_page || 1,
           total: res?.meta?.total || 0,
-        });
+        })
       } catch (err) {
-        setLoadError(toMappedError(err));
+        setLoadError(toMappedError(err))
       } finally {
-        setLoading(false);
+        setLoading(false)
       }
     },
     [
@@ -139,206 +134,196 @@ export default function AdminAttendancePage() {
       role,
       user,
     ],
-  );
+  )
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (cancelled) return;
-      await loadAttendance(1);
-    })();
+    let cancelled = false
+    ;(async () => {
+      if (cancelled) return
+      await loadAttendance(1)
+    })()
     return () => {
-      cancelled = true;
-    };
-  }, [loadAttendance]);
+      cancelled = true
+    }
+  }, [loadAttendance])
 
   const openExemptModal = useCallback((record) => {
     setExemptModal((prev) => ({
       open: true,
       record,
       key: prev.key + 1,
-    }));
-  }, []);
+    }))
+  }, [])
 
   const closeExemptModal = useCallback(() => {
-    setExemptModal((prev) => ({ ...prev, open: false }));
-  }, []);
+    setExemptModal((prev) => ({ ...prev, open: false }))
+  }, [])
 
   const handleExempted = useCallback(() => {
-    setSuccessBanner("บันทึกการยกเว้นการสายเรียบร้อยแล้ว");
-    loadAttendance(meta.current_page);
-  }, [loadAttendance, meta.current_page]);
+    setSuccessBanner(t('adminAttendance.exemptedSuccess'))
+    loadAttendance(meta.current_page)
+  }, [loadAttendance, meta.current_page, t])
 
-  const lateThreshold = rules?.late_threshold_count || null;
+  const lateThreshold = rules?.late_threshold_count || null
 
   const columns = useMemo(() => {
     const base = [
       {
-        key: "employee",
-        label: "รหัส / พนักงาน",
+        key: 'employee',
+        label: t('adminAttendance.colEmployee'),
         render: (row) => (
           <div className="att-cell-stack">
             <strong>{row.full_name}</strong>
             <span className="att-cell-sub">
               {row.employee_code}
-              {isSuperAdmin && row.company_name ? ` · ${row.company_name}` : ""}
+              {isSuperAdmin && row.company_name ? ` · ${row.company_name}` : ''}
             </span>
           </div>
         ),
       },
       {
-        key: "team_name",
-        label: "ทีม",
-        render: (row) => row.team_name || "-",
+        key: 'team_name',
+        label: t('adminAttendance.colTeam'),
+        render: (row) => row.team_name || '-',
       },
       {
-        key: "work_date",
-        label: "วันที่",
-        render: (row) => formatThaiDate(row.work_date),
+        key: 'work_date',
+        label: t('adminAttendance.colDate'),
+        render: (row) => formatDate(row.work_date),
       },
       {
-        key: "times",
-        label: "เวลาเข้า–ออก",
-        render: (row) =>
-          `${row.check_in_at ? `${row.check_in_at} น.` : "-"} – ${row.check_out_at ? `${row.check_out_at} น.` : "-"}`,
+        key: 'times',
+        label: t('adminAttendance.colTimes'),
+        render: (row) => `${row.check_in_at || '-'} – ${row.check_out_at || '-'}`,
       },
       {
-        key: "status",
-        label: "สถานะ",
+        key: 'status',
+        label: t('adminAttendance.colStatus'),
         render: (row) => {
-          const info = STATUS_MAP[row.status] || STATUS_MAP.not_checked_in;
-          return <StatusBadge variant={info.variant} label={info.label} />;
+          const key = STATUS_VARIANTS[row.status] ? row.status : 'not_checked_in'
+          return (
+            <StatusBadge variant={STATUS_VARIANTS[key]} label={t(`attendance.status.${key}`)} />
+          )
         },
       },
       {
-        key: "late_count_ytd",
-        label: "สายสะสมปีนี้",
+        key: 'late_count_ytd',
+        label: t('adminAttendance.colLateYtd'),
         render: (row) => {
-          const count = row.late_count_ytd ?? 0;
+          const count = row.late_count_ytd ?? 0
           const label = lateThreshold
-            ? `${count} / ${lateThreshold} ครั้ง`
-            : `${count} ครั้ง`;
+            ? t('adminAttendance.lateCountOf', { count, threshold: lateThreshold })
+            : t('adminAttendance.lateCountOnly', { count })
           const variant =
             lateThreshold && count >= lateThreshold
-              ? "danger"
+              ? 'danger'
               : lateThreshold && count >= Math.max(lateThreshold - 1, 1)
-                ? "warning"
-                : "neutral";
-          return <StatusBadge variant={variant} label={label} />;
+                ? 'warning'
+                : 'neutral'
+          return <StatusBadge variant={variant} label={label} />
         },
       },
       {
-        key: "late_exemption_reason",
-        label: "หมายเหตุยกเว้นสาย",
-        render: (row) => row.late_exemption_reason || "-",
+        key: 'late_exemption_reason',
+        label: t('adminAttendance.colExemption'),
+        render: (row) => row.late_exemption_reason || '-',
       },
-    ];
+    ]
 
     if (canManageExemption) {
       base.push({
-        key: "actions",
-        label: "จัดการ",
-        align: "right",
+        key: 'actions',
+        label: t('adminAttendance.colAction'),
+        align: 'right',
         render: (row) => {
           const canExempt =
-            (row.status === "late" || row.status === "absent_half_morning") &&
-            !row.is_late_exempted;
-          if (!canExempt) return "-";
+            (row.status === 'late' || row.status === 'absent_half_morning') &&
+            !row.is_late_exempted
+          if (!canExempt) return '-'
           return (
             <button
               type="button"
               className="att-btn att-btn--secondary att-btn--sm"
               onClick={() => openExemptModal(row)}
             >
-              ยกเว้นการสาย
+              {t('adminAttendance.exemptBtn')}
             </button>
-          );
+          )
         },
-      });
+      })
     }
 
-    return base;
-  }, [isSuperAdmin, canManageExemption, lateThreshold, openExemptModal]);
+    return base
+  }, [isSuperAdmin, canManageExemption, lateThreshold, openExemptModal, t])
 
   return (
     <div className="att-page">
-      <div
-        className="att-banner att-banner--info att-banner--between"
-        role="status"
-      >
+      <div className="att-banner att-banner--info att-banner--between" role="status">
         <span>
           {isSuperAdmin
-            ? "ขอบเขตข้อมูล: ทั้ง 2 บริษัท (สามารถเลือกกรองเฉพาะบริษัทได้)"
-            : `ขอบเขตข้อมูล: เฉพาะบริษัทที่สังกัด (${user?.company_name || "บริษัทของท่าน"})`}
+            ? t('adminAttendance.scopeAll')
+            : t('adminAttendance.scopeCompany', {
+                company: user?.company_name || t('adminAttendance.yourCompany'),
+              })}
         </span>
-        <StatusBadge variant="info" label={`${meta.total} รายการ`} />
+        <StatusBadge
+          variant="info"
+          label={t('adminAttendance.recordCount', { count: meta.total })}
+        />
       </div>
 
       {successBanner && (
-        <div
-          className="att-banner att-banner--success"
-          role="status"
-          aria-live="polite"
-        >
+        <div className="att-banner att-banner--success" role="status" aria-live="polite">
           <span>{successBanner}</span>
           <button
             type="button"
             className="att-btn att-btn--secondary att-btn--sm"
-            onClick={() => setSuccessBanner("")}
+            onClick={() => setSuccessBanner('')}
           >
-            ปิด
+            {t('common.close')}
           </button>
         </div>
       )}
 
-      {/* KPI 4 Cards */}
-      <section className="att-kpi-grid" aria-label="สรุปสถานะการลงเวลาพนักงาน">
+      <section className="att-kpi-grid" aria-label={t('adminAttendance.kpiAria')}>
         <div className="att-kpi-card">
-          <span className="att-kpi-card__label">มาตรงเวลา</span>
-          <span className="att-kpi-card__value att-kpi-card__value--success">
-            {kpi.on_time}
-          </span>
+          <span className="att-kpi-card__label">{t('adminAttendance.kpiOnTime')}</span>
+          <span className="att-kpi-card__value att-kpi-card__value--success">{kpi.on_time}</span>
         </div>
         <div className="att-kpi-card">
-          <span className="att-kpi-card__label">สาย</span>
-          <span className="att-kpi-card__value att-kpi-card__value--warning">
-            {kpi.late}
-          </span>
+          <span className="att-kpi-card__label">{t('adminAttendance.kpiLate')}</span>
+          <span className="att-kpi-card__value att-kpi-card__value--warning">{kpi.late}</span>
         </div>
         <div className="att-kpi-card">
-          <span className="att-kpi-card__label">ขาดครึ่งเช้า / ขาดงาน</span>
+          <span className="att-kpi-card__label">{t('adminAttendance.kpiAbsentHalf')}</span>
           <span className="att-kpi-card__value att-kpi-card__value--danger">
             {kpi.absent_or_half}
           </span>
         </div>
         <div className="att-kpi-card">
-          <span className="att-kpi-card__label">ลา / ยกเว้นสายแล้ว</span>
+          <span className="att-kpi-card__label">{t('adminAttendance.kpiLeaveExempted')}</span>
           <span className="att-kpi-card__value att-kpi-card__value--info">
             {kpi.leave_or_exempted}
           </span>
         </div>
       </section>
 
-      <section className="att-card" aria-label="ตารางการลงเวลาของพนักงาน">
+      <section className="att-card" aria-label={t('adminAttendance.tableAria')}>
         {loadError && (
-          <ErrorMessage
-            error={loadError}
-            onRetry={() => loadAttendance(1)}
-            showCode
-          />
+          <ErrorMessage error={loadError} onRetry={() => loadAttendance(1)} showCode />
         )}
 
         <div className="att-filter-bar">
           <div className="att-filter-item att-filter-item--grow">
             <label className="att-filter-label" htmlFor={searchId}>
-              ค้นหาพนักงาน
+              {t('adminAttendance.searchLabel')}
             </label>
             <input
               id={searchId}
               type="search"
               className="att-input"
               value={q}
-              placeholder="ค้นหาชื่อหรือรหัสพนักงาน..."
+              placeholder={t('adminAttendance.searchPlaceholder')}
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
@@ -346,7 +331,7 @@ export default function AdminAttendancePage() {
           {isSuperAdmin && (
             <div className="att-filter-item">
               <label className="att-filter-label" htmlFor={companyId}>
-                บริษัท
+                {t('adminAttendance.companyLabel')}
               </label>
               <select
                 id={companyId}
@@ -354,11 +339,11 @@ export default function AdminAttendancePage() {
                 value={selectedCompany}
                 onChange={(e) => setSelectedCompany(e.target.value)}
               >
-                <option value="">ทุกบริษัท</option>
+                <option value="">{t('adminAttendance.allCompanies')}</option>
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
-                    {c.branch ? ` (${c.branch})` : ""}
+                    {c.branch ? ` (${c.branch})` : ''}
                   </option>
                 ))}
               </select>
@@ -367,7 +352,7 @@ export default function AdminAttendancePage() {
 
           <div className="att-filter-item">
             <label className="att-filter-label" htmlFor={teamId}>
-              ทีม
+              {t('adminAttendance.teamLabel')}
             </label>
             <select
               id={teamId}
@@ -375,10 +360,10 @@ export default function AdminAttendancePage() {
               value={selectedTeam}
               onChange={(e) => setSelectedTeam(e.target.value)}
             >
-              <option value="">ทุกทีม</option>
-              {teams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
+              <option value="">{t('adminAttendance.allTeams')}</option>
+              {teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name}
                 </option>
               ))}
             </select>
@@ -386,7 +371,7 @@ export default function AdminAttendancePage() {
 
           <div className="att-filter-item">
             <label className="att-filter-label" htmlFor={statusId}>
-              สถานะ
+              {t('adminAttendance.statusLabel')}
             </label>
             <select
               id={statusId}
@@ -394,19 +379,21 @@ export default function AdminAttendancePage() {
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
             >
-              <option value="">ทุกสถานะ</option>
-              <option value="on_time">มาตรงเวลา</option>
-              <option value="late">สาย</option>
-              <option value="absent_half_morning">ขาดครึ่งเช้า</option>
-              <option value="absent">ขาดงาน</option>
-              <option value="exempted">ยกเว้นสายแล้ว</option>
-              <option value="on_leave">ลา</option>
+              <option value="">{t('adminAttendance.allStatuses')}</option>
+              <option value="on_time">{t('attendance.status.on_time')}</option>
+              <option value="late">{t('attendance.status.late')}</option>
+              <option value="absent_half_morning">
+                {t('attendance.status.absent_half_morning')}
+              </option>
+              <option value="absent">{t('attendance.status.absent')}</option>
+              <option value="exempted">{t('attendance.status.exempted')}</option>
+              <option value="on_leave">{t('attendance.status.on_leave')}</option>
             </select>
           </div>
 
           <div className="att-filter-item">
             <label className="att-filter-label" htmlFor={dateFromId}>
-              วันที่เริ่มต้น
+              {t('adminAttendance.dateFrom')}
             </label>
             <input
               id={dateFromId}
@@ -419,7 +406,7 @@ export default function AdminAttendancePage() {
 
           <div className="att-filter-item">
             <label className="att-filter-label" htmlFor={dateToId}>
-              วันที่สิ้นสุด
+              {t('adminAttendance.dateTo')}
             </label>
             <input
               id={dateToId}
@@ -435,7 +422,7 @@ export default function AdminAttendancePage() {
           columns={columns}
           rows={rows}
           loading={loading}
-          emptyMessage="ไม่พบข้อมูลการลงเวลาของพนักงานที่ตรงกับเงื่อนไขการค้นหา"
+          emptyMessage={t('adminAttendance.emptyMessage')}
           pagination={{
             page: meta.current_page,
             totalPages: meta.last_page,
@@ -453,5 +440,5 @@ export default function AdminAttendancePage() {
         onExempted={handleExempted}
       />
     </div>
-  );
+  )
 }
