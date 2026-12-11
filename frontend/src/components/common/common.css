@@ -772,6 +772,10 @@
     gap: 14px;
   }
 
+  .mob-menu-btn {
+    display: none;
+  }
+
   .app-topbar {
     flex-direction: column;
     align-items: stretch;

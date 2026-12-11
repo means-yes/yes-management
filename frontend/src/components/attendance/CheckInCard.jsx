@@ -272,7 +272,7 @@ export default function CheckInCard({
           <h2 className="att-card__title">{t('checkInCard.title')}</h2>
           <p className="att-card__desc">{workScheduleText}</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="att-card__header-actions">
           <StatusBadge variant="info" label={dateDisplay} showDot={false} />
           <button
             type="button"
@@ -343,8 +343,7 @@ export default function CheckInCard({
 
       {/* สรุปเวลาเข้า / ออก / ชั่วโมงทำงานรวม (UI ใหม่) */}
       <div
-        className="att-mini-kpi-grid"
-        style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginTop: 'var(--space-4)' }}
+        className="att-summary-kpi-grid"
       >
         <div className="att-mini-kpi">
           <span className="att-mini-kpi__label">{t('checkInCard.checkInTime')}</span>

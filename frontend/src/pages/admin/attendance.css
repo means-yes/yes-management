@@ -1043,3 +1043,102 @@
     border: 2px solid var(--bg-card);
   }
 }
+
+/* ================= CheckInCard Header & 3-Column Summary ================= */
+
+.att-card__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.att-clock-value {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.att-summary-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+/* ================= Mobile Responsive Overrides (<= 767px) ================= */
+
+@media (max-width: 767px) {
+  .att-page {
+    gap: var(--space-4);
+    padding-bottom: var(--space-6);
+  }
+
+  .att-card {
+    padding: var(--space-4);
+    gap: var(--space-3);
+  }
+
+  .att-card__header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .att-card__header-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .att-card__header > .att-btn {
+    width: 100%;
+  }
+
+  .att-clock-row {
+    padding: var(--space-3);
+    gap: var(--space-3);
+  }
+
+  .att-clock-value {
+    font-size: 1.5rem;
+  }
+
+  /* 3 ช่องสรุป: แถวบน Check-in | Check-out (2 คอลัมน์), แถวล่าง Total Working Hours (เต็มความกว้าง) */
+  .att-summary-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .att-summary-kpi-grid .att-mini-kpi:last-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .att-mini-kpi {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .att-mini-kpi__value {
+    font-size: var(--text-lg);
+  }
+
+  /* ปฏิทินรายวันบนมือถือให้กระชับขึ้น ไม่ยืดจอเกินไป */
+  .att-hm-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  .att-hm-legend {
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .att-hm-cell {
+    min-height: 52px;
+    padding: 5px 2px;
+  }
+
+  .att-hm-num {
+    font-size: 12px;
+  }
+}
