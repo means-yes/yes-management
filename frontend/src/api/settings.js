@@ -478,6 +478,7 @@ export async function updateSystemSettings(payload) {
       late_count_limit: Number(payload.late_count_limit),
       reminder_minutes: Number(payload.reminder_minutes),
       approval_deadline_days: Number(payload.approval_deadline_days),
+      leave_hours_per_day: Number(payload.leave_hours_per_day || 8),
       carry_over_until: String(payload.carry_over_until || '').trim() || null,
       updated_at: nextMockTimestamp(),
     }
@@ -513,6 +514,8 @@ export async function updateSystemSettings(payload) {
     late_count_limit: Number(payload.late_count_limit),
     reminder_minutes: Number(payload.reminder_minutes),
     approval_deadline_days: Number(payload.approval_deadline_days),
+    // Feature 5 · ชั่วโมงทำงานต่อวันสำหรับลารายชั่วโมง
+    leave_hours_per_day: Number(payload.leave_hours_per_day),
     // Feature 8 · Backend บังคับส่งครบทุกค่า (SystemSettingRequest) ถ้าขาดจะได้ 422 ทั้งฟอร์ม
     pre_probation_days: Number(payload.pre_probation_days),
     pre_probation_alert_days: Number(payload.pre_probation_alert_days),
@@ -544,6 +547,7 @@ export async function createLeaveType(payload) {
       id: nextLeaveTypeId++,
       name: payload.name.trim(),
       default_days: Number(payload.default_days),
+      max_days: payload.max_days === null || payload.max_days === undefined ? null : Number(payload.max_days),
       team_overlap_ok: Boolean(payload.team_overlap_ok),
       cert_required_days: Number(payload.cert_required_days || 0),
       probation_exempt: Boolean(payload.probation_exempt),
@@ -570,6 +574,8 @@ export async function createLeaveType(payload) {
   return api.post('/v1/leave-types', {
     name: payload.name.trim(),
     default_days: Number(payload.default_days),
+    // วันลาสูงสุดรวมไม่รับค่าจ้าง · null = ไม่จำกัด
+    max_days: payload.max_days === null || payload.max_days === undefined ? null : Number(payload.max_days),
     team_overlap_ok: Boolean(payload.team_overlap_ok),
     cert_required_days: Number(payload.cert_required_days) > 0 ? Number(payload.cert_required_days) : null,
     probation_exempt: Boolean(payload.probation_exempt),
@@ -595,6 +601,7 @@ export async function updateLeaveType(id, payload) {
       ...target,
       name: payload.name.trim(),
       default_days: Number(payload.default_days),
+      max_days: payload.max_days === null || payload.max_days === undefined ? null : Number(payload.max_days),
       team_overlap_ok: Boolean(payload.team_overlap_ok),
       cert_required_days: Number(payload.cert_required_days || 0),
       probation_exempt: Boolean(payload.probation_exempt),
@@ -620,6 +627,8 @@ export async function updateLeaveType(id, payload) {
   return api.put(`/v1/leave-types/${id}`, {
     name: payload.name.trim(),
     default_days: Number(payload.default_days),
+    // วันลาสูงสุดรวมไม่รับค่าจ้าง · null = ไม่จำกัด
+    max_days: payload.max_days === null || payload.max_days === undefined ? null : Number(payload.max_days),
     team_overlap_ok: Boolean(payload.team_overlap_ok),
     cert_required_days: Number(payload.cert_required_days) > 0 ? Number(payload.cert_required_days) : null,
     probation_exempt: Boolean(payload.probation_exempt),

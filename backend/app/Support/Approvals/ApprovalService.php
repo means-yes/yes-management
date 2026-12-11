@@ -91,12 +91,26 @@ class ApprovalService
         $quotaId = QuotaManager::forYear($leave->employee, $year)->firstWhere('leave_type_id', $leave->leave_type_id)?->id;
         $quota = LeaveQuota::whereKey($quotaId)->lockForUpdate()->first();
 
-        if ($quota === null || $days > $quota->remaining()) {
+        if ($quota === null) {
             throw new ApiException(409, 'LEAVE_QUOTA_EXCEEDED', 'วันลาคงเหลือของพนักงานไม่เพียงพอสำหรับใบลานี้แล้ว');
         }
 
-        $quota->update(['used_days' => $quota->used_days + $days]);
-        $leave->update(['status' => LeaveRequest::APPROVED, 'approver_id' => $actor->id]);
+        // แยกวันรับค่าจ้างจากคงเหลือ ณ ตอนอนุมัติ ส่วนที่เกินเป็นไม่รับค่าจ้าง ได้ไม่เกินวันลาสูงสุดต่อปี (ทีมตกลง 11 ธ.ค. 2569)
+        $paid = round(min($days, max(0.0, $quota->remaining())), 3);
+        $unpaid = round($days - $paid, 3);
+        if ($unpaid > 0) {
+            $cap = LeaveService::yearCap($leave->leaveType, $quota);
+            $approved = LeaveRequest::with(['employee.employment', 'leaveType'])
+                ->where('employee_id', $leave->employee_id)->where('leave_type_id', $leave->leave_type_id)
+                ->where('status', LeaveRequest::APPROVED)->whereYear('start_date', $year)->get()
+                ->sum(fn (LeaveRequest $l) => LeaveService::daysOf($l));
+            if (! LeaveService::allowsUnpaid($leave->leaveType) || ($cap !== null && $approved + $days > $cap + 0.0001)) {
+                throw new ApiException(409, 'LEAVE_QUOTA_EXCEEDED', 'วันลาคงเหลือของพนักงานไม่เพียงพอสำหรับใบลานี้แล้ว');
+            }
+        }
+
+        $quota->update(['used_days' => $quota->used_days + $paid]);
+        $leave->update(['status' => LeaveRequest::APPROVED, 'approver_id' => $actor->id, 'paid_days' => $paid, 'unpaid_days' => $unpaid]);
     }
 
     /** ขอเหตุผลเพิ่มได้เมื่อพนักงานยังมีสิทธิ์แก้เหตุผล มิฉะนั้นพนักงานจะแก้ไม่ได้และคำขอค้าง */

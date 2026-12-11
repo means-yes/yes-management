@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { formatDays, roundHalfDay } from '../../api/leaveQuota.js'
+import { formatDays, quotaUnpaidSummary, roundHalfDay } from '../../api/leaveQuota.js'
 import './leave-quota.css'
 
 const RING_RADIUS = 23
@@ -15,7 +15,9 @@ const RING_TONES = [
 /**
  * การ์ดโควตาวันลาแบบ SVG Ring Chart (อ้างอิง mockup leave.html SECTION 1)
  * แสดงยอดคงเหลือ / สิทธิ์ต่อปี / ยกมา / รออนุมัติ แยกตามประเภทลาจาก API
+ * วงแหวนและตัวเลขหลักคือวันรับค่าจ้าง · บรรทัดล่างแสดงวันลาสูงสุดรวมไม่รับค่าจ้าง (11 ธ.ค. 2569)
  */
+
 export default function LeaveQuotaCards({ quotas = [], myLeaves = [], loading = false }) {
   const pendingByType = useMemo(() => {
     const map = new Map()
@@ -63,15 +65,16 @@ export default function LeaveQuotaCards({ quotas = [], myLeaves = [], loading = 
               <span className="lq-kpi-card__label">{item.leave_type_name}</span>
               <div className="lq-kpi-card__val-row">
                 <span className="lq-kpi-card__val">{formatDays(remaining)}</span>
-                <span className="lq-kpi-card__unit">วันคงเหลือ</span>
+                <span className="lq-kpi-card__unit">วันรับค่าจ้างคงเหลือ</span>
               </div>
               <div className="lq-kpi-card__meta">
-                <span>สิทธิ์ {formatDays(item.entitled_days)} วัน</span>
+                <span>สิทธิ์รับค่าจ้าง {formatDays(item.entitled_days)} วัน</span>
                 {item.carried_days > 0 && <span>· ยกมา {formatDays(item.carried_days)} วัน</span>}
                 {pending > 0 && (
                   <span className="lq-kpi-card__pending">· รออนุมัติ {formatDays(pending)} วัน</span>
                 )}
               </div>
+              {quotaUnpaidSummary(item) && <div className="lq-kpi-card__meta">{quotaUnpaidSummary(item)}</div>}
             </div>
 
             <div className="lq-ring-wrap" aria-hidden="true">

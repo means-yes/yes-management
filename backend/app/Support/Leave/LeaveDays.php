@@ -2,13 +2,15 @@
 
 namespace App\Support\Leave;
 
+use App\Models\SystemSetting;
 use Carbon\CarbonInterface;
 use Carbon\CarbonPeriod;
 
 /**
  * นับจำนวนวันลา (Feature 5 · test-plan Q6, Q7, Q14) ไม่ใช้ฐานข้อมูล
  * ไม่นับเสาร์-อาทิตย์และวันหยุดในปฏิทินของพนักงาน ยกเว้นประเภทที่ counts_holidays = true (ลาคลอด นับทุกวันตามกฎหมายแรงงาน)
- * ลาครึ่งวัน (am / pm) นับ 0.5 วัน · หน้าจอ (LeaveRequestForm) ใช้วิธีนับเดียวกัน
+ * ลาครึ่งวัน (am / pm) นับ 0.5 วัน · ลารายชั่วโมงนับ ชั่วโมง ÷ ชั่วโมงทำงานต่อวัน (SYSTEM_SETTING.leave_hours_per_day)
+ * หน้าจอ (LeaveRequestForm) ใช้วิธีนับเดียวกัน
  */
 class LeaveDays
 {
@@ -30,9 +32,14 @@ class LeaveDays
     }
 
     /** @param  array<string, true>  $holidays */
-    public static function count(CarbonInterface $start, CarbonInterface $end, string $period, array $holidays, bool $countsHolidays): float
-    {
+    public static function count(
+        CarbonInterface $start, CarbonInterface $end, string $period, array $holidays, bool $countsHolidays,
+        ?float $hours = null, ?float $hoursPerDay = null,
+    ): float {
         $dates = self::chargeableDates($start, $end, $holidays, $countsHolidays);
+        if ($period === 'hourly') {
+            return $dates === [] || ! $hours || ! $hoursPerDay ? 0.0 : self::hoursToDays($hours, $hoursPerDay);
+        }
         if ($period !== 'full') {
             return $dates === [] ? 0.0 : 0.5;
         }
@@ -40,15 +47,58 @@ class LeaveDays
         return (float) count($dates);
     }
 
-    /** ช่วงลา 2 ช่วงซ้อนกันหรือไม่ · ครึ่งเช้ากับครึ่งบ่ายของวันเดียวกันไม่ซ้อนกัน */
+    /** แปลงชั่วโมงเป็นวัน ทศนิยม 3 ตำแหน่ง (เช่น 1 ชม. ÷ 8 = 0.125) */
+    public static function hoursToDays(float $hours, float $hoursPerDay): float
+    {
+        return round($hours / $hoursPerDay, 3);
+    }
+
+    /** "HH:MM" หรือ "HH:MM:SS" เป็นนาทีนับจากเที่ยงคืน */
+    public static function minutes(string $time): int
+    {
+        [$h, $m] = array_map('intval', explode(':', $time));
+
+        return $h * 60 + $m;
+    }
+
+    /**
+     * ช่วงเวลา (นาที) ของใบลาไม่ถึงวัน · full คืน null (ทั้งวัน)
+     * am = เข้างาน–half_day_split · pm = half_day_split–เลิกงาน · hourly = start_time–end_time (อ่านจาก SYSTEM_SETTING ทุกครั้ง)
+     *
+     * @return array{0: int, 1: int}|null
+     */
+    public static function window(string $period, ?string $startTime, ?string $endTime, ?SystemSetting $setting): ?array
+    {
+        return match (true) {
+            $period === 'hourly' && $startTime !== null && $endTime !== null => [self::minutes($startTime), self::minutes($endTime)],
+            $period === 'am' && $setting !== null => [self::minutes($setting->work_start), self::minutes($setting->half_day_split)],
+            $period === 'pm' && $setting !== null => [self::minutes($setting->half_day_split), self::minutes($setting->work_end)],
+            default => null,
+        };
+    }
+
+    /**
+     * ช่วงลา 2 ช่วงซ้อนกันหรือไม่ · ใบไม่ถึงวัน (ครึ่งเช้า ครึ่งบ่าย รายชั่วโมง) ของวันเดียวกันซ้อนเมื่อช่วงเวลาทับกัน
+     * ไม่ส่งช่วงเวลามา: ครึ่งเช้ากับครึ่งบ่ายไม่ซ้อนกัน ส่วนรายชั่วโมงถือว่าซ้อนกับใบไม่ถึงวันอื่นทุกใบ (ปลอดภัยไว้ก่อน)
+     *
+     * @param  array{0: int, 1: int}|null  $aWindow
+     * @param  array{0: int, 1: int}|null  $bWindow
+     */
     public static function overlaps(
         CarbonInterface $aStart, CarbonInterface $aEnd, string $aPeriod,
         CarbonInterface $bStart, CarbonInterface $bEnd, string $bPeriod,
+        ?array $aWindow = null, ?array $bWindow = null,
     ): bool {
         if ($aStart->gt($bEnd) || $bStart->gt($aEnd)) {
             return false;
         }
+        if ($aPeriod === 'full' || $bPeriod === 'full') {
+            return true;
+        }
+        if ($aWindow !== null && $bWindow !== null) {
+            return $aWindow[0] < $bWindow[1] && $bWindow[0] < $aWindow[1];
+        }
 
-        return ! ($aPeriod !== 'full' && $bPeriod !== 'full' && $aPeriod !== $bPeriod);
+        return $aPeriod === $bPeriod || $aPeriod === 'hourly' || $bPeriod === 'hourly';
     }
 }

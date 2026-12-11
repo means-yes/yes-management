@@ -63,12 +63,24 @@ export default function LeavePolicyModal({ open, onClose }) {
     {
       key: 'max_days_per_year',
       label: 'สิทธิ์ต่อปี',
+      // วันรับค่าจ้าง และวันลาสูงสุดรวมไม่รับค่าจ้าง (11 ธ.ค. 2569)
       render: (row) => (
-        <span className="lq-num lq-num--strong">
-          {row.max_days_per_year !== null && row.max_days_per_year !== undefined
-            ? `${row.max_days_per_year} วัน`
-            : 'ตามที่บริษัทกำหนด'}
-        </span>
+        <div>
+          <span className="lq-num lq-num--strong">
+            {row.max_days_per_year !== null && row.max_days_per_year !== undefined
+              ? `รับค่าจ้าง ${row.max_days_per_year} วัน`
+              : 'ตามที่บริษัทกำหนด'}
+          </span>
+          {row.max_days === null ? (
+            <span className="lq-sub-note">เกินนี้ลาไม่รับค่าจ้างได้ไม่จำกัด</span>
+          ) : Number(row.max_days) > Number(row.paid_days) ? (
+            <span className="lq-sub-note">
+              ลาได้สูงสุด {row.max_days} วัน (ไม่รับค่าจ้าง {Number(row.max_days) - Number(row.paid_days)} วัน)
+            </span>
+          ) : (
+            <span className="lq-sub-note">ไม่มีลาไม่รับค่าจ้าง</span>
+          )}
+        </div>
       ),
     },
     {

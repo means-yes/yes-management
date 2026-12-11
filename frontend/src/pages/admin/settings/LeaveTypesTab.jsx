@@ -17,6 +17,9 @@ import {
 const EMPTY_LEAVE_FORM = {
   name: '',
   default_days: '',
+  // ลาไม่รับค่าจ้าง: none = ไม่มี (สูงสุดเท่าวันรับค่าจ้าง) · limit = กำหนดวันสูงสุด · unlimited = ไม่จำกัด
+  unpaid_mode: 'none',
+  max_days: '',
   cert_required_days: '0',
   team_overlap_ok: 'true',
   probation_exempt: 'false',
@@ -30,7 +33,13 @@ function validateLeaveForm(values) {
   }
   const days = Number(values.default_days)
   if (values.default_days === '' || !Number.isInteger(days) || days < 0) {
-    errors.default_days = 'กรุณาระบุโควตาตั้งต้นเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป'
+    errors.default_days = 'กรุณาระบุวันลาที่ได้รับค่าจ้างเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป'
+  }
+  if (values.unpaid_mode === 'limit') {
+    const max = Number(values.max_days)
+    if (values.max_days === '' || !Number.isInteger(max) || max <= days) {
+      errors.max_days = 'กรุณาระบุวันลาสูงสุดเป็นจำนวนเต็มที่มากกว่าวันลาที่ได้รับค่าจ้าง'
+    }
   }
   const certDays = Number(values.cert_required_days)
   if (values.cert_required_days === '' || !Number.isInteger(certDays) || certDays < 0) {
@@ -107,6 +116,9 @@ export default function LeaveTypesTab({ onSuccess }) {
     setForm({
       name: row.name ?? '',
       default_days: String(row.default_days ?? 0),
+      unpaid_mode:
+        row.max_days === null ? 'unlimited' : Number(row.max_days) > Number(row.default_days) ? 'limit' : 'none',
+      max_days: row.max_days === null || row.max_days === undefined ? '' : String(row.max_days),
       cert_required_days: String(row.cert_required_days ?? 0),
       team_overlap_ok: row.team_overlap_ok ? 'true' : 'false',
       probation_exempt: row.probation_exempt ? 'true' : 'false',
@@ -147,6 +159,13 @@ export default function LeaveTypesTab({ onSuccess }) {
     const payload = {
       name: form.name.trim(),
       default_days: Number(form.default_days),
+      // ไม่มีลาไม่รับค่าจ้าง = สูงสุดเท่าวันรับค่าจ้าง · ไม่จำกัด = null
+      max_days:
+        form.unpaid_mode === 'unlimited'
+          ? null
+          : form.unpaid_mode === 'limit'
+            ? Number(form.max_days)
+            : Number(form.default_days),
       cert_required_days: Number(form.cert_required_days),
       team_overlap_ok: form.team_overlap_ok === 'true',
       probation_exempt: form.probation_exempt === 'true',
@@ -199,8 +218,20 @@ export default function LeaveTypesTab({ onSuccess }) {
     },
     {
       key: 'default_days',
-      label: 'โควตา/ปี (วัน)',
+      label: 'รับค่าจ้าง/ปี',
       render: (row) => `${row.default_days} วัน`,
+    },
+    {
+      key: 'max_days',
+      label: 'ลาสูงสุด/ปี',
+      render: (row) =>
+        row.max_days === null ? (
+          <StatusBadge variant="info" label="ไม่จำกัด (ส่วนเกินไม่รับค่าจ้าง)" />
+        ) : Number(row.max_days) > Number(row.default_days) ? (
+          `${row.max_days} วัน (ไม่รับค่าจ้าง ${Number(row.max_days) - Number(row.default_days)} วัน)`
+        ) : (
+          `${row.max_days ?? row.default_days} วัน`
+        ),
     },
     {
       key: 'team_overlap_ok',
@@ -326,9 +357,10 @@ export default function LeaveTypesTab({ onSuccess }) {
             </FormField>
 
             <FormField
-              label="โควตาตั้งต้น (วัน/ปี)"
+              label="วันลาที่ได้รับค่าจ้าง (วัน/ปี)"
               htmlFor={`${idPrefix}-days`}
               required
+              helperText="โควตาที่ได้รับค่าจ้าง ส่วนที่ลาเกินจะเป็นลาไม่รับค่าจ้างตามที่ตั้งด้านล่าง"
               error={fieldErrors.default_days}
             >
               <input
@@ -343,6 +375,42 @@ export default function LeaveTypesTab({ onSuccess }) {
                 aria-invalid={Boolean(fieldErrors.default_days)}
               />
             </FormField>
+
+            <FormField label="ลาไม่รับค่าจ้าง" htmlFor={`${idPrefix}-unpaid`}>
+              <select
+                id={`${idPrefix}-unpaid`}
+                className="input-control"
+                value={form.unpaid_mode}
+                onChange={(event) => handleFieldChange('unpaid_mode', event.target.value)}
+                disabled={saving}
+              >
+                <option value="none">ไม่มี (ลาได้เท่าวันที่ได้รับค่าจ้าง)</option>
+                <option value="limit">กำหนดวันลาสูงสุดต่อปี</option>
+                <option value="unlimited">ไม่จำกัด</option>
+              </select>
+            </FormField>
+
+            {form.unpaid_mode === 'limit' && (
+              <FormField
+                label="วันลาสูงสุดรวมไม่รับค่าจ้าง (วัน/ปี)"
+                htmlFor={`${idPrefix}-max`}
+                required
+                helperText="เช่น ลาคลอดรับค่าจ้าง 60 วัน ลาได้สูงสุด 120 วัน"
+                error={fieldErrors.max_days}
+              >
+                <input
+                  id={`${idPrefix}-max`}
+                  type="number"
+                  min="0"
+                  step="1"
+                  className="input-control"
+                  value={form.max_days}
+                  onChange={(event) => handleFieldChange('max_days', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.max_days)}
+                />
+              </FormField>
+            )}
 
             <FormField
               label="บังคับใบรับรองแพทย์เมื่อลาตั้งแต่ (วัน)"

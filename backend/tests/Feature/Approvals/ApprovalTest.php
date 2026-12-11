@@ -26,9 +26,10 @@ class ApprovalTest extends EmployeeTestCase
         parent::setUp();
         Storage::fake('local');
         foreach ([
-            ['name' => 'พักร้อน', 'default_days' => 6, 'team_overlap_ok' => false],
-            ['name' => 'ลากิจ', 'default_days' => 3, 'team_overlap_ok' => false],
-            ['name' => 'ลาป่วย', 'default_days' => 30, 'team_overlap_ok' => true, 'cert_required_days' => 3],
+            // max_days = วันรับค่าจ้าง: ไม่มีลาไม่รับค่าจ้าง เพื่อทดสอบการตรวจโควตาตอนอนุมัติ (กรณีลาไม่รับค่าจ้างอยู่ใน test_approve_splits_paid_and_unpaid_days)
+            ['name' => 'พักร้อน', 'default_days' => 6, 'max_days' => 6, 'team_overlap_ok' => false],
+            ['name' => 'ลากิจ', 'default_days' => 3, 'max_days' => 3, 'team_overlap_ok' => false],
+            ['name' => 'ลาป่วย', 'default_days' => 30, 'max_days' => 30, 'team_overlap_ok' => true, 'cert_required_days' => 3],
         ] as $type) {
             $this->types[$type['name']] = LeaveType::create($type)->id;
         }
@@ -188,6 +189,22 @@ class ApprovalTest extends EmployeeTestCase
         $this->as('sa')->postJson("/api/v1/approvals/leave/{$id}/approve")->assertStatus(409)->assertJsonPath('code', 'LEAVE_QUOTA_EXCEEDED');
         $this->assertSame(LeaveRequest::PENDING, LeaveRequest::find($id)->status);
         $this->assertSame(0, ApprovalLog::count());
+    }
+
+    public function test_approve_splits_paid_and_unpaid_days(): void
+    {
+        // ลากิจรับค่าจ้าง 3 วัน ลาไม่รับค่าจ้างได้ไม่จำกัด
+        LeaveType::whereKey($this->types['ลากิจ'])->update(['max_days' => null]);
+        $id = $this->leave(body: ['start_date' => '2027-03-08', 'end_date' => '2027-03-11']);
+        // HR ลดวันรับค่าจ้างเหลือ 1 วันระหว่างรอ: อนุมัติได้ แต่แยกใหม่เป็นรับ 1 ไม่รับ 3
+        $quota = $this->quota('ลากิจ');
+        $this->as('hr')->postJson("/api/v1/employees/{$this->employeeId('emp')}/leave-quotas/{$quota->id}/adjust", ['mode' => 'set', 'new_entitled_days' => 1, 'reason' => 'แก้ยอด'])->assertOk();
+
+        $this->as('sa')->postJson("/api/v1/approvals/leave/{$id}/approve")->assertOk();
+        $leave = LeaveRequest::find($id);
+        $this->assertSame([LeaveRequest::APPROVED, 1.0, 3.0], [$leave->status, $leave->paid_days, $leave->unpaid_days]);
+        // โควตานับเฉพาะวันรับค่าจ้าง
+        $this->assertSame(1.0, $quota->fresh()->used_days);
     }
 
     public function test_approving_time_correction_updates_attendance_and_late_status(): void

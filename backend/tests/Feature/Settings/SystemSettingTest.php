@@ -25,6 +25,7 @@ class SystemSettingTest extends OrganizationTestCase
             'pre_probation_alert_days' => 5,
             'probation_days' => 119,
             'probation_alert_days' => 20,
+            'leave_hours_per_day' => 8,
         ], $overrides);
     }
 

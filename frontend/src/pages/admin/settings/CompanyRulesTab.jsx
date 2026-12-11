@@ -16,6 +16,7 @@ const EMPTY_FORM = {
   late_count_limit: '',
   reminder_minutes: '',
   approval_deadline_days: '',
+  leave_hours_per_day: '',
   pre_probation_days: '',
   pre_probation_alert_days: '',
   probation_days: '',
@@ -73,6 +74,10 @@ function validateForm(values) {
   const deadline = Number(values.approval_deadline_days)
   if (!values.approval_deadline_days || !Number.isInteger(deadline) || deadline < 1) {
     errors.approval_deadline_days = 'กรุณาระบุจำนวนวันกำหนดอนุมัติเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป'
+  }
+  const hoursPerDay = Number(values.leave_hours_per_day)
+  if (!values.leave_hours_per_day || !(hoursPerDay >= 1 && hoursPerDay <= 24) || (hoursPerDay * 2) % 1 !== 0) {
+    errors.leave_hours_per_day = 'กรุณาระบุชั่วโมงทำงานต่อวันระหว่าง 1 ถึง 24 ชั่วโมง ทีละครึ่งชั่วโมง'
   }
 
   // Feature 8 · ทดลองงาน: วันแจ้งเตือนต้องน้อยกว่าจำนวนวันทดลองงาน (ตรงกับ SystemSettingRequest)
@@ -171,6 +176,7 @@ export default function CompanyRulesTab({ onSuccess }) {
           reminder_minutes: data.reminder_minutes != null ? String(data.reminder_minutes) : '',
           approval_deadline_days:
             data.approval_deadline_days != null ? String(data.approval_deadline_days) : '',
+          leave_hours_per_day: data.leave_hours_per_day != null ? String(data.leave_hours_per_day) : '',
           pre_probation_days: data.pre_probation_days != null ? String(data.pre_probation_days) : '',
           pre_probation_alert_days: data.pre_probation_alert_days != null ? String(data.pre_probation_alert_days) : '',
           probation_days: data.probation_days != null ? String(data.probation_days) : '',
@@ -257,6 +263,7 @@ export default function CompanyRulesTab({ onSuccess }) {
         late_count_limit: Number(form.late_count_limit),
         reminder_minutes: Number(form.reminder_minutes),
         approval_deadline_days: Number(form.approval_deadline_days),
+        leave_hours_per_day: Number(form.leave_hours_per_day),
         pre_probation_days: Number(form.pre_probation_days),
         pre_probation_alert_days: Number(form.pre_probation_alert_days),
         probation_days: Number(form.probation_days),
@@ -503,6 +510,28 @@ export default function CompanyRulesTab({ onSuccess }) {
                   }
                   disabled={saving}
                   aria-invalid={Boolean(fieldErrors.approval_deadline_days)}
+                />
+              </FormField>
+
+              {/* Feature 5 · ลารายชั่วโมงหักโควตา = ชั่วโมงที่ลา ÷ ค่านี้ */}
+              <FormField
+                label="ชั่วโมงทำงานต่อวัน สำหรับลารายชั่วโมง (ชั่วโมง)"
+                htmlFor={`${idPrefix}-leave-hours`}
+                required
+                helperText="ลารายชั่วโมงหักวันลา = ชั่วโมงที่ลา ÷ ค่านี้ เช่น 8 ชั่วโมง ลา 2 ชั่วโมง = 0.25 วัน"
+                error={fieldErrors.leave_hours_per_day}
+              >
+                <input
+                  id={`${idPrefix}-leave-hours`}
+                  type="number"
+                  min="1"
+                  max="24"
+                  step="0.5"
+                  className="input-control"
+                  value={form.leave_hours_per_day}
+                  onChange={(event) => handleFieldChange('leave_hours_per_day', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.leave_hours_per_day)}
                 />
               </FormField>
 

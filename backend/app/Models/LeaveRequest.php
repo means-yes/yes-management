@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * ER: LEAVE_REQUEST (Feature 5) · ยื่นแล้วส่งไปอนุมัติที่ Feature 7 (เฉพาะ Super admin)
- * period: full / am (9.30–12.30) / pm (12.30–18.30) · status: pending / need_reason / approved / rejected
+ * period: full (1 วันขึ้นไป) / am (เข้างาน–half_day_split) / pm (half_day_split–เลิกงาน) / hourly (start_time–end_time ทีละชั่วโมง) · status: pending / need_reason / approved / rejected
  */
 class LeaveRequest extends Model
 {
@@ -34,7 +34,10 @@ class LeaveRequest extends Model
     /** สถานะที่ยังกันโควตาและนับเป็นการลาซ้อน */
     public const ACTIVE_STATUSES = [self::PENDING, self::NEED_REASON, self::APPROVED];
 
-    public const PERIODS = ['full', 'am', 'pm'];
+    public const PERIODS = ['full', 'am', 'pm', 'hourly'];
+
+    /** ช่วงเวลาที่ลาไม่ถึงวัน (อยู่ในวันเดียว) */
+    public const PARTIAL_PERIODS = ['am', 'pm', 'hourly'];
 
     /**
      * แก้เหตุผลได้สูงสุด 1 ครั้ง ตาม er-diagram.md LEAVE_REQUEST.reason_edit_count
@@ -43,7 +46,7 @@ class LeaveRequest extends Model
     public const REASON_EDIT_LIMIT = 1;
 
     protected $fillable = [
-        'employee_id', 'leave_type_id', 'approver_id', 'start_date', 'end_date', 'period', 'days',
+        'employee_id', 'leave_type_id', 'approver_id', 'start_date', 'end_date', 'period', 'start_time', 'end_time', 'hours', 'days', 'paid_days', 'unpaid_days',
         'original_period', 'period_change_reason', 'reason', 'reason_edit_count', 'status',
     ];
 
@@ -53,6 +56,9 @@ class LeaveRequest extends Model
             'start_date' => 'date:Y-m-d',
             'end_date' => 'date:Y-m-d',
             'days' => 'float',
+            'paid_days' => 'float',
+            'unpaid_days' => 'float',
+            'hours' => 'float',
             'reason_edit_count' => 'integer',
         ];
     }

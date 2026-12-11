@@ -4,7 +4,9 @@ namespace Tests\Feature\LeaveQuota;
 
 use App\Models\AuditLog;
 use App\Models\Employee;
+use App\Models\EmploymentPeriod;
 use App\Models\LeaveQuota;
+use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Models\Probation;
 use App\Models\Team;
@@ -19,10 +21,11 @@ class LeaveQuotaTest extends EmployeeTestCase
         parent::setUp();
         // ข้อมูลตั้งต้นเดียวกับ SettingsSeeder
         foreach ([
-            ['name' => 'พักร้อน', 'default_days' => 6, 'team_overlap_ok' => false],
-            ['name' => 'ลากิจ', 'default_days' => 3, 'team_overlap_ok' => false],
-            ['name' => 'ลาป่วย', 'default_days' => 30, 'team_overlap_ok' => true, 'cert_required_days' => 3],
-            ['name' => 'ลาคลอด', 'default_days' => 120, 'team_overlap_ok' => true, 'probation_exempt' => true, 'counts_holidays' => true],
+            // max_days: วันสูงสุดรวมไม่รับค่าจ้าง (null = ไม่จำกัด · เท่ากับ default_days = ไม่มีลาไม่รับค่าจ้าง)
+            ['name' => 'พักร้อน', 'default_days' => 6, 'max_days' => 6, 'team_overlap_ok' => false],
+            ['name' => 'ลากิจ', 'default_days' => 3, 'max_days' => null, 'team_overlap_ok' => false],
+            ['name' => 'ลาป่วย', 'default_days' => 30, 'max_days' => 30, 'team_overlap_ok' => true, 'cert_required_days' => 3],
+            ['name' => 'ลาคลอด', 'default_days' => 120, 'max_days' => 120, 'team_overlap_ok' => true, 'probation_exempt' => true, 'counts_holidays' => true],
         ] as $type) {
             LeaveType::create($type);
         }
@@ -125,6 +128,34 @@ class LeaveQuotaTest extends EmployeeTestCase
         $this->as('emp')->getJson('/api/v1/me/leave-quotas')->assertOk()
             ->assertJsonPath('data.employee_id', $this->employeeId('emp'))
             ->assertJsonCount(4, 'data.quotas');
+    }
+
+    public function test_quota_shows_max_days_and_unpaid_usage_on_every_endpoint(): void
+    {
+        $employeeId = $this->employeeId('emp');
+        EmploymentPeriod::updateOrCreate(['employee_id' => $employeeId], ['company_id' => $this->companyA->id, 'start_date' => '2026-01-05']);
+        LeaveType::where('name', 'ลาคลอด')->update(['default_days' => 60]);
+        $personal = LeaveType::where('name', 'ลากิจ')->value('id');
+        $this->as('emp')->getJson('/api/v1/me/leave-quotas')->assertOk();
+        // ลากิจที่อนุมัติแล้ว 5 วัน = รับค่าจ้าง 3 (หัก used_days) + ไม่รับค่าจ้าง 2
+        LeaveQuota::where('employee_id', $employeeId)->where('leave_type_id', $personal)->update(['used_days' => 3]);
+        LeaveRequest::create(['employee_id' => $employeeId, 'leave_type_id' => $personal, 'start_date' => '2027-02-08', 'end_date' => '2027-02-12',
+            'period' => 'full', 'days' => 5, 'paid_days' => 3, 'unpaid_days' => 2, 'reason' => 'ธุระ', 'status' => LeaveRequest::APPROVED]);
+
+        $quotas = collect($this->as('emp')->getJson('/api/v1/me/leave-quotas')->assertOk()->json('data.quotas'))->keyBy('leave_type_name');
+        $this->assertSame([3, 0, null, true, 2, 5, null], [
+            $quotas['ลากิจ']['used_days'], $quotas['ลากิจ']['remaining_days'], $quotas['ลากิจ']['max_days'],
+            $quotas['ลากิจ']['allows_unpaid'], $quotas['ลากิจ']['unpaid_used_days'], $quotas['ลากิจ']['total_used_days'], $quotas['ลากิจ']['max_remaining_days'],
+        ]);
+        // ลาคลอดรับค่าจ้าง 60 ลาได้สูงสุด 120 · พักร้อนไม่มีลาไม่รับค่าจ้าง
+        $this->assertSame([60, 120, true, 120], [$quotas['ลาคลอด']['entitled_days'], $quotas['ลาคลอด']['max_days'], $quotas['ลาคลอด']['allows_unpaid'], $quotas['ลาคลอด']['max_remaining_days']]);
+        $this->assertSame([6, false, 6], [$quotas['พักร้อน']['max_days'], $quotas['พักร้อน']['allows_unpaid'], $quotas['พักร้อน']['max_remaining_days']]);
+
+        // หน้า HR (รายคนและภาพรวม) ใช้ค่าชุดเดียวกัน
+        $this->as('hr')->getJson("/api/v1/employees/{$employeeId}/leave-quotas")->assertOk()
+            ->assertJsonPath('data.quotas.1.unpaid_used_days', 2);
+        $row = collect($this->as('hr')->getJson('/api/v1/leave-quotas/summary')->assertOk()->json('data.items'))->firstWhere('employee_id', $employeeId);
+        $this->assertSame(5, collect($row['quotas'])->firstWhere('leave_type_name', 'ลากิจ')['total_used_days']);
     }
 
     // ---------- ปรับยอด ----------

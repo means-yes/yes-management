@@ -257,6 +257,12 @@ class ApprovalController extends Controller
                 'start_date' => $leave->start_date->format('Y-m-d'),
                 'end_date' => $leave->end_date->format('Y-m-d'),
                 'total_days' => LeaveService::daysOf($leave),
+                // ลารายชั่วโมงและวันรับ/ไม่รับค่าจ้าง (ทีมตกลง 11 ธ.ค. 2569)
+                'start_time' => $leave->start_time ? substr($leave->start_time, 0, 5) : null,
+                'end_time' => $leave->end_time ? substr($leave->end_time, 0, 5) : null,
+                'hours' => $leave->hours,
+                'paid_days' => LeaveService::paidDaysOf($leave),
+                'unpaid_days' => $leave->unpaid_days ?? 0.0,
                 'reason' => $leave->reason,
                 'reason_edit_count' => $leave->reason_edit_count,
                 'attachments' => $leave->attachments->map(fn (Attachment $a) => ['id' => $a->id, 'name' => $a->original_name])->all(),

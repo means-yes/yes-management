@@ -11,6 +11,7 @@ import {
   adjustEmployeeLeaveQuota,
   formatDays,
   normalizeLeaveQuotaError,
+  quotaUnpaidSummary,
   roundHalfDay,
 } from '../../api/leaveQuota.js'
 import { getSystemSettings } from '../../api/settings.js'
@@ -1287,11 +1288,14 @@ function EmployeeDetailModalContent({
                             {adjustYear ? ` (ปี ${adjustYear})` : ''}
                           </h4>
                           <p className="lq-adjust-box__summary">
-                            สิทธิ์ปัจจุบัน: {formatDays(adjustTarget.entitled_days)} วัน · ยกมา:{' '}
+                            สิทธิ์รับค่าจ้างปัจจุบัน: {formatDays(adjustTarget.entitled_days)} วัน · ยกมา:{' '}
                             {formatDays(adjustTarget.carried_days)} วัน · ใช้ไป:{' '}
                             {formatDays(adjustTarget.used_days)} วัน · คงเหลือ:{' '}
                             {formatDays(adjustTarget.remaining_days)} วัน
                           </p>
+                          {quotaUnpaidSummary(adjustTarget) && (
+                            <p className="lq-adjust-box__summary">{quotaUnpaidSummary(adjustTarget)}</p>
+                          )}
                         </div>
                       </div>
 

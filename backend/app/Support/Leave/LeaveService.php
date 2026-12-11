@@ -9,6 +9,7 @@ use App\Models\Holiday;
 use App\Models\LeaveQuota;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
+use App\Models\SystemSetting;
 use App\Models\Team;
 use App\Support\LeaveQuota\QuotaManager;
 use Carbon\CarbonInterface;
@@ -41,6 +42,37 @@ class LeaveService
             ->all();
     }
 
+    /** วันลารับค่าจ้างของใบ · ใบที่ยื่นก่อนแยกรับ/ไม่รับค่าจ้าง (11 ธ.ค. 2569) นับเป็นรับค่าจ้างทั้งใบ */
+    public static function paidDaysOf(LeaveRequest $leave): float
+    {
+        return $leave->paid_days ?? self::daysOf($leave);
+    }
+
+    /** ประเภทนี้มีลาไม่รับค่าจ้างหรือไม่: max_days ว่าง (ไม่จำกัด) หรือมากกว่าวันรับค่าจ้าง */
+    public static function allowsUnpaid(LeaveType $type): bool
+    {
+        return $type->max_days === null || $type->max_days > $type->default_days;
+    }
+
+    /**
+     * วันลาสูงสุดต่อปีของพนักงานในประเภทนี้ (รวมไม่รับค่าจ้าง) · null = ไม่จำกัด
+     * - ยังไม่มีสิทธิ์ประเภทนี้ (โควตารับค่าจ้างเป็น 0 เพราะทดลองงานหรืออายุงานไม่ถึง · test-plan Q1–Q3): ลาไม่รับค่าจ้างก็ไม่ได้
+     * - ประเภทที่ไม่มีลาไม่รับค่าจ้าง: เท่าวันรับค่าจ้างของพนักงาน (รวมยอดที่ HR ปรับ)
+     * - HR ปรับโควตาเกิน max_days ได้ เพดานจึงเป็นค่าที่มากกว่า
+     */
+    public static function yearCap(LeaveType $type, ?LeaveQuota $quota): ?float
+    {
+        $paidEntitled = $quota !== null ? $quota->entitled_days + $quota->carried_days : 0.0;
+        if ($paidEntitled <= 0 && $type->default_days > 0) {
+            return 0.0;
+        }
+        if (! self::allowsUnpaid($type)) {
+            return $paidEntitled;
+        }
+
+        return $type->max_days === null ? null : max($type->max_days, $paidEntitled);
+    }
+
     /** จำนวนวันที่หักตอนยื่น (A3) · ใบที่ยื่นก่อนมีคอลัมน์ days คำนวณจากปฏิทินแทน */
     public static function daysOf(LeaveRequest $leave): float
     {
@@ -55,22 +87,62 @@ class LeaveService
         );
     }
 
+    /** ช่วงเวลาของใบลาไม่ถึงวัน ตามกติกาบริษัทของพนักงาน (ใช้ตรวจลาซ้อน) */
+    private static function windowOf(LeaveRequest $leave, ?SystemSetting $setting): ?array
+    {
+        return LeaveDays::window($leave->period, $leave->start_time, $leave->end_time, $setting);
+    }
+
     /**
-     * @param  array{leave_type_id: int, period: string, start_date: string, end_date: string, reason: string, replaces_leave_id?: int|null, period_change_reason?: string|null}  $data
+     * ลารายชั่วโมง: วันเดียว ภายในเวลางานของบริษัท ช่วงละเต็มชั่วโมง อย่างน้อย 1 ชั่วโมง และน้อยกว่าชั่วโมงทำงานต่อวัน
+     *
+     * @return array{0: string, 1: string, 2: float} [start_time, end_time, hours]
+     */
+    private static function hourlyRange(array $data, ?SystemSetting $setting): array
+    {
+        if ($setting?->leave_hours_per_day === null) {
+            throw new ApiException(409, 'LEAVE_RULES_MISSING', 'บริษัทของท่านยังไม่ได้ตั้งชั่วโมงทำงานต่อวันสำหรับลารายชั่วโมง กรุณาติดต่อผู้ดูแลระบบ');
+        }
+        $invalid = fn (string $message) => new ApiException(422, 'LEAVE_TIME_INVALID', $message, ['end_time' => [$message]]);
+
+        $from = LeaveDays::minutes($data['start_time']);
+        $to = LeaveDays::minutes($data['end_time']);
+        $workStart = substr($setting->work_start, 0, 5);
+        $workEnd = substr($setting->work_end, 0, 5);
+        if ($from < LeaveDays::minutes($workStart) || $to > LeaveDays::minutes($workEnd)) {
+            throw $invalid("เวลาลาต้องอยู่ในเวลางาน {$workStart}–{$workEnd} น.");
+        }
+        if ($to <= $from || ($to - $from) % 60 !== 0) {
+            throw $invalid('เวลาสิ้นสุดต้องหลังเวลาเริ่ม และห่างกันเป็นจำนวนเต็มชั่วโมง');
+        }
+        $hours = ($to - $from) / 60;
+        if ($hours >= $setting->leave_hours_per_day) {
+            throw $invalid(sprintf('ลา %s ชั่วโมงเท่ากับเวลางาน 1 วันขึ้นไป กรุณาเลือกลาเต็มวัน', self::fmt($hours)));
+        }
+
+        return [$data['start_time'].':00', $data['end_time'].':00', (float) $hours];
+    }
+
+    /**
+     * @param  array{leave_type_id: int, period: string, start_date: string, end_date: string, start_time?: string|null, end_time?: string|null, reason: string, replaces_leave_id?: int|null, period_change_reason?: string|null}  $data
      */
     public static function submit(Employee $employee, array $data, ?UploadedFile $certificate): LeaveRequest
     {
         $type = LeaveType::findOrFail($data['leave_type_id']);
         $start = Carbon::parse($data['start_date'])->startOfDay();
+        // ใบไม่ถึงวัน (ครึ่งวัน รายชั่วโมง) อยู่ในวันเดียวเสมอ
         $end = $data['period'] === 'full' ? Carbon::parse($data['end_date'])->startOfDay() : $start->copy();
         $year = $start->year;
+        $setting = SystemSetting::forCompany($employee->org?->company_id ?? 0);
+        [$startTime, $endTime, $hours] = $data['period'] === 'hourly' ? self::hourlyRange($data, $setting) : [null, null, null];
 
         // A12 (ตกลง 10 ธ.ค. 2569): ยื่นได้ทั้งปีปัจจุบันและปีหน้า · ใบหนึ่งต้องอยู่ในปีเดียว เพราะโควตาแยกรายปี
         if ($end->lt($start) || $end->year !== $year || ! in_array($year, [now()->year, now()->year + 1], true)) {
             throw new ApiException(422, 'LEAVE_DATE_INVALID', 'ช่วงวันที่ลาต้องอยู่ในปีปัจจุบันหรือปีหน้า ภายในปีเดียวกัน (ลาคร่อมสิ้นปีให้แยกเป็น 2 ใบ) และวันสิ้นสุดต้องไม่ก่อนวันเริ่ม');
         }
 
-        $days = LeaveDays::count($start, $end, $data['period'], self::holidays($employee, $start, $end), $type->counts_holidays);
+        $days = LeaveDays::count($start, $end, $data['period'], self::holidays($employee, $start, $end), $type->counts_holidays,
+            $hours, $setting?->leave_hours_per_day);
         if ($days <= 0) {
             throw new ApiException(422, 'LEAVE_DATE_INVALID', 'ช่วงวันที่ที่เลือกเป็นวันหยุดทั้งหมด จึงไม่ต้องยื่นใบลา');
         }
@@ -84,7 +156,9 @@ class LeaveService
 
         $quotas = QuotaManager::forYear($employee, $year);
 
-        return DB::transaction(function () use ($employee, $type, $data, $start, $end, $days, $year, $quotas, $certificate) {
+        $window = LeaveDays::window($data['period'], $startTime, $endTime, $setting);
+
+        return DB::transaction(function () use ($employee, $type, $data, $start, $end, $days, $year, $quotas, $certificate, $setting, $window, $startTime, $endTime, $hours) {
             // ลาครึ่งวันกลับไม่ทัน: ยกเลิกใบครึ่งวันเดิมก่อนตรวจ เพื่อไม่ให้นับซ้อนและคืนโควตาถ้าอนุมัติแล้ว
             $replaced = isset($data['replaces_leave_id'])
                 ? self::replaceHalfDay($employee, (int) $data['replaces_leave_id'], $data['period'], $start, $end)
@@ -93,24 +167,35 @@ class LeaveService
             // ล็อกแถวโควตา เพื่อไม่ให้ยื่นพร้อมกัน 2 ใบแล้วใช้เกินสิทธิ์
             $quota = LeaveQuota::whereKey($quotas->firstWhere('leave_type_id', $type->id)?->id)->lockForUpdate()->first();
 
-            self::ensureNoOwnOverlap($employee, $start, $end, $data['period']);
+            self::ensureNoOwnOverlap($employee, $start, $end, $data['period'], $window, $setting);
 
-            // Q8, Q12, Q13: คงเหลือหักใบลาที่ยังรออนุมัติของประเภทเดียวกันด้วย
-            $reserved = LeaveRequest::with(['employee.employment', 'leaveType'])
+            // Q8, Q12, Q13: วันรับค่าจ้างคงเหลือหักใบลาที่ยังรออนุมัติของประเภทเดียวกันด้วย
+            $active = LeaveRequest::with(['employee.employment', 'leaveType'])
                 ->where('employee_id', $employee->id)->where('leave_type_id', $type->id)
-                ->whereIn('status', [LeaveRequest::PENDING, LeaveRequest::NEED_REASON])
-                ->whereYear('start_date', $year)->get()
-                ->sum(fn (LeaveRequest $l) => self::daysOf($l));
-            $available = ($quota?->remaining() ?? 0) - $reserved;
-            if ($days > $available) {
+                ->whereIn('status', LeaveRequest::ACTIVE_STATUSES)
+                ->whereYear('start_date', $year)->get();
+            $reservedPaid = $active->whereIn('status', [LeaveRequest::PENDING, LeaveRequest::NEED_REASON])
+                ->sum(fn (LeaveRequest $l) => self::paidDaysOf($l));
+            $paidAvailable = max(0.0, ($quota?->remaining() ?? 0) - $reservedPaid);
+
+            // ส่วนที่เกินวันรับค่าจ้างเป็นลาไม่รับค่าจ้าง ได้ไม่เกินวันลาสูงสุดต่อปีของประเภทนี้ (ทีมตกลง 11 ธ.ค. 2569)
+            $cap = self::yearCap($type, $quota);
+            $allowed = match (true) {
+                $cap === null => INF,
+                // ไม่มีลาไม่รับค่าจ้าง หรือยังไม่มีสิทธิ์: ใช้ได้เท่าวันรับค่าจ้างคงเหลือ (Q8)
+                $cap <= 0.0 || ! self::allowsUnpaid($type) => min($paidAvailable, max(0.0, $cap)),
+                default => max(0.0, $cap - $active->sum(fn (LeaveRequest $l) => self::daysOf($l))),
+            };
+            if ($days > $allowed + 0.0001) {
                 throw new ApiException(422, 'LEAVE_QUOTA_EXCEEDED', 'วันลาคงเหลือไม่เพียงพอสำหรับช่วงวันที่ที่ท่านเลือก', [
-                    'start_date' => [sprintf('ลาได้อีก %s วัน แต่ช่วงที่เลือกใช้ %s วัน', self::fmt(max(0, $available)), self::fmt($days))],
+                    'start_date' => [sprintf('ลาได้อีก %s วัน แต่ช่วงที่เลือกใช้ %s วัน', self::fmt($allowed), self::fmt($days))],
                 ]);
             }
+            $paid = round(min($days, $paidAvailable), 3);
 
             // Q9: คนในทีมเดียวกันลาซ้อนไม่ได้ ยกเว้นประเภทที่ team_overlap_ok (ลาป่วย ลาคลอด)
             if (! $type->team_overlap_ok) {
-                self::ensureNoTeamOverlap($employee, $start, $end, $data['period']);
+                self::ensureNoTeamOverlap($employee, $start, $end, $data['period'], $window, $setting);
             }
 
             $leave = LeaveRequest::create([
@@ -119,7 +204,13 @@ class LeaveService
                 'start_date' => $start->toDateString(),
                 'end_date' => $end->toDateString(),
                 'period' => $data['period'],
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+                'hours' => $hours,
                 'days' => $days,
+                // แยกตอนยื่นเพื่อแสดงผล · คำนวณใหม่อีกครั้งตอนอนุมัติ เพราะโควตาอาจเปลี่ยนระหว่างรอ
+                'paid_days' => $paid,
+                'unpaid_days' => round($days - $paid, 3),
                 'original_period' => $replaced?->period,
                 'period_change_reason' => $replaced !== null ? trim((string) ($data['period_change_reason'] ?? '')) : null,
                 'reason' => trim($data['reason']),
@@ -178,7 +269,7 @@ class LeaveService
         if ($old === null) {
             throw new ApiException(404, 'LEAVE_NOT_FOUND', 'ไม่พบข้อมูลใบลาที่ต้องการดำเนินการ');
         }
-        if ($old->period === 'full' || $period !== 'full') {
+        if (! in_array($old->period, ['am', 'pm'], true) || $period !== 'full') {
             throw $invalid('ยื่นแทนได้เฉพาะใบลาครึ่งวัน และใบใหม่ต้องเป็นเต็มวัน');
         }
         if (! in_array($old->status, LeaveRequest::REPLACEABLE_STATUSES, true)) {
@@ -191,7 +282,8 @@ class LeaveService
         if ($old->status === LeaveRequest::APPROVED) {
             $quota = LeaveQuota::where('employee_id', $employee->id)->where('leave_type_id', $old->leave_type_id)
                 ->where('year', $old->start_date->year)->lockForUpdate()->first();
-            $quota?->update(['used_days' => max(0, $quota->used_days - self::daysOf($old))]);
+            // คืนเฉพาะวันรับค่าจ้าง เพราะ used_days นับเฉพาะส่วนนี้
+            $quota?->update(['used_days' => max(0, $quota->used_days - self::paidDaysOf($old))]);
         }
         $old->update(['status' => LeaveRequest::CANCELLED]);
 
@@ -205,20 +297,21 @@ class LeaveService
             ->push($employee->org?->team_id)->filter()->unique()->values()->all();
     }
 
-    private static function ensureNoOwnOverlap(Employee $employee, CarbonInterface $start, CarbonInterface $end, string $period): void
+    private static function ensureNoOwnOverlap(Employee $employee, CarbonInterface $start, CarbonInterface $end, string $period, ?array $window, ?SystemSetting $setting): void
     {
         $clash = LeaveRequest::where('employee_id', $employee->id)
             ->whereIn('status', LeaveRequest::ACTIVE_STATUSES)
             ->whereDate('start_date', '<=', $end->toDateString())->whereDate('end_date', '>=', $start->toDateString())
             ->get()
-            ->contains(fn (LeaveRequest $l) => LeaveDays::overlaps($start, $end, $period, $l->start_date, $l->end_date, $l->period));
+            ->contains(fn (LeaveRequest $l) => LeaveDays::overlaps($start, $end, $period, $l->start_date, $l->end_date, $l->period,
+                $window, self::windowOf($l, $setting)));
 
         if ($clash) {
             throw new ApiException(422, 'LEAVE_DATE_INVALID', 'ท่านมีใบลาในช่วงวันที่นี้อยู่แล้ว');
         }
     }
 
-    private static function ensureNoTeamOverlap(Employee $employee, CarbonInterface $start, CarbonInterface $end, string $period): void
+    private static function ensureNoTeamOverlap(Employee $employee, CarbonInterface $start, CarbonInterface $end, string $period, ?array $window, ?SystemSetting $setting): void
     {
         $teamId = $employee->org?->team_id;
         if ($teamId === null) {
@@ -232,7 +325,9 @@ class LeaveService
             ->whereIn('status', LeaveRequest::ACTIVE_STATUSES)
             ->whereDate('start_date', '<=', $end->toDateString())->whereDate('end_date', '>=', $start->toDateString())
             ->get()
-            ->first(fn (LeaveRequest $l) => LeaveDays::overlaps($start, $end, $period, $l->start_date, $l->end_date, $l->period));
+            // คนในทีมเดียวกันอยู่บริษัทเดียวกัน จึงใช้กติกาเวลาชุดเดียวกัน
+            ->first(fn (LeaveRequest $l) => LeaveDays::overlaps($start, $end, $period, $l->start_date, $l->end_date, $l->period,
+                $window, self::windowOf($l, $setting)));
 
         if ($clash !== null) {
             throw new ApiException(422, 'LEAVE_TEAM_OVERLAP', 'มีเพื่อนร่วมทีมลาในช่วงวันที่ดังกล่าวแล้ว และประเภทการลานี้ไม่อนุญาตให้ลาซ้อนในทีม');
@@ -253,8 +348,8 @@ class LeaveService
         ]);
     }
 
-    private static function fmt(float $days): string
+    public static function fmt(float $days): string
     {
-        return rtrim(rtrim(number_format($days, 1, '.', ''), '0'), '.');
+        return rtrim(rtrim(number_format($days, 3, '.', ''), '0'), '.');
     }
 }

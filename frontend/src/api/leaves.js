@@ -184,6 +184,9 @@ export function normalizeLeaveTypeRule(lt) {
     id: Number(lt.id),
     name: lt.name || '-',
     max_days_per_year: lt.max_days_per_year ?? lt.default_days ?? 0,
+    // วันลาที่ได้รับค่าจ้างต่อปี และวันลาสูงสุดรวมไม่รับค่าจ้าง (null = ไม่จำกัด · ไม่ส่งมา = เท่าวันรับค่าจ้าง)
+    paid_days: Number(lt.default_days ?? lt.max_days_per_year ?? 0),
+    max_days: 'max_days' in lt ? (lt.max_days === null ? null : Number(lt.max_days)) : Number(lt.default_days ?? 0),
     allow_team_overlap: Boolean(lt.allow_team_overlap ?? lt.team_overlap_ok ?? false),
     require_medical_cert_days: Number(lt.require_medical_cert_days ?? lt.cert_required_days ?? 0),
     allow_during_probation: Boolean(lt.allow_during_probation ?? lt.probation_exempt ?? false),

@@ -33,6 +33,16 @@ const PERIOD_LABELS = {
   full: 'เต็มวัน',
   am: 'ครึ่งเช้า',
   pm: 'ครึ่งบ่าย',
+  hourly: 'รายชั่วโมง',
+}
+
+/** ป้ายช่วงเวลาที่ลา · ใบเต็มวันที่คร่อมหลายวันแสดงเป็น "หลายวัน" · รายชั่วโมงแสดงเวลา */
+function periodLabel(row) {
+  if (row.period === 'hourly' && row.start_time && row.end_time) {
+    return `รายชั่วโมง ${row.start_time}–${row.end_time} น. (${formatDays(row.hours)} ชม.)`
+  }
+  if (row.period === 'full' && row.end_date && row.end_date !== row.start_date) return 'หลายวัน'
+  return PERIOD_LABELS[row.period] || row.period
 }
 
 /**
@@ -206,7 +216,7 @@ export default function LeavePage() {
           <div className="lq-type-cell">
             <span className="lq-type-cell__name">{row.leave_type_name}</span>
             <span className="lq-sub-note">
-              {PERIOD_LABELS[row.period] || row.period}
+              {periodLabel(row)}
               {row.original_period &&
                 ` (เปลี่ยนจาก${PERIOD_LABELS[row.original_period] || row.original_period})`}
             </span>
@@ -229,7 +239,14 @@ export default function LeavePage() {
         key: 'total_days',
         label: 'จำนวนวัน',
         align: 'right',
-        render: (row) => <span className="lq-num">{formatDays(row.total_days)} วัน</span>,
+        render: (row) => (
+          <div>
+            <span className="lq-num">{formatDays(row.total_days)} วัน</span>
+            {Number(row.unpaid_days) > 0 && (
+              <span className="lq-sub-note">ไม่รับค่าจ้าง {formatDays(row.unpaid_days)} วัน</span>
+            )}
+          </div>
+        ),
       },
       {
         key: 'reason',
@@ -358,6 +375,7 @@ export default function LeavePage() {
         teamLeaves={teamLeaves}
         isProbation={isProbation}
         quotaYear={quotaPayload?.year ?? null}
+        timeRules={leavesMeta.leave_time_rules ?? null}
         initialValues={formDraft}
         onSubmitted={handleFormSubmitted}
       />

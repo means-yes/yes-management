@@ -28,10 +28,11 @@ class DashboardTest extends EmployeeTestCase
     {
         parent::setUp();
         foreach ([
-            ['name' => 'พักร้อน', 'default_days' => 6, 'team_overlap_ok' => false],
-            ['name' => 'ลากิจ', 'default_days' => 3, 'team_overlap_ok' => false],
-            ['name' => 'ลาป่วย', 'default_days' => 30, 'team_overlap_ok' => true, 'cert_required_days' => 3],
-            ['name' => 'ลาคลอด', 'default_days' => 120, 'team_overlap_ok' => true, 'probation_exempt' => true, 'counts_holidays' => true],
+            // ค่าตาม SettingsSeeder (11 ธ.ค. 2569): ลากิจไม่รับค่าจ้างได้ไม่จำกัด · ลาคลอดรับค่าจ้าง 60 สูงสุด 120
+            ['name' => 'พักร้อน', 'default_days' => 6, 'max_days' => 6, 'team_overlap_ok' => false],
+            ['name' => 'ลากิจ', 'default_days' => 3, 'max_days' => null, 'team_overlap_ok' => false],
+            ['name' => 'ลาป่วย', 'default_days' => 30, 'max_days' => 30, 'team_overlap_ok' => true, 'cert_required_days' => 3],
+            ['name' => 'ลาคลอด', 'default_days' => 60, 'max_days' => 120, 'team_overlap_ok' => true, 'probation_exempt' => true, 'counts_holidays' => true],
         ] as $type) {
             LeaveType::create($type);
         }
@@ -237,7 +238,11 @@ class DashboardTest extends EmployeeTestCase
 
         $this->assertSame('EMP', $row['role']);
         $this->assertSame('active', $row['eligibility_status']);
-        $this->assertEquals(['entitled' => 3, 'used' => 0, 'remaining' => 3], $row['personal']);
+        // entitled / used / remaining = วันรับค่าจ้าง · max / max_remaining รวมลาไม่รับค่าจ้าง (null = ไม่จำกัด)
+        $this->assertEquals(['entitled' => 3, 'used' => 0, 'remaining' => 3, 'max' => null, 'unpaid_used' => 0, 'max_remaining' => null, 'allows_unpaid' => true], $row['personal']);
+        $this->assertEquals([60, 120, true], [$row['maternity']['entitled'], $row['maternity']['max'], $row['maternity']['allows_unpaid']]);
+        // ยังไม่ครบ 1 ปี: พักร้อนยังไม่มีสิทธิ์ จึงลาไม่ได้เลย
+        $this->assertEquals([0, false], [$row['annual']['max'], $row['annual']['allows_unpaid']]);
         $this->assertCount(4, $row['quotas']);
         // เรียงตามสิทธิ์ role จากสูงไปต่ำ
         $this->assertSame('SA', $response->json('data.leave_quotas.0.role'));

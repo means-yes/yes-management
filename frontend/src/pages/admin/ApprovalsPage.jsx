@@ -20,7 +20,23 @@ const REQUEST_STATUS = {
   approved: { label: "อนุมัติแล้ว", variant: "success" },
   rejected: { label: "ไม่อนุมัติ", variant: "danger" },
 };
-const PERIOD_LABELS = { full: "เต็มวัน", am: "ครึ่งเช้า", pm: "ครึ่งบ่าย" };
+const PERIOD_LABELS = { full: "เต็มวัน", am: "ครึ่งเช้า", pm: "ครึ่งบ่าย", hourly: "รายชั่วโมง" };
+
+/** ช่วงเวลาที่ลา: รายชั่วโมงแสดงเวลา · เต็มวันที่คร่อมหลายวันแสดงเป็น "หลายวัน" (ตกลง 11 ธ.ค. 2569) */
+function leavePeriodLabel(d) {
+  if (d.period === "hourly" && d.start_time && d.end_time) {
+    return `รายชั่วโมง ${d.start_time}–${d.end_time} น. (${d.hours} ชม.)`;
+  }
+  if (d.period === "full" && d.end_date !== d.start_date) return "หลายวัน";
+  return PERIOD_LABELS[d.period] ?? d.period;
+}
+
+/** จำนวนวันลา และส่วนที่ไม่รับค่าจ้าง (ถ้ามี) */
+function leaveDaysLabel(d) {
+  return Number(d.unpaid_days) > 0
+    ? `${d.total_days} วัน (ไม่รับค่าจ้าง ${d.unpaid_days} วัน)`
+    : `${d.total_days} วัน`;
+}
 const HISTORY_LABELS = {
   approve: "อนุมัติ",
   reject: "ปฏิเสธ",
@@ -71,7 +87,7 @@ function summaryOf(item) {
       d.start_date === d.end_date
         ? formatDate(d.start_date)
         : `${formatDate(d.start_date)} – ${formatDate(d.end_date)}`;
-    return `${d.leave_type_name} · ${range} · ${PERIOD_LABELS[d.period] ?? d.period} · ${d.total_days} วัน`;
+    return `${d.leave_type_name} · ${range} · ${leavePeriodLabel(d)} · ${leaveDaysLabel(d)}`;
   }
   return `${formatDate(d.work_date)} · ${formatTime(d.current_check_in)}–${formatTime(d.current_check_out)} → ${
     d.new_check_in ? formatTime(d.new_check_in) : "คงเดิม"
@@ -682,10 +698,10 @@ export default function ApprovalsPage() {
                     <div className="att-punch__slot">
                       <span className="att-punch__slot-label">
                         {d.leave_type_name} ·{" "}
-                        {PERIOD_LABELS[d.period] ?? d.period}
+                        {leavePeriodLabel(d)}
                       </span>
                       <span className="att-punch__slot-value">
-                        {d.total_days} วัน
+                        {leaveDaysLabel(d)}
                       </span>
                       <span className="att-cell__sub">
                         {formatDate(d.start_date)} – {formatDate(d.end_date)}
