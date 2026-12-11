@@ -40,6 +40,18 @@ class LeaveTypeTest extends OrganizationTestCase
         $this->assertSame(['name' => 'ลาคลอด', 'default_days' => 98.5], $update->new_values);
     }
 
+    public function test_max_days_sets_unpaid_limit_or_unlimited(): void
+    {
+        // ลาคลอดรับค่าจ้าง 60 วัน ลาได้สูงสุด 120 วัน · ลากิจเว้นว่าง = ไม่จำกัด (ทีมตกลง 11 ธ.ค. 2569)
+        $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['default_days' => 60, 'max_days' => 120]))
+            ->assertCreated()->assertJsonPath('data.default_days', 60)->assertJsonPath('data.max_days', 120);
+        $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['name' => 'ลากิจ', 'default_days' => 3, 'max_days' => null]))
+            ->assertCreated()->assertJsonPath('data.max_days', null);
+        // วันสูงสุดต้องไม่น้อยกว่าวันรับค่าจ้าง
+        $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['name' => 'ลาบวช', 'default_days' => 15, 'max_days' => 10]))
+            ->assertStatus(422)->assertJsonValidationErrors(['max_days']);
+    }
+
     public function test_name_is_unique_and_values_are_validated(): void
     {
         LeaveType::create($this->maternity());

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ApprovalLog;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Leave\LeaveService;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,9 +42,18 @@ class LeaveController extends Controller
         $years = LeaveRequest::where('employee_id', $employee->id)->pluck('start_date')
             ->map(fn ($d) => Carbon::parse($d)->year)->push(now()->year)->unique()->sortDesc()->values()->all();
 
+        $setting = SystemSetting::forCompany($employee->org?->company_id ?? 0);
+
         return [
             'data' => $leaves->map(fn (LeaveRequest $l) => $this->item($l))->all(),
             'meta' => [
+                // กติกาเวลาของบริษัทสำหรับฟอร์มลารายชั่วโมงและครึ่งวัน (อ่านจาก SYSTEM_SETTING ทุกครั้ง)
+                'leave_time_rules' => $setting === null ? null : [
+                    'work_start' => substr($setting->work_start, 0, 5),
+                    'work_end' => substr($setting->work_end, 0, 5),
+                    'half_day_split' => substr($setting->half_day_split, 0, 5),
+                    'hours_per_day' => $setting->leave_hours_per_day,
+                ],
                 'reason_edit_limit' => LeaveRequest::REASON_EDIT_LIMIT,
                 'server_date' => now()->toDateString(),
                 'current_year' => now()->year,
@@ -60,6 +70,9 @@ class LeaveController extends Controller
             'period' => ['required', Rule::in(LeaveRequest::PERIODS)],
             'start_date' => ['required', 'date_format:Y-m-d'],
             'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            // ลารายชั่วโมง: เวลาเริ่ม–สิ้นสุดในวันเดียว (ตรวจเวลางานและเต็มชั่วโมงใน LeaveService)
+            'start_time' => ['nullable', 'required_if:period,hourly', 'date_format:H:i'],
+            'end_time' => ['nullable', 'required_if:period,hourly', 'date_format:H:i'],
             'reason' => ['required', 'string', 'max:1000'],
             'medical_cert' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             // ลาครึ่งวันกลับไม่ทัน: ใบครึ่งวันเดิมที่ใบเต็มวันนี้ยื่นแทน
@@ -69,7 +82,9 @@ class LeaveController extends Controller
             'period_change_reason.required_with' => 'กรุณาระบุเหตุผลที่เปลี่ยนจากลาครึ่งวันเป็นเต็มวัน',
             'period_change_reason.max' => 'เหตุผลยาวได้ไม่เกิน 1000 ตัวอักษร',
             'leave_type_id.*' => 'กรุณาเลือกประเภทการลา',
-            'period.*' => 'กรุณาเลือกช่วงเวลาลา (เต็มวัน ครึ่งเช้า หรือครึ่งบ่าย)',
+            'period.*' => 'กรุณาเลือกช่วงเวลาลา (รายชั่วโมง ครึ่งเช้า ครึ่งบ่าย หรือเต็มวัน)',
+            'start_time.*' => 'กรุณาระบุเวลาเริ่มลาในรูปแบบ ชั่วโมง:นาที',
+            'end_time.*' => 'กรุณาระบุเวลาสิ้นสุดในรูปแบบ ชั่วโมง:นาที',
             'start_date.*' => 'กรุณาเลือกวันที่เริ่มลา',
             'end_date.*' => 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มลา',
             'reason.required' => 'กรุณาระบุเหตุผลการลา',
@@ -180,7 +195,14 @@ class LeaveController extends Controller
             'period' => $leave->period,
             'start_date' => $leave->start_date->format('Y-m-d'),
             'end_date' => $leave->end_date->format('Y-m-d'),
+            // ลารายชั่วโมง
+            'start_time' => $leave->start_time ? substr($leave->start_time, 0, 5) : null,
+            'end_time' => $leave->end_time ? substr($leave->end_time, 0, 5) : null,
+            'hours' => $leave->hours,
             'total_days' => LeaveService::daysOf($leave),
+            // วันรับค่าจ้าง / ไม่รับค่าจ้าง (ใบก่อน 11 ธ.ค. 2569 นับเป็นรับค่าจ้างทั้งใบ)
+            'paid_days' => LeaveService::paidDaysOf($leave),
+            'unpaid_days' => $leave->unpaid_days ?? 0.0,
             'original_period' => $leave->original_period,
             'period_change_reason' => $leave->period_change_reason,
             'reason' => $leave->reason,

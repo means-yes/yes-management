@@ -14,6 +14,8 @@ class SystemSetting extends Model
     public const RULE_FIELDS = [
         'work_start', 'work_end', 'late_threshold', 'late_count_limit', 'reminder_minutes',
         'checkin_open_time', 'half_day_split', 'approval_deadline_days',
+        // Feature 5 · ชั่วโมงทำงานต่อวัน ใช้แปลงลารายชั่วโมงเป็นวัน (ตกลง 11 ธ.ค. 2569)
+        'leave_hours_per_day',
         // Feature 8 · ทดลองงาน (er-diagram.md จ.1 ข้อ A5)
         'pre_probation_days', 'pre_probation_alert_days', 'probation_days', 'probation_alert_days',
     ];
@@ -31,6 +33,7 @@ class SystemSetting extends Model
             'pre_probation_alert_days' => 'integer',
             'probation_days' => 'integer',
             'probation_alert_days' => 'integer',
+            'leave_hours_per_day' => 'float',
         ];
     }
 

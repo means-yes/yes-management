@@ -4,10 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-/** ประเภทลาและกติกาของแต่ละประเภท (Feature 14) · ใช้ร่วมกันทุกบริษัท */
+/**
+ * ประเภทลาและกติกาของแต่ละประเภท (Feature 14) · ใช้ร่วมกันทุกบริษัท
+ * default_days = วันลาที่ได้รับค่าจ้างต่อปี (โควตา) · max_days = วันลาสูงสุดต่อปีรวมลาไม่รับค่าจ้าง (NULL = ไม่จำกัด)
+ * วันที่เกิน default_days แต่ไม่เกิน max_days เป็นลาไม่รับค่าจ้าง (ทีมตกลง 11 ธ.ค. 2569)
+ */
 class LeaveType extends Model
 {
-    public const FIELDS = ['name', 'team_overlap_ok', 'cert_required_days', 'default_days', 'probation_exempt', 'counts_holidays'];
+    public const FIELDS = ['name', 'team_overlap_ok', 'cert_required_days', 'default_days', 'max_days', 'probation_exempt', 'counts_holidays'];
 
     protected $fillable = self::FIELDS;
 
@@ -17,6 +21,7 @@ class LeaveType extends Model
             'team_overlap_ok' => 'boolean',
             'cert_required_days' => 'integer',
             'default_days' => 'float',
+            'max_days' => 'float',
             'probation_exempt' => 'boolean',
             'counts_holidays' => 'boolean',
         ];

@@ -182,17 +182,27 @@ function QuotaProgressCell({ quota }) {
     );
   }
 
-  const remaining = Number((entitled - used).toFixed(1));
+  // ตัวเลขหลักคือวันรับค่าจ้าง · ลารายชั่วโมงทำให้มีเศษของวัน จึงปัดที่ทศนิยม 3 ตำแหน่ง
+  const remaining = Number((quota?.remaining ?? entitled - used).toFixed(3));
   const remPct = Math.max(
     0,
     Math.min(100, Math.round((remaining / entitled) * 100)),
   );
   const tone = remaining <= 1 ? "danger" : remPct <= 40 ? "warning" : "success";
+  // ลาไม่รับค่าจ้าง (11 ธ.ค. 2569): max = null คือไม่จำกัด
+  const unpaidUsed = Number(quota?.unpaid_used ?? 0);
+  const unpaidNote = quota?.allows_unpaid
+    ? `${quota.max === null ? "ไม่รับค่าจ้าง: ไม่จำกัด" : `สูงสุดรวม ${quota.max} วัน`}${
+        unpaidUsed > 0 ? ` · ใช้ไม่รับค่าจ้าง ${unpaidUsed}` : ""
+      }`
+    : null;
 
   return (
     <div
       className="dash-q-cell"
-      title={`ใช้ไป ${used} วัน · คงเหลือ ${remaining} จาก ${entitled} วัน`}
+      title={`รับค่าจ้าง: ใช้ไป ${used} วัน · คงเหลือ ${remaining} จาก ${entitled} วัน${
+        unpaidNote ? ` · ${unpaidNote}` : ""
+      }${quota?.max_remaining != null && quota?.allows_unpaid ? ` · ลาได้อีกรวม ${quota.max_remaining} วัน` : ""}`}
     >
       <div className="dash-q-nums">
         <strong className={`dash-text--${tone}`}>{remaining}</strong>
@@ -204,6 +214,7 @@ function QuotaProgressCell({ quota }) {
           style={{ width: `${remPct}%` }}
         />
       </div>
+      {unpaidNote && <span className="dash-muted">{unpaidNote}</span>}
     </div>
   );
 }
@@ -448,22 +459,22 @@ export default function DashboardPage() {
       },
       {
         key: "annual",
-        label: "พักร้อน (คงเหลือ)",
+        label: "พักร้อน (รับค่าจ้างคงเหลือ)",
         render: (row) => <QuotaProgressCell quota={row.annual} />,
       },
       {
         key: "personal",
-        label: "ลากิจ (คงเหลือ)",
+        label: "ลากิจ (รับค่าจ้างคงเหลือ)",
         render: (row) => <QuotaProgressCell quota={row.personal} />,
       },
       {
         key: "sick",
-        label: "ลาป่วย (คงเหลือ)",
+        label: "ลาป่วย (รับค่าจ้างคงเหลือ)",
         render: (row) => <QuotaProgressCell quota={row.sick} />,
       },
       {
         key: "maternity",
-        label: "ลาคลอด (คงเหลือ)",
+        label: "ลาคลอด (รับค่าจ้างคงเหลือ)",
         render: (row) => <QuotaProgressCell quota={row.maternity} />,
       },
       {

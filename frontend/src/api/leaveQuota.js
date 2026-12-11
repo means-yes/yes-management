@@ -41,15 +41,29 @@ export function normalizeLeaveQuotaError(error) {
 
 // ================= Numeric & Date Formatting Helpers (ห้ามใช้ new Date()) =================
 
+/**
+ * ปัดเศษจำนวนวัน · เดิมปัดทีละครึ่งวัน แต่ลารายชั่วโมง (11 ธ.ค. 2569) ทำให้มีเศษของวัน เช่น 1 ชม. ÷ 8 = 0.125
+ * จึงปัดที่ทศนิยม 3 ตำแหน่งเท่ากับที่ Backend เก็บ เพื่อตัดเศษจากการบวกเลขทศนิยมเท่านั้น
+ */
 export function roundHalfDay(value) {
   const n = Number(value)
   if (!Number.isFinite(n)) return 0
-  return Math.round(n * 2) / 2
+  return Math.round(n * 1000) / 1000
 }
 
 export function formatDays(value) {
   const n = roundHalfDay(value)
-  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(1)))
+  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(3)))
+}
+
+/** ข้อความวันลาสูงสุดต่อปีและลาไม่รับค่าจ้างของโควตา 1 ประเภท · ใช้ร่วมกันทุกหน้าที่แสดงโควตา */
+export function quotaUnpaidSummary(item) {
+  if (!item?.allows_unpaid) return null
+  const used = Number(item.unpaid_used_days || 0)
+  const usedText = used > 0 ? ` · ใช้ไม่รับค่าจ้างแล้ว ${formatDays(used)} วัน` : ''
+  return item.max_days === null
+    ? `เกินวันรับค่าจ้างลาไม่รับค่าจ้างได้ไม่จำกัด${usedText}`
+    : `ลาได้สูงสุด ${formatDays(item.max_days)} วัน (ไม่รับค่าจ้าง ${formatDays(item.max_days - item.entitled_days - item.carried_days)} วัน) · ลาได้อีกรวม ${formatDays(item.max_remaining_days)} วัน${usedText}`
 }
 
 const THAI_SHORT_MONTHS = [
@@ -109,6 +123,18 @@ function normalizeQuotaItem(item) {
     carried_days: carried,
     used_days: used,
     remaining_days: remaining,
+    // entitled / used / remaining = วันรับค่าจ้าง · ค่าด้านล่างรวมลาไม่รับค่าจ้าง (11 ธ.ค. 2569)
+    // max_days: null = ไม่จำกัด · ไม่ส่งมา (mock) = เท่าวันรับค่าจ้าง
+    max_days: 'max_days' in item ? (item.max_days === null ? null : roundHalfDay(item.max_days)) : roundHalfDay(entitled + carried),
+    allows_unpaid: Boolean(item.allows_unpaid),
+    unpaid_used_days: roundHalfDay(item.unpaid_used_days ?? 0),
+    total_used_days: roundHalfDay(item.total_used_days ?? used),
+    max_remaining_days:
+      'max_remaining_days' in item
+        ? item.max_remaining_days === null
+          ? null
+          : roundHalfDay(item.max_remaining_days)
+        : remaining,
     source: item.source === 'manual' ? 'manual' : 'auto',
     carry_over_until: item.carry_over_until ?? null,
     updated_at: item.updated_at ?? null,

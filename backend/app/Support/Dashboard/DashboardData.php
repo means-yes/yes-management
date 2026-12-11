@@ -19,6 +19,7 @@ use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\Attendance\LateRule;
 use App\Support\LeaveQuota\QuotaManager;
+use App\Support\LeaveQuota\QuotaView;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -234,10 +235,11 @@ class DashboardData
     {
         $probations = Probation::whereIn('employee_id', $employees->pluck('id')->all())
             ->where('status', Probation::STATUS_IN)->get()->keyBy('employee_id');
+        $unpaid = QuotaView::unpaidUsed($employees->pluck('id')->all(), $year);
 
         return $employees
             ->filter(fn (Employee $e) => in_array($year, QuotaManager::availableYears($e), true))
-            ->map(function (Employee $e) use ($year, $probations) {
+            ->map(function (Employee $e) use ($year, $probations, $unpaid) {
                 $role = $e->user?->roleCode();
                 $probation = $probations->get($e->id);
                 $row = [
@@ -255,11 +257,15 @@ class DashboardData
                     'probation_days' => $probation?->days,
                 ];
                 foreach (self::QUOTA_COLUMNS as $key) {
-                    $row[$key] = ['entitled' => 0.0, 'used' => 0.0, 'remaining' => 0.0];
+                    $row[$key] = ['entitled' => 0.0, 'used' => 0.0, 'remaining' => 0.0, 'max' => 0.0, 'unpaid_used' => 0.0, 'max_remaining' => 0.0, 'allows_unpaid' => false];
                 }
 
-                $row['quotas'] = QuotaManager::forYear($e, $year)->map(function (LeaveQuota $q) use (&$row) {
-                    $cell = ['entitled' => $q->entitled_days + $q->carried_days, 'used' => $q->used_days, 'remaining' => $q->remaining()];
+                $row['quotas'] = QuotaManager::forYear($e, $year)->map(function (LeaveQuota $q) use (&$row, $unpaid) {
+                    // entitled / used / remaining = วันรับค่าจ้าง · max / unpaid_used / max_remaining รวมลาไม่รับค่าจ้าง (null = ไม่จำกัด)
+                    $view = QuotaView::fields($q, $unpaid);
+                    $cell = ['entitled' => $q->entitled_days + $q->carried_days, 'used' => $q->used_days, 'remaining' => $q->remaining(),
+                        'max' => $view['max_days'], 'unpaid_used' => $view['unpaid_used_days'], 'max_remaining' => $view['max_remaining_days'],
+                        'allows_unpaid' => $view['allows_unpaid']];
                     if (($key = self::QUOTA_COLUMNS[$q->leaveType?->name] ?? null) !== null) {
                         $row[$key] = $cell;
                     }

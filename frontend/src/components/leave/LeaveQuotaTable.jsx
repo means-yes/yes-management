@@ -92,7 +92,7 @@ export default function LeaveQuotaTable({
       },
       {
         key: 'entitled_days',
-        label: 'สิทธิ์ต่อปี',
+        label: 'สิทธิ์รับค่าจ้าง/ปี',
         align: 'right',
         render: (row) => <span className="lq-num">{formatDays(row.entitled_days)} วัน</span>,
       },
@@ -113,13 +113,13 @@ export default function LeaveQuotaTable({
       },
       {
         key: 'used_days',
-        label: 'ใช้ไป',
+        label: 'ใช้ไป (รับค่าจ้าง)',
         align: 'right',
         render: (row) => <span className="lq-num">{formatDays(row.used_days)} วัน</span>,
       },
       {
         key: 'remaining_days',
-        label: 'คงเหลือ',
+        label: 'คงเหลือ (รับค่าจ้าง)',
         align: 'right',
         render: (row) => (
           <span
@@ -130,6 +130,24 @@ export default function LeaveQuotaTable({
             {formatDays(row.remaining_days)} วัน
           </span>
         ),
+      },
+      {
+        // วันลาสูงสุดรวมไม่รับค่าจ้าง (11 ธ.ค. 2569) · ประเภทที่ไม่มีลาไม่รับค่าจ้างแสดง "-"
+        key: 'max_days',
+        label: 'ลาไม่รับค่าจ้าง',
+        align: 'right',
+        render: (row) =>
+          row.allows_unpaid ? (
+            <div className="lq-num">
+              <span>{row.max_days === null ? 'ไม่จำกัด' : `สูงสุดรวม ${formatDays(row.max_days)} วัน`}</span>
+              <span className="lq-sub-note">
+                ใช้แล้ว {formatDays(row.unpaid_used_days)} วัน
+                {row.max_remaining_days !== null && ` · ลาได้อีกรวม ${formatDays(row.max_remaining_days)} วัน`}
+              </span>
+            </div>
+          ) : (
+            <span className="lq-num">-</span>
+          ),
       },
     ]
 

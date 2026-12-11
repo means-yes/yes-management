@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\LeaveQuota;
 use App\Models\User;
 use App\Support\LeaveQuota\QuotaManager;
+use App\Support\LeaveQuota\QuotaView;
 use App\Support\RoleCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -81,7 +82,9 @@ class LeaveQuotaController extends Controller
         $value = (float) ($data['mode'] === 'set' ? $data['new_entitled_days'] : $data['delta_days']);
         QuotaManager::adjust($record, $data['mode'], $value, trim($data['reason']), $actor);
 
-        return ['data' => $this->item($record->fresh('leaveType')), 'message' => 'ปรับยอดโควตาวันลาเรียบร้อยแล้ว'];
+        $record = $record->fresh('leaveType');
+
+        return ['data' => $this->item($record, QuotaView::unpaidUsed([$record->employee_id], $record->year)), 'message' => 'ปรับยอดโควตาวันลาเรียบร้อยแล้ว'];
     }
 
     /** ภาพรวมรายบุคคล (SA, ADMIN, HR บริษัทตน · LEAD ทีมตน) */
@@ -103,6 +106,7 @@ class LeaveQuotaController extends Controller
             ->get()
             // ปีที่ยังไม่ได้เริ่มงานไม่มีโควตา จึงไม่แสดงในภาพรวม
             ->filter(fn (Employee $e) => in_array($year, QuotaManager::availableYears($e), true));
+        $unpaid = QuotaView::unpaidUsed($employees->pluck('id')->all(), $year);
 
         return ['data' => [
             'year' => $year,
@@ -113,7 +117,7 @@ class LeaveQuotaController extends Controller
                 'employee_code' => $e->employee_code,
                 'full_name_th' => $e->displayName(),
                 'is_probation' => QuotaManager::inProbation($e, now()),
-                'quotas' => QuotaManager::forYear($e, $year)->map(fn (LeaveQuota $q) => $this->item($q))->all(),
+                'quotas' => QuotaManager::forYear($e, $year)->map(fn (LeaveQuota $q) => $this->item($q, $unpaid))->all(),
             ])->values()->all(),
         ]];
     }
@@ -137,6 +141,8 @@ class LeaveQuotaController extends Controller
 
     private function envelope(Employee $employee, int $year): array
     {
+        $unpaid = QuotaView::unpaidUsed([$employee->id], $year);
+
         return [
             'employee_id' => $employee->id,
             'year' => $year,
@@ -145,11 +151,12 @@ class LeaveQuotaController extends Controller
             'is_probation' => QuotaManager::inProbation($employee, now()),
             // วันหมดอายุของวันยกมายังไม่เปิดใช้ (er-diagram.md หัวข้อ ง.)
             'carry_over_until' => null,
-            'quotas' => QuotaManager::forYear($employee, $year)->map(fn (LeaveQuota $q) => $this->item($q))->all(),
+            'quotas' => QuotaManager::forYear($employee, $year)->map(fn (LeaveQuota $q) => $this->item($q, $unpaid))->all(),
         ];
     }
 
-    private function item(LeaveQuota $quota): array
+    /** @param  array<int, array<int, float>>  $unpaid  ผลจาก QuotaView::unpaidUsed() */
+    private function item(LeaveQuota $quota, array $unpaid): array
     {
         return [
             'id' => $quota->id,
@@ -159,7 +166,9 @@ class LeaveQuotaController extends Controller
             'entitled_days' => $quota->entitled_days,
             'carried_days' => $quota->carried_days,
             'used_days' => $quota->used_days,
+            // entitled / used / remaining เป็นวันรับค่าจ้าง · ด้านล่างคือวันสูงสุดรวมไม่รับค่าจ้าง (11 ธ.ค. 2569)
             'remaining_days' => $quota->remaining(),
+            ...QuotaView::fields($quota, $unpaid),
             'source' => $quota->source,
             'carry_over_until' => null,
             'updated_at' => $quota->updated_at?->toIso8601String(),
