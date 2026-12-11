@@ -231,7 +231,7 @@ export async function getMe() {
   return withUiUser(await api.get('/v1/auth/me'))
 }
 
-export async function login({ email, password }) {
+export async function login({ email, password, remember = false }) {
   if (isDevMockEnabled) {
     await delay()
     const fieldErrors = {}
@@ -273,7 +273,7 @@ export async function login({ email, password }) {
     return { data: { ...user } }
   }
 
-  return withUiUser(await api.post('/v1/auth/login', { email, password }))
+  return withUiUser(await api.post('/v1/auth/login', { email, password, remember }))
 }
 
 export async function logout() {
