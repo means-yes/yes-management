@@ -1,4 +1,5 @@
 import { isDevMockEnabled } from './auth.js'
+import { activeLang, translate } from '../i18n/index.js'
 import { apiRequest, ApiError } from './client.js'
 
 // ================= เครื่องมือทดสอบ (เฉพาะ npm run dev และ Backend APP_ENV=local) =================
@@ -233,12 +234,15 @@ const BACKEND_CODE_ALIASES = {
 export function mapAttendanceError(err) {
   const raw = typeof err === 'string' ? err : err?.code
   const code = BACKEND_CODE_ALIASES[raw] || raw
+  // ข้อความตามภาษาที่เลือก (i18n attendanceErrors.<code>) · ATTENDANCE_ERROR_MAP เป็นค่าสำรองภาษาไทย
   if (code && ATTENDANCE_ERROR_MAP[code]) {
-    return ATTENDANCE_ERROR_MAP[code]
+    const key = `attendanceErrors.${code}`
+    const text = translate(activeLang(), key)
+    return text !== key ? text : ATTENDANCE_ERROR_MAP[code]
   }
   // รหัสที่ไม่รู้จัก ใช้ข้อความภาษาไทยจาก Backend (ADR-0004) ก่อนข้อความกลาง
   if (typeof err === 'object' && err?.message) return err.message
-  return 'เกิดข้อผิดพลาดในการทำรายการ กรุณาลองใหม่อีกครั้งหรือติดต่อผู้ดูแลระบบ'
+  return translate(activeLang(), 'attendanceErrors._fallback')
 }
 
 export function toMappedError(err) {

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { ErrorMessage, FormField } from '../../components/common/index.js'
+import { ErrorMessage, FormField, LanguageSwitcher } from '../../components/common/index.js'
 import { getDefaultRouteForRole } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 import './auth.css'
 
 const DEV_SAMPLE_ACCOUNTS = [
@@ -13,27 +14,14 @@ const DEV_SAMPLE_ACCOUNTS = [
   { label: 'Employee', email: 'emp.demo@example.com' },
 ]
 
-function getErrorTitleByCode(code) {
-  switch (code) {
-    case 'ACCOUNT_LOCKED':
-      return 'บัญชีถูกระงับชั่วคราว'
-    case 'ACCOUNT_INACTIVE':
-      return 'บัญชีถูกปิดการใช้งาน'
-    case 'EMAIL_NOT_VERIFIED':
-      return 'ยังไม่ได้ยืนยันอีเมล'
-    case 'INVALID_CREDENTIALS':
-      return 'เข้าสู่ระบบไม่สำเร็จ'
-    default:
-      return 'ไม่สามารถเข้าสู่ระบบได้'
-  }
-}
-
 export default function LoginPage() {
   const { isAuthenticated, role, isDevMode, login } = useAuth()
+  const { t } = useLang()
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
@@ -44,12 +32,18 @@ export default function LoginPage() {
 
   const fieldErrors = error?.errors || {}
 
+  function getErrorTitleByCode(code) {
+    const key = `auth.errors.${code}`
+    const translated = t(key)
+    return translated !== key ? translated : t('auth.errors.DEFAULT')
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
     setError(null)
     setSubmitting(true)
     try {
-      const nextUser = await login({ email: email.trim(), password })
+      const nextUser = await login({ email: email.trim(), password, remember })
       navigate(getDefaultRouteForRole(nextUser?.role), { replace: true })
     } catch (err) {
       setError(err)
@@ -61,20 +55,30 @@ export default function LoginPage() {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="login-heading">
-        <div className="auth-brand">
-          <div className="brand-mark brand-mark--lg">
-            <img src="/logo.svg" alt="Yes Web" />
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div className="auth-brand">
+            <div className="brand-mark brand-mark--lg">
+              <img src="/logo.svg" alt="Yes Web" />
+            </div>
+            <div>
+              <h1 className="auth-brand__title">Yes Web Management</h1>
+              <p className="auth-brand__subtitle">{t('auth.brandSubtitle')}</p>
+            </div>
           </div>
-          <div>
-            <h1 className="auth-brand__title">Yes Web Management</h1>
-            <p className="auth-brand__subtitle">ระบบบริหารงานบุคคลภายในองค์กร</p>
-          </div>
+          <LanguageSwitcher />
         </div>
 
         <h2 id="login-heading" className="auth-heading">
-          เข้าสู่ระบบ
+          {t('auth.signIn')}
         </h2>
-        <p className="auth-lead">กรุณาใช้อีเมลบริษัทและรหัสผ่านของท่านในการเข้าสู่ระบบ</p>
+        <p className="auth-lead">{t('auth.signInLead')}</p>
 
         {error && (
           <div className="auth-alert-wrap">
@@ -89,7 +93,7 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} noValidate>
           <FormField
-            label="อีเมลบริษัท"
+            label={t('auth.companyEmail')}
             htmlFor="login-email"
             required
             error={fieldErrors.email}
@@ -101,14 +105,14 @@ export default function LoginPage() {
               className="input-control"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="name@company.com"
+              placeholder={t('auth.emailPlaceholder')}
               disabled={submitting}
               aria-invalid={Boolean(fieldErrors.email)}
             />
           </FormField>
 
           <FormField
-            label="รหัสผ่าน"
+            label={t('auth.password')}
             htmlFor="login-password"
             required
             error={fieldErrors.password}
@@ -121,7 +125,7 @@ export default function LoginPage() {
                 className="input-control"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="กรอกรหัสผ่านของท่าน"
+                placeholder={t('auth.passwordPlaceholder')}
                 disabled={submitting}
                 aria-invalid={Boolean(fieldErrors.password)}
               />
@@ -130,26 +134,49 @@ export default function LoginPage() {
                 className="btn btn-secondary"
                 onClick={() => setShowPassword((prev) => !prev)}
                 disabled={submitting}
-                aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
               >
-                {showPassword ? 'ซ่อน' : 'แสดง'}
+                {showPassword ? t('auth.hide') : t('auth.show')}
               </button>
             </div>
           </FormField>
 
+          <label
+            htmlFor="login-remember"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              minHeight: '44px',
+              marginBottom: '8px',
+              fontSize: '14px',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              id="login-remember"
+              type="checkbox"
+              checked={remember}
+              onChange={(event) => setRemember(event.target.checked)}
+              disabled={submitting}
+            />
+            <span>{t('auth.rememberMe')}</span>
+          </label>
+
           <button type="submit" className="btn btn-primary auth-submit" disabled={submitting}>
-            {submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
+            {submitting ? t('auth.signingIn') : t('auth.signIn')}
           </button>
         </form>
 
         <div className="auth-links">
-          <Link to="/forgot-password">ลืมรหัสผ่าน?</Link>
-          <Link to="/verify-email">ยืนยันอีเมลครั้งแรก</Link>
+          <Link to="/forgot-password">{t('auth.forgotPasswordLink')}</Link>
+          <Link to="/verify-email">{t('auth.verifyEmailLink')}</Link>
         </div>
 
         {isDevMode && (
           <div className="auth-dev-box">
-            <strong>โหมดพัฒนา (Dev Mock):</strong> เลือกอีเมลทดสอบแล้วกรอกรหัสผ่านใดก็ได้เพื่อเข้าสู่ระบบ
+            <strong>{t('auth.devMockTitle')}</strong> {t('auth.devMockDesc')}
             <div className="auth-dev-box__list">
               {DEV_SAMPLE_ACCOUNTS.map((account) => (
                 <button

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react'
+import { useLang } from '../../../contexts/languageContextValue.js'
 import {
   createLeaveType,
   deleteLeaveType,
@@ -26,29 +27,30 @@ const EMPTY_LEAVE_FORM = {
   counts_holidays: 'false',
 }
 
-function validateLeaveForm(values) {
+function validateLeaveForm(values, t) {
   const errors = {}
   if (!values.name.trim()) {
-    errors.name = 'กรุณาระบุชื่อประเภทการลา'
+    errors.name = t('settings.leaveErrName')
   }
   const days = Number(values.default_days)
   if (values.default_days === '' || !Number.isInteger(days) || days < 0) {
-    errors.default_days = 'กรุณาระบุวันลาที่ได้รับค่าจ้างเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป'
+    errors.default_days = t('settings.leaveErrDefaultDays')
   }
   if (values.unpaid_mode === 'limit') {
     const max = Number(values.max_days)
     if (values.max_days === '' || !Number.isInteger(max) || max <= days) {
-      errors.max_days = 'กรุณาระบุวันลาสูงสุดเป็นจำนวนเต็มที่มากกว่าวันลาที่ได้รับค่าจ้าง'
+      errors.max_days = t('settings.leaveErrMaxDays')
     }
   }
   const certDays = Number(values.cert_required_days)
   if (values.cert_required_days === '' || !Number.isInteger(certDays) || certDays < 0) {
-    errors.cert_required_days = 'กรุณาระบุจำนวนวันบังคับใบรับรองแพทย์เป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป'
+    errors.cert_required_days = t('settings.leaveErrCertDays')
   }
   return errors
 }
 
 export default function LeaveTypesTab({ onSuccess }) {
+  const { t } = useLang()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -150,7 +152,7 @@ export default function LeaveTypesTab({ onSuccess }) {
   async function handleSubmitForm(event) {
     event.preventDefault()
     setError(null)
-    const validation = validateLeaveForm(form)
+    const validation = validateLeaveForm(form, t)
     if (Object.keys(validation).length > 0) {
       setFieldErrors(validation)
       return
@@ -181,7 +183,7 @@ export default function LeaveTypesTab({ onSuccess }) {
       }
       handleCancelForm()
       triggerReload()
-      onSuccess?.('บันทึกข้อมูลประเภทการลาเรียบร้อยแล้ว')
+      onSuccess?.(t('settings.leaveSaveSuccess'))
     } catch (err) {
       const normalized = normalizeSettingsError(err)
       setError(normalized)
@@ -201,7 +203,7 @@ export default function LeaveTypesTab({ onSuccess }) {
       await deleteLeaveType(deleteTarget.id)
       setDeleteTarget(null)
       triggerReload()
-      onSuccess?.('ลบประเภทการลาเรียบร้อยแล้ว')
+      onSuccess?.(t('settings.leaveDeleteSuccess'))
     } catch (err) {
       setError(normalizeSettingsError(err))
       setDeleteTarget(null)
@@ -213,69 +215,69 @@ export default function LeaveTypesTab({ onSuccess }) {
   const columns = [
     {
       key: 'name',
-      label: 'ประเภทการลา',
+      label: t('settings.leaveColName'),
       render: (row) => <strong className="audit-cell-primary">{row.name}</strong>,
     },
     {
       key: 'default_days',
-      label: 'รับค่าจ้าง/ปี',
-      render: (row) => `${row.default_days} วัน`,
+      label: t('settings.leaveColQuota'),
+      render: (row) => t('settings.leaveDaysUnit', { days: row.default_days }),
     },
     {
       key: 'max_days',
-      label: 'ลาสูงสุด/ปี',
+      label: t('settings.leaveColMax'),
       render: (row) =>
         row.max_days === null ? (
-          <StatusBadge variant="info" label="ไม่จำกัด (ส่วนเกินไม่รับค่าจ้าง)" />
+          <StatusBadge variant="info" label={t('settings.leaveMaxUnlimited')} />
         ) : Number(row.max_days) > Number(row.default_days) ? (
-          `${row.max_days} วัน (ไม่รับค่าจ้าง ${Number(row.max_days) - Number(row.default_days)} วัน)`
+          t('settings.leaveMaxWithUnpaid', { max: row.max_days, unpaid: Number(row.max_days) - Number(row.default_days) })
         ) : (
-          `${row.max_days ?? row.default_days} วัน`
+          t('settings.leaveDaysUnit', { days: row.max_days ?? row.default_days })
         ),
     },
     {
       key: 'team_overlap_ok',
-      label: 'ลาซ้อนในทีม',
+      label: t('settings.leaveColOverlap'),
       render: (row) => (
         <StatusBadge
           variant={row.team_overlap_ok ? 'success' : 'danger'}
-          label={row.team_overlap_ok ? 'ซ้อนทีมได้' : 'ห้ามซ้อนทีม'}
+          label={row.team_overlap_ok ? t('settings.leaveOverlapOk') : t('settings.leaveOverlapNo')}
         />
       ),
     },
     {
       key: 'cert_required_days',
-      label: 'ใบรับรองแพทย์',
+      label: t('settings.leaveColCert'),
       render: (row) =>
         Number(row.cert_required_days) > 0 ? (
-          <StatusBadge variant="warning" label={`ตั้งแต่ ${row.cert_required_days} วันขึ้นไป`} />
+          <StatusBadge variant="warning" label={t('settings.leaveCertDays', { days: row.cert_required_days })} />
         ) : (
-          <StatusBadge variant="neutral" label="ไม่บังคับ" />
+          <StatusBadge variant="neutral" label={t('settings.leaveCertNone')} />
         ),
     },
     {
       key: 'probation_exempt',
-      label: 'ระหว่างทดลองงาน',
+      label: t('settings.leaveColProbation'),
       render: (row) => (
         <StatusBadge
           variant={row.probation_exempt ? 'info' : 'neutral'}
-          label={row.probation_exempt ? 'ใช้สิทธิ์ได้' : 'หลังผ่านทดลองงาน'}
+          label={row.probation_exempt ? t('settings.leaveProbationOk') : t('settings.leaveProbationNo')}
         />
       ),
     },
     {
       key: 'counts_holidays',
-      label: 'การนับวันหยุด',
+      label: t('settings.leaveColHolidays'),
       render: (row) => (
         <StatusBadge
           variant={row.counts_holidays ? 'warning' : 'neutral'}
-          label={row.counts_holidays ? 'นับรวมวันหยุด' : 'เฉพาะวันทำงาน'}
+          label={row.counts_holidays ? t('settings.leaveHolidaysInclude') : t('settings.leaveHolidaysWorkOnly')}
         />
       ),
     },
     {
       key: 'actions',
-      label: 'จัดการ',
+      label: t('settings.leaveColActions'),
       render: (row) => (
         <div className="settings-row-actions">
           <button
@@ -284,7 +286,7 @@ export default function LeaveTypesTab({ onSuccess }) {
             onClick={() => handleOpenEdit(row)}
             disabled={saving || deleting}
           >
-            แก้ไข
+            {t('settings.leaveEditBtn')}
           </button>
           <button
             type="button"
@@ -292,7 +294,7 @@ export default function LeaveTypesTab({ onSuccess }) {
             onClick={() => setDeleteTarget(row)}
             disabled={saving || deleting}
           >
-            ลบ
+            {t('settings.leaveDeleteBtn')}
           </button>
         </div>
       ),
@@ -303,9 +305,9 @@ export default function LeaveTypesTab({ onSuccess }) {
     <div className="settings-card-stack">
       <div className="settings-section-head">
         <div>
-          <h2 className="settings-section-title">จัดการประเภทการลาและกติกาวันลา</h2>
+          <h2 className="settings-section-title">{t('settings.leaveTitle')}</h2>
           <p className="settings-section-sub">
-            กติกาประเภทการลาที่ใช้ร่วมกันทั้งระบบ (แสดงผลตามโครงสร้างข้อมูลปัจจุบัน)
+            {t('settings.leaveSubtitle')}
           </p>
         </div>
 
@@ -316,7 +318,7 @@ export default function LeaveTypesTab({ onSuccess }) {
             onClick={handleOpenCreate}
             disabled={saving || deleting}
           >
-            {formOpen && !editingItem ? 'ปิดฟอร์มเพิ่มประเภทลา' : '+ เพิ่มประเภทการลาใหม่'}
+            {formOpen && !editingItem ? t('settings.leaveCloseFormBtn') : t('settings.leaveAddBtn')}
           </button>
         </div>
       </div>
@@ -324,7 +326,7 @@ export default function LeaveTypesTab({ onSuccess }) {
       {error && (
         <ErrorMessage
           error={error}
-          title="ไม่สามารถดำเนินการข้อมูลประเภทการลาได้"
+          title={t('settings.leaveErrorTitle')}
           onRetry={items.length === 0 ? triggerReload : undefined}
           onDismiss={() => setError(null)}
           showCode
@@ -334,12 +336,12 @@ export default function LeaveTypesTab({ onSuccess }) {
       {formOpen && (
         <form className="settings-inline-box" onSubmit={handleSubmitForm} noValidate>
           <h3 className="settings-sub-title">
-            {editingItem ? `แก้ไขประเภทการลา: ${editingItem.name}` : 'เพิ่มประเภทการลาใหม่'}
+            {editingItem ? t('settings.leaveFormEditTitle', { name: editingItem.name }) : t('settings.leaveFormAddTitle')}
           </h3>
 
           <div className="settings-form-grid settings-form-grid--3">
             <FormField
-              label="ชื่อประเภทการลา"
+              label={t('settings.leaveFieldName')}
               htmlFor={`${idPrefix}-name`}
               required
               error={fieldErrors.name}
@@ -348,7 +350,7 @@ export default function LeaveTypesTab({ onSuccess }) {
                 id={`${idPrefix}-name`}
                 type="text"
                 className="input-control"
-                placeholder="เช่น ลาอุปสมบท / ลาเพื่อสมรส"
+                placeholder={t('settings.leaveFieldNamePlaceholder')}
                 value={form.name}
                 onChange={(event) => handleFieldChange('name', event.target.value)}
                 disabled={saving}
@@ -357,10 +359,10 @@ export default function LeaveTypesTab({ onSuccess }) {
             </FormField>
 
             <FormField
-              label="วันลาที่ได้รับค่าจ้าง (วัน/ปี)"
+              label={t('settings.leaveFieldDefaultDays')}
               htmlFor={`${idPrefix}-days`}
               required
-              helperText="โควตาที่ได้รับค่าจ้าง ส่วนที่ลาเกินจะเป็นลาไม่รับค่าจ้างตามที่ตั้งด้านล่าง"
+              helperText={t('settings.leaveFieldDefaultDaysHelper')}
               error={fieldErrors.default_days}
             >
               <input
@@ -376,7 +378,7 @@ export default function LeaveTypesTab({ onSuccess }) {
               />
             </FormField>
 
-            <FormField label="ลาไม่รับค่าจ้าง" htmlFor={`${idPrefix}-unpaid`}>
+            <FormField label={t('settings.leaveFieldUnpaid')} htmlFor={`${idPrefix}-unpaid`}>
               <select
                 id={`${idPrefix}-unpaid`}
                 className="input-control"
@@ -384,18 +386,18 @@ export default function LeaveTypesTab({ onSuccess }) {
                 onChange={(event) => handleFieldChange('unpaid_mode', event.target.value)}
                 disabled={saving}
               >
-                <option value="none">ไม่มี (ลาได้เท่าวันที่ได้รับค่าจ้าง)</option>
-                <option value="limit">กำหนดวันลาสูงสุดต่อปี</option>
-                <option value="unlimited">ไม่จำกัด</option>
+                <option value="none">{t('settings.leaveOptUnpaidNone')}</option>
+                <option value="limit">{t('settings.leaveOptUnpaidLimit')}</option>
+                <option value="unlimited">{t('settings.leaveOptUnpaidUnlimited')}</option>
               </select>
             </FormField>
 
             {form.unpaid_mode === 'limit' && (
               <FormField
-                label="วันลาสูงสุดรวมไม่รับค่าจ้าง (วัน/ปี)"
+                label={t('settings.leaveFieldMaxDays')}
                 htmlFor={`${idPrefix}-max`}
                 required
-                helperText="เช่น ลาคลอดรับค่าจ้าง 60 วัน ลาได้สูงสุด 120 วัน"
+                helperText={t('settings.leaveFieldMaxDaysHelper')}
                 error={fieldErrors.max_days}
               >
                 <input
@@ -413,9 +415,9 @@ export default function LeaveTypesTab({ onSuccess }) {
             )}
 
             <FormField
-              label="บังคับใบรับรองแพทย์เมื่อลาตั้งแต่ (วัน)"
+              label={t('settings.leaveFieldCertDays')}
               htmlFor={`${idPrefix}-cert`}
-              helperText="ระบุ 0 หากไม่บังคับแนบใบรับรองแพทย์"
+              helperText={t('settings.leaveFieldCertHelper')}
               error={fieldErrors.cert_required_days}
             >
               <input
@@ -431,7 +433,7 @@ export default function LeaveTypesTab({ onSuccess }) {
               />
             </FormField>
 
-            <FormField label="การลาซ้อนในทีม" htmlFor={`${idPrefix}-overlap`}>
+            <FormField label={t('settings.leaveFieldOverlap')} htmlFor={`${idPrefix}-overlap`}>
               <select
                 id={`${idPrefix}-overlap`}
                 className="input-control"
@@ -439,12 +441,12 @@ export default function LeaveTypesTab({ onSuccess }) {
                 onChange={(event) => handleFieldChange('team_overlap_ok', event.target.value)}
                 disabled={saving}
               >
-                <option value="true">อนุญาตให้ลาซ้อนในทีมได้</option>
-                <option value="false">ไม่อนุญาตให้ลาซ้อนในทีม</option>
+                <option value="true">{t('settings.leaveOptOverlapOk')}</option>
+                <option value="false">{t('settings.leaveOptOverlapNo')}</option>
               </select>
             </FormField>
 
-            <FormField label="สิทธิ์ระหว่างทดลองงาน" htmlFor={`${idPrefix}-probation`}>
+            <FormField label={t('settings.leaveFieldProbation')} htmlFor={`${idPrefix}-probation`}>
               <select
                 id={`${idPrefix}-probation`}
                 className="input-control"
@@ -452,12 +454,12 @@ export default function LeaveTypesTab({ onSuccess }) {
                 onChange={(event) => handleFieldChange('probation_exempt', event.target.value)}
                 disabled={saving}
               >
-                <option value="true">ใช้สิทธิ์ได้ระหว่างทดลองงาน</option>
-                <option value="false">ต้องผ่านทดลองงานก่อน</option>
+                <option value="true">{t('settings.leaveOptProbationOk')}</option>
+                <option value="false">{t('settings.leaveOptProbationNo')}</option>
               </select>
             </FormField>
 
-            <FormField label="การนับรวมวันหยุด" htmlFor={`${idPrefix}-holidays`}>
+            <FormField label={t('settings.leaveFieldHolidays')} htmlFor={`${idPrefix}-holidays`}>
               <select
                 id={`${idPrefix}-holidays`}
                 className="input-control"
@@ -465,8 +467,8 @@ export default function LeaveTypesTab({ onSuccess }) {
                 onChange={(event) => handleFieldChange('counts_holidays', event.target.value)}
                 disabled={saving}
               >
-                <option value="false">นับเฉพาะวันทำงาน</option>
-                <option value="true">นับรวมวันหยุดประจำสัปดาห์/นักขัตฤกษ์</option>
+                <option value="false">{t('settings.leaveOptHolidaysWorkOnly')}</option>
+                <option value="true">{t('settings.leaveOptHolidaysInclude')}</option>
               </select>
             </FormField>
           </div>
@@ -478,10 +480,10 @@ export default function LeaveTypesTab({ onSuccess }) {
               onClick={handleCancelForm}
               disabled={saving}
             >
-              ยกเลิก
+              {t('settings.leaveCancelBtn')}
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? 'กำลังบันทึก...' : 'บันทึกประเภทการลา'}
+              {saving ? t('settings.leaveSaving') : t('settings.leaveSaveBtn')}
             </button>
           </div>
         </form>
@@ -492,21 +494,21 @@ export default function LeaveTypesTab({ onSuccess }) {
         rows={items}
         rowKey="id"
         loading={loading}
-        emptyMessage='ยังไม่มีประเภทการลาในระบบ กรุณากดปุ่ม "+ เพิ่มประเภทการลาใหม่" เพื่อเริ่มต้น'
+        emptyMessage={t('settings.leaveEmpty')}
         mobileCardView
       />
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="ยืนยันการลบประเภทการลา"
+        title={t('settings.leaveDeleteTitle')}
         description={
           deleteTarget
-            ? `ท่านต้องการลบประเภทการลา "${deleteTarget.name}" ออกจากระบบใช่หรือไม่ (หากมีใบลาอ้างอิงอยู่ ระบบจะไม่อนุญาตให้ลบ)`
+            ? t('settings.leaveDeleteDesc', { name: deleteTarget.name })
             : ''
         }
         variant="danger"
-        confirmLabel="ยืนยันการลบ"
-        cancelLabel="ยกเลิก"
+        confirmLabel={t('settings.leaveDeleteConfirm')}
+        cancelLabel={t('settings.leaveCancelBtn')}
         loading={deleting}
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}

@@ -1,5 +1,7 @@
 import { useEffect, useId, useState } from 'react'
-import { editLeaveReason, formatThaiDateLabel, mapLeaveError } from '../../api/leaves.js'
+import { editLeaveReason, mapLeaveError } from '../../api/leaves.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import { formatDate } from '../../pages/attendanceFormat.js'
 import { ErrorMessage } from '../common/index.js'
 import './leave-quota.css'
 
@@ -18,6 +20,7 @@ function EditLeaveReasonModalContent({
   onClose,
   onSaved,
 }) {
+  const { t } = useLang()
   const textareaId = useId()
   const titleId = useId()
 
@@ -47,7 +50,7 @@ function EditLeaveReasonModalContent({
     setError(null)
     try {
       const res = await editLeaveReason(leave.id, { reason: trimmed })
-      onSaved?.(res?.data || null, res?.message || 'ส่งเหตุผลการลาเพิ่มเติมเรียบร้อยแล้ว')
+      onSaved?.(res?.data || null, res?.message || t('leave.editReason.savedFallback'))
     } catch (err) {
       setError(mapLeaveError(err))
     } finally {
@@ -72,14 +75,14 @@ function EditLeaveReasonModalContent({
         <div className="lq-modal__head">
           <div>
             <h2 id={titleId} className="lq-modal__title">
-              แก้ไขเหตุผลการลาเพิ่มเติม
+              {t('leave.editReason.title')}
             </h2>
             <p className="lq-modal__sub">
-              {leave.leave_type_name} · {formatThaiDateLabel(leave.start_date)}
+              {leave.leave_type_name} · {formatDate(leave.start_date)}
               {leave.end_date && leave.end_date !== leave.start_date
-                ? ` – ${formatThaiDateLabel(leave.end_date)}`
+                ? ` – ${formatDate(leave.end_date)}`
                 : ''}{' '}
-              · สิทธิ์แก้ไขคงเหลือ {remainingEdits} ครั้ง
+              {t('leave.editReason.remaining', { count: remainingEdits })}
             </p>
           </div>
           <button
@@ -87,9 +90,9 @@ function EditLeaveReasonModalContent({
             className="btn btn-secondary btn-sm lq-touch-btn"
             onClick={onClose}
             disabled={submitting}
-            aria-label="ปิดหน้าต่างแก้ไขเหตุผลการลา"
+            aria-label={t('leave.editReason.closeAria')}
           >
-            ปิด
+            {t('leave.editReason.close')}
           </button>
         </div>
 
@@ -97,13 +100,13 @@ function EditLeaveReasonModalContent({
           <div className="lq-modal__body">
             {leave.ceo_comment && (
               <div className="lq-banner lq-banner--warning" role="note">
-                <strong>ความเห็นจากผู้พิจารณา:</strong> {leave.ceo_comment}
+                <strong>{t('leave.editReason.reviewerComment')}</strong> {leave.ceo_comment}
               </div>
             )}
 
             {error && (
               <ErrorMessage
-                title="ไม่สามารถบันทึกเหตุผลการลาได้"
+                title={t('leave.editReason.errorTitle')}
                 error={error}
                 showCode
                 onDismiss={() => setError(null)}
@@ -112,7 +115,7 @@ function EditLeaveReasonModalContent({
 
             <div className="lq-field">
               <label htmlFor={textareaId} className="lq-field__label">
-                เหตุผลการลาเพิ่มเติม <span className="lq-req">*</span>
+                {t('leave.editReason.reasonLabel')} <span className="lq-req">*</span>
               </label>
               <textarea
                 id={textareaId}
@@ -120,7 +123,7 @@ function EditLeaveReasonModalContent({
                 rows={4}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="กรุณาระบุรายละเอียดเหตุผลการลาเพิ่มเติมให้ชัดเจน..."
+                placeholder={t('leave.editReason.placeholder')}
                 disabled={submitting || remainingEdits <= 0}
                 required
               />
@@ -134,14 +137,14 @@ function EditLeaveReasonModalContent({
               onClick={onClose}
               disabled={submitting}
             >
-              ยกเลิก
+              {t('leave.editReason.cancel')}
             </button>
             <button
               type="submit"
               className="btn btn-primary lq-touch-btn"
               disabled={submitting || remainingEdits <= 0 || !reason.trim()}
             >
-              {submitting ? 'กำลังบันทึก...' : 'ส่งเหตุผลเพิ่มเติม'}
+              {submitting ? t('leave.editReason.saving') : t('leave.editReason.submit')}
             </button>
           </div>
         </form>

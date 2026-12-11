@@ -1,18 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { getProbationDetail, normalizeProbationError } from '../../api/probation.js'
 import { ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 
 const STATUS_BADGE_MAP = {
-  in_probation: { variant: 'info', label: 'กำลังทดลองงาน' },
-  passed: { variant: 'success', label: 'ผ่านแล้ว' },
-  failed: { variant: 'danger', label: 'ไม่ผ่าน' },
+  in_probation: { variant: 'info', labelKey: 'probation.historyModal.statusInProbation' },
+  passed: { variant: 'success', labelKey: 'probation.historyModal.statusPassed' },
+  failed: { variant: 'danger', labelKey: 'probation.historyModal.statusFailed' },
 }
 
-function getStageLabel(stage, totalDays) {
+function getStageLabel(stage, totalDays, t) {
   if (stage === 'pre_probation') {
-    return `ขั้นที่ 1: Pre-Probation (${totalDays} วัน)`
+    return t('probation.historyModal.stagePre', { days: totalDays })
   }
-  return `ขั้นหลัก: Full Probation (${totalDays} วัน)`
+  return t('probation.historyModal.stageFull', { days: totalDays })
 }
 
 function getCardModifier(status) {
@@ -22,6 +23,7 @@ function getCardModifier(status) {
 }
 
 export default function ProbationHistoryModal({ item, onClose }) {
+  const { t } = useLang()
   const titleId = useId()
   const closeBtnRef = useRef(null)
 
@@ -97,10 +99,10 @@ export default function ProbationHistoryModal({ item, onClose }) {
         <div className="prb-modal__header">
           <div>
             <h2 id={titleId} className="prb-modal__title">
-              ประวัติและไทม์ไลน์การทดลองงาน: {item.full_name}
+              {t('probation.historyModal.title', { name: item.full_name })}
             </h2>
             <p className="prb-modal__subtitle">
-              {item.employee_code} · {item.company_name} · {item.team_name} · รอบการจ้างปัจจุบัน
+              {item.employee_code} · {item.company_name} · {item.team_name} · {t('probation.historyModal.currentPeriod')}
             </p>
           </div>
           <button
@@ -109,22 +111,22 @@ export default function ProbationHistoryModal({ item, onClose }) {
             className="prb-btn"
             onClick={onClose}
           >
-            ปิด
+            {t('common.close')}
           </button>
         </div>
 
         <div className="prb-modal__body">
           {loading ? (
-            <div className="prb-state-box">กำลังโหลดประวัติการทดลองงาน...</div>
+            <div className="prb-state-box">{t('probation.historyModal.loading')}</div>
           ) : error ? (
             <ErrorMessage
-              title="ไม่สามารถโหลดประวัติการทดลองงานได้"
+              title={t('probation.historyModal.loadError')}
               error={error}
               onRetry={() => setRetryKey((k) => k + 1)}
               showCode
             />
           ) : history.length === 0 ? (
-            <div className="prb-state-box">ไม่พบข้อมูลประวัติการทดลองงานของพนักงานรายนี้</div>
+            <div className="prb-state-box">{t('probation.historyModal.empty')}</div>
           ) : (
             <div className="prb-timeline">
               {history.map((entry) => {
@@ -138,27 +140,38 @@ export default function ProbationHistoryModal({ item, onClose }) {
                     className={`prb-stage-card ${getCardModifier(entry.status)}`}
                   >
                     <div className="prb-stage-card__title">
-                      <span>{getStageLabel(entry.stage, entry.total_days)}</span>
-                      <StatusBadge variant={badge.variant} label={badge.label} />
+                      <span>{getStageLabel(entry.stage, entry.total_days, t)}</span>
+                      <StatusBadge variant={badge.variant} label={badge.labelKey ? t(badge.labelKey) : badge.label} />
                     </div>
 
                     <div className="prb-stage-card__meta">
-                      ช่วงวันที่: {entry.start_date} – {entry.due_date} (รวม {entry.total_days} วัน)
+                      {t('probation.historyModal.dateRange', {
+                        start: entry.start_date,
+                        due: entry.due_date,
+                        days: entry.total_days,
+                      })}
                     </div>
 
                     {entry.status === 'in_probation' ? (
                       <div className="prb-stage-card__meta">
-                        ความคืบหน้าปัจจุบัน: {entry.days_elapsed} / {entry.total_days} วัน (เหลือ{' '}
-                        {entry.days_left} วัน)
+                        {t('probation.historyModal.progress', {
+                          elapsed: entry.days_elapsed,
+                          total: entry.total_days,
+                          left: entry.days_left,
+                        })}
                       </div>
                     ) : (
                       <>
                         {entry.result_note && (
-                          <p className="prb-timeline__note">หมายเหตุ: {entry.result_note}</p>
+                          <p className="prb-timeline__note">
+                            {t('probation.historyModal.note', { note: entry.result_note })}
+                          </p>
                         )}
                         <div className="prb-stage-card__meta">
-                          ผู้บันทึกผล: {entry.decided_by || '-'} · วันที่บันทึก:{' '}
-                          {entry.decided_at || '-'}
+                          {t('probation.historyModal.decidedBy', {
+                            by: entry.decided_by || '-',
+                            at: entry.decided_at || '-',
+                          })}
                         </div>
                       </>
                     )}
@@ -171,7 +184,7 @@ export default function ProbationHistoryModal({ item, onClose }) {
 
         <div className="prb-modal__footer">
           <button type="button" className="prb-btn" onClick={onClose}>
-            ปิดหน้าต่าง
+            {t('probation.historyModal.closeWindow')}
           </button>
         </div>
       </div>

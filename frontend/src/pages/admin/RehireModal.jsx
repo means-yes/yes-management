@@ -8,6 +8,7 @@ import {
 } from '../../api/employees.js'
 import { getSystemSettings } from '../../api/settings.js'
 import { ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 
 /**
@@ -37,6 +38,7 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
   const baseId = useId()
   const titleId = `${baseId}-title`
   const cancelBtnRef = useRef(null)
+  const { t } = useLang()
   const { options, error: optionsError, retry: retryOptions } = useEmployeeOptions()
 
   const [form, setForm] = useState(null)
@@ -128,10 +130,10 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
   async function handleSubmit(event) {
     event.preventDefault()
     const errors = {}
-    if (!form.start_date) errors.start_date = 'กรุณาระบุวันเริ่มงานรอบใหม่'
-    if (!form.position_id) errors.position_id = 'กรุณาเลือกตำแหน่ง'
-    if (!form.work_in_time) errors.work_in_time = 'กรุณาระบุเวลาเข้างาน'
-    if (!form.work_out_time) errors.work_out_time = 'กรุณาระบุเวลาเลิกงาน'
+    if (!form.start_date) errors.start_date = t('employees.rehire.errStartDate')
+    if (!form.position_id) errors.position_id = t('employees.rehire.errPosition')
+    if (!form.work_in_time) errors.work_in_time = t('employees.rehire.errWorkIn')
+    if (!form.work_out_time) errors.work_out_time = t('employees.rehire.errWorkOut')
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       return
@@ -174,7 +176,9 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
     </FormField>
   )
 
-  const labels = (list) => list.map((o) => o.label)
+  // ค่าเป็นชื่อไทย (label) ที่แปลงเป็นรหัสตอนส่ง · แสดงผลเป็น text ตามภาษาที่เลือก
+  const labels = (list) => list.map((o) => ({ label: o.label, text: o.text }))
+  const labelOpts = { valueKey: 'label', labelKey: 'text' }
 
   return (
     <div className="dialog-backdrop" role="presentation" onClick={(e) => e.target === e.currentTarget && !submitting && onClose?.()}>
@@ -182,36 +186,36 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
         <div className="emp-modal-head">
           <div>
             <h2 id={titleId} className="emp-modal-title">
-              <span>รับกลับเข้าทำงาน</span>
+              <span>{t('employees.rehire.title')}</span>
               <StatusBadge variant="neutral" label={employee.employee_code} showDot={false} />
             </h2>
             <p className="emp-modal-sub">
-              {employee.full_name_th} · ใช้รหัสพนักงานเดิม และเริ่มรอบการจ้างใหม่ (ทดลองงานและอายุงานนับใหม่)
+              {t('employees.rehire.sub', { name: employee.full_name_th })}
             </p>
           </div>
           <button ref={cancelBtnRef} type="button" className="btn btn-secondary btn-sm" onClick={onClose} disabled={submitting}>
-            ปิด
+            {t('employees.rehire.close')}
           </button>
         </div>
 
         {loadError && <ErrorMessage error={loadError} showCode />}
         {optionsError && (
           <ErrorMessage
-            error={{ message: 'โหลดตัวเลือกของฟอร์มพนักงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', code: optionsError.code }}
+            error={{ message: t('employees.optionsLoadError'), code: optionsError.code }}
             onRetry={retryOptions}
             showCode
           />
         )}
         {submitError && <ErrorMessage error={submitError} showCode />}
 
-        {!form && !loadError && <div className="info-note">กำลังโหลดข้อมูลการจ้างรอบล่าสุด...</div>}
+        {!form && !loadError && <div className="info-note">{t('employees.rehire.loading')}</div>}
 
         {form && (
           <form onSubmit={handleSubmit} className="emp-modal-body" noValidate>
             {isSuperAdmin &&
-              selectField('company_id', 'บริษัท', companies, { required: true, labelKey: 'name', onChange: handleCompanyChange })}
+              selectField('company_id', t('employees.rehire.company'), companies, { required: true, labelKey: 'name', onChange: handleCompanyChange })}
 
-            <FormField label="วันเริ่มงานรอบใหม่" htmlFor={`${baseId}-start`} required error={firstError(fieldErrors.start_date)}>
+            <FormField label={t('employees.rehire.startDate')} htmlFor={`${baseId}-start`} required error={firstError(fieldErrors.start_date)}>
               <input
                 id={`${baseId}-start`}
                 type="date"
@@ -222,28 +226,28 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
               />
             </FormField>
 
-            {selectField('position_id', 'ตำแหน่ง', byCompany(positions), { required: true, placeholder: 'เลือกตำแหน่ง' })}
-            {selectField('team_id', 'ทีม', byCompany(teams), { placeholder: 'ไม่ระบุทีม' })}
-            {selectField('calendar_id', 'ปฏิทินวันหยุด', calendars, { placeholder: 'ไม่ระบุ' })}
+            {selectField('position_id', t('employees.rehire.position'), byCompany(positions), { required: true, placeholder: t('employees.rehire.selectPosition') })}
+            {selectField('team_id', t('employees.rehire.team'), byCompany(teams), { placeholder: t('employees.rehire.noTeam') })}
+            {selectField('calendar_id', t('employees.rehire.calendar'), calendars, { placeholder: t('employees.rehire.notSpecified') })}
             {selectField(
               'work_place',
-              'สถานที่ทำงาน',
-              (options.work_places.length ? options.work_places : [{ value: 'office', label: 'บริษัทที่สังกัด' }]).map((o) => ({
+              t('employees.createForm.location'),
+              (options.work_places.length ? options.work_places : [{ value: 'office', text: t('employeeOptions.work_places.office') }]).map((o) => ({
                 value: o.value,
                 label:
                   o.value === 'office'
-                    ? companies.find((c) => Number(c.id) === companyId)?.name || employee.company?.name || o.label
-                    : o.label,
+                    ? companies.find((c) => Number(c.id) === companyId)?.name || employee.company?.name || o.text
+                    : o.text,
               })),
               { valueKey: 'value', labelKey: 'label' },
             )}
-            {selectField('job_level', 'ระดับตำแหน่ง', labels(options.job_levels))}
-            {selectField('employee_type', 'ประเภทพนักงาน', labels(options.employee_types), { required: true })}
-            {selectField('employment_type', 'ประเภทการจ้างงาน', labels(options.employment_types), { required: true })}
-            {selectField('manpower_type', 'ประเภทอัตรากำลัง', labels(options.manpower_types), { required: true })}
-            {selectField('role_code', 'บทบาทบัญชีผู้ใช้', CREATE_ACCOUNT_ROLE_OPTIONS, { required: true, valueKey: 'value', labelKey: 'label' })}
+            {selectField('job_level', t('employees.rehire.jobLevel'), labels(options.job_levels), labelOpts)}
+            {selectField('employee_type', t('employees.rehire.employeeType'), labels(options.employee_types), { required: true, ...labelOpts })}
+            {selectField('employment_type', t('employees.rehire.employmentType'), labels(options.employment_types), { required: true, ...labelOpts })}
+            {selectField('manpower_type', t('employees.rehire.manpowerType'), labels(options.manpower_types), { required: true, ...labelOpts })}
+            {selectField('role_code', t('employees.rehire.role'), CREATE_ACCOUNT_ROLE_OPTIONS.map((o) => ({ value: o.value, label: t(`roles.${o.value}`) })), { required: true, valueKey: 'value', labelKey: 'label' })}
 
-            <FormField label="วันสิ้นสุดสัญญา (ถ้ามี)" htmlFor={`${baseId}-contract`} error={firstError(fieldErrors.contract_end_date)}>
+            <FormField label={t('employees.rehire.contractEnd')} htmlFor={`${baseId}-contract`} error={firstError(fieldErrors.contract_end_date)}>
               <input
                 id={`${baseId}-contract`}
                 type="date"
@@ -255,11 +259,11 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
             </FormField>
 
             <FormField
-              label="เวลาเข้างาน"
+              label={t('employees.rehire.workIn')}
               htmlFor={`${baseId}-in`}
               required
               error={firstError(fieldErrors.work_in_time)}
-              helperText={settings?.checkin_open_time && settings?.work_start ? `กำหนดได้ ${settings.checkin_open_time}–${settings.work_start} น. ตามกติกาบริษัท` : undefined}
+              helperText={settings?.checkin_open_time && settings?.work_start ? t('employees.rehire.workInHelper', { open: settings.checkin_open_time, start: settings.work_start }) : undefined}
             >
               <input
                 id={`${baseId}-in`}
@@ -270,7 +274,7 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
                 disabled={submitting}
               />
             </FormField>
-            <FormField label="เวลาเลิกงาน" htmlFor={`${baseId}-out`} required error={firstError(fieldErrors.work_out_time)}>
+            <FormField label={t('employees.rehire.workOut')} htmlFor={`${baseId}-out`} required error={firstError(fieldErrors.work_out_time)}>
               <input
                 id={`${baseId}-out`}
                 type="time"
@@ -282,17 +286,17 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
             </FormField>
 
             <div className="info-note">
-              บัญชีผู้ใช้เดิมจะถูกเปิดใช้งานอีกครั้ง และระบบเริ่มรอบทดลองงานใหม่ตามประเภทพนักงาน · การดำเนินการนี้ถูกบันทึกลง Audit Log
+              {t('employees.rehire.note')}
             </div>
 
             <div className="emp-modal-foot">
-              <span className="mut">รอบการจ้างเดิมยังเก็บไว้ในประวัติการจ้าง</span>
+              <span className="mut">{t('employees.rehire.historyNote')}</span>
               <div className="emp-modal-foot__actions">
                 <button type="button" className="btn btn-secondary" onClick={onClose} disabled={submitting}>
-                  ยกเลิก
+                  {t('employees.rehire.cancel')}
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  {submitting ? 'กำลังบันทึก...' : 'ยืนยันรับกลับเข้าทำงาน'}
+                  {submitting ? t('employees.rehire.saving') : t('employees.rehire.confirm')}
                 </button>
               </div>
             </div>

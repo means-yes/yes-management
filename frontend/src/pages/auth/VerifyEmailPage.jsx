@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { verifyEmailAndSetPassword } from '../../api/auth.js'
-import { ErrorMessage, FormField } from '../../components/common/index.js'
+import { ErrorMessage, FormField, LanguageSwitcher } from '../../components/common/index.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 import './auth.css'
 
 export default function VerifyEmailPage() {
+  const { t } = useLang()
   const [searchParams] = useSearchParams()
   const [token, setToken] = useState(searchParams.get('token') || '')
   const [email, setEmail] = useState(searchParams.get('email') || '')
@@ -29,9 +31,7 @@ export default function VerifyEmailPage() {
         password,
         password_confirmation: passwordConfirmation,
       })
-      setSuccessMessage(
-        response?.message || 'ยืนยันอีเมลและตั้งรหัสผ่านเรียบร้อยแล้ว สามารถเข้าสู่ระบบได้ทันที',
-      )
+      setSuccessMessage(response?.message || t('auth.verifySuccessFallback'))
       setPassword('')
       setPasswordConfirmation('')
     } catch (err) {
@@ -44,22 +44,30 @@ export default function VerifyEmailPage() {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="verify-heading">
-        <div className="auth-brand">
-          <div className="brand-mark brand-mark--lg">
-            <img src="/logo.svg" alt="Yes Web" />
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div className="auth-brand">
+            <div className="brand-mark brand-mark--lg">
+              <img src="/logo.svg" alt="Yes Web" />
+            </div>
+            <div>
+              <h1 className="auth-brand__title">Yes Web Management</h1>
+              <p className="auth-brand__subtitle">{t('auth.brandSubtitle')}</p>
+            </div>
           </div>
-          <div>
-            <h1 className="auth-brand__title">Yes Web Management</h1>
-            <p className="auth-brand__subtitle">ระบบบริหารงานบุคคลภายในองค์กร</p>
-          </div>
+          <LanguageSwitcher />
         </div>
 
         <h2 id="verify-heading" className="auth-heading">
-          ยืนยันอีเมลและตั้งรหัสผ่านครั้งแรก
+          {t('auth.verifyTitle')}
         </h2>
-        <p className="auth-lead">
-          สำหรับพนักงานใหม่ กรุณากำหนดรหัสผ่านของท่านเพื่อเปิดใช้งานบัญชีและเข้าสู่ระบบ
-        </p>
+        <p className="auth-lead">{t('auth.verifyLead')}</p>
 
         {error && (
           <div className="auth-alert-wrap">
@@ -70,27 +78,27 @@ export default function VerifyEmailPage() {
         {successMessage ? (
           <div>
             <div className="auth-success-box" role="status">
-              <p className="auth-success-box__title">ยืนยันอีเมลสำเร็จ</p>
+              <p className="auth-success-box__title">{t('auth.verifySuccessTitle')}</p>
               <p style={{ margin: 0 }}>{successMessage}</p>
             </div>
             <Link to="/login" className="btn btn-primary auth-submit">
-              ไปยังหน้าเข้าสู่ระบบ
+              {t('auth.goToSignIn')}
             </Link>
           </div>
         ) : (
           <form onSubmit={handleSubmit} noValidate>
             <ul className="auth-rules">
-              <li>ความยาวอย่างน้อย 8 ตัวอักษร</li>
-              <li>ประกอบด้วยตัวอักษรภาษาอังกฤษและตัวเลข</li>
-              <li>ต้องไม่ตรงกับอีเมลผู้ใช้งาน</li>
+              <li>{t('auth.rules.minLength')}</li>
+              <li>{t('auth.rules.alphanumeric')}</li>
+              <li>{t('auth.rules.notEmail')}</li>
             </ul>
 
             {!hasTokenFromUrl && (
               <FormField
-                label="รหัสยืนยันจากอีเมล (Token)"
+                label={t('auth.verifyTokenLabel')}
                 htmlFor="verify-token"
                 required
-                helperText="ปกติระบบจะกรอกอัตโนมัติเมื่อเปิดจากลิงก์ในอีเมล"
+                helperText={t('auth.verifyTokenHelper')}
                 error={fieldErrors.token}
               >
                 <input
@@ -106,7 +114,7 @@ export default function VerifyEmailPage() {
             )}
 
             <FormField
-              label="อีเมลบริษัท"
+              label={t('auth.companyEmail')}
               htmlFor="verify-email"
               required
               error={fieldErrors.email}
@@ -118,14 +126,14 @@ export default function VerifyEmailPage() {
                 className="input-control"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="name@company.com"
+                placeholder={t('auth.emailPlaceholder')}
                 disabled={submitting}
                 aria-invalid={Boolean(fieldErrors.email)}
               />
             </FormField>
 
             <FormField
-              label="ตั้งรหัสผ่าน"
+              label={t('auth.password')}
               htmlFor="verify-password"
               required
               error={fieldErrors.password}
@@ -143,7 +151,7 @@ export default function VerifyEmailPage() {
             </FormField>
 
             <FormField
-              label="ยืนยันรหัสผ่าน"
+              label={t('auth.confirmPassword')}
               htmlFor="verify-password-confirm"
               required
               error={fieldErrors.password_confirmation}
@@ -161,13 +169,13 @@ export default function VerifyEmailPage() {
             </FormField>
 
             <button type="submit" className="btn btn-primary auth-submit" disabled={submitting}>
-              {submitting ? 'กำลังยืนยัน...' : 'ยืนยันอีเมลและตั้งรหัสผ่าน'}
+              {submitting ? t('auth.verifying') : t('auth.verifySubmit')}
             </button>
           </form>
         )}
 
         <div className="auth-links">
-          <Link to="/login">กลับไปหน้าเข้าสู่ระบบ</Link>
+          <Link to="/login">{t('auth.backToSignIn')}</Link>
         </div>
       </section>
     </main>

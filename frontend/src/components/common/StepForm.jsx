@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLang } from '../../contexts/languageContextValue.js'
 import './common.css'
 
 /**
@@ -10,9 +11,10 @@ export default function StepForm({
   steps = [],
   onSubmit,
   onCancel,
-  submitLabel = 'บันทึกข้อมูล',
+  submitLabel,
   loading = false,
 }) {
+  const { t } = useLang()
   const [currentIndex, setCurrentIndex] = useState(0)
 
   if (!steps.length) return null
@@ -48,7 +50,7 @@ export default function StepForm({
 
   return (
     <form className="step-form" onSubmit={handleSubmit} noValidate>
-      <ol className="step-form__nav" aria-label="ขั้นตอนการกรอกข้อมูล">
+      <ol className="step-form__nav" aria-label={t('stepForm.navAria')}>
         {steps.map((step, index) => {
           const isActive = index === currentIndex
           const isDone = index < currentIndex
@@ -89,7 +91,7 @@ export default function StepForm({
               onClick={onCancel}
               disabled={loading}
             >
-              ยกเลิก
+              {t('stepForm.cancel')}
             </button>
           )}
         </div>
@@ -102,7 +104,7 @@ export default function StepForm({
               onClick={handleBack}
               disabled={loading}
             >
-              ย้อนกลับ
+              {t('stepForm.back')}
             </button>
           )}
           {!isLast ? (
@@ -112,11 +114,11 @@ export default function StepForm({
               onClick={handleNext}
               disabled={loading}
             >
-              ถัดไป
+              {t('stepForm.next')}
             </button>
           ) : (
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'กำลังบันทึกข้อมูล...' : submitLabel}
+              {loading ? t('stepForm.saving') : submitLabel || t('stepForm.submit')}
             </button>
           )}
         </div>

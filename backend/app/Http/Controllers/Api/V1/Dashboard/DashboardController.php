@@ -260,6 +260,10 @@ class DashboardController extends Controller
 
                 return [
                     'id' => "leave-need-reason-{$leave->id}",
+                    // type + params ให้หน้าจอสร้างข้อความตามภาษาที่เลือก · title / subtitle เป็นภาษาไทยสำรอง
+                    'type' => 'leave_need_reason',
+                    'params' => ['leave_type' => $leave->leaveType?->name, 'start_date' => $leave->start_date->toDateString(),
+                        'end_date' => $leave->end_date->toDateString(), 'edits_left' => $left],
                     'title' => 'ใบลาถูกขอเหตุผลเพิ่มเติม',
                     'subtitle' => trim(($leave->leaveType?->name ?? 'ใบลา')." {$dates}").' · '.($left > 0 ? "แก้ไขเหตุผลได้อีก {$left} ครั้ง" : 'แก้ไขเหตุผลครบจำนวนครั้งแล้ว'),
                     'badge_label' => 'ต้องดำเนินการ',
@@ -272,6 +276,8 @@ class DashboardController extends Controller
         if ($pendingLeaves > 0) {
             $actions[] = [
                 'id' => 'leave-pending',
+                'type' => 'leave_pending',
+                'params' => ['count' => $pendingLeaves],
                 'title' => 'ใบลารออนุมัติ',
                 'subtitle' => 'อยู่ระหว่างรอผู้บังคับบัญชาพิจารณา',
                 'badge_label' => "{$pendingLeaves} ใบ",
@@ -285,6 +291,8 @@ class DashboardController extends Controller
         if ($pendingCorrections > 0) {
             $actions[] = [
                 'id' => 'time-correction-pending',
+                'type' => 'time_correction_pending',
+                'params' => ['count' => $pendingCorrections],
                 'title' => 'คำขอแก้เวลารออนุมัติ',
                 'subtitle' => 'อยู่ระหว่างรอผู้บังคับบัญชาพิจารณา',
                 'badge_label' => "{$pendingCorrections} รายการ",

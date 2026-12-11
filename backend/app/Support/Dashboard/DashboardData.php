@@ -343,6 +343,8 @@ class DashboardData
                     'subtitle' => "ใบลา {$leaves} · คำขอแก้เวลา {$corrections} · ต้องอนุมัติครบก่อนออกรายงานประจำเดือน",
                     'count' => $leaves + $corrections,
                     'count_label' => ($leaves + $corrections).' ใบ',
+                    // ตัวเลขดิบให้หน้าจอสร้างข้อความตามภาษาที่เลือก (i18n) · title / subtitle เป็นภาษาไทยสำรอง
+                    'params' => ['leaves' => $leaves, 'corrections' => $corrections],
                     'variant' => 'danger',
                     'to' => '/admin/approvals',
                 ];
@@ -359,6 +361,8 @@ class DashboardData
                     ->map(fn (Collection $g, int $days) => "รอบ {$days} วัน: {$g->count()} คน")->implode(' · '),
                 'count' => $due->count(),
                 'count_label' => $due->count().' คน',
+                'params' => ['rounds' => $due->groupBy('days')->sortKeys()
+                    ->map(fn (Collection $g, int $days) => ['days' => $days, 'count' => $g->count()])->values()->all()],
                 'variant' => 'warning',
                 'to' => '/admin/probation',
             ];
@@ -376,6 +380,8 @@ class DashboardData
                     ->filter()->implode(' · ').' (อัปเดตผู้ถือครองอัตโนมัติเมื่ออนุมัติ)',
                 'count' => $assetRequests->sum(),
                 'count_label' => $assetRequests->sum().' รายการ',
+                // แยกตามประเภทของ API (borrow / return / replace)
+                'params' => collect(AssetRequest::API_TYPES)->map(fn (string $db) => (int) $assetRequests->get($db, 0))->all(),
                 'variant' => 'warning',
                 'to' => '/admin/approvals',
             ];
@@ -389,6 +395,7 @@ class DashboardData
                 'subtitle' => "ยังไม่ตั้งรหัสผ่าน {$pendingSetup} บัญชี · ส่งลิงก์ใหม่ได้ที่หน้าบัญชีผู้ใช้",
                 'count' => $pendingSetup,
                 'count_label' => $pendingSetup.' บัญชี',
+                'params' => ['accounts' => $pendingSetup],
                 'variant' => 'info',
                 'to' => '/admin/users',
             ];

@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { exemptLate, formatThaiDate, toMappedError } from '../../api/attendance.js'
+import { exemptLate, toMappedError } from '../../api/attendance.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import { formatDate } from '../../pages/attendanceFormat.js'
 import { ErrorMessage, FormField, StatusBadge } from '../common/index.js'
 
-const STATUS_LABEL_MAP = {
-  late: { variant: 'warning', label: 'สาย' },
-  absent_half_morning: { variant: 'danger', label: 'ขาดครึ่งเช้า' },
-}
+// ชื่อสถานะอ่านจาก i18n attendance.status.<status>
+const STATUS_VARIANTS = { late: 'warning', absent_half_morning: 'danger' }
 
 export default function LateExemptionModal({ open, record, onClose, onExempted }) {
+  const { t } = useLang()
   const titleId = useId()
   const reasonId = useId()
 
@@ -39,12 +40,13 @@ export default function LateExemptionModal({ open, record, onClose, onExempted }
   if (!open || !record) return null
 
   const isReasonRequired = Boolean(record.is_after_cutoff)
-  const statusInfo = STATUS_LABEL_MAP[record.status] || { variant: 'warning', label: 'สาย' }
+  const statusKey = STATUS_VARIANTS[record.status] ? record.status : 'late'
+  const statusInfo = { variant: STATUS_VARIANTS[statusKey], label: t(`attendance.status.${statusKey}`) }
 
   async function handleSubmit(event) {
     event.preventDefault()
     if (isReasonRequired && !reason.trim()) {
-      setFieldError('กรุณาระบุเหตุผลเหตุสุดวิสัยสำหรับการยกเว้นการสายรายการนี้')
+      setFieldError(t('lateExemption.errReason'))
       return
     }
 
@@ -84,7 +86,7 @@ export default function LateExemptionModal({ open, record, onClose, onExempted }
         <div className="att-modal__handle" aria-hidden="true" />
         <div className="att-modal__header">
           <h2 id={titleId} className="att-modal__title">
-            ยกเว้นการสายรายกรณี
+            {t('lateExemption.title')}
           </h2>
           <button
             ref={closeBtnRef}
@@ -92,9 +94,9 @@ export default function LateExemptionModal({ open, record, onClose, onExempted }
             className="att-btn att-btn--secondary att-btn--sm"
             disabled={submitting}
             onClick={onClose}
-            aria-label="ปิดหน้าต่าง"
+            aria-label={t('lateExemption.closeAria')}
           >
-            ปิด
+            {t('lateExemption.close')}
           </button>
         </div>
 
@@ -104,28 +106,28 @@ export default function LateExemptionModal({ open, record, onClose, onExempted }
 
             <div className="att-readonly-box">
               <span>
-                <strong>พนักงาน:</strong> {record.employee_code} · {record.full_name}
+                <strong>{t('lateExemption.employee')}</strong> {record.employee_code} · {record.full_name}
               </span>
               <span>
-                <strong>วันที่:</strong> {formatThaiDate(record.work_date)}
+                <strong>{t('lateExemption.date')}</strong> {formatDate(record.work_date)}
               </span>
               <span>
-                <strong>เวลาเข้างาน:</strong> {record.check_in_at ? `${record.check_in_at} น.` : '-'}
+                <strong>{t('lateExemption.checkIn')}</strong> {record.check_in_at || '-'}
               </span>
               <span>
-                <strong>สถานะปัจจุบัน:</strong>{' '}
+                <strong>{t('lateExemption.currentStatus')}</strong>{' '}
                 <StatusBadge variant={statusInfo.variant} label={statusInfo.label} />
               </span>
             </div>
 
             <FormField
-              label={isReasonRequired ? 'เหตุผลเหตุสุดวิสัยในการยกเว้นการสาย' : 'เหตุผลในการยกเว้นการสาย'}
+              label={isReasonRequired ? t('lateExemption.reasonForceMajeure') : t('lateExemption.reasonLabel')}
               htmlFor={reasonId}
               required={isReasonRequired}
               helperText={
                 isReasonRequired
-                  ? 'รายการนี้เข้างานหลังเกณฑ์ขาดครึ่งเช้า จำเป็นต้องระบุเหตุผลเหตุสุดวิสัย'
-                  : 'ระบุเหตุผลประกอบการบันทึกประวัติการยกเว้น'
+                  ? t('lateExemption.helperRequired')
+                  : t('lateExemption.helperOptional')
               }
               error={fieldError}
             >
@@ -134,15 +136,16 @@ export default function LateExemptionModal({ open, record, onClose, onExempted }
                 className="att-textarea"
                 value={reason}
                 disabled={submitting}
-                placeholder="เช่น ติดภารกิจพบลูกค้าช่วงเช้า หรือเหตุสุดวิสัยด้านการเดินทาง"
+                placeholder={t('lateExemption.placeholder')}
                 onChange={(e) => setReason(e.target.value)}
               />
             </FormField>
 
             <div className="att-banner att-banner--info">
               <span>
-                รายการที่ยกเว้นจะไม่นับรวมในโควตาสะสมสายรายปีปฏิทิน และระบบจะบันทึกประวัติการดำเนินการลงใน{' '}
-                <strong>Audit Log</strong> อัตโนมัติ
+                {t('lateExemption.noticePrefix')}
+                <strong>Audit Log</strong>
+                {t('lateExemption.noticeSuffix')}
               </span>
             </div>
           </div>
@@ -154,10 +157,10 @@ export default function LateExemptionModal({ open, record, onClose, onExempted }
               disabled={submitting}
               onClick={onClose}
             >
-              ยกเลิก
+              {t('lateExemption.cancel')}
             </button>
             <button type="submit" className="att-btn att-btn--primary" disabled={submitting}>
-              {submitting ? 'กำลังบันทึก...' : 'ยืนยันยกเว้นการสาย'}
+              {submitting ? t('lateExemption.saving') : t('lateExemption.confirm')}
             </button>
           </div>
         </form>

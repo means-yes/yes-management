@@ -1000,3 +1000,38 @@
     box-shadow: var(--color-fab-shadow-active);
   }
 }
+
+/* ================= LanguageSwitcher (EN | TH) ================= */
+.lang-switcher {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 3px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.lang-switcher__btn {
+  min-width: 38px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.lang-switcher__btn:hover:not(.lang-switcher__btn--active) {
+  background-color: var(--bg-sidebar-hover);
+  color: var(--text-primary);
+}
+
+.lang-switcher__btn--active {
+  background-color: var(--color-primary);
+  color: var(--text-inverse);
+}

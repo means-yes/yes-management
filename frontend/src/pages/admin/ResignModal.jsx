@@ -5,6 +5,7 @@ import {
   resignEmployee,
 } from '../../api/employees.js'
 import { ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 
 export default function ResignModal({ employee, onClose, onResigned }) {
@@ -20,7 +21,8 @@ export default function ResignModal({ employee, onClose, onResigned }) {
 }
 
 function ResignModalContent({ employee, onClose, onResigned }) {
-  // เหตุผลการสิ้นสุดการจ้างจาก Backend (GET /v1/employees/options · end_reasons)
+  const { t } = useLang()
+  // เหตุผลการสิ้นสุดการจ้างจาก Backend (GET /v1/employees/options · end_reasons) · text แปลตามภาษาที่เลือก
   const RESIGN_REASON_OPTIONS = useEmployeeOptions().options.end_reasons
   const baseId = useId()
   const titleId = `${baseId}-title`
@@ -72,8 +74,8 @@ function ResignModalContent({ employee, onClose, onResigned }) {
   async function handleSubmit(event) {
     event.preventDefault()
     const errors = {}
-    if (!endDate) errors.end_date = 'กรุณาระบุวันที่มีผลลาออก'
-    if (!endReason) errors.end_reason = 'กรุณาเลือกเหตุผลการสิ้นสุดการจ้าง'
+    if (!endDate) errors.end_date = t('employees.resignModal.errEndDate')
+    if (!endReason) errors.end_reason = t('employees.resignModal.errEndReason')
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
@@ -123,7 +125,7 @@ function ResignModalContent({ employee, onClose, onResigned }) {
         <div className="emp-modal-head">
           <div>
             <h2 id={titleId} className="emp-modal-title">
-              <span>ปรับสถานะพนักงานเป็น &ldquo;ลาออก&rdquo;</span>
+              <span>{t('employees.resignModal.title')}</span>
               <StatusBadge variant="neutral" label={employee.employee_code} showDot={false} />
             </h2>
             <p className="emp-modal-sub">
@@ -137,13 +139,13 @@ function ResignModalContent({ employee, onClose, onResigned }) {
             onClick={onClose}
             disabled={submitting}
           >
-            ปิด
+            {t('common.close')}
           </button>
         </div>
 
         {submitError && (
           <ErrorMessage
-            title="ไม่สามารถบันทึกการลาออกได้"
+            title={t('employees.resignModal.submitError')}
             error={submitError}
             onDismiss={() => setSubmitError(null)}
             showCode
@@ -152,13 +154,13 @@ function ResignModalContent({ employee, onClose, onResigned }) {
 
         {/* แจ้งเตือนทรัพย์สินที่ถือครองค้างอยู่ */}
         {loadingAssets && assetsCount > 0 && (
-          <div className="emp-warn-note">กำลังตรวจสอบรายการทรัพย์สินที่ถือครอง...</div>
+          <div className="emp-warn-note">{t('employees.resignModal.checkingAssets')}</div>
         )}
 
         {!loadingAssets && heldAssets.length > 0 && (
           <div className="emp-warn-note" role="alert">
             <strong>
-              แจ้งเตือนทรัพย์สินถือครองค้างอยู่ ({heldAssets.length} รายการ):
+              {t('employees.resignModal.heldAssetsWarn', { count: heldAssets.length })}
             </strong>
             <ul className="emp-warn-note__list">
               {heldAssets.map((asset) => (
@@ -167,13 +169,13 @@ function ResignModalContent({ employee, onClose, onResigned }) {
                 </li>
               ))}
             </ul>
-            <span>กรุณาติดตามรับคืนทรัพย์สินก่อนวันสุดท้ายของการทำงาน</span>
+            <span>{t('employees.resignModal.heldAssetsNote')}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="emp-modal-body" noValidate>
           <FormField
-            label="วันที่มีผลลาออก"
+            label={t('employees.resignModal.endDateLabel')}
             htmlFor={`${baseId}-end-date`}
             required
             error={fieldErrors.end_date}
@@ -199,7 +201,7 @@ function ResignModalContent({ employee, onClose, onResigned }) {
           </FormField>
 
           <FormField
-            label="เหตุผลการสิ้นสุดการจ้าง"
+            label={t('employees.resignModal.endReasonLabel')}
             htmlFor={`${baseId}-end-reason`}
             required
             error={fieldErrors.end_reason}
@@ -213,7 +215,7 @@ function ResignModalContent({ employee, onClose, onResigned }) {
             >
               {RESIGN_REASON_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {opt.text}
                 </option>
               ))}
             </select>
@@ -226,16 +228,15 @@ function ResignModalContent({ employee, onClose, onResigned }) {
               onChange={(e) => setDeactivateAccount(e.target.checked)}
               disabled={submitting}
             />
-            <span>ปิดการใช้งานบัญชีผู้ใช้ (is_active = false) อัตโนมัติ</span>
+            <span>{t('employees.resignModal.deactivateAccount')}</span>
           </label>
 
           <div className="info-note">
-            ระบบจะไม่ลบข้อมูลประวัติและจะคงรหัสพนักงาน {employee.employee_code} ไว้
-            โดยซ่อนจากรายชื่อหลักตามค่าเริ่มต้น
+            {t('employees.resignModal.keepHistoryNote', { code: employee.employee_code })}
           </div>
 
           <div className="emp-modal-foot">
-            <span className="mut">การดำเนินการนี้จะถูกบันทึกลง Audit Log</span>
+            <span className="mut">{t('employees.resignModal.auditNote')}</span>
             <div className="emp-modal-foot__actions">
               <button
                 ref={cancelBtnRef}
@@ -244,10 +245,10 @@ function ResignModalContent({ employee, onClose, onResigned }) {
                 onClick={onClose}
                 disabled={submitting}
               >
-                ยกเลิก
+                {t('common.cancel')}
               </button>
               <button type="submit" className="btn btn-danger-solid" disabled={submitting}>
-                {submitting ? 'กำลังดำเนินการ...' : 'ยืนยันปรับสถานะลาออก'}
+                {submitting ? t('common.processing') : t('employees.resignModal.confirmBtn')}
               </button>
             </div>
           </div>

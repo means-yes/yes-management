@@ -6,51 +6,61 @@ import {
   normalizeEmployeeError,
 } from '../../api/employees.js'
 import { ErrorMessage, StatusBadge } from '../../components/common/index.js'
-import { ROLE_LABELS, ROLES } from '../../config/navigation.js'
+import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import { formatDate } from '../attendanceFormat.js'
 import ChangePasswordSection from './ChangePasswordSection.jsx'
 import '../admin/users.css'
 import '../admin/employees.css'
 
-const PROFILE_TABS = [
-  { id: 'personal', label: 'ข้อมูลส่วนตัว' },
-  { id: 'contact', label: 'การติดต่อและที่อยู่' },
-  { id: 'org', label: 'องค์กรและการจ้างงาน' },
-  { id: 'security', label: 'บัญชีและความปลอดภัย' },
-]
+const PROFILE_TAB_IDS = ['personal', 'contact', 'org', 'security']
 
-function getRoleScopeItems(role, companyName) {
-  const compLabel = companyName || 'บริษัทที่สังกัด'
+function getRoleScopeItems(role, companyName, t) {
+  const compLabel = companyName || '-'
   if (role === ROLES.SA) {
     return [
-      { label: 'ขอบเขตบริษัท', value: 'ทั้ง 2 บริษัท (ผู้บริหารสูงสุด)', variant: 'info' },
-      { label: 'การจัดการพนักงานและบัญชี', value: 'ดู เพิ่ม แก้ไข และกำหนดสิทธิ์ทุกบทบาท', variant: 'success' },
-      { label: 'การตั้งค่าระบบและ Audit Log', value: 'เข้าถึงได้เต็มรูปแบบ', variant: 'info' },
+      { label: t('profile.scope.companyScope'), value: t('profile.scope.allCompanies'), variant: 'info' },
+      { label: t('profile.scope.empMgmt'), value: t('profile.scope.empMgmtFull'), variant: 'success' },
+      { label: t('nav.items.settings'), value: t('profile.scope.empMgmtFull'), variant: 'info' },
     ]
   }
   if (role === ROLES.ADMIN || role === ROLES.HR) {
     return [
-      { label: 'ขอบเขตบริษัท', value: `เฉพาะ ${compLabel}`, variant: 'info' },
-      { label: 'การจัดการพนักงาน', value: 'ดู เพิ่ม แก้ไข และบันทึกการลาออกในบริษัทตน', variant: 'success' },
-      { label: 'การกำหนดบทบาทเริ่มต้น', value: 'Employee และ Lead เท่านั้น', variant: 'neutral' },
+      {
+        label: t('profile.scope.companyScope'),
+        value: t('profile.scope.onlyCompany', { company: compLabel }),
+        variant: 'info',
+      },
+      { label: t('profile.scope.empMgmt'), value: t('profile.scope.empMgmtHr'), variant: 'success' },
+      { label: t('profile.scope.defaultRoleAssign'), value: t('profile.scope.empLeadOnly'), variant: 'neutral' },
     ]
   }
   if (role === ROLES.LEAD) {
     return [
-      { label: 'ขอบเขตบริษัท', value: `เฉพาะ ${compLabel}`, variant: 'info' },
-      { label: 'รายชื่อพนักงาน', value: 'ดูข้อมูลสมาชิกภายในทีมของตน (อ่านอย่างเดียว)', variant: 'warning' },
-      { label: 'ข้อมูลเอกสารลับของทีม', value: 'สงวนสิทธิ์การเข้าถึง', variant: 'neutral' },
+      {
+        label: t('profile.scope.companyScope'),
+        value: t('profile.scope.onlyCompany', { company: compLabel }),
+        variant: 'info',
+      },
+      { label: t('profile.scope.empDirectory'), value: t('profile.scope.teamReadOnly'), variant: 'warning' },
+      { label: t('profile.scope.teamSensitive'), value: t('profile.scope.restricted'), variant: 'neutral' },
     ]
   }
   return [
-    { label: 'ขอบเขตบริษัท', value: `สังกัด ${compLabel}`, variant: 'info' },
-    { label: 'ข้อมูลส่วนบุคคล', value: 'เข้าถึงได้เฉพาะข้อมูลของตนเอง', variant: 'success' },
-    { label: 'หน้าจัดการทะเบียนพนักงาน', value: 'ไม่มีสิทธิ์เข้าถึง', variant: 'neutral' },
+    {
+      label: t('profile.scope.companyScope'),
+      value: t('profile.scope.assignedCompany', { company: compLabel }),
+      variant: 'info',
+    },
+    { label: t('profile.scope.personalData'), value: t('profile.scope.ownProfileOnly'), variant: 'success' },
+    { label: t('profile.scope.adminDirectory'), value: t('profile.scope.noAccess'), variant: 'neutral' },
   ]
 }
 
 export default function ProfilePage() {
   const { user, role } = useAuth()
+  const { t } = useLang()
   const outletContext = useOutletContext()
   const setHeaderActions = outletContext?.setHeaderActions
   const baseId = useId()
@@ -76,11 +86,11 @@ export default function ProfilePage() {
           setRevealNotice('')
         }}
       >
-        เปลี่ยนรหัสผ่าน
+        {t('profile.changePassword')}
       </button>,
     )
     return () => setHeaderActions(null)
-  }, [setHeaderActions])
+  }, [setHeaderActions, t])
 
   useEffect(() => {
     let cancelled = false
@@ -117,21 +127,21 @@ export default function ProfilePage() {
   function handleTabKeyDown(event, index) {
     if (event.key === 'ArrowRight') {
       event.preventDefault()
-      const next = PROFILE_TABS[(index + 1) % PROFILE_TABS.length]
-      handleTabChange(next.id)
+      handleTabChange(PROFILE_TAB_IDS[(index + 1) % PROFILE_TAB_IDS.length])
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault()
-      const prev = PROFILE_TABS[(index - 1 + PROFILE_TABS.length) % PROFILE_TABS.length]
-      handleTabChange(prev.id)
+      handleTabChange(PROFILE_TAB_IDS[(index - 1 + PROFILE_TAB_IDS.length) % PROFILE_TAB_IDS.length])
     }
   }
 
   function handleToggleReveal() {
     const next = !revealSensitive
     setRevealSensitive(next)
-    setRevealNotice(next ? 'แสดงเลขเอกสารชั่วคราวเฉพาะเจ้าของบัญชี' : 'ซ่อนเลขเอกสารแล้ว')
+    setRevealNotice(next ? t('profile.revealNoticeShow') : t('profile.revealNoticeHide'))
   }
 
+  const notSpecified = t('profile.notSpecified')
+  const roleLabel = role ? t(`roles.${role}`) : '-'
   const displayName = profile?.full_name_th || user?.full_name || '-'
   const displayCode = profile?.employee_code || user?.employee_code || ''
   const displayEmail = profile?.account?.email || user?.email || '-'
@@ -139,9 +149,9 @@ export default function ProfilePage() {
   const isForeign = profile?.profile?.nationality_type === 'foreign'
   const isInProbation = Boolean(profile?.probation?.is_in_probation)
 
-  const avatarChar = displayName && displayName !== '-' ? displayName.trim().charAt(0) : 'Y'
+  const avatarChar = displayName && displayName !== '-' ? displayName.trim().charAt(0).toUpperCase() : 'Y'
   const scopeLabel =
-    role === ROLES.SA ? 'สิทธิ์ดูแล: ทั้ง 2 บริษัท' : `สังกัด: ${displayCompany}`
+    role === ROLES.SA ? t('profile.scopeAll') : t('profile.scopeCompany', { company: displayCompany })
 
   const nicknameText = [profile?.profile?.nickname_th, profile?.profile?.nickname_en]
     .filter(Boolean)
@@ -149,27 +159,26 @@ export default function ProfilePage() {
 
   const heroSubParts = [
     profile?.full_name_en ? `${profile.full_name_en}${nicknameText ? ` (${nicknameText})` : ''}` : null,
-    profile?.org?.position_name || ROLE_LABELS[role] || role,
+    profile?.org?.position_name || roleLabel,
     profile?.org?.team_name || null,
   ].filter(Boolean)
 
-  const docLabel = isForeign ? 'เลขหนังสือเดินทาง (Passport No.)' : 'เลขประจำตัวประชาชน (13 หลัก)'
+  const docLabel = isForeign ? t('profile.passportNo') : t('profile.nationalId')
   const docValue = revealSensitive
     ? (isForeign ? profile?.sensitive_fields?.passport_no : profile?.sensitive_fields?.national_id) ||
-      'ไม่ได้ระบุ'
+      notSpecified
     : (isForeign
         ? profile?.sensitive_fields?.passport_no_masked
-        : profile?.sensitive_fields?.national_id_masked) || 'ไม่ได้ระบุ'
+        : profile?.sensitive_fields?.national_id_masked) || notSpecified
 
   const licenseValue = revealSensitive
-    ? profile?.sensitive_fields?.license_no || 'ไม่ได้ระบุ'
-    : profile?.sensitive_fields?.license_no_masked || 'ไม่ได้ระบุ'
+    ? profile?.sensitive_fields?.license_no || notSpecified
+    : profile?.sensitive_fields?.license_no_masked || notSpecified
 
-  const scopeItems = getRoleScopeItems(role, displayCompany)
+  const scopeItems = getRoleScopeItems(role, displayCompany, t)
 
   return (
     <div className="page-stack">
-      {/* Hero Profile Summary Card (profile.html) */}
       <section className="hero-card">
         <div className="hero-left">
           <div className="avatar-lg" aria-hidden="true">
@@ -178,9 +187,7 @@ export default function ProfilePage() {
           <div>
             <div className="hero-name-row">
               <h2 className="hero-name">{displayName}</h2>
-              {displayCode && (
-                <StatusBadge variant="neutral" label={displayCode} showDot={false} />
-              )}
+              {displayCode && <StatusBadge variant="neutral" label={displayCode} showDot={false} />}
             </div>
             <div className="hero-sub">{heroSubParts.join(' · ')}</div>
             <div className="hero-badges">
@@ -189,14 +196,14 @@ export default function ProfilePage() {
                 variant={isInProbation ? 'warning' : 'success'}
                 label={
                   profile?.employment?.employee_type ||
-                  (isInProbation ? 'พนักงานทดลองงาน' : 'บัญชีเปิดใช้งาน')
+                  (isInProbation ? t('profile.probationEmp') : t('profile.activeAccount'))
                 }
                 showDot={false}
               />
               {profile && (
                 <StatusBadge
                   variant={isForeign ? 'warning' : 'neutral'}
-                  label={isForeign ? 'พนักงานต่างชาติ · Passport' : 'สัญชาติไทย'}
+                  label={isForeign ? t('profile.foreignPassport') : t('profile.thaiNational')}
                   showDot={false}
                 />
               )}
@@ -207,14 +214,14 @@ export default function ProfilePage() {
         <div className="hero-right">
           <div className="mut">{displayEmail}</div>
           <Link to="/my-assets" className="btn btn-secondary btn-sm">
-            ดูทรัพย์สินของฉัน →
+            {t('profile.viewMyAssets')}
           </Link>
         </div>
       </section>
 
       {error && (
         <ErrorMessage
-          title="ไม่สามารถโหลดข้อมูลส่วนตัวได้"
+          title={t('profile.loadError')}
           error={error}
           onRetry={() => {
             setLoading(true)
@@ -225,31 +232,29 @@ export default function ProfilePage() {
         />
       )}
 
-      {/* Tabbed Workspace 4 แท็บ (profile.html) */}
       <section className="card card-stack">
-        <div className="tabs-bar" role="tablist" aria-label="หมวดข้อมูลของฉัน">
-          {PROFILE_TABS.map((tab, idx) => (
+        <div className="tabs-bar" role="tablist" aria-label={t('nav.items.profile')}>
+          {PROFILE_TAB_IDS.map((tabId, idx) => (
             <button
-              key={tab.id}
-              id={`${baseId}-tab-${tab.id}`}
+              key={tabId}
+              id={`${baseId}-tab-${tabId}`}
               type="button"
               role="tab"
-              aria-selected={activeTab === tab.id}
-              aria-controls={`${baseId}-panel-${tab.id}`}
-              className={`tab-btn ${activeTab === tab.id ? 'tab-btn--active' : ''}`}
-              onClick={() => handleTabChange(tab.id)}
+              aria-selected={activeTab === tabId}
+              aria-controls={`${baseId}-panel-${tabId}`}
+              className={`tab-btn ${activeTab === tabId ? 'tab-btn--active' : ''}`}
+              onClick={() => handleTabChange(tabId)}
               onKeyDown={(e) => handleTabKeyDown(e, idx)}
             >
-              {tab.label}
+              {t(`profile.tabs.${tabId}`)}
             </button>
           ))}
         </div>
 
         {loading && activeTab !== 'security' && (
-          <div className="data-table__state">กำลังโหลดข้อมูลส่วนตัวของท่าน...</div>
+          <div className="data-table__state">{t('profile.loading')}</div>
         )}
 
-        {/* แท็บ 1: ข้อมูลส่วนตัว */}
         {!loading && activeTab === 'personal' && (
           <div
             id={`${baseId}-panel-personal`}
@@ -260,62 +265,70 @@ export default function ProfilePage() {
             <div className="sub-card">
               <div className="card-head">
                 <div>
-                  <h3 className="h3">ข้อมูลส่วนบุคคล</h3>
-                  <div className="mut">ข้อมูลทะเบียนกลางของพนักงาน · แสดงผลแบบอ่านอย่างเดียว</div>
+                  <h3 className="h3">{t('profile.personalTitle')}</h3>
+                  <div className="mut">{t('profile.personalSub')}</div>
                 </div>
                 <StatusBadge
                   variant={isForeign ? 'warning' : 'info'}
-                  label={isForeign ? 'ต่างชาติ' : 'สัญชาติไทย'}
+                  label={isForeign ? t('profile.foreignShort') : t('profile.thaiShort')}
                   showDot={false}
                 />
               </div>
 
               <div className="kv-grid">
                 <div className="kv-item">
-                  <div className="kv-k">รหัสพนักงาน</div>
+                  <div className="kv-k">{t('profile.empCode')}</div>
                   <div className="kv-v mono">{displayCode || '—'}</div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">สัญชาติ</div>
-                  <div className="kv-v">{isForeign ? 'ต่างชาติ (Passport)' : 'ไทย'}</div>
+                  <div className="kv-k">{t('profile.nationality')}</div>
+                  <div className="kv-v">
+                    {isForeign ? t('profile.foreignPassport') : t('profile.thaiNational')}
+                  </div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">ชื่อ–นามสกุล (ภาษาไทย)</div>
+                  <div className="kv-k">{t('profile.fullNameTh')}</div>
                   <div className="kv-v">{displayName}</div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">ชื่อ–นามสกุล (ภาษาอังกฤษ)</div>
-                  <div className="kv-v">{profile?.full_name_en || 'ไม่ได้ระบุ'}</div>
+                  <div className="kv-k">{t('profile.fullNameEn')}</div>
+                  <div className="kv-v">{profile?.full_name_en || notSpecified}</div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">ชื่อเล่น (ไทย / อังกฤษ)</div>
-                  <div className="kv-v">{nicknameText || 'ไม่ได้ระบุ'}</div>
+                  <div className="kv-k">{t('profile.nickname')}</div>
+                  <div className="kv-v">{nicknameText || notSpecified}</div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">เพศ</div>
+                  <div className="kv-k">{t('profile.gender')}</div>
                   <div className="kv-v">
-                    {profile?.profile?.gender_label || profile?.profile?.gender || 'ไม่ได้ระบุ'}
+                    {/* ชื่อเพศตามภาษาที่เลือก · ไม่มีคำแปลใช้ gender_label จาก Backend */}
+                    {(profile?.profile?.gender &&
+                      t(`employeeOptions.genders.${profile.profile.gender}`) !== `employeeOptions.genders.${profile.profile.gender}`
+                      ? t(`employeeOptions.genders.${profile.profile.gender}`)
+                      : null) ||
+                      profile?.profile?.gender_label ||
+                      profile?.profile?.gender ||
+                      notSpecified}
                   </div>
                 </div>
                 <div className="kv-item kv-item--full">
-                  <div className="kv-k">วันเดือนปีเกิด</div>
-                  <div className="kv-v">{profile?.profile?.birth_date || 'ไม่ได้ระบุ'}</div>
+                  <div className="kv-k">{t('profile.dob')}</div>
+                  <div className="kv-v">
+                    {profile?.profile?.birth_date ? formatDate(profile.profile.birth_date) : notSpecified}
+                  </div>
                 </div>
               </div>
 
-              <div className="info-note">
-                พนักงานไม่สามารถแก้ไขข้อมูลส่วนตัวหลักด้วยตนเองได้ หากข้อมูลสะกดผิดหรือมีการเปลี่ยนแปลง
-                กรุณาติดต่อฝ่าย HR ของบริษัทที่สังกัด
-              </div>
+              <div className="info-note">{t('profile.personalNote')}</div>
             </div>
 
             <div className="sub-card">
               <div className="card-head">
                 <div>
-                  <h3 className="h3">เอกสารยืนยันตัวตน (ข้อมูลอ่อนไหวเข้ารหัส)</h3>
-                  <div className="mut">แสดงรูปแบบปกปิดเป็นค่าเริ่มต้นเพื่อคุ้มครองข้อมูลส่วนบุคคล</div>
+                  <h3 className="h3">{t('profile.docTitle')}</h3>
+                  <div className="mut">{t('profile.docSub')}</div>
                 </div>
-                <StatusBadge variant="success" label="เข้ารหัสแล้ว" showDot={false} />
+                <StatusBadge variant="success" label={t('profile.encryptedBadge')} showDot={false} />
               </div>
 
               <div className="sensitive-box">
@@ -330,17 +343,17 @@ export default function ProfilePage() {
                       className="btn btn-secondary btn-sm"
                       onClick={handleToggleReveal}
                     >
-                      {revealSensitive ? 'ซ่อนเลขเอกสาร' : 'แสดงเลขเต็มชั่วคราว'}
+                      {revealSensitive ? t('profile.hideDoc') : t('profile.revealDoc')}
                     </button>
                   )}
                 </div>
 
                 <div className="sensitive-row">
                   <div>
-                    <div className="kv-k">เลขที่ใบขับขี่</div>
+                    <div className="kv-k">{t('profile.driverLicense')}</div>
                     <div className="mono">{licenseValue}</div>
                   </div>
-                  <StatusBadge variant="neutral" label="ข้อมูลอ่อนไหว" showDot={false} />
+                  <StatusBadge variant="neutral" label={t('profile.sensitiveBadge')} showDot={false} />
                 </div>
               </div>
 
@@ -352,20 +365,15 @@ export default function ProfilePage() {
 
               {isForeign && (
                 <div className="emp-warn-note">
-                  <strong>หมายเหตุพนักงานต่างชาติ:</strong> ระบบจัดเก็บเลขหนังสือเดินทางแทนบัตรประจำตัวประชาชน
-                  และติดตามรอบการประเมินทดลองงานตามนโยบายของบริษัท
+                  <strong>{t('profile.foreignNoteTitle')}</strong> {t('profile.foreignNoteBody')}
                 </div>
               )}
 
-              <div className="info-note">
-                ระบบจำกัดสิทธิ์การเข้าถึงเอกสารลับเฉพาะเจ้าของบัญชีและผู้ดูแลที่ได้รับอนุญาต (HR / Admin /
-                Super admin) โดยบันทึกประวัติการเข้าถึงลง Audit Log ตามกฎหมายคุ้มครองข้อมูลส่วนบุคคล
-              </div>
+              <div className="info-note">{t('profile.docAuditNote')}</div>
             </div>
           </div>
         )}
 
-        {/* แท็บ 2: การติดต่อและที่อยู่ */}
         {!loading && activeTab === 'contact' && (
           <div
             id={`${baseId}-panel-contact`}
@@ -377,31 +385,31 @@ export default function ProfilePage() {
               <div className="sub-card">
                 <div className="card-head">
                   <div>
-                    <h3 className="h3">ข้อมูลการติดต่อ</h3>
-                    <div className="mut">อีเมลบริษัท เบอร์โทรศัพท์ และช่องทางติดต่อ</div>
+                    <h3 className="h3">{t('profile.contactTitle')}</h3>
+                    <div className="mut">{t('profile.contactSub')}</div>
                   </div>
                 </div>
 
                 <div className="kv-grid">
                   <div className="kv-item kv-item--full">
-                    <div className="kv-k">อีเมลบริษัท (เข้าสู่ระบบ)</div>
+                    <div className="kv-k">{t('profile.companyEmail')}</div>
                     <div className="kv-v">{displayEmail}</div>
                   </div>
                   <div className="kv-item kv-item--full">
-                    <div className="kv-k">อีเมลส่วนตัว</div>
-                    <div className="kv-v">{profile?.contact?.personal_email || 'ไม่ได้ระบุ'}</div>
+                    <div className="kv-k">{t('profile.personalEmail')}</div>
+                    <div className="kv-v">{profile?.contact?.personal_email || notSpecified}</div>
                   </div>
                   <div className="kv-item">
-                    <div className="kv-k">เบอร์โทรศัพท์มือถือ</div>
-                    <div className="kv-v">{profile?.contact?.personal_phone || 'ไม่ได้ระบุ'}</div>
+                    <div className="kv-k">{t('profile.mobilePhone')}</div>
+                    <div className="kv-v">{profile?.contact?.personal_phone || notSpecified}</div>
                   </div>
                   <div className="kv-item">
-                    <div className="kv-k">เบอร์โทรศัพท์ที่ทำงาน</div>
-                    <div className="kv-v">{profile?.contact?.work_phone || 'ไม่ได้ระบุ'}</div>
+                    <div className="kv-k">{t('profile.workPhone')}</div>
+                    <div className="kv-v">{profile?.contact?.work_phone || notSpecified}</div>
                   </div>
                   <div className="kv-item kv-item--full">
-                    <div className="kv-k">LINE ID</div>
-                    <div className="kv-v">{profile?.contact?.line_id || 'ไม่ได้ระบุ'}</div>
+                    <div className="kv-k">{t('profile.lineId')}</div>
+                    <div className="kv-v">{profile?.contact?.line_id || notSpecified}</div>
                   </div>
                 </div>
               </div>
@@ -409,39 +417,35 @@ export default function ProfilePage() {
               <div className="sub-card">
                 <div className="card-head">
                   <div>
-                    <h3 className="h3">ผู้ติดต่อกรณีฉุกเฉิน</h3>
-                    <div className="mut">ข้อมูลบุคคลที่บริษัทสามารถติดต่อได้ในกรณีเร่งด่วน</div>
+                    <h3 className="h3">{t('profile.emergencyTitle')}</h3>
+                    <div className="mut">{t('profile.emergencySub')}</div>
                   </div>
-                  <StatusBadge variant="warning" label="กรณีเร่งด่วน" showDot={false} />
+                  <StatusBadge variant="warning" label={t('profile.emergencyBadge')} showDot={false} />
                 </div>
 
                 <div className="kv-grid">
                   <div className="kv-item kv-item--full">
-                    <div className="kv-k">ชื่อ–นามสกุลผู้ติดต่อฉุกเฉิน</div>
+                    <div className="kv-k">{t('profile.emergencyName')}</div>
                     <div className="kv-v">
                       {[
                         profile?.emergency_contact?.first_name,
                         profile?.emergency_contact?.last_name,
                       ]
                         .filter(Boolean)
-                        .join(' ') || 'ไม่ได้ระบุ'}
+                        .join(' ') || notSpecified}
                     </div>
                   </div>
                   <div className="kv-item">
-                    <div className="kv-k">ความสัมพันธ์</div>
-                    <div className="kv-v">
-                      {profile?.emergency_contact?.relationship || 'ไม่ได้ระบุ'}
-                    </div>
+                    <div className="kv-k">{t('profile.relationship')}</div>
+                    <div className="kv-v">{profile?.emergency_contact?.relationship || notSpecified}</div>
                   </div>
                   <div className="kv-item">
-                    <div className="kv-k">เบอร์โทรศัพท์ติดต่อด่วน</div>
-                    <div className="kv-v">{profile?.emergency_contact?.phone || 'ไม่ได้ระบุ'}</div>
+                    <div className="kv-k">{t('profile.emergencyPhone')}</div>
+                    <div className="kv-v">{profile?.emergency_contact?.phone || notSpecified}</div>
                   </div>
                 </div>
 
-                <div className="info-note">
-                  หากมีการเปลี่ยนแปลงเบอร์โทรศัพท์หรือผู้ติดต่อกรณีฉุกเฉิน กรุณาแจ้งฝ่าย HR เพื่ออัปเดตข้อมูล
-                </div>
+                <div className="info-note">{t('profile.emergencyNote')}</div>
               </div>
             </div>
 
@@ -449,8 +453,8 @@ export default function ProfilePage() {
               <div className="sub-card">
                 <div className="card-head">
                   <div>
-                    <h3 className="h3">ที่อยู่ตามทะเบียนบ้าน</h3>
-                    <div className="mut">ข้อมูลที่อยู่ตามเอกสารราชการ</div>
+                    <h3 className="h3">{t('profile.regAddressTitle')}</h3>
+                    <div className="mut">{t('profile.regAddressSub')}</div>
                   </div>
                 </div>
                 <div className="kv-v">{formatAddress(profile?.addresses?.registered)}</div>
@@ -459,8 +463,8 @@ export default function ProfilePage() {
               <div className="sub-card">
                 <div className="card-head">
                   <div>
-                    <h3 className="h3">ที่อยู่ปัจจุบัน</h3>
-                    <div className="mut">ที่อยู่สำหรับติดต่อหรือจัดส่งเอกสาร</div>
+                    <h3 className="h3">{t('profile.curAddressTitle')}</h3>
+                    <div className="mut">{t('profile.curAddressSub')}</div>
                   </div>
                 </div>
                 <div className="kv-v">{formatAddress(profile?.addresses?.current)}</div>
@@ -469,7 +473,6 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* แท็บ 3: องค์กรและการจ้างงาน */}
         {!loading && activeTab === 'org' && (
           <div
             id={`${baseId}-panel-org`}
@@ -480,70 +483,74 @@ export default function ProfilePage() {
             <div className="sub-card">
               <div className="card-head">
                 <div>
-                  <h3 className="h3">ข้อมูลองค์กรและการจ้างงาน</h3>
-                  <div className="mut">สังกัดบริษัท ตำแหน่ง เวลาทำงาน และปฏิทินวันหยุด</div>
+                  <h3 className="h3">{t('profile.orgTitle')}</h3>
+                  <div className="mut">{t('profile.orgSub')}</div>
                 </div>
-                <StatusBadge variant="info" label={`สังกัด ${displayCompany}`} showDot={false} />
+                <StatusBadge
+                  variant="info"
+                  label={t('profile.scopeCompany', { company: displayCompany })}
+                  showDot={false}
+                />
               </div>
 
               <div className="kv-grid">
                 <div className="kv-item kv-item--full">
-                  <div className="kv-k">บริษัทที่สังกัดและสาขา (1 ใน 2 บริษัท)</div>
+                  <div className="kv-k">{t('profile.companyBranch')}</div>
                   <div className="kv-v">
                     {displayCompany}
                     {profile?.org?.branch ? ` — ${profile.org.branch}` : ''}
                   </div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">ทีม / สังกัด</div>
-                  <div className="kv-v">{profile?.org?.team_name || 'ไม่ได้ระบุ'}</div>
+                  <div className="kv-k">{t('profile.team')}</div>
+                  <div className="kv-v">{profile?.org?.team_name || notSpecified}</div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">ตำแหน่งงาน</div>
-                  <div className="kv-v">{profile?.org?.position_name || 'ไม่ได้ระบุ'}</div>
+                  <div className="kv-k">{t('profile.position')}</div>
+                  <div className="kv-v">{profile?.org?.position_name || notSpecified}</div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">ระดับตำแหน่ง</div>
-                  <div className="kv-v">{profile?.org?.job_level || 'ไม่ได้ระบุ'}</div>
+                  <div className="kv-k">{t('profile.jobLevel')}</div>
+                  <div className="kv-v">{profile?.org?.job_level || notSpecified}</div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">หัวหน้างาน / ผู้บังคับบัญชา</div>
-                  <div className="kv-v">{profile?.employment?.supervisor_name || 'ไม่ได้ระบุ'}</div>
+                  <div className="kv-k">{t('profile.supervisor')}</div>
+                  <div className="kv-v">{profile?.employment?.supervisor_name || notSpecified}</div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">วันเริ่มงานและอายุงาน</div>
+                  <div className="kv-k">{t('profile.startDate')}</div>
                   <div className="kv-v">
-                    {profile?.org?.start_date || '—'}
+                    {profile?.org?.start_date ? formatDate(profile.org.start_date) : '—'}
                     {profile?.org?.tenure_label ? ` (${profile.org.tenure_label})` : ''}
                   </div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">ประเภทพนักงาน / การจ้างงาน</div>
+                  <div className="kv-k">{t('profile.empType')}</div>
                   <div className="kv-v">
                     {[profile?.employment?.employee_type, profile?.employment?.employment_type]
                       .filter(Boolean)
-                      .join(' · ') || 'ไม่ได้ระบุ'}
+                      .join(' · ') || notSpecified}
                   </div>
                 </div>
                 <div className="kv-item kv-item--full">
-                  <div className="kv-k">เวลาเข้า–ออกงานรายบุคคล</div>
+                  <div className="kv-k">{t('profile.workTime')}</div>
                   <div className="kv-v">
                     {profile?.employment?.work_in_time && profile?.employment?.work_out_time
-                      ? `${profile.employment.work_in_time} – ${profile.employment.work_out_time} น.`
-                      : 'ไม่ได้ระบุ'}
+                      ? `${profile.employment.work_in_time} – ${profile.employment.work_out_time}`
+                      : notSpecified}
                   </div>
                 </div>
                 <div className="kv-item kv-item--full">
-                  <div className="kv-k">สถานที่ทำงาน</div>
+                  <div className="kv-k">{t('profile.workLocation')}</div>
                   <div className="kv-v">
                     {profile?.org?.work_place === 'wfh'
-                      ? 'Work From Home'
-                      : [profile?.org?.company_name, profile?.org?.branch].filter(Boolean).join(' — ') || 'ไม่ได้ระบุ'}
+                      ? t('employeeOptions.work_places.wfh')
+                      : [profile?.org?.company_name, profile?.org?.branch].filter(Boolean).join(' — ') || notSpecified}
                   </div>
                 </div>
                 <div className="kv-item kv-item--full">
-                  <div className="kv-k">ปฏิทินวันหยุดที่อ้างอิง</div>
-                  <div className="kv-v">{profile?.employment?.calendar_name || 'ไม่ได้ระบุ'}</div>
+                  <div className="kv-k">{t('profile.holidayCalendar')}</div>
+                  <div className="kv-v">{profile?.employment?.calendar_name || notSpecified}</div>
                 </div>
               </div>
             </div>
@@ -551,10 +558,8 @@ export default function ProfilePage() {
             <div className="sub-card">
               <div className="card-head">
                 <div>
-                  <h3 className="h3">ขอบเขตสิทธิ์ (2 บริษัท) และสถานะทดลองงาน</h3>
-                  <div className="mut">
-                    พนักงาน 1 คนสังกัดได้ 1 บริษัท และระบบแยกสิทธิ์ข้อมูลตามบริษัทที่ Backend (ADR-0006)
-                  </div>
+                  <h3 className="h3">{t('profile.scopeTitle')}</h3>
+                  <div className="mut">{t('profile.scopeSub')}</div>
                 </div>
               </div>
 
@@ -565,15 +570,15 @@ export default function ProfilePage() {
                       <div className="kv-k">{item.label}</div>
                       <div className="kv-v">{item.value}</div>
                     </div>
-                    <StatusBadge variant={item.variant} label={ROLE_LABELS[role] || role} showDot={false} />
+                    <StatusBadge variant={item.variant} label={roleLabel} showDot={false} />
                   </div>
                 ))}
               </div>
 
-              <h4 className="emp-section-title">สถานะการทดลองงาน (Probation Tracking)</h4>
+              <h4 className="emp-section-title">{t('profile.probationTitle')}</h4>
               {!isInProbation ? (
                 <div className="prob-pass-box">
-                  ✓ {profile?.probation?.summary_label || 'ผ่านการทดลองงานแล้ว'}
+                  ✓ {profile?.probation?.summary_label || t('profile.passedProbation')}
                 </div>
               ) : (
                 <div className="card-stack">
@@ -614,8 +619,7 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* แท็บ 4: บัญชีและความปลอดภัย */}
-        {activeTab === 'security' && (
+        {!loading && activeTab === 'security' && (
           <div
             id={`${baseId}-panel-security`}
             role="tabpanel"
@@ -625,15 +629,15 @@ export default function ProfilePage() {
             <div className="sub-card">
               <div className="card-head">
                 <div>
-                  <h3 className="h3">ข้อมูลบัญชีผู้ใช้</h3>
-                  <div className="mut">ข้อมูลการเข้าสู่ระบบและสถานะบัญชี</div>
+                  <h3 className="h3">{t('profile.accountTitle')}</h3>
+                  <div className="mut">{t('profile.accountSub')}</div>
                 </div>
                 <StatusBadge
                   variant={profile?.account?.email_verified === false ? 'warning' : 'success'}
                   label={
                     profile?.account?.email_verified === false
-                      ? 'รอยืนยันอีเมล'
-                      : 'ยืนยันอีเมลแล้ว'
+                      ? t('profile.pendingVerify')
+                      : t('profile.verified')
                   }
                   showDot={false}
                 />
@@ -641,25 +645,24 @@ export default function ProfilePage() {
 
               <div className="kv-grid">
                 <div className="kv-item kv-item--full">
-                  <div className="kv-k">ชื่อผู้ใช้ (อีเมลบริษัท)</div>
+                  <div className="kv-k">{t('profile.username')}</div>
                   <div className="kv-v">{displayEmail}</div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">บทบาท (Role)</div>
-                  <div className="kv-v">{ROLE_LABELS[role] || '-'}</div>
+                  <div className="kv-k">{t('profile.role')}</div>
+                  <div className="kv-v">{roleLabel}</div>
                 </div>
                 <div className="kv-item">
-                  <div className="kv-k">สถานะบัญชี</div>
+                  <div className="kv-k">{t('profile.accountStatus')}</div>
                   <div className="kv-v">
-                    {profile?.account?.is_active === false ? 'ปิดการใช้งาน' : 'เปิดใช้งาน'}
+                    {profile?.account?.is_active === false
+                      ? t('profile.inactive')
+                      : t('profile.active')}
                   </div>
                 </div>
               </div>
 
-              <div className="info-note">
-                หากพบการเข้าใช้งานผิดปกติหรือต้องการปรับสิทธิ์บัญชี กรุณาติดต่อฝ่ายบุคคล (สำหรับ
-                Employee/Lead) หรือ Super Admin (CEO)
-              </div>
+              <div className="info-note">{t('profile.accountNote')}</div>
             </div>
 
             <ChangePasswordSection />

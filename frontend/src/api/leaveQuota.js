@@ -56,14 +56,22 @@ export function formatDays(value) {
   return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(3)))
 }
 
-/** ข้อความวันลาสูงสุดต่อปีและลาไม่รับค่าจ้างของโควตา 1 ประเภท · ใช้ร่วมกันทุกหน้าที่แสดงโควตา */
-export function quotaUnpaidSummary(item) {
+/**
+ * ข้อความวันลาสูงสุดต่อปีและลาไม่รับค่าจ้างของโควตา 1 ประเภท · ใช้ร่วมกันทุกหน้าที่แสดงโควตา
+ * @param t ฟังก์ชันแปลจาก useLang() (คีย์ leaveQuota.unpaid*)
+ */
+export function quotaUnpaidSummary(item, t) {
   if (!item?.allows_unpaid) return null
   const used = Number(item.unpaid_used_days || 0)
-  const usedText = used > 0 ? ` · ใช้ไม่รับค่าจ้างแล้ว ${formatDays(used)} วัน` : ''
+  const usedText = used > 0 ? t('leaveQuota.unpaidUsed', { days: formatDays(used) }) : ''
   return item.max_days === null
-    ? `เกินวันรับค่าจ้างลาไม่รับค่าจ้างได้ไม่จำกัด${usedText}`
-    : `ลาได้สูงสุด ${formatDays(item.max_days)} วัน (ไม่รับค่าจ้าง ${formatDays(item.max_days - item.entitled_days - item.carried_days)} วัน) · ลาได้อีกรวม ${formatDays(item.max_remaining_days)} วัน${usedText}`
+    ? t('leaveQuota.unpaidUnlimited', { used: usedText })
+    : t('leaveQuota.unpaidMax', {
+        max: formatDays(item.max_days),
+        unpaid: formatDays(item.max_days - item.entitled_days - item.carried_days),
+        left: formatDays(item.max_remaining_days),
+        used: usedText,
+      })
 }
 
 const THAI_SHORT_MONTHS = [

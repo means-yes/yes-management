@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { createTeam, deleteTeam, updateTeam } from '../../../api/organization.js'
+import { useLang } from '../../../contexts/languageContextValue.js'
 import {
   ConfirmDialog,
   DataTable,
@@ -14,6 +15,7 @@ import '../users.css'
  * แท็บ 3: สังกัด / ทีม และหัวหน้าทีม (TEAM — ORG-03) อิงจาก organization.html
  */
 export default function TeamsTab({ companies, teams, leadCandidates, loading, onChanged }) {
+  const { t } = useLang()
   const defaultCompanyId = companies[0]?.id ? String(companies[0].id) : ''
   const [formOpen, setFormOpen] = useState(false)
   const [companyId, setCompanyId] = useState(defaultCompanyId)
@@ -56,7 +58,7 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
         lead_employee_id: leadEmployeeId ? Number(leadEmployeeId) : null,
       })
       closeForm()
-      onChanged(response?.message || 'เพิ่มทีมใหม่เรียบร้อยแล้ว')
+      onChanged(response?.message || t('organization.teamSaveSuccess'))
     } catch (err) {
       setError(err)
     } finally {
@@ -71,7 +73,7 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
       const response = await updateTeam(team.id, {
         lead_employee_id: nextLeadId ? Number(nextLeadId) : null,
       })
-      onChanged(response?.message || 'อัปเดตหัวหน้าทีมเรียบร้อยแล้ว')
+      onChanged(response?.message || t('organization.teamLeadUpdateSuccess'))
     } catch (err) {
       setError(err)
     } finally {
@@ -86,7 +88,7 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
     try {
       const response = await deleteTeam(deleteTarget.id)
       setDeleteTarget(null)
-      onChanged(response?.message || 'ลบทีมเรียบร้อยแล้ว')
+      onChanged(response?.message || t('organization.teamDeleteSuccess'))
     } catch (err) {
       setError(err)
       setDeleteTarget(null)
@@ -98,28 +100,28 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
   const columns = [
     {
       key: 'name',
-      label: 'ชื่อทีม',
+      label: t('organization.colTeamName'),
       render: (row) => <span className="user-cell__name">{row.name}</span>,
     },
     {
       key: 'company_label',
-      label: 'บริษัท',
+      label: t('organization.colCompany'),
       render: (row) => <StatusBadge variant="info" label={row.company_label || '-'} showDot={false} />,
     },
     {
       key: 'lead_employee_id',
-      label: 'หัวหน้าทีม (Team Lead · บริษัทเดียวกัน)',
+      label: t('organization.colTeamLead'),
       render: (row) => {
         const companyCandidates = leadCandidates.filter((c) => c.company_id === row.company_id)
         return (
           <select
-            aria-label={`กำหนดหัวหน้าทีมของ ${row.name}`}
+            aria-label={t('organization.assignLeadAria', { name: row.name })}
             className="role-select"
             value={row.lead_employee_id ? String(row.lead_employee_id) : ''}
             disabled={busyTeamId === row.id}
             onChange={(event) => handleChangeLead(row, event.target.value)}
           >
-            <option value="">— ยังไม่กำหนด Lead —</option>
+            <option value="">{t('organization.noLeadOption')}</option>
             {companyCandidates.map((cand) => (
               <option key={cand.id} value={String(cand.id)}>
                 {cand.employee_code} {cand.full_name}
@@ -131,27 +133,27 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
     },
     {
       key: 'members_count',
-      label: 'จำนวนสมาชิก',
+      label: t('organization.colMembersCount'),
       render: (row) => (
         <StatusBadge
           variant={row.members_count > 0 ? 'neutral' : 'success'}
-          label={`${row.members_count ?? 0} คน`}
+          label={t('organization.personCount', { count: row.members_count ?? 0 })}
           showDot={false}
         />
       ),
     },
     {
       key: 'actions',
-      label: 'จัดการ',
+      label: t('organization.colActions'),
       render: (row) => (
         <button
           type="button"
           className="btn btn-danger btn-sm"
           disabled={row.members_count > 0 || busyTeamId === row.id}
-          title={row.members_count > 0 ? 'ไม่สามารถลบทีมที่ยังมีสมาชิกสังกัดอยู่ได้' : undefined}
+          title={row.members_count > 0 ? t('organization.cannotDeleteTeam') : undefined}
           onClick={() => setDeleteTarget(row)}
         >
-          ลบ
+          {t('organization.deleteBtn')}
         </button>
       ),
     },
@@ -161,13 +163,13 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
     <div className="card-stack">
       <div className="card-head">
         <div>
-          <h2 className="h2">สังกัด / ทีม และหัวหน้าทีม</h2>
+          <h2 className="h2">{t('organization.teamsTitle')}</h2>
           <div className="mut">
-            ใช้สำหรับตรวจกันการลาซ้อนในทีม (LEV-02) และกำหนดขอบเขตการมองเห็นของ Role Lead
+            {t('organization.teamsSubtitle')}
           </div>
         </div>
         <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>
-          + เพิ่มทีมใหม่
+          {t('organization.addTeamBtn')}
         </button>
       </div>
 
@@ -175,11 +177,11 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
 
       {formOpen && (
         <form className="inline-form-box" onSubmit={handleSubmit} noValidate>
-          <div className="inline-form-box__title">เพิ่มทีมใหม่</div>
+          <div className="inline-form-box__title">{t('organization.addTeamTitle')}</div>
 
           <div className="org-form-grid org-form-grid--3">
             <FormField
-              label="บริษัท / สาขา"
+              label={t('organization.companyBranchLabel')}
               htmlFor="tf-company"
               required
               error={fieldErrors.company_id}
@@ -202,21 +204,21 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
               </select>
             </FormField>
 
-            <FormField label="ชื่อทีม" htmlFor="tf-name" required error={fieldErrors.name}>
+            <FormField label={t('organization.teamNameLabel')} htmlFor="tf-name" required error={fieldErrors.name}>
               <input
                 id="tf-name"
                 type="text"
                 className="input-control"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="เช่น ทีม QA & Support"
+                placeholder={t('organization.teamNamePlaceholder')}
                 disabled={saving}
                 aria-invalid={Boolean(fieldErrors.name)}
               />
             </FormField>
 
             <FormField
-              label="หัวหน้าทีม (lead_employee_id · เว้นว่างได้)"
+              label={t('organization.teamLeadFieldLabel')}
               htmlFor="tf-lead"
               error={fieldErrors.lead_employee_id}
             >
@@ -227,7 +229,7 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
                 onChange={(event) => setLeadEmployeeId(event.target.value)}
                 disabled={saving}
               >
-                <option value="">— ยังไม่กำหนด Lead —</option>
+                <option value="">{t('organization.noLeadOption')}</option>
                 {candidatesForForm.map((cand) => (
                   <option key={cand.id} value={String(cand.id)}>
                     {cand.employee_code} {cand.full_name}
@@ -244,10 +246,10 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
               onClick={closeForm}
               disabled={saving}
             >
-              ยกเลิก
+              {t('organization.cancelBtn')}
             </button>
             <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-              {saving ? 'กำลังบันทึก...' : 'บันทึกทีม'}
+              {saving ? t('organization.savingBtn') : t('organization.saveTeamBtn')}
             </button>
           </div>
         </form>
@@ -257,14 +259,14 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
         columns={columns}
         rows={teams}
         loading={loading}
-        emptyMessage="ยังไม่มีข้อมูลทีมในระบบ"
+        emptyMessage={t('organization.emptyTeams')}
       />
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title={`ยืนยันการลบทีม "${deleteTarget?.name}"`}
-        description="ต้องการลบทีมนี้ออกจากระบบใช่หรือไม่"
-        confirmLabel="ยืนยันลบทีม"
+        title={t('organization.deleteTeamTitle', { name: deleteTarget?.name || '' })}
+        description={t('organization.deleteTeamDesc')}
+        confirmLabel={t('organization.confirmDeleteTeam')}
         variant="danger"
         loading={saving}
         onCancel={() => setDeleteTarget(null)}

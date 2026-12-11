@@ -4,6 +4,7 @@ import {
   deleteOfficeLocation,
   updateOfficeLocation,
 } from '../../../api/organization.js'
+import { useLang } from '../../../contexts/languageContextValue.js'
 import {
   ConfirmDialog,
   ErrorMessage,
@@ -68,6 +69,7 @@ function buildFormFromLocation(location, fallbackCompanyId) {
  * อิงจาก organization.html และ er-diagram.md (เพิ่มฟิลด์ wifi_name เป็นป้ายกำกับ)
  */
 export default function CheckinLocationsTab({ companies, locations, onChanged }) {
+  const { t } = useLang()
   const defaultCompanyId = companies[0]?.id || ''
   const [selectedId, setSelectedId] = useState(locations[0]?.id ?? null)
   const [form, setForm] = useState(() => buildFormFromLocation(locations[0], defaultCompanyId))
@@ -130,7 +132,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
     if (!navigator.geolocation) {
       setError({
         code: 'GEOLOCATION_UNSUPPORTED',
-        message: 'เบราว์เซอร์นี้ไม่รองรับการดึงพิกัด GPS กรุณากรอกค่า Latitude และ Longitude ด้วยตนเอง',
+        message: t('organization.geoUnsupportedMsg'),
       })
       return
     }
@@ -148,7 +150,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
       () => {
         setError({
           code: 'GEOLOCATION_DENIED',
-          message: 'ไม่สามารถดึงพิกัดปัจจุบันได้ กรุณาอนุญาตสิทธิ์ตำแหน่งหรือกรอกพิกัดด้วยตนเอง',
+          message: t('organization.geoDeniedMsg'),
         })
         setGeoLoading(false)
       },
@@ -176,7 +178,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
       if (response?.data?.id) {
         setSelectedId(response.data.id)
       }
-      onChanged(response?.message || 'บันทึกจุด Check-in เรียบร้อยแล้ว')
+      onChanged(response?.message || t('organization.locSaveSuccess'))
     } catch (err) {
       setError(err)
     } finally {
@@ -194,7 +196,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
         handleResetNew()
       }
       setDeleteTarget(null)
-      onChanged(response?.message || 'ลบจุด Check-in เรียบร้อยแล้ว')
+      onChanged(response?.message || t('organization.locDeleteSuccess'))
     } catch (err) {
       setError(err)
       setDeleteTarget(null)
@@ -209,13 +211,13 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
       <div className="sub-card">
         <div className="card-head">
           <div>
-            <h3 className="h3">กำหนดจุด Check-in</h3>
+            <h3 className="h3">{t('organization.locFormTitle')}</h3>
             <div className="mut">
-              1 บริษัทมีได้หลายจุด · คลิกที่รายการเพื่อดู/แก้ไขบนแผนที่ หรือกด &quot;+ จุดใหม่&quot;
+              {t('organization.locFormSubtitle')}
             </div>
           </div>
           <button type="button" className="btn btn-secondary btn-sm" onClick={handleResetNew}>
-            + จุดใหม่
+            {t('organization.newLocBtn')}
           </button>
         </div>
 
@@ -224,7 +226,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
         <form onSubmit={handleSubmit} noValidate>
           <div className="org-form-grid">
             <FormField
-              label="ชื่อจุด Check-in / สาขา"
+              label={t('organization.locNameLabel')}
               htmlFor="loc-name"
               required
               error={fieldErrors.name}
@@ -235,14 +237,14 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                 className="input-control"
                 value={form.name}
                 onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
-                placeholder="เช่น สำนักงานใหญ่ ชั้น 5"
+                placeholder={t('organization.locNamePlaceholder')}
                 disabled={saving}
                 aria-invalid={Boolean(fieldErrors.name)}
               />
             </FormField>
 
             <FormField
-              label="บริษัท / สาขา"
+              label={t('organization.companyBranchLabel')}
               htmlFor="loc-company"
               required
               error={fieldErrors.company_id}
@@ -257,7 +259,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                 disabled={saving}
                 aria-invalid={Boolean(fieldErrors.company_id)}
               >
-                <option value="">เลือกบริษัท / สาขา</option>
+                <option value="">{t('organization.selectCompanyOption')}</option>
                 {companies.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name} — {c.branch}
@@ -267,9 +269,9 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
             </FormField>
 
             <FormField
-              label="ชื่อ Wi-Fi (ป้ายกำกับเท่านั้น)"
+              label={t('organization.wifiNameLabel')}
               htmlFor="loc-wifi-name"
-              helperText="ไม่ใช้ตรวจสอบตอน Check-in (เว้นว่างได้)"
+              helperText={t('organization.wifiNameHelper')}
               error={fieldErrors.wifi_name}
             >
               <input
@@ -280,13 +282,13 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, wifi_name: event.target.value }))
                 }
-                placeholder="เช่น YesWeb-Office"
+                placeholder={t('organization.wifiNamePlaceholder')}
                 disabled={saving}
               />
             </FormField>
 
             <FormField
-              label="IP สาธารณะของ Wi-Fi บริษัท"
+              label={t('organization.wifiIpLabel')}
               htmlFor="loc-wifi-ip"
               required
               error={fieldErrors.wifi_ip}
@@ -297,7 +299,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                 className="input-control"
                 value={form.wifi_ip}
                 onChange={(event) => setForm((prev) => ({ ...prev, wifi_ip: event.target.value }))}
-                placeholder="เช่น 203.0.113.10"
+                placeholder={t('organization.wifiIpPlaceholder')}
                 disabled={saving}
                 aria-invalid={Boolean(fieldErrors.wifi_ip)}
               />
@@ -305,14 +307,14 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
 
             <div className="org-field--full">
               <FormField
-                label="รัศมี Range ที่อนุญาต (เมตร)"
+                label={t('organization.radiusLabel')}
                 htmlFor="loc-radius"
                 required
                 error={fieldErrors.radius_m}
               >
                 <div className="org-range-row">
                   <input
-                    aria-label="แถบเลื่อนปรับรัศมีเมตร"
+                    aria-label={t('organization.radiusSliderAria')}
                     type="range"
                     min="30"
                     max="500"
@@ -333,7 +335,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                     onChange={(event) =>
                       setForm((prev) => ({ ...prev, radius_m: event.target.value }))
                     }
-                    placeholder="เมตร"
+                    placeholder={t('organization.metersUnit')}
                     disabled={saving}
                     aria-invalid={Boolean(fieldErrors.radius_m)}
                   />
@@ -342,7 +344,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
             </div>
 
             <FormField
-              label="Latitude (คลิกปักหมุดบนแผนที่ได้)"
+              label={t('organization.latLabel')}
               htmlFor="loc-lat"
               required
               error={fieldErrors.latitude}
@@ -355,14 +357,14 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, latitude: event.target.value }))
                 }
-                placeholder="เช่น 13.736717"
+                placeholder={t('organization.latPlaceholder')}
                 disabled={saving}
                 aria-invalid={Boolean(fieldErrors.latitude)}
               />
             </FormField>
 
             <FormField
-              label="Longitude (คลิกปักหมุดบนแผนที่ได้)"
+              label={t('organization.lngLabel')}
               htmlFor="loc-lng"
               required
               error={fieldErrors.longitude}
@@ -375,7 +377,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                 onChange={(event) =>
                   setForm((prev) => ({ ...prev, longitude: event.target.value }))
                 }
-                placeholder="เช่น 100.561248"
+                placeholder={t('organization.lngPlaceholder')}
                 disabled={saving}
                 aria-invalid={Boolean(fieldErrors.longitude)}
               />
@@ -389,16 +391,16 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
               onClick={handleUseCurrentGps}
               disabled={saving || geoLoading}
             >
-              {geoLoading ? 'กำลังดึงพิกัด...' : 'ใช้พิกัด GPS ปัจจุบัน'}
+              {geoLoading ? t('organization.fetchingGps') : t('organization.useCurrentGpsBtn')}
             </button>
             <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-              {saving ? 'กำลังบันทึก...' : selectedId ? 'บันทึกการแก้ไขจุด Check-in' : 'บันทึกจุด Check-in ใหม่'}
+              {saving ? t('organization.savingBtn') : selectedId ? t('organization.saveEditLocBtn') : t('organization.saveNewLocBtn')}
             </button>
           </div>
         </form>
 
         <div className="loc-list-wrap">
-          <div className="loc-list-heading">รายการจุด Check-in ที่มีอยู่ ({locations.length})</div>
+          <div className="loc-list-heading">{t('organization.locListHeading', { count: locations.length })}</div>
           {locations.map((loc) => (
             <div
               key={loc.id}
@@ -417,7 +419,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                 <div className="loc-item__title">{loc.name}</div>
                 <div className="loc-item__meta">
                   IP: <span className="mono">{loc.wifi_ip}</span>
-                  {loc.wifi_name ? ` · Wi-Fi: ${loc.wifi_name}` : ''} · รัศมี {loc.radius_m} ม.
+                  {loc.wifi_name ? ` · Wi-Fi: ${loc.wifi_name}` : ''} · {t('organization.radiusMetersShort', { radius: loc.radius_m })}
                 </div>
               </div>
               <button
@@ -428,7 +430,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                   setDeleteTarget(loc)
                 }}
               >
-                ลบ
+                {t('organization.deleteBtn')}
               </button>
             </div>
           ))}
@@ -439,11 +441,11 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
       <div className="sub-card">
         <div className="card-head">
           <div>
-            <h3 className="h3">แผนที่ปักหมุด GPS &amp; วงกลมรัศมี (Range)</h3>
+            <h3 className="h3">{t('organization.mapTitle')}</h3>
             <div className="mut">
               {simPinMode
-                ? 'โหมดทดสอบ: คลิกบนแผนที่เพื่อย้ายตำแหน่งมือถือพนักงานและคำนวณระยะทาง'
-                : 'คลิกบนแผนที่เพื่อย้ายหมุดจุด Check-in และดึงค่า Lat/Lng อัตโนมัติ'}
+                ? t('organization.mapSimSubtitle')
+                : t('organization.mapPinSubtitle')}
             </div>
           </div>
           <button
@@ -451,7 +453,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
             className={`btn btn-sm ${simPinMode ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => setSimPinMode((prev) => !prev)}
           >
-            {simPinMode ? 'กลับไปปักหมุดสำนักงาน' : 'ทดสอบปักตำแหน่งมือถือพนักงาน'}
+            {simPinMode ? t('organization.backToOfficePinBtn') : t('organization.testEmpPinBtn')}
           </button>
         </div>
 
@@ -459,17 +461,17 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
           className="map-canvas"
           onClick={handleMapClick}
           role="region"
-          aria-label="แผนที่จำลองปักหมุดพิกัด GPS และวงกลมรัศมี"
+          aria-label={t('organization.mapRegionAria')}
         >
           <div className="map-road-h" style={{ top: '34%' }} />
           <div className="map-road-h" style={{ top: '72%' }} />
           <div className="map-road-v" style={{ left: '28%' }} />
           <div className="map-road-v" style={{ left: '66%' }} />
           <div className="map-label" style={{ top: 12, left: 12 }}>
-            Interactive GPS Grid (จำลองการปักหมุด)
+            {t('organization.mapGridLabel')}
           </div>
           <div className="map-label" style={{ bottom: 10, right: 10 }}>
-            สเกลจำลอง: 1 px ≈ {METERS_PER_PIXEL} ม.
+            {t('organization.mapScaleLabel', { meters: METERS_PER_PIXEL })}
           </div>
 
           <div
@@ -487,7 +489,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
             style={{ left: `${officePos.x}%`, top: `${officePos.y}%` }}
           >
             <div className="office-pin-tag">
-              {form.name || 'จุด Check-in'} ({radiusValue || 0} ม.)
+              {form.name || t('organization.defaultPinName')} ({radiusValue || 0} m)
             </div>
             <svg width="26" height="32" viewBox="0 0 24 30" fill="none" aria-hidden="true">
               <path
@@ -502,37 +504,42 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
           <div
             className={`emp-pin ${isWithinRadius ? 'emp-pin--pass' : 'emp-pin--fail'}`}
             style={{ left: `${empPos.x}%`, top: `${empPos.y}%` }}
-            title="ตำแหน่งมือถือพนักงานทดสอบ"
+            title={t('organization.empPinTitle')}
           />
         </div>
 
         <div className="haversine-bar">
           <div>
-            <div className="haversine-bar__title">ผลคำนวณระยะทางจริง (Haversine Distance)</div>
-            <div className="mut">ตำแหน่งมือถือทดสอบเทียบกับจุด Check-in ที่กำลังตั้งค่า</div>
+            <div className="haversine-bar__title">{t('organization.haversineTitle')}</div>
+            <div className="mut">{t('organization.haversineSubtitle')}</div>
           </div>
           {distanceMeters !== null && radiusValue > 0 ? (
             <StatusBadge
               variant={isWithinRadius ? 'success' : 'danger'}
-              label={`${isWithinRadius ? 'ผ่าน' : 'นอกรัศมี'} · ${distanceMeters} / ${radiusValue} ม.`}
+              label={t('organization.haversineBadge', {
+                status: isWithinRadius ? t('organization.haversinePass') : t('organization.haversineOutOfRange'),
+                distance: distanceMeters,
+                radius: radiusValue,
+              })}
               showDot={false}
             />
           ) : (
-            <StatusBadge variant="neutral" label="กรุณาระบุพิกัดและรัศมี" showDot={false} />
+            <StatusBadge variant="neutral" label={t('organization.specifyCoordsRadius')} showDot={false} />
           )}
         </div>
 
         <div className="map-footnote">
-          • ตอนพนักงานกด Check-in ระบบจะตรวจทั้ง <strong>IP สาธารณะของ Wi-Fi</strong> ตรงกับจุดที่ตั้งไว้
-          และคำนวณ <strong>Haversine Distance ≤ รัศมี Range (เมตร)</strong> จากฐานข้อมูลทุกครั้ง
+          {t('organization.mapFootnotePrefix')} <strong>{t('organization.mapFootnoteWifiIp')}</strong>{' '}
+          {t('organization.mapFootnoteMid')} <strong>{t('organization.mapFootnoteHaversine')}</strong>{' '}
+          {t('organization.mapFootnoteSuffix')}
         </div>
       </div>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title={`ยืนยันการลบจุด Check-in "${deleteTarget?.name}"`}
-        description="เมื่อลบแล้ว พนักงานจะไม่สามารถลงเวลาผ่านจุด Check-in นี้ได้อีก"
-        confirmLabel="ยืนยันลบจุด Check-in"
+        title={t('organization.deleteLocTitle', { name: deleteTarget?.name || '' })}
+        description={t('organization.deleteLocDesc')}
+        confirmLabel={t('organization.confirmDeleteLoc')}
         variant="danger"
         loading={saving}
         onCancel={() => setDeleteTarget(null)}

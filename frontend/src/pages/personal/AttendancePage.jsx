@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
-import AttendanceDevTools from '../../components/attendance/AttendanceDevTools.jsx'
 import {
   cancelTimeCorrection,
-  formatThaiDate,
   getServerTime,
   getTodayAttendance,
   listMyAttendance,
   listMyTimeCorrections,
   toMappedError,
 } from '../../api/attendance.js'
+import AttendanceDevTools from '../../components/attendance/AttendanceDevTools.jsx'
 import CheckInCard from '../../components/attendance/CheckInCard.jsx'
 import TimeCorrectionModal from '../../components/attendance/TimeCorrectionModal.jsx'
 import {
@@ -17,40 +16,35 @@ import {
   ErrorMessage,
   StatusBadge,
 } from '../../components/common/index.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import { formatDate } from '../attendanceFormat.js'
 import '../admin/attendance.css'
 
-const ATTENDANCE_STATUS_MAP = {
-  on_time: { variant: 'success', label: 'มาตรงเวลา' },
-  late: { variant: 'warning', label: 'สาย' },
-  absent_half_morning: { variant: 'danger', label: 'ขาดครึ่งเช้า' },
-  absent: { variant: 'danger', label: 'ขาดงาน' },
-  exempted: { variant: 'info', label: 'ยกเว้นสายแล้ว' },
-  on_leave: { variant: 'info', label: 'ลา' },
-  not_checked_in: { variant: 'neutral', label: 'ยังไม่ลงเวลา' },
+const STATUS_VARIANTS = {
+  on_time: 'success',
+  late: 'warning',
+  absent_half_morning: 'danger',
+  absent: 'danger',
+  exempted: 'info',
+  on_leave: 'info',
+  not_checked_in: 'neutral',
 }
 
-const CORRECTION_STATUS_MAP = {
-  pending: { variant: 'warning', label: 'รออนุมัติ' },
-  approved: { variant: 'success', label: 'อนุมัติแล้ว' },
-  rejected: { variant: 'danger', label: 'ปฏิเสธ' },
+const CORRECTION_VARIANTS = {
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'danger',
 }
 
-const THAI_MONTHS_SHORT = [
-  'ม.ค.',
-  'ก.พ.',
-  'มี.ค.',
-  'เม.ย.',
-  'พ.ค.',
-  'มิ.ย.',
-  'ก.ค.',
-  'ส.ค.',
-  'ก.ย.',
-  'ต.ค.',
-  'พ.ย.',
-  'ธ.ค.',
-]
+const MONTHS_SHORT = {
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  th: ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'],
+}
 
-const DOW_HEADERS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
+const DOW_HEADERS = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  th: ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'],
+}
 
 function buildGaugeSegments(totalSegments) {
   const count = Math.max(totalSegments, 1)
@@ -117,6 +111,7 @@ function HeatmapIcon({ type }) {
 }
 
 export default function AttendancePage() {
+  const { lang, t } = useLang()
   const monthFilterId = useId()
   const statusFilterId = useId()
 
@@ -180,7 +175,7 @@ export default function AttendancePage() {
           if (parsedYear > 0) setCalendarYear((prev) => prev ?? parsedYear)
         }
       } catch {
-        // ข้ามหากเรียก /api/v1/health ไม่สำเร็จ
+        // Ignore if /api/v1/health fails
       }
     } finally {
       setLoadingToday(false)
@@ -224,7 +219,7 @@ export default function AttendancePage() {
       })
       setCalendarRows(res?.data || [])
     } catch {
-      // คงข้อมูลเดิมไว้หากโหลดปฏิทินรายวันไม่สำเร็จ
+      // Keep existing calendar rows on error
     }
   }, [activeCalendarMonth])
 
@@ -298,7 +293,6 @@ export default function AttendancePage() {
     loadCalendarMonth()
   }, [loadToday, loadHistory, loadCalendarMonth])
 
-  // เครื่องมือทดสอบ: เปลี่ยนเวลาหรือรีเซ็ตแล้วโหลดทุกส่วนใหม่ตามเวลาทดสอบ
   const handleDevToolsChanged = useCallback(() => {
     loadToday()
     loadHistory(1)
@@ -307,10 +301,10 @@ export default function AttendancePage() {
   }, [loadToday, loadHistory, loadCalendarMonth, loadCorrections])
 
   const handleCorrectionSubmitted = useCallback(() => {
-    setSuccessBanner('ส่งคำขอแก้ไขเวลาเรียบร้อยแล้ว')
+    setSuccessBanner(t('attendance.submittedSuccess'))
     setActiveTab('corrections')
     loadCorrections()
-  }, [loadCorrections])
+  }, [loadCorrections, t])
 
   const handleConfirmCancel = useCallback(async () => {
     if (!cancelTarget) return
@@ -319,14 +313,14 @@ export default function AttendancePage() {
     try {
       await cancelTimeCorrection(cancelTarget.id)
       setCancelTarget(null)
-      setSuccessBanner('ยกเลิกคำขอแก้ไขเวลาเรียบร้อยแล้ว')
+      setSuccessBanner(t('attendance.cancelledSuccess'))
       await loadCorrections()
     } catch (err) {
       setCorrectionError(toMappedError(err))
     } finally {
       setCanceling(false)
     }
-  }, [cancelTarget, loadCorrections])
+  }, [cancelTarget, loadCorrections, t])
 
   const pendingDatesSet = useMemo(() => {
     const set = new Set()
@@ -340,7 +334,9 @@ export default function AttendancePage() {
 
   const lateThreshold = rules?.late_threshold_count || 0
   const lateCount = summary?.late_count || 0
-  const yearBeLabel = calendarYear ? `ปีปฏิทิน ${calendarYear + 543}` : 'รอบปีปฏิทินปัจจุบัน'
+  const yearLabel = calendarYear
+    ? t('attendance.calendarYear', { year: calendarYear })
+    : t('attendance.currentCalendarYear')
   const gaugeSegments = useMemo(
     () => buildGaugeSegments(lateThreshold > 0 ? lateThreshold : 3),
     [lateThreshold],
@@ -352,6 +348,9 @@ export default function AttendancePage() {
         ? 'var(--gauge-warning)'
         : 'var(--gauge-success)'
 
+  const monthsShort = MONTHS_SHORT[lang] || MONTHS_SHORT.en
+  const dowHeaders = DOW_HEADERS[lang] || DOW_HEADERS.en
+
   const calendarData = useMemo(() => {
     if (!activeCalendarMonth) return { label: '', cells: [] }
     const [yearStr, monthStr] = activeCalendarMonth.split('-')
@@ -362,10 +361,10 @@ export default function AttendancePage() {
     const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
     const daysInMonth =
       month === 2 ? (isLeap ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31
-    // Tomohiko Sakamoto algorithm (pure calendar math — no new Date())
-    const t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]
+    const tArr = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]
     const y = month < 3 ? year - 1 : year
-    const firstDow = (y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) + t[month - 1] + 1) % 7
+    const firstDow =
+      (y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) + tArr[month - 1] + 1) % 7
     const rowByDate = new Map()
     for (const r of calendarRows) {
       if (r.work_date) rowByDate.set(r.work_date.slice(0, 10), r)
@@ -386,44 +385,45 @@ export default function AttendancePage() {
       const isToday = iso === todayIsoDate
       const isFuture = todayIsoDate ? iso > todayIsoDate : false
       const rec = rowByDate.get(iso)
+      const dateStr = formatDate(iso)
 
       let cls = 'fut'
-      let tip = `${d} ${THAI_MONTHS_SHORT[month - 1]} · ยังไม่ถึง`
+      let tip = `${dateStr} · ${t('attendance.tipUpcoming')}`
       let tags = []
 
       if (rec && rec.status !== 'not_checked_in') {
         const hasOut = Boolean(rec.check_out_at)
         if (rec.status === 'on_leave') {
           cls = 'leave'
-          tip = `${d} ${THAI_MONTHS_SHORT[month - 1]} · ลา`
-          tags = [{ cls: 't-leave', icon: 'leave', tip: 'ลา' }]
+          tip = `${dateStr} · ${t('attendance.status.on_leave')}`
+          tags = [{ cls: 't-leave', icon: 'leave', tip: t('attendance.status.on_leave') }]
         } else if (rec.status === 'absent' || rec.status === 'absent_half_morning') {
           cls = 'bad'
-          const label = rec.status === 'absent' ? 'ขาดงาน' : 'ขาดครึ่งเช้า'
-          tip = `${d} ${THAI_MONTHS_SHORT[month - 1]} · ${label}`
+          const label = t(`attendance.status.${rec.status}`)
+          tip = `${dateStr} · ${label}`
           tags = [{ cls: 't-bad', icon: 'bad', tip: label }]
         } else if (rec.status === 'late') {
           cls = 'late'
-          tip = `${d} ${THAI_MONTHS_SHORT[month - 1]} · สาย (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
-          tags = [{ cls: 't-late', icon: 'late', tip: `เช็คอินสาย ${rec.check_in_at || ''}` }]
-          if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: `เช็คเอาต์ ${rec.check_out_at}` })
+          tip = `${dateStr} · ${t('attendance.status.late')} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
+          tags = [{ cls: 't-late', icon: 'late', tip: `${t('attendance.status.late')} ${rec.check_in_at || ''}` }]
+          if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: `${t('attendance.colCheckOut')} ${rec.check_out_at}` })
         } else {
           cls = hasOut ? 'ok-full' : 'ok'
-          const label = rec.status === 'exempted' ? 'ยกเว้นสายแล้ว' : 'ตรงเวลา'
-          tip = `${d} ${THAI_MONTHS_SHORT[month - 1]} · ${label} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
-          tags = [{ cls: 't-ok', icon: 'ok', tip: `เช็คอิน ${rec.check_in_at || ''}` }]
-          if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: `เช็คเอาต์ ${rec.check_out_at}` })
+          const label = t(`attendance.status.${rec.status === 'exempted' ? 'exempted' : 'on_time'}`)
+          tip = `${dateStr} · ${label} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
+          tags = [{ cls: 't-ok', icon: 'ok', tip: `${t('attendance.colCheckIn')} ${rec.check_in_at || ''}` }]
+          if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: `${t('attendance.colCheckOut')} ${rec.check_out_at}` })
         }
       } else if (isToday) {
         cls = 'today'
-        tip = `${d} ${THAI_MONTHS_SHORT[month - 1]} (วันนี้) · รอเช็คอิน`
-        tags = [{ cls: 't-today', icon: 'today', tip: 'รอเช็คอิน' }]
+        tip = `${dateStr} (${t('attendance.todayTag')}) · ${t('attendance.tipPendingCheckIn')}`
+        tags = [{ cls: 't-today', icon: 'today', tip: t('attendance.tipPendingCheckIn') }]
       } else if (isWknd) {
         cls = 'off'
-        tip = `${d} ${THAI_MONTHS_SHORT[month - 1]} · วันหยุดสุดสัปดาห์`
+        tip = `${dateStr} · ${t('attendance.tipWeekend')}`
       } else if (!isFuture) {
         cls = 'off'
-        tip = `${d} ${THAI_MONTHS_SHORT[month - 1]} · ไม่มีบันทึก`
+        tip = `${dateStr} · ${t('attendance.tipNoRecord')}`
       }
 
       cells.push({ key: iso, type: 'day', day: d, cls, tip, tags })
@@ -431,37 +431,37 @@ export default function AttendancePage() {
 
     const rem = (firstDow + daysInMonth) % 7
     if (rem !== 0) {
-      for (let t = 0; t < 7 - rem; t += 1) {
-        cells.push({ key: `blank-end-${t}`, type: 'empty' })
+      for (let i = 0; i < 7 - rem; i += 1) {
+        cells.push({ key: `blank-end-${i}`, type: 'empty' })
       }
     }
 
     return {
-      label: `${THAI_MONTHS_SHORT[month - 1]} ${year + 543}`,
+      label: `${monthsShort[month - 1]} ${year}`,
       cells,
     }
-  }, [activeCalendarMonth, calendarRows, today, todayIsoDate])
+  }, [activeCalendarMonth, calendarRows, today, todayIsoDate, monthsShort, t])
 
   const historyColumns = useMemo(
     () => [
       {
         key: 'work_date',
-        label: 'วันที่',
-        render: (row) => formatThaiDate(row.work_date),
+        label: t('attendance.colDate'),
+        render: (row) => formatDate(row.work_date),
       },
       {
         key: 'check_in_at',
-        label: 'เวลาเข้า',
-        render: (row) => (row.check_in_at ? `${row.check_in_at} น.` : '-'),
+        label: t('attendance.colCheckIn'),
+        render: (row) => row.check_in_at || '-',
       },
       {
         key: 'check_out_at',
-        label: 'เวลาออก',
-        render: (row) => (row.check_out_at ? `${row.check_out_at} น.` : '-'),
+        label: t('attendance.colCheckOut'),
+        render: (row) => row.check_out_at || '-',
       },
       {
         key: 'location_label',
-        label: 'จุดเช็กอิน / IP',
+        label: t('attendance.colLocation'),
         render: (row) => (
           <div className="att-cell-stack">
             <span>{row.location_label || '-'}</span>
@@ -471,25 +471,25 @@ export default function AttendancePage() {
       },
       {
         key: 'status',
-        label: 'สถานะ',
+        label: t('attendance.statusLabel'),
         render: (row) => {
-          const info = ATTENDANCE_STATUS_MAP[row.status] || ATTENDANCE_STATUS_MAP.not_checked_in
-          return <StatusBadge variant={info.variant} label={info.label} />
+          const key = STATUS_VARIANTS[row.status] ? row.status : 'not_checked_in'
+          return <StatusBadge variant={STATUS_VARIANTS[key]} label={t(`attendance.status.${key}`)} />
         },
       },
       {
         key: 'late_exemption_reason',
-        label: 'หมายเหตุยกเว้นสาย',
+        label: t('attendance.colExemption'),
         render: (row) => row.late_exemption_reason || '-',
       },
       {
         key: 'actions',
-        label: 'จัดการ',
+        label: t('attendance.colAction'),
         align: 'right',
         render: (row) => {
           const iso = row.work_date ? row.work_date.slice(0, 10) : ''
           if (iso && pendingDatesSet.has(iso)) {
-            return <StatusBadge variant="warning" label="ส่งขอแก้แล้ว" />
+            return <StatusBadge variant="warning" label={t('attendance.correctionSent')} />
           }
           if (row.status === 'not_checked_in') {
             return '-'
@@ -500,57 +500,62 @@ export default function AttendancePage() {
               className="att-btn att-btn--secondary att-btn--sm"
               onClick={() => openCorrectionModal(row)}
             >
-              ขอแก้เวลา
+              {t('attendance.requestBtn')}
             </button>
           )
         },
       },
     ],
-    [openCorrectionModal, pendingDatesSet],
+    [openCorrectionModal, pendingDatesSet, t],
   )
 
   const correctionColumns = useMemo(
     () => [
       {
         key: 'work_date',
-        label: 'วันที่ขอแก้',
-        render: (row) => formatThaiDate(row.work_date),
+        label: t('attendance.colReqDate'),
+        render: (row) => formatDate(row.work_date),
       },
       {
         key: 'time_diff',
-        label: 'เวลาเดิม → เวลาที่ขอแก้',
+        label: t('attendance.colTimeDiff'),
         render: (row) => (
           <div className="att-cell-stack">
             <span className="att-cell-sub">
-              เดิม: {row.original_in_time || '-'} – {row.original_out_time || '-'}
+              {t('attendance.original')}: {row.original_in_time || '-'} – {row.original_out_time || '-'}
             </span>
             <span>
-              ขอแก้: {row.requested_in_time || '-'} – {row.requested_out_time || '-'}
+              {t('attendance.requested')}: {row.requested_in_time || '-'} – {row.requested_out_time || '-'}
             </span>
           </div>
         ),
       },
       {
         key: 'reason_detail',
-        label: 'เหตุผล',
+        label: t('attendance.colReason'),
         render: (row) => row.reason_detail || '-',
       },
       {
         key: 'status',
-        label: 'สถานะ',
+        label: t('attendance.statusLabel'),
         render: (row) => {
-          const info = CORRECTION_STATUS_MAP[row.status] || CORRECTION_STATUS_MAP.pending
-          return <StatusBadge variant={info.variant} label={info.label} />
+          const key = CORRECTION_VARIANTS[row.status] ? row.status : 'pending'
+          return (
+            <StatusBadge
+              variant={CORRECTION_VARIANTS[key]}
+              label={t(`attendance.correctionStatus.${key}`)}
+            />
+          )
         },
       },
       {
         key: 'approver_comment',
-        label: 'ความเห็นผู้อนุมัติ (CEO)',
+        label: t('attendance.colApproverComment'),
         render: (row) => row.approver_comment || '-',
       },
       {
         key: 'actions',
-        label: 'จัดการ',
+        label: t('attendance.colAction'),
         align: 'right',
         render: (row) =>
           row.status === 'pending' ? (
@@ -559,14 +564,14 @@ export default function AttendancePage() {
               className="att-btn att-btn--danger att-btn--sm"
               onClick={() => setCancelTarget(row)}
             >
-              ยกเลิกคำขอ
+              {t('attendance.cancelRequestBtn')}
             </button>
           ) : (
             '-'
           ),
       },
     ],
-    [],
+    [t],
   )
 
   return (
@@ -579,27 +584,27 @@ export default function AttendancePage() {
             className="att-btn att-btn--secondary att-btn--sm"
             onClick={() => setSuccessBanner('')}
           >
-            ปิด
+            {t('common.close')}
           </button>
         </div>
       )}
 
       {todayError && <ErrorMessage error={todayError} onRetry={loadToday} showCode />}
 
-      {/* เครื่องมือทดสอบ: ไม่ถูกรวมในเวอร์ชันที่ build ใช้งานจริง */}
       {import.meta.env.DEV && (
-        <AttendanceDevTools onChanged={handleDevToolsChanged} locations={rules?.checkin_locations ?? []} />
+        <AttendanceDevTools
+          onChanged={handleDevToolsChanged}
+          locations={rules?.checkin_locations ?? []}
+        />
       )}
 
-      {/* Section 1: CheckInCard + Gauge, Mini KPI & Monthly Heatmap */}
       <div className="att-top-grid">
         {loadingToday && !today ? (
           <section className="att-card" aria-busy="true">
-            <p className="att-card__desc">กำลังโหลดข้อมูลการลงเวลา...</p>
+            <p className="att-card__desc">{t('attendance.loadingToday')}</p>
           </section>
         ) : (
           <CheckInCard
-            // เวลาเซิร์ฟเวอร์เปลี่ยน (เช่น ตั้งเวลาทดสอบ) ให้สร้างการ์ดใหม่ นาฬิกาจะเริ่มจากเวลาใหม่
             key={serverTime}
             today={today}
             rules={rules}
@@ -609,18 +614,21 @@ export default function AttendancePage() {
           />
         )}
 
-        <section className="att-card att-summary-card" aria-label="สรุปการลงเวลาและสายสะสมของฉัน">
+        <section className="att-card att-summary-card" aria-label={t('attendance.summaryTitle')}>
           <div className="att-card__header">
             <div>
-              <h2 className="att-card__title">สรุปการลงเวลาและสายสะสมของฉัน</h2>
-              <p className="att-card__desc">นับจำนวนครั้งสายสะสมตามกติกาบริษัท ({yearBeLabel})</p>
+              <h2 className="att-card__title">{t('attendance.summaryTitle')}</h2>
+              <p className="att-card__desc">{t('attendance.summaryDesc', { year: yearLabel })}</p>
             </div>
             {lateThreshold > 0 && (
               <StatusBadge
                 variant={
                   lateCount >= lateThreshold ? 'danger' : lateCount > 0 ? 'warning' : 'success'
                 }
-                label={`สายสะสม ${lateCount} / ${lateThreshold} ครั้ง`}
+                label={t('attendance.accumulatedLateBadge', {
+                  count: lateCount,
+                  threshold: lateThreshold,
+                })}
               />
             )}
           </div>
@@ -630,7 +638,10 @@ export default function AttendancePage() {
               <svg
                 viewBox="0 0 146 86"
                 role="img"
-                aria-label={`สายสะสม ${lateCount} จาก ${lateThreshold || '-'} ครั้ง`}
+                aria-label={t('attendance.accumulatedLateBadge', {
+                  count: lateCount,
+                  threshold: lateThreshold || '-',
+                })}
               >
                 {gaugeSegments.map((seg) => {
                   const isUsed = seg.idx < lateCount
@@ -657,8 +668,8 @@ export default function AttendancePage() {
                 </span>
                 <span className="att-gauge-lbl">
                   {lateThreshold > 0 && lateCount >= lateThreshold
-                    ? 'ครบเกณฑ์ขาดครึ่งเช้า'
-                    : 'สายสะสม'}
+                    ? t('attendance.thresholdReached')
+                    : t('attendance.accumulatedLate')}
                 </span>
               </div>
             </div>
@@ -666,28 +677,28 @@ export default function AttendancePage() {
             <div className="att-viz-right">
               <div className="att-mini-kpi-grid">
                 <div className="att-mini-kpi">
-                  <span className="att-mini-kpi__label">มาตรงเวลา</span>
+                  <span className="att-mini-kpi__label">{t('attendance.onTime')}</span>
                   <span className="att-mini-kpi__value att-mini-kpi__value--success">
                     {summary?.on_time_count ?? '-'}
                   </span>
                 </div>
                 <div className="att-mini-kpi">
-                  <span className="att-mini-kpi__label">สายสะสม</span>
+                  <span className="att-mini-kpi__label">{t('attendance.accumulatedLate')}</span>
                   <span className="att-mini-kpi__value att-mini-kpi__value--warning">
-                    {lateThreshold > 0 ? `${lateCount} / ${lateThreshold}` : (summary?.late_count ?? '-')}
+                    {lateThreshold > 0
+                      ? `${lateCount} / ${lateThreshold}`
+                      : (summary?.late_count ?? '-')}
                   </span>
                 </div>
                 <div className="att-mini-kpi">
-                  <span className="att-mini-kpi__label">ขาดครึ่งเช้า</span>
+                  <span className="att-mini-kpi__label">{t('attendance.halfDayAbsent')}</span>
                   <span className="att-mini-kpi__value att-mini-kpi__value--danger">
                     {summary?.absent_half_morning_count ?? '-'}
                   </span>
                 </div>
                 <div className="att-mini-kpi">
-                  <span className="att-mini-kpi__label">ขาดงาน</span>
-                  <span className="att-mini-kpi__value">
-                    {summary?.absent_count ?? '-'}
-                  </span>
+                  <span className="att-mini-kpi__label">{t('attendance.absent')}</span>
+                  <span className="att-mini-kpi__value">{summary?.absent_count ?? '-'}</span>
                 </div>
               </div>
             </div>
@@ -696,33 +707,36 @@ export default function AttendancePage() {
           {calendarData.cells.length > 0 && (
             <div className="att-hm-section">
               <div className="att-hm-head">
-                <strong>ปฏิทินสถานะรายวัน ({calendarData.label})</strong>
+                <strong>{t('attendance.dailyCalendar', { label: calendarData.label })}</strong>
                 <div className="att-hm-legend">
                   <span>
                     <i className="att-hm-dot att-hm-dot--ok" />
-                    เช็คอินตรงเวลา
+                    {t('attendance.legendOnTime')}
                   </span>
                   <span>
                     <i className="att-hm-dot att-hm-dot--out" />
-                    เช็คเอาต์แล้ว
+                    {t('attendance.legendCheckedOut')}
                   </span>
                   <span>
                     <i className="att-hm-dot att-hm-dot--late" />
-                    สาย
+                    {t('attendance.legendLate')}
                   </span>
                   <span>
                     <i className="att-hm-dot att-hm-dot--bad" />
-                    ขาด
+                    {t('attendance.legendAbsent')}
                   </span>
                   <span>
                     <i className="att-hm-dot att-hm-dot--leave" />
-                    ลา
+                    {t('attendance.legendLeave')}
                   </span>
                 </div>
               </div>
 
-              <div className="att-hm-grid" aria-label={`ปฏิทินสถานะรายวัน ${calendarData.label}`}>
-                {DOW_HEADERS.map((lbl, idx) => (
+              <div
+                className="att-hm-grid"
+                aria-label={t('attendance.dailyCalendar', { label: calendarData.label })}
+              >
+                {dowHeaders.map((lbl, idx) => (
                   <div
                     key={lbl}
                     className={`att-hm-dow ${idx === 0 || idx === 6 ? 'att-hm-dow--wknd' : ''}`}
@@ -765,30 +779,34 @@ export default function AttendancePage() {
           )}
 
           <div className="att-rules-box">
-            <h3 className="att-rules-box__title">กติกาการลงเวลาของฉัน (อ่านจากระบบ)</h3>
+            <h3 className="att-rules-box__title">{t('attendance.rulesTitle')}</h3>
             <ul className="att-rules-list">
               <li>
-                เวลาทำงาน:{' '}
+                {t('attendance.workingHours')}{' '}
                 <strong>
                   {rules?.work_in_time && rules?.work_out_time
-                    ? `${rules.work_in_time}–${rules.work_out_time} น.`
+                    ? `${rules.work_in_time}–${rules.work_out_time}`
                     : '-'}
                 </strong>
               </li>
               <li>
-                เปิดรับเช็คอิน:{' '}
-                <strong>{rules?.checkin_open_time ? `${rules.checkin_open_time} น.` : '-'}</strong>
+                {t('attendance.checkinOpen')}{' '}
+                <strong>{rules?.checkin_open_time || '-'}</strong>
               </li>
               <li>
-                เกณฑ์ขาดครึ่งเช้า:{' '}
+                {t('attendance.halfDayCutoff')}{' '}
                 <strong>
-                  {rules?.late_cutoff_time ? `หลัง ${rules.late_cutoff_time} น.` : '-'}
+                  {rules?.late_cutoff_time
+                    ? t('attendance.afterTime', { time: rules.late_cutoff_time })
+                    : '-'}
                 </strong>
               </li>
               <li>
-                รัศมี GPS สำนักงาน:{' '}
+                {t('attendance.gpsRadius')}{' '}
                 <strong>
-                  {typeof rules?.radius_m === 'number' ? `${rules.radius_m} เมตร` : '-'}
+                  {typeof rules?.radius_m === 'number'
+                    ? t('attendance.meters', { m: rules.radius_m })
+                    : '-'}
                 </strong>
               </li>
             </ul>
@@ -796,23 +814,22 @@ export default function AttendancePage() {
         </section>
       </div>
 
-      {/* Section 2: Unified History & Time Correction Card */}
-      <section className="att-card" aria-label="ประวัติลงเวลาและคำขอแก้ไขเวลาของฉัน">
+      <section className="att-card" aria-label={t('attendance.historyCardTitle')}>
         <div className="att-card__header">
           <div>
-            <h2 className="att-card__title">ประวัติลงเวลาและคำขอแก้ไขเวลาของฉัน</h2>
-            <p className="att-card__desc">กด "ขอแก้เวลา" ในแถวที่ต้องการแก้ไขได้ทันที</p>
+            <h2 className="att-card__title">{t('attendance.historyCardTitle')}</h2>
+            <p className="att-card__desc">{t('attendance.historyCardDesc')}</p>
           </div>
           <button
             type="button"
             className="att-btn att-btn--primary"
             onClick={() => openCorrectionModal(null)}
           >
-            + ขอแก้ไขเวลา
+            {t('attendance.requestCorrectionBtn')}
           </button>
         </div>
 
-        <div className="att-tabs" role="tablist" aria-label="แท็บประวัติและคำขอแก้ไขเวลา">
+        <div className="att-tabs" role="tablist" aria-label={t('attendance.historyCardTitle')}>
           <button
             type="button"
             role="tab"
@@ -822,7 +839,7 @@ export default function AttendancePage() {
             className={`att-tab ${activeTab === 'history' ? 'att-tab--active' : ''}`}
             onClick={() => setActiveTab('history')}
           >
-            ประวัติลงเวลาของฉัน
+            {t('attendance.tabHistory')}
           </button>
           <button
             type="button"
@@ -833,8 +850,12 @@ export default function AttendancePage() {
             className={`att-tab ${activeTab === 'corrections' ? 'att-tab--active' : ''}`}
             onClick={() => setActiveTab('corrections')}
           >
-            คำขอแก้ไขเวลาของฉัน
-            {pendingCount > 0 && <span className="att-tab__badge">{pendingCount} รออนุมัติ</span>}
+            {t('attendance.tabCorrections')}
+            {pendingCount > 0 && (
+              <span className="att-tab__badge">
+                {t('attendance.pendingBadge', { count: pendingCount })}
+              </span>
+            )}
           </button>
         </div>
 
@@ -847,7 +868,7 @@ export default function AttendancePage() {
             <div className="att-filter-bar" style={{ marginBottom: 'var(--space-4)' }}>
               <div className="att-filter-item">
                 <label className="att-filter-label" htmlFor={monthFilterId}>
-                  เดือน
+                  {t('attendance.month')}
                 </label>
                 <input
                   id={monthFilterId}
@@ -859,7 +880,7 @@ export default function AttendancePage() {
               </div>
               <div className="att-filter-item">
                 <label className="att-filter-label" htmlFor={statusFilterId}>
-                  สถานะ
+                  {t('attendance.statusLabel')}
                 </label>
                 <select
                   id={statusFilterId}
@@ -867,12 +888,14 @@ export default function AttendancePage() {
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                 >
-                  <option value="">ทุกสถานะ</option>
-                  <option value="on_time">มาตรงเวลา</option>
-                  <option value="late">สาย</option>
-                  <option value="absent_half_morning">ขาดครึ่งเช้า</option>
-                  <option value="absent">ขาดงาน / ลืมลงเวลา</option>
-                  <option value="exempted">ยกเว้นสายแล้ว</option>
+                  <option value="">{t('attendance.allStatuses')}</option>
+                  <option value="on_time">{t('attendance.status.on_time')}</option>
+                  <option value="late">{t('attendance.status.late')}</option>
+                  <option value="absent_half_morning">
+                    {t('attendance.status.absent_half_morning')}
+                  </option>
+                  <option value="absent">{t('attendance.absentForgot')}</option>
+                  <option value="exempted">{t('attendance.status.exempted')}</option>
                 </select>
               </div>
             </div>
@@ -881,7 +904,7 @@ export default function AttendancePage() {
               columns={historyColumns}
               rows={historyRows}
               loading={loadingHistory}
-              emptyMessage="ไม่พบประวัติการลงเวลาในช่วงเวลาหรือเงื่อนไขที่เลือก"
+              emptyMessage={t('attendance.emptyHistory')}
               pagination={{
                 page: historyMeta.current_page,
                 totalPages: historyMeta.last_page,
@@ -899,7 +922,7 @@ export default function AttendancePage() {
               columns={correctionColumns}
               rows={correctionRows}
               loading={loadingCorrections}
-              emptyMessage="ยังไม่มีรายการคำขอแก้ไขเวลา"
+              emptyMessage={t('attendance.emptyCorrections')}
             />
           </div>
         )}
@@ -916,14 +939,14 @@ export default function AttendancePage() {
 
       <ConfirmDialog
         open={Boolean(cancelTarget)}
-        title="ยืนยันยกเลิกคำขอแก้ไขเวลา"
-        message={
+        title={t('attendance.cancelDialogTitle')}
+        description={
           cancelTarget
-            ? `ต้องการยกเลิกคำขอแก้ไขเวลาของวันที่ ${formatThaiDate(cancelTarget.work_date)} ใช่หรือไม่`
+            ? t('attendance.cancelDialogDesc', { date: formatDate(cancelTarget.work_date) })
             : ''
         }
-        confirmLabel="ยืนยันยกเลิก"
-        cancelLabel="กลับ"
+        confirmLabel={t('attendance.cancelConfirm')}
+        cancelLabel={t('attendance.cancelKeep')}
         variant="danger"
         loading={canceling}
         onConfirm={handleConfirmCancel}

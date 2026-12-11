@@ -2,37 +2,75 @@ import { useMemo, useState } from 'react'
 import {
   expandDateRange,
   formatIsoDate,
-  formatThaiDateLabel,
-  formatThaiMonthYear,
   getDaysInMonth,
   getWeekdayOfDate,
   parseIsoDate,
   shiftYearMonth,
 } from '../../api/leaves.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import { formatDate } from '../../pages/attendanceFormat.js'
 import './leave-quota.css'
 
-const DOW_LABELS = [
-  { label: 'อา', isWeekend: true },
-  { label: 'จ', isWeekend: false },
-  { label: 'อ', isWeekend: false },
-  { label: 'พ', isWeekend: false },
-  { label: 'พฤ', isWeekend: false },
-  { label: 'ศ', isWeekend: false },
-  { label: 'ส', isWeekend: true },
-]
+const DOW_LABELS = {
+  en: [
+    { label: 'Sun', isWeekend: true },
+    { label: 'Mon', isWeekend: false },
+    { label: 'Tue', isWeekend: false },
+    { label: 'Wed', isWeekend: false },
+    { label: 'Thu', isWeekend: false },
+    { label: 'Fri', isWeekend: false },
+    { label: 'Sat', isWeekend: true },
+  ],
+  th: [
+    { label: 'อา', isWeekend: true },
+    { label: 'จ', isWeekend: false },
+    { label: 'อ', isWeekend: false },
+    { label: 'พ', isWeekend: false },
+    { label: 'พฤ', isWeekend: false },
+    { label: 'ศ', isWeekend: false },
+    { label: 'ส', isWeekend: true },
+  ],
+}
 
-/**
- * ปฏิทินการลาของทีม 7 คอลัมน์ (อา–ส) + วันหยุดบริษัท (อ้างอิง mockup leave.html SECTION 2)
- * คำนวณวันที่ด้วย pure integer math (อิงวันที่จากเซิร์ฟเวอร์)
- */
+const MONTHS_LONG = {
+  en: [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ],
+  th: [
+    'มกราคม',
+    'กุมภาพันธ์',
+    'มีนาคม',
+    'เมษายน',
+    'พฤษภาคม',
+    'มิถุนายน',
+    'กรกฎาคม',
+    'สิงหาคม',
+    'กันยายน',
+    'ตุลาคม',
+    'พฤศจิกายน',
+    'ธันวาคม',
+  ],
+}
+
 export default function TeamLeaveCalendar({
-  // วันที่ปัจจุบันจากเซิร์ฟเวอร์ (YYYY-MM-DD) ผู้เรียกต้องส่งเมื่อโหลดแล้ว เพราะเดือนเริ่มต้นอ่านครั้งเดียว
   serverDate,
   myLeaves = [],
   teamLeaves = [],
   holidays = [],
   onSelectDate = null,
 }) {
+  const { lang, t } = useLang()
   const initialParsed = parseIsoDate(serverDate)
   const [viewYear, setViewYear] = useState(initialParsed?.year ?? 0)
   const [viewMonth, setViewMonth] = useState(initialParsed?.month ?? 1)
@@ -42,11 +80,11 @@ export default function TeamLeaveCalendar({
     for (const leave of myLeaves) {
       if (leave.status === 'rejected' || leave.status === 'cancelled') continue
       for (const iso of expandDateRange(leave.start_date, leave.end_date)) {
-        map.set(iso, leave.leave_type_name || 'ลาของฉัน')
+        map.set(iso, leave.leave_type_name || t('leave.calendar.myLeaveChip'))
       }
     }
     return map
-  }, [myLeaves])
+  }, [myLeaves, t])
 
   const teamLeaveDateMap = useMemo(() => {
     const map = new Map()
@@ -54,7 +92,7 @@ export default function TeamLeaveCalendar({
       if (leave.status === 'rejected' || leave.status === 'cancelled') continue
       for (const iso of expandDateRange(leave.start_date, leave.end_date)) {
         const current = map.get(iso) || []
-        current.push(leave.employee_label || 'เพื่อนร่วมทีม')
+        current.push(leave.employee_label || 'Teammate')
         map.set(iso, current)
       }
     }
@@ -64,10 +102,10 @@ export default function TeamLeaveCalendar({
   const holidayMap = useMemo(() => {
     const map = new Map()
     for (const h of holidays) {
-      if (h.date) map.set(h.date, h.name || 'วันหยุดบริษัท')
+      if (h.date) map.set(h.date, h.name || t('leave.calendar.holidayChip'))
     }
     return map
-  }, [holidays])
+  }, [holidays, t])
 
   const cells = useMemo(() => {
     const firstDow = getWeekdayOfDate(viewYear, viewMonth, 1)
@@ -110,8 +148,11 @@ export default function TeamLeaveCalendar({
       .slice(0, 5)
   }, [holidays, serverDate])
 
-  // ไม่มีวันที่จากเซิร์ฟเวอร์ จึงไม่แสดงเดือนที่อาจผิด (ตรวจหลังเรียก hook ครบตามกติกาของ React)
   if (!initialParsed) return null
+
+  const monthsLong = MONTHS_LONG[lang] || MONTHS_LONG.en
+  const dowLabels = DOW_LABELS[lang] || DOW_LABELS.en
+  const monthYearLabel = `${monthsLong[viewMonth - 1] || viewMonth} ${viewYear}`
 
   function handleShiftMonth(delta) {
     const next = shiftYearMonth(viewYear, viewMonth, delta)
@@ -120,13 +161,11 @@ export default function TeamLeaveCalendar({
   }
 
   return (
-    <section className="card card-stack" aria-label="ปฏิทินการลาของทีมและวันหยุดบริษัท">
+    <section className="card card-stack" aria-label={t('leave.calendar.ariaLabel')}>
       <div className="lq-cal-head">
         <div>
-          <h3 className="lq-toolbar__title">ปฏิทินการลาของทีม</h3>
-          <p className="lq-page-head__sub">
-            แสดงวันลาของตนเอง เพื่อนร่วมทีม และวันหยุดบริษัท (ไม่เปิดเผยเหตุผลการลาของเพื่อนร่วมทีม)
-          </p>
+          <h3 className="lq-toolbar__title">{t('leave.calendar.title')}</h3>
+          <p className="lq-page-head__sub">{t('leave.calendar.sub')}</p>
         </div>
 
         <div className="lq-cal-nav">
@@ -134,43 +173,43 @@ export default function TeamLeaveCalendar({
             type="button"
             className="btn btn-secondary lq-cal-nav-btn"
             onClick={() => handleShiftMonth(-1)}
-            aria-label="เดือนก่อนหน้า"
+            aria-label={t('leave.calendar.prevMonth')}
           >
             ‹
           </button>
-          <span className="lq-cal-month-title">{formatThaiMonthYear(viewYear, viewMonth)}</span>
+          <span className="lq-cal-month-title">{monthYearLabel}</span>
           <button
             type="button"
             className="btn btn-secondary lq-cal-nav-btn"
             onClick={() => handleShiftMonth(1)}
-            aria-label="เดือนถัดไป"
+            aria-label={t('leave.calendar.nextMonth')}
           >
             ›
           </button>
         </div>
       </div>
 
-      <div className="lq-cal-legend" aria-label="คำอธิบายสัญลักษณ์ปฏิทิน">
+      <div className="lq-cal-legend" aria-label={t('leave.calendar.title')}>
         <span className="lq-cal-legend__item">
           <span className="lq-cal-dot lq-cal-dot--me" />
-          วันลาของฉัน
+          {t('leave.calendar.legendMe')}
         </span>
         <span className="lq-cal-legend__item">
           <span className="lq-cal-dot lq-cal-dot--team" />
-          เพื่อนร่วมทีมลา
+          {t('leave.calendar.legendTeam')}
         </span>
         <span className="lq-cal-legend__item">
           <span className="lq-cal-dot lq-cal-dot--holiday" />
-          วันหยุดบริษัท
+          {t('leave.calendar.legendHoliday')}
         </span>
         <span className="lq-cal-legend__item">
           <span className="lq-cal-dot lq-cal-dot--wknd" />
-          วันหยุดสุดสัปดาห์
+          {t('leave.calendar.legendWeekend')}
         </span>
       </div>
 
-      <div className="lq-cal-grid" role="grid" aria-label={formatThaiMonthYear(viewYear, viewMonth)}>
-        {DOW_LABELS.map((d) => (
+      <div className="lq-cal-grid" role="grid" aria-label={monthYearLabel}>
+        {dowLabels.map((d) => (
           <div
             key={d.label}
             role="columnheader"
@@ -203,32 +242,36 @@ export default function TeamLeaveCalendar({
               className={classNames.join(' ')}
               disabled={!isClickable}
               onClick={() => isClickable && onSelectDate(cell.iso)}
-              title={
-                [
-                  formatThaiDateLabel(cell.iso),
-                  cell.holidayName ? `วันหยุด: ${cell.holidayName}` : null,
-                  cell.myLeaveName ? `วันลาของฉัน: ${cell.myLeaveName}` : null,
-                  cell.teamList.length > 0 ? `เพื่อนร่วมทีมลา ${cell.teamList.length} คน` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              }
+              title={[
+                formatDate(cell.iso),
+                cell.holidayName ? t('leave.calendar.tipHoliday', { name: cell.holidayName }) : null,
+                cell.myLeaveName ? t('leave.calendar.tipMyLeave', { name: cell.myLeaveName }) : null,
+                cell.teamList.length > 0
+                  ? t('leave.calendar.tipTeamLeave', { count: cell.teamList.length })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             >
               <div className="lq-cal-cell__top">
                 <span className="lq-cal-cell__num">{cell.day}</span>
-                {cell.isToday && <span className="lq-cal-today-pill">วันนี้</span>}
+                {cell.isToday && <span className="lq-cal-today-pill">{t('leave.calendar.today')}</span>}
               </div>
 
               <div className="lq-cal-cell__tags">
                 {cell.holidayName && (
-                  <span className="lq-cal-chip lq-cal-chip--holiday">วันหยุด</span>
+                  <span className="lq-cal-chip lq-cal-chip--holiday">
+                    {t('leave.calendar.holidayChip')}
+                  </span>
                 )}
                 {cell.myLeaveName && (
-                  <span className="lq-cal-chip lq-cal-chip--me">ฉันลา</span>
+                  <span className="lq-cal-chip lq-cal-chip--me">
+                    {t('leave.calendar.myLeaveChip')}
+                  </span>
                 )}
                 {cell.teamList.length > 0 && (
                   <span className="lq-cal-chip lq-cal-chip--team">
-                    ทีม {cell.teamList.length}
+                    {t('leave.calendar.teamChip', { count: cell.teamList.length })}
                   </span>
                 )}
               </div>
@@ -239,12 +282,12 @@ export default function TeamLeaveCalendar({
 
       {upcomingHolidays.length > 0 && (
         <div className="lq-holiday-box">
-          <h4 className="lq-holiday-box__title">วันหยุดบริษัทที่ใกล้จะถึง</h4>
+          <h4 className="lq-holiday-box__title">{t('leave.calendar.upcomingHolidays')}</h4>
           <div className="lq-holiday-list">
             {upcomingHolidays.map((h) => (
               <div key={h.id ?? h.date} className="lq-holiday-chip">
                 <span>{h.name}</span>
-                <span className="lq-holiday-chip__date">{formatThaiDateLabel(h.date)}</span>
+                <span className="lq-holiday-chip__date">{formatDate(h.date)}</span>
               </div>
             ))}
           </div>

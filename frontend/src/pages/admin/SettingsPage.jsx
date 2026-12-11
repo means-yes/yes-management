@@ -1,18 +1,20 @@
 import { useRef, useState } from 'react'
+import { useLang } from '../../contexts/languageContextValue.js'
 import CompanyRulesTab from './settings/CompanyRulesTab.jsx'
 import LeaveTypesTab from './settings/LeaveTypesTab.jsx'
 import NotificationRulesTab from './settings/NotificationRulesTab.jsx'
 import PermissionMatrixTab from './settings/PermissionMatrixTab.jsx'
 import './settings.css'
 
-const TABS = [
-  { id: 'rules', label: 'กติกาเวลาทำงาน & กติกาบริษัท' },
-  { id: 'leave', label: 'ประเภทการลา & กติกาวันลา' },
-  { id: 'perm', label: 'ตารางสิทธิ์ตาม Role' },
-  { id: 'notify', label: 'กติกาการแจ้งเตือน & ช่องทาง' },
+const TAB_KEYS = [
+  { id: 'rules', labelKey: 'settings.tabRules' },
+  { id: 'leave', labelKey: 'settings.tabLeave' },
+  { id: 'perm', labelKey: 'settings.tabPerm' },
+  { id: 'notify', labelKey: 'settings.tabNotify' },
 ]
 
 export default function SettingsPage() {
+  const { t } = useLang()
   const [activeTab, setActiveTab] = useState('rules')
   const [successMessage, setSuccessMessage] = useState('')
   const tabRefs = useRef({})
@@ -27,9 +29,9 @@ export default function SettingsPage() {
     event.preventDefault()
     const nextIndex =
       event.key === 'ArrowRight'
-        ? (index + 1) % TABS.length
-        : (index - 1 + TABS.length) % TABS.length
-    const nextTab = TABS[nextIndex]
+        ? (index + 1) % TAB_KEYS.length
+        : (index - 1 + TAB_KEYS.length) % TAB_KEYS.length
+    const nextTab = TAB_KEYS[nextIndex]
     handleTabChange(nextTab.id)
     tabRefs.current[nextTab.id]?.focus()
   }
@@ -43,16 +45,16 @@ export default function SettingsPage() {
             type="button"
             className="btn btn-ghost"
             onClick={() => setSuccessMessage('')}
-            aria-label="ปิดข้อความแจ้งผลสำเร็จ"
+            aria-label={t('common.close')}
           >
-            ปิด
+            {t('common.close')}
           </button>
         </div>
       )}
 
       <section className="card settings-card-stack">
-        <div className="settings-tabs-bar" role="tablist" aria-label="หมวดหมู่การตั้งค่าระบบ">
-          {TABS.map((tab, index) => {
+        <div className="settings-tabs-bar" role="tablist" aria-label={t('settings.tabsAria')}>
+          {TAB_KEYS.map((tab, index) => {
             const isActive = activeTab === tab.id
             return (
               <button
@@ -70,17 +72,13 @@ export default function SettingsPage() {
                 onClick={() => handleTabChange(tab.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
               >
-                {tab.label}
+                {t(tab.labelKey)}
               </button>
             )
           })}
         </div>
 
-        <div
-          id={`panel-${activeTab}`}
-          role="tabpanel"
-          aria-labelledby={`tab-${activeTab}`}
-        >
+        <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
           {activeTab === 'rules' && <CompanyRulesTab onSuccess={setSuccessMessage} />}
           {activeTab === 'leave' && <LeaveTypesTab onSuccess={setSuccessMessage} />}
           {activeTab === 'perm' && <PermissionMatrixTab />}

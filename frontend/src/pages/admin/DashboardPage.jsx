@@ -1,113 +1,84 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { getDevNow } from "../../api/attendance.js";
-import { getAdminDashboard, mapDashboardError } from "../../api/dashboard.js";
-import {
-  DataTable,
-  ErrorMessage,
-  StatusBadge,
-} from "../../components/common/index.js";
-import { ROLES } from "../../config/navigation.js";
-import { useAuth } from "../../contexts/authContextValue.js";
-import useAutoRefresh from "../../hooks/useAutoRefresh.js";
-import "./dashboard.css";
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { getDevNow } from '../../api/attendance.js'
+import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
+import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { ROLES } from '../../config/navigation.js'
+import { useAuth } from '../../contexts/authContextValue.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import useAutoRefresh from '../../hooks/useAutoRefresh.js'
+import { formatDate } from '../attendanceFormat.js'
+import './dashboard.css'
 
-const PERIOD_OPTIONS = [3, 6, 9, 12];
+const PERIOD_OPTIONS = [3, 6, 9, 12]
+const PAGE_SIZE = 10
 
-// จำนวนแถวต่อหน้าของตารางรายชื่อวันนี้และตารางโควตาวันลา
-const PAGE_SIZE = 10;
+const EMP_STATUS_VARIANTS = {
+  on_time: 'success',
+  late: 'warning',
+  absent_half_morning: 'danger',
+  on_leave: 'info',
+  not_checked_in: 'neutral',
+}
 
-const ROLE_LABELS = {
-  SA: "Super admin",
-  ADMIN: "Admin",
-  HR: "HR",
-  LEAD: "Lead",
-  EMP: "Employee",
-};
+const ELIGIBILITY_VARIANTS = {
+  active: 'success',
+  probation_15: 'warning',
+  probation_119: 'warning',
+}
 
 function uniqueSorted(values) {
   return Array.from(new Set(values.filter(Boolean))).sort((a, b) =>
-    String(a).localeCompare(String(b), "th"),
-  );
+    String(a).localeCompare(String(b), 'th'),
+  )
 }
 
-// ค้นหาจากชื่อหรือรหัสพนักงาน ไม่สนตัวพิมพ์เล็กใหญ่
 function matchesKeyword(item, keyword) {
-  const q = keyword.trim().toLowerCase();
-  if (!q) return true;
+  const q = keyword.trim().toLowerCase()
+  if (!q) return true
   return (
-    (item.full_name || "").toLowerCase().includes(q) ||
-    (item.employee_code || "").toLowerCase().includes(q)
-  );
+    (item.full_name || '').toLowerCase().includes(q) ||
+    (item.employee_code || '').toLowerCase().includes(q)
+  )
 }
 
-// ถ้าหน้าที่เลือกเกินจำนวนหน้า (เช่น ข้อมูลโหลดใหม่แล้วน้อยลง) ใช้หน้าสุดท้ายแทน
 function paginate(rows, page) {
-  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const current = Math.min(Math.max(1, page), totalPages);
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
+  const current = Math.min(Math.max(1, page), totalPages)
   return {
     rows: rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE),
     page: current,
     totalPages,
     total: rows.length,
-  };
+  }
 }
 
-const EMPLOYEE_STATUS_MAP = {
-  on_time: { variant: "success", label: "มาตรงเวลา" },
-  late: { variant: "warning", label: "สาย" },
-  absent_half_morning: { variant: "danger", label: "ขาดครึ่งเช้า" },
-  on_leave: { variant: "info", label: "ลา" },
-  not_checked_in: { variant: "neutral", label: "ยังไม่ลงเวลา" },
-};
-
-const ELIGIBILITY_MAP = {
-  active: { variant: "success", label: "สิทธิ์ปกติ" },
-  probation_15: { variant: "warning", label: "Pre-โปร 15 วัน" },
-  probation_119: { variant: "warning", label: "ทดลองงาน 119 วัน" },
-};
-
-const KPI_FILTER_LABELS = {
-  ALL: "ทั้งหมด",
-  on_time: "มาตรงเวลา",
-  late: "มาสาย",
-  absent_half_morning: "ขาดครึ่งเช้า",
-  on_leave: "ลาวันนี้",
-  not_checked_in: "ยังไม่ลงเวลา",
-};
-
 function DonutChart({ segments, total, centerValue, centerLabel }) {
-  const radius = 54;
-  const cx = 72;
-  const cy = 72;
-  const circumference = 2 * Math.PI * radius;
+  const radius = 54
+  const cx = 72
+  const cy = 72
+  const circumference = 2 * Math.PI * radius
 
   const arcs = useMemo(() => {
-    const valid = segments.filter((s) => s.value > 0);
+    const valid = segments.filter((s) => s.value > 0)
     return valid.map((seg, idx) => {
-      const prevSum = valid
-        .slice(0, idx)
-        .reduce((sum, item) => sum + item.value, 0);
-      const offset = total > 0 ? (prevSum / total) * circumference : 0;
-      const fraction = total > 0 ? seg.value / total : 0;
-      const len = Math.max(0, fraction * circumference - 2.5);
+      const prevSum = valid.slice(0, idx).reduce((sum, item) => sum + item.value, 0)
+      const offset = total > 0 ? (prevSum / total) * circumference : 0
+      const fraction = total > 0 ? seg.value / total : 0
+      const len = Math.max(0, fraction * circumference - 2.5)
       return {
         ...seg,
         dashArray: `${len.toFixed(2)} ${circumference.toFixed(2)}`,
         dashOffset: (-offset).toFixed(2),
         pct: Math.round(fraction * 100),
-      };
-    });
-  }, [segments, total, circumference]);
+      }
+    })
+  }, [segments, total, circumference])
 
   return (
     <div className="dash-donut-layout">
       <div className="dash-donut-wrap">
-        <svg
-          viewBox="0 0 144 144"
-          role="img"
-          aria-label={`${centerLabel}: ${centerValue}`}
-        >
+        <svg viewBox="0 0 144 144" role="img" aria-label={`${centerLabel}: ${centerValue}`}>
           <circle
             cx={cx}
             cy={cy}
@@ -143,7 +114,7 @@ function DonutChart({ segments, total, centerValue, centerLabel }) {
 
       <div className="dash-donut-legend">
         {segments.map((seg) => {
-          const pct = total > 0 ? Math.round((seg.value / total) * 100) : 0;
+          const pct = total > 0 ? Math.round((seg.value / total) * 100) : 0
           return (
             <div key={seg.key} className="dash-donut-row">
               <span className="dash-donut-row__left">
@@ -155,16 +126,16 @@ function DonutChart({ segments, total, centerValue, centerLabel }) {
                 <span className="dash-donut-pct">{pct}%</span>
               </span>
             </div>
-          );
+          )
         })}
       </div>
     </div>
-  );
+  )
 }
 
-function QuotaProgressCell({ quota }) {
-  const entitled = quota?.entitled ?? 0;
-  const used = quota?.used ?? 0;
+function QuotaProgressCell({ quota, t }) {
+  const entitled = quota?.entitled ?? 0
+  const used = quota?.used ?? 0
   if (entitled <= 0) {
     return (
       <div className="dash-q-cell">
@@ -173,154 +144,189 @@ function QuotaProgressCell({ quota }) {
           <span className="dash-muted">0</span>
         </div>
         <div className="dash-q-track">
-          <div
-            className="dash-q-fill dash-tone-bg--neutral"
-            style={{ width: "0%" }}
-          />
+          <div className="dash-q-fill dash-tone-bg--neutral" style={{ width: '0%' }} />
         </div>
       </div>
-    );
+    )
   }
 
   // ตัวเลขหลักคือวันรับค่าจ้าง · ลารายชั่วโมงทำให้มีเศษของวัน จึงปัดที่ทศนิยม 3 ตำแหน่ง
-  const remaining = Number((quota?.remaining ?? entitled - used).toFixed(3));
-  const remPct = Math.max(
-    0,
-    Math.min(100, Math.round((remaining / entitled) * 100)),
-  );
-  const tone = remaining <= 1 ? "danger" : remPct <= 40 ? "warning" : "success";
+  const remaining = Number((quota?.remaining ?? entitled - used).toFixed(3))
+  const remPct = Math.max(0, Math.min(100, Math.round((remaining / entitled) * 100)))
+  const tone = remaining <= 1 ? 'danger' : remPct <= 40 ? 'warning' : 'success'
   // ลาไม่รับค่าจ้าง (11 ธ.ค. 2569): max = null คือไม่จำกัด
-  const unpaidUsed = Number(quota?.unpaid_used ?? 0);
+  const unpaidUsed = Number(quota?.unpaid_used ?? 0)
   const unpaidNote = quota?.allows_unpaid
-    ? `${quota.max === null ? "ไม่รับค่าจ้าง: ไม่จำกัด" : `สูงสุดรวม ${quota.max} วัน`}${
-        unpaidUsed > 0 ? ` · ใช้ไม่รับค่าจ้าง ${unpaidUsed}` : ""
+    ? `${quota.max === null ? t('dashboard.quotaUnpaidUnlimited') : t('dashboard.quotaUnpaidMax', { max: quota.max })}${
+        unpaidUsed > 0 ? t('dashboard.quotaUnpaidUsed', { days: unpaidUsed }) : ''
       }`
-    : null;
+    : null
+  const maxRemainingNote =
+    quota?.allows_unpaid && quota?.max_remaining != null
+      ? t('dashboard.quotaMaxRemaining', { days: quota.max_remaining })
+      : ''
 
   return (
     <div
       className="dash-q-cell"
-      title={`รับค่าจ้าง: ใช้ไป ${used} วัน · คงเหลือ ${remaining} จาก ${entitled} วัน${
-        unpaidNote ? ` · ${unpaidNote}` : ""
-      }${quota?.max_remaining != null && quota?.allows_unpaid ? ` · ลาได้อีกรวม ${quota.max_remaining} วัน` : ""}`}
+      title={`${t('dashboard.quotaTooltip', { used, remaining, entitled })}${unpaidNote ? ` · ${unpaidNote}` : ''}${maxRemainingNote}`}
     >
       <div className="dash-q-nums">
         <strong className={`dash-text--${tone}`}>{remaining}</strong>
         <span className="dash-muted">/ {entitled}</span>
       </div>
       <div className="dash-q-track">
-        <div
-          className={`dash-q-fill dash-tone-bg--${tone}`}
-          style={{ width: `${remPct}%` }}
-        />
+        <div className={`dash-q-fill dash-tone-bg--${tone}`} style={{ width: `${remPct}%` }} />
       </div>
       {unpaidNote && <span className="dash-muted">{unpaidNote}</span>}
     </div>
-  );
+  )
+}
+
+/**
+ * ข้อความศูนย์รวมงานที่ต้องจัดการ (Action required today) ตามภาษาที่เลือก · สร้างจาก id + params ของ Backend
+ * รายการที่ไม่รู้จักหรือไม่มี params (ข้อมูลจำลอง) คืน null แล้วใช้ title / subtitle / count_label เดิม
+ */
+function adminActionText(item, t) {
+  const p = item.params
+  if (!p) return null
+  switch (item.id) {
+    case 'pending-approvals':
+      return {
+        title: t('dashboard.actions.pendingApprovalsTitle'),
+        subtitle: t('dashboard.actions.pendingApprovalsSub', { leaves: p.leaves, corrections: p.corrections }),
+        countLabel: t('dashboard.actions.requestsCount', { count: item.count }),
+      }
+    case 'probation-due':
+      return {
+        title: t('dashboard.actions.probationDueTitle'),
+        subtitle: (p.rounds || []).map((r) => t('dashboard.actions.probationRound', r)).join(' · '),
+        countLabel: t('dashboard.actions.peopleCount', { count: item.count }),
+      }
+    case 'pending-asset-requests':
+      return {
+        title: t('dashboard.actions.assetRequestsTitle'),
+        subtitle: t('dashboard.actions.assetRequestsSub', {
+          parts: Object.entries(p)
+            .filter(([, count]) => count > 0)
+            .map(([type, count]) => `${t(`assets.requestTypes.${type}`)} ${count}`)
+            .join(' · '),
+        }),
+        countLabel: t('dashboard.actions.itemsCount', { count: item.count }),
+      }
+    case 'pending-setup':
+      return {
+        title: t('dashboard.actions.pendingSetupTitle'),
+        subtitle: t('dashboard.actions.pendingSetupSub', { count: p.accounts }),
+        countLabel: t('dashboard.actions.accountsCount', { count: item.count }),
+      }
+    default:
+      return null
+  }
 }
 
 export default function DashboardPage() {
-  const { user, role } = useAuth();
-  const isSA = role === ROLES.SA;
-  const isLead = role === ROLES.LEAD;
-  const canViewWorkforce = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role);
+  const { user, role } = useAuth()
+  const { t, lang } = useLang()
+  const isSA = role === ROLES.SA
+  const isLead = role === ROLES.LEAD
+  const canViewWorkforce = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
 
-  const dateInputId = useId();
-  const chartScopeId = useId();
-  const resignedChkId = useId();
-  const quotaTeamId = useId();
-  const quotaEligibilityId = useId();
-  const quotaRoleId = useId();
-  const todayStatusId = useId();
-  const todayTeamId = useId();
+  const dateInputId = useId()
+  const chartScopeId = useId()
+  const resignedChkId = useId()
+  const quotaTeamId = useId()
+  const quotaEligibilityId = useId()
+  const quotaRoleId = useId()
+  const todayStatusId = useId()
+  const todayTeamId = useId()
 
-  // SA เลือกได้หลายบริษัท ([] = ทุกบริษัท) · วันที่ว่าง = วันนี้ตามเวลาเซิร์ฟเวอร์
-  const [selectedCompanies, setSelectedCompanies] = useState([]);
-  const [selectedDate, setSelectedDate] = useState("");
-  const [periodMonths, setPeriodMonths] = useState(6);
-  const [chartScope, setChartScope] = useState("all");
-  const [includeResigned, setIncludeResigned] = useState(false);
-  const [activeKpiFilter, setActiveKpiFilter] = useState("ALL");
+  const [selectedCompanies, setSelectedCompanies] = useState([])
+  const [selectedDate, setSelectedDate] = useState('')
+  const [periodMonths, setPeriodMonths] = useState(6)
+  const [chartScope, setChartScope] = useState('all')
+  const [includeResigned, setIncludeResigned] = useState(false)
+  const [activeKpiFilter, setActiveKpiFilter] = useState('ALL')
 
-  // รายชื่อพนักงานตามสถานะวันนี้: กรอง ค้นหา และแบ่งหน้าฝั่งหน้าจอจากข้อมูลชุดเดียวที่ API ส่งมา
-  const [todaySearch, setTodaySearch] = useState("");
-  const [todayTeamFilter, setTodayTeamFilter] = useState("");
-  const [todayPage, setTodayPage] = useState(1);
+  const [todaySearch, setTodaySearch] = useState('')
+  const [todayTeamFilter, setTodayTeamFilter] = useState('')
+  const [todayPage, setTodayPage] = useState(1)
 
-  const [quotaSearch, setQuotaSearch] = useState("");
-  const [quotaTeamFilter, setQuotaTeamFilter] = useState("");
-  const [quotaEligibilityFilter, setQuotaEligibilityFilter] = useState("");
-  const [quotaRoleFilter, setQuotaRoleFilter] = useState("");
-  const [quotaPage, setQuotaPage] = useState(1);
+  const [quotaSearch, setQuotaSearch] = useState('')
+  const [quotaTeamFilter, setQuotaTeamFilter] = useState('')
+  const [quotaEligibilityFilter, setQuotaEligibilityFilter] = useState('')
+  const [quotaRoleFilter, setQuotaRoleFilter] = useState('')
+  const [quotaPage, setQuotaPage] = useState(1)
 
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [inspectTarget, setInspectTarget] = useState(null);
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [inspectTarget, setInspectTarget] = useState(null)
 
-  // silent: รีเฟรชเบื้องหลัง ไม่แสดงสถานะกำลังโหลด ตารางจึงไม่กระพริบหรือยุบ
-  const loadDashboard = useCallback(async ({ silent = false } = {}) => {
-    if (!silent) setLoading(true);
-    setError(null);
-    try {
-      const res = await getAdminDashboard({
-        company_ids: isSA ? selectedCompanies : [],
-        date: selectedDate,
-        period_months: periodMonths,
-        chart_scope: chartScope,
-        include_resigned: includeResigned,
-        actorRole: role,
-        actorCompanyId: user?.company_id ?? 1,
-        actorTeamId: user?.team_id ?? 1,
-      });
-      setData(res?.data || null);
-    } catch (err) {
-      setError(mapDashboardError(err));
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, [
-    isSA,
-    selectedCompanies,
-    selectedDate,
-    periodMonths,
-    chartScope,
-    includeResigned,
-    role,
-    user,
-  ]);
+  const loadDashboard = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) setLoading(true)
+      setError(null)
+      try {
+        const res = await getAdminDashboard({
+          company_ids: isSA ? selectedCompanies : [],
+          date: selectedDate,
+          period_months: periodMonths,
+          chart_scope: chartScope,
+          include_resigned: includeResigned,
+          actorRole: role,
+          actorCompanyId: user?.company_id ?? 1,
+          actorTeamId: user?.team_id ?? 1,
+        })
+        setData(res?.data || null)
+      } catch (err) {
+        setError(mapDashboardError(err))
+      } finally {
+        if (!silent) setLoading(false)
+      }
+    },
+    [
+      isSA,
+      selectedCompanies,
+      selectedDate,
+      periodMonths,
+      chartScope,
+      includeResigned,
+      role,
+      user,
+    ],
+  )
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (cancelled) return;
-      await loadDashboard();
-    })();
+    let cancelled = false
+    ;(async () => {
+      if (cancelled) return
+      await loadDashboard()
+    })()
     return () => {
-      cancelled = true;
-    };
-  }, [loadDashboard]);
+      cancelled = true
+    }
+  }, [loadDashboard])
 
   useEffect(() => {
-    if (!inspectTarget) return undefined;
+    if (!inspectTarget) return undefined
     const handleKeyDown = (e) => {
-      if (e.key === "Escape") setInspectTarget(null);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [inspectTarget]);
+      if (e.key === 'Escape') setInspectTarget(null)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [inspectTarget])
 
-  // สถานะวันนี้ต้องตามทันการลงเวลาจากหน้าอื่นหรือแท็บอื่น: โหลดใหม่เมื่อกลับมาที่แท็บ และทุก 1 นาที
-  useAutoRefresh(() => loadDashboard({ silent: true }));
-  const devNow = import.meta.env.DEV ? getDevNow() : null;
+  useAutoRefresh(() => loadDashboard({ silent: true }))
+  const devNow = import.meta.env.DEV ? getDevNow() : null
 
   const toggleKpiFilter = useCallback((key) => {
-    setActiveKpiFilter((prev) => (prev === key ? "ALL" : key));
-    setTodayPage(1);
-  }, []);
+    setActiveKpiFilter((prev) => (prev === key ? 'ALL' : key))
+    setTodayPage(1)
+  }, [])
 
-  const rules = data?.rules || {};
-  const lateThreshold = rules.late_threshold_count || 3;
+  const rules = data?.rules || {}
+  const lateThreshold = rules.late_threshold_count || 3
   const kpi = data?.today_status?.kpi || {
     total: 0,
     on_time: 0,
@@ -328,73 +334,71 @@ export default function DashboardPage() {
     absent_half_morning: 0,
     on_leave: 0,
     not_checked_in: 0,
-  };
-  const teams = useMemo(() => data?.today_status?.teams ?? [], [data]);
-  const todayEmployees = useMemo(
-    () => data?.today_status?.employees ?? [],
-    [data],
-  );
-  const history = data?.history || [];
-  const watchlist = data?.watchlist || [];
-  const actionCenter = data?.action_center || [];
-  const workforce = data?.workforce || null;
+  }
+  const teams = useMemo(() => data?.today_status?.teams ?? [], [data])
+  const todayEmployees = useMemo(() => data?.today_status?.employees ?? [], [data])
+  const history = data?.history || []
+  const watchlist = data?.watchlist || []
+  const actionCenter = data?.action_center || []
+  const workforce = data?.workforce || null
 
   const filteredTeams = useMemo(() => {
-    if (activeKpiFilter === "ALL") return teams;
-    return teams.filter((t) => (t[activeKpiFilter] || 0) > 0);
-  }, [teams, activeKpiFilter]);
+    if (activeKpiFilter === 'ALL') return teams
+    return teams.filter((team) => (team[activeKpiFilter] || 0) > 0)
+  }, [teams, activeKpiFilter])
 
   const teamOptions = useMemo(
     () => uniqueSorted((data?.leave_quotas || []).map((i) => i.team_name)),
     [data],
-  );
+  )
 
   const roleOptions = useMemo(
     () => uniqueSorted((data?.leave_quotas || []).map((i) => i.role)),
     [data],
-  );
+  )
 
   const filteredQuotas = useMemo(() => {
     return (data?.leave_quotas || []).filter((item) => {
-      if (quotaTeamFilter && item.team_name !== quotaTeamFilter) return false;
-      if (quotaRoleFilter && item.role !== quotaRoleFilter) return false;
-      if (
-        quotaEligibilityFilter &&
-        item.eligibility_status !== quotaEligibilityFilter
-      )
-        return false;
-      return matchesKeyword(item, quotaSearch);
-    });
-  }, [
-    data,
-    quotaSearch,
-    quotaTeamFilter,
-    quotaRoleFilter,
-    quotaEligibilityFilter,
-  ]);
+      if (quotaTeamFilter && item.team_name !== quotaTeamFilter) return false
+      if (quotaRoleFilter && item.role !== quotaRoleFilter) return false
+      if (quotaEligibilityFilter && item.eligibility_status !== quotaEligibilityFilter) return false
+      return matchesKeyword(item, quotaSearch)
+    })
+  }, [data, quotaSearch, quotaTeamFilter, quotaRoleFilter, quotaEligibilityFilter])
 
   const todayTeamOptions = useMemo(
     () => uniqueSorted(todayEmployees.map((e) => e.team_name)),
     [todayEmployees],
-  );
+  )
 
   const filteredTodayEmployees = useMemo(() => {
     return todayEmployees.filter((item) => {
-      if (activeKpiFilter !== "ALL" && item.status !== activeKpiFilter)
-        return false;
-      if (todayTeamFilter && item.team_name !== todayTeamFilter) return false;
-      return matchesKeyword(item, todaySearch);
-    });
-  }, [todayEmployees, activeKpiFilter, todayTeamFilter, todaySearch]);
+      if (activeKpiFilter !== 'ALL' && item.status !== activeKpiFilter) return false
+      if (todayTeamFilter && item.team_name !== todayTeamFilter) return false
+      return matchesKeyword(item, todaySearch)
+    })
+  }, [todayEmployees, activeKpiFilter, todayTeamFilter, todaySearch])
 
-  const todayPaged = paginate(filteredTodayEmployees, todayPage);
-  const quotaPaged = paginate(filteredQuotas, quotaPage);
+  const todayPaged = paginate(filteredTodayEmployees, todayPage)
+  const quotaPaged = paginate(filteredQuotas, quotaPage)
+
+  const kpiFilterLabels = useMemo(
+    () => ({
+      ALL: t('dashboard.allFilter'),
+      on_time: t('attendance.status.on_time'),
+      late: t('attendance.status.late'),
+      absent_half_morning: t('attendance.status.absent_half_morning'),
+      on_leave: t('attendance.status.on_leave'),
+      not_checked_in: t('attendance.status.not_checked_in'),
+    }),
+    [t],
+  )
 
   const todayEmpColumns = useMemo(
     () => [
       {
-        key: "employee",
-        label: "รหัส / พนักงาน",
+        key: 'employee',
+        label: t('dashboard.colEmp'),
         render: (row) => (
           <div className="dash-cell-stack">
             <strong>{row.full_name}</strong>
@@ -403,34 +407,34 @@ export default function DashboardPage() {
         ),
       },
       {
-        key: "team_name",
-        label: "ทีม",
-        render: (row) => row.team_name || "-",
+        key: 'team_name',
+        label: t('dashboard.colTeam'),
+        render: (row) => row.team_name || '-',
       },
       {
-        key: "check_in_at",
-        label: "เวลาเข้างาน",
-        render: (row) => (row.check_in_at ? `${row.check_in_at} น.` : "-"),
+        key: 'check_in_at',
+        label: t('dashboard.colCheckIn'),
+        render: (row) => row.check_in_at || '-',
       },
       {
-        key: "status",
-        label: "สถานะวันนี้",
+        key: 'status',
+        label: t('dashboard.colTodayStatus'),
         render: (row) => {
-          const info =
-            EMPLOYEE_STATUS_MAP[row.status] ||
-            EMPLOYEE_STATUS_MAP.not_checked_in;
-          return <StatusBadge variant={info.variant} label={info.label} />;
+          const key = EMP_STATUS_VARIANTS[row.status] ? row.status : 'not_checked_in'
+          return (
+            <StatusBadge variant={EMP_STATUS_VARIANTS[key]} label={t(`attendance.status.${key}`)} />
+          )
         },
       },
     ],
-    [],
-  );
+    [t],
+  )
 
   const quotaColumns = useMemo(() => {
     const cols = [
       {
-        key: "employee",
-        label: "รหัส / พนักงาน",
+        key: 'employee',
+        label: t('dashboard.colEmp'),
         render: (row) => (
           <div className="dash-cell-stack">
             {canViewWorkforce ? (
@@ -448,166 +452,170 @@ export default function DashboardPage() {
         ),
       },
       {
-        key: "team_role",
-        label: "ทีม · Role",
+        key: 'team_role',
+        label: t('dashboard.colTeamRole'),
         render: (row) => (
           <span>
-            {row.team_name || "-"}{" "}
-            <StatusBadge variant="neutral" label={row.role} />
+            {row.team_name || '-'} <StatusBadge variant="neutral" label={row.role} />
           </span>
         ),
       },
       {
-        key: "annual",
-        label: "พักร้อน (รับค่าจ้างคงเหลือ)",
-        render: (row) => <QuotaProgressCell quota={row.annual} />,
+        key: 'annual',
+        label: t('dashboard.colAnnual'),
+        render: (row) => <QuotaProgressCell quota={row.annual} t={t} />,
       },
       {
-        key: "personal",
-        label: "ลากิจ (รับค่าจ้างคงเหลือ)",
-        render: (row) => <QuotaProgressCell quota={row.personal} />,
+        key: 'personal',
+        label: t('dashboard.colPersonal'),
+        render: (row) => <QuotaProgressCell quota={row.personal} t={t} />,
       },
       {
-        key: "sick",
-        label: "ลาป่วย (รับค่าจ้างคงเหลือ)",
-        render: (row) => <QuotaProgressCell quota={row.sick} />,
+        key: 'sick',
+        label: t('dashboard.colSick'),
+        render: (row) => <QuotaProgressCell quota={row.sick} t={t} />,
       },
       {
-        key: "maternity",
-        label: "ลาคลอด (รับค่าจ้างคงเหลือ)",
-        render: (row) => <QuotaProgressCell quota={row.maternity} />,
+        key: 'maternity',
+        label: t('dashboard.colMaternity'),
+        render: (row) => <QuotaProgressCell quota={row.maternity} t={t} />,
       },
       {
-        key: "eligibility_status",
-        label: "สถานะสิทธิ์",
+        key: 'eligibility_status',
+        label: t('dashboard.colEligibility'),
         render: (row) => {
-          const info =
-            ELIGIBILITY_MAP[row.eligibility_status] || ELIGIBILITY_MAP.active;
-          return <StatusBadge variant={info.variant} label={info.label} />;
+          const key = ELIGIBILITY_VARIANTS[row.eligibility_status]
+            ? row.eligibility_status
+            : 'active'
+          return (
+            <StatusBadge
+              variant={ELIGIBILITY_VARIANTS[key]}
+              label={t(`dashboard.eligibility.${key}`)}
+            />
+          )
         },
       },
-    ];
+    ]
 
     if (canViewWorkforce) {
       cols.push({
-        key: "actions",
-        label: "จัดการ",
-        align: "right",
+        key: 'actions',
+        label: t('approvals.colAction'),
+        align: 'right',
         render: (row) => (
           <Link
             to={`/admin/employees?q=${encodeURIComponent(row.employee_code)}`}
             className="dash-btn dash-btn--secondary dash-btn--sm"
           >
-            แก้ไขยอด
+            {t('dashboard.adjustQuotaBtn')}
           </Link>
         ),
-      });
+      })
     }
 
-    return cols;
-  }, [canViewWorkforce]);
+    return cols
+  }, [canViewWorkforce, t])
 
-  // ป้ายวันของข้อมูล: ดูย้อนหลังใช้ "วันที่เลือก" แทน "วันนี้" เพื่อไม่ให้เข้าใจผิดว่าเป็นข้อมูลปัจจุบัน
-  const isToday = data?.is_today !== false;
-  const dayWord = isToday ? "วันนี้" : "วันที่เลือก";
+  const isToday = data?.is_today !== false
+  const dayWord = isToday ? t('dashboard.dayToday') : t('dashboard.daySelected')
 
   const kpiCards = [
     {
-      key: "on_time",
-      label: "มาทำงานตรงเวลา",
+      key: 'on_time',
+      label: t('dashboard.kpiOnTime'),
       value: `${kpi.on_time} / ${kpi.total}`,
       sub: rules.work_in_time
-        ? `เข้างาน ≤ ${rules.work_in_time} น.`
-        : "ตรงเวลาตามกติกา",
-      tone: "success",
+        ? t('dashboard.kpiOnTimeSubTime', { time: rules.work_in_time })
+        : t('dashboard.kpiOnTimeSubDefault'),
+      tone: 'success',
     },
     {
-      key: "late",
-      label: `มาสาย${dayWord}`,
+      key: 'late',
+      label: t('dashboard.kpiLate', { day: dayWord }),
       value: String(kpi.late),
-      sub: "อยู่ระหว่างเกณฑ์สาย",
-      tone: "warning",
+      sub: t('dashboard.kpiLateSub'),
+      tone: 'warning',
     },
     {
-      key: "absent_half_morning",
-      label: "ขาดครึ่งเช้า",
+      key: 'absent_half_morning',
+      label: t('dashboard.kpiHalfDay'),
       value: String(kpi.absent_half_morning),
       sub: rules.late_cutoff_time
-        ? `เข้างาน ≥ ${rules.late_cutoff_time} น.`
-        : "เกินเวลาเกณฑ์สาย",
-      tone: "danger",
+        ? t('dashboard.kpiHalfDaySubTime', { time: rules.late_cutoff_time })
+        : t('dashboard.kpiHalfDaySubDefault'),
+      tone: 'danger',
     },
     {
-      key: "on_leave",
-      label: `ลา${dayWord}`,
+      key: 'on_leave',
+      label: t('dashboard.kpiLeave', { day: dayWord }),
       value: String(kpi.on_leave),
-      sub: "อนุมัติแล้ว (เต็ม/ครึ่งวัน)",
-      tone: "info",
+      sub: t('dashboard.kpiLeaveSub'),
+      tone: 'info',
     },
     {
-      key: "not_checked_in",
-      label: "ยังไม่ลงเวลา / ขาด",
+      key: 'not_checked_in',
+      label: t('dashboard.kpiNotCheckedIn'),
       value: String(kpi.not_checked_in),
-      sub: "รอ Check-in หรือปิดวัน",
-      tone: "neutral",
+      sub: t('dashboard.kpiNotCheckedInSub'),
+      tone: 'neutral',
     },
-  ];
+  ]
 
   const segDefs = [
-    { key: "on_time", label: "ตรงเวลา", tone: "success" },
-    { key: "late", label: "สาย", tone: "warning" },
-    { key: "absent_half_morning", label: "ขาดครึ่งเช้า", tone: "danger" },
-    { key: "on_leave", label: "ลา", tone: "info" },
-    { key: "not_checked_in", label: "ยังไม่ลง", tone: "neutral" },
-  ];
+    { key: 'on_time', label: t('dashboard.segOnTime'), tone: 'success' },
+    { key: 'late', label: t('dashboard.segLate'), tone: 'warning' },
+    { key: 'absent_half_morning', label: t('dashboard.segHalfDay'), tone: 'danger' },
+    { key: 'on_leave', label: t('dashboard.segLeave'), tone: 'info' },
+    { key: 'not_checked_in', label: t('dashboard.segNotIn'), tone: 'neutral' },
+  ]
 
-  const updatedAt = String(data?.generated_at || "").slice(11, 19);
-  const companies = data?.companies || [];
+  const updatedAt = String(data?.generated_at || '').slice(11, 19)
+  const companies = data?.companies || []
 
   const toggleCompany = (id) => {
     setSelectedCompanies((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].sort((a, b) => a - b),
-    );
-    setTodayPage(1);
-  };
+    )
+    setTodayPage(1)
+  }
 
   return (
     <div className="dash-page">
       {devNow && (
         <p className="dash-muted" role="status">
-          โหมดทดสอบ: แสดงข้อมูล ณ เวลาทดสอบ {devNow} (ตั้งหรือปิดได้ที่แผงเครื่องมือทดสอบในหน้าลงเวลา)
+          {t('home.devModeNotice', { devNow })}
         </p>
       )}
-      {/* Header & Role Scope */}
+
       <header className="dash-header">
         <div>
           <p className="dash-header__subtitle" role="status" aria-live="polite">
             <span>
-              {data?.as_of_date_label
-                ? `ข้อมูลของวันที่ ${data.as_of_date_label}`
-                : "กำลังโหลดข้อมูล..."}
-              {updatedAt ? ` · อัปเดตล่าสุด ${updatedAt} น.` : ""}
+              {data?.as_of_date
+                ? t('dashboard.asOfDate', { date: formatDate(data.as_of_date) })
+                : t('common.loading')}
+              {updatedAt ? t('dashboard.updatedAt', { time: updatedAt }) : ''}
             </span>
             {data && !isToday && (
-              <StatusBadge variant="warning" label="ข้อมูลย้อนหลัง" />
+              <StatusBadge variant="warning" label={t('dashboard.historicalBadge')} />
             )}
           </p>
         </div>
         <div className="dash-header__actions">
           <div className="dash-ctrl-row">
             <label htmlFor={dateInputId} className="dash-filter-label">
-              ดูข้อมูลวันที่
+              {t('dashboard.viewDateLabel')}
             </label>
             <input
               id={dateInputId}
               type="date"
               className="dash-select"
-              value={selectedDate || data?.as_of_date || ""}
+              value={selectedDate || data?.as_of_date || ''}
               max={data?.server_date || undefined}
               onChange={(e) => {
-                const value = e.target.value;
-                setSelectedDate(value && value !== data?.server_date ? value : "");
-                setTodayPage(1);
+                const value = e.target.value
+                setSelectedDate(value && value !== data?.server_date ? value : '')
+                setTodayPage(1)
               }}
             />
             {selectedDate && (
@@ -615,27 +623,27 @@ export default function DashboardPage() {
                 type="button"
                 className="dash-btn dash-btn--secondary dash-btn--sm"
                 onClick={() => {
-                  setSelectedDate("");
-                  setTodayPage(1);
+                  setSelectedDate('')
+                  setTodayPage(1)
                 }}
               >
-                กลับไปวันนี้
+                {t('dashboard.backToToday')}
               </button>
             )}
           </div>
           {isSA && companies.length > 0 && (
-            <div className="dash-ctrl-row" role="group" aria-label="เลือกบริษัทที่ต้องการดู">
-              <span className="dash-filter-label">บริษัท</span>
+            <div className="dash-ctrl-row" role="group" aria-label={t('dashboard.companyLabel')}>
+              <span className="dash-filter-label">{t('dashboard.companyLabel')}</span>
               <label className="dash-chk-label">
                 <input
                   type="checkbox"
                   checked={selectedCompanies.length === 0}
                   onChange={() => {
-                    setSelectedCompanies([]);
-                    setTodayPage(1);
+                    setSelectedCompanies([])
+                    setTodayPage(1)
                   }}
                 />
-                <span>ทุกบริษัท</span>
+                <span>{t('dashboard.allCompanies')}</span>
               </label>
               {companies.map((c) => (
                 <label key={c.id} className="dash-chk-label">
@@ -654,75 +662,64 @@ export default function DashboardPage() {
 
       {error && <ErrorMessage error={error} onRetry={loadDashboard} showCode />}
 
-      {/* Block 1: Action Center */}
       {actionCenter.length > 0 && (
-        <section
-          className="dash-action-banner"
-          aria-label="สิ่งที่ต้องจัดการวันนี้"
-        >
+        <section className="dash-action-banner" aria-label={t('dashboard.actionCenterTitle')}>
           <div className="dash-action-banner__head">
             <div>
-              <h2 className="dash-action-banner__title">
-                สิ่งที่ต้องจัดการวันนี้
-              </h2>
-              <p className="dash-muted">
-                สรุปรายการเร่งด่วนประจำวันตามขอบเขตสิทธิ์
-              </p>
+              <h2 className="dash-action-banner__title">{t('dashboard.actionCenterTitle')}</h2>
+              <p className="dash-muted">{t('dashboard.actionCenterSub')}</p>
             </div>
-            <Link
-              to="/admin/approvals"
-              className="dash-btn dash-btn--primary dash-btn--sm"
-            >
-              ไปที่หน้ารออนุมัติ
+            <Link to="/admin/approvals" className="dash-btn dash-btn--primary dash-btn--sm">
+              {t('dashboard.goToApprovals')}
             </Link>
           </div>
           <div className="dash-action-grid">
-            {actionCenter.map((item) => (
-              <Link key={item.id} to={item.to} className="dash-action-item">
-                <div>
-                  <div className="dash-action-item__title">{item.title}</div>
-                  <div className="dash-action-item__sub">{item.subtitle}</div>
-                </div>
-                <StatusBadge variant={item.variant} label={item.count_label} />
-              </Link>
-            ))}
+            {actionCenter.map((item) => {
+              const localized = adminActionText(item, t)
+              return (
+                <Link key={item.id} to={item.to} className="dash-action-item">
+                  <div>
+                    <div className="dash-action-item__title">{localized ? localized.title : item.title}</div>
+                    <div className="dash-action-item__sub">{localized ? localized.subtitle : item.subtitle}</div>
+                  </div>
+                  <StatusBadge
+                    variant={item.variant}
+                    label={localized ? localized.countLabel : item.count_label}
+                  />
+                </Link>
+              )
+            })}
           </div>
         </section>
       )}
 
-      {/* Block 2: Today's Pulse (Interactive KPI Cards) */}
-      <section className="dash-kpi-grid" aria-label="สรุปสถานะการลงเวลาวันนี้">
+      <section className="dash-kpi-grid" aria-label={t('dashboard.teamStatusTitle', { day: dayWord })}>
         {kpiCards.map((card) => {
-          const isActive = activeKpiFilter === card.key;
+          const isActive = activeKpiFilter === card.key
           return (
             <button
               key={card.key}
               type="button"
-              className={`dash-kpi-card dash-kpi-card--${card.tone} ${isActive ? "dash-kpi-card--active" : ""}`}
+              className={`dash-kpi-card dash-kpi-card--${card.tone} ${isActive ? 'dash-kpi-card--active' : ''}`}
               aria-pressed={isActive}
               onClick={() => toggleKpiFilter(card.key)}
             >
               <span className="dash-kpi-card__label">{card.label}</span>
-              <span className={`dash-kpi-card__val dash-text--${card.tone}`}>
-                {card.value}
-              </span>
+              <span className={`dash-kpi-card__val dash-text--${card.tone}`}>{card.value}</span>
               <span className="dash-kpi-card__sub">{card.sub}</span>
             </button>
-          );
+          )
         })}
       </section>
 
-      {/* Block 3: Team Status Today (100% Stacked Bar) + Today's Employees */}
-      <section className="dash-card" aria-label="สถานะรายทีมและรายชื่อวันนี้">
+      <section className="dash-card" aria-label={t('dashboard.teamStatusTitle', { day: dayWord })}>
         <div className="dash-card__head">
           <div>
-            <h2 className="dash-card__title">สถานะรายทีม{dayWord}</h2>
-            <p className="dash-muted">
-              คลิกการ์ด KPI ด้านบนเพื่อกรองทีมและรายชื่อพนักงาน
-            </p>
+            <h2 className="dash-card__title">{t('dashboard.teamStatusTitle', { day: dayWord })}</h2>
+            <p className="dash-muted">{t('dashboard.teamStatusSub')}</p>
           </div>
           <div className="dash-card__head-right">
-            <div className="dash-legend-row" aria-label="คำอธิบายสีสถานะ">
+            <div className="dash-legend-row">
               {segDefs.map((s) => (
                 <span key={s.key} className="dash-legend-item">
                   <span className={`dash-legend-dot dash-tone-bg--${s.tone}`} />
@@ -732,15 +729,15 @@ export default function DashboardPage() {
             </div>
             <StatusBadge
               variant="info"
-              label={`แสดง: ${KPI_FILTER_LABELS[activeKpiFilter]}`}
+              label={t('dashboard.showingFilter', { label: kpiFilterLabels[activeKpiFilter] })}
             />
-            {activeKpiFilter !== "ALL" && (
+            {activeKpiFilter !== 'ALL' && (
               <button
                 type="button"
                 className="dash-btn dash-btn--secondary dash-btn--sm"
-                onClick={() => setActiveKpiFilter("ALL")}
+                onClick={() => setActiveKpiFilter('ALL')}
               >
-                ล้างตัวกรอง
+                {t('dashboard.clearFilter')}
               </button>
             )}
           </div>
@@ -750,26 +747,26 @@ export default function DashboardPage() {
           <table className="dash-table">
             <thead>
               <tr>
-                <th>ทีม / หัวหน้าทีม</th>
-                <th>สัดส่วนสถานะวันนี้</th>
-                <th>สรุปสถานะ</th>
-                <th className="dash-th--right">รวม</th>
+                <th>{t('dashboard.colTeamLead')}</th>
+                <th>{t('dashboard.colProportion')}</th>
+                <th>{t('dashboard.colSummary')}</th>
+                <th className="dash-th--right">{t('dashboard.colTotal')}</th>
               </tr>
             </thead>
             <tbody>
               {filteredTeams.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="dash-empty-cell">
-                    {loading
-                      ? "กำลังโหลดข้อมูลทีม..."
-                      : "ไม่พบทีมที่ตรงตามตัวกรองสถานะนี้"}
+                    {loading ? t('dashboard.loadingTeams') : t('dashboard.emptyTeams')}
                   </td>
                 </tr>
               ) : (
                 filteredTeams.map((team) => (
-                  <tr key={`${team.company_code}-${team.team_id}`}>
+                  <tr key={`${team.company_id}-${team.team_id ?? 'none'}`}>
                     <td>
-                      <strong>{team.team_name}</strong>
+                      <strong>
+                        {team.team_name === 'ไม่ระบุทีม' && lang === 'en' ? 'Unassigned Team' : team.team_name}
+                      </strong>
                       <div className="dash-muted">{team.lead_name}</div>
                     </td>
                     <td>
@@ -777,22 +774,18 @@ export default function DashboardPage() {
                         {segDefs
                           .filter((s) => (team[s.key] || 0) > 0)
                           .map((s) => {
-                            const count = team[s.key] || 0;
+                            const count = team[s.key] || 0
                             const pct =
-                              team.total > 0
-                                ? ((count / team.total) * 100).toFixed(1)
-                                : "0";
-                            const dim =
-                              activeKpiFilter !== "ALL" &&
-                              activeKpiFilter !== s.key;
+                              team.total > 0 ? ((count / team.total) * 100).toFixed(1) : '0'
+                            const dim = activeKpiFilter !== 'ALL' && activeKpiFilter !== s.key
                             return (
                               <div
                                 key={s.key}
-                                className={`dash-stack-seg dash-tone-bg--${s.tone} ${dim ? "dash-stack-seg--dim" : ""}`}
+                                className={`dash-stack-seg dash-tone-bg--${s.tone} ${dim ? 'dash-stack-seg--dim' : ''}`}
                                 style={{ width: `${pct}%` }}
-                                title={`${team.team_name} · ${s.label}: ${count} คน (${Math.round(Number(pct))}%)`}
+                                title={`${team.team_name} · ${s.label}: ${count} (${Math.round(Number(pct))}%)`}
                               />
-                            );
+                            )
                           })}
                       </div>
                     </td>
@@ -803,7 +796,7 @@ export default function DashboardPage() {
                           .map((s) => (
                             <span
                               key={s.key}
-                              className={`dash-mini-chip dash-mini-chip--${s.tone} ${activeKpiFilter !== "ALL" && activeKpiFilter !== s.key ? "dash-mini-chip--dim" : ""}`}
+                              className={`dash-mini-chip dash-mini-chip--${s.tone} ${activeKpiFilter !== 'ALL' && activeKpiFilter !== s.key ? 'dash-mini-chip--dim' : ''}`}
                             >
                               {s.label} {team[s.key]}
                             </span>
@@ -811,8 +804,7 @@ export default function DashboardPage() {
                       </div>
                     </td>
                     <td className="dash-td--right">
-                      <strong>{team.total}</strong>{" "}
-                      <span className="dash-muted">คน</span>
+                      <strong>{t('dashboard.peopleUnit', { count: team.total })}</strong>
                     </td>
                   </tr>
                 ))
@@ -822,54 +814,54 @@ export default function DashboardPage() {
         </div>
 
         <div className="dash-sub-section">
-          <h3 className="dash-sub-title">รายชื่อพนักงานตามสถานะ{dayWord}</h3>
+          <h3 className="dash-sub-title">{t('dashboard.todayEmpTitle', { day: dayWord })}</h3>
           <DataTable
             columns={todayEmpColumns}
             rows={todayPaged.rows}
             keepHeight
             loading={loading}
-            emptyMessage="ไม่พบรายชื่อพนักงานตามตัวกรองหรือคำค้นหาที่เลือก"
+            emptyMessage={t('dashboard.emptyTodayEmp')}
             searchValue={todaySearch}
             onSearchChange={(value) => {
-              setTodaySearch(value);
-              setTodayPage(1);
+              setTodaySearch(value)
+              setTodayPage(1)
             }}
-            searchPlaceholder="ค้นหาชื่อหรือรหัสพนักงาน..."
+            searchPlaceholder={t('dashboard.searchEmpPlaceholder')}
             filters={
               <div className="dash-ctrl-row">
                 <label className="sr-only" htmlFor={todayStatusId}>
-                  กรองตามสถานะวันนี้
+                  {t('dashboard.colTodayStatus')}
                 </label>
                 <select
                   id={todayStatusId}
                   className="dash-select"
                   value={activeKpiFilter}
                   onChange={(e) => {
-                    setActiveKpiFilter(e.target.value);
-                    setTodayPage(1);
+                    setActiveKpiFilter(e.target.value)
+                    setTodayPage(1)
                   }}
                 >
-                  {Object.entries(KPI_FILTER_LABELS).map(([key, label]) => (
+                  {Object.entries(kpiFilterLabels).map(([key, label]) => (
                     <option key={key} value={key}>
-                      {key === "ALL" ? "ทุกสถานะ" : label}
+                      {key === 'ALL' ? t('dashboard.allStatuses') : label}
                     </option>
                   ))}
                 </select>
                 {todayTeamOptions.length > 1 && (
                   <>
                     <label className="sr-only" htmlFor={todayTeamId}>
-                      กรองตามทีม
+                      {t('dashboard.colTeam')}
                     </label>
                     <select
                       id={todayTeamId}
                       className="dash-select"
                       value={todayTeamFilter}
                       onChange={(e) => {
-                        setTodayTeamFilter(e.target.value);
-                        setTodayPage(1);
+                        setTodayTeamFilter(e.target.value)
+                        setTodayPage(1)
                       }}
                     >
-                      <option value="">ทุกทีม</option>
+                      <option value="">{t('dashboard.allTeams')}</option>
                       {todayTeamOptions.map((name) => (
                         <option key={name} value={name}>
                           {name}
@@ -890,25 +882,23 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Block 4: Historical Analytics (3/6/9/12M) + Late Watchlist */}
-      <section
-        className="dash-grid-split"
-        aria-label="สถิติย้อนหลังและเฝ้าระวังการสาย"
-      >
+      <section className="dash-grid-split" aria-label={t('dashboard.historyTitle')}>
         <div className="dash-card">
           <div className="dash-card__head">
             <div>
-              <h2 className="dash-card__title">อัตราการมาทำงานรายเดือน (%)</h2>
+              <h2 className="dash-card__title">{t('dashboard.historyTitle')}</h2>
               <p className="dash-muted">
-                ย้อนหลัง {periodMonths} เดือน ·{" "}
-                {includeResigned
-                  ? "รวมพนักงานที่ลาออกแล้ว"
-                  : "ไม่นับพนักงานที่ลาออกแล้ว (ค่าเริ่มต้น)"}
+                {t('dashboard.historySub', {
+                  months: periodMonths,
+                  resigned: includeResigned
+                    ? t('dashboard.includeResignedText')
+                    : t('dashboard.excludeResignedText'),
+                })}
               </p>
             </div>
             <div className="dash-ctrl-row">
               <label htmlFor={chartScopeId} className="dash-filter-label">
-                ดูแบบ
+                {t('dashboard.viewMode')}
               </label>
               <select
                 id={chartScopeId}
@@ -916,9 +906,9 @@ export default function DashboardPage() {
                 value={chartScope}
                 onChange={(e) => setChartScope(e.target.value)}
               >
-                {!isLead && <option value="all">ทั้งบริษัท</option>}
-                <option value="team">รายทีม</option>
-                <option value="person">รายบุคคล</option>
+                {!isLead && <option value="all">{t('dashboard.scopeAll')}</option>}
+                <option value="team">{t('dashboard.scopeTeam')}</option>
+                <option value="person">{t('dashboard.scopePerson')}</option>
               </select>
               <label htmlFor={resignedChkId} className="dash-chk-label">
                 <input
@@ -927,33 +917,26 @@ export default function DashboardPage() {
                   checked={includeResigned}
                   onChange={(e) => setIncludeResigned(e.target.checked)}
                 />
-                <span>รวมพนักงานที่ลาออกแล้ว</span>
+                <span>{t('dashboard.includeResignedChk')}</span>
               </label>
             </div>
           </div>
 
-          <div
-            className="dash-ctrl-row"
-            role="group"
-            aria-label="เลือกช่วงเวลาย้อนหลัง"
-          >
+          <div className="dash-ctrl-row" role="group" aria-label={t('dashboard.historyTitle')}>
             {PERIOD_OPTIONS.map((m) => (
               <button
                 key={m}
                 type="button"
-                className={`dash-range-btn ${periodMonths === m ? "dash-range-btn--active" : ""}`}
+                className={`dash-range-btn ${periodMonths === m ? 'dash-range-btn--active' : ''}`}
                 aria-pressed={periodMonths === m}
                 onClick={() => setPeriodMonths(m)}
               >
-                {m} เดือน
+                {t('dashboard.monthsUnit', { m })}
               </button>
             ))}
           </div>
 
-          <div
-            className="dash-bar-chart"
-            aria-label="กราฟแท่งอัตราการมาทำงานรายเดือน"
-          >
+          <div className="dash-bar-chart" aria-label={t('dashboard.historyTitle')}>
             {history.map((item) => (
               <div key={item.month_label} className="dash-bar-col">
                 <span className="dash-bar-pct">{item.attendance_rate}%</span>
@@ -973,35 +956,37 @@ export default function DashboardPage() {
         <div className="dash-card">
           <div className="dash-card__head">
             <div>
-              <h2 className="dash-card__title">เฝ้าระวังการสาย</h2>
+              <h2 className="dash-card__title">{t('dashboard.watchlistTitle')}</h2>
               <p className="dash-muted">
-                สายสะสมครบ {lateThreshold}{" "}
-                ครั้งนับเป็นขาดครึ่งเช้าตามกติกาบริษัท
+                {t('dashboard.watchlistSub', { threshold: lateThreshold })}
               </p>
             </div>
-            <StatusBadge variant="danger" label={`${watchlist.length} คน`} />
+            <StatusBadge
+              variant="danger"
+              label={t('dashboard.peopleUnit', { count: watchlist.length })}
+            />
           </div>
 
           <div className="dash-table-scroll">
             <table className="dash-table">
               <thead>
                 <tr>
-                  <th>พนักงาน</th>
-                  <th>ทีม</th>
-                  <th>สะสม</th>
-                  <th className="dash-th--right">จัดการ</th>
+                  <th>{t('approvals.colEmployee')}</th>
+                  <th>{t('dashboard.colTeam')}</th>
+                  <th>{t('dashboard.colAccumulated')}</th>
+                  <th className="dash-th--right">{t('approvals.colAction')}</th>
                 </tr>
               </thead>
               <tbody>
                 {watchlist.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="dash-empty-cell">
-                      ไม่มีพนักงานในกลุ่มเฝ้าระวัง
+                      {t('dashboard.watchlistEmpty')}
                     </td>
                   </tr>
                 ) : (
                   watchlist.map((w) => {
-                    const isCrit = w.late_count >= lateThreshold;
+                    const isCrit = w.late_count >= lateThreshold
                     return (
                       <tr key={w.employee_id}>
                         <td>
@@ -1011,24 +996,21 @@ export default function DashboardPage() {
                         <td>
                           <div className="dash-dot-meter">
                             <span className="dash-dot-pips" aria-hidden="true">
-                              {Array.from(
-                                { length: lateThreshold },
-                                (_, idx) => (
-                                  <span
-                                    key={idx}
-                                    className={`dash-dot-pip ${
-                                      idx < w.late_count
-                                        ? isCrit
-                                          ? "dash-dot-pip--crit"
-                                          : "dash-dot-pip--warn"
-                                        : ""
-                                    }`}
-                                  />
-                                ),
-                              )}
+                              {Array.from({ length: lateThreshold }, (_, idx) => (
+                                <span
+                                  key={idx}
+                                  className={`dash-dot-pip ${
+                                    idx < w.late_count
+                                      ? isCrit
+                                        ? 'dash-dot-pip--crit'
+                                        : 'dash-dot-pip--warn'
+                                      : ''
+                                  }`}
+                                />
+                              ))}
                             </span>
                             <span
-                              className={`dash-dot-lbl dash-text--${isCrit ? "danger" : "warning"}`}
+                              className={`dash-dot-lbl dash-text--${isCrit ? 'danger' : 'warning'}`}
                             >
                               {w.late_count}/{lateThreshold}
                             </span>
@@ -1040,11 +1022,11 @@ export default function DashboardPage() {
                             className="dash-btn dash-btn--secondary dash-btn--sm"
                             onClick={() => setInspectTarget(w)}
                           >
-                            ตรวจสอบ
+                            {t('dashboard.inspectBtn')}
                           </button>
                         </td>
                       </tr>
-                    );
+                    )
                   })
                 )}
               </tbody>
@@ -1053,7 +1035,7 @@ export default function DashboardPage() {
 
           {(data?.upcoming_events?.length || 0) > 0 && (
             <div className="dash-upcoming-box">
-              <div className="dash-upcoming-box__title">เหตุการณ์ใกล้ถึง</div>
+              <div className="dash-upcoming-box__title">{t('dashboard.upcomingTitle')}</div>
               <ul className="dash-upcoming-list">
                 {data.upcoming_events.map((ev) => (
                   <li key={ev}>{ev}</li>
@@ -1064,23 +1046,17 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Block 5: Leave Quota Table */}
-      <section className="dash-card" aria-label="ตารางโควตาวันลา">
+      <section className="dash-card" aria-label={t('dashboard.quotaTableTitle')}>
         <div className="dash-card__head">
           <div>
             <h2 className="dash-card__title">
-              โควตาวันลา
-              {data?.calendar_year_be ? ` (ปี ${data.calendar_year_be})` : ""}
+              {t('dashboard.quotaTableTitle')}
+              {data?.calendar_year ? ` (${data.calendar_year})` : ''}
             </h2>
-            <p className="dash-muted">
-              แสดงข้อมูลตามขอบเขตสิทธิ์ของบทบาทปัจจุบัน
-            </p>
+            <p className="dash-muted">{t('dashboard.quotaTableSub')}</p>
           </div>
-          <Link
-            to="/leave"
-            className="dash-btn dash-btn--secondary dash-btn--sm"
-          >
-            ดูกติกาวันลา
+          <Link to="/leave" className="dash-btn dash-btn--secondary dash-btn--sm">
+            {t('dashboard.viewLeavePolicy')}
           </Link>
         </div>
 
@@ -1089,30 +1065,30 @@ export default function DashboardPage() {
           rows={quotaPaged.rows}
           keepHeight
           loading={loading}
-          emptyMessage="ไม่พบข้อมูลโควตาวันลาที่ตรงกับเงื่อนไข"
+          emptyMessage={t('dashboard.emptyQuotas')}
           searchValue={quotaSearch}
           onSearchChange={(value) => {
-            setQuotaSearch(value);
-            setQuotaPage(1);
+            setQuotaSearch(value)
+            setQuotaPage(1)
           }}
-          searchPlaceholder="ค้นหาชื่อหรือรหัสพนักงาน..."
+          searchPlaceholder={t('dashboard.searchEmpPlaceholder')}
           filters={
             <div className="dash-ctrl-row">
               {teamOptions.length > 1 && (
                 <>
                   <label className="sr-only" htmlFor={quotaTeamId}>
-                    กรองตามทีม
+                    {t('dashboard.colTeam')}
                   </label>
                   <select
                     id={quotaTeamId}
                     className="dash-select"
                     value={quotaTeamFilter}
                     onChange={(e) => {
-                      setQuotaTeamFilter(e.target.value);
-                      setQuotaPage(1);
+                      setQuotaTeamFilter(e.target.value)
+                      setQuotaPage(1)
                     }}
                   >
-                    <option value="">ทุกทีม</option>
+                    <option value="">{t('dashboard.allTeams')}</option>
                     {teamOptions.map((name) => (
                       <option key={name} value={name}>
                         {name}
@@ -1122,40 +1098,40 @@ export default function DashboardPage() {
                 </>
               )}
               <label className="sr-only" htmlFor={quotaRoleId}>
-                กรองตาม Role
+                Role
               </label>
               <select
                 id={quotaRoleId}
                 className="dash-select"
                 value={quotaRoleFilter}
                 onChange={(e) => {
-                  setQuotaRoleFilter(e.target.value);
-                  setQuotaPage(1);
+                  setQuotaRoleFilter(e.target.value)
+                  setQuotaPage(1)
                 }}
               >
-                <option value="">ทุก Role</option>
+                <option value="">{t('dashboard.allRoles')}</option>
                 {roleOptions.map((code) => (
                   <option key={code} value={code}>
-                    {ROLE_LABELS[code] || code}
+                    {t(`roles.${code}`)}
                   </option>
                 ))}
               </select>
               <label className="sr-only" htmlFor={quotaEligibilityId}>
-                กรองตามสถานะสิทธิ์
+                {t('dashboard.colEligibility')}
               </label>
               <select
                 id={quotaEligibilityId}
                 className="dash-select"
                 value={quotaEligibilityFilter}
                 onChange={(e) => {
-                  setQuotaEligibilityFilter(e.target.value);
-                  setQuotaPage(1);
+                  setQuotaEligibilityFilter(e.target.value)
+                  setQuotaPage(1)
                 }}
               >
-                <option value="">ทุกสถานะสิทธิ์</option>
-                {Object.entries(ELIGIBILITY_MAP).map(([key, info]) => (
+                <option value="">{t('dashboard.allEligibility')}</option>
+                {Object.keys(ELIGIBILITY_VARIANTS).map((key) => (
                   <option key={key} value={key}>
-                    {info.label}
+                    {t(`dashboard.eligibility.${key}`)}
                   </option>
                 ))}
               </select>
@@ -1170,48 +1146,42 @@ export default function DashboardPage() {
         />
       </section>
 
-      {/* Block 6: Workforce & Asset Overview (เฉพาะ HR / ADMIN / SA) */}
       {canViewWorkforce && workforce && (
-        <section
-          className="dash-grid-eq"
-          aria-label="ภาพรวมบุคลากรและทรัพย์สิน"
-        >
+        <section className="dash-grid-eq" aria-label={t('dashboard.workforceTitle')}>
           <div className="dash-card">
             <div className="dash-card__head">
               <div>
-                <h2 className="dash-card__title">ภาพรวมบุคลากร</h2>
-                <p className="dash-muted">
-                  ค่าเริ่มต้นไม่นับพนักงานที่ลาออกแล้ว
-                </p>
+                <h2 className="dash-card__title">{t('dashboard.workforceTitle')}</h2>
+                <p className="dash-muted">{t('dashboard.workforceSub')}</p>
               </div>
               <StatusBadge
                 variant="info"
-                label={`Active ${workforce.active} คน`}
+                label={t('dashboard.activeBadge', { count: workforce.active })}
               />
             </div>
 
             <DonutChart
               total={workforce.active}
               centerValue={workforce.active}
-              centerLabel="Active (คน)"
+              centerLabel={t('dashboard.activeCenter')}
               segments={[
                 {
-                  key: "permanent",
-                  label: "พนักงานประจำ",
+                  key: 'permanent',
+                  label: t('dashboard.permanent'),
                   value: workforce.permanent,
-                  tone: "info",
+                  tone: 'info',
                 },
                 {
-                  key: "probation",
-                  label: "ทดลองงาน",
+                  key: 'probation',
+                  label: t('dashboard.probation'),
                   value: workforce.probation,
-                  tone: "warning",
+                  tone: 'warning',
                 },
                 {
-                  key: "other",
-                  label: "สัญญาจ้าง / พาร์ตไทม์ / ฝึกงาน",
+                  key: 'other',
+                  label: t('dashboard.otherEmp'),
                   value: workforce.other,
-                  tone: "neutral",
+                  tone: 'neutral',
                 },
               ]}
             />
@@ -1219,11 +1189,13 @@ export default function DashboardPage() {
             <div className="dash-nat-box">
               <div className="dash-nat-head">
                 <span>
-                  สัญชาติ: <strong>ไทย {workforce.thai} คน</strong> ·{" "}
-                  <strong>ต่างชาติ {workforce.foreign} คน</strong>
+                  {t('dashboard.nationalitySummary', {
+                    thai: workforce.thai,
+                    foreign: workforce.foreign,
+                  })}
                 </span>
                 <span className="dash-muted">
-                  ลาออกแล้ว {workforce.resigned} คน
+                  {t('dashboard.resignedCount', { count: workforce.resigned })}
                 </span>
               </div>
               <div className="dash-nat-bar">
@@ -1247,59 +1219,57 @@ export default function DashboardPage() {
             <div className="dash-card">
               <div className="dash-card__head">
                 <div>
-                  <h2 className="dash-card__title">ภาพรวมทรัพย์สินบริษัท</h2>
-                  <p className="dash-muted">สรุปตามสถานะการใช้งาน</p>
+                  <h2 className="dash-card__title">{t('dashboard.assetsTitle')}</h2>
+                  <p className="dash-muted">{t('dashboard.assetsSub')}</p>
                 </div>
-                <Link
-                  to="/admin/assets"
-                  className="dash-btn dash-btn--secondary dash-btn--sm"
-                >
-                  ดูทั้งหมด
+                <Link to="/admin/assets" className="dash-btn dash-btn--secondary dash-btn--sm">
+                  {t('dashboard.viewAll')}
                 </Link>
               </div>
 
               <DonutChart
                 total={workforce.assets.total}
                 centerValue={workforce.assets.total}
-                centerLabel="ชิ้นทั้งหมด"
+                centerLabel={t('dashboard.totalItemsCenter')}
                 segments={[
                   {
-                    key: "in_use",
-                    label: "กำลังถูกถือครอง",
+                    key: 'in_use',
+                    label: t('dashboard.inUse'),
                     value: workforce.assets.in_use,
-                    tone: "info",
+                    tone: 'info',
                   },
                   {
-                    key: "available",
-                    label: "อยู่คลังพร้อมใช้",
+                    key: 'available',
+                    label: t('dashboard.available'),
                     value: workforce.assets.available,
-                    tone: "success",
+                    tone: 'success',
                   },
                   {
-                    key: "repair",
-                    label: "ส่งซ่อม / เฝ้าระวัง",
+                    key: 'repair',
+                    label: t('dashboard.repair'),
                     value: workforce.assets.repair,
-                    tone: "danger",
+                    tone: 'danger',
                   },
                   {
-                    key: "retired",
-                    label: "ปลดระวาง",
+                    key: 'retired',
+                    label: t('dashboard.retired'),
                     value: workforce.assets.retired,
-                    tone: "neutral",
+                    tone: 'neutral',
                   },
                 ]}
               />
 
               <div className="dash-warranty-pill">
-                <span>อุปกรณ์ใกล้หมดประกันภายใน 30 วัน</span>
-                <strong>{workforce.assets.warranty_soon} รายการ</strong>
+                <span>{t('dashboard.warrantySoon')}</span>
+                <strong>
+                  {t('dashboard.itemsCount', { count: workforce.assets.warranty_soon })}
+                </strong>
               </div>
             </div>
           )}
         </section>
       )}
 
-      {/* Watchlist Inspect Modal */}
       {inspectTarget && (
         <div
           className="dash-modal-backdrop"
@@ -1307,14 +1277,14 @@ export default function DashboardPage() {
           aria-modal="true"
           aria-labelledby="dash-inspect-title"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setInspectTarget(null);
+            if (e.target === e.currentTarget) setInspectTarget(null)
           }}
         >
           <div className="dash-modal">
             <div className="dash-modal__head">
               <div>
                 <h2 id="dash-inspect-title" className="dash-card__title">
-                  ตรวจสอบการมาสาย — {inspectTarget.full_name}
+                  {t('dashboard.inspectTitle', { name: inspectTarget.full_name })}
                 </h2>
                 <p className="dash-muted">
                   {inspectTarget.employee_code} · {inspectTarget.team_name}
@@ -1325,7 +1295,7 @@ export default function DashboardPage() {
                 className="dash-btn dash-btn--secondary dash-btn--sm"
                 onClick={() => setInspectTarget(null)}
               >
-                ปิด
+                {t('common.close')}
               </button>
             </div>
 
@@ -1333,15 +1303,19 @@ export default function DashboardPage() {
               {(inspectTarget.records || []).map((rec) => (
                 <div key={rec.id} className="dash-inspect-item">
                   <div>
-                    <strong>{rec.date_label}</strong> ·{" "}
+                    <strong>{rec.date_label}</strong> ·{' '}
                     <span className="dash-text--danger">
-                      เข้า {rec.check_in_at}
+                      {t('dashboard.checkInPrefix', { time: rec.check_in_at })}
                     </span>
                     <div className="dash-muted">{rec.location_label}</div>
                   </div>
                   <StatusBadge
-                    variant={rec.is_exempted ? "info" : "warning"}
-                    label={rec.is_exempted ? "ยกเว้นสายแล้ว" : "สาย"}
+                    variant={rec.is_exempted ? 'info' : 'warning'}
+                    label={
+                      rec.is_exempted
+                        ? t('attendance.status.exempted')
+                        : t('attendance.status.late')
+                    }
                   />
                 </div>
               ))}
@@ -1354,7 +1328,7 @@ export default function DashboardPage() {
                   className="dash-btn dash-btn--secondary dash-btn--sm"
                   onClick={() => setInspectTarget(null)}
                 >
-                  ไปหน้าจัดการยกเว้นสาย
+                  {t('dashboard.goToExemptions')}
                 </Link>
               )}
               <button
@@ -1362,12 +1336,12 @@ export default function DashboardPage() {
                 className="dash-btn dash-btn--primary dash-btn--sm"
                 onClick={() => setInspectTarget(null)}
               >
-                ปิดหน้าต่าง
+                {t('dashboard.closeModal')}
               </button>
             </div>
           </div>
         </div>
       )}
     </div>
-  );
+  )
 }

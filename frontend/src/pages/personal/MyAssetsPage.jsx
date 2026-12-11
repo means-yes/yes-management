@@ -16,30 +16,26 @@ import {
   StatusBadge,
 } from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
+import { useLang } from "../../contexts/languageContextValue.js";
 import { formatDate } from "../attendanceFormat.js";
 import { Toast } from "../attendanceShared.jsx";
 import "../admin/assets.css";
 
-const REQ_STATUS_MAP = {
-  pending: { label: "รออนุมัติ", variant: "warning" },
-  approved: { label: "อนุมัติแล้ว", variant: "success" },
-  rejected: { label: "ไม่อนุมัติ", variant: "danger" },
-};
+// ชื่อสถานะคำขอ ประเภท และสถานะทรัพย์สินอ่านจาก i18n (assets.reqStatus / types / statuses)
+const REQ_STATUS_VARIANTS = { pending: "warning", approved: "success", rejected: "danger" };
 
-function getTypeLabel(type) {
-  return ASSET_TYPES.find((t) => t.value === type)?.label || type;
+function getTypeLabel(type, t) {
+  return ASSET_TYPES.some((x) => x.value === type) ? t(`assets.types.${type}`) : type;
 }
 
-function getStatusMeta(status) {
-  return (
-    ASSET_STATUSES.find((s) => s.value === status) || {
-      label: status,
-      variant: "neutral",
-    }
-  );
+function getStatusMeta(status, t) {
+  const found = ASSET_STATUSES.find((s) => s.value === status);
+  return found
+    ? { variant: found.variant, label: t(`assets.statuses.${status}`) }
+    : { label: status, variant: "neutral" };
 }
 
-function AssetQrSvg({ code }) {
+function AssetQrSvg({ code, label }) {
   const cells = useMemo(() => {
     const str = String(code || "AST");
     const list = [];
@@ -63,7 +59,7 @@ function AssetQrSvg({ code }) {
       viewBox="0 0 144 144"
       className="ast-qr-svg"
       role="img"
-      aria-label={`QR Code ทรัพย์สิน ${code}`}
+      aria-label={`${label} ${code}`}
     >
       {cells.map((c) => (
         <rect
@@ -82,6 +78,7 @@ function AssetQrSvg({ code }) {
 
 export default function MyAssetsPage() {
   const { user } = useAuth();
+  const { t } = useLang();
   const scanInputId = useId();
   const assetSelectId = useId();
   const replaceSelectId = useId();
@@ -112,11 +109,11 @@ export default function MyAssetsPage() {
   const actor = useMemo(
     () => ({
       employee_code: user?.employee_code || "YES218",
-      name: user?.name || "สมชาย ตัวอย่าง",
+      name: user?.name || t('assets.my.mockName'),
       company_id: user?.company_id || 1,
-      team_name: user?.team_name || "ทีม Dev",
+      team_name: user?.team_name || t('assets.my.mockTeam'),
     }),
-    [user],
+    [user, t],
   );
 
   const loadAll = useCallback(async () => {
@@ -216,7 +213,7 @@ export default function MyAssetsPage() {
       });
       setToast({
         type: "success",
-        message: res?.message || "ยื่นคำขอทรัพย์สินเรียบร้อยแล้ว",
+        message: res?.message || t('assets.my.submittedFallback'),
       });
       setReqModal(null);
       await loadAll();
@@ -231,32 +228,32 @@ export default function MyAssetsPage() {
     () => [
       {
         key: "asset_code",
-        label: "รหัสทรัพย์สิน",
+        label: t('assets.my.colCode'),
         render: (r) => <span className="ast-mono">{r.asset_code}</span>,
       },
       {
         key: "name",
-        label: "ชื่อทรัพย์สิน / ประเภท",
+        label: t('assets.my.colNameType'),
         render: (r) => (
           <div>
             <strong>{r.name}</strong>
-            <div className="ast-muted">{getTypeLabel(r.type)}</div>
+            <div className="ast-muted">{getTypeLabel(r.type, t)}</div>
           </div>
         ),
       },
       {
         key: "condition",
-        label: "สภาพ",
+        label: t('assets.my.colCondition'),
         render: (r) => r.condition || "-",
       },
       {
         key: "assigned_at",
-        label: "วันที่รับมอบ",
+        label: t('assets.my.colReceived'),
         render: (r) => (r.assigned_at ? formatDate(r.assigned_at) : "-"),
       },
       {
         key: "warranty_expires_at",
-        label: "วันหมดประกัน",
+        label: t('assets.my.colWarranty'),
         render: (r) => (
           <div>
             <span>
@@ -264,7 +261,7 @@ export default function MyAssetsPage() {
             </span>
             {r.warranty_expiring_soon && (
               <div>
-                <StatusBadge variant="danger" label="ใกล้หมดประกัน" />
+                <StatusBadge variant="danger" label={t('assets.my.warrantySoon')} />
               </div>
             )}
           </div>
@@ -272,7 +269,7 @@ export default function MyAssetsPage() {
       },
       {
         key: "actions",
-        label: "จัดการ",
+        label: t('assets.my.colActions'),
         align: "right",
         render: (r) => (
           <div className="ast-act-group">
@@ -288,32 +285,32 @@ export default function MyAssetsPage() {
               className="ast-btn ast-btn--secondary"
               onClick={() => openReturnOrReplaceModal("return", r)}
             >
-              ขอคืน
+              {t('assets.my.returnBtn')}
             </button>
             <button
               type="button"
               className="ast-btn ast-btn--primary"
               onClick={() => openReturnOrReplaceModal("replace", r)}
             >
-              ขอเปลี่ยน
+              {t('assets.my.replaceBtn')}
             </button>
           </div>
         ),
       },
     ],
-    [],
+    [t],
   );
 
   const requestColumns = useMemo(
     () => [
       {
         key: "request_code",
-        label: "รหัสคำขอ",
+        label: t('assets.my.colRequestCode'),
         render: (r) => <span className="ast-mono">{r.request_code}</span>,
       },
       {
         key: "type",
-        label: "ประเภทคำขอ",
+        label: t('assets.my.colRequestType'),
         render: (r) => (
           <StatusBadge
             variant={
@@ -324,21 +321,20 @@ export default function MyAssetsPage() {
                   : "neutral"
             }
             showDot={false}
-            label={ASSET_REQUEST_TYPES[r.type] || r.type}
+            label={ASSET_REQUEST_TYPES[r.type] ? t(`assets.requestTypes.${r.type}`) : r.type}
           />
         ),
       },
       {
         key: "asset",
-        label: "ทรัพย์สิน",
+        label: t('assets.my.colAsset'),
         render: (r) => (
           <div>
             <strong className="ast-mono">{r.asset_code}</strong> ·{" "}
             {r.asset_name}
             {r.replacement_asset_code && (
               <div className="ast-muted">
-                ขอเปลี่ยนเป็น: {r.replacement_asset_code} ·{" "}
-                {r.replacement_asset_name}
+                {t("assets.my.replaceWith", { code: r.replacement_asset_code, name: r.replacement_asset_name })}
               </div>
             )}
           </div>
@@ -346,22 +342,21 @@ export default function MyAssetsPage() {
       },
       {
         key: "reason",
-        label: "เหตุผล",
+        label: t('assets.my.colReason'),
         render: (r) => r.reason,
       },
       {
         key: "status",
-        label: "สถานะ",
+        label: t('assets.my.colStatus'),
         render: (r) => {
-          const st = REQ_STATUS_MAP[r.status] || {
-            label: r.status,
-            variant: "neutral",
-          };
+          const st = REQ_STATUS_VARIANTS[r.status]
+            ? { variant: REQ_STATUS_VARIANTS[r.status], label: t(`assets.reqStatus.${r.status}`) }
+            : { label: r.status, variant: "neutral" };
           return <StatusBadge variant={st.variant} label={st.label} />;
         },
       },
     ],
-    [],
+    [t],
   );
 
   return (
@@ -380,14 +375,14 @@ export default function MyAssetsPage() {
               setScanOpen(true);
             }}
           >
-            สแกน / ค้นหา QR
+            {t('assets.my.scanBtn')}
           </button>
           <button
             type="button"
             className="ast-btn ast-btn--primary"
             onClick={() => openBorrowModal()}
           >
-            + ขอยืมทรัพย์สิน
+            {t('assets.my.borrowBtn')}
           </button>
         </div>
       </header>
@@ -395,14 +390,14 @@ export default function MyAssetsPage() {
       {error && <ErrorMessage error={error} showCode onRetry={loadAll} />}
 
       {/* 1. ทรัพย์สินที่ฉันถือครอง */}
-      <section className="ast-card" aria-label="ทรัพย์สินที่ฉันถือครอง">
+      <section className="ast-card" aria-label={t('assets.my.heldAria')}>
         <div className="ast-card__head">
           <div>
             <h2 className="ast-card__title">
-              ทรัพย์สินที่ฉันถือครอง ({myAssets.length} ชิ้น)
+              {t("assets.my.heldTitle", { count: myAssets.length })}
             </h2>
             <p className="ast-muted">
-              สามารถกดขอคืนหรือขอเปลี่ยนได้จากรายการที่ถือครองโดยตรง
+              {t('assets.my.heldSub')}
             </p>
           </div>
         </div>
@@ -411,17 +406,17 @@ export default function MyAssetsPage() {
           rows={myAssets}
           rowKey={(r) => r.id}
           loading={loading}
-          emptyMessage="ท่านยังไม่ได้ถือครองทรัพย์สินของบริษัท"
+          emptyMessage={t('assets.my.heldEmpty')}
         />
       </section>
 
       {/* 2. ติดตามสถานะคำขอของตนเอง */}
-      <section className="ast-card" aria-label="คำขอทรัพย์สินของฉัน">
+      <section className="ast-card" aria-label={t('assets.my.requestsTitle')}>
         <div className="ast-card__head">
           <div>
-            <h2 className="ast-card__title">คำขอทรัพย์สินของฉัน</h2>
+            <h2 className="ast-card__title">{t('assets.my.requestsTitle')}</h2>
             <p className="ast-muted">
-              ติดตามสถานะคำขอยืม ขอคืน และขอเปลี่ยนที่ส่งไปยัง HR / Admin / SA
+              {t('assets.my.requestsSub')}
             </p>
           </div>
         </div>
@@ -430,7 +425,7 @@ export default function MyAssetsPage() {
           rows={myRequests}
           rowKey={(r) => r.id}
           loading={loading}
-          emptyMessage="ยังไม่มีประวัติการยื่นคำขอทรัพย์สิน"
+          emptyMessage={t('assets.my.requestsEmpty')}
         />
       </section>
 
@@ -440,7 +435,7 @@ export default function MyAssetsPage() {
           className="ast-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="สแกนหรือค้นหารหัสทรัพย์สิน"
+          aria-label={t('assets.my.scanAria')}
           onClick={(e) => {
             if (e.target === e.currentTarget) setScanOpen(false);
           }}
@@ -449,11 +444,10 @@ export default function MyAssetsPage() {
             <div className="ast-modal__head">
               <div>
                 <h2 className="ast-card__title">
-                  สแกน / ค้นหาทรัพย์สินด้วยรหัส QR
+                  {t('assets.my.scanTitle')}
                 </h2>
                 <p className="ast-muted">
-                  กรอกรหัสทรัพย์สิน เช่น AST-1089
-                  เพื่อดูสภาพและผู้ถือครองปัจจุบัน
+                  {t("assets.my.scanSub")}
                 </p>
               </div>
               <button
@@ -461,7 +455,7 @@ export default function MyAssetsPage() {
                 className="ast-btn ast-btn--secondary"
                 onClick={() => setScanOpen(false)}
               >
-                ปิด
+                {t('assets.my.close')}
               </button>
             </div>
 
@@ -471,7 +465,7 @@ export default function MyAssetsPage() {
                 type="text"
                 className="ast-input"
                 style={{ flex: "1 1 220px" }}
-                placeholder="กรอกรหัสทรัพย์สิน เช่น AST-1089"
+                placeholder={t('assets.my.scanPlaceholder')}
                 value={scanCode}
                 onChange={(e) => setScanCode(e.target.value)}
               />
@@ -480,7 +474,7 @@ export default function MyAssetsPage() {
                 className="ast-btn ast-btn--primary"
                 disabled={scanLoading}
               >
-                {scanLoading ? "กำลังค้นหา..." : "ตรวจสอบ"}
+                {scanLoading ? t('assets.my.searching') : t('assets.my.check')}
               </button>
             </form>
 
@@ -491,31 +485,31 @@ export default function MyAssetsPage() {
                 <div className="ast-card__head">
                   <strong className="ast-mono">{scanResult.asset_code}</strong>
                   <StatusBadge
-                    variant={getStatusMeta(scanResult.status).variant}
-                    label={getStatusMeta(scanResult.status).label}
+                    variant={getStatusMeta(scanResult.status, t).variant}
+                    label={getStatusMeta(scanResult.status, t).label}
                   />
                 </div>
                 <div className="ast-kv-grid">
                   <div>
-                    <div className="ast-kv-label">ชื่อทรัพย์สิน</div>
+                    <div className="ast-kv-label">{t('assets.my.assetName')}</div>
                     <div className="ast-kv-val">{scanResult.name}</div>
                   </div>
                   <div>
-                    <div className="ast-kv-label">ประเภท</div>
+                    <div className="ast-kv-label">{t('assets.my.type')}</div>
                     <div className="ast-kv-val">
-                      {getTypeLabel(scanResult.type)}
+                      {getTypeLabel(scanResult.type, t)}
                     </div>
                   </div>
                   <div>
-                    <div className="ast-kv-label">สภาพปัจจุบัน</div>
+                    <div className="ast-kv-label">{t('assets.my.currentCondition')}</div>
                     <div className="ast-kv-val">{scanResult.condition}</div>
                   </div>
                   <div>
-                    <div className="ast-kv-label">ผู้ถือครองปัจจุบัน</div>
+                    <div className="ast-kv-label">{t('assets.my.currentHolder')}</div>
                     <div className="ast-kv-val">
                       {scanResult.holder_name
                         ? `${scanResult.holder_employee_code || ""} ${scanResult.holder_name}`
-                        : "อยู่คลังบริษัท (ว่าง)"}
+                        : t('assets.my.inStockAvailable')}
                     </div>
                   </div>
                 </div>
@@ -530,7 +524,7 @@ export default function MyAssetsPage() {
                         openBorrowModal(id);
                       }}
                     >
-                      ยื่นขอยืมรายการนี้
+                      {t('assets.my.borrowThis')}
                     </button>
                   </div>
                 )}
@@ -546,7 +540,7 @@ export default function MyAssetsPage() {
           className="ast-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="ยื่นคำขอทรัพย์สิน"
+          aria-label={t('assets.my.requestAria')}
           onClick={(e) => {
             if (e.target === e.currentTarget) setReqModal(null);
           }}
@@ -555,10 +549,10 @@ export default function MyAssetsPage() {
             <div className="ast-modal__head">
               <div>
                 <h2 className="ast-card__title">
-                  ยื่นคำขอ{ASSET_REQUEST_TYPES[reqModal.type]}ทรัพย์สิน
+                  {t("assets.my.requestTitle", { type: t(`assets.requestTypes.${reqModal.type}`) })}
                 </h2>
                 <p className="ast-muted">
-                  คำขอจะถูกส่งไปยัง HR / Admin / Super admin เพื่อพิจารณาอนุมัติ
+                  {t('assets.my.requestSub')}
                 </p>
               </div>
               <button
@@ -566,7 +560,7 @@ export default function MyAssetsPage() {
                 className="ast-btn ast-btn--secondary"
                 onClick={() => setReqModal(null)}
               >
-                ปิด
+                {t('assets.my.close')}
               </button>
             </div>
 
@@ -576,7 +570,7 @@ export default function MyAssetsPage() {
               {reqModal.type === "borrow" ? (
                 <div className="ast-field">
                   <label htmlFor={assetSelectId}>
-                    เลือกทรัพย์สินที่ว่างในคลัง *
+                    {t('assets.my.selectAvailable')}
                   </label>
                   <select
                     id={assetSelectId}
@@ -586,18 +580,18 @@ export default function MyAssetsPage() {
                     required
                   >
                     {availableAssets.length === 0 && (
-                      <option value="">ไม่มีทรัพย์สินว่างในคลัง</option>
+                      <option value="">{t('assets.my.noAvailable')}</option>
                     )}
                     {availableAssets.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.asset_code} — {a.name} ({getTypeLabel(a.type)})
+                        {a.asset_code} — {a.name} ({getTypeLabel(a.type, t)})
                       </option>
                     ))}
                   </select>
                 </div>
               ) : (
                 <div className="ast-scan-result">
-                  <div className="ast-kv-label">ทรัพย์สินที่ดำเนินการ</div>
+                  <div className="ast-kv-label">{t('assets.my.targetAsset')}</div>
                   <div className="ast-kv-val">
                     <span className="ast-mono">
                       {reqModal.asset?.asset_code}
@@ -605,7 +599,7 @@ export default function MyAssetsPage() {
                     · {reqModal.asset?.name}
                   </div>
                   <div className="ast-muted">
-                    สภาพเดิม: {reqModal.asset?.condition}
+                    {t("assets.my.originalCondition", { condition: reqModal.asset?.condition })}
                   </div>
                 </div>
               )}
@@ -613,8 +607,7 @@ export default function MyAssetsPage() {
               {reqModal.type === "replace" && (
                 <div className="ast-field">
                   <label htmlFor={replaceSelectId}>
-                    เลือกทรัพย์สินชิ้นใหม่ที่ต้องการ (ไม่บังคับ —
-                    ผู้อนุมัติสามารถเลือกจ่ายแทนได้)
+                    {t("assets.my.replacementLabel")}
                   </label>
                   <select
                     id={replaceSelectId}
@@ -623,11 +616,11 @@ export default function MyAssetsPage() {
                     onChange={(e) => setReplacementAssetId(e.target.value)}
                   >
                     <option value="">
-                      ให้ผู้อนุมัติเลือกจากคลังพร้อมใช้งาน
+                      {t('assets.my.letApproverChoose')}
                     </option>
                     {availableAssets.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.asset_code} — {a.name} ({getTypeLabel(a.type)})
+                        {a.asset_code} — {a.name} ({getTypeLabel(a.type, t)})
                       </option>
                     ))}
                   </select>
@@ -635,11 +628,11 @@ export default function MyAssetsPage() {
               )}
 
               <div className="ast-field">
-                <label htmlFor={reasonInputId}>เหตุผล / อาการที่พบ *</label>
+                <label htmlFor={reasonInputId}>{t('assets.my.reasonLabel')}</label>
                 <textarea
                   id={reasonInputId}
                   className="ast-textarea"
-                  placeholder="ระบุเหตุผลการยืม คืน หรืออาการชำรุดที่ต้องการเปลี่ยน..."
+                  placeholder={t('assets.my.reasonPlaceholder')}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   required
@@ -652,14 +645,14 @@ export default function MyAssetsPage() {
                   className="ast-btn ast-btn--secondary"
                   onClick={() => setReqModal(null)}
                 >
-                  ยกเลิก
+                  {t('assets.my.cancel')}
                 </button>
                 <button
                   type="submit"
                   className="ast-btn ast-btn--primary"
                   disabled={submitting || !selectedAssetId}
                 >
-                  {submitting ? "กำลังส่งคำขอ..." : "ยืนยันส่งคำขอ"}
+                  {submitting ? t('assets.my.submitting') : t('assets.my.submit')}
                 </button>
               </div>
             </form>
@@ -673,7 +666,7 @@ export default function MyAssetsPage() {
           className="ast-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="QR Code ทรัพย์สิน"
+          aria-label={t('assets.my.qrAria')}
           onClick={(e) => {
             if (e.target === e.currentTarget) setQrAsset(null);
           }}
@@ -681,7 +674,7 @@ export default function MyAssetsPage() {
           <div className="ast-modal ast-modal--narrow">
             <div className="ast-modal__head">
               <div>
-                <h2 className="ast-card__title">QR Code ทรัพย์สิน</h2>
+                <h2 className="ast-card__title">{t('assets.my.qrAria')}</h2>
                 <p className="ast-muted">{qrAsset.name}</p>
               </div>
               <button
@@ -689,15 +682,14 @@ export default function MyAssetsPage() {
                 className="ast-btn ast-btn--secondary"
                 onClick={() => setQrAsset(null)}
               >
-                ปิด
+                {t('assets.my.close')}
               </button>
             </div>
             <div className="ast-qr-box">
-              <AssetQrSvg code={qrAsset.asset_code} />
+              <AssetQrSvg code={qrAsset.asset_code} label={t("assets.my.qrTitle")} />
               <div className="ast-mono">{qrAsset.asset_code}</div>
               <p className="ast-muted">
-                {qrAsset.company_name} · ผู้ถือครอง:{" "}
-                {qrAsset.holder_name || "อยู่คลังบริษัท"}
+                {t("assets.my.qrHolder", { company: qrAsset.company_name, holder: qrAsset.holder_name || t("assets.my.inStock") })}
               </p>
             </div>
           </div>

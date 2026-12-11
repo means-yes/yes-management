@@ -1,20 +1,15 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import {
   formatDays,
-  formatThaiDateString,
   getEmployeeLeaveQuotas,
   getMyLeaveQuotas,
   normalizeLeaveQuotaError,
 } from '../../api/leaveQuota.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import { formatDate } from '../../pages/attendanceFormat.js'
 import { DataTable, ErrorMessage, StatusBadge } from '../common/index.js'
 import './leave-quota.css'
 
-/**
- * ตารางโควตาวันลาแบบใช้ซ้ำได้ (Feature 6 — CMP-01)
- * - mode="self": ดึงโควตาวันลาของตนเอง (/leave-rules, / Home)
- * - mode="employee": ดึงโควตาวันลาของพนักงานรายบุคคล (EmployeeDetailModal Tab 4, F12 Dashboard)
- * - editable={true}: แสดงปุ่ม "ปรับยอด" ในแต่ละแถว (เฉพาะ HR / ADMIN / SA)
- */
 export default function LeaveQuotaTable({
   mode = 'self',
   employeeId = null,
@@ -23,9 +18,9 @@ export default function LeaveQuotaTable({
   onSelectAdjust = null,
   onDataLoaded = null,
 }) {
+  const { t } = useLang()
   const yearSelectId = useId()
 
-  // ห้ามใช้ new Date() เพื่อกำหนดปีเริ่มต้น — ให้ API คืนปีปัจจุบันจากเซิร์ฟเวอร์ (Asia/Bangkok)
   const [selectedYear, setSelectedYear] = useState(null)
   const [quotaData, setQuotaData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -76,14 +71,23 @@ export default function LeaveQuotaTable({
     const baseCols = [
       {
         key: 'leave_type_name',
-        label: 'ประเภทลา',
+        label: t('leaveQuota.colType'),
         render: (row) => (
           <div className="lq-type-cell">
-            <span className="lq-type-cell__name">{row.leave_type_name}</span>
+            <span className="lq-type-cell__name">
+              {/* ชื่อประเภทลาตามภาษาที่เลือก (leaveTypeNames) · ไม่มีคำแปลใช้ชื่อเดิม */}
+              {t(`leaveTypeNames.${row.leave_type_name}`) !== `leaveTypeNames.${row.leave_type_name}`
+                ? t(`leaveTypeNames.${row.leave_type_name}`)
+                : row.leave_type_name}
+            </span>
             <div>
               <StatusBadge
                 variant={row.source === 'manual' ? 'info' : 'neutral'}
-                label={row.source === 'manual' ? 'ปรับยอดโดยฝ่ายบุคคล' : 'อัตโนมัติ'}
+                label={
+                  row.source === 'manual'
+                    ? t('leaveQuota.sourceManual')
+                    : t('leaveQuota.sourceAuto')
+                }
                 showDot={false}
               />
             </div>
@@ -92,20 +96,24 @@ export default function LeaveQuotaTable({
       },
       {
         key: 'entitled_days',
-        label: 'สิทธิ์รับค่าจ้าง/ปี',
+        label: t('leaveQuota.colEntitled'),
         align: 'right',
-        render: (row) => <span className="lq-num">{formatDays(row.entitled_days)} วัน</span>,
+        render: (row) => (
+          <span className="lq-num">
+            {t('leaveQuota.daysUnit', { days: formatDays(row.entitled_days) })}
+          </span>
+        ),
       },
       {
         key: 'carried_days',
-        label: 'ยกมา',
+        label: t('leaveQuota.colCarried'),
         align: 'right',
         render: (row) => (
           <div className="lq-num">
-            <span>{formatDays(row.carried_days)} วัน</span>
+            <span>{t('leaveQuota.daysUnit', { days: formatDays(row.carried_days) })}</span>
             {row.carried_days > 0 && row.carry_over_until && (
               <span className="lq-sub-note">
-                ใช้ได้ถึง {formatThaiDateString(row.carry_over_until)}
+                {t('leaveQuota.validUntil', { date: formatDate(row.carry_over_until) })}
               </span>
             )}
           </div>
@@ -113,13 +121,17 @@ export default function LeaveQuotaTable({
       },
       {
         key: 'used_days',
-        label: 'ใช้ไป (รับค่าจ้าง)',
+        label: t('leaveQuota.colUsed'),
         align: 'right',
-        render: (row) => <span className="lq-num">{formatDays(row.used_days)} วัน</span>,
+        render: (row) => (
+          <span className="lq-num">
+            {t('leaveQuota.daysUnit', { days: formatDays(row.used_days) })}
+          </span>
+        ),
       },
       {
         key: 'remaining_days',
-        label: 'คงเหลือ (รับค่าจ้าง)',
+        label: t('leaveQuota.colRemaining'),
         align: 'right',
         render: (row) => (
           <span
@@ -127,22 +139,27 @@ export default function LeaveQuotaTable({
               row.remaining_days > 0 ? 'lq-num--remaining-ok' : 'lq-num--remaining-zero'
             }`}
           >
-            {formatDays(row.remaining_days)} วัน
+            {t('leaveQuota.daysUnit', { days: formatDays(row.remaining_days) })}
           </span>
         ),
       },
       {
         // วันลาสูงสุดรวมไม่รับค่าจ้าง (11 ธ.ค. 2569) · ประเภทที่ไม่มีลาไม่รับค่าจ้างแสดง "-"
         key: 'max_days',
-        label: 'ลาไม่รับค่าจ้าง',
+        label: t('leaveQuota.colUnpaid'),
         align: 'right',
         render: (row) =>
           row.allows_unpaid ? (
             <div className="lq-num">
-              <span>{row.max_days === null ? 'ไม่จำกัด' : `สูงสุดรวม ${formatDays(row.max_days)} วัน`}</span>
+              <span>
+                {row.max_days === null
+                  ? t('leaveQuota.unpaidUnlimitedShort')
+                  : t('leaveQuota.unpaidMaxTotal', { days: formatDays(row.max_days) })}
+              </span>
               <span className="lq-sub-note">
-                ใช้แล้ว {formatDays(row.unpaid_used_days)} วัน
-                {row.max_remaining_days !== null && ` · ลาได้อีกรวม ${formatDays(row.max_remaining_days)} วัน`}
+                {t('leaveQuota.unpaidUsedLine', { days: formatDays(row.unpaid_used_days) })}
+                {row.max_remaining_days !== null &&
+                  t('leaveQuota.unpaidLeftLine', { days: formatDays(row.max_remaining_days) })}
               </span>
             </div>
           ) : (
@@ -154,7 +171,7 @@ export default function LeaveQuotaTable({
     if (editable && typeof onSelectAdjust === 'function') {
       baseCols.push({
         key: 'actions',
-        label: 'จัดการ',
+        label: t('leaveQuota.colAction'),
         align: 'right',
         render: (row) => (
           <button
@@ -162,14 +179,14 @@ export default function LeaveQuotaTable({
             className="btn btn-secondary btn-sm lq-action-btn"
             onClick={() => onSelectAdjust(row, displayYear)}
           >
-            ปรับยอด
+            {t('leaveQuota.adjustBtn')}
           </button>
         ),
       })
     }
 
     return baseCols
-  }, [editable, onSelectAdjust, displayYear])
+  }, [editable, onSelectAdjust, displayYear, t])
 
   function handleYearChange(event) {
     const nextYear = Number(event.target.value)
@@ -191,30 +208,34 @@ export default function LeaveQuotaTable({
         <div className="lq-toolbar__title-group">
           <h3 className="lq-toolbar__title">
             {displayYear
-              ? `โควตาวันลาประจำปี ${displayYear} (พ.ศ. ${displayYear + 543})`
-              : 'โควตาวันลาประจำปี'}
+              ? t('leaveQuota.titleYear', { year: displayYear })
+              : t('leaveQuota.titleDefault')}
           </h3>
           {!loading && !error && (
-            <StatusBadge variant="neutral" label={`${rows.length} ประเภทลา`} showDot={false} />
+            <StatusBadge
+              variant="neutral"
+              label={t('leaveQuota.typeCount', { count: rows.length })}
+              showDot={false}
+            />
           )}
         </div>
 
         {availableYears.length > 0 && (
           <div className="lq-toolbar__controls">
             <label htmlFor={yearSelectId} className="sr-only">
-              เลือกปีโควตาวันลา
+              {t('leaveQuota.selectYear')}
             </label>
             <select
               id={yearSelectId}
               className="input-control lq-year-select"
-              aria-label="เลือกปีโควตาวันลา"
+              aria-label={t('leaveQuota.selectYear')}
               value={displayYear ? String(displayYear) : ''}
               onChange={handleYearChange}
               disabled={loading}
             >
               {availableYears.map((yr) => (
                 <option key={yr} value={String(yr)}>
-                  ปี {yr} (พ.ศ. {yr + 543})
+                  {t('leaveQuota.yearOption', { year: yr })}
                 </option>
               ))}
             </select>
@@ -224,14 +245,13 @@ export default function LeaveQuotaTable({
 
       {!loading && !error && quotaData?.is_probation && (
         <div className="lq-banner lq-banner--warning" role="note">
-          สถานะปัจจุบัน: อยู่ระหว่างทดลองงาน — สิทธิ์การลาประเภททั่วไปจะเป็น 0 วัน
-          จนกว่าจะผ่านการทดลองงาน ยกเว้นประเภทการลาที่ได้รับการยกเว้นตามกติกาบริษัท
+          {t('leaveQuota.probationNotice')}
         </div>
       )}
 
       {error && (
         <ErrorMessage
-          title="ไม่สามารถโหลดข้อมูลโควตาวันลาได้"
+          title={t('leaveQuota.loadError')}
           error={error}
           onRetry={handleRetry}
           showCode
@@ -246,8 +266,8 @@ export default function LeaveQuotaTable({
           loading={loading}
           emptyMessage={
             displayYear
-              ? `ยังไม่มีข้อมูลโควตาวันลาสำหรับปี ${displayYear}`
-              : 'ยังไม่มีข้อมูลโควตาวันลาในระบบ'
+              ? t('leaveQuota.emptyYear', { year: displayYear })
+              : t('leaveQuota.emptyDefault')
           }
         />
       )}

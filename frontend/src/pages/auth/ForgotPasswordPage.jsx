@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { requestPasswordReset, resetPassword } from '../../api/auth.js'
-import { ErrorMessage, FormField } from '../../components/common/index.js'
+import { ErrorMessage, FormField, LanguageSwitcher } from '../../components/common/index.js'
+import { useLang } from '../../contexts/languageContextValue.js'
 import './auth.css'
 
 export default function ForgotPasswordPage() {
+  const { t } = useLang()
   const [searchParams] = useSearchParams()
   const initialToken = searchParams.get('token') || ''
   const initialEmail = searchParams.get('email') || ''
@@ -26,10 +28,7 @@ export default function ForgotPasswordPage() {
     setSubmitting(true)
     try {
       const response = await requestPasswordReset({ email: email.trim() })
-      setSuccessMessage(
-        response?.message ||
-          'หากอีเมลดังกล่าวมีอยู่ในระบบ ระบบได้ส่งลิงก์สำหรับตั้งรหัสผ่านใหม่เรียบร้อยแล้ว',
-      )
+      setSuccessMessage(response?.message || t('auth.forgotSuccessFallback'))
     } catch (err) {
       setError(err)
     } finally {
@@ -49,9 +48,7 @@ export default function ForgotPasswordPage() {
         password,
         password_confirmation: passwordConfirmation,
       })
-      setSuccessMessage(
-        response?.message || 'ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่',
-      )
+      setSuccessMessage(response?.message || t('auth.resetSuccessFallback'))
       setPassword('')
       setPasswordConfirmation('')
     } catch (err) {
@@ -64,24 +61,30 @@ export default function ForgotPasswordPage() {
   return (
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="forgot-heading">
-        <div className="auth-brand">
-          <div className="brand-mark brand-mark--lg">
-            <img src="/logo.svg" alt="Yes Web" />
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <div className="auth-brand">
+            <div className="brand-mark brand-mark--lg">
+              <img src="/logo.svg" alt="Yes Web" />
+            </div>
+            <div>
+              <h1 className="auth-brand__title">Yes Web Management</h1>
+              <p className="auth-brand__subtitle">{t('auth.brandSubtitle')}</p>
+            </div>
           </div>
-          <div>
-            <h1 className="auth-brand__title">Yes Web Management</h1>
-            <p className="auth-brand__subtitle">ระบบบริหารงานบุคคลภายในองค์กร</p>
-          </div>
+          <LanguageSwitcher />
         </div>
 
         <h2 id="forgot-heading" className="auth-heading">
-          {isResetMode ? 'ตั้งรหัสผ่านใหม่' : 'ลืมรหัสผ่าน'}
+          {isResetMode ? t('auth.resetTitle') : t('auth.forgotTitle')}
         </h2>
-        <p className="auth-lead">
-          {isResetMode
-            ? 'กรุณากำหนดรหัสผ่านใหม่สำหรับบัญชีของท่าน เมื่อบันทึกสำเร็จระบบจะออกจากระบบทุกอุปกรณ์'
-            : 'ระบุอีเมลบริษัทของท่าน เพื่อรับลิงก์สำหรับตั้งรหัสผ่านใหม่ทางอีเมล'}
-        </p>
+        <p className="auth-lead">{isResetMode ? t('auth.resetLead') : t('auth.forgotLead')}</p>
 
         {error && (
           <div className="auth-alert-wrap">
@@ -91,7 +94,7 @@ export default function ForgotPasswordPage() {
 
         {successMessage && (
           <div className="auth-success-box" role="status">
-            <p className="auth-success-box__title">ดำเนินการเรียบร้อยแล้ว</p>
+            <p className="auth-success-box__title">{t('auth.successTitle')}</p>
             <p style={{ margin: 0 }}>{successMessage}</p>
           </div>
         )}
@@ -99,7 +102,7 @@ export default function ForgotPasswordPage() {
         {!isResetMode ? (
           <form onSubmit={handleRequestLink} noValidate>
             <FormField
-              label="อีเมลบริษัท"
+              label={t('auth.companyEmail')}
               htmlFor="forgot-email"
               required
               error={fieldErrors.email}
@@ -111,26 +114,26 @@ export default function ForgotPasswordPage() {
                 className="input-control"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="name@company.com"
+                placeholder={t('auth.emailPlaceholder')}
                 disabled={submitting}
                 aria-invalid={Boolean(fieldErrors.email)}
               />
             </FormField>
 
             <button type="submit" className="btn btn-primary auth-submit" disabled={submitting}>
-              {submitting ? 'กำลังส่งลิงก์...' : 'ส่งลิงก์ตั้งรหัสผ่านใหม่'}
+              {submitting ? t('auth.sendingLink') : t('auth.sendResetLink')}
             </button>
           </form>
         ) : (
           <form onSubmit={handleResetPassword} noValidate>
             <ul className="auth-rules">
-              <li>ความยาวอย่างน้อย 8 ตัวอักษร</li>
-              <li>ประกอบด้วยตัวอักษรภาษาอังกฤษและตัวเลข</li>
-              <li>ต้องไม่ตรงกับอีเมลผู้ใช้งาน</li>
+              <li>{t('auth.rules.minLength')}</li>
+              <li>{t('auth.rules.alphanumeric')}</li>
+              <li>{t('auth.rules.notEmail')}</li>
             </ul>
 
             <FormField
-              label="อีเมลบริษัท"
+              label={t('auth.companyEmail')}
               htmlFor="reset-email"
               required
               error={fieldErrors.email}
@@ -147,7 +150,7 @@ export default function ForgotPasswordPage() {
             </FormField>
 
             <FormField
-              label="รหัสผ่านใหม่"
+              label={t('auth.newPassword')}
               htmlFor="reset-password"
               required
               error={fieldErrors.password}
@@ -165,7 +168,7 @@ export default function ForgotPasswordPage() {
             </FormField>
 
             <FormField
-              label="ยืนยันรหัสผ่านใหม่"
+              label={t('auth.confirmNewPassword')}
               htmlFor="reset-password-confirm"
               required
               error={fieldErrors.password_confirmation}
@@ -183,13 +186,13 @@ export default function ForgotPasswordPage() {
             </FormField>
 
             <button type="submit" className="btn btn-primary auth-submit" disabled={submitting}>
-              {submitting ? 'กำลังบันทึก...' : 'บันทึกรหัสผ่านใหม่'}
+              {submitting ? t('auth.saving') : t('auth.saveNewPassword')}
             </button>
           </form>
         )}
 
         <div className="auth-links">
-          <Link to="/login">กลับไปหน้าเข้าสู่ระบบ</Link>
+          <Link to="/login">{t('auth.backToSignIn')}</Link>
         </div>
       </section>
     </main>

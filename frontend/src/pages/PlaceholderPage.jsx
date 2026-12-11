@@ -1,10 +1,8 @@
 import { StatusBadge } from '../components/common/index.js'
+import { useLang } from '../contexts/languageContextValue.js'
 
-/**
- * หน้าโครงร่างชั่วคราวสำหรับ Phase 0 เพื่อยืนยันโครงสร้างเส้นทาง (Router) และสิทธิ์การแสดงผลเมนู
- * จะถูกแทนที่ด้วยหน้าจริงของแต่ละ Feature ใน Phase 1–3
- */
 export default function PlaceholderPage({ title, featureLabel, description }) {
+  const { t } = useLang()
   return (
     <section className="card">
       <div
@@ -21,7 +19,7 @@ export default function PlaceholderPage({ title, featureLabel, description }) {
         {featureLabel && <StatusBadge variant="info" label={featureLabel} showDot={false} />}
       </div>
       <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 'var(--text-sm)' }}>
-        {description || 'หน้านี้อยู่ระหว่างเตรียมการพัฒนาตามแผนการดำเนินงาน'}
+        {description || t('common.underDevelopment')}
       </p>
     </section>
   )

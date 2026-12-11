@@ -15,24 +15,24 @@ import {
   StatusBadge,
 } from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
+import { useLang } from "../../contexts/languageContextValue.js";
 import { formatDate } from "../attendanceFormat.js";
 import { Toast } from "../attendanceShared.jsx";
 import "./assets.css";
 
-function getTypeLabel(type) {
-  return ASSET_TYPES.find((t) => t.value === type)?.label || type;
+// ชื่อประเภทและสถานะทรัพย์สินอ่านจาก i18n (assets.types / assets.statuses)
+function getTypeLabel(type, t) {
+  return ASSET_TYPES.some((x) => x.value === type) ? t(`assets.types.${type}`) : type;
 }
 
-function getStatusMeta(status) {
-  return (
-    ASSET_STATUSES.find((s) => s.value === status) || {
-      label: status,
-      variant: "neutral",
-    }
-  );
+function getStatusMeta(status, t) {
+  const found = ASSET_STATUSES.find((s) => s.value === status);
+  return found
+    ? { variant: found.variant, label: t(`assets.statuses.${status}`) }
+    : { label: status, variant: "neutral" };
 }
 
-function AssetQrSvg({ code }) {
+function AssetQrSvg({ code, label }) {
   const cells = useMemo(() => {
     const str = String(code || "AST");
     const list = [];
@@ -56,7 +56,7 @@ function AssetQrSvg({ code }) {
       viewBox="0 0 144 144"
       className="ast-qr-svg"
       role="img"
-      aria-label={`QR Code ทรัพย์สิน ${code}`}
+      aria-label={`${label} ${code}`}
     >
       {cells.map((c) => (
         <rect
@@ -74,6 +74,7 @@ function AssetQrSvg({ code }) {
 }
 
 function StatusDonutChart({ summary }) {
+  const { t } = useLang();
   const total = summary?.total || 0;
   const radius = 46;
   const cx = 62;
@@ -84,34 +85,34 @@ function StatusDonutChart({ summary }) {
     () => [
       {
         key: "borrowed",
-        label: "ถูกยืมอยู่",
+        label: t("assets.statuses.borrowed"),
         value: summary?.borrowed || 0,
         stroke: "var(--color-secondary-2)",
         dotClass: "ast-dot--borrowed",
       },
       {
         key: "available",
-        label: "พร้อมใช้ในคลัง",
+        label: t("assets.admin.inStock"),
         value: summary?.available || 0,
         stroke: "var(--color-success)",
         dotClass: "ast-dot--available",
       },
       {
         key: "repair",
-        label: "ส่งซ่อม",
+        label: t("assets.statuses.repair"),
         value: summary?.repair || 0,
         stroke: "var(--color-warning)",
         dotClass: "ast-dot--repair",
       },
       {
         key: "retired",
-        label: "ปลดระวาง",
+        label: t("assets.statuses.retired"),
         value: summary?.retired || 0,
         stroke: "var(--text-muted)",
         dotClass: "ast-dot--retired",
       },
     ],
-    [summary],
+    [summary, t],
   );
 
   const arcs = useMemo(() => {
@@ -138,7 +139,7 @@ function StatusDonutChart({ summary }) {
         <svg
           viewBox="0 0 124 124"
           role="img"
-          aria-label={`สัดส่วนทรัพย์สินรวม ${total} ชิ้น`}
+          aria-label={t("assets.admin.donutAria", { total })}
         >
           <circle
             cx={cx}
@@ -160,13 +161,13 @@ function StatusDonutChart({ summary }) {
               strokeDasharray={arc.dashArray}
               strokeDashoffset={arc.dashOffset}
             >
-              <title>{`${arc.label}: ${arc.value} ชิ้น (${arc.pct}%)`}</title>
+              <title>{t("assets.admin.donutArc", { label: arc.label, value: arc.value, pct: arc.pct })}</title>
             </circle>
           ))}
         </svg>
         <div className="ast-donut-center">
           <div className="ast-donut-big">{total}</div>
-          <div className="ast-donut-cap">ชิ้นทั้งหมด</div>
+          <div className="ast-donut-cap">{t('assets.admin.totalItems')}</div>
         </div>
       </div>
 
@@ -190,7 +191,8 @@ function StatusDonutChart({ summary }) {
   );
 }
 
-const EMPTY_ADD_FORM = {
+/** ค่าเริ่มต้นของฟอร์มเพิ่มทรัพย์สิน · สภาพเริ่มต้นแปลตามภาษาที่เลือก จึงต้องรับ t จาก component */
+const emptyAddForm = (t) => ({
   asset_code: "",
   company_id: "1",
   type: "laptop",
@@ -199,11 +201,12 @@ const EMPTY_ADD_FORM = {
   holder_employee_code: "",
   holder_name: "",
   warranty_expires_at: "",
-  condition: "ของใหม่ (100%)",
-};
+  condition: t('assets.admin.newCondition'),
+});
 
 export default function AdminAssetsPage() {
   const { user, role } = useAuth();
+  const { t } = useLang();
   const isSuperAdmin = role === "SA";
   const canManage = role === "HR" || role === "ADMIN" || role === "SA";
 
@@ -229,7 +232,7 @@ export default function AdminAssetsPage() {
 
   // Inline Add Form
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [addForm, setAddForm] = useState(EMPTY_ADD_FORM);
+  const [addForm, setAddForm] = useState(() => emptyAddForm(t));
   const [addSaving, setAddSaving] = useState(false);
   const [addError, setAddError] = useState(null);
 
@@ -292,7 +295,7 @@ export default function AdminAssetsPage() {
   function openAddInline() {
     setAddError(null);
     setAddForm({
-      ...EMPTY_ADD_FORM,
+      ...emptyAddForm(t),
       company_id: String(effectiveCompanyId || 1),
     });
     setIsAddOpen(true);
@@ -317,7 +320,7 @@ export default function AdminAssetsPage() {
       });
       setToast({
         type: "success",
-        message: res?.message || "เพิ่มทรัพย์สินเรียบร้อยแล้ว",
+        message: res?.message || t('assets.admin.addedFallback'),
       });
       setIsAddOpen(false);
       await loadAssets();
@@ -361,7 +364,7 @@ export default function AdminAssetsPage() {
       });
       setToast({
         type: "success",
-        message: res?.message || "อัปเดตข้อมูลทรัพย์สินเรียบร้อยแล้ว",
+        message: res?.message || t('assets.admin.updatedFallback'),
       });
       setEditAsset(null);
       await loadAssets();
@@ -376,35 +379,35 @@ export default function AdminAssetsPage() {
     () => [
       {
         key: "asset_code",
-        label: "รหัสทรัพย์สิน",
+        label: t('assets.admin.colCode'),
         render: (r) => <span className="ast-mono">{r.asset_code}</span>,
       },
       {
         key: "name",
-        label: "ชื่อทรัพย์สิน / ประเภท",
+        label: t('assets.admin.colNameType'),
         render: (r) => (
           <div>
             <strong>{r.name}</strong>
-            <div className="ast-muted">{getTypeLabel(r.type)}</div>
+            <div className="ast-muted">{getTypeLabel(r.type, t)}</div>
           </div>
         ),
       },
       {
         key: "company_name",
-        label: "บริษัท",
+        label: t('assets.admin.colCompany'),
         render: (r) => r.company_name || "-",
       },
       {
         key: "status",
-        label: "สถานะ",
+        label: t('assets.admin.colStatus'),
         render: (r) => {
-          const st = getStatusMeta(r.status);
+          const st = getStatusMeta(r.status, t);
           return <StatusBadge variant={st.variant} label={st.label} />;
         },
       },
       {
         key: "holder",
-        label: "ผู้ถือครองปัจจุบัน",
+        label: t('assets.admin.colHolder'),
         render: (r) =>
           r.holder_name ? (
             <strong>
@@ -412,17 +415,17 @@ export default function AdminAssetsPage() {
               {r.holder_name}
             </strong>
           ) : (
-            <span className="ast-muted">อยู่คลังบริษัท (ว่าง)</span>
+            <span className="ast-muted">{t('assets.admin.inStockAvailable')}</span>
           ),
       },
       {
         key: "condition",
-        label: "สภาพ",
+        label: t('assets.admin.colCondition'),
         render: (r) => r.condition || "-",
       },
       {
         key: "warranty_expires_at",
-        label: "วันหมดประกัน",
+        label: t('assets.admin.colWarranty'),
         render: (r) => (
           <div>
             <span>
@@ -430,7 +433,7 @@ export default function AdminAssetsPage() {
             </span>
             {r.warranty_expiring_soon && (
               <div>
-                <StatusBadge variant="danger" label="ใกล้หมดประกัน" />
+                <StatusBadge variant="danger" label={t('assets.admin.warrantySoon')} />
               </div>
             )}
           </div>
@@ -438,7 +441,7 @@ export default function AdminAssetsPage() {
       },
       {
         key: "actions",
-        label: "จัดการ",
+        label: t('assets.admin.colActions'),
         align: "right",
         render: (r) => (
           <div className="ast-act-group">
@@ -454,13 +457,13 @@ export default function AdminAssetsPage() {
               className="ast-btn ast-btn--secondary"
               onClick={() => openEditModal(r)}
             >
-              แก้ไข
+              {t('assets.admin.edit')}
             </button>
           </div>
         ),
       },
     ],
-    [],
+    [t],
   );
 
   if (!canManage) {
@@ -469,18 +472,13 @@ export default function AdminAssetsPage() {
         <section className="ast-card">
           <StatusBadge
             variant="danger"
-            label="ไม่มีสิทธิ์เข้าถึงหน้าทะเบียนทรัพย์สินบริษัท"
+            label={t('assets.admin.noAccess')}
           />
-          <h2 className="ast-card__title">
-            จำกัดเฉพาะ HR, Admin และ Super admin (CEO)
-          </h2>
-          <p className="ast-muted">
-            ท่านสามารถดูอุปกรณ์ที่ถือครองและยื่นคำขอยืม คืน
-            หรือเปลี่ยนได้ที่หน้า ทรัพย์สินของฉัน
-          </p>
+          <h2 className="ast-card__title">{t("assets.admin.restrictedTitle")}</h2>
+          <p className="ast-muted">{t("assets.admin.restrictedDesc")}</p>
           <div>
             <Link to="/my-assets" className="ast-btn ast-btn--primary">
-              ไปที่หน้าทรัพย์สินของฉัน
+              {t('assets.admin.goMyAssets')}
             </Link>
           </div>
         </section>
@@ -491,37 +489,37 @@ export default function AdminAssetsPage() {
   const kpiItems = [
     {
       key: "ALL",
-      label: "ทรัพย์สินทั้งหมด",
+      label: t('assets.admin.kpiAll'),
       value: summary?.total ?? 0,
-      sub: "คลิกเพื่อดูทั้งหมด",
+      sub: t('assets.admin.kpiAllSub'),
       tone: "",
     },
     {
       key: "available",
-      label: "พร้อมใช้งาน (คลัง)",
+      label: t('assets.admin.kpiAvailable'),
       value: summary?.available ?? 0,
-      sub: "อยู่คลังพร้อมจ่าย",
+      sub: t('assets.admin.kpiAvailableSub'),
       tone: "ast-kpi__val--success",
     },
     {
       key: "borrowed",
-      label: "ถูกยืมใช้งานอยู่",
+      label: t('assets.admin.kpiBorrowed'),
       value: summary?.borrowed ?? 0,
-      sub: "มีพนักงานถือครอง",
+      sub: t('assets.admin.kpiBorrowedSub'),
       tone: "ast-kpi__val--info",
     },
     {
       key: "repair",
-      label: "กำลังส่งซ่อม",
+      label: t('assets.admin.kpiRepair'),
       value: summary?.repair ?? 0,
-      sub: "งดให้ยืมชั่วคราว",
+      sub: t('assets.admin.kpiRepairSub'),
       tone: "ast-kpi__val--warning",
     },
     {
       key: "retired",
-      label: "ปลดระวาง",
+      label: t('assets.admin.kpiRetired'),
       value: summary?.retired ?? 0,
-      sub: "เก็บประวัติย้อนหลัง",
+      sub: t('assets.admin.kpiRetiredSub'),
       tone: "ast-kpi__val--muted",
     },
   ];
@@ -536,11 +534,11 @@ export default function AdminAssetsPage() {
             <select
               id={companyFilterId}
               className="ast-select"
-              aria-label="เลือกบริษัท"
+              aria-label={t('assets.admin.companyAria')}
               value={companyScope}
               onChange={(e) => setCompanyScope(e.target.value)}
             >
-              <option value="ALL">รวมทั้ง 2 บริษัท</option>
+              <option value="ALL">{t('assets.admin.allCompanies')}</option>
               {MOCK_COMPANIES.map((c) => (
                 <option key={c.id} value={String(c.id)}>
                   {c.name}
@@ -554,7 +552,7 @@ export default function AdminAssetsPage() {
               className="ast-btn ast-btn--primary"
               onClick={openAddInline}
             >
-              + เพิ่มทรัพย์สิน
+              {t('assets.admin.addBtn')}
             </button>
           )}
         </div>
@@ -566,19 +564,21 @@ export default function AdminAssetsPage() {
       {summary && (
         <div className="ast-alert-banner" role="status">
           <div>
-            <strong>สรุปสิ่งที่ต้องติดตาม:</strong> มีทรัพย์สินใกล้หมดประกัน{" "}
-            {summary.warranty_expiring_soon} ชิ้น · อยู่ระหว่างส่งซ่อม{" "}
-            {summary.repair} ชิ้น · มีคำขอทรัพย์สินรออนุมัติ{" "}
-            {summary.pending_requests} รายการ
+            <strong>{t("assets.admin.alertTitle")}</strong>{" "}
+            {t("assets.admin.alertBody", {
+              warranty: summary.warranty_expiring_soon,
+              repair: summary.repair,
+              pending: summary.pending_requests,
+            })}
           </div>
           <Link to="/admin/approvals" className="ast-btn ast-btn--secondary">
-            ไปหน้าอนุมัติคำขอทรัพย์สิน →
+            {t('assets.admin.goApprovals')}
           </Link>
         </div>
       )}
 
       {/* 5 Interactive KPI Cards */}
-      <section className="ast-kpi-grid" aria-label="สรุปจำนวนทรัพย์สินตามสถานะ">
+      <section className="ast-kpi-grid" aria-label={t('assets.admin.kpiAria')}>
         {kpiItems.map((item) => (
           <button
             key={item.key}
@@ -590,7 +590,7 @@ export default function AdminAssetsPage() {
           >
             <span className="ast-kpi__label">{item.label}</span>
             <span className={`ast-kpi__val ${item.tone}`}>
-              {item.value} ชิ้น
+              {t("assets.admin.items", { count: item.value })}
             </span>
             <span className="ast-kpi__sub">{item.sub}</span>
           </button>
@@ -599,14 +599,14 @@ export default function AdminAssetsPage() {
 
       {/* Inline Add Asset Form */}
       {isAddOpen ? (
-        <section className="ast-card" aria-label="เพิ่มทรัพย์สินใหม่">
+        <section className="ast-card" aria-label={t('assets.admin.addAria')}>
           <div className="ast-card__head">
             <div>
               <h2 className="ast-card__title">
-                เพิ่มทรัพย์สินใหม่เข้าทะเบียนบริษัท
+                {t('assets.admin.addTitle')}
               </h2>
               <p className="ast-muted">
-                หากเว้นว่างรหัสทรัพย์สิน ระบบจะสร้างรหัสและ QR Code ให้อัตโนมัติ
+                {t('assets.admin.addSub')}
               </p>
             </div>
             <button
@@ -614,7 +614,7 @@ export default function AdminAssetsPage() {
               className="ast-btn ast-btn--secondary"
               onClick={() => setIsAddOpen(false)}
             >
-              ← กลับไปตารางทะเบียนทรัพย์สิน
+              {t('assets.admin.backToTable')}
             </button>
           </div>
 
@@ -624,13 +624,13 @@ export default function AdminAssetsPage() {
             <div className="ast-form-grid">
               <div className="ast-field">
                 <label htmlFor="ast-add-code">
-                  รหัสทรัพย์สิน (เว้นว่าง = สร้างอัตโนมัติ)
+                  {t('assets.admin.codeLabel')}
                 </label>
                 <input
                   id="ast-add-code"
                   type="text"
                   className="ast-input"
-                  placeholder="เช่น AST-4010"
+                  placeholder={t('assets.admin.codePlaceholder')}
                   value={addForm.asset_code}
                   onChange={(e) =>
                     setAddForm((p) => ({ ...p, asset_code: e.target.value }))
@@ -640,7 +640,7 @@ export default function AdminAssetsPage() {
 
               <div className="ast-field">
                 <label htmlFor="ast-add-company">
-                  บริษัทเจ้าของทรัพย์สิน *
+                  {t('assets.admin.ownerCompany')}
                 </label>
                 <select
                   id="ast-add-company"
@@ -660,7 +660,7 @@ export default function AdminAssetsPage() {
               </div>
 
               <div className="ast-field">
-                <label htmlFor="ast-add-type">ประเภทอุปกรณ์ *</label>
+                <label htmlFor="ast-add-type">{t('assets.admin.typeLabel')}</label>
                 <select
                   id="ast-add-type"
                   className="ast-select"
@@ -669,21 +669,21 @@ export default function AdminAssetsPage() {
                     setAddForm((p) => ({ ...p, type: e.target.value }))
                   }
                 >
-                  {ASSET_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
+                  {ASSET_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {getTypeLabel(type.value, t)}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div className="ast-field ast-field--full">
-                <label htmlFor="ast-add-name">ชื่อ / รุ่นทรัพย์สิน *</label>
+                <label htmlFor="ast-add-name">{t('assets.admin.nameLabel')}</label>
                 <input
                   id="ast-add-name"
                   type="text"
                   className="ast-input"
-                  placeholder='เช่น MacBook Pro 14" M4 (16GB / 512GB)'
+                  placeholder={t("assets.admin.namePlaceholder")}
                   value={addForm.name}
                   onChange={(e) =>
                     setAddForm((p) => ({ ...p, name: e.target.value }))
@@ -693,7 +693,7 @@ export default function AdminAssetsPage() {
               </div>
 
               <div className="ast-field">
-                <label htmlFor="ast-add-status">สถานะเริ่มต้น *</label>
+                <label htmlFor="ast-add-status">{t('assets.admin.initialStatus')}</label>
                 <select
                   id="ast-add-status"
                   className="ast-select"
@@ -702,14 +702,14 @@ export default function AdminAssetsPage() {
                     setAddForm((p) => ({ ...p, status: e.target.value }))
                   }
                 >
-                  <option value="available">พร้อมใช้งาน (คลัง)</option>
-                  <option value="borrowed">ถูกยืมอยู่</option>
-                  <option value="repair">ส่งซ่อม</option>
+                  <option value="available">{t('assets.admin.kpiAvailable')}</option>
+                  <option value="borrowed">{t('assets.admin.optBorrowed')}</option>
+                  <option value="repair">{t('assets.admin.optRepair')}</option>
                 </select>
               </div>
 
               <div className="ast-field">
-                <label htmlFor="ast-add-warranty">วันหมดประกัน</label>
+                <label htmlFor="ast-add-warranty">{t('assets.admin.colWarranty')}</label>
                 <input
                   id="ast-add-warranty"
                   type="date"
@@ -725,7 +725,7 @@ export default function AdminAssetsPage() {
               </div>
 
               <div className="ast-field">
-                <label htmlFor="ast-add-cond">สภาพอุปกรณ์ *</label>
+                <label htmlFor="ast-add-cond">{t('assets.admin.conditionLabel')}</label>
                 <input
                   id="ast-add-cond"
                   type="text"
@@ -742,13 +742,13 @@ export default function AdminAssetsPage() {
                 <>
                   <div className="ast-field">
                     <label htmlFor="ast-add-holder-code">
-                      รหัสพนักงานผู้ถือครอง
+                      {t('assets.admin.holderCode')}
                     </label>
                     <input
                       id="ast-add-holder-code"
                       type="text"
                       className="ast-input"
-                      placeholder="เช่น YES218"
+                      placeholder={t('assets.admin.holderCodePlaceholder')}
                       value={addForm.holder_employee_code}
                       onChange={(e) =>
                         setAddForm((p) => ({
@@ -760,13 +760,13 @@ export default function AdminAssetsPage() {
                   </div>
                   <div className="ast-field">
                     <label htmlFor="ast-add-holder-name">
-                      ชื่อพนักงานผู้ถือครอง
+                      {t('assets.admin.holderName')}
                     </label>
                     <input
                       id="ast-add-holder-name"
                       type="text"
                       className="ast-input"
-                      placeholder="เช่น สมชาย ตัวอย่าง"
+                      placeholder={t('assets.admin.holderNamePlaceholder')}
                       value={addForm.holder_name}
                       onChange={(e) =>
                         setAddForm((p) => ({
@@ -786,7 +786,7 @@ export default function AdminAssetsPage() {
                 className="ast-btn ast-btn--secondary"
                 onClick={() => setIsAddOpen(false)}
               >
-                ยกเลิก
+                {t('assets.admin.cancel')}
               </button>
               <button
                 type="submit"
@@ -794,8 +794,8 @@ export default function AdminAssetsPage() {
                 disabled={addSaving}
               >
                 {addSaving
-                  ? "กำลังบันทึก..."
-                  : "บันทึกทรัพย์สินและสร้าง QR Code"}
+                  ? t('assets.admin.saving')
+                  : t('assets.admin.saveAndQr')}
               </button>
             </div>
           </form>
@@ -806,15 +806,15 @@ export default function AdminAssetsPage() {
           {summary && (
             <section
               className="ast-card"
-              aria-label="ภาพรวมทรัพย์สินตามสถานะและหมวดหมู่"
+              aria-label={t('assets.admin.overviewTitle')}
             >
               <div className="ast-card__head">
                 <div>
                   <h2 className="ast-card__title">
-                    ภาพรวมทรัพย์สินตามสถานะและหมวดหมู่
+                    {t('assets.admin.overviewTitle')}
                   </h2>
                   <p className="ast-muted">
-                    สัดส่วนคลังรวมและแยกตามประเภทอุปกรณ์ที่ยังใช้งานอยู่
+                    {t('assets.admin.overviewSub')}
                   </p>
                 </div>
               </div>
@@ -835,8 +835,8 @@ export default function AdminAssetsPage() {
                     return (
                       <div key={cat.type} className="ast-cat-box">
                         <div className="ast-cat-head">
-                          <span className="ast-cat-name">{cat.label}</span>
-                          <span className="ast-cat-tot">{cat.total} ชิ้น</span>
+                          <span className="ast-cat-name">{getTypeLabel(cat.type, t)}</span>
+                          <span className="ast-cat-tot">{t("assets.admin.items", { count: cat.total })}</span>
                         </div>
                         <div className="ast-stack-bar">
                           <div
@@ -853,9 +853,9 @@ export default function AdminAssetsPage() {
                           />
                         </div>
                         <div className="ast-cat-leg">
-                          <span>ใช้งาน {cat.borrowed}</span>
-                          <span>· คลัง {cat.available}</span>
-                          {cat.repair > 0 && <span>· ซ่อม {cat.repair}</span>}
+                          <span>{t("assets.admin.catInUse", { count: cat.borrowed })}</span>
+                          <span>{t("assets.admin.catInStock", { count: cat.available })}</span>
+                          {cat.repair > 0 && <span>{t("assets.admin.catRepair", { count: cat.repair })}</span>}
                         </div>
                       </div>
                     );
@@ -866,12 +866,12 @@ export default function AdminAssetsPage() {
           )}
 
           {/* Asset Registry Table */}
-          <section className="ast-card" aria-label="ทะเบียนทรัพย์สินทั้งหมด">
+          <section className="ast-card" aria-label={t('assets.admin.registryTitle')}>
             <div className="ast-card__head">
               <div>
-                <h2 className="ast-card__title">ทะเบียนทรัพย์สินทั้งหมด</h2>
+                <h2 className="ast-card__title">{t('assets.admin.registryTitle')}</h2>
                 <p className="ast-muted">
-                  คลิกการ์ดด้านบนหรือใช้ตัวกรองเพื่อค้นหารายการที่ต้องการ
+                  {t('assets.admin.registrySub')}
                 </p>
               </div>
               <div className="ast-controls">
@@ -879,8 +879,8 @@ export default function AdminAssetsPage() {
                   id={searchId}
                   type="search"
                   className="ast-input"
-                  aria-label="ค้นหารหัส ชื่อ หรือผู้ถือครอง"
-                  placeholder="ค้นหารหัส AST-xxxx ชื่อ หรือผู้ถือครอง..."
+                  aria-label={t('assets.admin.searchAria')}
+                  placeholder={t('assets.admin.searchPlaceholder')}
                   value={filters.search}
                   onChange={(e) =>
                     setFilters((p) => ({ ...p, search: e.target.value }))
@@ -889,32 +889,32 @@ export default function AdminAssetsPage() {
                 <select
                   id={typeFilterId}
                   className="ast-select"
-                  aria-label="กรองตามประเภท"
+                  aria-label={t('assets.admin.typeFilterAria')}
                   value={filters.type}
                   onChange={(e) =>
                     setFilters((p) => ({ ...p, type: e.target.value }))
                   }
                 >
-                  <option value="ALL">ทุกประเภทอุปกรณ์</option>
-                  {ASSET_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
+                  <option value="ALL">{t('assets.admin.allTypes')}</option>
+                  {ASSET_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {getTypeLabel(type.value, t)}
                     </option>
                   ))}
                 </select>
                 <select
                   id={statusFilterId}
                   className="ast-select"
-                  aria-label="กรองตามสถานะ"
+                  aria-label={t('assets.admin.statusFilterAria')}
                   value={filters.status}
                   onChange={(e) =>
                     setFilters((p) => ({ ...p, status: e.target.value }))
                   }
                 >
-                  <option value="ALL">ทุกสถานะ</option>
+                  <option value="ALL">{t('assets.admin.allStatuses')}</option>
                   {ASSET_STATUSES.map((s) => (
                     <option key={s.value} value={s.value}>
-                      {s.label}
+                      {getStatusMeta(s.value, t).label}
                     </option>
                   ))}
                 </select>
@@ -929,7 +929,7 @@ export default function AdminAssetsPage() {
                       }))
                     }
                   />
-                  <span>เฉพาะใกล้หมดประกัน</span>
+                  <span>{t('assets.admin.warrantyOnly')}</span>
                 </label>
               </div>
             </div>
@@ -939,7 +939,7 @@ export default function AdminAssetsPage() {
               rows={rows}
               rowKey={(r) => r.id}
               loading={loading}
-              emptyMessage="ไม่พบรายการทรัพย์สินที่ตรงตามเงื่อนไข"
+              emptyMessage={t('assets.admin.empty')}
             />
           </section>
         </>
@@ -951,7 +951,7 @@ export default function AdminAssetsPage() {
           className="ast-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="แก้ไขข้อมูลทรัพย์สิน"
+          aria-label={t('assets.admin.editAria')}
           onClick={(e) => {
             if (e.target === e.currentTarget) setEditAsset(null);
           }}
@@ -960,10 +960,10 @@ export default function AdminAssetsPage() {
             <div className="ast-modal__head">
               <div>
                 <h2 className="ast-card__title">
-                  แก้ไขทรัพย์สิน ({editAsset.asset_code})
+                  {t("assets.admin.editTitle", { code: editAsset.asset_code })}
                 </h2>
                 <p className="ast-muted">
-                  {editAsset.company_name} · {getTypeLabel(editAsset.type)}
+                  {editAsset.company_name} · {getTypeLabel(editAsset.type, t)}
                 </p>
               </div>
               <button
@@ -971,7 +971,7 @@ export default function AdminAssetsPage() {
                 className="ast-btn ast-btn--secondary"
                 onClick={() => setEditAsset(null)}
               >
-                ปิด
+                {t('assets.admin.close')}
               </button>
             </div>
 
@@ -980,7 +980,7 @@ export default function AdminAssetsPage() {
             <form onSubmit={handleEditSubmit} className="ast-page">
               <div className="ast-form-grid ast-form-grid--2">
                 <div className="ast-field ast-field--full">
-                  <label htmlFor="ast-ed-name">ชื่อ / รุ่นทรัพย์สิน *</label>
+                  <label htmlFor="ast-ed-name">{t('assets.admin.nameLabel')}</label>
                   <input
                     id="ast-ed-name"
                     type="text"
@@ -993,7 +993,7 @@ export default function AdminAssetsPage() {
                   />
                 </div>
                 <div className="ast-field">
-                  <label htmlFor="ast-ed-status">สถานะทรัพย์สิน *</label>
+                  <label htmlFor="ast-ed-status">{t('assets.admin.statusLabel')}</label>
                   <select
                     id="ast-ed-status"
                     className="ast-select"
@@ -1004,13 +1004,13 @@ export default function AdminAssetsPage() {
                   >
                     {ASSET_STATUSES.map((s) => (
                       <option key={s.value} value={s.value}>
-                        {s.label}
+                        {getStatusMeta(s.value, t).label}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div className="ast-field">
-                  <label htmlFor="ast-ed-warranty">วันหมดประกัน</label>
+                  <label htmlFor="ast-ed-warranty">{t('assets.admin.colWarranty')}</label>
                   <input
                     id="ast-ed-warranty"
                     type="date"
@@ -1025,7 +1025,7 @@ export default function AdminAssetsPage() {
                   />
                 </div>
                 <div className="ast-field ast-field--full">
-                  <label htmlFor="ast-ed-cond">สภาพอุปกรณ์ *</label>
+                  <label htmlFor="ast-ed-cond">{t('assets.admin.conditionLabel')}</label>
                   <input
                     id="ast-ed-cond"
                     type="text"
@@ -1041,7 +1041,7 @@ export default function AdminAssetsPage() {
                   <>
                     <div className="ast-field">
                       <label htmlFor="ast-ed-hcode">
-                        รหัสพนักงานผู้ถือครอง
+                        {t('assets.admin.holderCode')}
                       </label>
                       <input
                         id="ast-ed-hcode"
@@ -1057,7 +1057,7 @@ export default function AdminAssetsPage() {
                       />
                     </div>
                     <div className="ast-field">
-                      <label htmlFor="ast-ed-hname">ชื่อผู้ถือครอง</label>
+                      <label htmlFor="ast-ed-hname">{t('assets.admin.holderNameShort')}</label>
                       <input
                         id="ast-ed-hname"
                         type="text"
@@ -1081,14 +1081,14 @@ export default function AdminAssetsPage() {
                   className="ast-btn ast-btn--secondary"
                   onClick={() => setEditAsset(null)}
                 >
-                  ยกเลิก
+                  {t('assets.admin.cancel')}
                 </button>
                 <button
                   type="submit"
                   className="ast-btn ast-btn--primary"
                   disabled={editSaving}
                 >
-                  {editSaving ? "กำลังบันทึก..." : "บันทึกการแก้ไข"}
+                  {editSaving ? t('assets.admin.saving') : t('assets.admin.saveEdit')}
                 </button>
               </div>
             </form>
@@ -1102,7 +1102,7 @@ export default function AdminAssetsPage() {
           className="ast-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="QR Code ทรัพย์สิน"
+          aria-label={t('assets.admin.qrTitle')}
           onClick={(e) => {
             if (e.target === e.currentTarget) setQrAsset(null);
           }}
@@ -1110,7 +1110,7 @@ export default function AdminAssetsPage() {
           <div className="ast-modal ast-modal--narrow">
             <div className="ast-modal__head">
               <div>
-                <h2 className="ast-card__title">QR Code ทรัพย์สิน</h2>
+                <h2 className="ast-card__title">{t('assets.admin.qrTitle')}</h2>
                 <p className="ast-muted">{qrAsset.name}</p>
               </div>
               <button
@@ -1118,19 +1118,19 @@ export default function AdminAssetsPage() {
                 className="ast-btn ast-btn--secondary"
                 onClick={() => setQrAsset(null)}
               >
-                ปิด
+                {t('assets.admin.close')}
               </button>
             </div>
             <div className="ast-qr-box">
-              <AssetQrSvg code={qrAsset.asset_code} />
+              <AssetQrSvg code={qrAsset.asset_code} label={t("assets.my.qrTitle")} />
               <div className="ast-mono">{qrAsset.asset_code}</div>
               <p className="ast-muted">
                 {qrAsset.company_name} ·{" "}
                 {qrAsset.holder_name
-                  ? `ผู้ถือครอง: ${qrAsset.holder_name}`
-                  : "อยู่คลังบริษัท"}
+                  ? t("assets.admin.holderPart", { name: qrAsset.holder_name })
+                  : t("assets.my.inStock")}
                 {qrAsset.warranty_expires_at
-                  ? ` · ประกัน: ${formatDate(qrAsset.warranty_expires_at)}`
+                  ? t("assets.admin.warrantyPart", { date: formatDate(qrAsset.warranty_expires_at) })
                   : ""}
               </p>
             </div>

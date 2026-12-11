@@ -1,17 +1,11 @@
-// ข้อความและรูปแบบวันเวลาของหน้าลงเวลา (Feature 4) · แยกจาก attendanceShared.jsx เพื่อให้ Fast Refresh ทำงานได้
-
-export const STATUS_LABELS = {
-  on_time: 'ตรงเวลา',
-  late: 'สาย',
-  absent_half_morning: 'ขาดครึ่งเช้า',
-}
-
-export const CORRECTION_LABELS = { pending: 'รออนุมัติ', approved: 'อนุมัติแล้ว', rejected: 'ไม่อนุมัติ' }
+// รูปแบบวันเวลาของหน้าลงเวลา (Feature 4) · แยกจาก attendanceShared.jsx เพื่อให้ Fast Refresh ทำงานได้
+// ชื่อสถานะย้ายไป i18n (attendance.status / attendance.correctionStatus) · วันเวลาจัดรูปแบบตามภาษาที่เลือก
+import { activeLocale } from '../i18n/index.js'
 
 /** เวลาแสดงตามเขต Asia/Bangkok เสมอ ไม่ขึ้นกับเขตเวลาของเครื่อง */
 export function formatTime(iso, withSeconds = false) {
   if (!iso) return '-'
-  return new Date(iso).toLocaleTimeString('th-TH', {
+  return new Date(iso).toLocaleTimeString(activeLocale(), {
     timeZone: 'Asia/Bangkok',
     hour: '2-digit',
     minute: '2-digit',
@@ -21,7 +15,7 @@ export function formatTime(iso, withSeconds = false) {
 
 export function formatDate(ymd) {
   if (!ymd) return '-'
-  return new Date(`${ymd}T00:00:00+07:00`).toLocaleDateString('th-TH', {
+  return new Date(`${ymd}T00:00:00+07:00`).toLocaleDateString(activeLocale(), {
     timeZone: 'Asia/Bangkok',
     weekday: 'short',
     day: 'numeric',
