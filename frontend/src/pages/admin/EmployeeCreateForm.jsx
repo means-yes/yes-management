@@ -1,17 +1,12 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import {
   CREATE_ACCOUNT_ROLE_OPTIONS,
-  EMPLOYEE_TYPE_OPTIONS,
-  EMPLOYMENT_TYPE_OPTIONS,
-  GENDER_OPTIONS,
-  MANPOWER_TYPE_OPTIONS,
-  NATIONALITY_OPTIONS,
-  TITLE_PREFIX_OPTIONS,
   createEmployee,
   listHolidayCalendars,
   normalizeEmployeeError,
 } from '../../api/employees.js'
 import { getSystemSettings } from '../../api/settings.js'
+import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 import {
   ErrorMessage,
   FormField,
@@ -62,12 +57,13 @@ function createInitialForm(defaultCompanyId) {
     team_id: '',
     position_id: '',
     job_level: 'พนักงาน',
+    // สถานที่ทำงานเริ่มต้นที่บริษัทที่สังกัดเสมอ
+    work_place: 'office',
     employee_type: 'พนักงานทดลองงาน',
     employment_type: 'รายเดือน',
     manpower_type: 'ใหม่',
     start_date: '',
     contract_end_date: '',
-    location_id: '',
     calendar_id: '',
     work_in_time: '',
     work_out_time: '',
@@ -80,11 +76,19 @@ export default function EmployeeCreateForm({
   companies = [],
   teams = [],
   positions = [],
-  locations = [],
   onCancel,
   onCreated,
 }) {
   const baseId = useId()
+  // ตัวเลือกของฟอร์มมาจาก Backend (GET /v1/employees/options) ไม่ hard-code ในหน้าจอ
+  const { options: empOptions, error: optionsError, retry: retryOptions } = useEmployeeOptions()
+  const NATIONALITY_OPTIONS = empOptions.nationality_types
+  const TITLE_PREFIX_OPTIONS = empOptions.title_prefixes.map((o) => o.value)
+  const GENDER_OPTIONS = empOptions.genders
+  const JOB_LEVEL_OPTIONS = empOptions.job_levels.map((o) => o.label)
+  const EMPLOYEE_TYPE_OPTIONS = empOptions.employee_types.map((o) => o.label)
+  const EMPLOYMENT_TYPE_OPTIONS = empOptions.employment_types.map((o) => o.label)
+  const MANPOWER_TYPE_OPTIONS = empOptions.manpower_types.map((o) => o.label)
   const defaultCompanyId = isSuperAdmin
     ? companies[0]?.id ?? userCompanyId ?? ''
     : userCompanyId ?? companies[0]?.id ?? ''
@@ -112,12 +116,6 @@ export default function EmployeeCreateForm({
     () =>
       positions.filter((p) => !form.company_id || String(p.company_id) === String(form.company_id)),
     [positions, form.company_id],
-  )
-
-  const filteredLocations = useMemo(
-    () =>
-      locations.filter((l) => !form.company_id || String(l.company_id) === String(form.company_id)),
-    [locations, form.company_id],
   )
 
   // โหลด system-settings และปฏิทินวันหยุดของบริษัทที่เลือก (ห้าม hard-code เวลางาน)
@@ -183,17 +181,12 @@ export default function EmployeeCreateForm({
       (p) =>
         String(p.company_id) === String(nextCompanyId) && String(p.id) === String(form.position_id),
     )
-    const validLoc = locations.some(
-      (l) =>
-        String(l.company_id) === String(nextCompanyId) && String(l.id) === String(form.location_id),
-    )
 
     setForm((prev) => ({
       ...prev,
       company_id: nextCompanyId,
       team_id: validTeam ? prev.team_id : '',
       position_id: validPos ? prev.position_id : '',
-      location_id: validLoc ? prev.location_id : '',
       calendar_id: '',
     }))
 
@@ -311,7 +304,6 @@ export default function EmployeeCreateForm({
     if (!form.position_id) errors.position_id = 'กรุณาเลือกตำแหน่งงาน'
     if (!form.employee_type) errors.employee_type = 'กรุณาเลือกประเภทพนักงาน'
     if (!form.start_date) errors.start_date = 'กรุณาระบุวันเริ่มงาน'
-    if (!form.location_id) errors.location_id = 'กรุณาเลือกสถานที่ทำงาน / จุดลงเวลา'
     if (!form.calendar_id) errors.calendar_id = 'กรุณาเลือกปฏิทินวันหยุด'
     if (!form.work_in_time) {
       errors.work_in_time = 'กรุณาระบุเวลาเข้างานรายบุคคล'
@@ -381,7 +373,9 @@ export default function EmployeeCreateForm({
           company_id: Number(form.company_id),
           team_id: Number(form.team_id),
           position_id: Number(form.position_id),
-          location_id: Number(form.location_id),
+          // ไม่ผูกจุดลงเวลารายคน check in ได้ทุกจุดของบริษัท
+          location_id: null,
+          work_place: form.work_place,
           job_level: form.job_level.trim(),
           start_date: form.start_date,
         },
@@ -1053,13 +1047,18 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField label="ระดับตำแหน่ง (Job Level)" htmlFor={`${baseId}-level`}>
-              <input
+              <select
                 id={`${baseId}-level`}
-                type="text"
                 className="input-control"
                 value={form.job_level}
                 onChange={(e) => updateField('job_level', e.target.value)}
-              />
+              >
+                {JOB_LEVEL_OPTIONS.map((level) => (
+                  <option key={level} value={level}>
+                    {level}
+                  </option>
+                ))}
+              </select>
             </FormField>
 
             <FormField label="ประเภทการจ้างงาน / อัตรากำลัง" htmlFor={`${baseId}-empmode`}>
@@ -1093,22 +1092,25 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField
-              label="สถานที่ทำงาน / จุดลงเวลา"
+              label="สถานที่ทำงาน"
               htmlFor={`${baseId}-loc`}
-              required
-              error={fieldErrors.location_id}
+              helperText={
+                form.work_place === 'wfh'
+                  ? 'Work From Home: check in ได้จากทุกที่ ไม่ตรวจ Wi‑Fi และ GPS แต่ยังคิดสายตามกติกาบริษัท'
+                  : 'พนักงาน check in ได้ทุกจุดลงเวลาของบริษัท ซึ่งตั้งไว้ในหน้าองค์กร'
+              }
             >
               <select
                 id={`${baseId}-loc`}
                 className="input-control"
-                value={form.location_id}
-                onChange={(e) => updateField('location_id', e.target.value)}
-                aria-invalid={Boolean(fieldErrors.location_id)}
+                value={form.work_place}
+                onChange={(e) => updateField('work_place', e.target.value)}
               >
-                <option value="">-- เลือกสถานที่ทำงาน --</option>
-                {filteredLocations.map((l) => (
-                  <option key={l.id} value={String(l.id)}>
-                    {l.name}
+                {(empOptions.work_places.length ? empOptions.work_places : [{ value: 'office', label: 'บริษัทที่สังกัด' }]).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.value === 'office' && selectedCompany
+                      ? [selectedCompany.name, selectedCompany.branch].filter(Boolean).join(' — ')
+                      : o.label}
                   </option>
                 ))}
               </select>
@@ -1223,6 +1225,14 @@ export default function EmployeeCreateForm({
           title="ไม่สามารถบันทึกข้อมูลพนักงานได้"
           error={submitError}
           onDismiss={() => setSubmitError(null)}
+          showCode
+        />
+      )}
+
+      {optionsError && (
+        <ErrorMessage
+          error={{ message: 'โหลดตัวเลือกของฟอร์มพนักงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง', code: optionsError.code }}
+          onRetry={retryOptions}
           showCode
         />
       )}

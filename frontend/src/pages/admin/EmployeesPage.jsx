@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
-  EMPLOYEE_TYPE_OPTIONS,
   listEmployees,
   normalizeEmployeeError,
 } from '../../api/employees.js'
 import {
   listCompanies,
-  listOfficeLocations,
   listPositions,
   listTeams,
 } from '../../api/organization.js'
@@ -16,7 +14,9 @@ import { ROLE_LABELS, ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import EmployeeCreateForm from './EmployeeCreateForm.jsx'
 import EmployeeDetailModal from './EmployeeDetailModal.jsx'
+import RehireModal from './RehireModal.jsx'
 import ResignModal from './ResignModal.jsx'
+import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 import './users.css'
 import './employees.css'
 
@@ -36,6 +36,9 @@ export default function EmployeesPage() {
   const canManage = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
   const isSuperAdmin = role === ROLES.SA
   const isLeadReadOnly = role === ROLES.LEAD
+  // ตัวกรองประเภทพนักงานจาก Backend (GET /v1/employees/options) · Lead ไม่มีสิทธิ์เรียก จึงไม่แสดงตัวกรองนี้
+  const { options: empOptions } = useEmployeeOptions()
+  const EMPLOYEE_TYPE_OPTIONS = canManage ? empOptions.employee_types.map((o) => o.label) : []
 
   const [employees, setEmployees] = useState([])
   const [meta, setMeta] = useState({
@@ -62,12 +65,12 @@ export default function EmployeesPage() {
   const [companies, setCompanies] = useState([])
   const [teams, setTeams] = useState([])
   const [positions, setPositions] = useState([])
-  const [locations, setLocations] = useState([])
 
   // UI Mode
   const [showCreateWizard, setShowCreateWizard] = useState(false)
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(null)
   const [resignTarget, setResignTarget] = useState(null)
+  const [rehireTarget, setRehireTarget] = useState(null)
 
   // ปุ่ม + เพิ่มพนักงาน ใน Topbar (แสดงเฉพาะ SA/ADMIN/HR และซ่อนขณะเปิด Wizard)
   useEffect(() => {
@@ -91,16 +94,15 @@ export default function EmployeesPage() {
     return () => setHeaderActions(null)
   }, [setHeaderActions, canManage, showCreateWizard])
 
-  // โหลด Master Data ครั้งเดียว (Companies, Teams, Positions, Locations)
+  // โหลด Master Data ครั้งเดียว (Companies, Teams, Positions) · ไม่โหลดจุดลงเวลา เพราะไม่ผูกจุดรายคนแล้ว
   useEffect(() => {
     let cancelled = false
-    Promise.all([listCompanies(), listTeams(), listPositions(), listOfficeLocations()])
-      .then(([compRes, teamRes, posRes, locRes]) => {
+    Promise.all([listCompanies(), listTeams(), listPositions()])
+      .then(([compRes, teamRes, posRes]) => {
         if (cancelled) return
         setCompanies(compRes?.data || [])
         setTeams(teamRes?.data || [])
         setPositions(posRes?.data || [])
-        setLocations(locRes?.data || [])
       })
       .catch(() => {
         // ไม่บล็อกตารางหลักหาก master data บางรายการไม่พร้อม
@@ -224,6 +226,16 @@ export default function EmployeesPage() {
     setFeedback({
       type: 'success',
       message: response?.message || `บันทึกการแก้ไขข้อมูลพนักงานรหัส ${code} เรียบร้อยแล้ว`,
+    })
+  }
+
+  function handleEmployeeRehired(response) {
+    setRehireTarget(null)
+    triggerReload(false)
+    const code = response?.data?.employee_code || ''
+    setFeedback({
+      type: 'success',
+      message: response?.message || `รับพนักงานรหัส ${code} กลับเข้าทำงานเรียบร้อยแล้ว`,
     })
   }
 
@@ -354,6 +366,15 @@ export default function EmployeesPage() {
                 onClick={() => setResignTarget(row)}
               >
                 ลาออก
+              </button>
+            )}
+            {canManage && row.status === 'resigned' && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setRehireTarget(row)}
+              >
+                รับกลับเข้าทำงาน
               </button>
             )}
           </div>
@@ -507,7 +528,6 @@ export default function EmployeesPage() {
           companies={companies}
           teams={teams}
           positions={positions}
-          locations={locations}
           onCancel={() => setShowCreateWizard(false)}
           onCreated={handleEmployeeCreated}
         />
@@ -567,9 +587,19 @@ export default function EmployeesPage() {
         canManage={canManage}
         teams={teams}
         positions={positions}
-        locations={locations}
         onClose={() => setSelectedEmployeeId(null)}
         onSaved={handleEmployeeSaved}
+      />
+
+      {/* Rehire Modal (รหัสเดิม รอบการจ้างใหม่) */}
+      <RehireModal
+        employee={rehireTarget}
+        isSuperAdmin={isSuperAdmin}
+        companies={companies}
+        teams={teams}
+        positions={positions}
+        onClose={() => setRehireTarget(null)}
+        onRehired={handleEmployeeRehired}
       />
 
       {/* Resign Confirmation Modal */}

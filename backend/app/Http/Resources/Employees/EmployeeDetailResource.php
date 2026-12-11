@@ -68,6 +68,8 @@ class EmployeeDetailResource extends JsonResource
             'profile' => $profile ? [
                 ...$profile->only(['nationality_type', 'title_prefix', 'first_name_th', 'last_name_th', 'first_name_en',
                     'last_name_en', 'nickname_th', 'nickname_en', 'gender']),
+                // ชื่อเพศสำหรับหน้าโปรไฟล์ของตนเอง (Employee และ Lead เรียก GET /employees/options ไม่ได้)
+                'gender_label' => EmployeeOptions::label(EmployeeOptions::GENDERS, $profile->gender),
                 'birth_date' => $profile->birth_date?->format('Y-m-d'),
                 'full_name_th' => $profile->fullNameTh(),
                 'national_id_masked' => SensitiveNumber::mask($profile->national_id),
@@ -94,6 +96,8 @@ class EmployeeDetailResource extends JsonResource
                 'team_name' => $org?->team?->name,
                 'location_id' => $org?->location_id,
                 'location_name' => $org?->location?->name,
+                'work_place' => $org?->work_place ?? 'office',
+                'work_place_label' => ($org?->work_place ?? 'office') === 'wfh' ? EmployeeOptions::WORK_PLACES['wfh'] : ($org?->company?->label() ?? EmployeeOptions::WORK_PLACES['office']),
                 'job_level' => $org?->job_level,
                 'job_level_label' => EmployeeOptions::label(EmployeeOptions::JOB_LEVELS, $org?->job_level),
                 'start_date' => $org?->start_date?->format('Y-m-d'),

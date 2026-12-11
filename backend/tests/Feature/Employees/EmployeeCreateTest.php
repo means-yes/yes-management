@@ -4,6 +4,7 @@ namespace Tests\Feature\Employees;
 
 use App\Models\AuditLog;
 use App\Models\Employee;
+use App\Models\EmployeeOrg;
 use App\Models\EmploymentPeriod;
 use App\Models\HolidayCalendar;
 use App\Models\OfficeLocation;
@@ -146,6 +147,59 @@ class EmployeeCreateTest extends EmployeeTestCase
         $this->as('hr')->postJson('/api/v1/employees/validate-step', ['step' => 4])->assertStatus(422);
 
         $this->assertSame(0, Employee::whereHas('profile')->count());
+    }
+
+    public function test_new_employee_is_not_bound_to_a_checkin_location(): void
+    {
+        // สถานที่ทำงานคือบริษัทที่สังกัด · ไม่บังคับและไม่เก็บจุด check in รายคน (check in ได้ทุกจุดของบริษัท)
+        $payload = $this->payload();
+        unset($payload['employment']['location_id']);
+        $id = $this->as('hr')->postJson('/api/v1/employees', $payload)->assertCreated()->json('data.id');
+        $this->assertNull(EmployeeOrg::where('employee_id', $id)->value('location_id'));
+
+        // หน้าเว็บรุ่นเก่าที่ยังส่งจุดมา ระบบรับได้แต่ไม่ผูกจุดรายคน
+        $id = $this->as('hr')->postJson('/api/v1/employees', $this->payload())->assertCreated()->json('data.id');
+        $this->assertNull(EmployeeOrg::where('employee_id', $id)->value('location_id'));
+    }
+
+    public function test_job_level_ceo_label(): void
+    {
+        $this->as('hr')->getJson('/api/v1/employees/options')->assertOk()
+            ->assertJsonPath('data.job_levels.0', ['value' => 'ceo', 'label' => 'ประธานเจ้าหน้าที่บริหาร / CEO']);
+    }
+
+    public function test_work_place_defaults_to_company_and_accepts_work_from_home(): void
+    {
+        $this->as('hr')->getJson('/api/v1/employees/options')->assertOk()
+            ->assertJsonPath('data.work_places', [
+                ['value' => 'office', 'label' => 'บริษัทที่สังกัด'],
+                ['value' => 'wfh', 'label' => 'Work From Home'],
+            ]);
+
+        // ไม่ส่งมา = บริษัทที่สังกัด
+        $id = $this->as('hr')->postJson('/api/v1/employees', $this->payload())->assertCreated()->json('data.id');
+        $this->assertSame('office', EmployeeOrg::where('employee_id', $id)->value('work_place'));
+        $this->as('hr')->getJson("/api/v1/employees/{$id}")->assertOk()
+            ->assertJsonPath('data.employment.work_place', 'office')
+            ->assertJsonPath('data.employment.work_place_label', $this->companyA->fresh()->label());
+
+        $id = $this->as('hr')->postJson('/api/v1/employees', $this->payload(null, ['employment' => ['work_place' => 'wfh']]))
+            ->assertCreated()->json('data.id');
+        $this->assertSame('wfh', EmployeeOrg::where('employee_id', $id)->value('work_place'));
+        $this->as('hr')->getJson("/api/v1/employees/{$id}")->assertOk()
+            ->assertJsonPath('data.employment.work_place_label', 'Work From Home');
+
+        $this->as('hr')->postJson('/api/v1/employees', $this->payload(null, ['employment' => ['work_place' => 'moon']]))
+            ->assertStatus(422)->assertJsonValidationErrors(['employment.work_place']);
+    }
+
+    public function test_profile_includes_gender_label_for_own_profile_page(): void
+    {
+        // Employee และ Lead เรียก /employees/options ไม่ได้ จึงส่งชื่อเพศมากับข้อมูลโปรไฟล์ของตนเอง
+        $employee = $this->createEmployee(overrides: ['profile' => ['gender' => 'female']]);
+        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}")->assertOk()
+            ->assertJsonPath('data.profile.gender', 'female')
+            ->assertJsonPath('data.profile.gender_label', 'หญิง');
     }
 
     public function test_options_and_access_by_role(): void

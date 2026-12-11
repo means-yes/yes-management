@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Models\EmergencyContact;
 use App\Models\Employee;
 use App\Models\EmployeeAddress;
+use App\Models\EmployeeOrg;
 use App\Models\EmployeeProfile;
 use App\Models\EmploymentPeriod;
 use App\Models\Role;
@@ -263,7 +264,10 @@ class EmployeeWriter
             'company_id' => $employment['company_id'],
             'team_id' => $employment['team_id'] ?? null,
             'position_id' => $employment['position_id'],
-            'location_id' => $employment['location_id'],
+            // ไม่ผูกจุด check in รายคน (ตัดสินใจ 11 ธ.ค. 2569) สถานที่ทำงานคือบริษัทที่สังกัด
+            'location_id' => null,
+            // ไม่ส่งมา = คงค่าเดิม หรือบริษัทที่สังกัดสำหรับพนักงานใหม่ (ค่าเริ่มต้น) · wfh = Work From Home
+            'work_place' => $employment['work_place'] ?? $org->work_place ?? EmployeeOrg::WORK_PLACE_OFFICE,
             'job_level' => $employment['job_level'],
             'start_date' => $employment['start_date'],
         ]);

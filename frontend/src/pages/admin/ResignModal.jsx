@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import {
-  RESIGN_REASON_OPTIONS,
   getEmployee,
   normalizeEmployeeError,
   resignEmployee,
 } from '../../api/employees.js'
 import { ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 
 export default function ResignModal({ employee, onClose, onResigned }) {
   if (!employee) return null
@@ -20,6 +20,8 @@ export default function ResignModal({ employee, onClose, onResigned }) {
 }
 
 function ResignModalContent({ employee, onClose, onResigned }) {
+  // เหตุผลการสิ้นสุดการจ้างจาก Backend (GET /v1/employees/options · end_reasons)
+  const RESIGN_REASON_OPTIONS = useEmployeeOptions().options.end_reasons
   const baseId = useId()
   const titleId = `${baseId}-title`
   const cancelBtnRef = useRef(null)

@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import {
-  GENDER_LABELS,
   formatAddress,
   getMyProfile,
   normalizeEmployeeError,
@@ -295,7 +294,7 @@ export default function ProfilePage() {
                 <div className="kv-item">
                   <div className="kv-k">เพศ</div>
                   <div className="kv-v">
-                    {GENDER_LABELS[profile?.profile?.gender] || profile?.profile?.gender || 'ไม่ได้ระบุ'}
+                    {profile?.profile?.gender_label || profile?.profile?.gender || 'ไม่ได้ระบุ'}
                   </div>
                 </div>
                 <div className="kv-item kv-item--full">
@@ -535,8 +534,12 @@ export default function ProfilePage() {
                   </div>
                 </div>
                 <div className="kv-item kv-item--full">
-                  <div className="kv-k">สถานที่ทำงาน / จุดลงเวลา</div>
-                  <div className="kv-v">{profile?.org?.location_name || 'ไม่ได้ระบุ'}</div>
+                  <div className="kv-k">สถานที่ทำงาน</div>
+                  <div className="kv-v">
+                    {profile?.org?.work_place === 'wfh'
+                      ? 'Work From Home'
+                      : [profile?.org?.company_name, profile?.org?.branch].filter(Boolean).join(' — ') || 'ไม่ได้ระบุ'}
+                  </div>
                 </div>
                 <div className="kv-item kv-item--full">
                   <div className="kv-k">ปฏิทินวันหยุดที่อ้างอิง</div>

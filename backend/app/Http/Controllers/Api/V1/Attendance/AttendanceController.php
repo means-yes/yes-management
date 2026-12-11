@@ -55,6 +55,8 @@ class AttendanceController extends Controller
             // test-plan L12: แจ้งเตือนก่อนเวลาเข้างานของบริษัทตาม reminder_minutes (ช่องทางส่งอยู่ใน Feature 11)
             'reminder_at' => LateRule::reminderTime($setting->work_start, $setting->reminder_minutes),
             'year_summary' => AttendanceRecorder::yearSummary($employee, $now->year, $setting),
+            // wfh = check in ไม่ตรวจจุดลงเวลา หน้าจอจึงข้ามการตรวจ Wi-Fi และ GPS
+            'work_place' => $employee->org?->work_place ?? 'office',
             // จุด check in ของพนักงาน (เงื่อนไขเดียวกับตอนตรวจ) ให้หน้าจอแสดงรัศมีและให้เครื่องมือทดสอบใช้พิกัด · ไม่ส่ง IP ของ Wi-Fi
             'checkin_locations' => AttendanceRecorder::checkinLocations($employee)->map(fn (OfficeLocation $l) => [
                 'id' => $l->id,

@@ -1,16 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
-  EMPLOYEE_TYPE_OPTIONS,
-  EMPLOYMENT_TYPE_OPTIONS,
-  GENDER_LABELS,
-  GENDER_OPTIONS,
-  RESIGN_REASON_LABELS,
-  TITLE_PREFIX_OPTIONS,
+  optionLabel,
   getEmployee,
   listHolidayCalendars,
   normalizeEmployeeError,
   updateEmployee,
 } from '../../api/employees.js'
+import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 import {
   adjustEmployeeLeaveQuota,
   formatDays,
@@ -66,6 +62,7 @@ function buildFormFromDetail(detail) {
     team_id: detail.org?.team_id ? String(detail.org.team_id) : '',
     position_id: detail.org?.position_id ? String(detail.org.position_id) : '',
     location_id: detail.org?.location_id ? String(detail.org.location_id) : '',
+    work_place: detail.org?.work_place || 'office',
     job_level: detail.org?.job_level || '',
     start_date: detail.org?.start_date || '',
     calendar_id: detail.employment?.calendar_id ? String(detail.employment.calendar_id) : '',
@@ -81,7 +78,6 @@ export default function EmployeeDetailModal({
   canManage,
   teams = [],
   positions = [],
-  locations = [],
   onClose,
   onSaved,
 }) {
@@ -93,7 +89,6 @@ export default function EmployeeDetailModal({
       canManage={canManage}
       teams={teams}
       positions={positions}
-      locations={locations}
       onClose={onClose}
       onSaved={onSaved}
     />
@@ -105,10 +100,15 @@ function EmployeeDetailModalContent({
   canManage,
   teams,
   positions,
-  locations,
   onClose,
   onSaved,
 }) {
+  // ตัวเลือกจาก Backend (GET /v1/employees/options) ไม่ hard-code ในหน้าจอ
+  const { options: empOptions } = useEmployeeOptions()
+  const TITLE_PREFIX_OPTIONS = empOptions.title_prefixes.map((o) => o.value)
+  const GENDER_OPTIONS = empOptions.genders
+  const EMPLOYEE_TYPE_OPTIONS = empOptions.employee_types.map((o) => o.label)
+  const EMPLOYMENT_TYPE_OPTIONS = empOptions.employment_types.map((o) => o.label)
   const baseId = useId()
   const titleId = `${baseId}-title`
   const closeBtnRef = useRef(null)
@@ -208,10 +208,6 @@ function EmployeeDetailModalContent({
   const companyPositions = useMemo(
     () => positions.filter((p) => !companyId || Number(p.company_id) === Number(companyId)),
     [positions, companyId],
-  )
-  const companyLocations = useMemo(
-    () => locations.filter((l) => !companyId || Number(l.company_id) === Number(companyId)),
-    [locations, companyId],
   )
 
   function handleTabChange(nextTab) {
@@ -415,7 +411,9 @@ function EmployeeDetailModalContent({
         org: {
           team_id: Number(form.team_id),
           position_id: Number(form.position_id),
-          location_id: Number(form.location_id),
+          // ไม่ผูกจุดลงเวลารายคน check in ได้ทุกจุดของบริษัท
+          location_id: null,
+          work_place: form.work_place,
           job_level: form.job_level.trim(),
           start_date: form.start_date,
         },
@@ -727,7 +725,7 @@ function EmployeeDetailModalContent({
                         id={`${baseId}-d-gender`}
                         type="text"
                         className="input-control emp-readonly-input"
-                        value={GENDER_LABELS[form.gender] || form.gender}
+                        value={optionLabel(empOptions.genders, form.gender)}
                         readOnly
                       />
                     )}
@@ -1080,17 +1078,27 @@ function EmployeeDetailModalContent({
                     />
                   </FormField>
 
-                  <FormField label="สถานที่ทำงาน / จุดลงเวลา" htmlFor={`${baseId}-o-loc`}>
+                  <FormField
+                    label="สถานที่ทำงาน"
+                    htmlFor={`${baseId}-o-loc`}
+                    helperText={
+                      form.work_place === 'wfh'
+                        ? 'Work From Home: check in ได้จากทุกที่ ไม่ตรวจ Wi‑Fi และ GPS แต่ยังคิดสายตามกติกาบริษัท'
+                        : 'พนักงาน check in ได้ทุกจุดลงเวลาของบริษัท ซึ่งตั้งไว้ในหน้าองค์กร'
+                    }
+                  >
                     <select
                       id={`${baseId}-o-loc`}
                       className="input-control"
-                      value={form.location_id}
+                      value={form.work_place}
                       disabled={!canManage}
-                      onChange={(e) => updateField('location_id', e.target.value)}
+                      onChange={(e) => updateField('work_place', e.target.value)}
                     >
-                      {companyLocations.map((l) => (
-                        <option key={l.id} value={String(l.id)}>
-                          {l.name}
+                      {(empOptions.work_places.length ? empOptions.work_places : [{ value: 'office', label: 'บริษัทที่สังกัด' }]).map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.value === 'office'
+                            ? [detail?.org?.company_name, detail?.org?.branch].filter(Boolean).join(' — ') || o.label
+                            : o.label}
                         </option>
                       ))}
                     </select>
@@ -1203,7 +1211,7 @@ function EmployeeDetailModalContent({
                           <td>{period.end_date || '-'}</td>
                           <td>
                             {period.end_reason
-                              ? RESIGN_REASON_LABELS[period.end_reason] || period.end_reason
+                              ? optionLabel(empOptions.end_reasons, period.end_reason)
                               : '-'}
                           </td>
                           <td>

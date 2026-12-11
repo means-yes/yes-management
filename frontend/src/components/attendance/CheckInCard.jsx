@@ -61,7 +61,9 @@ export default function CheckInCard({
   const [checkingSignal, setCheckingSignal] = useState(false)
   // ข้อ 2 · GPS ก่อน check in: idle / checking / ready (มีพิกัด) / error · หลัง check in ใช้ผลที่ Backend ตรวจแล้ว
   // ยังไม่ check in: เริ่มที่ "กำลังตรวจสอบ" แล้ว effect ด้านล่างอ่านพิกัดให้อัตโนมัติ
-  const needsGpsCheck = !today?.check_in_at
+  // Work From Home: Backend ไม่ตรวจ Wi-Fi และ GPS จึงไม่ต้องขอตำแหน่ง
+  const isWfh = rules?.work_place === 'wfh'
+  const needsGpsCheck = !today?.check_in_at && !isWfh
   const [gpsState, setGpsState] = useState(() => ({
     status: needsGpsCheck ? 'checking' : 'idle',
     pos: null,
@@ -138,8 +140,11 @@ export default function CheckInCard({
     setActionError(null)
     setSuccessMsg('')
     try {
-      const pos = await getCurrentGpsPosition()
-      setGpsState({ status: 'ready', pos, errorMessage: null })
+      let pos = {}
+      if (!isWfh) {
+        pos = await getCurrentGpsPosition()
+        setGpsState({ status: 'ready', pos, errorMessage: null })
+      }
       const res = await checkIn(pos)
       setSuccessMsg('บันทึกเวลาเข้างานเรียบร้อยแล้ว')
       onAttendanceUpdated?.(res)
@@ -151,7 +156,7 @@ export default function CheckInCard({
     } finally {
       setSubmitting(false)
     }
-  }, [onAttendanceUpdated])
+  }, [onAttendanceUpdated, isWfh])
 
   const handleCheckOut = useCallback(async () => {
     setSubmitting(true)
@@ -193,6 +198,9 @@ export default function CheckInCard({
   const nearest = nearestLocation(gpsState.pos, rules?.checkin_locations)
   const accuracyText = gpsState.pos?.accuracy_m ? ` · ความแม่นยำ ±${gpsState.pos.accuracy_m} ม.` : ''
   const gpsCondition = (() => {
+    if (isWfh) {
+      return { variant: 'success', label: 'ไม่ต้องตรวจ', detail: 'Work From Home · check in ได้จากทุกที่ แต่ยังคิดสายตามกติกาบริษัท' }
+    }
     if (today?.check_in_at) {
       return { variant: 'success', label: 'ผ่าน', detail: `ผ่านการตรวจตำแหน่งตอน check in · ${radiusText}` }
     }
@@ -284,13 +292,13 @@ export default function CheckInCard({
           <div className="att-cond-box__top">
             <span className="att-cond-box__label">เงื่อนไข check in ข้อ 1 · Wi-Fi IP บริษัท</span>
             <StatusBadge
-              variant={today?.wifi_verified ? 'success' : 'warning'}
-              label={today?.wifi_verified ? 'ผ่าน' : 'รอตรวจสอบ'}
+              variant={isWfh || today?.wifi_verified ? 'success' : 'warning'}
+              label={isWfh ? 'ไม่ต้องตรวจ' : today?.wifi_verified ? 'ผ่าน' : 'รอตรวจสอบ'}
             />
           </div>
           <p className="att-cond-box__detail">
-            {today?.office_location_name || 'เครือข่ายสำนักงาน'}
-            {today?.wifi_ip_masked ? ` (${today.wifi_ip_masked})` : ''}
+            {isWfh ? 'Work From Home · ไม่ต้องเชื่อมต่อ Wi‑Fi ของบริษัท' : today?.office_location_name || 'เครือข่ายสำนักงาน'}
+            {!isWfh && today?.wifi_ip_masked ? ` (${today.wifi_ip_masked})` : ''}
           </p>
         </div>
 
@@ -300,7 +308,7 @@ export default function CheckInCard({
             <StatusBadge variant={gpsCondition.variant} label={gpsCondition.label} />
           </div>
           <p className="att-cond-box__detail">{gpsCondition.detail}</p>
-          {!today?.check_in_at && (
+          {!today?.check_in_at && !isWfh && (
             <button
               type="button"
               className="att-btn att-btn--secondary att-btn--sm"

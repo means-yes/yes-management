@@ -276,23 +276,53 @@ class AttendanceTest extends EmployeeTestCase
             ->assertJsonPath('meta.reminder_at', '08:50'); // L12
     }
 
-    public function test_today_lists_checkin_locations_of_employee_without_wifi_ip(): void
+    public function test_today_lists_all_checkin_locations_of_company_without_wifi_ip(): void
     {
-        // พนักงานที่กำหนดจุดไว้เห็นเฉพาะจุดนั้น (เงื่อนไขเดียวกับตอนตรวจ check in) และไม่เปิดเผย IP ของ Wi-Fi
-        OfficeLocation::factory()->create(['company_id' => $this->companyA->id]);
+        // check in ได้ทุกจุดของบริษัท ไม่ผูกจุดรายคน (ตัดสินใจ 11 ธ.ค. 2569) · ไม่เปิดเผย IP ของ Wi-Fi
+        $other = OfficeLocation::factory()->create(['company_id' => $this->companyA->id]);
+        OfficeLocation::factory()->create(['company_id' => $this->companyB->id]);
         $this->at('2027-03-01 08:00:00');
 
-        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()
-            ->assertJsonCount(1, 'meta.checkin_locations')
+        $res = $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()
+            ->assertJsonCount(2, 'meta.checkin_locations')
             ->assertJsonPath('meta.checkin_locations.0', [
                 'id' => $this->office->id, 'name' => $this->office->name,
                 'latitude' => self::LAT, 'longitude' => self::LNG, 'radius_m' => 100,
             ]);
+        $this->assertSame($other->id, $res->json('meta.checkin_locations.1.id'));
+    }
 
-        // ไม่ได้กำหนดจุด: ใช้ทุกจุดของบริษัท
-        $this->assignOrg('emp', ['location_id' => null]);
-        $this->users['emp']->refresh(); // คำขอจริงโหลดผู้ใช้ใหม่ทุกครั้ง
-        $this->as('emp')->getJson('/api/v1/attendances/today')->assertJsonCount(2, 'meta.checkin_locations');
+    public function test_check_in_accepts_any_location_of_company_even_if_old_assignment_differs(): void
+    {
+        // ข้อมูลเดิมที่ผูกจุดรายคนไว้ไม่จำกัดการ check in อีกแล้ว
+        $other = OfficeLocation::factory()->create(['company_id' => $this->companyA->id]);
+        $this->assignOrg('emp', ['location_id' => $other->id]);
+        $this->users['emp']->refresh();
+        $this->at('2027-03-01 09:20:00');
+
+        $this->checkIn()->assertCreated()->assertJsonPath('data.location.id', $this->office->id);
+    }
+
+    public function test_work_from_home_checks_in_without_network_or_gps_but_still_counts_late(): void
+    {
+        // Work From Home ไม่ตรวจ IP และ GPS ของจุดลงเวลา (ทีมตกลง 11 ธ.ค. 2569) แต่ยังคิดสายตามกติกาบริษัท
+        $this->assignOrg('emp', ['work_place' => 'wfh']);
+        $this->users['emp']->refresh();
+        $this->at('2027-03-01 09:35:00');
+
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()->assertJsonPath('meta.work_place', 'wfh');
+        $this->as('emp')->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])
+            ->postJson('/api/v1/attendances/check-in', [])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'late')
+            ->assertJsonPath('data.location', null);
+    }
+
+    public function test_office_work_place_still_requires_company_network(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()->assertJsonPath('meta.work_place', 'office');
+        $this->checkIn(ip: '198.51.100.7')->assertStatus(422)->assertJsonPath('code', 'OUTSIDE_NETWORK');
     }
 
     public function test_company_without_rules_cannot_check_in(): void

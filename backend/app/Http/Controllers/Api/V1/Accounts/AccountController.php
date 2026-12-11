@@ -55,7 +55,28 @@ class AccountController extends Controller
             ->paginate($request->integer('per_page', 20))
             ->withQueryString();
 
-        return AccountResource::collection($accounts);
+        return AccountResource::collection($accounts)->additional(['meta' => ['summary' => $this->summary($request->user())]]);
+    }
+
+    /**
+     * ยอดรวมของการ์ด KPI หน้าบัญชีผู้ใช้ · นับทุกบัญชีที่ผู้ใช้เห็น (ไม่ขึ้นกับตัวกรองและหน้าที่เปิดอยู่)
+     * เดิมหน้าจอนับจากแถวของหน้าปัจจุบัน (สูงสุด 10 แถว) ยอดจึงไม่ครบเท่าจำนวนบัญชีจริง
+     *
+     * @return array{total: int, active: int, unverified: int, inactive: int, privileged: int}
+     */
+    private function summary(User $actor): array
+    {
+        $row = User::query()->visibleTo($actor)
+            ->leftJoin('roles', 'roles.id', '=', 'users.role_id')
+            ->selectRaw('COUNT(*) AS total')
+            ->selectRaw('SUM(users.is_active = 1) AS active')
+            ->selectRaw('SUM(users.is_active = 1 AND users.email_verified_at IS NULL) AS unverified')
+            ->selectRaw('SUM(users.is_active = 0) AS inactive')
+            ->selectRaw('SUM(users.is_active = 1 AND roles.code IN (?, ?)) AS privileged', [Role::SUPER_ADMIN, Role::ADMIN])
+            ->toBase()
+            ->first();
+
+        return array_map(fn ($v) => (int) $v, (array) $row);
     }
 
     public function show(Request $request, int $account): AccountResource
