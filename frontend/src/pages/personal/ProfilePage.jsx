@@ -5,7 +5,7 @@ import {
   getMyProfile,
   normalizeEmployeeError,
 } from '../../api/employees.js'
-import { ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { ErrorMessage, LoadingState, StatusBadge } from '../../components/common/index.js'
 import ProfileWorkInfoTab from '../../components/profile/ProfileWorkInfoTab.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
@@ -260,7 +260,7 @@ export default function ProfilePage() {
         )}
 
         {loading && !['about', 'security'].includes(activeTab) && (
-          <div className="data-table__state">{t('profile.loading')}</div>
+          <LoadingState message={t('profile.loading')} />
         )}
 
         {!loading && activeTab === 'personal' && (

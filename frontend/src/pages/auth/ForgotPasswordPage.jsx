@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { requestPasswordReset, resetPassword } from '../../api/auth.js'
-import { ErrorMessage, FormField, LanguageSwitcher } from '../../components/common/index.js'
+import {
+  ErrorMessage,
+  FormField,
+  LanguageSwitcher,
+  PasswordInput,
+} from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import './auth.css'
 
@@ -155,11 +160,9 @@ export default function ForgotPasswordPage() {
               required
               error={fieldErrors.password}
             >
-              <input
+              <PasswordInput
                 id="reset-password"
-                type="password"
                 autoComplete="new-password"
-                className="input-control"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 disabled={submitting}
@@ -173,11 +176,9 @@ export default function ForgotPasswordPage() {
               required
               error={fieldErrors.password_confirmation}
             >
-              <input
+              <PasswordInput
                 id="reset-password-confirm"
-                type="password"
                 autoComplete="new-password"
-                className="input-control"
                 value={passwordConfirmation}
                 onChange={(event) => setPasswordConfirmation(event.target.value)}
                 disabled={submitting}

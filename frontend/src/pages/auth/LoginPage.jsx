@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { ErrorMessage, FormField, LanguageSwitcher } from '../../components/common/index.js'
+import {
+  ErrorMessage,
+  FormField,
+  LanguageSwitcher,
+  PasswordInput,
+} from '../../components/common/index.js'
 import { getDefaultRouteForRole } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -22,7 +27,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
 
@@ -117,28 +121,15 @@ export default function LoginPage() {
             required
             error={fieldErrors.password}
           >
-            <div className="auth-password-wrap">
-              <input
-                id="login-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                className="input-control"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder={t('auth.passwordPlaceholder')}
-                disabled={submitting}
-                aria-invalid={Boolean(fieldErrors.password)}
-              />
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setShowPassword((prev) => !prev)}
-                disabled={submitting}
-                aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-              >
-                {showPassword ? t('auth.hide') : t('auth.show')}
-              </button>
-            </div>
+            <PasswordInput
+              id="login-password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder={t('auth.passwordPlaceholder')}
+              disabled={submitting}
+              aria-invalid={Boolean(fieldErrors.password)}
+            />
           </FormField>
 
           <label

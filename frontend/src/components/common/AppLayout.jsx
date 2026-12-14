@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   getGroupedNavItems,
@@ -161,6 +161,15 @@ function NavIcon({ name }) {
 export default function AppLayout({ title, subtitle, children }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [headerActions, setHeaderActions] = useState(null)
+  const [navBadges, setNavBadges] = useState({})
+
+  const updateNavBadge = useCallback((path, count) => {
+    const nextCount = Number(count) || 0
+    setNavBadges((prev) => {
+      if ((prev[path] || 0) === nextCount) return prev
+      return { ...prev, [path]: nextCount }
+    })
+  }, [])
   const location = useLocation()
   const navigate = useNavigate()
   const { user, role, viewMode, canSwitchView, setViewMode, logout } = useAuth()
@@ -324,6 +333,11 @@ export default function AppLayout({ title, subtitle, children }) {
                     >
                       <NavIcon name={item.icon} />
                       <span>{item.labelKey ? t(item.labelKey) : item.label}</span>
+                      {navBadges[item.path] > 0 && (
+                        <span className="nav-item__badge" aria-label={String(navBadges[item.path])}>
+                          {navBadges[item.path] > 99 ? '99+' : navBadges[item.path]}
+                        </span>
+                      )}
                       {item.tag && <span className="nav-tag">{item.tag}</span>}
                     </NavLink>
                   </li>
@@ -377,7 +391,7 @@ export default function AppLayout({ title, subtitle, children }) {
         </header>
 
         <div className="app-content">
-          {children ?? <Outlet context={{ setHeaderActions }} />}
+          {children ?? <Outlet context={{ setHeaderActions, updateNavBadge }} />}
         </div>
       </main>
 

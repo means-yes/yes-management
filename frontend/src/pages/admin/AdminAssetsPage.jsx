@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import {
   ASSET_STATUSES,
   ASSET_TYPES,
@@ -207,6 +207,8 @@ const emptyAddForm = (t) => ({
 export default function AdminAssetsPage() {
   const { user, role } = useAuth();
   const { t } = useLang();
+  const outletCtx = useOutletContext();
+  const updateNavBadge = outletCtx?.updateNavBadge;
   const isSuperAdmin = role === "SA";
   const canManage = role === "HR" || role === "ADMIN" || role === "SA";
 
@@ -262,13 +264,21 @@ export default function AdminAssetsPage() {
         warranty_soon: filters.warrantySoon || undefined,
       });
       setRows(res?.data || []);
-      setSummary(res?.meta?.summary || null);
+      const nextSummary = res?.meta?.summary || null;
+      setSummary(nextSummary);
+      if (nextSummary) {
+        const followUpCount =
+          (nextSummary.warranty_expiring_soon || 0) +
+          (nextSummary.repair || 0) +
+          (nextSummary.pending_requests || 0);
+        updateNavBadge?.("/admin/assets", followUpCount);
+      }
     } catch (err) {
       setError(mapAssetError(err));
     } finally {
       setLoading(false);
     }
-  }, [canManage, effectiveCompanyId, filters]);
+  }, [canManage, effectiveCompanyId, filters, updateNavBadge]);
 
   useEffect(() => {
     let cancelled = false;

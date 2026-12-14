@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { listCompanies } from "../../api/organization.js";
 import {
   listProbations,
@@ -98,6 +99,8 @@ function renderAlertBadge(item, t) {
 export default function ProbationPage() {
   const { user, role } = useAuth();
   const { t } = useLang();
+  const outletCtx = useOutletContext();
+  const updateNavBadge = outletCtx?.updateNavBadge;
   const isSuperAdmin = role === "SA";
 
   const companySelectId = useId();
@@ -184,6 +187,7 @@ export default function ProbationPage() {
             },
             rules: { ...DEFAULT_META.rules, ...(response?.meta?.rules || {}) },
           });
+          updateNavBadge?.("/admin/probation", response?.meta?.kpi?.due_soon_count ?? 0);
         }
       } catch (err) {
         if (!cancelled) {
@@ -208,6 +212,7 @@ export default function ProbationPage() {
     search,
     page,
     refreshKey,
+    updateNavBadge,
   ]);
 
   const rules = meta.rules;

@@ -529,26 +529,8 @@ export default function UsersPage() {
 
   return (
     <div className="page-stack">
-      {/* Privileged Role Window Banner (AUTH-06 — Super admin เท่านั้น) */}
-      {isSuperAdmin ? (
-        <div className="priv-banner">
-          <div>
-            <div className="priv-banner__title">
-              {t('users.privBannerTitle')}
-            </div>
-            <div className="priv-banner__desc">
-              {t('users.privBannerDesc')}
-            </div>
-          </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => openPrivilegedModal(null)}
-          >
-            {t('users.openPrivModalBtn')}
-          </button>
-        </div>
-      ) : (
+      {/* Scope Banner (Non-SA) */}
+      {!isSuperAdmin && (
         <div className="scope-banner">
           <span>{t('users.scopeNote')}</span>
           <StatusBadge
@@ -607,6 +589,18 @@ export default function UsersPage() {
               {t('users.listSub')}
             </div>
           </div>
+          {isSuperAdmin && (
+            <div className="priv-compact-bar" title={t('users.privBannerDesc')}>
+              <span className="priv-compact-bar__label">{t('users.privBannerTitle')}</span>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => openPrivilegedModal(null)}
+              >
+                {t('users.openPrivModalBtn')}
+              </button>
+            </div>
+          )}
         </div>
 
         <DataTable

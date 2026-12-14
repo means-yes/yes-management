@@ -21,6 +21,24 @@
   gap: 10px;
 }
 
+.priv-compact-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 14px;
+  background-color: var(--color-primary-soft);
+  border: 1px solid var(--color-danger-border);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-md);
+}
+
+.priv-compact-bar__label {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-primary-text-dark);
+}
+
 .priv-banner {
   background-color: var(--color-primary-soft);
   color: var(--text-primary);

@@ -583,6 +583,28 @@
   color: var(--text-inverse);
 }
 
+.nav-item__badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary);
+  color: var(--text-inverse);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.app-sidebar__link--active .nav-item__badge {
+  background-color: var(--text-inverse);
+  color: var(--color-primary);
+}
+
 .app-sidebar__footer {
   margin-top: auto;
   border-top: 1px solid var(--sidebar-divider);
@@ -1034,4 +1056,97 @@
 .lang-switcher__btn--active {
   background-color: var(--color-primary);
   color: var(--text-inverse);
+}
+
+/* ================= LoadingState ================= */
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-4);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.loading-state--compact {
+  flex-direction: row;
+  padding: var(--space-4) var(--space-3);
+  gap: var(--space-2);
+}
+
+.loading-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--border-color);
+  border-top-color: var(--color-primary);
+  border-radius: var(--radius-full);
+  animation: loading-spin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+.loading-state--compact .loading-spinner {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+}
+
+.loading-state__text {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* ================= PasswordInput ================= */
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.password-input-wrap__input {
+  width: 100%;
+  padding-right: 48px;
+}
+
+.password-input-wrap__toggle {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.password-input-wrap__toggle:hover:not(:disabled) {
+  color: var(--text-primary);
+  background-color: var(--bg-subtle);
+}
+
+.password-input-wrap__toggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.password-input-wrap__toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

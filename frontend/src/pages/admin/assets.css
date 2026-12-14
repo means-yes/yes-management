@@ -51,10 +51,11 @@
 }
 
 .ast-alert-banner {
-  background: color-mix(in srgb, var(--color-warning) 14%, var(--color-secondary-1));
-  border: 1px solid color-mix(in srgb, var(--color-warning) 35%, transparent);
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  border-left: 4px solid var(--color-primary);
   border-radius: 12px;
-  padding: 12px 16px;
+  padding: 15px 18px;
   font-size: 13px;
   color: var(--text-primary);
   display: flex;
@@ -62,6 +63,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  box-shadow: var(--shadow-sm);
 }
 
 .ast-card {
