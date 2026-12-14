@@ -15,9 +15,14 @@ import {
   updateThaiHolidayPreferences,
 } from '../../api/holidays.js'
 import { listCompanies } from '../../api/organization.js'
+import CalendarIcon from '../../components/calendar/CalendarIcon.jsx'
+import UpcomingEventsBanner from '../../components/calendar/UpcomingEventsBanner.jsx'
+import { eventDetail, eventKey, groupEventsByDate, leaveText, useCompanyCalendarEvents } from '../../components/calendar/useCalendarEvents.js'
 import { DataTable, ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+// ปฏิทินรายเดือนใช้สไตล์ช่องและ icon เดียวกับหน้าลงเวลา (att-hm-*)
+import './attendance.css'
 import './organization.css'
 import './users.css'
 import './employees/employees.css'
@@ -30,6 +35,14 @@ const MONTHS_EN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug',
 const WEEKDAYS_TH = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
 const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const EMPTY_FORM = { id: null, holiday_date: '', name: '', type: 'company' }
+// Dropdown "แสดงผล" ของปฏิทิน: รวมทั้งหมด หรือแยกวันหยุด วันเกิด วันลา (ใช้กับมุมมองเดือน ทั้งปี แถบแจ้งเตือน และรายการใต้ปฏิทิน)
+const SHOW_OPTIONS = [
+  ['all', 'calendarEvents.showAll'],
+  ['holidays', 'calendarEvents.showHolidays'],
+  ['birthdays', 'calendarEvents.showBirthdays'],
+  ['leaves', 'calendarEvents.showLeaves'],
+]
+const SHOW_TYPES = { all: ['holiday', 'birthday', 'leave'], holidays: ['holiday'], birthdays: ['birthday'], leaves: ['leave'] }
 
 const pad2 = (n) => String(n).padStart(2, '0')
 const toIsoDate = (y, m, d) => `${y}-${pad2(m + 1)}-${pad2(d)}`
@@ -134,6 +147,7 @@ function CalendarTab({ companyId }) {
   const [year, setYear] = useState(() => Number(todayIsoBangkok().slice(0, 4)))
   const [month, setMonth] = useState(() => Number(todayIsoBangkok().slice(5, 7)) - 1)
   const [view, setView] = useState('month')
+  const [show, setShow] = useState('all')
   const [calendars, setCalendars] = useState([])
   const [selectedId, setSelectedId] = useState(null)
   // เลื่อนข้ามปีแล้วเลือกปฏิทินชื่อเดียวกันของปีใหม่ เพราะปฏิทินแยกแถวตามปี (HOLIDAY_CALENDAR.year)
@@ -280,10 +294,23 @@ function CalendarTab({ companyId }) {
       }
     : null
 
-  const monthHolidays = shownHolidays.filter((h) => h.holiday_date.startsWith(`${year}-${pad2(month + 1)}`))
+  // Feature 9 · ปฏิทินรวม: วันเกิด (EMPLOYEE_PROFILE.birth_date ที่ HR กรอก) และวันลาของทุกคนในบริษัทที่เลือก ทั้งปี
+  // เหตุการณ์ใกล้ถึง = วันหยุดของปฏิทินที่กำลังดู + วันเกิด + วันลา · กรองตาม dropdown "แสดงผล"
+  const companyEvents = useCompanyCalendarEvents(year, companyId, shown?.id ?? null)
+  const types = SHOW_TYPES[show]
+  const showHolidays = types.includes('holiday')
+  const visibleEvents = companyEvents.events.filter((e) => types.includes(e.type))
+  const eventsByDate = groupEventsByDate(visibleEvents)
+  const visibleHolidaysByDate = showHolidays ? holidaysByDate : new Map()
+  const monthPrefix = `${year}-${pad2(month + 1)}`
+  const monthHolidays = showHolidays ? shownHolidays.filter((h) => h.holiday_date.startsWith(monthPrefix)) : []
+  const monthBirthdays = visibleEvents.filter((e) => e.type === 'birthday' && e.date.startsWith(monthPrefix))
+  const monthLeaves = visibleEvents.filter((e) => e.type === 'leave' && e.date.startsWith(monthPrefix))
 
   return (
     <div className="card-stack">
+      <UpcomingEventsBanner upcoming={companyEvents.upcoming.filter((e) => types.includes(e.type))} alertDays={companyEvents.alertDays} />
+
       <div className="emp-toolbar">
         <div className="emp-chips">
           <button type="button" className="emp-chip" onClick={() => moveYear(-1)} aria-label={t('holidays.prevYearAria')}>‹</button>
@@ -311,6 +338,14 @@ function CalendarTab({ companyId }) {
             ))}
             <button type="button" className="emp-chip" onClick={goToday}>{t('holidays.todayBtn')}</button>
           </div>
+          <label className="hol-show">
+            <span>{t('calendarEvents.showLabel')}</span>
+            <select className="input-control" value={show} onChange={(e) => setShow(e.target.value)}>
+              {SHOW_OPTIONS.map(([id, key]) => (
+                <option key={id} value={id}>{t(key)}</option>
+              ))}
+            </select>
+          </label>
           {view === 'month' && (
             <div className="hcal-nav">
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => moveMonth(-1)} aria-label={t('holidays.prevMonthAria')}>‹</button>
@@ -320,11 +355,11 @@ function CalendarTab({ companyId }) {
           )}
         </div>
 
-        {!shown && <div className="mut">{t('holidays.noCalendarForYear', { year })}</div>}
+        {!shown && showHolidays && <div className="mut">{t('holidays.noCalendarForYear', { year })}</div>}
 
         {view === 'month' ? (
           <>
-            <MonthGrid year={year} month={month} holidaysByDate={holidaysByDate} onPick={pickDate} />
+            <HeatmapMonth year={year} month={month} holidaysByDate={visibleHolidaysByDate} eventsByDate={eventsByDate} onPick={showHolidays ? pickDate : null} />
             {monthHolidays.length > 0 && (
               <ul className="hcal-month-list">
                 {monthHolidays.map((h) => (
@@ -332,22 +367,33 @@ function CalendarTab({ companyId }) {
                 ))}
               </ul>
             )}
+            <EventListBox title={t('calendarEvents.monthBirthdays')} type="birthday" events={monthBirthdays} />
+            <EventListBox title={t('calendarEvents.monthLeaves')} type="leave" events={monthLeaves} />
           </>
         ) : (
           <div className="hcal-year">
             {months.map((name, m) => {
-              const count = shownHolidays.filter((h) => h.holiday_date.startsWith(`${year}-${pad2(m + 1)}`)).length
+              const prefix = `${year}-${pad2(m + 1)}`
+              const holidayCount = showHolidays ? shownHolidays.filter((h) => h.holiday_date.startsWith(prefix)).length : 0
+              const inMonth = visibleEvents.filter((e) => e.date.startsWith(prefix))
+              const birthdayCount = inMonth.filter((e) => e.type === 'birthday').length
+              const leaveCount = inMonth.filter((e) => e.type === 'leave').length
+              const counts = [
+                holidayCount && t('calendarEvents.countHolidays', { count: holidayCount }),
+                birthdayCount && t('calendarEvents.countBirthdays', { count: birthdayCount }),
+                leaveCount && t('calendarEvents.countLeaves', { count: leaveCount }),
+              ].filter(Boolean)
               return (
                 <button key={name} type="button" className="hcal-mini" onClick={() => { setMonth(m); setView('month') }} aria-label={t('holidays.openMonthAria', { name })}>
-                  <span className="hcal-mini__title">{name} <small>{count ? t('holidays.holidayCountShort', { count }) : ''}</small></span>
-                  <MonthGrid year={year} month={m} holidaysByDate={holidaysByDate} compact />
+                  <span className="hcal-mini__title">{name} <small>{counts.join(' · ')}</small></span>
+                  <MiniMonth year={year} month={m} holidaysByDate={visibleHolidaysByDate} eventsByDate={eventsByDate} />
                 </button>
               )
             })}
           </div>
         )}
-        <CalendarLegend />
-        {editable && view === 'month' && <div className="mut">{t('holidays.clickDateHint')}</div>}
+        <HeatmapLegend types={types} />
+        {editable && showHolidays && view === 'month' && <div className="mut">{t('holidays.clickDateHint')}</div>}
       </section>
 
       {error && (
@@ -480,42 +526,81 @@ function HolidaySummarySection({ calendar, year }) {
   )
 }
 
-/** ปฏิทินรายเดือน: วันหยุดแสดงชื่อและสีตามประเภท คลิกวันเพื่อเพิ่มหรือแก้วันหยุด */
-function MonthGrid({ year, month, holidaysByDate, onPick, compact = false }) {
+/**
+ * สถานะของช่องวันที่ (ใช้ร่วมกันทั้งปฏิทินเดือนและปฏิทินย่อทั้งปี)
+ * สีช่อง: วันหยุดตามประเภท → วันนี้ → มีคนลา → เสาร์-อาทิตย์ → วันปกติ · ป้าย: วันหยุด วันเกิด วันลา (tooltip มีชื่อจริง ทีม หัวหน้าทีม)
+ */
+function dayState(iso, weekday, holiday, dayEvents, t) {
+  const birthdays = dayEvents.filter((e) => e.type === 'birthday')
+  const leaves = dayEvents.filter((e) => e.type === 'leave')
+  const isToday = iso === todayIsoBangkok()
+  const cls = holiday ? `hol-${holiday.type}` : isToday ? 'today' : leaves.length > 0 ? 'leave' : weekday === 0 || weekday === 6 ? 'off' : 'fut'
+
+  const tags = []
+  if (holiday) tags.push({ cls: 't-hol', icon: 'holiday', tip: `${holiday.name} (${getTypeLabel(holiday.type, t)})` })
+  if (birthdays.length > 0) {
+    tags.push({
+      cls: 't-bday',
+      icon: 'birthday',
+      tip: t('calendarEvents.birthdayTip', { names: birthdays.map((b) => `${b.name} (${eventDetail(b, t)})`).join(', ') }),
+    })
+  }
+  if (leaves.length > 0) {
+    tags.push({
+      cls: 't-leave',
+      icon: 'leave',
+      count: leaves.length,
+      tip: t('calendarEvents.leaveTip', { names: leaves.map((l) => `${l.name} (${leaveText(l, t)})`).join(', ') }),
+    })
+  }
+  return { cls, tags, isToday, birthdays, leaves }
+}
+
+/**
+ * ปฏิทินรายเดือนสไตล์เดียวกับหน้าลงเวลา (att-hm-* และ CalendarIcon) · Feature 9 ปฏิทินรวม
+ * วันหยุดระบายสีตามประเภท วันเกิดและวันลาเป็นป้าย icon · คลิกช่องเพื่อเพิ่มหรือแก้วันหยุดตามเดิม (เฉพาะตอนแสดงวันหยุด)
+ */
+function HeatmapMonth({ year, month, holidaysByDate, eventsByDate, onPick }) {
   const { t, lang } = useLang()
   const months = lang === 'en' ? MONTHS_EN : MONTHS_TH
   const weekdays = lang === 'en' ? WEEKDAYS_EN : WEEKDAYS_TH
-  const today = todayIsoBangkok()
+  const cells = monthCells(year, month)
+  const padded = [...cells, ...Array((7 - (cells.length % 7)) % 7).fill(null)]
+
   return (
-    <div className={`hcal-grid ${compact ? 'hcal-grid--compact' : ''}`} role="grid" aria-label={`${months[month]} ${lang === 'en' ? year : year + 543}`}>
+    <div className="att-hm-grid" role="grid" aria-label={`${months[month]} ${lang === 'en' ? year : year + 543}`}>
       {weekdays.map((d, i) => (
-        <div key={d} className={`hcal-head ${i === 0 || i === 6 ? 'hcal-weekend' : ''}`} role="columnheader">{d}</div>
+        <div key={d} role="columnheader" className={`att-hm-dow ${i === 0 || i === 6 ? 'att-hm-dow--wknd' : ''}`}>{d}</div>
       ))}
-      {monthCells(year, month).map((day, index) => {
-        if (day === null) return <div key={`blank-${index}`} className="hcal-cell hcal-cell--blank" />
+      {padded.map((day, index) => {
+        if (day === null) return <div key={`blank-${index}`} className="att-hm-cell att-hm-cell--empty" />
         const iso = toIsoDate(year, month, day)
         const holiday = holidaysByDate.get(iso)
-        const weekday = index % 7
-        const classes = [
-          'hcal-cell',
-          holiday ? `hcal-cell--${holiday.type}` : '',
-          weekday === 0 || weekday === 6 ? 'hcal-weekend' : '',
-          iso === today ? 'hcal-cell--today' : '',
-        ].filter(Boolean).join(' ')
-        const title = holiday ? `${holiday.name} (${getTypeLabel(holiday.type, t)})` : undefined
+        const { cls, tags, isToday } = dayState(iso, index % 7, holiday, eventsByDate.get(iso) || [], t)
+        const title = [formatDate(iso, lang), ...tags.map((tag) => tag.tip)].join(' · ')
+        const className = `att-hm-cell att-hm-cell--${cls}${isToday && holiday ? ' hol-hm-today' : ''}`
         const content = (
           <>
-            <span className="hcal-day">{day}</span>
-            {holiday && !compact && <span className="hcal-name">{holiday.name}</span>}
+            <span className="att-hm-num">{day}</span>
+            {holiday && <span className="hol-hm-name">{holiday.name}</span>}
+            {tags.length > 0 && (
+              <span className={`att-hm-tags ${tags.length > 1 ? 'att-hm-tags--duo' : ''}`}>
+                {tags.map((tag) => (
+                  <span key={tag.cls} className={`att-hm-tag att-hm-tag--${tag.cls}`} title={tag.tip} aria-label={tag.tip}>
+                    <CalendarIcon type={tag.icon} />
+                    {tag.count > 1 && <span className="hol-hm-count">{tag.count}</span>}
+                  </span>
+                ))}
+              </span>
+            )}
           </>
         )
-        // ช่องที่คลิกไม่ได้ (เช่นปฏิทินย่อในมุมมองทั้งปีซึ่งอยู่ในปุ่มอยู่แล้ว) ใช้ div เพราะห้ามซ้อนปุ่มในปุ่ม
         return onPick ? (
-          <button key={iso} type="button" role="gridcell" className={classes} title={title} onClick={() => onPick(iso, holiday)}>
+          <button key={iso} type="button" role="gridcell" className={className} title={title} onClick={() => onPick(iso, holiday)}>
             {content}
           </button>
         ) : (
-          <div key={iso} role="gridcell" className={classes} title={title}>
+          <div key={iso} role="gridcell" className={className} title={title}>
             {content}
           </div>
         )
@@ -524,14 +609,74 @@ function MonthGrid({ year, month, holidaysByDate, onPick, compact = false }) {
   )
 }
 
-function CalendarLegend() {
+/** คำอธิบายสัญลักษณ์ แสดงเฉพาะประเภทที่เลือกใน dropdown "แสดงผล" */
+function HeatmapLegend({ types }) {
   const { t } = useLang()
   return (
-    <div className="hcal-legend">
-      {['public', 'substitute', 'company'].map((type) => (
-        <span key={type}><i className={`hcal-swatch hcal-cell--${type}`} /> {getTypeLabel(type, t)}</span>
+    <div className="att-hm-legend hol-hm-legend">
+      {types.includes('holiday') && ['public', 'substitute', 'company'].map((type) => (
+        <span key={type}><i className={`att-hm-dot hol-hm-dot--${type}`} />{getTypeLabel(type, t)}</span>
       ))}
-      <span><i className="hcal-swatch hcal-cell--today" /> {t('holidays.todayBtn')}</span>
+      {types.includes('birthday') && <span><i className="att-hm-dot att-hm-dot--bday" />{t('calendarEvents.birthday')}</span>}
+      {types.includes('leave') && <span><i className="att-hm-dot att-hm-dot--leave" />{t('calendarEvents.leave')}</span>}
+      <span><i className="att-hm-dot hol-hm-dot--today" />{t('holidays.todayBtn')}</span>
+    </div>
+  )
+}
+
+/**
+ * ปฏิทินย่อในมุมมองทั้งปี สไตล์เดียวกับปฏิทินรายเดือน (att-hm-*) แบบย่อ
+ * ช่องเป็น div เพราะอยู่ในปุ่มเปิดเดือนอยู่แล้ว (ห้ามซ้อนปุ่มในปุ่ม) · วันเกิดและวันลาแสดงเป็นจุดสี รายละเอียดอยู่ใน tooltip
+ */
+function MiniMonth({ year, month, holidaysByDate, eventsByDate }) {
+  const { t, lang } = useLang()
+  const months = lang === 'en' ? MONTHS_EN : MONTHS_TH
+  const weekdays = lang === 'en' ? WEEKDAYS_EN : WEEKDAYS_TH
+  return (
+    <div className="att-hm-grid hol-mini-grid" role="grid" aria-label={`${months[month]} ${lang === 'en' ? year : year + 543}`}>
+      {weekdays.map((d, i) => (
+        <div key={d} role="columnheader" className={`att-hm-dow ${i === 0 || i === 6 ? 'att-hm-dow--wknd' : ''}`}>{d}</div>
+      ))}
+      {monthCells(year, month).map((day, index) => {
+        if (day === null) return <div key={`blank-${index}`} className="att-hm-cell att-hm-cell--empty" />
+        const iso = toIsoDate(year, month, day)
+        const holiday = holidaysByDate.get(iso)
+        const { cls, tags, isToday, birthdays, leaves } = dayState(iso, index % 7, holiday, eventsByDate.get(iso) || [], t)
+        const title = tags.length > 0 ? [formatDate(iso, lang), ...tags.map((tag) => tag.tip)].join(' · ') : undefined
+        return (
+          <div key={iso} role="gridcell" className={`att-hm-cell att-hm-cell--${cls}${isToday && holiday ? ' hol-hm-today' : ''}`} title={title}>
+            <span className="att-hm-num">{day}</span>
+            {(birthdays.length > 0 || leaves.length > 0) && (
+              <span className="hol-mini-dots" aria-hidden="true">
+                {birthdays.length > 0 && <i className="att-hm-dot att-hm-dot--bday" />}
+                {leaves.length > 0 && <i className="att-hm-dot att-hm-dot--leave" />}
+              </span>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** รายการวันเกิดหรือวันลาของเดือนใต้ปฏิทิน (ชื่อจริง ทีม หัวหน้าทีม · วันลามีประเภท ช่วงเวลา และสถานะ) */
+function EventListBox({ title, type, events }) {
+  const { t, lang } = useLang()
+  if (events.length === 0) return null
+  return (
+    <div className="hol-bday-box">
+      <strong className="hol-bday-box__title">{title}</strong>
+      <ul className="hcal-month-list">
+        {events.map((e) => (
+          <li key={eventKey(e)}>
+            <span className={`cal-event-chip cal-event-chip--${type}`}>
+              <CalendarIcon type={type} />
+              {formatDate(e.date, lang)}
+            </span>{' '}
+            <strong>{e.name}</strong> · {eventDetail(e, t)}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

@@ -39,60 +39,118 @@
   text-align: center;
 }
 
-.hcal-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.hcal-head {
-  padding: 4px 0;
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-align: center;
+/* Feature 9 · ปฏิทินรายเดือนและปฏิทินย่อทั้งปีสไตล์หน้าลงเวลา (att-hm-* จาก attendance.css) · สีวันหยุดตามประเภท */
+.hol-show {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.85rem;
   color: var(--text-muted);
 }
 
-.hcal-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-height: 72px;
-  padding: 6px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  color: var(--text-primary);
-  font: inherit;
-  text-align: left;
-  overflow: hidden;
+.hol-show .input-control {
+  width: auto;
+  min-width: 200px;
 }
 
-button.hcal-cell {
+.hcal .att-hm-tag {
+  position: relative;
+}
+
+.hol-hm-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--bg-card);
+  color: var(--hm-tag-leave);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 0 0 1px var(--hm-tag-leave);
+}
+
+/* ปฏิทินย่อ: ช่องเล็ก ตัวเลขกลางช่อง จุดสีวันเกิดและวันลาใต้ตัวเลข */
+.hol-mini-grid {
+  padding: 4px;
+  gap: 2px;
+  border-radius: 8px;
+}
+
+.hol-mini-grid .att-hm-dow {
+  font-size: 0.65rem;
+  padding: 0 0 2px;
+}
+
+.hol-mini-grid .att-hm-cell {
+  min-height: 24px;
+  padding: 2px 0;
+  border-radius: 5px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px;
+  font-size: 0.7rem;
+  box-shadow: none;
+}
+
+.hol-mini-grid .att-hm-cell--today {
+  border-width: 1px;
+}
+
+.hol-mini-grid .att-hm-num {
+  font-size: 0.7rem;
+}
+
+.hol-mini-dots {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.hol-mini-dots .att-hm-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+button.att-hm-cell {
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-button.hcal-cell:hover {
+button.att-hm-cell:hover {
   border-color: var(--color-secondary-2-border-strong);
 }
 
-.hcal-cell--blank {
-  border: none;
-  background: transparent;
-}
-
-.hcal-weekend .hcal-day,
-.hcal-head.hcal-weekend {
+.att-hm-cell--hol-public {
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
   color: var(--color-danger);
 }
 
-.hcal-day {
-  font-weight: 600;
+.att-hm-cell--hol-substitute {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning);
 }
 
-.hcal-name {
-  font-size: 0.75rem;
+.att-hm-cell--hol-company {
+  background: var(--color-secondary-2-soft);
+  border-color: var(--color-secondary-2-border);
+  color: var(--color-secondary-2);
+}
+
+.hol-hm-today {
+  box-shadow: inset 0 0 0 2px var(--color-secondary-2);
+}
+
+.hol-hm-name {
+  font-size: 0.72rem;
+  font-weight: 600;
   line-height: 1.25;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -100,23 +158,42 @@ button.hcal-cell:hover {
   overflow: hidden;
 }
 
-.hcal-cell--public {
-  background: var(--color-danger-bg);
-  border-color: var(--color-danger-border);
+.hol-hm-legend {
+  margin-top: var(--space-2);
 }
 
-.hcal-cell--substitute {
-  background: var(--color-warning-bg);
-  border-color: var(--color-warning-border);
+.hol-hm-dot--public {
+  background: var(--color-danger);
 }
 
-.hcal-cell--company {
-  background: var(--color-secondary-2-soft);
-  border-color: var(--color-secondary-2-border);
+.hol-hm-dot--substitute {
+  background: var(--color-warning);
 }
 
-.hcal-cell--today {
+.hol-hm-dot--company {
+  background: var(--color-secondary-2);
+}
+
+.hol-hm-dot--today {
+  background: var(--bg-card);
   box-shadow: inset 0 0 0 2px var(--color-secondary-2);
+}
+
+.hol-bday-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.hol-bday-box .hcal-month-list {
+  list-style: none;
+  padding-left: 0;
+}
+
+@media (max-width: 767px) {
+  .hol-hm-name {
+    display: none;
+  }
 }
 
 .hcal-month-list {
@@ -125,23 +202,6 @@ button.hcal-cell:hover {
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.hcal-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
-.hcal-swatch {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 3px;
-  vertical-align: middle;
 }
 
 /* มุมมองทั้งปี 12 เดือน */
@@ -178,27 +238,6 @@ button.hcal-cell:hover {
   color: var(--text-muted);
 }
 
-.hcal-grid--compact {
-  gap: 2px;
-}
-
-.hcal-grid--compact .hcal-head {
-  font-size: 0.65rem;
-  padding: 0;
-}
-
-.hcal-grid--compact .hcal-cell {
-  min-height: 0;
-  padding: 2px 0;
-  align-items: center;
-  font-size: 0.7rem;
-  border-radius: 4px;
-}
-
-.hcal-grid--compact .hcal-day {
-  font-weight: 400;
-}
-
 @media (max-width: 1100px) {
   .hcal-year {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -210,12 +249,10 @@ button.hcal-cell:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .hcal-cell {
-    min-height: 48px;
-  }
-
-  .hcal-name {
-    display: none;
+  .hol-show,
+  .hol-show .input-control {
+    width: 100%;
+    min-width: 0;
   }
 }
 

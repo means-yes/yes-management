@@ -6,6 +6,7 @@ import {
   normalizeSettingsError,
   updateSystemSettings,
 } from '../../../api/settings.js'
+import { UPCOMING_ALERTS_ENABLED } from '../../../components/calendar/useCalendarEvents.js'
 import { ConfirmDialog, ErrorMessage, FormField } from '../../../components/common/index.js'
 
 const EMPTY_FORM = {
@@ -22,6 +23,7 @@ const EMPTY_FORM = {
   pre_probation_alert_days: '',
   probation_days: '',
   probation_alert_days: '',
+  upcoming_alert_days: '',
   carry_over_until: '',
 }
 
@@ -79,6 +81,13 @@ function validateForm(values, t) {
   const hoursPerDay = Number(values.leave_hours_per_day)
   if (!values.leave_hours_per_day || !(hoursPerDay >= 1 && hoursPerDay <= 24) || (hoursPerDay * 2) % 1 !== 0) {
     errors.leave_hours_per_day = t('settings.leaveHoursErr')
+  }
+
+  // Feature 9 · ตรงกับ SystemSettingRequest (0–60 วัน)
+  const upcomingDays = Number(values.upcoming_alert_days)
+  // ช่องนี้ซ่อนอยู่ (UPCOMING_ALERTS_ENABLED) จึงไม่ตรวจ เพื่อไม่ให้ error ที่ผู้ใช้มองไม่เห็นขวางการบันทึก
+  if (UPCOMING_ALERTS_ENABLED && (values.upcoming_alert_days === '' || !Number.isInteger(upcomingDays) || upcomingDays < 0 || upcomingDays > 60)) {
+    errors.upcoming_alert_days = t('settings.rulesErrUpcomingAlertDays')
   }
 
   // Feature 8 · ทดลองงาน: วันแจ้งเตือนต้องน้อยกว่าจำนวนวันทดลองงาน (ตรงกับ SystemSettingRequest)
@@ -184,6 +193,7 @@ export default function CompanyRulesTab({ onSuccess }) {
           pre_probation_alert_days: data.pre_probation_alert_days != null ? String(data.pre_probation_alert_days) : '',
           probation_days: data.probation_days != null ? String(data.probation_days) : '',
           probation_alert_days: data.probation_alert_days != null ? String(data.probation_alert_days) : '',
+          upcoming_alert_days: data.upcoming_alert_days != null ? String(data.upcoming_alert_days) : '',
           carry_over_until: data.carry_over_until ?? '',
         })
         setFieldErrors({})
@@ -271,6 +281,7 @@ export default function CompanyRulesTab({ onSuccess }) {
         pre_probation_alert_days: Number(form.pre_probation_alert_days),
         probation_days: Number(form.probation_days),
         probation_alert_days: Number(form.probation_alert_days),
+        upcoming_alert_days: Number(form.upcoming_alert_days),
         carry_over_until: form.carry_over_until.trim() || null,
       })
       setConfirmOpen(false)
@@ -619,6 +630,30 @@ export default function CompanyRulesTab({ onSuccess }) {
                   aria-invalid={Boolean(fieldErrors.probation_alert_days)}
                 />
               </FormField>
+
+              {/* พักไว้ก่อนจนกว่าจะทำระบบ notification (UPCOMING_ALERTS_ENABLED) · ค่าเดิมยังส่งกลับไปตอนบันทึก */}
+              {UPCOMING_ALERTS_ENABLED && (
+              <FormField
+                label={t('settings.rulesUpcomingAlertDays')}
+                htmlFor={`${idPrefix}-upcoming-alert-days`}
+                helperText={t('settings.rulesUpcomingAlertDaysHelper')}
+                required
+                error={fieldErrors.upcoming_alert_days}
+              >
+                <input
+                  id={`${idPrefix}-upcoming-alert-days`}
+                  type="number"
+                  min="0"
+                  max="60"
+                  step="1"
+                  className="input-control"
+                  value={form.upcoming_alert_days}
+                  onChange={(event) => handleFieldChange('upcoming_alert_days', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.upcoming_alert_days)}
+                />
+              </FormField>
+              )}
 
               <div className="settings-field-full">
                 <FormField

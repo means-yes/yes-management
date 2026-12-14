@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\Auth\PasswordController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Dashboard\DashboardController;
 use App\Http\Controllers\Api\V1\Employees\EmployeeController;
+use App\Http\Controllers\Api\V1\Holidays\CalendarEventController;
 use App\Http\Controllers\Api\V1\Holidays\HolidayCalendarController;
 use App\Http\Controllers\Api\V1\Holidays\HolidayController;
 use App\Http\Controllers\Api\V1\Holidays\ThaiHolidayController;
@@ -195,6 +196,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
         Route::get('/holiday-calendars', [HolidayCalendarController::class, 'index'])->name('holiday-calendars.index');
         Route::get('/holiday-calendars/{calendar}', [HolidayCalendarController::class, 'show'])->whereNumber('calendar')->name('holiday-calendars.show');
+        // ปฏิทินรวมของหน้าลงเวลา: วันหยุดของตน (หัวหน้าทีมเห็นวันหยุดของสมาชิกทีมเพิ่ม) · DevTimeTravel ให้ใช้เวลาเดียวกับหน้าลงเวลาตอนพัฒนา
+        Route::get('/calendar/events', [CalendarEventController::class, 'mine'])->middleware(DevTimeTravel::class)->name('calendar.events');
+    });
+
+    // Feature 9 · ปฏิทินรวมของหน้าจัดการวันหยุด: วันเกิดทั้งบริษัท (ข้อมูลส่วนบุคคล) SA, ADMIN, HR · บริษัทอื่นได้ 404
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR', DevTimeTravel::class])->group(function () {
+        Route::get('/calendar/company-events', [CalendarEventController::class, 'company'])->name('calendar.company-events');
     });
 
     // Feature 9 · ปฏิทินวันหยุด: SA, ADMIN, HR จัดการปฏิทินและเลือกวันสำคัญของไทยที่บริษัทหยุด (ADR-0007)

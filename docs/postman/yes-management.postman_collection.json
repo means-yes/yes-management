@@ -7715,7 +7715,7 @@
                 "today"
               ]
             },
-            "description": "ทุก role · data เป็น null ถ้ายังไม่ check in · meta มี is_holiday, work_in_time, checkin_open_time, late_threshold, reminder_at (work_in_time ลบ reminder_minutes) และ year_summary · 409 ATTENDANCE_RULES_MISSING / WORK_HOURS_MISSING"
+            "description": "ทุก role · data เป็น null ถ้ายังไม่ check in · meta มี is_holiday, holiday_name (ชื่อวันหยุดหรือ null), work_in_time, checkin_open_time, late_threshold, reminder_at (work_in_time ลบ reminder_minutes) และ year_summary · 409 ATTENDANCE_RULES_MISSING / WORK_HOURS_MISSING"
           },
           "response": []
         },
@@ -7753,7 +7753,7 @@
                 "check-in"
               ]
             },
-            "description": "ทุก role · ใช้เวลาเซิร์ฟเวอร์เท่านั้น ช่องเวลาที่ส่งมาถูกละเลย · ตรวจ IP สาธารณะ + พิกัด + รัศมี ของจุดที่กำหนดให้พนักงาน (ไม่กำหนด ใช้ทุกจุดของบริษัท) · ตอบ 201 · error: 422 CHECKIN_NOT_OPEN, LOCATION_REQUIRED, OUTSIDE_NETWORK, OUTSIDE_RADIUS · 409 ALREADY_CHECKED_IN, NO_CHECKIN_LOCATION",
+            "description": "ทุก role · ใช้เวลาเซิร์ฟเวอร์เท่านั้น ช่องเวลาที่ส่งมาถูกละเลย · ตรวจ IP สาธารณะ + พิกัด + รัศมี ของจุดที่กำหนดให้พนักงาน (ไม่กำหนด ใช้ทุกจุดของบริษัท) · ตอบ 201 · error: 422 HOLIDAY_NO_ATTENDANCE (วันหยุดตามปฏิทินของพนักงาน ปิดการลงเวลา), CHECKIN_NOT_OPEN, LOCATION_REQUIRED, OUTSIDE_NETWORK, OUTSIDE_RADIUS · 409 ALREADY_CHECKED_IN, NO_CHECKIN_LOCATION",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018\n}",
@@ -7800,7 +7800,7 @@
                 "check-out"
               ]
             },
-            "description": "ทุก role · ไม่บังคับ · ไม่ตรวจ IP และพิกัด (ไม่จำเป็นต้องอยู่ที่บริษัท) · กดได้ตั้งแต่ work_end ของบริษัท (18:30) ก่อนนั้นได้ 422 CHECKOUT_NOT_OPEN · 409 NOT_CHECKED_IN, ALREADY_CHECKED_OUT"
+            "description": "ทุก role · ไม่บังคับ · ไม่ตรวจ IP และพิกัด (ไม่จำเป็นต้องอยู่ที่บริษัท) · กดได้ตั้งแต่ work_end ของบริษัท (18:30) ก่อนนั้นได้ 422 CHECKOUT_NOT_OPEN · วันหยุดได้ 422 HOLIDAY_NO_ATTENDANCE · 409 NOT_CHECKED_IN, ALREADY_CHECKED_OUT"
           },
           "response": []
         },
@@ -9598,6 +9598,113 @@
     {
       "name": "F09 วันหยุดและปฏิทิน",
       "item": [
+        {
+          "name": "ปฏิทินรวม: หน้าลงเวลา (วันหยุดของตน)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/calendar/events?year=2027&month=3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "calendar",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2027",
+                  "description": "ไม่บังคับ ค่าเริ่มต้นปีปัจจุบัน"
+                },
+                {
+                  "key": "month",
+                  "value": "3",
+                  "description": "ไม่บังคับ 1–12 ค่าเริ่มต้นเดือนปัจจุบัน"
+                }
+              ]
+            },
+            "description": "ทุก role · data = วันหยุดของปฏิทินตน (EMPLOYMENT.calendar_id แหล่งเดียวกับที่ปิด check in) type = holiday · หัวหน้าทีมได้ type = team_holiday เพิ่ม (วันหยุดของสมาชิกที่ใช้ปฏิทินต่างจากตน พร้อม members) · ไม่มีวันเกิด · meta: year, month, server_date, upcoming (มี days_until), upcoming_alert_days (SYSTEM_SETTING · null = ยังไม่ตั้ง), is_team_lead · 422 เดือนหรือปีไม่ถูกต้อง"
+          },
+          "response": []
+        },
+        {
+          "name": "ปฏิทินรวม: หน้าจัดการวันหยุด (วันเกิดและวันลาทั้งบริษัท)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/calendar/company-events?year=2027&month=3&scope=year&company_id=&calendar_id=",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "calendar",
+                "company-events"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2027",
+                  "description": "ไม่บังคับ"
+                },
+                {
+                  "key": "month",
+                  "value": "3",
+                  "description": "ไม่บังคับ 1–12"
+                },
+                {
+                  "key": "scope",
+                  "value": "year",
+                  "description": "ไม่บังคับ month (ค่าเริ่มต้น) หรือ year = ทั้งปี (month ไม่มีผล) · ค่าอื่นได้ 422"
+                },
+                {
+                  "key": "company_id",
+                  "value": "",
+                  "description": "ไม่บังคับ ค่าเริ่มต้นบริษัทของผู้ใช้ · SA เลือกได้ทุกบริษัท"
+                },
+                {
+                  "key": "calendar_id",
+                  "value": "",
+                  "description": "ไม่บังคับ ปฏิทินที่กำลังดู ใช้รวมวันหยุดใกล้ถึงใน meta.upcoming"
+                }
+              ]
+            },
+            "description": "SA, ADMIN, HR (Employee, Lead ได้ 403) · data มี 2 ประเภท: type=birthday วันเกิดของพนักงานที่ยังทำงานอยู่ทั้งบริษัท (จาก EMPLOYEE_PROFILE.birth_date ที่กรอกตอนเพิ่ม/แก้พนักงาน): date (ปีที่ดู ไม่ส่งปีเกิด), name (ชื่อจริง), employee_id, team_name, is_team_lead, team_lead_name · type=leave วันลาทั้งบริษัท 1 รายการต่อ 1 วันลา (ใบ pending, need_reason, approved · ไม่รวมเสาร์-อาทิตย์และวันหยุด ยกเว้นประเภทที่ counts_holidays): name, employee_id, leave_request_id, leave_type, period, start_time, end_time, status, team_name, is_team_lead, team_lead_name · ไม่ส่งเหตุผลการลา · meta: upcoming (วันหยุดของ calendar_id + วันเกิด + วันลา มี days_until), upcoming_alert_days, company_id, scope · บริษัทหรือปฏิทินของบริษัทอื่นได้ 404"
+          },
+          "response": []
+        },
         {
           "name": "ปฏิทิน: รายการ",
           "request": {
@@ -12681,7 +12788,7 @@
             "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20\n}",
+              "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20,\n  \"upcoming_alert_days\": 7\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -12727,7 +12834,7 @@
                 "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20\n}",
+                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20,\n  \"upcoming_alert_days\": 7\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -12783,7 +12890,7 @@
                 "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20\n}",
+                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20,\n  \"upcoming_alert_days\": 7\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -12839,7 +12946,7 @@
                 "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20\n}",
+                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20,\n  \"upcoming_alert_days\": 7\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -12895,7 +13002,7 @@
                 "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20\n}",
+                  "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20,\n  \"upcoming_alert_days\": 7\n}",
                   "options": {
                     "raw": {
                       "language": "json"

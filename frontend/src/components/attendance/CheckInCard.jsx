@@ -82,7 +82,9 @@ export default function CheckInCard({
   // ยังไม่ check in: เริ่มที่ "กำลังตรวจสอบ" แล้ว effect ด้านล่างอ่านพิกัดให้อัตโนมัติ
   // Work From Home: Backend ไม่ตรวจ Wi-Fi และ GPS จึงไม่ต้องขอตำแหน่ง
   const isWfh = rules?.work_place === 'wfh'
-  const needsGpsCheck = !today?.check_in_at && !isWfh
+  // วันหยุดตามปฏิทิน: ระบบปิด check in / check out (Backend ตรวจซ้ำ) จึงไม่ต้องขอตำแหน่ง
+  const isHoliday = Boolean(rules?.is_holiday)
+  const needsGpsCheck = !today?.check_in_at && !isWfh && !isHoliday
   const [gpsState, setGpsState] = useState(() => ({
     status: needsGpsCheck ? 'checking' : 'idle',
     pos: null,
@@ -284,6 +286,16 @@ export default function CheckInCard({
         </div>
       </div>
 
+      {isHoliday && (
+        <div className="att-banner att-banner--info" role="status">
+          <span>
+            {rules?.holiday_name
+              ? t('checkInCard.holidayNoticeNamed', { name: rules.holiday_name })
+              : t('checkInCard.holidayNotice')}
+          </span>
+        </div>
+      )}
+
       {successMsg && (
         <div className="att-banner att-banner--success" role="status" aria-live="polite">
           <span>{successMsg}</span>
@@ -298,12 +310,25 @@ export default function CheckInCard({
           </span>
           <span className="att-clock-sub">
             {t('checkInCard.todayStatus')}{' '}
-            <StatusBadge variant={STATUS_VARIANTS[statusKey]} label={t(`attendance.status.${statusKey}`)} />
+            {isHoliday ? (
+              <StatusBadge variant="info" label={t('checkInCard.holidayBadge')} />
+            ) : (
+              <StatusBadge variant={STATUS_VARIANTS[statusKey]} label={t(`attendance.status.${statusKey}`)} />
+            )}
           </span>
         </div>
 
         <div className="att-clock-actions">
-          {!hasCheckedIn ? (
+          {isHoliday ? (
+            <>
+              <button type="button" className="att-btn att-btn--primary" disabled title={t('checkInCard.holidayClosed')}>
+                {t('checkInCard.holidayClosed')}
+              </button>
+              <button type="button" className="att-btn att-btn--secondary" disabled title={t('checkInCard.holidayClosed')}>
+                {t('checkInCard.checkOutBtn')}
+              </button>
+            </>
+          ) : !hasCheckedIn ? (
             <button
               type="button"
               className="att-btn att-btn--primary"
@@ -323,6 +348,7 @@ export default function CheckInCard({
             </button>
           )}
 
+          {!isHoliday && (
           <button
             type="button"
             className="att-btn att-btn--secondary"
@@ -338,6 +364,7 @@ export default function CheckInCard({
                   ? t('checkInCard.checkOutOpensAt', { time: rules.checkout_open_time })
                   : t('checkInCard.checkOutBtn')}
           </button>
+          )}
         </div>
       </div>
 

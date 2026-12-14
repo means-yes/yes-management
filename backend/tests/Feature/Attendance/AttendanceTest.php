@@ -229,15 +229,49 @@ class AttendanceTest extends EmployeeTestCase
         $this->checkIn()->assertStatus(409)->assertJsonPath('code', 'ALREADY_CHECKED_IN');
     }
 
-    public function test_l8_holiday_is_not_required_and_not_counted_late(): void
+    private function holidayOnMarch1(): HolidayCalendar
     {
         $calendar = HolidayCalendar::create(['company_id' => $this->companyA->id, 'name' => 'ปฏิทินสำนักงาน', 'year' => 2027, 'status' => HolidayCalendar::ACTIVE]);
         Holiday::create(['calendar_id' => $calendar->id, 'holiday_date' => '2027-03-01', 'name' => 'วันหยุดทดสอบ', 'type' => 'company', 'source' => Holiday::SOURCE_MANUAL]);
-        $this->prepare('emp', '09:30:00', $calendar->id);
+
+        return $calendar;
+    }
+
+    public function test_l8_holiday_closes_check_in_and_is_not_recorded(): void
+    {
+        $this->prepare('emp', '09:30:00', $this->holidayOnMarch1()->id);
 
         $this->at('2027-03-01 10:15:00');
-        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()->assertJsonPath('meta.is_holiday', true);
-        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'on_time');
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()
+            ->assertJsonPath('meta.is_holiday', true)
+            ->assertJsonPath('meta.holiday_name', 'วันหยุดทดสอบ');
+
+        $this->checkIn()->assertStatus(422)->assertJsonPath('code', 'HOLIDAY_NO_ATTENDANCE')
+            ->assertJsonPath('message', fn (string $m) => str_contains($m, 'วันหยุดทดสอบ'));
+        $this->assertSame(0, Attendance::count());
+    }
+
+    public function test_l8_holiday_closes_check_out(): void
+    {
+        $this->prepare('emp', '09:30:00', $this->holidayOnMarch1()->id);
+
+        $this->at('2027-03-01 18:35:00');
+        $this->checkOut()->assertStatus(422)->assertJsonPath('code', 'HOLIDAY_NO_ATTENDANCE');
+    }
+
+    public function test_l8_holiday_only_applies_to_employees_on_that_calendar(): void
+    {
+        // lead ไม่ได้ใช้ปฏิทินที่มีวันหยุดนี้ จึงลงเวลาได้ตามปกติ
+        $this->prepare('emp', '09:30:00', $this->holidayOnMarch1()->id);
+
+        $this->at('2027-03-01 09:20:00');
+        $this->as('lead')->getJson('/api/v1/attendances/today')->assertOk()
+            ->assertJsonPath('meta.is_holiday', false)->assertJsonPath('meta.holiday_name', null);
+        $this->checkIn('lead')->assertCreated()->assertJsonPath('data.status', 'on_time');
+
+        // วันถัดไปไม่ใช่วันหยุด emp ลงเวลาได้
+        $this->at('2027-03-02 09:20:00');
+        $this->checkIn()->assertCreated();
     }
 
     public function test_l5_l10_l11_late_count_is_per_calendar_year(): void

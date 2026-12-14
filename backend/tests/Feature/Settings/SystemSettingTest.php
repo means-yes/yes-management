@@ -26,6 +26,7 @@ class SystemSettingTest extends OrganizationTestCase
             'probation_days' => 119,
             'probation_alert_days' => 20,
             'leave_hours_per_day' => 8,
+            'upcoming_alert_days' => 7,
         ], $overrides);
     }
 
@@ -119,5 +120,15 @@ class SystemSettingTest extends OrganizationTestCase
 
         $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules(['probation_days' => 90]))
             ->assertOk()->assertJsonPath('data.probation_days', 90);
+    }
+
+    /** Feature 9: วันแจ้งเตือนเหตุการณ์ใกล้ถึงต้องอยู่ระหว่าง 0–60 และบันทึกได้ */
+    public function test_upcoming_alert_days_is_validated_and_saved(): void
+    {
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules(['upcoming_alert_days' => 61]))
+            ->assertStatus(422)->assertJsonValidationErrors(['upcoming_alert_days']);
+
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules(['upcoming_alert_days' => 14]))
+            ->assertOk()->assertJsonPath('data.upcoming_alert_days', 14);
     }
 }
