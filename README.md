@@ -101,9 +101,28 @@ GRANT ALL PRIVILEGES ON yes_management_test.* TO 'yes_dev'@'localhost';
 
 1. คัดลอกส่วน Backend ไปเป็น `backend/.env` แล้วแก้
    - `DB_USERNAME=yes_dev` และ `DB_PASSWORD` เป็นรหัสที่ตั้งในข้อ 3
-   - `MAIL_MAILER=log` ตอนพัฒนา อีเมลจะถูกเขียนลง `backend/storage/logs/laravel.log` แทนการส่งจริง
+   - `MAIL_USERNAME`, `MAIL_PASSWORD` และ `MAIL_FROM_ADDRESS` ตามหัวข้อ "ตั้งค่าอีเมล Gmail" ด้านล่าง (ค่า `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT` ตั้งไว้ให้แล้ว) ถ้ายังไม่ต้องการส่งอีเมลจริง ให้ตั้ง `MAIL_MAILER=log` อีเมลจะถูกเขียนลง `backend/storage/logs/laravel.log` แทน
    - `SEED_DEFAULT_PASSWORD` ตั้งรหัสผ่านของบัญชีสมมติ (มีตัวอักษรและตัวเลขอย่างน้อย 8 ตัว) ถ้าเว้นว่าง seed จะไม่สร้างบัญชีสมมติ
 2. คัดลอกส่วน Frontend ไปเป็น `frontend/.env` ใช้ค่าตามตัวอย่างได้เลย
+
+#### ตั้งค่าอีเมล Gmail
+
+ตอนพัฒนาระบบส่งอีเมล (ลิงก์ตั้งรหัสผ่าน ลืมรหัสผ่าน แจ้งเตือน) ผ่าน Gmail SMTP รหัสของบัญชีที่ใช้ส่งห้ามอยู่ใน repo (ดู `CLAUDE.md`)
+
+- **ทีมมีบัญชีที่ใช้ส่งอยู่แล้ว:** ขอ `MAIL_USERNAME` และ `MAIL_PASSWORD` จากเพื่อนในทีมผ่าน password manager (ไม่ส่งทางแชตหรืออีเมล) แล้ววางใน `backend/.env` ตั้ง `MAIL_FROM_ADDRESS` เป็นอีเมลเดียวกับ `MAIL_USERNAME`
+- **สร้างเอง:**
+  1. เปิด 2-Step Verification ของบัญชี Gmail ที่ myaccount.google.com → Security (ไม่เปิดจะสร้าง App Password ไม่ได้)
+  2. สร้าง App Password ที่ myaccount.google.com/apppasswords โดยต้อง login บัญชีเดียวกับที่จะใส่ใน `MAIL_USERNAME`
+  3. คัดลอกรหัส 16 ตัวไปใส่ `MAIL_PASSWORD` โดยลบช่องว่างออก
+
+ตรวจว่าส่งได้ (ใน `backend/` ส่งอีเมลทดสอบเข้าบัญชีที่ใช้ส่งเอง):
+
+```powershell
+php artisan config:clear
+php artisan tinker --execute="Mail::raw('ทดสอบ', fn (`$m) => `$m->to(config('mail.mailers.smtp.username'))->subject('ทดสอบ Gmail SMTP'));"
+```
+
+ถ้าได้ `535 Username and Password not accepted` ดู "ปัญหาที่พบบ่อย" · แนะนำให้ใช้บัญชี Gmail ที่สร้างไว้สำหรับโปรเจกต์ ไม่ใช่บัญชีส่วนตัว เพราะ App Password อ่านอีเมลทั้งกล่องได้ด้วย และยกเลิกได้ที่หน้าเดียวกันหากรหัสหลุด
 
 ### 5. ติดตั้ง Backend และ Frontend
 
@@ -136,10 +155,10 @@ npm install
 2. เปิด MySQL ถ้ายังไม่เปิด (หา `mysqld` จาก PATH และใช้ `my.ini` ในโฟลเดอร์ MySQL)
 3. รัน `php artisan migrate` และ `php artisan db:seed` ทุกครั้ง หลัง merge งานของเพื่อนจึงได้ตารางใหม่และข้อมูลสมมติใหม่ทันทีโดยไม่ต้องจำคำสั่ง seed สร้างเฉพาะข้อมูลที่ยังไม่มี ไม่เขียนทับค่าที่แก้ไว้ระหว่างทดสอบ (เช่น role รหัสผ่าน ประเภทพนักงาน) ถ้าต้องการกลับไปเป็นข้อมูลตั้งต้นให้รัน `php artisan migrate:fresh --seed`
 4. เปิด Backend และ Frontend คนละหน้าต่าง ถ้า `frontend/node_modules` ยังไม่มีจะรัน `npm install` ให้ก่อน
-5. เปิด Queue worker (`php artisan queue:listen`) อีกหน้าต่าง เพราะอีเมลของระบบ เช่น ลิงก์ตั้งรหัสผ่าน ส่งผ่าน queue ถ้าไม่มีตัวนี้อีเมลจะค้างอยู่
+5. เปิด Queue worker อีกหน้าต่าง เพราะอีเมลของระบบ เช่น ลิงก์ตั้งรหัสผ่าน ส่งผ่าน queue ถ้าไม่มีตัวนี้อีเมลจะค้างอยู่ หน้าต่างนี้วนรัน `php artisan queue:work --stop-when-empty` ทุก 3 วินาที แต่ละรอบเป็น php ตัวใหม่ จึงอ่าน `.env` และโค้ดล่าสุดเสมอ แก้ `.env` (เช่น ค่า `MAIL_*`) แล้วมีผลทันทีโดยไม่ต้องเปิดใหม่ (ไม่ใช้ `queue:listen` เพราะอ่าน `.env` ครั้งเดียวตอนเริ่ม แล้วใช้ค่าเดิมไปตลอด)
 6. ตรวจว่าเรียก `/api/v1/health` ผ่าน Vite ได้ แล้วเปิดเบราว์เซอร์ที่ http://localhost:5173
 
-ตัวที่เปิดอยู่แล้วจะถูกข้าม จึงรันซ้ำได้โดยไม่เปิดซ้อน ปิดระบบด้วยการปิดหน้าต่าง Backend, Frontend และ Queue worker
+ตัวที่เปิดอยู่แล้วจะถูกข้าม จึงรันซ้ำได้โดยไม่เปิดซ้อน ยกเว้น Queue worker แบบเดิม (`queue:listen` หรือ `queue:work` ที่เปิดค้างไว้เอง) ซึ่งสคริปต์จะปิดแล้วเปิดแบบใหม่แทน เพื่อไม่ให้ใช้ค่า `.env` เก่าและไม่ให้สองตัวแย่งงานกัน ปิดระบบด้วยการปิดหน้าต่าง Backend, Frontend และ Queue worker
 
 > **เรื่อง PATH ของ Terminal ที่เปิดค้างไว้:** Windows ไม่ส่ง PATH ใหม่ให้หน้าต่างที่เปิดอยู่แล้ว Terminal (รวมถึง Terminal ใน VS Code) ที่เปิดไว้ก่อนติดตั้ง PHP, Composer หรือ MySQL จึงยังหาคำสั่งเหล่านี้ไม่เจอ
 >
@@ -194,7 +213,7 @@ npm install
 | ดูรายการ endpoint | `php artisan route:list --path=api` | `backend/` |
 | ดูอีเมลที่ระบบส่ง (ตอน `MAIL_MAILER=log`) | เปิด `storage/logs/laravel.log` | `backend/` |
 | ส่งลิงก์ยืนยันอีเมลและตั้งรหัสผ่านให้บัญชีที่ยังไม่ตั้งรหัส | `php artisan account:send-setup-link <อีเมล>` | `backend/` |
-| ส่งอีเมลที่ค้างใน queue (ถ้าไม่ได้เปิดผ่าน dev.bat) | `php artisan queue:listen` | `backend/` |
+| ส่งอีเมลที่ค้างใน queue (ถ้าไม่ได้เปิดผ่าน dev.bat) · หลังแก้ `.env` ต้องปิดแล้วรันใหม่ | `php artisan queue:listen` | `backend/` |
 | เปิดงานตามเวลา (ปฏิทินวันหยุด: สร้างร่างปีหน้าในเดือนธันวาคม และขึ้นปีใหม่ 1 ม.ค. · ADR-0007 · ทดลองงาน: แจ้ง HR ทุกวัน 08:00) | `php artisan schedule:work` | `backend/` |
 | สั่งงานปฏิทินวันหยุดทันทีโดยไม่รอเวลา | `php artisan holidays:prepare-next-year` / `php artisan holidays:rollover` | `backend/` |
 | ส่งอีเมลแจ้ง HR ก่อนครบทดลองงานทันทีโดยไม่รอเวลา (Feature 8) | `php artisan probation:send-alerts` | `backend/` |
@@ -226,6 +245,8 @@ npm install
 | หน้าเว็บขึ้น "ไม่สามารถเชื่อมต่อกับระบบหลังบ้านได้" และ Console แจ้ง `502 (Bad Gateway)` | Vite รันอยู่แต่ Backend ไม่ได้รัน หรือรันคนละ port จึงส่งคำขอต่อไม่ได้ | รัน `php artisan serve --port=8000` หรือแก้ `DEV_API_PROXY_TARGET` ใน `frontend/.env` |
 | เวลาในระบบช้ากว่าจริง 7 ชั่วโมง | เขตเวลาไม่ใช่ Asia/Bangkok | ตรวจ `APP_TIMEZONE` ใน `backend/.env` และ `default-time-zone` ใน `my.ini` แล้วรัน `php artisan config:clear` |
 | ไม่ได้รับอีเมลตั้งรหัสผ่านหรือลืมรหัสผ่าน (ไม่มีใน `laravel.log`) | Queue worker ไม่ได้เปิด อีเมลจึงค้างในตาราง `jobs` | เปิดผ่าน `dev.bat` หรือรัน `php artisan queue:listen` ใน `backend/` |
+| แก้ `MAIL_*` ใน `.env` แล้ว แต่อีเมลยังลง `laravel.log` หรือยังใช้ผู้ส่งเดิม | Queue worker แบบ `queue:listen` เปิดไว้ก่อนแก้ `.env` จึงยังใช้ค่าเก่า | รัน `.\dev.bat` ใหม่ สคริปต์จะปิด worker เดิมและเปิดแบบใหม่ที่อ่าน `.env` ล่าสุดทุกรอบ หรือถ้ารัน `queue:listen` เอง ให้กด Ctrl + C แล้วรันใหม่ |
+| Gmail ตอบ `535 5.7.8 Username and Password not accepted` | `MAIL_PASSWORD` ไม่ใช่ App Password ของบัญชีเดียวกับ `MAIL_USERNAME` | เปิด 2-Step Verification แล้วสร้าง App Password ที่ myaccount.google.com/apppasswords ในบัญชีเดียวกัน วางรหัส 16 ตัวโดยไม่มีช่องว่าง |
 | กด "นำเข้าวันหยุดราชการไทย" แล้วขึ้น `HOLIDAY_FEED_UNAVAILABLE` และ `laravel.log` มี `cURL error 60: unable to get local issuer certificate` | PHP ไม่มีรายการใบรับรอง CA จึงตรวจ HTTPS ของ Google ไม่ผ่าน (พบบ่อยใน PHP แบบ zip บน Windows) | ดูหัวข้อ "ตั้งค่าใบรับรอง CA ให้ PHP" ด้านล่าง · ระหว่างนี้ใช้ส่วน "นำเข้าจากไฟล์ .ics" ในหน้าปฏิทินแทนได้ (กดลิงก์ดาวน์โหลดไฟล์แล้วอัปโหลด) · ห้ามแก้โดยปิดการตรวจ SSL ในโค้ด เพราะจะถูกปลอมข้อมูลวันหยุดได้ |
 | ขึ้น `HOLIDAY_FEED_UNAVAILABLE` แต่ `laravel.log` ไม่มี cURL error 60 | เครื่องออกอินเทอร์เน็ตไม่ได้ หรือ feed ของ Google ไม่ตอบชั่วคราว | ลองใหม่ภายหลัง หรือใช้ "นำเข้าจากไฟล์ .ics" ในหน้าปฏิทิน (ดาวน์โหลดไฟล์ผ่านเบราว์เซอร์แล้วอัปโหลด) หรือเพิ่มวันหยุดเอง (ADR-0007) |
 

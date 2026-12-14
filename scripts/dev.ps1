@@ -1,6 +1,6 @@
 ﻿# เปิดระบบสำหรับพัฒนาในคำสั่งเดียว: MySQL -> migrate + seed -> Laravel (port 8000) -> Vite (port 5173) -> Queue worker แล้วเปิดเบราว์เซอร์
 # วิธีใช้: ดับเบิลคลิก dev.bat ที่ root ของ repo หรือรัน .\dev.bat ใน Terminal
-# ตัวที่เปิดอยู่แล้วจะข้ามไป จึงรันซ้ำได้โดยไม่เปิดซ้อน
+# ตัวที่เปิดอยู่แล้วจะข้ามไป จึงรันซ้ำได้โดยไม่เปิดซ้อน (ยกเว้น Queue worker แบบเดิมที่ใช้ queue:listen จะถูกปิดแล้วเปิดแบบใหม่แทน)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -127,15 +127,39 @@ if (Test-Port 5173) {
 }
 
 # 5. Queue worker: อีเมลของระบบ (ตั้งรหัสผ่าน ลืมรหัสผ่าน แจ้งเตือน) ส่งผ่าน queue จะไม่ถูกส่งถ้าไม่มีตัวนี้
-$worker = Get-CimInstance Win32_Process -Filter "Name = 'php.exe'" -ErrorAction SilentlyContinue |
-    Where-Object { $_.CommandLine -match 'queue:(work|listen)' }
-if ($worker) {
-    Write-Host '[5/5] Queue worker ทำงานอยู่แล้ว' -ForegroundColor Green
+# ใช้ลูป queue:work --stop-when-empty แทน queue:listen เพราะ queue:listen อ่าน .env ครั้งเดียวตอนเริ่ม
+# แล้วส่งค่าเดิมต่อให้ทุกงานผ่าน environment ของ process (ค่าใน environment ชนะ .env) แก้ .env แล้วอีเมลจึงยังใช้ค่าเก่า
+# เช่น ยังส่งลง laravel.log ทั้งที่ตั้ง MAIL_MAILER=smtp แล้ว ส่วนลูปนี้เริ่ม php ใหม่จาก PowerShell ทุกรอบ
+# จึงอ่าน .env และโค้ดล่าสุดเสมอ ไม่ต้องรีสตาร์ตหลังแก้ .env
+$workerTitle = 'Yes Web Management - Queue worker'
+$workerLoop = 'queue:work --stop-when-empty'
+
+function Stop-ProcessTree([int]$processId) {
+    Get-CimInstance Win32_Process -Filter "ParentProcessId = $processId" -ErrorAction SilentlyContinue |
+        ForEach-Object { Stop-ProcessTree $_.ProcessId }
+    Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
+}
+
+$processes = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+$current = $processes | Where-Object {
+    $_.Name -eq 'powershell.exe' -and $_.CommandLine -match [regex]::Escape($workerTitle) -and $_.CommandLine -match [regex]::Escape($workerLoop)
+}
+if ($current) {
+    Write-Host '[5/5] Queue worker ทำงานอยู่แล้ว (อ่าน .env ล่าสุดเองทุกรอบ)' -ForegroundColor Green
 } else {
+    # worker แบบเดิม (queue:listen หรือ queue:work ที่ทำงานค้างยาว) ยังถือค่า .env เก่า ต้องปิดก่อน ไม่ให้สองตัวแย่งงานกัน
+    $staleWindows = @($processes | Where-Object { $_.Name -eq 'powershell.exe' -and $_.CommandLine -match [regex]::Escape($workerTitle) })
+    $staleWorkers = @($processes | Where-Object {
+        $_.Name -eq 'php.exe' -and $_.CommandLine -match 'queue:(work|listen)' -and $_.CommandLine -notmatch 'stop-when-empty'
+    })
+    if ($staleWindows.Count -gt 0 -or $staleWorkers.Count -gt 0) {
+        Write-Host '[5/5] ปิด Queue worker แบบเดิมที่อาจใช้ค่า .env เก่า...' -ForegroundColor Yellow
+        foreach ($p in $staleWindows + $staleWorkers) { Stop-ProcessTree $p.ProcessId }
+    }
     Write-Host '[5/5] กำลังเปิด Queue worker ในหน้าต่างใหม่...' -ForegroundColor Yellow
     Start-Process powershell -WorkingDirectory (Join-Path $root 'backend') -ArgumentList @(
         '-NoExit', '-Command',
-        "`$Host.UI.RawUI.WindowTitle = 'Yes Web Management - Queue worker'; php artisan queue:listen --tries=3"
+        "`$Host.UI.RawUI.WindowTitle = '$workerTitle'; while (`$true) { php artisan $workerLoop --tries=3; Start-Sleep -Seconds 3 }"
     )
 }
 
