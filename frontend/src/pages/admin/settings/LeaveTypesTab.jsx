@@ -216,7 +216,11 @@ export default function LeaveTypesTab({ onSuccess }) {
     {
       key: 'name',
       label: t('settings.leaveColName'),
-      render: (row) => <strong className="audit-cell-primary">{row.name}</strong>,
+      render: (row) => {
+        const key = `leaveTypeNames.${row.name}`
+        const label = t(key)
+        return <strong className="audit-cell-primary">{label !== key ? label : row.name}</strong>
+      },
     },
     {
       key: 'default_days',

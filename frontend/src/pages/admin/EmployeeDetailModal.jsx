@@ -15,7 +15,7 @@ import {
   roundHalfDay,
 } from '../../api/leaveQuota.js'
 import { getSystemSettings } from '../../api/settings.js'
-import { ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import { DateInput, ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 import { useLang } from '../../contexts/languageContextValue.js'
 
@@ -744,10 +744,8 @@ function EmployeeDetailModalContent({
                   </FormField>
 
                   <FormField label={t('employees.createForm.birthDate')} htmlFor={`${baseId}-d-dob`}>
-                    <input
+                    <DateInput
                       id={`${baseId}-d-dob`}
-                      type="date"
-                      className="input-control"
                       value={form.birth_date}
                       disabled={!canManage}
                       onChange={(e) => updateField('birth_date', e.target.value)}
@@ -1080,10 +1078,8 @@ function EmployeeDetailModalContent({
                   </FormField>
 
                   <FormField label={t('employees.createForm.startDate')} htmlFor={`${baseId}-o-start`}>
-                    <input
+                    <DateInput
                       id={`${baseId}-o-start`}
-                      type="date"
-                      className="input-control"
                       value={form.start_date}
                       disabled={!canManage}
                       onChange={(e) => updateField('start_date', e.target.value)}

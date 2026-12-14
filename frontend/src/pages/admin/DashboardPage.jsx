@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getDevNow } from '../../api/attendance.js'
 import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
-import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { DataTable, DateInput, ErrorMessage, StatusBadge } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -606,9 +606,8 @@ export default function DashboardPage() {
             <label htmlFor={dateInputId} className="dash-filter-label">
               {t('dashboard.viewDateLabel')}
             </label>
-            <input
+            <DateInput
               id={dateInputId}
-              type="date"
               className="dash-select"
               value={selectedDate || data?.as_of_date || ''}
               max={data?.server_date || undefined}
@@ -652,7 +651,13 @@ export default function DashboardPage() {
                     checked={selectedCompanies.includes(c.id)}
                     onChange={() => toggleCompany(c.id)}
                   />
-                  <span>{c.name}</span>
+                  <span>
+                    {lang === 'en' && c.name === 'บริษัท1'
+                      ? 'Company 1'
+                      : lang === 'en' && c.name === 'บริษัท2'
+                        ? 'Company 2'
+                        : c.name}
+                  </span>
                 </label>
               ))}
             </div>

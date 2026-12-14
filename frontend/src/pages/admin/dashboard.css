@@ -805,5 +805,13 @@
   }
   .dash-card {
     padding: 14px 16px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .dash-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }

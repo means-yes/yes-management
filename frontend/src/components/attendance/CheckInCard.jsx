@@ -11,7 +11,7 @@ import {
 } from '../../api/attendance.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
-import { StatusBadge } from '../common/index.js'
+import { StatusBadge, Toast } from '../common/index.js'
 
 /** 'HH:MM' หรือ 'HH:MM:SS' → วินาทีนับจากเที่ยงคืน · ใช้เทียบกับนาฬิกาเซิร์ฟเวอร์เพื่อเปิดปิดปุ่มตามกติกาบริษัท */
 function toSeconds(time) {
@@ -273,7 +273,6 @@ export default function CheckInCard({
           <p className="att-card__desc">{workScheduleText}</p>
         </div>
         <div className="att-card__header-actions">
-          <StatusBadge variant="info" label={dateDisplay} showDot={false} />
           <button
             type="button"
             className="att-btn att-btn--secondary att-btn--sm"
@@ -284,25 +283,26 @@ export default function CheckInCard({
         </div>
       </div>
 
-      {successMsg && (
-        <div className="att-banner att-banner--success" role="status" aria-live="polite">
-          <span>{successMsg}</span>
-        </div>
-      )}
+      <Toast message={successMsg} onClose={() => setSuccessMsg('')} />
 
       <div className="att-clock-row">
-        <div className="att-clock-box">
+        <div className="att-clock-main-row">
           <span className="att-clock-label">{t('checkInCard.serverClockLabel')}</span>
           <span className="att-clock-value" aria-live="off">
             {formatServerClock(clock)}
           </span>
-          <span className="att-clock-sub">
-            {t('checkInCard.todayStatus')}{' '}
-            <StatusBadge variant={STATUS_VARIANTS[statusKey]} label={t(`attendance.status.${statusKey}`)} />
-          </span>
         </div>
 
-        <div className="att-clock-actions">
+        <div className="att-clock-bottom-row">
+          <div className="att-clock-box">
+            <StatusBadge variant="info" label={dateDisplay} showDot={false} />
+            <span className="att-clock-sub">
+              {t('checkInCard.todayStatus')}{' '}
+              <StatusBadge variant={STATUS_VARIANTS[statusKey]} label={t(`attendance.status.${statusKey}`)} />
+            </span>
+          </div>
+
+          <div className="att-clock-actions">
           {!hasCheckedIn ? (
             <button
               type="button"
@@ -337,7 +337,8 @@ export default function CheckInCard({
                 : hasCheckedIn && beforeCheckoutOpen
                   ? t('checkInCard.checkOutOpensAt', { time: rules.checkout_open_time })
                   : t('checkInCard.checkOutBtn')}
-          </button>
+            </button>
+          </div>
         </div>
       </div>
 

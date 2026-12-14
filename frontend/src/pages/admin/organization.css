@@ -283,6 +283,27 @@
     grid-template-columns: 1fr;
   }
 
+  .org-form-grid > *,
+  .org-form-grid--3 > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .card,
+  .org-panel,
+  .haversine-bar,
+  .map-footnote {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .badge {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .org-range-row input[type='range'] {
     min-height: var(--touch-target-min);
   }

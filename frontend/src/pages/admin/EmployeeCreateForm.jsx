@@ -8,6 +8,7 @@ import {
 import { getSystemSettings } from '../../api/settings.js'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 import {
+  DateInput,
   ErrorMessage,
   FormField,
   StatusBadge,
@@ -596,13 +597,10 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField label={t('employees.createForm.birthDate')} htmlFor={`${baseId}-dob`} required error={fieldErrors.birth_date}>
-              <input
+              <DateInput
                 id={`${baseId}-dob`}
-                type="date"
-                className="input-control"
                 value={form.birth_date}
                 onChange={(e) => updateField('birth_date', e.target.value)}
-                aria-invalid={Boolean(fieldErrors.birth_date)}
               />
             </FormField>
 
@@ -1042,13 +1040,10 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField label={t('employees.createForm.startDate')} htmlFor={`${baseId}-start`} required error={fieldErrors.start_date}>
-              <input
+              <DateInput
                 id={`${baseId}-start`}
-                type="date"
-                className="input-control"
                 value={form.start_date}
                 onChange={(e) => updateField('start_date', e.target.value)}
-                aria-invalid={Boolean(fieldErrors.start_date)}
               />
             </FormField>
 
@@ -1192,10 +1187,8 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField label={t('employees.createForm.contractEndDate')} htmlFor={`${baseId}-cend`}>
-              <input
+              <DateInput
                 id={`${baseId}-cend`}
-                type="date"
-                className="input-control"
                 value={form.contract_end_date}
                 onChange={(e) => updateField('contract_end_date', e.target.value)}
               />

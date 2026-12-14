@@ -309,10 +309,12 @@ export async function getAdminDashboard({
     : [
         isSA
           ? {
-              id: 'apr-ceo',
+              id: 'pending-approvals',
               title: 'คำขอลาและแก้เวลารออนุมัติ (CEO)',
               subtitle: 'ต้องอนุมัติครบก่อนสิ้นเดือนตามรอบออกรายงาน',
+              count: 3 * mult,
               count_label: `${3 * mult} ใบ`,
+              params: { leaves: 2 * mult, corrections: 1 * mult },
               variant: 'danger',
               to: '/admin/approvals',
             }
@@ -328,7 +330,9 @@ export async function getAdminDashboard({
           id: 'probation-due',
           title: 'ทดลองงานใกล้ครบกำหนด',
           subtitle: 'รอบ 15 วัน: 1 คน · รอบ 119 วัน: 1 คน',
+          count: 2 * mult,
           count_label: `${2 * mult} คน`,
+          params: { rounds: [{ days: 15, count: 1 }, { days: 119, count: 1 }] },
           variant: 'warning',
           to: '/admin/probation',
         },

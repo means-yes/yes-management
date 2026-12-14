@@ -758,11 +758,11 @@
 .lq-cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: var(--space-2);
-  padding: var(--space-3);
-  background: var(--bg-page);
+  gap: 6px;
+  padding: 10px;
+  background: var(--hm-grid-bg);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: 14px;
 }
 
 .lq-cal-dow {
@@ -778,13 +778,14 @@
 }
 
 .lq-cal-cell {
-  min-height: 76px;
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
+  min-height: 64px;
+  padding: 6px;
+  border-radius: 10px;
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--hm-cell-border);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  font-size: 13px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -849,8 +850,9 @@
 }
 
 .lq-cal-cell__num {
-  font-size: var(--text-sm);
+  font-size: 13px;
   font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -957,6 +959,78 @@
   color: var(--color-warning-dark);
 }
 
+/* ================= Success Popup Modal ================= */
+.lq-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background-color: var(--bg-backdrop);
+}
+
+.lq-modal-panel {
+  width: 100%;
+  max-width: 420px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.lq-modal-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.lq-modal-icon--success {
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+  border: 1px solid var(--color-success-border);
+}
+
+.lq-modal-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lq-modal-desc {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.lq-modal-actions {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-2);
+}
+
+.lq-modal-btn {
+  min-width: 140px;
+  min-height: var(--touch-target-min);
+}
+
 /* ================= F5 + F6 Responsive Breakpoints ================= */
 
 /* Tablet: 768px - 1024px */
@@ -986,13 +1060,33 @@
   }
 
   .lq-cal-grid {
-    gap: var(--space-1);
-    padding: var(--space-2);
+    gap: 3px;
+    padding: 4px 3px;
+    border-radius: 10px;
   }
 
   .lq-cal-cell {
-    min-height: 58px;
-    padding: var(--space-1);
+    min-height: 52px;
+    padding: 5px 2px;
+    border-radius: 9px;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .lq-cal-cell__num {
+    font-size: 12px;
+  }
+
+  .lq-cal-chip {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    font-size: 0;
+    line-height: 0;
+    color: transparent;
+    overflow: hidden;
+    text-overflow: clip;
+    border-radius: var(--radius-full);
   }
 
   .lq-cal-today-pill {
@@ -1009,5 +1103,20 @@
 
   .lq-filter-row .input-control {
     flex: 1 1 140px;
+  }
+
+  .lq-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .lq-modal-panel {
+    max-width: 100%;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding: var(--space-5) var(--space-4) var(--space-6);
+  }
+
+  .lq-modal-btn {
+    width: 100%;
   }
 }

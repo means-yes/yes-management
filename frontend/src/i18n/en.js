@@ -488,6 +488,7 @@ export default {
     unpaidLeftLine: ' · {days} d left in total',
   },
   leaveTypeNames: {
+    'ลาพักร้อน': 'Annual Leave',
     'พักร้อน': 'Annual Leave',
     'ลากิจ': 'Personal Leave',
     'ลาป่วย': 'Sick Leave',
@@ -499,9 +500,9 @@ export default {
   checkInCard: {
     ariaLabel: 'Daily check-in card',
     title: 'Daily Check-in',
-    scheduleWithTime: 'Working hours {in}–{out} (Server time)',
+    scheduleWithTime: 'Working hours {in}–{out}',
     scheduleDefault: 'Working hours per company policy (Server time)',
-    serverClockLabel: 'Current Server Time (Asia/Bangkok)',
+    serverClockLabel: 'Current Server Time',
     todayStatus: 'Today\'s status:',
     checkInSuccess: 'Checked in successfully.',
     checkOutSuccess: 'Checked out successfully.',
@@ -509,7 +510,7 @@ export default {
     checkInBtn: 'Check In',
     checkInOpensAt: 'Check-in opens at {time}',
     checkedInAt: 'Checked In ({time})',
-    checkOutBtn: 'Check Out (Optional)',
+    checkOutBtn: 'Check Out',
     checkOutOpensAt: 'Check-out opens at {time}',
     checkedOutAt: 'Checked Out ({time})',
     cond1Label: 'Check-in Condition 1 · Office Wi-Fi IP',
@@ -698,6 +699,8 @@ export default {
       unpaidUnlimited: 'Unpaid leave: unlimited',
       unpaidMax: 'Up to {max} d/year · {left} d left in total',
       noUnpaid: 'No unpaid leave for this type',
+      successModalTitle: 'Leave Request Submitted',
+      acknowledgeBtn: 'OK',
     },
     calendar: {
       ariaLabel: 'Team leave and holiday calendar',

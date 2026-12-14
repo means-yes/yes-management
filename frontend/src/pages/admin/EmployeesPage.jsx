@@ -9,7 +9,7 @@ import {
   listPositions,
   listTeams,
 } from '../../api/organization.js'
-import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { DataTable, ErrorMessage, StatusBadge, Toast } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -445,19 +445,7 @@ export default function EmployeesPage() {
 
   return (
     <div className="page-stack">
-      {feedback && (
-        <div className="notice-banner--success" role="status" aria-live="polite">
-          <span>{feedback.message}</span>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => setFeedback(null)}
-            aria-label={t('common.close')}
-          >
-            {t('common.close')}
-          </button>
-        </div>
-      )}
+      <Toast message={feedback?.message} onClose={() => setFeedback(null)} />
 
       {error && (
         <ErrorMessage
