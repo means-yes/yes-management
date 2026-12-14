@@ -763,13 +763,6 @@
   .att-modal__footer .att-btn {
     width: 100%;
   }
-
-  .att-clock-box .status-badge--info {
-    font-size: 24px;
-    font-weight: 700;
-    padding: 6px 14px;
-    line-height: 1.2;
-  }
 }
 
 /* Banner layout */
@@ -1167,6 +1160,82 @@
   gap: var(--space-3);
 }
 
+/* การ์ดลงเวลาประจำวัน: หัวการ์ดใหญ่ขึ้น วันที่ตัวใหญ่ ปุ่มและช่องสรุปโปร่งขึ้น (ขอบเขตเฉพาะ .att-card--checkin ไม่กระทบการ์ดอื่น) */
+.att-card--checkin {
+  padding: var(--space-6);
+  gap: var(--space-5);
+}
+
+.att-card--checkin .att-card__title {
+  font-size: 18px;
+}
+
+.att-card--checkin .att-card__desc {
+  margin-top: var(--space-3);
+  font-size: var(--text-base);
+}
+
+.att-card--checkin .att-card__header-actions .att-btn {
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-4);
+  font-size: var(--text-base);
+  border-radius: var(--radius-lg);
+}
+
+.att-card--checkin .att-clock-row {
+  padding: var(--space-5) var(--space-5) var(--space-6);
+  border-radius: var(--radius-lg);
+}
+
+.att-card--checkin .att-clock-box {
+  gap: var(--space-3);
+}
+
+.att-clock-date {
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.5px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.att-card--checkin .att-clock-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.att-card--checkin .att-clock-actions {
+  gap: var(--space-3);
+}
+
+.att-card--checkin .att-clock-actions .att-btn {
+  min-height: 54px;
+  padding: 0 var(--space-5);
+  font-size: var(--text-lg);
+  border-radius: var(--radius-lg);
+}
+
+.att-card--checkin .att-summary-kpi-grid {
+  gap: var(--space-4);
+}
+
+.att-card--checkin .att-summary-kpi-grid .att-mini-kpi {
+  padding: var(--space-4);
+  gap: var(--space-2);
+  border-radius: var(--radius-lg);
+}
+
+.att-card--checkin .att-summary-kpi-grid .att-mini-kpi__label {
+  font-size: var(--text-sm);
+}
+
+.att-card--checkin .att-summary-kpi-grid .att-mini-kpi__value {
+  font-size: var(--text-2xl);
+}
+
 /* ================= Mobile Responsive Overrides (<= 767px) ================= */
 
 @media (max-width: 767px) {
@@ -1187,11 +1256,6 @@
   .att-clock-row {
     padding: var(--space-3);
     gap: var(--space-3);
-  }
-
-  .att-clock-box .status-badge--info {
-    font-size: 1.25rem;
-    padding: 5px 12px;
   }
 
   .att-clock-value {
@@ -1216,6 +1280,43 @@
   }
 
   .att-mini-kpi__value {
+    font-size: var(--text-lg);
+  }
+
+  /* การ์ดลงเวลาประจำวันบนมือถือ: ลดขนาดจากเดสก์ท็อปให้พอดีจอ */
+  .att-card--checkin {
+    padding: var(--space-4);
+    gap: var(--space-3);
+  }
+
+  .att-card--checkin .att-card__header-actions .att-btn {
+    min-height: 36px;
+    padding: 0 var(--space-3);
+    font-size: var(--text-xs);
+  }
+
+  .att-card--checkin .att-clock-row {
+    padding: var(--space-3) var(--space-3) var(--space-4);
+  }
+
+  .att-clock-date {
+    font-size: 26px;
+  }
+
+  .att-card--checkin .att-clock-actions .att-btn {
+    min-height: 48px;
+    font-size: var(--text-base);
+  }
+
+  .att-card--checkin .att-summary-kpi-grid {
+    gap: var(--space-2);
+  }
+
+  .att-card--checkin .att-summary-kpi-grid .att-mini-kpi {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .att-card--checkin .att-summary-kpi-grid .att-mini-kpi__value {
     font-size: var(--text-lg);
   }
 

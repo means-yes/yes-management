@@ -268,7 +268,7 @@ export default function CheckInCard({
   }, [checkInHm, checkOutHm, clock, t])
 
   return (
-    <section className="att-card" aria-label={t('checkInCard.ariaLabel')}>
+    <section className="att-card att-card--checkin" aria-label={t('checkInCard.ariaLabel')}>
       <div className="att-card__header">
         <div>
           <h2 className="att-card__title">{t('checkInCard.title')}</h2>
@@ -307,7 +307,7 @@ export default function CheckInCard({
 
         <div className="att-clock-bottom-row">
           <div className="att-clock-box">
-            <StatusBadge variant="info" label={dateDisplay} showDot={false} />
+            <span className="att-clock-date">{dateDisplay}</span>
             <span className="att-clock-sub">
               {t('checkInCard.todayStatus')}{' '}
               {isHoliday ? (
