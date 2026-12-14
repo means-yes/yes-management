@@ -1,0 +1,149 @@
+<?php
+
+namespace Tests\Feature\Employees;
+
+use App\Models\AuditLog;
+use App\Models\Employee;
+use App\Models\EmploymentPeriod;
+use App\Notifications\AccountSetupNotification;
+use Illuminate\Support\Facades\Notification;
+
+/** Feature 3 · รายชื่อ ดู แก้ ลาออก และรับกลับเข้าทำงาน (test-plan E3, E4, R2, R4, R11) */
+class EmployeeManageTest extends EmployeeTestCase
+{
+    public function test_list_is_scoped_by_company_filtered_and_searchable(): void
+    {
+        $somchai = $this->createEmployee('hr', null, ['profile' => ['first_name_th' => 'สมชาย'], 'employment' => ['employee_type' => 'permanent']]);
+        $this->createEmployee('hr');
+        $this->createEmployee('hrB', $this->companyB);
+
+        $this->as('hr')->getJson('/api/v1/employees?per_page=100')->assertOk()
+            ->assertJsonPath('meta.total', 2 + 5); // พนักงานใหม่ 2 คน + บัญชีเดิม 5 บัญชีของบริษัท A
+        $this->as('hr')->getJson('/api/v1/employees?status=probation')->assertJsonPath('meta.total', 1);
+        $this->as('hr')->getJson('/api/v1/employees?q=สมชาย')->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.employee_code', $somchai->employee_code);
+        $this->as('hr')->getJson("/api/v1/employees?company_id={$this->companyB->id}")->assertJsonPath('meta.total', 0);
+        $this->as('sa')->getJson('/api/v1/employees?per_page=100')->assertJsonPath('meta.total', 3 + 7);
+    }
+
+    public function test_r2_other_company_is_not_found_and_r4_employee_sees_only_own_profile(): void
+    {
+        $other = $this->createEmployee('hrB', $this->companyB);
+
+        $this->as('hr')->getJson("/api/v1/employees/{$other->id}")->assertNotFound();
+        $this->as('hr')->putJson("/api/v1/employees/{$other->id}", ['profile' => $this->payload()['profile']])->assertNotFound();
+        $this->as('emp')->getJson("/api/v1/employees/{$other->id}")->assertForbidden();
+
+        $this->as('emp')->getJson('/api/v1/employees/me')->assertOk()
+            ->assertJsonPath('data.employee_code', $this->users['emp']->employee->employee_code)
+            ->assertJsonPath('data.account.email', 'emp@example.com');
+    }
+
+    public function test_update_one_page_keeps_sensitive_numbers_and_audits_without_them(): void
+    {
+        $employee = $this->createEmployee();
+        $profile = $this->payload()['profile'];
+        unset($profile['national_id']);
+        $profile['first_name_th'] = 'แก้ชื่อ';
+
+        $this->as('hr')->putJson("/api/v1/employees/{$employee->id}", ['profile' => $profile])->assertOk()
+            ->assertJsonPath('data.profile.first_name_th', 'แก้ชื่อ')
+            ->assertJsonPath('data.profile.national_id_masked', '•••••••••1000');
+        $this->assertSame('1000000001000', $employee->fresh()->profile->national_id);
+
+        $this->as('hr')->putJson("/api/v1/employees/{$employee->id}", ['profile' => ['national_id' => '1999999999999'] + $profile])->assertOk();
+        $log = AuditLog::where('target_table', 'EMPLOYEE')->where('action', 'update')->latest('id')->first();
+        $this->assertSame('(มีการเปลี่ยนแปลง)', $log->new_values['profile.national_id']);
+        $this->assertStringNotContainsString('1999999999999', json_encode([$log->old_values, $log->new_values]));
+
+        $this->as('hr')->putJson("/api/v1/employees/{$employee->id}", [])->assertStatus(422);
+    }
+
+    public function test_e4_company_cannot_change_through_update(): void
+    {
+        $employee = $this->createEmployee('sa');
+
+        $this->as('sa')->putJson("/api/v1/employees/{$employee->id}", ['employment' => $this->payload($this->companyB)['employment']])
+            ->assertStatus(422)->assertJsonValidationErrors(['employment.company_id']);
+    }
+
+    public function test_company_email_changes_only_before_password_setup(): void
+    {
+        $employee = $this->createEmployee();
+        $page2 = collect($this->payload())->only(['contact', 'addresses', 'emergency_contacts'])->all();
+        $page2['contact']['email'] = 'fixed@example.com';
+
+        $this->as('hr')->putJson("/api/v1/employees/{$employee->id}", $page2)->assertOk()->assertJsonPath('data.account.email', 'fixed@example.com');
+        Notification::assertSentTo($employee->user()->first(), AccountSetupNotification::class);
+
+        $employee->user->forceFill(['password' => 'Secret123', 'email_verified_at' => now()])->save();
+        $page2['contact']['email'] = 'again@example.com';
+        $this->as('hr')->putJson("/api/v1/employees/{$employee->id}", $page2)
+            ->assertStatus(422)->assertJsonValidationErrors(['contact.email']);
+    }
+
+    public function test_hr_cannot_manage_admin_level_employees(): void
+    {
+        $admin = $this->users['admin']->employee;
+
+        $this->as('hr')->getJson("/api/v1/employees/{$admin->id}")->assertOk();
+        $this->as('hr')->postJson("/api/v1/employees/{$admin->id}/resign", ['end_date' => '2027-02-01', 'end_reason' => 'resigned'])
+            ->assertForbidden();
+    }
+
+    public function test_r11_resignation_closes_period_and_account(): void
+    {
+        $employee = $this->createEmployee();
+        $employee->user->forceFill(['password' => 'Secret123', 'email_verified_at' => now()])->save();
+
+        $this->as('hr')->postJson("/api/v1/employees/{$employee->id}/resign", ['end_date' => '2026-12-31', 'end_reason' => 'resigned'])
+            ->assertStatus(422)->assertJsonValidationErrors(['end_date']);
+        $this->as('hr')->postJson("/api/v1/employees/{$employee->id}/resign", ['end_date' => '2027-03-31', 'end_reason' => 'resigned', 'note' => 'ลาออกเอง'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'resigned')
+            ->assertJsonPath('data.account.status', 'inactive')
+            ->assertJsonPath('data.periods.0.end_reason_label', 'ลาออก');
+
+        $this->as('hr')->postJson("/api/v1/employees/{$employee->id}/resign", ['end_date' => '2027-03-31', 'end_reason' => 'resigned'])
+            ->assertStatus(409);
+        $this->as('hr')->getJson('/api/v1/employees?q='.$employee->employee_code)->assertJsonPath('meta.total', 0);
+        $this->as('hr')->getJson('/api/v1/employees?status=resigned')->assertJsonPath('meta.total', 1);
+
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->postJson('/api/v1/auth/login', ['email' => $employee->user->email, 'password' => 'Secret123'])->assertStatus(403);
+    }
+
+    public function test_e3_rehire_keeps_code_and_previous_period(): void
+    {
+        $employee = $this->createEmployee('sa');
+        $code = $employee->employee_code;
+        $this->as('sa')->postJson("/api/v1/employees/{$employee->id}/rehire", ['employment' => $this->payload()['employment']])
+            ->assertStatus(409)->assertJsonPath('code', 'EMPLOYEE_NOT_RESIGNED');
+        $this->as('sa')->postJson("/api/v1/employees/{$employee->id}/resign", ['end_date' => '2027-06-30', 'end_reason' => 'resigned'])->assertOk();
+
+        $employment = $this->payload($this->companyB)['employment'];
+        $this->as('sa')->postJson("/api/v1/employees/{$employee->id}/rehire", ['employment' => ['start_date' => '2027-06-30'] + $employment])
+            ->assertStatus(422)->assertJsonValidationErrors(['employment.start_date']);
+        $this->as('sa')->postJson("/api/v1/employees/{$employee->id}/rehire", ['employment' => ['start_date' => '2028-01-03'] + $employment])
+            ->assertOk()
+            ->assertJsonPath('data.employee_code', $code)
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.account.status', 'pending')
+            ->assertJsonPath('data.employment.company_id', $this->companyB->id)
+            ->assertJsonCount(2, 'data.periods');
+
+        $periods = EmploymentPeriod::where('employee_id', $employee->id)->orderBy('start_date')->get();
+        $this->assertSame(['2027-01-04', '2027-06-30', 'resigned'], [$periods[0]->start_date->format('Y-m-d'), $periods[0]->end_date->format('Y-m-d'), $periods[0]->end_reason]);
+        $this->assertNull($periods[1]->end_date);
+        $this->assertSame(1, Employee::where('employee_code', $code)->count());
+    }
+
+    public function test_cannot_resign_self(): void
+    {
+        $sa = $this->users['sa']->employee;
+
+        $this->as('sa')->postJson("/api/v1/employees/{$sa->id}/resign", ['end_date' => '2027-01-01', 'end_reason' => 'resigned'])
+            ->assertForbidden()->assertJsonPath('code', 'CANNOT_RESIGN_SELF');
+    }
+}

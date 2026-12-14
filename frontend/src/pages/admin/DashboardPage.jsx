@@ -1,0 +1,1437 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
+import { DataTable, DateInput, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { ROLES } from '../../config/navigation.js'
+import { useAuth } from '../../contexts/authContextValue.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import useAutoRefresh from '../../hooks/useAutoRefresh.js'
+import { formatDate } from '../attendanceFormat.js'
+import './dashboard.css'
+
+const PERIOD_OPTIONS = [3, 6, 9, 12]
+const PAGE_SIZE = 10
+
+const EMP_STATUS_VARIANTS = {
+  on_time: 'success',
+  late: 'warning',
+  absent_half_morning: 'danger',
+  on_leave: 'info',
+  not_checked_in: 'neutral',
+}
+
+const ELIGIBILITY_VARIANTS = {
+  active: 'success',
+  probation_15: 'warning',
+  probation_119: 'warning',
+}
+
+function uniqueSorted(values) {
+  return Array.from(new Set(values.filter(Boolean))).sort((a, b) =>
+    String(a).localeCompare(String(b), 'th'),
+  )
+}
+
+function matchesKeyword(item, keyword) {
+  const q = keyword.trim().toLowerCase()
+  if (!q) return true
+  return (
+    (item.full_name || '').toLowerCase().includes(q) ||
+    (item.employee_code || '').toLowerCase().includes(q)
+  )
+}
+
+function paginate(rows, page) {
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
+  const current = Math.min(Math.max(1, page), totalPages)
+  return {
+    rows: rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE),
+    page: current,
+    totalPages,
+    total: rows.length,
+  }
+}
+
+function DonutChart({ segments, total, centerValue, centerLabel }) {
+  const radius = 54
+  const cx = 72
+  const cy = 72
+  const circumference = 2 * Math.PI * radius
+
+  const arcs = useMemo(() => {
+    const valid = segments.filter((s) => s.value > 0)
+    return valid.map((seg, idx) => {
+      const prevSum = valid.slice(0, idx).reduce((sum, item) => sum + item.value, 0)
+      const offset = total > 0 ? (prevSum / total) * circumference : 0
+      const fraction = total > 0 ? seg.value / total : 0
+      const len = Math.max(0, fraction * circumference - 2.5)
+      return {
+        ...seg,
+        dashArray: `${len.toFixed(2)} ${circumference.toFixed(2)}`,
+        dashOffset: (-offset).toFixed(2),
+        pct: Math.round(fraction * 100),
+      }
+    })
+  }, [segments, total, circumference])
+
+  return (
+    <div className="dash-donut-layout">
+      <div className="dash-donut-wrap">
+        <svg viewBox="0 0 144 144" role="img" aria-label={`${centerLabel}: ${centerValue}`}>
+          <circle
+            cx={cx}
+            cy={cy}
+            r={radius}
+            fill="none"
+            className="dash-donut-track"
+            strokeWidth="18"
+          />
+          {arcs.map((arc) => (
+            <circle
+              key={arc.key}
+              cx={cx}
+              cy={cy}
+              r={radius}
+              fill="none"
+              className={`dash-donut-arc dash-donut-arc--${arc.tone}`}
+              strokeWidth="18"
+              strokeDasharray={arc.dashArray}
+              strokeDashoffset={arc.dashOffset}
+              strokeLinecap="butt"
+            >
+              <title>
+                {arc.label}: {arc.value} ({arc.pct}%)
+              </title>
+            </circle>
+          ))}
+        </svg>
+        <div className="dash-donut-center">
+          <span className="dash-donut-big">{centerValue}</span>
+          <span className="dash-donut-cap">{centerLabel}</span>
+        </div>
+      </div>
+
+      <div className="dash-donut-legend">
+        {segments.map((seg) => {
+          const pct = total > 0 ? Math.round((seg.value / total) * 100) : 0
+          return (
+            <div key={seg.key} className="dash-donut-row">
+              <span className="dash-donut-row__left">
+                <span className={`dash-legend-dot dash-tone-bg--${seg.tone}`} />
+                {seg.label}
+              </span>
+              <span className="dash-donut-row__right">
+                <strong>{seg.value}</strong>
+                <span className="dash-donut-pct">{pct}%</span>
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function QuotaProgressCell({ quota, t }) {
+  const entitled = quota?.entitled ?? 0
+  const used = quota?.used ?? 0
+  if (entitled <= 0) {
+    return (
+      <div className="dash-q-cell">
+        <div className="dash-q-nums">
+          <span className="dash-muted">-</span>
+          <span className="dash-muted">0</span>
+        </div>
+        <div className="dash-q-track">
+          <div className="dash-q-fill dash-tone-bg--neutral" style={{ width: '0%' }} />
+        </div>
+      </div>
+    )
+  }
+
+  // ตัวเลขหลักคือวันรับค่าจ้าง · ลารายชั่วโมงทำให้มีเศษของวัน จึงปัดที่ทศนิยม 3 ตำแหน่ง
+  const remaining = Number((quota?.remaining ?? entitled - used).toFixed(3))
+  const remPct = Math.max(0, Math.min(100, Math.round((remaining / entitled) * 100)))
+  const tone = remaining <= 1 ? 'danger' : remPct <= 40 ? 'warning' : 'success'
+  // ลาไม่รับค่าจ้าง (11 ธ.ค. 2569): max = null คือไม่จำกัด
+  const unpaidUsed = Number(quota?.unpaid_used ?? 0)
+  const unpaidNote = quota?.allows_unpaid
+    ? `${quota.max === null ? t('dashboard.quotaUnpaidUnlimited') : t('dashboard.quotaUnpaidMax', { max: quota.max })}${
+        unpaidUsed > 0 ? t('dashboard.quotaUnpaidUsed', { days: unpaidUsed }) : ''
+      }`
+    : null
+  const maxRemainingNote =
+    quota?.allows_unpaid && quota?.max_remaining != null
+      ? t('dashboard.quotaMaxRemaining', { days: quota.max_remaining })
+      : ''
+
+  return (
+    <div
+      className="dash-q-cell"
+      title={`${t('dashboard.quotaTooltip', { used, remaining, entitled })}${unpaidNote ? ` · ${unpaidNote}` : ''}${maxRemainingNote}`}
+    >
+      <div className="dash-q-nums">
+        <strong className={`dash-text--${tone}`}>{remaining}</strong>
+        <span className="dash-muted">/ {entitled}</span>
+      </div>
+      <div className="dash-q-track">
+        <div className={`dash-q-fill dash-tone-bg--${tone}`} style={{ width: `${remPct}%` }} />
+      </div>
+      {unpaidNote && <span className="dash-muted">{unpaidNote}</span>}
+    </div>
+  )
+}
+
+/**
+ * ข้อความศูนย์รวมงานที่ต้องจัดการ (Action required today) ตามภาษาที่เลือก · สร้างจาก id + params ของ Backend
+ * รายการที่ไม่รู้จักหรือไม่มี params (ข้อมูลจำลอง) คืน null แล้วใช้ title / subtitle / count_label เดิม
+ */
+function adminActionText(item, t) {
+  const p = item.params
+  if (!p) return null
+  switch (item.id) {
+    case 'pending-approvals':
+      return {
+        title: t('dashboard.actions.pendingApprovalsTitle'),
+        subtitle: t('dashboard.actions.pendingApprovalsSub', { leaves: p.leaves, corrections: p.corrections }),
+        countLabel: t('dashboard.actions.requestsCount', { count: item.count }),
+      }
+    case 'probation-due':
+      return {
+        title: t('dashboard.actions.probationDueTitle'),
+        subtitle: (p.rounds || []).map((r) => t('dashboard.actions.probationRound', r)).join(' · '),
+        countLabel: t('dashboard.actions.peopleCount', { count: item.count }),
+      }
+    case 'pending-asset-requests':
+      return {
+        title: t('dashboard.actions.assetRequestsTitle'),
+        subtitle: t('dashboard.actions.assetRequestsSub', {
+          parts: Object.entries(p)
+            .filter(([, count]) => count > 0)
+            .map(([type, count]) => `${t(`assets.requestTypes.${type}`)} ${count}`)
+            .join(' · '),
+        }),
+        countLabel: t('dashboard.actions.itemsCount', { count: item.count }),
+      }
+    case 'pending-setup':
+      return {
+        title: t('dashboard.actions.pendingSetupTitle'),
+        subtitle: t('dashboard.actions.pendingSetupSub', { count: p.accounts }),
+        countLabel: t('dashboard.actions.accountsCount', { count: item.count }),
+      }
+    default:
+      return null
+  }
+}
+
+/** ชื่อบริษัทตามภาษา (ข้อมูลสมมติใน seed ใช้ชื่อ บริษัท1 / บริษัท2) */
+function companyDisplayName(company, lang) {
+  if (lang === 'en' && company.name === 'บริษัท1') return 'Company 1'
+  if (lang === 'en' && company.name === 'บริษัท2') return 'Company 2'
+  return company.name
+}
+
+/**
+ * ตัวเลือกบริษัทแบบ dropdown (เฉพาะ Super admin) · เลือกได้หลายบริษัทเหมือนเดิม ไม่เลือกเลย = ทุกบริษัท
+ * ปิดเมื่อคลิกนอกกรอบหรือกด Esc (คืนโฟกัสให้ปุ่ม)
+ */
+function CompanyDropdown({ companies, selected, onSelectAll, onToggle, label, t, lang }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef(null)
+  const buttonRef = useRef(null)
+  const panelId = useId()
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onPointerDown = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false)
+    }
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false)
+        buttonRef.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  const summary =
+    selected.length === 0
+      ? t('dashboard.allCompanies')
+      : selected.length === 1
+        ? companyDisplayName(companies.find((c) => c.id === selected[0]) || { name: '' }, lang)
+        : t('dashboard.companiesSelected', { count: selected.length })
+
+  return (
+    <div className="dash-company-dd" ref={rootRef}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={`dash-company-dd__btn${open ? ' dash-company-dd__btn--open' : ''}`}
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={`${label}: ${summary}`}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <svg className="dash-company-dd__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 21h18" />
+          <path d="M5 21V7l7-4v18" />
+          <path d="M19 21V11l-7-4" />
+          <path d="M9 9h.01M9 13h.01M9 17h.01" />
+        </svg>
+        <span className="dash-company-dd__text">{summary}</span>
+        <svg className="dash-company-dd__chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <div id={panelId} className="dash-company-dd__panel" role="group" aria-label={label}>
+          <label className={`dash-company-dd__opt${selected.length === 0 ? ' dash-company-dd__opt--on' : ''}`}>
+            <input type="checkbox" checked={selected.length === 0} onChange={onSelectAll} />
+            <span>{t('dashboard.allCompanies')}</span>
+          </label>
+          <div className="dash-company-dd__sep" aria-hidden="true" />
+          {companies.map((c) => (
+            <label key={c.id} className={`dash-company-dd__opt${selected.includes(c.id) ? ' dash-company-dd__opt--on' : ''}`}>
+              <input type="checkbox" checked={selected.includes(c.id)} onChange={() => onToggle(c.id)} />
+              <span>{companyDisplayName(c, lang)}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function DashboardPage() {
+  const { user, role } = useAuth()
+  const { t, lang } = useLang()
+  const isSA = role === ROLES.SA
+  const isLead = role === ROLES.LEAD
+  const canViewWorkforce = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
+
+  const dateInputId = useId()
+  const chartScopeId = useId()
+  const resignedChkId = useId()
+  const quotaTeamId = useId()
+  const quotaEligibilityId = useId()
+  const quotaRoleId = useId()
+  const todayStatusId = useId()
+  const todayTeamId = useId()
+
+  const [selectedCompanies, setSelectedCompanies] = useState([])
+  const [selectedDate, setSelectedDate] = useState('')
+  const [periodMonths, setPeriodMonths] = useState(6)
+  const [chartScope, setChartScope] = useState('all')
+  const [includeResigned, setIncludeResigned] = useState(false)
+  const [activeKpiFilter, setActiveKpiFilter] = useState('ALL')
+
+  const [todaySearch, setTodaySearch] = useState('')
+  const [todayTeamFilter, setTodayTeamFilter] = useState('')
+  const [todayPage, setTodayPage] = useState(1)
+
+  const [quotaSearch, setQuotaSearch] = useState('')
+  const [quotaTeamFilter, setQuotaTeamFilter] = useState('')
+  const [quotaEligibilityFilter, setQuotaEligibilityFilter] = useState('')
+  const [quotaRoleFilter, setQuotaRoleFilter] = useState('')
+  const [quotaPage, setQuotaPage] = useState(1)
+
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [inspectTarget, setInspectTarget] = useState(null)
+
+  const loadDashboard = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) setLoading(true)
+      setError(null)
+      try {
+        const res = await getAdminDashboard({
+          company_ids: isSA ? selectedCompanies : [],
+          date: selectedDate,
+          period_months: periodMonths,
+          chart_scope: chartScope,
+          include_resigned: includeResigned,
+          actorRole: role,
+          actorCompanyId: user?.company_id ?? 1,
+          actorTeamId: user?.team_id ?? 1,
+        })
+        setData(res?.data || null)
+      } catch (err) {
+        setError(mapDashboardError(err))
+      } finally {
+        if (!silent) setLoading(false)
+      }
+    },
+    [
+      isSA,
+      selectedCompanies,
+      selectedDate,
+      periodMonths,
+      chartScope,
+      includeResigned,
+      role,
+      user,
+    ],
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      if (cancelled) return
+      await loadDashboard()
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [loadDashboard])
+
+  useEffect(() => {
+    if (!inspectTarget) return undefined
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setInspectTarget(null)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [inspectTarget])
+
+  useAutoRefresh(() => loadDashboard({ silent: true }))
+
+  const toggleKpiFilter = useCallback((key) => {
+    setActiveKpiFilter((prev) => (prev === key ? 'ALL' : key))
+    setTodayPage(1)
+  }, [])
+
+  const rules = data?.rules || {}
+  const lateThreshold = rules.late_threshold_count || 3
+  const kpi = data?.today_status?.kpi || {
+    total: 0,
+    on_time: 0,
+    late: 0,
+    absent_half_morning: 0,
+    on_leave: 0,
+    not_checked_in: 0,
+  }
+  const teams = useMemo(() => data?.today_status?.teams ?? [], [data])
+  const todayEmployees = useMemo(() => data?.today_status?.employees ?? [], [data])
+  const history = data?.history || []
+  const watchlist = data?.watchlist || []
+  const actionCenter = data?.action_center || []
+  const workforce = data?.workforce || null
+
+  const filteredTeams = useMemo(() => {
+    if (activeKpiFilter === 'ALL') return teams
+    return teams.filter((team) => (team[activeKpiFilter] || 0) > 0)
+  }, [teams, activeKpiFilter])
+
+  const teamOptions = useMemo(
+    () => uniqueSorted((data?.leave_quotas || []).map((i) => i.team_name)),
+    [data],
+  )
+
+  const roleOptions = useMemo(
+    () => uniqueSorted((data?.leave_quotas || []).map((i) => i.role)),
+    [data],
+  )
+
+  const filteredQuotas = useMemo(() => {
+    return (data?.leave_quotas || []).filter((item) => {
+      if (quotaTeamFilter && item.team_name !== quotaTeamFilter) return false
+      if (quotaRoleFilter && item.role !== quotaRoleFilter) return false
+      if (quotaEligibilityFilter && item.eligibility_status !== quotaEligibilityFilter) return false
+      return matchesKeyword(item, quotaSearch)
+    })
+  }, [data, quotaSearch, quotaTeamFilter, quotaRoleFilter, quotaEligibilityFilter])
+
+  const todayTeamOptions = useMemo(
+    () => uniqueSorted(todayEmployees.map((e) => e.team_name)),
+    [todayEmployees],
+  )
+
+  const filteredTodayEmployees = useMemo(() => {
+    return todayEmployees.filter((item) => {
+      if (activeKpiFilter !== 'ALL' && item.status !== activeKpiFilter) return false
+      if (todayTeamFilter && item.team_name !== todayTeamFilter) return false
+      return matchesKeyword(item, todaySearch)
+    })
+  }, [todayEmployees, activeKpiFilter, todayTeamFilter, todaySearch])
+
+  const todayPaged = paginate(filteredTodayEmployees, todayPage)
+  const quotaPaged = paginate(filteredQuotas, quotaPage)
+
+  const kpiFilterLabels = useMemo(
+    () => ({
+      ALL: t('dashboard.allFilter'),
+      on_time: t('attendance.status.on_time'),
+      late: t('attendance.status.late'),
+      absent_half_morning: t('attendance.status.absent_half_morning'),
+      on_leave: t('attendance.status.on_leave'),
+      not_checked_in: t('attendance.status.not_checked_in'),
+    }),
+    [t],
+  )
+
+  const todayEmpColumns = useMemo(
+    () => [
+      {
+        key: 'employee',
+        label: t('dashboard.colEmp'),
+        render: (row) => (
+          <div className="dash-cell-stack">
+            <strong>{row.full_name}</strong>
+            <span className="dash-cell-sub">{row.employee_code}</span>
+          </div>
+        ),
+      },
+      {
+        key: 'team_name',
+        label: t('dashboard.colTeam'),
+        render: (row) => row.team_name || '-',
+      },
+      {
+        key: 'check_in_at',
+        label: t('dashboard.colCheckIn'),
+        render: (row) => row.check_in_at || '-',
+      },
+      {
+        key: 'status',
+        label: t('dashboard.colTodayStatus'),
+        render: (row) => {
+          const key = EMP_STATUS_VARIANTS[row.status] ? row.status : 'not_checked_in'
+          return (
+            <StatusBadge variant={EMP_STATUS_VARIANTS[key]} label={t(`attendance.status.${key}`)} />
+          )
+        },
+      },
+    ],
+    [t],
+  )
+
+  const quotaColumns = useMemo(() => {
+    const cols = [
+      {
+        key: 'employee',
+        label: t('dashboard.colEmp'),
+        render: (row) => (
+          <div className="dash-cell-stack">
+            {canViewWorkforce ? (
+              <Link
+                to={`/admin/employees?q=${encodeURIComponent(row.employee_code)}`}
+                className="dash-emp-link"
+              >
+                {row.full_name}
+              </Link>
+            ) : (
+              <strong>{row.full_name}</strong>
+            )}
+            <span className="dash-cell-sub">{row.employee_code}</span>
+          </div>
+        ),
+      },
+      {
+        key: 'team_role',
+        label: t('dashboard.colTeamRole'),
+        render: (row) => (
+          <span>
+            {row.team_name || '-'} <StatusBadge variant="neutral" label={row.role} />
+          </span>
+        ),
+      },
+      {
+        key: 'annual',
+        label: t('dashboard.colAnnual'),
+        render: (row) => <QuotaProgressCell quota={row.annual} t={t} />,
+      },
+      {
+        key: 'personal',
+        label: t('dashboard.colPersonal'),
+        render: (row) => <QuotaProgressCell quota={row.personal} t={t} />,
+      },
+      {
+        key: 'sick',
+        label: t('dashboard.colSick'),
+        render: (row) => <QuotaProgressCell quota={row.sick} t={t} />,
+      },
+      {
+        key: 'maternity',
+        label: t('dashboard.colMaternity'),
+        render: (row) => <QuotaProgressCell quota={row.maternity} t={t} />,
+      },
+      {
+        key: 'eligibility_status',
+        label: t('dashboard.colEligibility'),
+        render: (row) => {
+          const key = ELIGIBILITY_VARIANTS[row.eligibility_status]
+            ? row.eligibility_status
+            : 'active'
+          return (
+            <StatusBadge
+              variant={ELIGIBILITY_VARIANTS[key]}
+              label={t(`dashboard.eligibility.${key}`)}
+            />
+          )
+        },
+      },
+    ]
+
+    if (canViewWorkforce) {
+      cols.push({
+        key: 'actions',
+        label: t('approvals.colAction'),
+        align: 'right',
+        render: (row) => (
+          <Link
+            to={`/admin/employees?q=${encodeURIComponent(row.employee_code)}`}
+            className="dash-btn dash-btn--secondary dash-btn--sm"
+          >
+            {t('dashboard.adjustQuotaBtn')}
+          </Link>
+        ),
+      })
+    }
+
+    return cols
+  }, [canViewWorkforce, t])
+
+  const isToday = data?.is_today !== false
+  const dayWord = isToday ? t('dashboard.dayToday') : t('dashboard.daySelected')
+
+  const kpiCards = [
+    {
+      key: 'on_time',
+      label: t('dashboard.kpiOnTime'),
+      value: `${kpi.on_time} / ${kpi.total}`,
+      sub: rules.work_in_time
+        ? t('dashboard.kpiOnTimeSubTime', { time: rules.work_in_time })
+        : t('dashboard.kpiOnTimeSubDefault'),
+      tone: 'success',
+    },
+    {
+      key: 'late',
+      label: t('dashboard.kpiLate', { day: dayWord }),
+      value: String(kpi.late),
+      sub: t('dashboard.kpiLateSub'),
+      tone: 'warning',
+    },
+    {
+      key: 'absent_half_morning',
+      label: t('dashboard.kpiHalfDay'),
+      value: String(kpi.absent_half_morning),
+      sub: rules.late_cutoff_time
+        ? t('dashboard.kpiHalfDaySubTime', { time: rules.late_cutoff_time })
+        : t('dashboard.kpiHalfDaySubDefault'),
+      tone: 'danger',
+    },
+    {
+      key: 'on_leave',
+      label: t('dashboard.kpiLeave', { day: dayWord }),
+      value: String(kpi.on_leave),
+      sub: t('dashboard.kpiLeaveSub'),
+      tone: 'info',
+    },
+    {
+      key: 'not_checked_in',
+      label: t('dashboard.kpiNotCheckedIn'),
+      value: String(kpi.not_checked_in),
+      sub: t('dashboard.kpiNotCheckedInSub'),
+      tone: 'neutral',
+    },
+  ]
+
+  const segDefs = [
+    { key: 'on_time', label: t('dashboard.segOnTime'), tone: 'success' },
+    { key: 'late', label: t('dashboard.segLate'), tone: 'warning' },
+    { key: 'absent_half_morning', label: t('dashboard.segHalfDay'), tone: 'danger' },
+    { key: 'on_leave', label: t('dashboard.segLeave'), tone: 'info' },
+    { key: 'not_checked_in', label: t('dashboard.segNotIn'), tone: 'neutral' },
+  ]
+
+  const updatedAt = String(data?.generated_at || '').slice(11, 19)
+  const companies = data?.companies || []
+
+  const toggleCompany = (id) => {
+    setSelectedCompanies((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].sort((a, b) => a - b),
+    )
+    setTodayPage(1)
+  }
+
+  return (
+    <div className="dash-page">
+      <header className="dash-header dash-header--bar">
+        {/* ฝั่งซ้าย: วันที่ของข้อมูล (เด่น) และเวลาอัปเดตล่าสุด (บรรทัดรอง) */}
+        <div className="dash-header__info" role="status" aria-live="polite">
+          <span className="dash-header__icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+          </span>
+          <div className="dash-header__text">
+            <p className="dash-header__date">
+              <span>
+                {data?.as_of_date
+                  ? t('dashboard.asOfDate', { date: formatDate(data.as_of_date) })
+                  : t('common.loading')}
+              </span>
+              {data && !isToday && (
+                <StatusBadge variant="warning" label={t('dashboard.historicalBadge')} />
+              )}
+            </p>
+            {updatedAt && (
+              <p className="dash-header__subtitle">
+                {t('dashboard.updatedAtShort', { time: updatedAt })}
+              </p>
+            )}
+          </div>
+        </div>
+        {/* แถบตัวกรอง: วันที่ที่ดู และบริษัท (เฉพาะ Super admin) · ป้ายอยู่เหนือช่อง ความสูงช่องเท่ากัน */}
+        <div className="dash-header__actions dash-filterbar">
+          <div className="dash-filterbar__field">
+            <label htmlFor={dateInputId} className="dash-filterbar__label">
+              {t('dashboard.viewDateLabel')}
+            </label>
+            <div className="dash-filterbar__control">
+              <DateInput
+                id={dateInputId}
+                className="dash-filterbar__date"
+                value={selectedDate || data?.as_of_date || ''}
+                max={data?.server_date || undefined}
+                onChange={(e) => {
+                  const value = e.target.value
+                  setSelectedDate(value && value !== data?.server_date ? value : '')
+                  setTodayPage(1)
+                }}
+              />
+              {selectedDate && (
+                <button
+                  type="button"
+                  className="dash-filterbar__today"
+                  onClick={() => {
+                    setSelectedDate('')
+                    setTodayPage(1)
+                  }}
+                >
+                  {t('dashboard.backToToday')}
+                </button>
+              )}
+            </div>
+          </div>
+          {isSA && companies.length > 0 && (
+            <div className="dash-filterbar__field">
+              <span className="dash-filterbar__label" aria-hidden="true">
+                {t('dashboard.companyLabel')}
+              </span>
+              <CompanyDropdown
+                companies={companies}
+                selected={selectedCompanies}
+                onSelectAll={() => {
+                  setSelectedCompanies([])
+                  setTodayPage(1)
+                }}
+                onToggle={toggleCompany}
+                label={t('dashboard.companyLabel')}
+                t={t}
+                lang={lang}
+              />
+            </div>
+          )}
+        </div>
+      </header>
+
+      {error && <ErrorMessage error={error} onRetry={loadDashboard} showCode />}
+
+      {actionCenter.length > 0 && (
+        <section className="dash-action-banner" aria-label={t('dashboard.actionCenterTitle')}>
+          <div className="dash-action-banner__head">
+            <div>
+              <h2 className="dash-action-banner__title">{t('dashboard.actionCenterTitle')}</h2>
+              <p className="dash-muted">{t('dashboard.actionCenterSub')}</p>
+            </div>
+            <Link to="/admin/approvals" className="dash-btn dash-btn--primary dash-btn--sm">
+              {t('dashboard.goToApprovals')}
+            </Link>
+          </div>
+          <div className="dash-action-grid">
+            {actionCenter.map((item) => {
+              const localized = adminActionText(item, t)
+              return (
+                <Link key={item.id} to={item.to} className="dash-action-item">
+                  <div>
+                    <div className="dash-action-item__title">{localized ? localized.title : item.title}</div>
+                    <div className="dash-action-item__sub">{localized ? localized.subtitle : item.subtitle}</div>
+                  </div>
+                  <StatusBadge
+                    variant={item.variant}
+                    label={localized ? localized.countLabel : item.count_label}
+                  />
+                </Link>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className="dash-kpi-grid" aria-label={t('dashboard.teamStatusTitle', { day: dayWord })}>
+        {kpiCards.map((card) => {
+          const isActive = activeKpiFilter === card.key
+          return (
+            <button
+              key={card.key}
+              type="button"
+              className={`dash-kpi-card dash-kpi-card--${card.tone} ${isActive ? 'dash-kpi-card--active' : ''}`}
+              aria-pressed={isActive}
+              onClick={() => toggleKpiFilter(card.key)}
+            >
+              <span className="dash-kpi-card__label">{card.label}</span>
+              <span className={`dash-kpi-card__val dash-text--${card.tone}`}>{card.value}</span>
+              <span className="dash-kpi-card__sub">{card.sub}</span>
+            </button>
+          )
+        })}
+      </section>
+
+      <section className="dash-card" aria-label={t('dashboard.teamStatusTitle', { day: dayWord })}>
+        <div className="dash-card__head">
+          <div>
+            <h2 className="dash-card__title">{t('dashboard.teamStatusTitle', { day: dayWord })}</h2>
+            <p className="dash-muted">{t('dashboard.teamStatusSub')}</p>
+          </div>
+          <div className="dash-card__head-right">
+            <div className="dash-legend-row">
+              {segDefs.map((s) => (
+                <span key={s.key} className="dash-legend-item">
+                  <span className={`dash-legend-dot dash-tone-bg--${s.tone}`} />
+                  {s.label}
+                </span>
+              ))}
+            </div>
+            <StatusBadge
+              variant="info"
+              label={t('dashboard.showingFilter', { label: kpiFilterLabels[activeKpiFilter] })}
+            />
+            {activeKpiFilter !== 'ALL' && (
+              <button
+                type="button"
+                className="dash-btn dash-btn--secondary dash-btn--sm"
+                onClick={() => setActiveKpiFilter('ALL')}
+              >
+                {t('dashboard.clearFilter')}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="dash-table-scroll">
+          <table className="dash-table">
+            <thead>
+              <tr>
+                <th>{t('dashboard.colTeamLead')}</th>
+                <th>{t('dashboard.colProportion')}</th>
+                <th>{t('dashboard.colSummary')}</th>
+                <th className="dash-th--right">{t('dashboard.colTotal')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredTeams.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="dash-empty-cell">
+                    {loading ? t('dashboard.loadingTeams') : t('dashboard.emptyTeams')}
+                  </td>
+                </tr>
+              ) : (
+                filteredTeams.map((team) => (
+                  <tr key={`${team.company_id}-${team.team_id ?? 'none'}`}>
+                    <td>
+                      <strong>
+                        {team.team_name === 'ไม่ระบุทีม' && lang === 'en' ? 'Unassigned Team' : team.team_name}
+                      </strong>
+                      <div className="dash-muted">{team.lead_name}</div>
+                    </td>
+                    <td>
+                      <div className="dash-stack-bar">
+                        {segDefs
+                          .filter((s) => (team[s.key] || 0) > 0)
+                          .map((s) => {
+                            const count = team[s.key] || 0
+                            const pct =
+                              team.total > 0 ? ((count / team.total) * 100).toFixed(1) : '0'
+                            const dim = activeKpiFilter !== 'ALL' && activeKpiFilter !== s.key
+                            return (
+                              <div
+                                key={s.key}
+                                className={`dash-stack-seg dash-tone-bg--${s.tone} ${dim ? 'dash-stack-seg--dim' : ''}`}
+                                style={{ width: `${pct}%` }}
+                                title={`${team.team_name} · ${s.label}: ${count} (${Math.round(Number(pct))}%)`}
+                              />
+                            )
+                          })}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="dash-chip-row">
+                        {segDefs
+                          .filter((s) => (team[s.key] || 0) > 0)
+                          .map((s) => (
+                            <span
+                              key={s.key}
+                              className={`dash-mini-chip dash-mini-chip--${s.tone} ${activeKpiFilter !== 'ALL' && activeKpiFilter !== s.key ? 'dash-mini-chip--dim' : ''}`}
+                            >
+                              {s.label} {team[s.key]}
+                            </span>
+                          ))}
+                      </div>
+                    </td>
+                    <td className="dash-td--right">
+                      <strong>{t('dashboard.peopleUnit', { count: team.total })}</strong>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="dash-sub-section">
+          <h3 className="dash-sub-title">{t('dashboard.todayEmpTitle', { day: dayWord })}</h3>
+          <DataTable
+            columns={todayEmpColumns}
+            rows={todayPaged.rows}
+            keepHeight
+            loading={loading}
+            emptyMessage={t('dashboard.emptyTodayEmp')}
+            searchValue={todaySearch}
+            onSearchChange={(value) => {
+              setTodaySearch(value)
+              setTodayPage(1)
+            }}
+            searchPlaceholder={t('dashboard.searchEmpPlaceholder')}
+            filters={
+              <div className="dash-ctrl-row">
+                <label className="sr-only" htmlFor={todayStatusId}>
+                  {t('dashboard.colTodayStatus')}
+                </label>
+                <select
+                  id={todayStatusId}
+                  className="dash-select"
+                  value={activeKpiFilter}
+                  onChange={(e) => {
+                    setActiveKpiFilter(e.target.value)
+                    setTodayPage(1)
+                  }}
+                >
+                  {Object.entries(kpiFilterLabels).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {key === 'ALL' ? t('dashboard.allStatuses') : label}
+                    </option>
+                  ))}
+                </select>
+                {todayTeamOptions.length > 1 && (
+                  <>
+                    <label className="sr-only" htmlFor={todayTeamId}>
+                      {t('dashboard.colTeam')}
+                    </label>
+                    <select
+                      id={todayTeamId}
+                      className="dash-select"
+                      value={todayTeamFilter}
+                      onChange={(e) => {
+                        setTodayTeamFilter(e.target.value)
+                        setTodayPage(1)
+                      }}
+                    >
+                      <option value="">{t('dashboard.allTeams')}</option>
+                      {todayTeamOptions.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+              </div>
+            }
+            pagination={{
+              page: todayPaged.page,
+              totalPages: todayPaged.totalPages,
+              total: todayPaged.total,
+              onPageChange: setTodayPage,
+            }}
+          />
+        </div>
+      </section>
+
+      <section className="dash-grid-split" aria-label={t('dashboard.historyTitle')}>
+        <div className="dash-card">
+          <div className="dash-card__head">
+            <div>
+              <h2 className="dash-card__title">{t('dashboard.historyTitle')}</h2>
+              <p className="dash-muted">
+                {t('dashboard.historySub', {
+                  months: periodMonths,
+                  resigned: includeResigned
+                    ? t('dashboard.includeResignedText')
+                    : t('dashboard.excludeResignedText'),
+                })}
+              </p>
+            </div>
+            <div className="dash-ctrl-row">
+              <label htmlFor={chartScopeId} className="dash-filter-label">
+                {t('dashboard.viewMode')}
+              </label>
+              <select
+                id={chartScopeId}
+                className="dash-select"
+                value={chartScope}
+                onChange={(e) => setChartScope(e.target.value)}
+              >
+                {!isLead && <option value="all">{t('dashboard.scopeAll')}</option>}
+                <option value="team">{t('dashboard.scopeTeam')}</option>
+                <option value="person">{t('dashboard.scopePerson')}</option>
+              </select>
+              <label htmlFor={resignedChkId} className="dash-chk-label">
+                <input
+                  id={resignedChkId}
+                  type="checkbox"
+                  checked={includeResigned}
+                  onChange={(e) => setIncludeResigned(e.target.checked)}
+                />
+                <span>{t('dashboard.includeResignedChk')}</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="dash-ctrl-row" role="group" aria-label={t('dashboard.historyTitle')}>
+            {PERIOD_OPTIONS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`dash-range-btn ${periodMonths === m ? 'dash-range-btn--active' : ''}`}
+                aria-pressed={periodMonths === m}
+                onClick={() => setPeriodMonths(m)}
+              >
+                {t('dashboard.monthsUnit', { m })}
+              </button>
+            ))}
+          </div>
+
+          <div className="dash-bar-chart" aria-label={t('dashboard.historyTitle')}>
+            {history.map((item) => (
+              <div key={item.month_label} className="dash-bar-col">
+                <span className="dash-bar-pct">{item.attendance_rate}%</span>
+                <div
+                  className="dash-bar-rect"
+                  style={{
+                    height: `${Math.max(12, Math.round(item.attendance_rate * 1.35))}px`,
+                  }}
+                  title={`${item.month_label}: ${item.attendance_rate}%`}
+                />
+                <span className="dash-bar-lbl">{item.month_label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="dash-card">
+          <div className="dash-card__head">
+            <div>
+              <h2 className="dash-card__title">{t('dashboard.watchlistTitle')}</h2>
+              <p className="dash-muted">
+                {t('dashboard.watchlistSub', { threshold: lateThreshold })}
+              </p>
+            </div>
+            <StatusBadge
+              variant="danger"
+              label={t('dashboard.peopleUnit', { count: watchlist.length })}
+            />
+          </div>
+
+          <div className="dash-table-scroll">
+            <table className="dash-table">
+              <thead>
+                <tr>
+                  <th>{t('approvals.colEmployee')}</th>
+                  <th>{t('dashboard.colTeam')}</th>
+                  <th>{t('dashboard.colAccumulated')}</th>
+                  <th className="dash-th--right">{t('approvals.colAction')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {watchlist.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="dash-empty-cell">
+                      {t('dashboard.watchlistEmpty')}
+                    </td>
+                  </tr>
+                ) : (
+                  watchlist.map((w) => {
+                    // ยอดสายสะสมทั้งปีไม่จำกัด · จุดแสดงรอบปัจจุบัน · ทุก lateThreshold ครั้ง = ขาดครึ่งเช้า 1 ครั้ง
+                    const converted = w.converted_absences ?? Math.floor(w.late_count / lateThreshold)
+                    const remainder = w.remainder ?? w.late_count % lateThreshold
+                    const isCrit = converted > 0 || remainder >= lateThreshold - 1
+                    return (
+                      <tr key={w.employee_id}>
+                        <td>
+                          <strong>{w.full_name}</strong>
+                        </td>
+                        <td className="dash-muted">{w.team_name}</td>
+                        <td>
+                          <div className="dash-dot-meter">
+                            <span className="dash-dot-pips" aria-hidden="true">
+                              {Array.from({ length: lateThreshold }, (_, idx) => (
+                                <span
+                                  key={idx}
+                                  className={`dash-dot-pip ${
+                                    idx < remainder
+                                      ? isCrit
+                                        ? 'dash-dot-pip--crit'
+                                        : 'dash-dot-pip--warn'
+                                      : ''
+                                  }`}
+                                />
+                              ))}
+                            </span>
+                            <span
+                              className={`dash-dot-lbl dash-text--${isCrit ? 'danger' : 'warning'}`}
+                            >
+                              {t('dashboard.watchlistCount', { count: w.late_count, converted })}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="dash-td--right">
+                          <button
+                            type="button"
+                            className="dash-btn dash-btn--secondary dash-btn--sm"
+                            onClick={() => setInspectTarget(w)}
+                          >
+                            {t('dashboard.inspectBtn')}
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {(data?.upcoming_events?.length || 0) > 0 && (
+            <div className="dash-upcoming-box">
+              <div className="dash-upcoming-box__title">{t('dashboard.upcomingTitle')}</div>
+              <ul className="dash-upcoming-list">
+                {data.upcoming_events.map((ev) => (
+                  <li key={ev}>{ev}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="dash-card" aria-label={t('dashboard.quotaTableTitle')}>
+        <div className="dash-card__head">
+          <div>
+            <h2 className="dash-card__title">
+              {t('dashboard.quotaTableTitle')}
+              {data?.calendar_year ? ` (${data.calendar_year})` : ''}
+            </h2>
+            <p className="dash-muted">{t('dashboard.quotaTableSub')}</p>
+          </div>
+          <Link to="/leave" className="dash-btn dash-btn--secondary dash-btn--sm">
+            {t('dashboard.viewLeavePolicy')}
+          </Link>
+        </div>
+
+        <DataTable
+          columns={quotaColumns}
+          rows={quotaPaged.rows}
+          keepHeight
+          loading={loading}
+          emptyMessage={t('dashboard.emptyQuotas')}
+          searchValue={quotaSearch}
+          onSearchChange={(value) => {
+            setQuotaSearch(value)
+            setQuotaPage(1)
+          }}
+          searchPlaceholder={t('dashboard.searchEmpPlaceholder')}
+          filters={
+            <div className="dash-ctrl-row">
+              {teamOptions.length > 1 && (
+                <>
+                  <label className="sr-only" htmlFor={quotaTeamId}>
+                    {t('dashboard.colTeam')}
+                  </label>
+                  <select
+                    id={quotaTeamId}
+                    className="dash-select"
+                    value={quotaTeamFilter}
+                    onChange={(e) => {
+                      setQuotaTeamFilter(e.target.value)
+                      setQuotaPage(1)
+                    }}
+                  >
+                    <option value="">{t('dashboard.allTeams')}</option>
+                    {teamOptions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+              <label className="sr-only" htmlFor={quotaRoleId}>
+                Role
+              </label>
+              <select
+                id={quotaRoleId}
+                className="dash-select"
+                value={quotaRoleFilter}
+                onChange={(e) => {
+                  setQuotaRoleFilter(e.target.value)
+                  setQuotaPage(1)
+                }}
+              >
+                <option value="">{t('dashboard.allRoles')}</option>
+                {roleOptions.map((code) => (
+                  <option key={code} value={code}>
+                    {t(`roles.${code}`)}
+                  </option>
+                ))}
+              </select>
+              <label className="sr-only" htmlFor={quotaEligibilityId}>
+                {t('dashboard.colEligibility')}
+              </label>
+              <select
+                id={quotaEligibilityId}
+                className="dash-select"
+                value={quotaEligibilityFilter}
+                onChange={(e) => {
+                  setQuotaEligibilityFilter(e.target.value)
+                  setQuotaPage(1)
+                }}
+              >
+                <option value="">{t('dashboard.allEligibility')}</option>
+                {Object.keys(ELIGIBILITY_VARIANTS).map((key) => (
+                  <option key={key} value={key}>
+                    {t(`dashboard.eligibility.${key}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          }
+          pagination={{
+            page: quotaPaged.page,
+            totalPages: quotaPaged.totalPages,
+            total: quotaPaged.total,
+            onPageChange: setQuotaPage,
+          }}
+        />
+      </section>
+
+      {canViewWorkforce && workforce && (
+        <section className="dash-grid-eq" aria-label={t('dashboard.workforceTitle')}>
+          <div className="dash-card">
+            <div className="dash-card__head">
+              <div>
+                <h2 className="dash-card__title">{t('dashboard.workforceTitle')}</h2>
+                <p className="dash-muted">{t('dashboard.workforceSub')}</p>
+              </div>
+              <StatusBadge
+                variant="info"
+                label={t('dashboard.activeBadge', { count: workforce.active })}
+              />
+            </div>
+
+            <DonutChart
+              total={workforce.active}
+              centerValue={workforce.active}
+              centerLabel={t('dashboard.activeCenter')}
+              segments={[
+                {
+                  key: 'permanent',
+                  label: t('dashboard.permanent'),
+                  value: workforce.permanent,
+                  tone: 'info',
+                },
+                {
+                  key: 'probation',
+                  label: t('dashboard.probation'),
+                  value: workforce.probation,
+                  tone: 'warning',
+                },
+                {
+                  key: 'other',
+                  label: t('dashboard.otherEmp'),
+                  value: workforce.other,
+                  tone: 'neutral',
+                },
+              ]}
+            />
+
+            <div className="dash-nat-box">
+              <div className="dash-nat-head">
+                <span>
+                  {t('dashboard.nationalitySummary', {
+                    thai: workforce.thai,
+                    foreign: workforce.foreign,
+                  })}
+                </span>
+                <span className="dash-muted">
+                  {t('dashboard.resignedCount', { count: workforce.resigned })}
+                </span>
+              </div>
+              <div className="dash-nat-bar">
+                <div
+                  className="dash-tone-bg--neutral"
+                  style={{
+                    width: `${workforce.active > 0 ? Math.round((workforce.thai / workforce.active) * 100) : 0}%`,
+                  }}
+                />
+                <div
+                  className="dash-tone-bg--info"
+                  style={{
+                    width: `${workforce.active > 0 ? 100 - Math.round((workforce.thai / workforce.active) * 100) : 0}%`,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {workforce.assets && (
+            <div className="dash-card">
+              <div className="dash-card__head">
+                <div>
+                  <h2 className="dash-card__title">{t('dashboard.assetsTitle')}</h2>
+                  <p className="dash-muted">{t('dashboard.assetsSub')}</p>
+                </div>
+                <Link to="/admin/assets" className="dash-btn dash-btn--secondary dash-btn--sm">
+                  {t('dashboard.viewAll')}
+                </Link>
+              </div>
+
+              <DonutChart
+                total={workforce.assets.total}
+                centerValue={workforce.assets.total}
+                centerLabel={t('dashboard.totalItemsCenter')}
+                segments={[
+                  {
+                    key: 'in_use',
+                    label: t('dashboard.inUse'),
+                    value: workforce.assets.in_use,
+                    tone: 'info',
+                  },
+                  {
+                    key: 'available',
+                    label: t('dashboard.available'),
+                    value: workforce.assets.available,
+                    tone: 'success',
+                  },
+                  {
+                    key: 'repair',
+                    label: t('dashboard.repair'),
+                    value: workforce.assets.repair,
+                    tone: 'danger',
+                  },
+                  {
+                    key: 'retired',
+                    label: t('dashboard.retired'),
+                    value: workforce.assets.retired,
+                    tone: 'neutral',
+                  },
+                ]}
+              />
+
+              <div className="dash-warranty-pill">
+                <span>{t('dashboard.warrantySoon')}</span>
+                <strong>
+                  {t('dashboard.itemsCount', { count: workforce.assets.warranty_soon })}
+                </strong>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {inspectTarget && (
+        <div
+          className="dash-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dash-inspect-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setInspectTarget(null)
+          }}
+        >
+          <div className="dash-modal">
+            <div className="dash-modal__head">
+              <div>
+                <h2 id="dash-inspect-title" className="dash-card__title">
+                  {t('dashboard.inspectTitle', { name: inspectTarget.full_name })}
+                </h2>
+                <p className="dash-muted">
+                  {inspectTarget.employee_code} · {inspectTarget.team_name}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="dash-btn dash-btn--secondary dash-btn--sm"
+                onClick={() => setInspectTarget(null)}
+              >
+                {t('common.close')}
+              </button>
+            </div>
+
+            <div className="dash-inspect-list">
+              {(inspectTarget.records || []).map((rec) => (
+                <div key={rec.id} className="dash-inspect-item">
+                  <div>
+                    <strong>{rec.date_label}</strong> ·{' '}
+                    <span className="dash-text--danger">
+                      {t('dashboard.checkInPrefix', { time: rec.check_in_at })}
+                    </span>
+                    <div className="dash-muted">{rec.location_label}</div>
+                  </div>
+                  <StatusBadge
+                    variant={rec.is_exempted ? 'info' : 'warning'}
+                    label={
+                      rec.is_exempted
+                        ? t('attendance.status.exempted')
+                        : t('attendance.status.late')
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="dash-modal__foot">
+              {canViewWorkforce && (
+                <Link
+                  to="/admin/attendance"
+                  className="dash-btn dash-btn--secondary dash-btn--sm"
+                  onClick={() => setInspectTarget(null)}
+                >
+                  {t('dashboard.goToExemptions')}
+                </Link>
+              )}
+              <button
+                type="button"
+                className="dash-btn dash-btn--primary dash-btn--sm"
+                onClick={() => setInspectTarget(null)}
+              >
+                {t('dashboard.closeModal')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

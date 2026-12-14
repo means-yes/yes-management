@@ -1,0 +1,277 @@
+<?php
+
+namespace Tests\Feature\Assets;
+
+use App\Models\ApprovalLog;
+use App\Models\Asset;
+use App\Models\AssetRequest;
+use App\Models\AuditLog;
+use App\Models\Company;
+use Illuminate\Support\Carbon;
+use Tests\Feature\Employees\EmployeeTestCase;
+
+/** Feature 10 · ทรัพย์สิน (test-plan A2, R1, R2, R8, R9 และ er-diagram.md A7, A8) */
+class AssetTest extends EmployeeTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(Carbon::parse('2027-03-10 10:00:00', 'Asia/Bangkok'));
+    }
+
+    private function asset(array $values = [], ?Company $company = null): Asset
+    {
+        static $n = 0;
+        $n++;
+
+        return Asset::create(array_merge([
+            'asset_code' => sprintf('TST-%03d', $n),
+            'company_id' => ($company ?? $this->companyA)->id,
+            'name' => "อุปกรณ์ทดสอบ {$n}",
+            'type' => 'laptop',
+            'status' => Asset::AVAILABLE,
+            'condition' => 'สภาพดี',
+            'warranty_end' => '2028-01-01',
+        ], $values));
+    }
+
+    private function heldBy(string $key, array $values = []): Asset
+    {
+        return $this->asset(array_merge(['status' => Asset::IN_USE, 'holder_id' => $this->employeeId($key), 'assigned_at' => '2027-01-05'], $values));
+    }
+
+    private function request(string $key, string $type, Asset $asset, array $body = [])
+    {
+        return $this->as($key)->postJson('/api/v1/asset-requests', array_merge([
+            'type' => $type, 'asset_id' => $asset->id, 'reason' => 'ใช้งานประจำวัน',
+        ], $body));
+    }
+
+    // ---------- ทรัพย์สินของฉันและการสแกน ----------
+
+    public function test_r8_my_assets_lists_only_own_holdings_in_api_format(): void
+    {
+        $mine = $this->heldBy('emp', ['type' => 'monitor', 'warranty_end' => '2027-03-25']);
+        $this->heldBy('lead');
+
+        $this->as('emp')->getJson('/api/v1/assets/my')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $mine->id)
+            ->assertJsonPath('data.0.status', 'borrowed')
+            ->assertJsonPath('data.0.type', 'monitor')
+            ->assertJsonPath('data.0.holder_employee_code', $this->users['emp']->employee->employee_code)
+            ->assertJsonPath('data.0.assigned_at', '2027-01-05')
+            ->assertJsonPath('data.0.warranty_expires_at', '2027-03-25')
+            ->assertJsonPath('data.0.warranty_expiring_soon', true)
+            ->assertJsonPath('data.0.company_name', $this->companyA->name);
+    }
+
+    public function test_scan_finds_asset_of_own_company_only(): void
+    {
+        $own = $this->asset(['asset_code' => 'AST-0042']);
+        $this->asset(['asset_code' => 'AST-0099'], $this->companyB);
+
+        $this->as('emp')->getJson('/api/v1/assets/scan/ast-0042')->assertOk()->assertJsonPath('data.id', $own->id);
+        $this->as('emp')->getJson('/api/v1/assets/scan/AST-0099')->assertNotFound()->assertJsonPath('code', 'ASSET_NOT_FOUND');
+    }
+
+    public function test_available_assets_are_scoped_to_company(): void
+    {
+        $this->asset();
+        $this->asset(['status' => Asset::REPAIR]);
+        $this->asset([], $this->companyB);
+
+        $this->as('emp')->getJson('/api/v1/assets/available')->assertOk()->assertJsonCount(1, 'data');
+        $this->as('emp')->getJson("/api/v1/assets/available?company_id={$this->companyB->id}")->assertNotFound();
+        $this->as('sa')->getJson('/api/v1/assets/available')->assertJsonCount(2, 'data');
+    }
+
+    // ---------- ยื่นคำขอ ----------
+
+    public function test_borrow_request_rules_and_duplicate_pending(): void
+    {
+        $free = $this->asset();
+        $this->request('emp', 'borrow', $free)->assertCreated()
+            ->assertJsonPath('data.type', 'borrow')
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.request_code', 'AR-'.AssetRequest::sole()->id)
+            ->assertJsonPath('data.history.0.action', 'submitted');
+
+        // A8: กันคำขอซ้ำที่ยังรออนุมัติบนทรัพย์สินชิ้นเดียวกัน
+        $this->request('lead', 'borrow', $free)->assertStatus(409)->assertJsonPath('code', 'ASSET_DUPLICATE_PENDING_REQUEST');
+        $this->request('emp', 'borrow', $this->heldBy('lead'))->assertStatus(409)->assertJsonPath('code', 'ASSET_NOT_AVAILABLE');
+        $this->request('emp', 'borrow', $this->asset([], $this->companyB))->assertNotFound();
+        $this->request('emp', 'borrow', $this->asset(), ['reason' => '   '])->assertStatus(422);
+    }
+
+    public function test_return_or_replace_requires_holding_the_asset(): void
+    {
+        $this->request('emp', 'return', $this->heldBy('lead'))->assertStatus(422)->assertJsonPath('code', 'ASSET_NOT_HELD');
+    }
+
+    // ---------- อนุมัติ (A2) ----------
+
+    public function test_a2_hr_approves_borrow_and_holder_is_updated(): void
+    {
+        $free = $this->asset();
+        $id = $this->request('emp', 'borrow', $free)->json('data.id');
+
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$id}/approve", ['comment' => 'ส่งมอบแล้ว'])->assertOk()
+            ->assertJsonPath('data.status', 'approved')
+            ->assertJsonPath('data.history.1.action', 'approve')
+            ->assertJsonPath('data.history.1.comment', 'ส่งมอบแล้ว');
+
+        $free->refresh();
+        $this->assertSame(Asset::IN_USE, $free->status);
+        $this->assertSame($this->employeeId('emp'), $free->holder_id);
+        $this->assertSame('2027-03-10', $free->assigned_at->toDateString());
+        $this->assertTrue(ApprovalLog::for(ApprovalLog::TYPE_ASSET, $id)->where('action', ApprovalLog::APPROVE)->exists());
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$id}/reject", ['comment' => 'x'])->assertStatus(409)->assertJsonPath('code', 'REQUEST_ALREADY_DECIDED');
+    }
+
+    public function test_return_records_returned_status_and_condition(): void
+    {
+        $held = $this->heldBy('emp');
+        $id = $this->request('emp', 'return', $held)->json('data.id');
+
+        $this->as('admin')->postJson("/api/v1/approvals/asset/{$id}/approve", [
+            'returned_status' => 'repair', 'returned_condition' => 'จอมีรอยขีดข่วน',
+        ])->assertOk()->assertJsonPath('data.returned_status', 'repair');
+
+        $held->refresh();
+        $this->assertSame([Asset::REPAIR, null, null, 'จอมีรอยขีดข่วน'], [$held->status, $held->holder_id, $held->assigned_at, $held->condition]);
+        $this->assertSame('จอมีรอยขีดข่วน', AssetRequest::find($id)->returned_condition);
+    }
+
+    public function test_replace_hands_over_new_asset_and_sends_old_to_repair_by_default(): void
+    {
+        $old = $this->heldBy('emp');
+        $new = $this->asset();
+        $id = $this->request('emp', 'replace', $old, ['replacement_asset_id' => $new->id])->assertCreated()
+            ->assertJsonPath('data.type', 'replace')
+            ->assertJsonPath('data.replacement_asset_code', $new->asset_code)
+            ->json('data.id');
+        // ชิ้นที่ขอเปลี่ยนเป็นถูกกันไว้ ยื่นขอยืมซ้ำไม่ได้
+        $this->request('lead', 'borrow', $new)->assertStatus(409)->assertJsonPath('code', 'ASSET_DUPLICATE_PENDING_REQUEST');
+
+        $this->as('sa')->postJson("/api/v1/approvals/asset/{$id}/approve")->assertOk();
+
+        $this->assertSame([Asset::REPAIR, null], [$old->fresh()->status, $old->fresh()->holder_id]);
+        $this->assertSame([Asset::IN_USE, $this->employeeId('emp')], [$new->fresh()->status, $new->fresh()->holder_id]);
+        $this->assertSame(Asset::REPAIR, AssetRequest::find($id)->returned_status);
+    }
+
+    public function test_replace_without_choice_needs_approver_to_pick_replacement(): void
+    {
+        $old = $this->heldBy('emp');
+        $id = $this->request('emp', 'replace', $old)->json('data.id');
+
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$id}/approve")->assertStatus(422)->assertJsonValidationErrors(['replacement_asset_id']);
+
+        $picked = $this->asset();
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$id}/approve", ['replacement_asset_id' => $picked->id])->assertOk()
+            ->assertJsonPath('data.replacement_asset_id', $picked->id);
+        $this->assertSame($this->employeeId('emp'), $picked->fresh()->holder_id);
+    }
+
+    public function test_reject_requires_comment_and_keeps_asset(): void
+    {
+        $free = $this->asset();
+        $id = $this->request('emp', 'borrow', $free)->json('data.id');
+
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$id}/reject", ['comment' => ''])->assertStatus(422);
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$id}/reject", ['comment' => 'ของสำรองสำหรับทีมอื่น'])->assertOk()
+            ->assertJsonPath('data.status', 'rejected');
+        $this->assertSame(Asset::AVAILABLE, $free->fresh()->status);
+        $this->as('emp')->getJson('/api/v1/asset-requests/my')->assertJsonPath('data.0.history.1.comment', 'ของสำรองสำหรับทีมอื่น');
+    }
+
+    // ---------- สิทธิ์ ----------
+
+    public function test_r1_employee_and_lead_cannot_manage_or_approve(): void
+    {
+        $id = $this->request('emp', 'borrow', $this->asset())->json('data.id');
+        foreach (['emp', 'lead'] as $key) {
+            $this->as($key)->getJson('/api/v1/assets')->assertForbidden();
+            $this->as($key)->getJson('/api/v1/asset-requests')->assertForbidden();
+            $this->as($key)->postJson("/api/v1/approvals/asset/{$id}/approve")->assertForbidden();
+        }
+    }
+
+    public function test_r9_hr_of_other_company_cannot_see_or_decide(): void
+    {
+        $id = $this->request('emp', 'borrow', $this->asset())->json('data.id');
+
+        $this->as('hrB')->getJson('/api/v1/asset-requests')->assertOk()->assertJsonCount(0, 'data');
+        $this->as('hrB')->postJson("/api/v1/approvals/asset/{$id}/approve")->assertNotFound()->assertJsonPath('code', 'REQUEST_NOT_FOUND');
+        $this->as('hr')->getJson("/api/v1/asset-requests?company_id={$this->companyB->id}")->assertNotFound();
+    }
+
+    public function test_cannot_decide_own_request(): void
+    {
+        $id = $this->request('hr', 'borrow', $this->asset())->json('data.id');
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$id}/approve")->assertForbidden()->assertJsonPath('code', 'CANNOT_DECIDE_SELF');
+        $this->as('admin')->postJson("/api/v1/approvals/asset/{$id}/approve")->assertOk();
+    }
+
+    // ---------- ทะเบียนทรัพย์สิน ----------
+
+    public function test_index_filters_and_summary(): void
+    {
+        $this->asset(['type' => 'monitor']);
+        $this->heldBy('emp', ['name' => 'MacBook ของพนักงาน']);
+        $this->asset(['status' => Asset::RETIRED]);
+        $this->asset(['warranty_end' => '2027-03-20']);
+        $this->asset([], $this->companyB);
+
+        $res = $this->as('hr')->getJson('/api/v1/assets?status=borrowed')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.summary.total', 4)
+            ->assertJsonPath('meta.summary.borrowed', 1)
+            ->assertJsonPath('meta.summary.retired', 1)
+            ->assertJsonPath('meta.summary.warranty_expiring_soon', 1);
+        $laptop = collect($res->json('meta.summary.by_type'))->firstWhere('type', 'laptop');
+        $this->assertSame(2, $laptop['total']); // ชิ้นที่ถูกยืมและชิ้นประกันใกล้หมด ไม่นับชิ้นที่ปลดระวาง
+
+        $this->as('hr')->getJson('/api/v1/assets?search=MacBook')->assertJsonCount(1, 'data');
+        $this->as('hr')->getJson('/api/v1/assets?warranty_soon=1')->assertJsonCount(1, 'data');
+        $this->as('hr')->getJson("/api/v1/assets?company_id={$this->companyB->id}")->assertNotFound();
+        $this->as('sa')->getJson('/api/v1/assets')->assertJsonPath('meta.summary.total', 5);
+    }
+
+    public function test_create_asset_generates_code_and_validates_holder(): void
+    {
+        $body = ['company_id' => $this->companyA->id, 'name' => 'iPad Air', 'type' => 'tablet', 'status' => 'available', 'condition' => 'ใหม่'];
+
+        $created = $this->as('hr')->postJson('/api/v1/assets', $body)->assertCreated()
+            ->assertJsonPath('data.status', 'available')->json('data');
+        $this->assertMatchesRegularExpression('/^AST-\d{4}$/', $created['asset_code']);
+        $this->assertTrue(AuditLog::where('target_table', 'ASSET')->where('target_id', $created['id'])->exists());
+
+        $this->as('hr')->postJson('/api/v1/assets', $body + ['asset_code' => strtolower($created['asset_code'])])
+            ->assertStatus(409)->assertJsonPath('code', 'ASSET_CODE_DUPLICATE');
+
+        $borrowed = array_merge($body, ['status' => 'borrowed']);
+        $this->as('hr')->postJson('/api/v1/assets', $borrowed)->assertStatus(422)->assertJsonValidationErrors(['holder_employee_code']);
+        $empB = $this->users['empB']->employee->employee_code;
+        $this->as('hr')->postJson('/api/v1/assets', ['holder_employee_code' => $empB] + $borrowed)->assertStatus(422);
+
+        $code = $this->users['emp']->employee->employee_code;
+        $this->as('hr')->postJson('/api/v1/assets', ['holder_employee_code' => $code] + $borrowed)->assertCreated()
+            ->assertJsonPath('data.holder_employee_code', $code)
+            ->assertJsonPath('data.assigned_at', '2027-03-10');
+
+        $this->as('hr')->postJson('/api/v1/assets', ['company_id' => $this->companyB->id] + $body)->assertNotFound();
+    }
+
+    public function test_update_status_away_from_borrowed_clears_holder(): void
+    {
+        $held = $this->heldBy('emp');
+
+        $this->as('hr')->patchJson("/api/v1/assets/{$held->id}", ['status' => 'retired', 'condition' => 'แบตเสื่อม'])->assertOk()
+            ->assertJsonPath('data.status', 'retired')
+            ->assertJsonPath('data.holder_employee_code', null)
+            ->assertJsonPath('data.assigned_at', null);
+        $this->as('hrB')->patchJson("/api/v1/assets/{$held->id}", ['name' => 'x'])->assertNotFound();
+    }
+}

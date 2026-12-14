@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
+
+class Employee extends Model
+{
+    use HasFactory;
+
+    public const STATUS_ACTIVE = 'active';
+
+    public const STATUS_RESIGNED = 'resigned';
+
+    protected $fillable = ['employee_code', 'status'];
+
+    public function user(): HasOne
+    {
+        return $this->hasOne(User::class);
+    }
+
+    public function org(): HasOne
+    {
+        return $this->hasOne(EmployeeOrg::class);
+    }
+
+    public function company(): HasOneThrough
+    {
+        return $this->hasOneThrough(Company::class, EmployeeOrg::class, 'employee_id', 'id', 'id', 'company_id');
+    }
+
+    public function profile(): HasOne
+    {
+        return $this->hasOne(EmployeeProfile::class);
+    }
+
+    public function contact(): HasOne
+    {
+        return $this->hasOne(EmployeeContact::class);
+    }
+
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(EmployeeAddress::class);
+    }
+
+    public function emergencyContacts(): HasMany
+    {
+        return $this->hasMany(EmergencyContact::class)->orderBy('id');
+    }
+
+    public function employment(): HasOne
+    {
+        return $this->hasOne(Employment::class);
+    }
+
+    public function periods(): HasMany
+    {
+        return $this->hasMany(EmploymentPeriod::class)->orderBy('start_date');
+    }
+
+    /** Feature 8 · ทดลองงานทุกรอบการจ้าง */
+    public function probations(): HasMany
+    {
+        return $this->hasMany(Probation::class)->orderBy('start_date');
+    }
+
+    public function currentPeriod(): HasOne
+    {
+        return $this->hasOne(EmploymentPeriod::class)->whereNull('end_date');
+    }
+
+    /** ADR-0006 ชั้นที่ 2: Super admin เห็นทุกบริษัท คนอื่นเห็นเฉพาะพนักงานของบริษัทตน (ผลที่หาไม่เจอตอบ 404) */
+    public function scopeVisibleTo(Builder $query, User $actor): Builder
+    {
+        if ($actor->isSuperAdmin()) {
+            return $query;
+        }
+
+        $query->whereHas('org', fn (Builder $org) => $org->where('company_id', $actor->companyId() ?? 0));
+
+        // Lead เห็นเฉพาะทีมของตน: ทีมที่ตนเป็นหัวหน้า และทีมที่ตนสังกัด (feature-summary.md บทบาทและสิทธิ์)
+        if ($actor->hasRole(Role::LEAD)) {
+            $teamIds = Team::where('lead_employee_id', $actor->employee_id)->pluck('id')
+                ->push($actor->employee?->org?->team_id)->filter()->unique()->all();
+            $query->whereHas('org', fn (Builder $org) => $org->whereIn('team_id', $teamIds));
+        }
+
+        return $query;
+    }
+
+    /** ชื่อที่แสดงในตารางอื่น (Lead ของทีม ผู้บังคับบัญชา) ใช้อีเมลแทนจนกว่าจะมีข้อมูลหน้า 1 */
+    public function displayName(): string
+    {
+        return $this->profile?->fullNameTh() ?? (string) $this->user?->email;
+    }
+}

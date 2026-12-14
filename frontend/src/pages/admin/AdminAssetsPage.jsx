@@ -1,0 +1,1145 @@
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { Link, useOutletContext } from "react-router-dom";
+import {
+  ASSET_STATUSES,
+  ASSET_TYPES,
+  MOCK_COMPANIES,
+  createAsset,
+  listAdminAssets,
+  mapAssetError,
+  updateAsset,
+} from "../../api/assets.js";
+import {
+  DataTable,
+  DateInput,
+  ErrorMessage,
+  StatusBadge,
+} from "../../components/common/index.js";
+import { useAuth } from "../../contexts/authContextValue.js";
+import { useLang } from "../../contexts/languageContextValue.js";
+import { formatDate } from "../attendanceFormat.js";
+import { Toast } from "../attendanceShared.jsx";
+import "./assets.css";
+
+// ชื่อประเภทและสถานะทรัพย์สินอ่านจาก i18n (assets.types / assets.statuses)
+function getTypeLabel(type, t) {
+  return ASSET_TYPES.some((x) => x.value === type) ? t(`assets.types.${type}`) : type;
+}
+
+function getStatusMeta(status, t) {
+  const found = ASSET_STATUSES.find((s) => s.value === status);
+  return found
+    ? { variant: found.variant, label: t(`assets.statuses.${status}`) }
+    : { label: status, variant: "neutral" };
+}
+
+function AssetQrSvg({ code, label }) {
+  const cells = useMemo(() => {
+    const str = String(code || "AST");
+    const list = [];
+    for (let row = 0; row < 7; row += 1) {
+      for (let col = 0; col < 7; col += 1) {
+        const isCorner =
+          (row < 2 && col < 2) || (row < 2 && col > 4) || (row > 4 && col < 2);
+        const charCode = str.charCodeAt((row * 7 + col) % str.length);
+        if (isCorner || (charCode + row * 3 + col * 5) % 2 === 0) {
+          list.push({ x: 16 + col * 16, y: 16 + row * 16 });
+        }
+      }
+    }
+    return list;
+  }, [code]);
+
+  return (
+    <svg
+      width="148"
+      height="148"
+      viewBox="0 0 144 144"
+      className="ast-qr-svg"
+      role="img"
+      aria-label={`${label} ${code}`}
+    >
+      {cells.map((c) => (
+        <rect
+          key={`${c.x}-${c.y}`}
+          x={c.x}
+          y={c.y}
+          width="12"
+          height="12"
+          rx="2"
+          fill="currentColor"
+        />
+      ))}
+    </svg>
+  );
+}
+
+function StatusDonutChart({ summary }) {
+  const { t } = useLang();
+  const total = summary?.total || 0;
+  const radius = 46;
+  const cx = 62;
+  const cy = 62;
+  const circumference = 2 * Math.PI * radius;
+
+  const segments = useMemo(
+    () => [
+      {
+        key: "borrowed",
+        label: t("assets.statuses.borrowed"),
+        value: summary?.borrowed || 0,
+        stroke: "var(--color-secondary-2)",
+        dotClass: "ast-dot--borrowed",
+      },
+      {
+        key: "available",
+        label: t("assets.admin.inStock"),
+        value: summary?.available || 0,
+        stroke: "var(--color-success)",
+        dotClass: "ast-dot--available",
+      },
+      {
+        key: "repair",
+        label: t("assets.statuses.repair"),
+        value: summary?.repair || 0,
+        stroke: "var(--color-warning)",
+        dotClass: "ast-dot--repair",
+      },
+      {
+        key: "retired",
+        label: t("assets.statuses.retired"),
+        value: summary?.retired || 0,
+        stroke: "var(--text-muted)",
+        dotClass: "ast-dot--retired",
+      },
+    ],
+    [summary, t],
+  );
+
+  const arcs = useMemo(() => {
+    const valid = segments.filter((s) => s.value > 0);
+    return valid.map((seg, idx) => {
+      const prevSum = valid
+        .slice(0, idx)
+        .reduce((sum, item) => sum + item.value, 0);
+      const offset = total > 0 ? (prevSum / total) * circumference : 0;
+      const fraction = total > 0 ? seg.value / total : 0;
+      const len = Math.max(0, fraction * circumference - 2);
+      return {
+        ...seg,
+        dashArray: `${len.toFixed(2)} ${circumference.toFixed(2)}`,
+        dashOffset: (-offset).toFixed(2),
+        pct: Math.round(fraction * 100),
+      };
+    });
+  }, [segments, total, circumference]);
+
+  return (
+    <div className="ast-donut-card">
+      <div className="ast-donut-wrap">
+        <svg
+          viewBox="0 0 124 124"
+          role="img"
+          aria-label={t("assets.admin.donutAria", { total })}
+        >
+          <circle
+            cx={cx}
+            cy={cy}
+            r={radius}
+            fill="none"
+            stroke="var(--bg-page)"
+            strokeWidth="15"
+          />
+          {arcs.map((arc) => (
+            <circle
+              key={arc.key}
+              cx={cx}
+              cy={cy}
+              r={radius}
+              fill="none"
+              stroke={arc.stroke}
+              strokeWidth="15"
+              strokeDasharray={arc.dashArray}
+              strokeDashoffset={arc.dashOffset}
+            >
+              <title>{t("assets.admin.donutArc", { label: arc.label, value: arc.value, pct: arc.pct })}</title>
+            </circle>
+          ))}
+        </svg>
+        <div className="ast-donut-center">
+          <div className="ast-donut-big">{total}</div>
+          <div className="ast-donut-cap">{t('assets.admin.totalItems')}</div>
+        </div>
+      </div>
+
+      <div className="ast-donut-leg">
+        {segments.map((seg) => {
+          const pct = total > 0 ? Math.round((seg.value / total) * 100) : 0;
+          return (
+            <div key={seg.key} className="ast-donut-leg-row">
+              <span className="ast-donut-leg-label">
+                <i className={`ast-dot ${seg.dotClass}`} />
+                {seg.label}
+              </span>
+              <strong>
+                {seg.value} <span className="ast-muted">({pct}%)</span>
+              </strong>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** ค่าเริ่มต้นของฟอร์มเพิ่มทรัพย์สิน · สภาพเริ่มต้นแปลตามภาษาที่เลือก จึงต้องรับ t จาก component */
+const emptyAddForm = (t) => ({
+  asset_code: "",
+  company_id: "1",
+  type: "laptop",
+  name: "",
+  status: "available",
+  holder_employee_code: "",
+  holder_name: "",
+  warranty_expires_at: "",
+  condition: t('assets.admin.newCondition'),
+});
+
+export default function AdminAssetsPage() {
+  const { user, role } = useAuth();
+  const { t } = useLang();
+  const isSuperAdmin = role === "SA";
+  const canManage = role === "HR" || role === "ADMIN" || role === "SA";
+
+  const companyFilterId = useId();
+  const searchId = useId();
+  const typeFilterId = useId();
+  const statusFilterId = useId();
+
+  const [companyScope, setCompanyScope] = useState(
+    isSuperAdmin ? "ALL" : String(user?.company_id || 1),
+  );
+  const [filters, setFilters] = useState({
+    search: "",
+    type: "ALL",
+    status: "ALL",
+    warrantySoon: false,
+  });
+  const [rows, setRows] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  // Inline Add Form
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [addForm, setAddForm] = useState(() => emptyAddForm(t));
+  const [addSaving, setAddSaving] = useState(false);
+  const [addError, setAddError] = useState(null);
+
+  // Edit & QR Modals
+  const [editAsset, setEditAsset] = useState(null);
+  const [editForm, setEditForm] = useState(null);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState(null);
+  const [qrAsset, setQrAsset] = useState(null);
+
+  const effectiveCompanyId = isSuperAdmin
+    ? companyScope === "ALL"
+      ? undefined
+      : Number(companyScope)
+    : Number(user?.company_id || 1);
+
+  const loadAssets = useCallback(async () => {
+    if (!canManage) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await listAdminAssets({
+        company_id: effectiveCompanyId,
+        type: filters.type === "ALL" ? undefined : filters.type,
+        status: filters.status === "ALL" ? undefined : filters.status,
+        search: filters.search.trim() || undefined,
+        warranty_soon: filters.warrantySoon || undefined,
+      });
+      setRows(res?.data || []);
+      setSummary(res?.meta?.summary || null);
+    } catch (err) {
+      setError(mapAssetError(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [canManage, effectiveCompanyId, filters]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) loadAssets();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadAssets]);
+
+  useEffect(() => {
+    if (!editAsset && !qrAsset) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setEditAsset(null);
+        setQrAsset(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editAsset, qrAsset]);
+
+  // ปุ่มเพิ่มทรัพย์สินอยู่บนแถบหัวของ layout ตำแหน่งเดียวกับปุ่มเพิ่มพนักงาน (EmployeesPage) · ซ่อนขณะเปิดฟอร์มเพิ่ม
+  const outletContext = useOutletContext();
+  const setHeaderActions = outletContext?.setHeaderActions;
+  useEffect(() => {
+    if (!setHeaderActions) return undefined;
+    if (canManage && !isAddOpen) {
+      setHeaderActions(
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            setAddError(null);
+            setAddForm({
+              ...emptyAddForm(t),
+              company_id: String(effectiveCompanyId || 1),
+            });
+            setIsAddOpen(true);
+          }}
+        >
+          {t("assets.admin.addBtn")}
+        </button>,
+      );
+    } else {
+      setHeaderActions(null);
+    }
+    return () => setHeaderActions(null);
+  }, [setHeaderActions, canManage, isAddOpen, effectiveCompanyId, t]);
+
+  async function handleAddSubmit(e) {
+    e.preventDefault();
+    setAddError(null);
+    setAddSaving(true);
+    try {
+      const res = await createAsset({
+        asset_code: addForm.asset_code.trim() || undefined,
+        company_id: Number(addForm.company_id),
+        type: addForm.type,
+        name: addForm.name,
+        status: addForm.status,
+        holder_employee_code:
+          addForm.status === "borrowed" ? addForm.holder_employee_code : null,
+        holder_name: addForm.status === "borrowed" ? addForm.holder_name : null,
+        warranty_expires_at: addForm.warranty_expires_at || null,
+        condition: addForm.condition,
+      });
+      setToast({
+        type: "success",
+        message: res?.message || t('assets.admin.addedFallback'),
+      });
+      setIsAddOpen(false);
+      await loadAssets();
+    } catch (err) {
+      setAddError(mapAssetError(err));
+    } finally {
+      setAddSaving(false);
+    }
+  }
+
+  function openEditModal(asset) {
+    setEditError(null);
+    setEditAsset(asset);
+    setEditForm({
+      name: asset.name || "",
+      type: asset.type || "laptop",
+      status: asset.status || "available",
+      holder_employee_code: asset.holder_employee_code || "",
+      holder_name: asset.holder_name || "",
+      condition: asset.condition || "",
+      warranty_expires_at: asset.warranty_expires_at || "",
+    });
+  }
+
+  async function handleEditSubmit(e) {
+    e.preventDefault();
+    if (!editAsset || !editForm) return;
+    setEditError(null);
+    setEditSaving(true);
+    try {
+      const res = await updateAsset(editAsset.id, {
+        name: editForm.name,
+        type: editForm.type,
+        status: editForm.status,
+        holder_employee_code:
+          editForm.status === "borrowed" ? editForm.holder_employee_code : null,
+        holder_name:
+          editForm.status === "borrowed" ? editForm.holder_name : null,
+        condition: editForm.condition,
+        warranty_expires_at: editForm.warranty_expires_at || null,
+      });
+      setToast({
+        type: "success",
+        message: res?.message || t('assets.admin.updatedFallback'),
+      });
+      setEditAsset(null);
+      await loadAssets();
+    } catch (err) {
+      setEditError(mapAssetError(err));
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
+  const columns = useMemo(
+    () => [
+      {
+        key: "asset_code",
+        label: t('assets.admin.colCode'),
+        render: (r) => <span className="ast-mono">{r.asset_code}</span>,
+      },
+      {
+        key: "name",
+        label: t('assets.admin.colNameType'),
+        render: (r) => (
+          <div>
+            <strong>{r.name}</strong>
+            <div className="ast-muted">{getTypeLabel(r.type, t)}</div>
+          </div>
+        ),
+      },
+      {
+        key: "company_name",
+        label: t('assets.admin.colCompany'),
+        render: (r) => r.company_name || "-",
+      },
+      {
+        key: "status",
+        label: t('assets.admin.colStatus'),
+        render: (r) => {
+          const st = getStatusMeta(r.status, t);
+          return <StatusBadge variant={st.variant} label={st.label} />;
+        },
+      },
+      {
+        key: "holder",
+        label: t('assets.admin.colHolder'),
+        render: (r) =>
+          r.holder_name ? (
+            <strong>
+              {r.holder_employee_code ? `${r.holder_employee_code} ` : ""}
+              {r.holder_name}
+            </strong>
+          ) : (
+            <span className="ast-muted">{t('assets.admin.inStockAvailable')}</span>
+          ),
+      },
+      {
+        key: "condition",
+        label: t('assets.admin.colCondition'),
+        render: (r) => r.condition || "-",
+      },
+      {
+        key: "warranty_expires_at",
+        label: t('assets.admin.colWarranty'),
+        render: (r) => (
+          <div>
+            <span>
+              {r.warranty_expires_at ? formatDate(r.warranty_expires_at) : "-"}
+            </span>
+            {r.warranty_expiring_soon && (
+              <div>
+                <StatusBadge variant="danger" label={t('assets.admin.warrantySoon')} />
+              </div>
+            )}
+          </div>
+        ),
+      },
+      {
+        key: "actions",
+        label: t('assets.admin.colActions'),
+        align: "right",
+        render: (r) => (
+          <div className="ast-act-group">
+            <button
+              type="button"
+              className="ast-btn ast-btn--secondary"
+              onClick={() => setQrAsset(r)}
+            >
+              QR Code
+            </button>
+            <button
+              type="button"
+              className="ast-btn ast-btn--secondary"
+              onClick={() => openEditModal(r)}
+            >
+              {t('assets.admin.edit')}
+            </button>
+          </div>
+        ),
+      },
+    ],
+    [t],
+  );
+
+  if (!canManage) {
+    return (
+      <div className="ast-page">
+        <section className="ast-card">
+          <StatusBadge
+            variant="danger"
+            label={t('assets.admin.noAccess')}
+          />
+          <h2 className="ast-card__title">{t("assets.admin.restrictedTitle")}</h2>
+          <p className="ast-muted">{t("assets.admin.restrictedDesc")}</p>
+          <div>
+            <Link to="/my-assets" className="ast-btn ast-btn--primary">
+              {t('assets.admin.goMyAssets')}
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  const kpiItems = [
+    {
+      key: "ALL",
+      label: t('assets.admin.kpiAll'),
+      value: summary?.total ?? 0,
+      sub: t('assets.admin.kpiAllSub'),
+      tone: "",
+    },
+    {
+      key: "available",
+      label: t('assets.admin.kpiAvailable'),
+      value: summary?.available ?? 0,
+      sub: t('assets.admin.kpiAvailableSub'),
+      tone: "ast-kpi__val--success",
+    },
+    {
+      key: "borrowed",
+      label: t('assets.admin.kpiBorrowed'),
+      value: summary?.borrowed ?? 0,
+      sub: t('assets.admin.kpiBorrowedSub'),
+      tone: "ast-kpi__val--info",
+    },
+    {
+      key: "repair",
+      label: t('assets.admin.kpiRepair'),
+      value: summary?.repair ?? 0,
+      sub: t('assets.admin.kpiRepairSub'),
+      tone: "ast-kpi__val--warning",
+    },
+    {
+      key: "retired",
+      label: t('assets.admin.kpiRetired'),
+      value: summary?.retired ?? 0,
+      sub: t('assets.admin.kpiRetiredSub'),
+      tone: "ast-kpi__val--muted",
+    },
+  ];
+
+  return (
+    <div className="ast-page">
+      <Toast toast={toast} onClose={() => setToast(null)} />
+
+      {error && <ErrorMessage error={error} showCode onRetry={loadAssets} />}
+
+      {/* Summary Alert Banner */}
+      {summary && (
+        <div className="ast-alert-banner" role="status">
+          <div>
+            <strong>{t("assets.admin.alertTitle")}</strong>{" "}
+            {t("assets.admin.alertBody", {
+              warranty: summary.warranty_expiring_soon,
+              repair: summary.repair,
+              pending: summary.pending_requests,
+            })}
+          </div>
+          <Link to="/admin/approvals" className="ast-btn ast-btn--secondary">
+            {t('assets.admin.goApprovals')}
+          </Link>
+        </div>
+      )}
+
+      {/* 5 Interactive KPI Cards */}
+      <section className="ast-kpi-grid" aria-label={t('assets.admin.kpiAria')}>
+        {kpiItems.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            className={`ast-kpi ${filters.status === item.key ? "ast-kpi--active" : ""}`}
+            onClick={() =>
+              setFilters((prev) => ({ ...prev, status: item.key }))
+            }
+          >
+            <span className="ast-kpi__label">{item.label}</span>
+            <span className={`ast-kpi__val ${item.tone}`}>
+              {t("assets.admin.items", { count: item.value })}
+            </span>
+            <span className="ast-kpi__sub">{item.sub}</span>
+          </button>
+        ))}
+      </section>
+
+      {/* Inline Add Asset Form */}
+      {isAddOpen ? (
+        <section className="ast-card" aria-label={t('assets.admin.addAria')}>
+          <div className="ast-card__head">
+            <div>
+              <h2 className="ast-card__title">
+                {t('assets.admin.addTitle')}
+              </h2>
+              <p className="ast-muted">
+                {t('assets.admin.addSub')}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="ast-btn ast-btn--secondary"
+              onClick={() => setIsAddOpen(false)}
+            >
+              {t('assets.admin.backToTable')}
+            </button>
+          </div>
+
+          {addError && <ErrorMessage error={addError} showCode />}
+
+          <form onSubmit={handleAddSubmit} className="ast-page">
+            <div className="ast-form-grid">
+              <div className="ast-field">
+                <label htmlFor="ast-add-code">
+                  {t('assets.admin.codeLabel')}
+                </label>
+                <input
+                  id="ast-add-code"
+                  type="text"
+                  className="ast-input"
+                  placeholder={t('assets.admin.codePlaceholder')}
+                  value={addForm.asset_code}
+                  onChange={(e) =>
+                    setAddForm((p) => ({ ...p, asset_code: e.target.value }))
+                  }
+                />
+              </div>
+
+              <div className="ast-field">
+                <label htmlFor="ast-add-company">
+                  {t('assets.admin.ownerCompany')}
+                </label>
+                <select
+                  id="ast-add-company"
+                  className="ast-select"
+                  disabled={!isSuperAdmin}
+                  value={addForm.company_id}
+                  onChange={(e) =>
+                    setAddForm((p) => ({ ...p, company_id: e.target.value }))
+                  }
+                >
+                  {MOCK_COMPANIES.map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="ast-field">
+                <label htmlFor="ast-add-type">{t('assets.admin.typeLabel')}</label>
+                <select
+                  id="ast-add-type"
+                  className="ast-select"
+                  value={addForm.type}
+                  onChange={(e) =>
+                    setAddForm((p) => ({ ...p, type: e.target.value }))
+                  }
+                >
+                  {ASSET_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {getTypeLabel(type.value, t)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="ast-field ast-field--full">
+                <label htmlFor="ast-add-name">{t('assets.admin.nameLabel')}</label>
+                <input
+                  id="ast-add-name"
+                  type="text"
+                  className="ast-input"
+                  placeholder={t("assets.admin.namePlaceholder")}
+                  value={addForm.name}
+                  onChange={(e) =>
+                    setAddForm((p) => ({ ...p, name: e.target.value }))
+                  }
+                  required
+                />
+              </div>
+
+              <div className="ast-field">
+                <label htmlFor="ast-add-status">{t('assets.admin.initialStatus')}</label>
+                <select
+                  id="ast-add-status"
+                  className="ast-select"
+                  value={addForm.status}
+                  onChange={(e) =>
+                    setAddForm((p) => ({ ...p, status: e.target.value }))
+                  }
+                >
+                  <option value="available">{t('assets.admin.kpiAvailable')}</option>
+                  <option value="borrowed">{t('assets.admin.optBorrowed')}</option>
+                  <option value="repair">{t('assets.admin.optRepair')}</option>
+                </select>
+              </div>
+
+              <div className="ast-field">
+                <label htmlFor="ast-add-warranty">{t('assets.admin.colWarranty')}</label>
+                <DateInput
+                  id="ast-add-warranty"
+                  value={addForm.warranty_expires_at}
+                  onChange={(e) =>
+                    setAddForm((p) => ({
+                      ...p,
+                      warranty_expires_at: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="ast-field">
+                <label htmlFor="ast-add-cond">{t('assets.admin.conditionLabel')}</label>
+                <input
+                  id="ast-add-cond"
+                  type="text"
+                  className="ast-input"
+                  value={addForm.condition}
+                  onChange={(e) =>
+                    setAddForm((p) => ({ ...p, condition: e.target.value }))
+                  }
+                  required
+                />
+              </div>
+
+              {addForm.status === "borrowed" && (
+                <>
+                  <div className="ast-field">
+                    <label htmlFor="ast-add-holder-code">
+                      {t('assets.admin.holderCode')}
+                    </label>
+                    <input
+                      id="ast-add-holder-code"
+                      type="text"
+                      className="ast-input"
+                      placeholder={t('assets.admin.holderCodePlaceholder')}
+                      value={addForm.holder_employee_code}
+                      onChange={(e) =>
+                        setAddForm((p) => ({
+                          ...p,
+                          holder_employee_code: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="ast-field">
+                    <label htmlFor="ast-add-holder-name">
+                      {t('assets.admin.holderName')}
+                    </label>
+                    <input
+                      id="ast-add-holder-name"
+                      type="text"
+                      className="ast-input"
+                      placeholder={t('assets.admin.holderNamePlaceholder')}
+                      value={addForm.holder_name}
+                      onChange={(e) =>
+                        setAddForm((p) => ({
+                          ...p,
+                          holder_name: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="ast-form-foot">
+              <button
+                type="button"
+                className="ast-btn ast-btn--secondary"
+                onClick={() => setIsAddOpen(false)}
+              >
+                {t('assets.admin.cancel')}
+              </button>
+              <button
+                type="submit"
+                className="ast-btn ast-btn--primary"
+                disabled={addSaving}
+              >
+                {addSaving
+                  ? t('assets.admin.saving')
+                  : t('assets.admin.saveAndQr')}
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : (
+        <>
+          {/* Status Donut + Category Breakdown */}
+          {summary && (
+            <section
+              className="ast-card"
+              aria-label={t('assets.admin.overviewTitle')}
+            >
+              <div className="ast-card__head">
+                <div>
+                  <h2 className="ast-card__title">
+                    {t('assets.admin.overviewTitle')}
+                  </h2>
+                  <p className="ast-muted">
+                    {t('assets.admin.overviewSub')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="ast-viz-split">
+                <StatusDonutChart summary={summary} />
+                <div className="ast-cat-grid">
+                  {(summary.by_type || []).map((cat) => {
+                    const pBorrowed = cat.total
+                      ? Math.round((cat.borrowed / cat.total) * 100)
+                      : 0;
+                    const pAvail = cat.total
+                      ? Math.round((cat.available / cat.total) * 100)
+                      : 0;
+                    const pRepair = cat.total
+                      ? Math.max(0, 100 - pBorrowed - pAvail)
+                      : 0;
+                    return (
+                      <div key={cat.type} className="ast-cat-box">
+                        <div className="ast-cat-head">
+                          <span className="ast-cat-name">{getTypeLabel(cat.type, t)}</span>
+                          <span className="ast-cat-tot">{t("assets.admin.items", { count: cat.total })}</span>
+                        </div>
+                        <div className="ast-stack-bar">
+                          <div
+                            className="ast-stack-seg--borrowed"
+                            style={{ width: `${pBorrowed}%` }}
+                          />
+                          <div
+                            className="ast-stack-seg--available"
+                            style={{ width: `${pAvail}%` }}
+                          />
+                          <div
+                            className="ast-stack-seg--repair"
+                            style={{ width: `${pRepair}%` }}
+                          />
+                        </div>
+                        <div className="ast-cat-leg">
+                          <span>{t("assets.admin.catInUse", { count: cat.borrowed })}</span>
+                          <span>{t("assets.admin.catInStock", { count: cat.available })}</span>
+                          {cat.repair > 0 && <span>{t("assets.admin.catRepair", { count: cat.repair })}</span>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Asset Registry Table */}
+          <section className="ast-card" aria-label={t('assets.admin.registryTitle')}>
+            <div className="ast-card__head">
+              <div>
+                <h2 className="ast-card__title">{t('assets.admin.registryTitle')}</h2>
+                <p className="ast-muted">
+                  {t('assets.admin.registrySub')}
+                </p>
+              </div>
+              <div className="ast-controls">
+                <input
+                  id={searchId}
+                  type="search"
+                  className="ast-input"
+                  aria-label={t('assets.admin.searchAria')}
+                  placeholder={t('assets.admin.searchPlaceholder')}
+                  value={filters.search}
+                  onChange={(e) =>
+                    setFilters((p) => ({ ...p, search: e.target.value }))
+                  }
+                />
+                <select
+                  id={typeFilterId}
+                  className="ast-select"
+                  aria-label={t('assets.admin.typeFilterAria')}
+                  value={filters.type}
+                  onChange={(e) =>
+                    setFilters((p) => ({ ...p, type: e.target.value }))
+                  }
+                >
+                  <option value="ALL">{t('assets.admin.allTypes')}</option>
+                  {ASSET_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {getTypeLabel(type.value, t)}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  id={statusFilterId}
+                  className="ast-select"
+                  aria-label={t('assets.admin.statusFilterAria')}
+                  value={filters.status}
+                  onChange={(e) =>
+                    setFilters((p) => ({ ...p, status: e.target.value }))
+                  }
+                >
+                  <option value="ALL">{t('assets.admin.allStatuses')}</option>
+                  {ASSET_STATUSES.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {getStatusMeta(s.value, t).label}
+                    </option>
+                  ))}
+                </select>
+                <label className="ast-chk">
+                  <input
+                    type="checkbox"
+                    checked={filters.warrantySoon}
+                    onChange={(e) =>
+                      setFilters((p) => ({
+                        ...p,
+                        warrantySoon: e.target.checked,
+                      }))
+                    }
+                  />
+                  <span>{t('assets.admin.warrantyOnly')}</span>
+                </label>
+                {/* ขอบเขตบริษัท (เฉพาะ Super admin) อยู่แถวเดียวกับหัวข้อทะเบียนทรัพย์สิน ขวาสุดของตัวกรอง */}
+                {isSuperAdmin && (
+                  <select
+                    id={companyFilterId}
+                    className="ast-select"
+                    aria-label={t('assets.admin.companyAria')}
+                    value={companyScope}
+                    onChange={(e) => setCompanyScope(e.target.value)}
+                  >
+                    <option value="ALL">{t('assets.admin.allCompanies')}</option>
+                    {MOCK_COMPANIES.map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </div>
+
+            <DataTable
+              columns={columns}
+              rows={rows}
+              rowKey={(r) => r.id}
+              loading={loading}
+              emptyMessage={t('assets.admin.empty')}
+            />
+          </section>
+        </>
+      )}
+
+      {/* Modal: Edit Asset */}
+      {editAsset && editForm && (
+        <div
+          className="ast-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('assets.admin.editAria')}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditAsset(null);
+          }}
+        >
+          <div className="ast-modal">
+            <div className="ast-modal__head">
+              <div>
+                <h2 className="ast-card__title">
+                  {t("assets.admin.editTitle", { code: editAsset.asset_code })}
+                </h2>
+                <p className="ast-muted">
+                  {editAsset.company_name} · {getTypeLabel(editAsset.type, t)}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="ast-btn ast-btn--secondary"
+                onClick={() => setEditAsset(null)}
+              >
+                {t('assets.admin.close')}
+              </button>
+            </div>
+
+            {editError && <ErrorMessage error={editError} showCode />}
+
+            <form onSubmit={handleEditSubmit} className="ast-page">
+              <div className="ast-form-grid ast-form-grid--2">
+                <div className="ast-field ast-field--full">
+                  <label htmlFor="ast-ed-name">{t('assets.admin.nameLabel')}</label>
+                  <input
+                    id="ast-ed-name"
+                    type="text"
+                    className="ast-input"
+                    value={editForm.name}
+                    onChange={(e) =>
+                      setEditForm((p) => ({ ...p, name: e.target.value }))
+                    }
+                    required
+                  />
+                </div>
+                <div className="ast-field">
+                  <label htmlFor="ast-ed-status">{t('assets.admin.statusLabel')}</label>
+                  <select
+                    id="ast-ed-status"
+                    className="ast-select"
+                    value={editForm.status}
+                    onChange={(e) =>
+                      setEditForm((p) => ({ ...p, status: e.target.value }))
+                    }
+                  >
+                    {ASSET_STATUSES.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {getStatusMeta(s.value, t).label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="ast-field">
+                  <label htmlFor="ast-ed-warranty">{t('assets.admin.colWarranty')}</label>
+                  <DateInput
+                    id="ast-ed-warranty"
+                    value={editForm.warranty_expires_at}
+                    onChange={(e) =>
+                      setEditForm((p) => ({
+                        ...p,
+                        warranty_expires_at: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+                <div className="ast-field ast-field--full">
+                  <label htmlFor="ast-ed-cond">{t('assets.admin.conditionLabel')}</label>
+                  <input
+                    id="ast-ed-cond"
+                    type="text"
+                    className="ast-input"
+                    value={editForm.condition}
+                    onChange={(e) =>
+                      setEditForm((p) => ({ ...p, condition: e.target.value }))
+                    }
+                    required
+                  />
+                </div>
+                {editForm.status === "borrowed" && (
+                  <>
+                    <div className="ast-field">
+                      <label htmlFor="ast-ed-hcode">
+                        {t('assets.admin.holderCode')}
+                      </label>
+                      <input
+                        id="ast-ed-hcode"
+                        type="text"
+                        className="ast-input"
+                        value={editForm.holder_employee_code}
+                        onChange={(e) =>
+                          setEditForm((p) => ({
+                            ...p,
+                            holder_employee_code: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="ast-field">
+                      <label htmlFor="ast-ed-hname">{t('assets.admin.holderNameShort')}</label>
+                      <input
+                        id="ast-ed-hname"
+                        type="text"
+                        className="ast-input"
+                        value={editForm.holder_name}
+                        onChange={(e) =>
+                          setEditForm((p) => ({
+                            ...p,
+                            holder_name: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="ast-form-foot">
+                <button
+                  type="button"
+                  className="ast-btn ast-btn--secondary"
+                  onClick={() => setEditAsset(null)}
+                >
+                  {t('assets.admin.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  className="ast-btn ast-btn--primary"
+                  disabled={editSaving}
+                >
+                  {editSaving ? t('assets.admin.saving') : t('assets.admin.saveEdit')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: QR Code Preview */}
+      {qrAsset && (
+        <div
+          className="ast-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('assets.admin.qrTitle')}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setQrAsset(null);
+          }}
+        >
+          <div className="ast-modal ast-modal--narrow">
+            <div className="ast-modal__head">
+              <div>
+                <h2 className="ast-card__title">{t('assets.admin.qrTitle')}</h2>
+                <p className="ast-muted">{qrAsset.name}</p>
+              </div>
+              <button
+                type="button"
+                className="ast-btn ast-btn--secondary"
+                onClick={() => setQrAsset(null)}
+              >
+                {t('assets.admin.close')}
+              </button>
+            </div>
+            <div className="ast-qr-box">
+              <AssetQrSvg code={qrAsset.asset_code} label={t("assets.my.qrTitle")} />
+              <div className="ast-mono">{qrAsset.asset_code}</div>
+              <p className="ast-muted">
+                {qrAsset.company_name} ·{" "}
+                {qrAsset.holder_name
+                  ? t("assets.admin.holderPart", { name: qrAsset.holder_name })
+                  : t("assets.my.inStock")}
+                {qrAsset.warranty_expires_at
+                  ? t("assets.admin.warrantyPart", { date: formatDate(qrAsset.warranty_expires_at) })
+                  : ""}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

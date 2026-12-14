@@ -1,41 +1,293 @@
-import { useEffect, useState } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { api } from './api/client.js'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AppLayout, ErrorMessage } from './components/common/index.js'
+import { ROLES } from './config/navigation.js'
+import { AuthProvider } from './contexts/AuthContext.jsx'
+import { useAuth } from './contexts/authContextValue.js'
+import { LanguageProvider } from './contexts/LanguageContext.jsx'
+import { useLang } from './contexts/languageContextValue.js'
+// หน้าแรกที่ผู้ใช้เห็น โหลดพร้อมแอป
+import LoginPage from './pages/auth/LoginPage.jsx'
 
-// หน้าเริ่มต้นชั่วคราว ใช้ตรวจว่า React ต่อกับ Laravel API ได้
-// หน้าจริงของแต่ละ Feature ให้เพิ่มที่ src/pages/ และใช้คอมโพเนนต์กลางจาก src/components/common/ (ADR-0005)
-function ConnectionCheck() {
-  const [status, setStatus] = useState({ state: 'loading' })
+// หน้าอื่นแยกไฟล์ (code splitting) โหลดเมื่อเปิดหน้านั้นครั้งแรก ผู้ใช้จึงไม่ต้องโหลดโค้ดของทุกหน้าตั้งแต่เข้าเว็บ
+const HealthCheckPage = lazy(() => import('./pages/HealthCheckPage.jsx'))
+const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage.jsx'))
+const AdminAttendancePage = lazy(() => import('./pages/admin/AdminAttendancePage.jsx'))
+const ApprovalsPage = lazy(() => import('./pages/admin/ApprovalsPage.jsx'))
+const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage.jsx'))
+const EmployeesPage = lazy(() => import('./pages/admin/EmployeesPage.jsx'))
+const HolidaysPage = lazy(() => import('./pages/admin/HolidaysPage.jsx'))
+const OrganizationPage = lazy(() => import('./pages/admin/OrganizationPage.jsx'))
+const ProbationPage = lazy(() => import('./pages/admin/ProbationPage.jsx'))
+const SettingsPage = lazy(() => import('./pages/admin/SettingsPage.jsx'))
+const UsersPage = lazy(() => import('./pages/admin/UsersPage.jsx'))
+const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage.jsx'))
+const VerifyEmailPage = lazy(() => import('./pages/auth/VerifyEmailPage.jsx'))
+const AttendancePage = lazy(() => import('./pages/personal/AttendancePage.jsx'))
+const LeavePage = lazy(() => import('./pages/personal/LeavePage.jsx'))
+const ProfilePage = lazy(() => import('./pages/personal/ProfilePage.jsx'))
+const HomePage = lazy(() => import('./pages/personal/HomePage.jsx'))
+const DashboardPage = lazy(() => import('./pages/admin/DashboardPage.jsx'))
+const MyAssetsPage = lazy(() => import('./pages/personal/MyAssetsPage.jsx'))
+const AdminAssetsPage = lazy(() => import('./pages/admin/AdminAssetsPage.jsx'))
 
-  useEffect(() => {
-    api
-      .get('/v1/health')
-      .then((data) => setStatus({ state: 'ok', data }))
-      .catch((error) => setStatus({ state: 'error', message: error.message }))
-  }, [])
-
+/** ข้อความระหว่างโหลดไฟล์ของหน้า (แสดงในพื้นที่เนื้อหา เมนูและแถบด้านบนยังอยู่) */
+function PageLoading() {
+  const { t } = useLang()
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem', maxWidth: 640 }}>
-      <h1>Yes Web Management</h1>
-      {status.state === 'loading' && <p>กำลังตรวจสอบการเชื่อมต่อกับระบบหลังบ้าน</p>}
-      {status.state === 'ok' && (
-        <p>
-          เชื่อมต่อกับระบบหลังบ้านสำเร็จ เวลาของระบบ {status.data.time} ({status.data.timezone})
-        </p>
-      )}
-      {status.state === 'error' && (
-        <p role="alert">ไม่สามารถเชื่อมต่อกับระบบหลังบ้านได้: {status.message}</p>
-      )}
-    </main>
+    <div role="status" style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+      {t('common.loading')}
+    </div>
+  )
+}
+
+/** หน้าก่อนเข้าระบบที่แยกไฟล์ */
+function Lazy({ children }) {
+  return <Suspense fallback={<PageLoading />}>{children}</Suspense>
+}
+
+function RequireAuth({ children }) {
+  const { isAuthenticated, loading } = useAuth()
+  const { t } = useLang()
+
+  if (loading) {
+    return (
+      <main style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+        {t('common.verifyingSession')}
+      </main>
+    )
+  }
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />
+  }
+  return children
+}
+
+function RequireRole({ allowedRoles, children }) {
+  const { role } = useAuth()
+  const { t } = useLang()
+
+  if (!role || !allowedRoles.includes(role)) {
+    return (
+      <ErrorMessage
+        title={t('common.accessDenied')}
+        error={{
+          code: 'FORBIDDEN_ROLE',
+          message: t('common.accessDeniedDesc'),
+        }}
+        showCode
+      />
+    )
+  }
+  // Suspense อยู่ใน AppLayout จึงแสดงข้อความโหลดเฉพาะพื้นที่เนื้อหา
+  return <Suspense fallback={<PageLoading />}>{children}</Suspense>
+}
+
+function HomeEntryRoute() {
+  const { role, canSwitchView, viewMode } = useAuth()
+  // Employee เข้าหน้าลงเวลาก่อน (จาก branch feat/i18n-th-en-switcher)
+  if (role === ROLES.EMP) {
+    return <Navigate to="/attendance" replace />
+  }
+  if (canSwitchView && viewMode === 'admin') {
+    return <Navigate to="/admin/dashboard" replace />
+  }
+  return <HomePage />
+}
+
+const ALL_ROLES = [ROLES.EMP, ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
+const LEAD_UP = [ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
+const HR_UP = [ROLES.HR, ROLES.ADMIN, ROLES.SA]
+const SA_ONLY = [ROLES.SA]
+
+/** หน้าที่ยังไม่ได้พัฒนา · ชื่อและคำอธิบายอ่านจาก pageMeta ตามภาษาที่เลือก */
+function PendingPage({ path, feature }) {
+  const { t } = useLang()
+  return (
+    <PlaceholderPage
+      title={t(`pageMeta.${path}.title`)}
+      featureLabel={feature}
+      description={t(`pageMeta.${path}.subtitle`)}
+    />
   )
 }
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="*" element={<ConnectionCheck />} />
-      </Routes>
-    </BrowserRouter>
+    <LanguageProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* ตรวจการเชื่อมต่อระบบหลังบ้าน */}
+            <Route path="/health" element={<Lazy><HealthCheckPage /></Lazy>} />
+
+            {/* กลุ่มที่ 1: หน้าก่อนเข้าระบบ (Public) */}
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<Lazy><ForgotPasswordPage /></Lazy>} />
+            <Route path="/verify-email" element={<Lazy><VerifyEmailPage /></Lazy>} />
+
+            {/* กลุ่มที่ 2 และ 3: หน้าหลังเข้าสู่ระบบ ภายใต้ AppLayout */}
+            <Route
+              element={
+                <RequireAuth>
+                  <AppLayout />
+                </RequireAuth>
+              }
+            >
+              {/* มุมมองส่วนตัว (ทุก Role) */}
+              <Route
+                path="/"
+                element={
+                  <RequireRole allowedRoles={ALL_ROLES}>
+                    <HomeEntryRoute />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/attendance"
+                element={
+                  <RequireRole allowedRoles={ALL_ROLES}>
+                    <AttendancePage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/leave"
+                element={
+                  <RequireRole allowedRoles={ALL_ROLES}>
+                    <LeavePage />
+                  </RequireRole>
+                }
+              />
+              <Route path="/leave-rules" element={<Navigate to="/leave" replace />} />
+              <Route
+                path="/my-assets"
+                element={
+                  <RequireRole allowedRoles={ALL_ROLES}>
+                    <MyAssetsPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/profile"
+                element={
+                  <RequireRole allowedRoles={ALL_ROLES}>
+                    <ProfilePage />
+                  </RequireRole>
+                }
+              />
+
+              {/* มุมมองผู้ดูแล (Lead ขึ้นไป ตามตารางสิทธิ์ ADR-0006) */}
+              <Route
+                path="/admin/dashboard"
+                element={
+                  <RequireRole allowedRoles={LEAD_UP}>
+                    <DashboardPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/approvals"
+                element={
+                  <RequireRole allowedRoles={HR_UP}>
+                    <ApprovalsPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/employees"
+                element={
+                  <RequireRole allowedRoles={LEAD_UP}>
+                    <EmployeesPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/attendance"
+                element={
+                  <RequireRole allowedRoles={HR_UP}>
+                    <AdminAttendancePage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/probation"
+                element={
+                  <RequireRole allowedRoles={HR_UP}>
+                    <ProbationPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/holidays"
+                element={
+                  <RequireRole allowedRoles={HR_UP}>
+                    <HolidaysPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/assets"
+                element={
+                  <RequireRole allowedRoles={HR_UP}>
+                    <AdminAssetsPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/users"
+                element={
+                  <RequireRole allowedRoles={HR_UP}>
+                    <UsersPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/reports"
+                element={
+                  <RequireRole allowedRoles={HR_UP}>
+                    <PendingPage path="/admin/reports" feature="F13" />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/notifications"
+                element={
+                  <RequireRole allowedRoles={HR_UP}>
+                    <PendingPage path="/admin/notifications" feature="F11" />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/organization"
+                element={
+                  <RequireRole allowedRoles={HR_UP}>
+                    <OrganizationPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/settings"
+                element={
+                  <RequireRole allowedRoles={SA_ONLY}>
+                    <SettingsPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/audit-log"
+                element={
+                  <RequireRole allowedRoles={SA_ONLY}>
+                    <AuditLogPage />
+                  </RequireRole>
+                }
+              />
+            </Route>
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </LanguageProvider>
   )
 }

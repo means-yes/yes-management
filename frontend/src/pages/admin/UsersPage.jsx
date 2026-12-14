@@ -1,0 +1,764 @@
+import { useEffect, useId, useState } from 'react'
+import { Link, useOutletContext } from 'react-router-dom'
+import {
+  listRoles,
+  listUsers,
+  resendVerificationEmail,
+  updateUserRole,
+  updateUserStatus,
+} from '../../api/auth.js'
+import {
+  ConfirmDialog,
+  DataTable,
+  ErrorMessage,
+  FormField,
+  StatusBadge,
+  Toast,
+} from '../../components/common/index.js'
+import { ROLE_LABELS, ROLES } from '../../config/navigation.js'
+import { useAuth } from '../../contexts/authContextValue.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import './users.css'
+
+const GENERAL_ROLE_OPTIONS = [ROLES.EMP, ROLES.LEAD]
+const ALL_ROLE_OPTIONS = [ROLES.SA, ROLES.ADMIN, ROLES.HR, ROLES.LEAD, ROLES.EMP]
+
+function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
+  const { t } = useLang()
+  const titleId = useId()
+  const userSelectId = useId()
+  const roleSelectId = useId()
+  const scopeSelectId = useId()
+  const reasonId = useId()
+  const guardId = useId()
+
+  const activeUsers = users.filter((u) => u.is_active)
+  const defaultId = initialUserId
+    ? String(initialUserId)
+    : activeUsers[0]?.id
+      ? String(activeUsers[0].id)
+      : ''
+  const initialAccount = activeUsers.find((u) => String(u.id) === defaultId)
+
+  const [selectedUserId, setSelectedUserId] = useState(defaultId)
+  const [selectedRole, setSelectedRole] = useState(
+    initialAccount && ['SA', 'ADMIN', 'HR'].includes(initialAccount.role)
+      ? initialAccount.role
+      : ROLES.ADMIN,
+  )
+  const [companyScope, setCompanyScope] = useState(
+    initialAccount?.role === ROLES.SA ? 'ALL' : 'C1',
+  )
+  const [reason, setReason] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === 'Escape' && !submitting) {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [submitting, onClose])
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    if (!selectedUserId || !confirmed) return
+    setError(null)
+    setSubmitting(true)
+    try {
+      const response = await updateUserRole(Number(selectedUserId), {
+        role_code: selectedRole,
+        company_scope: selectedRole === ROLES.SA ? 'ALL' : companyScope,
+        reason: reason.trim(),
+      })
+      onSaved(response?.message || t('users.privModal.savedFallback'))
+    } catch (err) {
+      setError(err)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const fieldErrors = error?.errors || {}
+
+  return (
+    <div
+      className="dialog-backdrop"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !submitting) onClose()
+      }}
+    >
+      <div className="priv-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <div className="priv-modal-top">
+          <div>
+            <span className="b-priv">AUTH-06 · PRIVILEGED ACCESS</span>
+            <h2 id={titleId} className="priv-modal-top__title">
+              {t('users.privModal.title')}
+            </h2>
+            <div className="priv-modal-top__sub">
+              {t('users.privModal.sub')}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onClose}
+            disabled={submitting}
+          >
+            {t('users.closeBtn')}
+          </button>
+        </div>
+
+        <form className="priv-modal-body" onSubmit={handleSubmit} noValidate>
+          {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
+
+          <FormField label={t('users.privModal.selectUser')} htmlFor={userSelectId} required>
+            <select
+              id={userSelectId}
+              className="input-control"
+              value={selectedUserId}
+              onChange={(event) => setSelectedUserId(event.target.value)}
+              disabled={submitting || activeUsers.length === 0}
+            >
+              {activeUsers.map((account) => (
+                <option key={account.id} value={String(account.id)}>
+                  {account.employee_code} — {account.full_name} ({ROLE_LABELS[account.role] || account.role})
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <div className="pw-form-grid">
+            <FormField label={t('users.privModal.selectRole')} htmlFor={roleSelectId} required>
+              <select
+                id={roleSelectId}
+                className="input-control"
+                value={selectedRole}
+                onChange={(event) => {
+                  const next = event.target.value
+                  setSelectedRole(next)
+                  if (next === ROLES.SA) setCompanyScope('ALL')
+                }}
+                disabled={submitting}
+              >
+                {ALL_ROLE_OPTIONS.map((code) => (
+                  <option key={code} value={code}>
+                    {ROLE_LABELS[code]}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+
+            <FormField
+              label={t('users.privModal.selectScope')}
+              htmlFor={scopeSelectId}
+              required
+            >
+              <select
+                id={scopeSelectId}
+                className="input-control"
+                value={selectedRole === ROLES.SA ? 'ALL' : companyScope}
+                onChange={(event) => setCompanyScope(event.target.value)}
+                disabled={submitting || selectedRole === ROLES.SA}
+              >
+                <option value="ALL">{t('users.privModal.scopeAll')}</option>
+                <option value="C1">C1</option>
+                <option value="C2">C2</option>
+              </select>
+            </FormField>
+          </div>
+
+          <FormField
+            label={t('users.privModal.reasonLabel')}
+            htmlFor={reasonId}
+            required
+            error={fieldErrors.reason}
+          >
+            <textarea
+              id={reasonId}
+              className="input-control"
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder={t('users.privModal.reasonPlaceholder')}
+              disabled={submitting}
+              aria-invalid={Boolean(fieldErrors.reason)}
+            />
+          </FormField>
+
+          <FormField
+            label={t('users.privModal.reasonLabel')}
+            htmlFor={reasonId}
+            required
+            error={error?.errors?.reason?.[0]}
+          >
+            <textarea
+              id={reasonId}
+              className="input-control"
+              rows={3}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              disabled={submitting}
+            />
+          </FormField>
+
+          <div className="warn-note">
+            <strong>{t('users.privModal.warnTitle')}</strong> {t('users.privModal.warnBody')}
+          </div>
+
+          <label className="chk-wrap" htmlFor={guardId}>
+            <input
+              id={guardId}
+              type="checkbox"
+              checked={confirmed}
+              onChange={(event) => setConfirmed(event.target.checked)}
+              disabled={submitting}
+            />
+            <span>{t('users.privModal.confirmCheck')}</span>
+          </label>
+
+          <div className="modal-foot">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={onClose}
+              disabled={submitting}
+            >
+              {t('users.cancelBtn')}
+            </button>
+            <button
+              type="submit"
+              className="btn btn-primary btn-sm"
+              disabled={submitting || !selectedUserId || !confirmed || !reason.trim()}
+            >
+              {submitting ? t('users.privModal.savingBtn') : t('users.privModal.submitBtn')}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+export default function UsersPage() {
+  const { user: currentUser, role: currentRole } = useAuth()
+  const { t, lang } = useLang()
+  const outletContext = useOutletContext()
+  const setHeaderActions = outletContext?.setHeaderActions
+  const isSuperAdmin = currentRole === ROLES.SA
+
+  const [users, setUsers] = useState([])
+  const [meta, setMeta] = useState({
+    current_page: 1,
+    last_page: 1,
+    total: 0,
+    summary: { total: 0, active: 0, unverified: 0, inactive: 0, privileged: 0 },
+  })
+  const [roles, setRoles] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [successMessage, setSuccessMessage] = useState('')
+
+  const [search, setSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState('')
+  const [verifyFilter, setVerifyFilter] = useState('')
+  const [activeFilter, setActiveFilter] = useState('')
+  const [page, setPage] = useState(1)
+
+  const [busyUserId, setBusyUserId] = useState(null)
+  const [statusDialogUser, setStatusDialogUser] = useState(null)
+  const [privilegedModalUserId, setPrivilegedModalUserId] = useState(null)
+  const [showPrivilegedModal, setShowPrivilegedModal] = useState(false)
+  const [reloadTick, setReloadTick] = useState(0)
+
+  useEffect(() => {
+    if (!setHeaderActions) return undefined
+    setHeaderActions(
+      <Link to="/admin/employees" className="btn btn-secondary btn-sm">
+        {t('users.addEmpAccountBtn')}
+      </Link>,
+    )
+    return () => setHeaderActions(null)
+  }, [setHeaderActions, t])
+
+  useEffect(() => {
+    let cancelled = false
+    listUsers({
+      search,
+      role: roleFilter,
+      verified: verifyFilter,
+      active: activeFilter,
+      page,
+      per_page: 10,
+    })
+      .then((response) => {
+        if (cancelled) return
+        const rows = response?.data || []
+        const rawMeta = response?.meta || {}
+        const fallbackSummary = {
+          total: rawMeta.total ?? rows.length,
+          active: rows.filter((u) => u.is_active).length,
+          unverified: rows.filter((u) => u.is_active && !u.email_verified).length,
+          inactive: rows.filter((u) => !u.is_active).length,
+          privileged: rows.filter((u) => u.is_active && ['SA', 'ADMIN'].includes(u.role)).length,
+        }
+        setUsers(rows)
+        setMeta({
+          current_page: rawMeta.current_page || 1,
+          last_page: rawMeta.last_page || 1,
+          total: rawMeta.total ?? rows.length,
+          summary: rawMeta.summary || fallbackSummary,
+        })
+        setError(null)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [search, roleFilter, verifyFilter, activeFilter, page, reloadTick])
+
+  useEffect(() => {
+    listRoles()
+      .then((res) => setRoles(res?.data || []))
+      .catch(() => {})
+  }, [])
+
+  function triggerReload() {
+    setLoading(true)
+    setReloadTick((prev) => prev + 1)
+  }
+
+  function openPrivilegedModal(targetUserId = null) {
+    setPrivilegedModalUserId(targetUserId)
+    setShowPrivilegedModal(true)
+  }
+
+  async function handleInlineRoleChange(targetUser, nextRole) {
+    if (nextRole === targetUser.role) return
+    setError(null)
+    setSuccessMessage('')
+    setBusyUserId(targetUser.id)
+    try {
+      const response = await updateUserRole(targetUser.id, { role_code: nextRole })
+      setSuccessMessage(response?.message || t('users.roleUpdatedFallback'))
+      triggerReload()
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusyUserId(null)
+    }
+  }
+
+  async function handleConfirmToggleStatus(reason) {
+    if (!statusDialogUser) return
+    const nextActive = !statusDialogUser.is_active
+    setError(null)
+    setSuccessMessage('')
+    setBusyUserId(statusDialogUser.id)
+    try {
+      const response = await updateUserStatus(statusDialogUser.id, {
+        is_active: nextActive,
+        reason,
+      })
+      setSuccessMessage(response?.message || t('users.statusUpdatedFallback'))
+      setStatusDialogUser(null)
+      triggerReload()
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusyUserId(null)
+    }
+  }
+
+  async function handleResendVerification(targetUser) {
+    setError(null)
+    setSuccessMessage('')
+    setBusyUserId(targetUser.id)
+    try {
+      const response = await resendVerificationEmail(targetUser.id)
+      setSuccessMessage(response?.message || t('users.resendFallback'))
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusyUserId(null)
+    }
+  }
+
+  const summary = meta.summary
+
+  const userColumns = [
+    {
+      key: 'full_name',
+      label: t('users.colUser'),
+      render: (row) => (
+        <div>
+          <div className="user-cell__name">
+            <span className="mono">{row.employee_code}</span> · {row.full_name}
+          </div>
+          <div className="user-cell__sub">{row.email}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'company_name',
+      label: t('users.colCompany'),
+      render: (row) => <StatusBadge variant="info" label={row.company_name} showDot={false} />,
+    },
+    {
+      key: 'role',
+      label: t('users.colRole'),
+      render: (row) => {
+        const isPrivileged = [ROLES.SA, ROLES.ADMIN].includes(row.role)
+        const canEditGeneralRole =
+          GENERAL_ROLE_OPTIONS.includes(row.role) && row.is_active && row.id !== currentUser?.id
+
+        if (isPrivileged) {
+          return <span className="b-priv">{ROLE_LABELS[row.role] || row.role}</span>
+        }
+        if (!canEditGeneralRole) {
+          return <StatusBadge variant="info" label={ROLE_LABELS[row.role] || row.role} showDot={false} />
+        }
+        return (
+          <select
+            aria-label={t('users.changeRoleAria', { name: row.full_name })}
+            className="role-select"
+            value={row.role}
+            disabled={busyUserId === row.id}
+            onChange={(event) => handleInlineRoleChange(row, event.target.value)}
+          >
+            {GENERAL_ROLE_OPTIONS.map((code) => (
+              <option key={code} value={code}>
+                {ROLE_LABELS[code]}
+              </option>
+            ))}
+          </select>
+        )
+      },
+    },
+    {
+      key: 'email_verified',
+      label: t('users.colVerify'),
+      render: (row) =>
+        row.email_verified ? (
+          <StatusBadge variant="success" label={t('users.verified')} showDot={false} />
+        ) : (
+          <StatusBadge variant="warning" label={t('users.unverified')} showDot={false} />
+        ),
+    },
+    {
+      key: 'is_active',
+      label: t('users.colStatus'),
+      render: (row) =>
+        row.is_active ? (
+          <StatusBadge variant="success" label={t('users.activeOpt')} showDot={false} />
+        ) : (
+          <StatusBadge variant="danger" label={t('users.inactiveOpt')} showDot={false} />
+        ),
+    },
+    {
+      key: 'actions',
+      label: t('users.colActions'),
+      render: (row) => {
+        const isSelf = row.id === currentUser?.id
+        const isPrivilegedRow = [ROLES.SA, ROLES.ADMIN].includes(row.role)
+        const isLockedForHr = currentRole === ROLES.HR && row.role === ROLES.HR
+
+        if (isPrivilegedRow) {
+          return isSuperAdmin ? (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => openPrivilegedModal(row.id)}
+            >
+              {t('users.adjustPrivBtn')}
+            </button>
+          ) : (
+            <StatusBadge variant="neutral" label={t('users.lockedCeo')} showDot={false} />
+          )
+        }
+
+        if (isLockedForHr || isSelf) {
+          return <StatusBadge variant="neutral" label={t('users.lockedHr')} showDot={false} />
+        }
+
+        return (
+          <div className="row-actions">
+            {row.is_active && !row.email_verified && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={busyUserId === row.id}
+                onClick={() => handleResendVerification(row)}
+              >
+                {t('users.resendEmailBtn')}
+              </button>
+            )}
+            <button
+              type="button"
+              className={row.is_active ? 'btn btn-danger btn-sm' : 'btn btn-success btn-sm'}
+              disabled={busyUserId === row.id}
+              onClick={() => setStatusDialogUser(row)}
+            >
+              {row.is_active ? t('users.deactivateBtn') : t('users.reactivateBtn')}
+            </button>
+          </div>
+        )
+      },
+    },
+  ]
+
+  const ROLE_EN_MAP = {
+    SA: {
+      position_equivalent: 'Executive / CEO',
+      scope: 'Both Companies',
+      permissions_summary:
+        'Manage organization, system settings, assign Admin/Super Admin roles, approve all leave, time correction, and asset requests',
+    },
+    ADMIN: {
+      position_equivalent: 'Director',
+      scope: 'Assigned Company Only',
+      permissions_summary:
+        'Manage employees, assign Employee/Lead roles, activate/deactivate accounts, approve asset requests, view Dashboard and export reports for own company',
+    },
+    LEAD: {
+      position_equivalent: 'Team Lead / Manager',
+      scope: 'Own Team',
+      permissions_summary: 'View team attendance & leave, initial approval for team requests',
+    },
+    EMP: {
+      position_equivalent: 'Employee',
+      scope: 'Self Only',
+      permissions_summary: 'Check-in/out, submit leave & time correction requests, view own profile and assets',
+    },
+  }
+
+  const roleColumns = [
+    {
+      key: 'name',
+      label: t('users.colRoleName'),
+      render: (row) => <StatusBadge variant="info" label={row.name} showDot={false} />,
+    },
+    {
+      key: 'position_equivalent',
+      label: t('users.colPosEquiv'),
+      render: (row) => (lang === 'en' && ROLE_EN_MAP[row.code]?.position_equivalent) || row.position_equivalent,
+    },
+    {
+      key: 'scope',
+      label: t('users.colScope'),
+      render: (row) => (lang === 'en' && ROLE_EN_MAP[row.code]?.scope) || row.scope,
+    },
+    {
+      key: 'permissions_summary',
+      label: t('users.colPerms'),
+      render: (row) => (lang === 'en' && ROLE_EN_MAP[row.code]?.permissions_summary) || row.permissions_summary,
+    },
+  ]
+
+  return (
+    <div className="page-stack">
+      {/* Privileged Role Window Banner (AUTH-06 — Super admin เท่านั้น) */}
+      {isSuperAdmin ? (
+        <div className="priv-banner">
+          <div>
+            <div className="priv-banner__title">
+              {t('users.privBannerTitle')}
+            </div>
+            <div className="priv-banner__desc">
+              {t('users.privBannerDesc')}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => openPrivilegedModal(null)}
+          >
+            {t('users.openPrivModalBtn')}
+          </button>
+        </div>
+      ) : (
+        <div className="scope-banner">
+          <span>{t('users.scopeNote')}</span>
+          <StatusBadge
+            variant="info"
+            label={currentUser?.company_name || t('users.companyFallback')}
+            showDot={false}
+          />
+        </div>
+      )}
+
+      {/* KPI Strip 4 การ์ด ตรงตาม accounts.html (ใช้ยอดรวมจาก meta.summary) */}
+      <section className="kpi-grid" aria-label={t('users.kpiAria')}>
+        <div className="kpi">
+          <div className="kpi-label">{t('users.kpiActive')}</div>
+          <div className="kpi-val kpi-val--blue">{t('users.accountCount', { count: summary.active })}</div>
+          <div className="kpi-sub">{t('users.kpiOfTotal', { total: summary.total })}</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">{t('users.kpiUnverified')}</div>
+          <div
+            className={`kpi-val ${summary.unverified > 0 ? 'kpi-val--warning' : 'kpi-val--success'}`}
+          >
+            {t('users.accountCount', { count: summary.unverified })}
+          </div>
+          <div className="kpi-sub">{t('users.kpiUnverifiedSub')}</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">{t('users.kpiInactive')}</div>
+          <div className="kpi-val kpi-val--muted">{t('users.accountCount', { count: summary.inactive })}</div>
+          <div className="kpi-sub">{t('users.kpiInactiveSub')}</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">{t('users.kpiPrivileged')}</div>
+          <div className="kpi-val kpi-val--navy">{t('users.accountCount', { count: summary.privileged })}</div>
+          <div className="kpi-sub">{t('users.kpiPrivilegedSub')}</div>
+        </div>
+      </section>
+
+      {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
+
+      <Toast message={successMessage} onClose={() => setSuccessMessage('')} closeLabel={t('users.closeBtn')} />
+
+      {/* Accounts Table Card */}
+      <section className="card card-stack">
+        <div className="card-head">
+          <div>
+            <h2 className="h2">{t('users.listTitle')}</h2>
+            <div className="mut">
+              {t('users.listSub')}
+            </div>
+          </div>
+        </div>
+
+        <DataTable
+          columns={userColumns}
+          rows={users}
+          loading={loading}
+          emptyMessage={t('users.emptyList')}
+          searchValue={search}
+          onSearchChange={(value) => {
+            setSearch(value)
+            setPage(1)
+          }}
+          searchPlaceholder={t('users.searchPlaceholder')}
+          filters={
+            <>
+              <select
+                aria-label={t('users.filterRoleAria')}
+                className="filter-select"
+                value={roleFilter}
+                onChange={(event) => {
+                  setRoleFilter(event.target.value)
+                  setPage(1)
+                }}
+              >
+                <option value="">{t('users.allRoles')}</option>
+                {ALL_ROLE_OPTIONS.map((code) => (
+                  <option key={code} value={code}>
+                    {ROLE_LABELS[code]}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label={t('users.filterVerifyAria')}
+                className="filter-select"
+                value={verifyFilter}
+                onChange={(event) => {
+                  setVerifyFilter(event.target.value)
+                  setPage(1)
+                }}
+              >
+                <option value="">{t('users.allVerify')}</option>
+                <option value="verified">{t('users.verified')}</option>
+                <option value="unverified">{t('users.unverified')}</option>
+              </select>
+
+              <select
+                aria-label={t('users.filterStatusAria')}
+                className="filter-select"
+                value={activeFilter}
+                onChange={(event) => {
+                  setActiveFilter(event.target.value)
+                  setPage(1)
+                }}
+              >
+                <option value="">{t('users.allStatus')}</option>
+                <option value="active">{t('users.activeOpt')}</option>
+                <option value="inactive">{t('users.inactiveOpt')}</option>
+              </select>
+            </>
+          }
+          pagination={{
+            page: meta.current_page,
+            totalPages: meta.last_page,
+            total: meta.total,
+            onPageChange: setPage,
+          }}
+        />
+      </section>
+
+      {/* Role Permission Table */}
+      <section className="card card-stack">
+        <div>
+          <h2 className="h2">{t('users.roleMatrixTitle')}</h2>
+          <div className="mut">
+            {t('users.roleMatrixSub')}
+          </div>
+        </div>
+        <DataTable columns={roleColumns} rows={roles} rowKey="code" />
+      </section>
+
+      <ConfirmDialog
+        open={Boolean(statusDialogUser)}
+        title={
+          statusDialogUser?.is_active
+            ? t('users.deactivateTitle', { name: statusDialogUser?.full_name })
+            : t('users.reactivateTitle', { name: statusDialogUser?.full_name })
+        }
+        description={
+          statusDialogUser?.is_active
+            ? t('users.deactivateDesc')
+            : t('users.reactivateDesc')
+        }
+        confirmLabel={
+          statusDialogUser?.is_active ? t('users.deactivateConfirm') : t('users.reactivateConfirm')
+        }
+        variant={statusDialogUser?.is_active ? 'danger' : 'primary'}
+        showReason={Boolean(statusDialogUser?.is_active)}
+        reasonLabel={t('users.deactivateReasonLabel')}
+        loading={busyUserId === statusDialogUser?.id}
+        onCancel={() => setStatusDialogUser(null)}
+        onConfirm={handleConfirmToggleStatus}
+      />
+
+      {showPrivilegedModal && isSuperAdmin && (
+        <PrivilegedRoleModal
+          key={privilegedModalUserId ?? 'new'}
+          users={users}
+          initialUserId={privilegedModalUserId}
+          onClose={() => {
+            setShowPrivilegedModal(false)
+            setPrivilegedModalUserId(null)
+          }}
+          onSaved={(message) => {
+            setShowPrivilegedModal(false)
+            setPrivilegedModalUserId(null)
+            setSuccessMessage(message)
+            triggerReload()
+          }}
+        />
+      )}
+    </div>
+  )
+}

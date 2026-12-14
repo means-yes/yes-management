@@ -1,18 +1,264 @@
 <?php
 
-use Illuminate\Http\Request;
+use App\Http\Controllers\Api\V1\Accounts\AccountController;
+use App\Http\Controllers\Api\V1\Accounts\RoleController;
+use App\Http\Controllers\Api\V1\Approvals\ApprovalController;
+use App\Http\Controllers\Api\V1\Assets\AssetController;
+use App\Http\Controllers\Api\V1\Assets\AssetRequestController;
+use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
+use App\Http\Controllers\Api\V1\Attendance\DevAttendanceController;
+use App\Http\Controllers\Api\V1\Attendance\TimeCorrectionController;
+use App\Http\Controllers\Api\V1\Auth\AccountSetupController;
+use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Auth\PasswordController;
+use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
+use App\Http\Controllers\Api\V1\Dashboard\DashboardController;
+use App\Http\Controllers\Api\V1\Employees\EmployeeController;
+use App\Http\Controllers\Api\V1\Holidays\CalendarEventController;
+use App\Http\Controllers\Api\V1\Holidays\HolidayCalendarController;
+use App\Http\Controllers\Api\V1\Holidays\HolidayController;
+use App\Http\Controllers\Api\V1\Holidays\ThaiHolidayController;
+use App\Http\Controllers\Api\V1\Leave\LeaveController;
+use App\Http\Controllers\Api\V1\LeaveQuota\LeaveQuotaController;
+use App\Http\Controllers\Api\V1\Organization\CompanyController;
+use App\Http\Controllers\Api\V1\Organization\LeadCandidateController;
+use App\Http\Controllers\Api\V1\Organization\OfficeLocationController;
+use App\Http\Controllers\Api\V1\Organization\PositionController;
+use App\Http\Controllers\Api\V1\Organization\TeamController;
+use App\Http\Controllers\Api\V1\Probation\ProbationController;
+use App\Http\Controllers\Api\V1\Settings\LeaveTypeController;
+use App\Http\Controllers\Api\V1\Settings\SystemSettingController;
+use App\Http\Controllers\Api\V1\System\AuditLogController;
+use App\Http\Middleware\DevTimeTravel;
 use Illuminate\Support\Facades\Route;
 
 // ADR-0003: ทุก endpoint อยู่ใต้ /api/v1 ชื่อ resource เป็นพหูพจน์ kebab-case
-Route::prefix('v1')->group(function () {
+Route::prefix('v1')->name('api.v1.')->group(function () {
     // ใช้ตรวจว่า React ต่อกับ API ได้ และเวลาของระบบเป็น Asia/Bangkok
     Route::get('/health', fn () => [
         'status' => 'ok',
         'time' => now()->toIso8601String(),
         'timezone' => config('app.timezone'),
-    ]);
+    ])->name('health');
 
-    Route::middleware('auth:sanctum')->group(function () {
-        Route::get('/me', fn (Request $request) => $request->user());
+    // Feature 1 · บัญชีผู้ใช้และ role: การเข้าใช้งานบัญชี
+    Route::prefix('auth')->name('auth.')->group(function () {
+        Route::post('/login', [AuthController::class, 'login'])->name('login');
+        Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])
+            ->middleware('throttle:10,1')->name('forgot-password');
+        Route::post('/reset-password', [PasswordResetController::class, 'reset'])
+            ->middleware('throttle:10,1')->name('reset-password');
+        Route::post('/setup-password', AccountSetupController::class)
+            ->middleware('throttle:10,1')->name('setup-password'); // ชื่อนี้ต้องตรงกับ AccountSetupLink::ROUTE
+
+        Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
+            Route::get('/me', [AuthController::class, 'me'])->name('me');
+            Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+            Route::put('/password', [PasswordController::class, 'update'])->name('password.update');
+        });
+    });
+
+    // Feature 1 · บัญชีผู้ใช้และ role: หน้าบัญชีผู้ใช้และ Role (HR, Admin, Super admin)
+    // ชั้นที่ 1 ของ ADR-0006 ตรวจ role ที่นี่ ชั้นที่ 2 และ 3 ตรวจใน AccountController
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::get('/roles', [RoleController::class, 'index'])->name('roles.index');
+        Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');
+        Route::get('/accounts/{account}', [AccountController::class, 'show'])->whereNumber('account')->name('accounts.show');
+        Route::put('/accounts/{account}/role', [AccountController::class, 'updateRole'])->whereNumber('account')->name('accounts.role');
+        Route::post('/accounts/{account}/deactivate', [AccountController::class, 'deactivate'])->whereNumber('account')->name('accounts.deactivate');
+        Route::post('/accounts/{account}/activate', [AccountController::class, 'activate'])->whereNumber('account')->name('accounts.activate');
+        Route::post('/accounts/{account}/resend-setup', [AccountController::class, 'resendSetup'])
+            ->whereNumber('account')->middleware('throttle:6,1')->name('accounts.resend-setup');
+    });
+
+    // Feature 2 · องค์กร: อ่านรายการได้ SA, ADMIN, HR เพราะฟอร์มเพิ่มพนักงาน (Feature 3) ใช้เป็นตัวเลือก
+    // Admin และ HR เห็นเฉพาะบริษัทตน (ADR-0006 ชั้นที่ 2 ใน scope visibleTo)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
+        Route::get('/companies/{company}', [CompanyController::class, 'show'])->whereNumber('company')->name('companies.show');
+        Route::get('/positions', [PositionController::class, 'index'])->name('positions.index');
+        Route::get('/teams', [TeamController::class, 'index'])->name('teams.index');
+        Route::get('/office-locations', [OfficeLocationController::class, 'index'])->name('office-locations.index');
+    });
+
+    // Feature 2 · องค์กร: เพิ่มและลบบริษัทได้เฉพาะ Super admin
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->group(function () {
+        Route::apiResource('companies', CompanyController::class)->only(['store', 'destroy'])->whereNumber('company');
+    });
+
+    // Feature 2 · องค์กร: HR, Admin และ Super admin แก้ข้อมูลบริษัท ตำแหน่ง ทีม และจุด check in ได้
+    // HR และ Admin แก้ได้เฉพาะบริษัทตน (ADR-0006 ชั้นที่ 2 ตรวจใน OrganizationController)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::put('/companies/{company}', [CompanyController::class, 'update'])->whereNumber('company')->name('companies.update');
+        Route::apiResource('positions', PositionController::class)->only(['store', 'update', 'destroy'])->whereNumber('position');
+        Route::apiResource('teams', TeamController::class)->only(['store', 'update', 'destroy'])->whereNumber('team');
+        Route::apiResource('office-locations', OfficeLocationController::class)->only(['store', 'update', 'destroy'])
+            ->parameters(['office-locations' => 'office_location'])->whereNumber('office_location');
+        Route::get('/organization/lead-candidates', LeadCandidateController::class)->name('organization.lead-candidates');
+    });
+
+    // Feature 3 · ข้อมูลพนักงาน: ทุก role ดูข้อมูลของตนเอง
+    Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
+        Route::get('/employees/me', [EmployeeController::class, 'me'])->name('employees.me');
+    });
+
+    // Feature 3 · ข้อมูลพนักงาน: Lead ดูรายชื่อและข้อมูลงานของสมาชิกทีมตนแบบอ่านอย่างเดียว (Employee::visibleTo)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD'])->prefix('employees')->name('employees.')->group(function () {
+        Route::get('/', [EmployeeController::class, 'index'])->name('index');
+        Route::get('/{employee}', [EmployeeController::class, 'show'])->whereNumber('employee')->name('show');
+    });
+
+    // Feature 3 · ข้อมูลพนักงาน: SA, ADMIN, HR จัดการ (Admin และ HR เฉพาะบริษัทตน ตรวจใน Employee::visibleTo)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->prefix('employees')->name('employees.')->group(function () {
+        Route::get('/options', [EmployeeController::class, 'options'])->name('options');
+        Route::post('/validate-step', [EmployeeController::class, 'validateStep'])->name('validate-step');
+        Route::post('/', [EmployeeController::class, 'store'])->name('store');
+        Route::put('/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->name('update');
+        Route::post('/{employee}/resign', [EmployeeController::class, 'resign'])->whereNumber('employee')->name('resign');
+        Route::post('/{employee}/rehire', [EmployeeController::class, 'rehire'])->whereNumber('employee')->name('rehire');
+    });
+
+    // Feature 6 · โควตาวันลา: ทุก role ดูโควตาของตนเอง
+    // Feature 14 · ประเภทลา: ทุก role อ่านได้ เพราะหน้ากติกาวันลาและฟอร์มยื่นใบลาใช้ (เพิ่มและแก้ได้เฉพาะ Super admin)
+    // Feature 5 · ใบลา: ทุก role ยื่นและดูใบลาของตนเอง และดูการลาของเพื่อนร่วมทีม
+    Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
+        Route::get('/me/leave-quotas', [LeaveQuotaController::class, 'mine'])->name('me.leave-quotas');
+        Route::get('/leave-types', [LeaveTypeController::class, 'index'])->name('leave-types.index');
+        Route::get('/me/leaves', [LeaveController::class, 'mine'])->name('me.leaves');
+        Route::get('/team/leaves', [LeaveController::class, 'team'])->name('team.leaves');
+        Route::post('/leaves', [LeaveController::class, 'store'])->middleware('throttle:20,1')->name('leaves.store');
+        Route::patch('/leaves/{leave}/reason', [LeaveController::class, 'updateReason'])->whereNumber('leave')->name('leaves.reason');
+        Route::post('/leaves/{leave}/cancel', [LeaveController::class, 'cancel'])->whereNumber('leave')->name('leaves.cancel');
+    });
+
+    // Feature 6 · โควตาวันลา: SA, ADMIN, HR (บริษัทตน) และ LEAD (ทีมตน) ดูรายคนและภาพรวม ผ่าน Employee::visibleTo
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD'])->group(function () {
+        Route::get('/employees/{employee}/leave-quotas', [LeaveQuotaController::class, 'show'])->whereNumber('employee')->name('employees.leave-quotas');
+        Route::get('/leave-quotas/summary', [LeaveQuotaController::class, 'summary'])->name('leave-quotas.summary');
+    });
+
+    // Feature 6 · ปรับยอดโควตา: SA, ADMIN, HR
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::post('/employees/{employee}/leave-quotas/{quota}/adjust', [LeaveQuotaController::class, 'adjust'])
+            ->whereNumber(['employee', 'quota'])->name('employees.leave-quotas.adjust');
+    });
+
+    // Feature 4 · เครื่องมือทดสอบ: ลงทะเบียนเฉพาะ APP_ENV=local (ล้างการลงเวลาวันนี้ของตนเอง)
+    if (app()->environment('local')) {
+        Route::middleware(['auth:sanctum', 'account.active', DevTimeTravel::class])->group(function () {
+            Route::post('/dev/attendances/reset-today', [DevAttendanceController::class, 'reset'])->name('dev.attendances.reset');
+        });
+    }
+
+    // Feature 4 · ลงเวลาและแก้เวลา: ทุก role ลงเวลาและยื่นขอแก้เวลาของตนเอง (เวลาใช้ของเซิร์ฟเวอร์เท่านั้น
+    // ยกเว้นตอนพัฒนาที่ DevTimeTravel อ่าน header X-Dev-Now ได้)
+    Route::middleware(['auth:sanctum', 'account.active', DevTimeTravel::class])->group(function () {
+        Route::get('/attendances/today', [AttendanceController::class, 'today'])->name('attendances.today');
+        Route::get('/attendances/me', [AttendanceController::class, 'mine'])->name('attendances.me');
+        Route::post('/attendances/check-in', [AttendanceController::class, 'checkIn'])->middleware('throttle:20,1')->name('attendances.check-in');
+        Route::post('/attendances/check-out', [AttendanceController::class, 'checkOut'])->middleware('throttle:20,1')->name('attendances.check-out');
+        Route::get('/time-corrections', [TimeCorrectionController::class, 'index'])->name('time-corrections.index');
+        Route::post('/time-corrections', [TimeCorrectionController::class, 'store'])->name('time-corrections.store');
+        Route::delete('/time-corrections/{correction}', [TimeCorrectionController::class, 'destroy'])->whereNumber('correction')->name('time-corrections.destroy');
+    });
+
+    // Feature 4 · ดูการลงเวลาของทุกคน: SA, ADMIN, HR (บริษัทตน) และ Lead (ทีมตน · test-plan R6, R7) ผ่าน Attendance::visibleTo
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD'])->group(function () {
+        Route::get('/attendances', [AttendanceController::class, 'index'])->name('attendances.index');
+        Route::get('/attendances/{attendance}', [AttendanceController::class, 'show'])->whereNumber('attendance')->name('attendances.show');
+    });
+
+    // Feature 4 · ยกเว้นการสาย: HR, Admin และ Super admin
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::post('/attendances/{attendance}/exempt', [AttendanceController::class, 'exempt'])->whereNumber('attendance')->name('attendances.exempt');
+    });
+
+    // Feature 7 · กล่องรออนุมัติ: ใบลาและคำขอแก้เวลาอนุมัติได้เฉพาะ Super admin (test-plan A1)
+    // คำขอทรัพย์สิน (Feature 10) อนุมัติได้ทั้ง HR, Admin และ SA จึงแยก route ไว้ที่ /approvals/asset ในกลุ่ม Feature 10
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->prefix('approvals')->name('approvals.')->group(function () {
+        $type = 'leave|time_correction';
+        Route::get('/', [ApprovalController::class, 'index'])->name('index');
+        Route::get('/attachments/{attachment}', [ApprovalController::class, 'attachment'])->whereNumber('attachment')->name('attachment');
+        Route::get('/{type}/{id}', [ApprovalController::class, 'show'])->where(['type' => $type])->whereNumber('id')->name('show');
+        Route::post('/{type}/{id}/approve', [ApprovalController::class, 'approve'])->where(['type' => $type])->whereNumber('id')->name('approve');
+        Route::post('/{type}/{id}/reject', [ApprovalController::class, 'reject'])->where(['type' => $type])->whereNumber('id')->name('reject');
+        Route::post('/{type}/{id}/ask-reason', [ApprovalController::class, 'askReason'])->where(['type' => $type])->whereNumber('id')->name('ask-reason');
+    });
+
+    // Feature 8 · ทดลองงาน: SA, ADMIN, HR ดูรายการและบันทึกผล (Admin และ HR เฉพาะบริษัทตน ตรวจใน Probation::visibleTo)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->prefix('probations')->name('probations.')->group(function () {
+        Route::get('/', [ProbationController::class, 'index'])->name('index');
+        Route::get('/{probation}', [ProbationController::class, 'show'])->whereNumber('probation')->name('show');
+        Route::post('/{probation}/result', [ProbationController::class, 'recordResult'])->whereNumber('probation')->name('result');
+    });
+
+    // Feature 9 · ปฏิทินวันหยุด: ทุก role ดูปฏิทินของบริษัทตน (SA ดูได้ทุกบริษัท)
+    Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
+        Route::get('/holiday-calendars', [HolidayCalendarController::class, 'index'])->name('holiday-calendars.index');
+        Route::get('/holiday-calendars/{calendar}', [HolidayCalendarController::class, 'show'])->whereNumber('calendar')->name('holiday-calendars.show');
+        // ปฏิทินรวมของหน้าลงเวลา: วันหยุดของตน (หัวหน้าทีมเห็นวันหยุดของสมาชิกทีมเพิ่ม) · DevTimeTravel ให้ใช้เวลาเดียวกับหน้าลงเวลาตอนพัฒนา
+        Route::get('/calendar/events', [CalendarEventController::class, 'mine'])->middleware(DevTimeTravel::class)->name('calendar.events');
+    });
+
+    // Feature 9 · ปฏิทินรวมของหน้าจัดการวันหยุด: วันเกิดทั้งบริษัท (ข้อมูลส่วนบุคคล) SA, ADMIN, HR · บริษัทอื่นได้ 404
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR', DevTimeTravel::class])->group(function () {
+        Route::get('/calendar/company-events', [CalendarEventController::class, 'company'])->name('calendar.company-events');
+    });
+
+    // Feature 9 · ปฏิทินวันหยุด: SA, ADMIN, HR จัดการปฏิทินและเลือกวันสำคัญของไทยที่บริษัทหยุด (ADR-0007)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::post('/holiday-calendars', [HolidayCalendarController::class, 'store'])->name('holiday-calendars.store');
+        Route::put('/holiday-calendars/{calendar}', [HolidayCalendarController::class, 'update'])->whereNumber('calendar')->name('holiday-calendars.update');
+        Route::delete('/holiday-calendars/{calendar}', [HolidayCalendarController::class, 'destroy'])->whereNumber('calendar')->name('holiday-calendars.destroy');
+        Route::post('/holiday-calendars/{calendar}/import-thai', [HolidayCalendarController::class, 'importThai'])
+            ->whereNumber('calendar')->middleware('throttle:10,1')->name('holiday-calendars.import-thai');
+        Route::post('/holiday-calendars/{calendar}/import-thai-file', [HolidayCalendarController::class, 'importThaiFile'])
+            ->whereNumber('calendar')->middleware('throttle:10,1')->name('holiday-calendars.import-thai-file');
+        Route::post('/holiday-calendars/{calendar}/holidays', [HolidayController::class, 'store'])->whereNumber('calendar')->name('holidays.store');
+        Route::put('/holidays/{holiday}', [HolidayController::class, 'update'])->whereNumber('holiday')->name('holidays.update');
+        Route::delete('/holidays/{holiday}', [HolidayController::class, 'destroy'])->whereNumber('holiday')->name('holidays.destroy');
+        Route::get('/thai-holidays', [ThaiHolidayController::class, 'index'])->name('thai-holidays.index');
+        Route::put('/thai-holidays/preferences', [ThaiHolidayController::class, 'updatePreferences'])->name('thai-holidays.preferences');
+        Route::post('/thai-holidays/sync', [ThaiHolidayController::class, 'sync'])->middleware('throttle:10,1')->name('thai-holidays.sync');
+    });
+
+    // Feature 10 · ทรัพย์สิน: ทุก role ดูทรัพย์สินของตนเอง สแกน QR ดูชิ้นที่ว่าง และยื่นคำขอยืม คืน เปลี่ยน (บริษัทตน)
+    Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
+        Route::get('/assets/my', [AssetController::class, 'my'])->name('assets.my');
+        Route::get('/assets/available', [AssetController::class, 'available'])->name('assets.available');
+        Route::get('/assets/scan/{code}', [AssetController::class, 'scan'])->where('code', '[A-Za-z0-9-]+')->name('assets.scan');
+        Route::get('/asset-requests/my', [AssetRequestController::class, 'my'])->name('asset-requests.my');
+        Route::post('/asset-requests', [AssetRequestController::class, 'store'])->middleware('throttle:20,1')->name('asset-requests.store');
+    });
+
+    // Feature 10 · ทะเบียนทรัพย์สินและการอนุมัติคำขอ: HR, Admin (บริษัทตน) และ Super admin (test-plan A2, R9)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::get('/assets', [AssetController::class, 'index'])->name('assets.index');
+        Route::post('/assets', [AssetController::class, 'store'])->name('assets.store');
+        Route::patch('/assets/{asset}', [AssetController::class, 'update'])->whereNumber('asset')->name('assets.update');
+        Route::get('/asset-requests', [AssetRequestController::class, 'index'])->name('asset-requests.index');
+        Route::post('/approvals/asset/{id}/approve', [AssetRequestController::class, 'approve'])->whereNumber('id')->name('approvals.asset.approve');
+        Route::post('/approvals/asset/{id}/reject', [AssetRequestController::class, 'reject'])->whereNumber('id')->name('approvals.asset.reject');
+    });
+
+    // Feature 12 · Dashboard: หน้าแรกของทุก role (ภาพรวมบริษัท · Lead ภาพรวมทีม) ส่งเฉพาะตัวเลขรวม ไม่ส่งรายชื่อ
+    // DevTimeTravel: ตอนพัฒนาใช้เวลาทดสอบเดียวกับหน้าลงเวลา เพื่อให้เห็นผลการลงเวลาที่ทำด้วยเวลาทดสอบ (ไม่มีผลนอก local)
+    Route::middleware(['auth:sanctum', 'account.active', DevTimeTravel::class])->group(function () {
+        Route::get('/dashboard/personal', [DashboardController::class, 'personal'])->name('dashboard.personal');
+    });
+
+    // Feature 12 · Dashboard มุมมองผู้ดูแล: SA ทั้ง 2 บริษัท · ADMIN, HR บริษัทตน · LEAD ทีมตน (ผ่าน Employee::visibleTo)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD', DevTimeTravel::class])->group(function () {
+        Route::get('/dashboard/admin', [DashboardController::class, 'admin'])->name('dashboard.admin');
+    });
+
+    // Feature 14 · ตั้งค่าระบบและประวัติระบบ: Super admin เท่านั้น
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->group(function () {
+        Route::get('/system-settings', [SystemSettingController::class, 'index'])->name('system-settings.index');
+        Route::put('/system-settings/{company}', [SystemSettingController::class, 'update'])
+            ->whereNumber('company')->name('system-settings.update');
+        Route::apiResource('leave-types', LeaveTypeController::class)->only(['store', 'update'])
+            ->parameters(['leave-types' => 'leave_type'])->whereNumber('leave_type');
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     });
 });

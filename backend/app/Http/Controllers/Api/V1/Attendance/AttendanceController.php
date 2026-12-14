@@ -1,0 +1,260 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Attendance;
+
+use App\Exceptions\ApiException;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\Attendance\AttendanceResource;
+use App\Models\Attendance;
+use App\Models\OfficeLocation;
+use App\Models\SystemSetting;
+use App\Models\User;
+use App\Support\Attendance\AttendanceRecorder;
+use App\Support\Attendance\LateRule;
+use App\Support\RoleCatalog;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
+
+/**
+ * ลงเวลาเข้า-ออกงาน (Feature 4)
+ * ADR-0006 ชั้นที่ 1 ตรวจ role ที่ route · ชั้นที่ 2 Attendance::visibleTo (บริษัทอื่นและทีมอื่นของ Lead ได้ 404)
+ * ชั้นที่ 3 HR และ Admin ยกเว้นสายได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead และห้ามยกเว้นของตนเอง
+ */
+class AttendanceController extends Controller
+{
+    private const RELATIONS = ['employee.profile', 'employee.user', 'employee.org.team', 'location'];
+
+    /** สถานะวันนี้และกติกาที่หน้า check in ใช้แสดง (อ่านจากฐานข้อมูลทุกครั้ง) */
+    public function today(Request $request): array
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $employee = $user->employee?->loadMissing(['org', 'employment']);
+        if ($employee === null) {
+            throw new ApiException(409, 'NO_EMPLOYEE_RECORD', 'บัญชีนี้ยังไม่ผูกกับข้อมูลพนักงาน กรุณาติดต่อฝ่ายบุคคล');
+        }
+        ['setting' => $setting] = AttendanceRecorder::rulesFor($employee);
+        $now = now();
+
+        $attendance = Attendance::with('location')->where('employee_id', $employee->id)->whereDate('work_date', $now->toDateString())->first();
+        $holiday = AttendanceRecorder::holidayOn($employee, $now);
+        $meta = [
+            'date' => $now->toDateString(),
+            'server_time' => $now->toIso8601String(),
+            // วันหยุดปิด check in และ check out หน้าจอใช้ค่านี้ปิดปุ่มและแจ้งชื่อวันหยุด
+            'is_holiday' => $holiday !== null,
+            'holiday_name' => $holiday?->name,
+            // เวลาเข้า-เลิกงานของบริษัทที่ Super admin ตั้ง ใช้กับทุกคน (ไม่ใช้ EMPLOYMENT.work_in_time · ตัดสินใจ 10 ธ.ค. 2569)
+            'work_in_time' => substr($setting->work_start, 0, 5),
+            'work_out_time' => substr($setting->work_end, 0, 5),
+            'checkin_open_time' => substr($setting->checkin_open_time, 0, 5),
+            'late_threshold' => substr($setting->late_threshold, 0, 5),
+            // check out ได้ตั้งแต่เวลาเลิกงานของบริษัท
+            'checkout_open_time' => substr($setting->work_end, 0, 5),
+            // test-plan L12: แจ้งเตือนก่อนเวลาเข้างานของบริษัทตาม reminder_minutes (ช่องทางส่งอยู่ใน Feature 11)
+            'reminder_at' => LateRule::reminderTime($setting->work_start, $setting->reminder_minutes),
+            'year_summary' => AttendanceRecorder::yearSummary($employee, $now->year, $setting),
+            // wfh = check in ไม่ตรวจจุดลงเวลา หน้าจอจึงข้ามการตรวจ Wi-Fi และ GPS
+            'work_place' => $employee->org?->work_place ?? 'office',
+            // จุด check in ของพนักงาน (เงื่อนไขเดียวกับตอนตรวจ) ให้หน้าจอแสดงรัศมีและให้เครื่องมือทดสอบใช้พิกัด · ไม่ส่ง IP ของ Wi-Fi
+            'checkin_locations' => AttendanceRecorder::checkinLocations($employee)->map(fn (OfficeLocation $l) => [
+                'id' => $l->id,
+                'name' => $l->name,
+                'latitude' => $l->latitude,
+                'longitude' => $l->longitude,
+                'radius_m' => $l->radius_m,
+            ])->values()->all(),
+        ];
+
+        return ['data' => $attendance ? new AttendanceResource($attendance) : null, 'meta' => $meta];
+    }
+
+    /** ตอบ 201 เสมอ รวมกรณีเติมแถวว่างที่คำขอแก้เวลาสร้างไว้ เพื่อให้หน้าจอตรวจผลแบบเดียว */
+    public function checkIn(Request $request): JsonResponse
+    {
+        // ไม่รับเวลาจากเครื่องพนักงาน ช่องเวลาที่ส่งมาจะถูกละเลย (test-plan L9)
+        $data = $this->validateCoordinates($request);
+
+        $attendance = AttendanceRecorder::checkIn(
+            $request->user(),
+            isset($data['latitude']) ? (float) $data['latitude'] : null,
+            isset($data['longitude']) ? (float) $data['longitude'] : null,
+            $request->ip(),
+        );
+
+        $message = match ($attendance->status) {
+            Attendance::LATE => 'check in สำเร็จ (สาย)',
+            Attendance::ABSENT_HALF_MORNING => 'check in สำเร็จ (นับเป็นขาดครึ่งเช้า)',
+            default => 'check in สำเร็จ',
+        };
+
+        return (new AttendanceResource($attendance->load('location')))->additional(['message' => $message])
+            ->response()->setStatusCode(201);
+    }
+
+    public function checkOut(Request $request): AttendanceResource
+    {
+        $attendance = AttendanceRecorder::checkOut($request->user());
+
+        return (new AttendanceResource($attendance->load('location')))->additional(['message' => 'check out สำเร็จ']);
+    }
+
+    /** @return array{latitude?: numeric-string|float, longitude?: numeric-string|float} */
+    private function validateCoordinates(Request $request): array
+    {
+        return $request->validate([
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+        ], [
+            'latitude.*' => 'พิกัด latitude ไม่ถูกต้อง',
+            'longitude.*' => 'พิกัด longitude ไม่ถูกต้อง',
+        ]);
+    }
+
+    /** ประวัติลงเวลาของตนเองพร้อมสรุปการสายของปี */
+    public function mine(Request $request): AnonymousResourceCollection
+    {
+        $data = $request->validate([
+            'year' => ['nullable', 'integer', 'between:2000,2100'],
+            'month' => ['nullable', 'integer', 'between:1,12'],
+        ], ['year.*' => 'ปีไม่ถูกต้อง', 'month.*' => 'เดือนต้องอยู่ระหว่าง 1–12']);
+
+        /** @var User $user */
+        $user = $request->user();
+        $employee = $user->employee?->loadMissing(['org', 'employment']);
+        if ($employee === null) {
+            throw new ApiException(409, 'NO_EMPLOYEE_RECORD', 'บัญชีนี้ยังไม่ผูกกับข้อมูลพนักงาน กรุณาติดต่อฝ่ายบุคคล');
+        }
+        $year = (int) ($data['year'] ?? now()->year);
+
+        $records = Attendance::with(['location', 'corrections'])
+            ->where('employee_id', $employee->id)
+            ->whereYear('work_date', $year)
+            ->when(isset($data['month']), fn (Builder $q) => $q->whereMonth('work_date', $data['month']))
+            ->orderByDesc('work_date')
+            ->get();
+
+        ['setting' => $setting] = AttendanceRecorder::rulesFor($employee);
+
+        return AttendanceResource::collection($records)->additional([
+            'meta' => ['year_summary' => AttendanceRecorder::yearSummary($employee, $year, $setting)],
+        ]);
+    }
+
+    /** ดูการลงเวลาของทุกคน (HR, Admin, Super admin) และของทีมตน (Lead) */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $data = $request->validate([
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+            'status' => ['nullable', Rule::in(Attendance::STATUSES)],
+            'exempt' => ['nullable', 'boolean'],
+            'employee_id' => ['nullable', 'integer'],
+            'company_id' => ['nullable', 'integer'],
+            'team_id' => ['nullable', 'integer'],
+            'q' => ['nullable', 'string', 'max:100'],
+            'per_page' => ['nullable', 'integer', 'between:1,100'],
+        ], [
+            'date_from.*' => 'วันที่เริ่มต้องเป็นรูปแบบ YYYY-MM-DD',
+            'date_to.*' => 'วันที่สิ้นสุดต้องเป็นรูปแบบ YYYY-MM-DD และไม่ก่อนวันที่เริ่ม',
+            'status.in' => 'สถานะต้องเป็น on_time, late หรือ absent_half_morning',
+        ]);
+
+        // ไม่ระบุช่วงวันที่ ใช้วันนี้ เพื่อไม่ดึงข้อมูลทั้งปีโดยไม่ตั้งใจ
+        $from = $data['date_from'] ?? $data['date_to'] ?? now()->toDateString();
+        $to = $data['date_to'] ?? $from;
+
+        $records = Attendance::query()
+            ->visibleTo($request->user())
+            ->with(self::RELATIONS)
+            ->whereNotNull('check_in')
+            ->whereDate('work_date', '>=', $from)->whereDate('work_date', '<=', $to)
+            ->when(isset($data['status']), fn (Builder $q) => $q->where('status', $data['status']))
+            ->when(isset($data['exempt']), fn (Builder $q) => $request->boolean('exempt')
+                ? $q->whereNotNull('exception_note')->where('exception_note', '!=', '')
+                : $q->where(fn (Builder $w) => $w->whereNull('exception_note')->orWhere('exception_note', '')))
+            ->when(isset($data['employee_id']), fn (Builder $q) => $q->where('employee_id', $data['employee_id']))
+            ->when(isset($data['company_id']), fn (Builder $q) => $q->whereHas('employee.org', fn (Builder $o) => $o->where('company_id', $data['company_id'])))
+            ->when(isset($data['team_id']), fn (Builder $q) => $q->whereHas('employee.org', fn (Builder $o) => $o->where('team_id', $data['team_id'])))
+            // จัดกลุ่มเงื่อนไข OR ไว้ใน where ซ้อน เพื่อไม่ให้หลุดออกจากเงื่อนไขผูกกับแถวพนักงาน
+            ->when(isset($data['q']), fn (Builder $q) => $q->whereHas('employee', fn (Builder $e) => $e->where(fn (Builder $w) => $w
+                ->where('employee_code', 'like', '%'.$data['q'].'%')
+                ->orWhereHas('profile', fn (Builder $p) => $p->where(fn (Builder $n) => $n
+                    ->where('first_name_th', 'like', '%'.$data['q'].'%')->orWhere('last_name_th', 'like', '%'.$data['q'].'%'))))))
+            ->orderByDesc('work_date')->orderBy('check_in')
+            ->paginate($request->integer('per_page', 20));
+
+        // สายสะสมและขาดครึ่งเช้า (เข้าตั้งแต่ late_threshold) รายปี ไม่รวมที่ยกเว้น ของพนักงานในหน้านี้
+        // ปีตามวันที่สิ้นสุดที่ดู · ใช้ query เดียวแบบ group ตามพนักงานและสถานะ
+        $year = Carbon::parse($to)->year;
+        $yearCounts = Attendance::query()
+            ->whereIn('employee_id', $records->getCollection()->pluck('employee_id')->unique()->all())
+            ->whereYear('work_date', $year)
+            ->whereIn('status', [Attendance::LATE, Attendance::ABSENT_HALF_MORNING])
+            ->where(fn (Builder $w) => $w->whereNull('exception_note')->orWhere('exception_note', ''))
+            ->selectRaw('employee_id, status, COUNT(*) as total')->groupBy('employee_id', 'status')
+            ->get();
+        $countsOf = fn (string $status) => $yearCounts->where('status', $status)
+            ->mapWithKeys(fn ($row) => [$row->employee_id => (int) $row->total]);
+        $lateCounts = $countsOf(Attendance::LATE);
+        $absentCounts = $countsOf(Attendance::ABSENT_HALF_MORNING);
+
+        // กติกาจำนวนครั้งสายของบริษัทผู้ดู (Super admin ที่ไม่ได้กรองบริษัท ใช้บริษัทของตน)
+        $companyId = isset($data['company_id']) && $request->user()->isSuperAdmin() ? (int) $data['company_id'] : $request->user()->companyId();
+        $setting = $companyId !== null ? SystemSetting::forCompany($companyId) : null;
+
+        return AttendanceResource::collection($records)->additional(['meta' => [
+            'date_from' => $from,
+            'date_to' => $to,
+            'late_year' => $year,
+            'late_count_ytd' => (object) $lateCounts->all(),
+            'absent_half_morning_ytd' => (object) $absentCounts->all(),
+            'late_count_limit' => $setting?->late_count_limit,
+        ]]);
+    }
+
+    public function show(Request $request, int $attendance): AttendanceResource
+    {
+        return new AttendanceResource(
+            Attendance::query()->visibleTo($request->user())->with([...self::RELATIONS, 'corrections'])->findOrFail($attendance)
+        );
+    }
+
+    /** ยกเว้นการสาย (test-plan L7, L13, L14) */
+    public function exempt(Request $request, int $attendance): AttendanceResource
+    {
+        $target = Attendance::query()->visibleTo($request->user())->with([...self::RELATIONS, 'employee.org'])->findOrFail($attendance);
+        /** @var User $actor */
+        $actor = $request->user();
+
+        if ($target->employee_id === $actor->employee_id) {
+            throw new ApiException(403, 'CANNOT_DECIDE_SELF', 'ไม่สามารถยกเว้นการสายของตนเองได้');
+        }
+        $targetRole = $target->employee->user?->roleCode();
+        if (! $actor->isSuperAdmin() && $targetRole !== null && ! in_array($targetRole, RoleCatalog::GENERAL_ROLES, true)) {
+            throw new ApiException(403, 'FORBIDDEN', 'ท่านยกเว้นการสายได้เฉพาะพนักงานที่มีบทบาท Employee หรือ Lead');
+        }
+
+        // ER: หลังเวลาตัดขาดครึ่งเช้ายกเว้นได้เฉพาะเหตุสุดวิสัยและต้องกรอกเหตุผล (L14) · สายก่อนเวลานั้นไม่บังคับ
+        $afterCutoff = $target->status === Attendance::ABSENT_HALF_MORNING;
+        $data = $request->validate([
+            'reason' => [$afterCutoff ? 'required' : 'nullable', 'string', 'max:1000'],
+        ], [
+            'reason.required' => 'การเข้างานหลังเวลาตัดขาดครึ่งเช้า ยกเว้นได้เฉพาะเหตุสุดวิสัย กรุณากรอกเหตุผล',
+            'reason.max' => 'เหตุผลยาวได้ไม่เกิน 1000 ตัวอักษร',
+        ]);
+        $reason = trim((string) ($data['reason'] ?? ''));
+        if ($afterCutoff && $reason === '') {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', ['reason' => ['กรุณากรอกเหตุผลเหตุสุดวิสัย']]);
+        }
+
+        // exception_note ที่ไม่ว่างคือเครื่องหมายว่ายกเว้นแล้ว จึงใส่ข้อความแทนเมื่อไม่ได้ระบุเหตุผล
+        AttendanceRecorder::exempt($target, $reason !== '' ? $reason : 'ยกเว้นการสายโดยไม่ระบุเหตุผล', $actor);
+
+        return (new AttendanceResource($target->fresh(self::RELATIONS)))->additional(['message' => 'ยกเว้นการสายแล้ว']);
+    }
+}

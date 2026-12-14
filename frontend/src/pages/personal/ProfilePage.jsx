@@ -1,0 +1,682 @@
+import { useEffect, useId, useState } from 'react'
+import { Link, useOutletContext } from 'react-router-dom'
+import {
+  formatAddress,
+  getMyProfile,
+  normalizeEmployeeError,
+} from '../../api/employees.js'
+import { ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import ProfileWorkInfoTab from '../../components/profile/ProfileWorkInfoTab.jsx'
+import { ROLES } from '../../config/navigation.js'
+import { useAuth } from '../../contexts/authContextValue.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import { formatDate } from '../attendanceFormat.js'
+import ChangePasswordSection from './ChangePasswordSection.jsx'
+import '../admin/users.css'
+import '../admin/employees.css'
+
+// แท็บ about (ข้อมูลการทำงาน: สรุปสายและประวัติลงเวลา) ย้ายมาจากหน้าลงเวลา (UI ใหม่ feat/phase1-attendance-profile-frontend)
+const PROFILE_TAB_IDS = ['about', 'personal', 'contact', 'org', 'security']
+
+function getRoleScopeItems(role, companyName, t) {
+  const compLabel = companyName || '-'
+  if (role === ROLES.SA) {
+    return [
+      { label: t('profile.scope.companyScope'), value: t('profile.scope.allCompanies'), variant: 'info' },
+      { label: t('profile.scope.empMgmt'), value: t('profile.scope.empMgmtFull'), variant: 'success' },
+      { label: t('nav.items.settings'), value: t('profile.scope.empMgmtFull'), variant: 'info' },
+    ]
+  }
+  if (role === ROLES.ADMIN || role === ROLES.HR) {
+    return [
+      {
+        label: t('profile.scope.companyScope'),
+        value: t('profile.scope.onlyCompany', { company: compLabel }),
+        variant: 'info',
+      },
+      { label: t('profile.scope.empMgmt'), value: t('profile.scope.empMgmtHr'), variant: 'success' },
+      { label: t('profile.scope.defaultRoleAssign'), value: t('profile.scope.empLeadOnly'), variant: 'neutral' },
+    ]
+  }
+  if (role === ROLES.LEAD) {
+    return [
+      {
+        label: t('profile.scope.companyScope'),
+        value: t('profile.scope.onlyCompany', { company: compLabel }),
+        variant: 'info',
+      },
+      { label: t('profile.scope.empDirectory'), value: t('profile.scope.teamReadOnly'), variant: 'warning' },
+      { label: t('profile.scope.teamSensitive'), value: t('profile.scope.restricted'), variant: 'neutral' },
+    ]
+  }
+  return [
+    {
+      label: t('profile.scope.companyScope'),
+      value: t('profile.scope.assignedCompany', { company: compLabel }),
+      variant: 'info',
+    },
+    { label: t('profile.scope.personalData'), value: t('profile.scope.ownProfileOnly'), variant: 'success' },
+    { label: t('profile.scope.adminDirectory'), value: t('profile.scope.noAccess'), variant: 'neutral' },
+  ]
+}
+
+export default function ProfilePage() {
+  const { user, role } = useAuth()
+  const { t } = useLang()
+  const outletContext = useOutletContext()
+  const setHeaderActions = outletContext?.setHeaderActions
+  const baseId = useId()
+
+  const [activeTab, setActiveTab] = useState('about')
+  const [profile, setProfile] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const [revealSensitive, setRevealSensitive] = useState(false)
+  const [revealNotice, setRevealNotice] = useState('')
+
+  useEffect(() => {
+    if (!setHeaderActions) return undefined
+    setHeaderActions(
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        onClick={() => {
+          setActiveTab('security')
+          setRevealSensitive(false)
+          setRevealNotice('')
+        }}
+      >
+        {t('profile.changePassword')}
+      </button>,
+    )
+    return () => setHeaderActions(null)
+  }, [setHeaderActions, t])
+
+  useEffect(() => {
+    let cancelled = false
+
+    getMyProfile()
+      .then((res) => {
+        if (!cancelled) {
+          setError(null)
+          setRevealSensitive(false)
+          setRevealNotice('')
+          setProfile(res?.data || null)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(normalizeEmployeeError(err))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [reloadKey, user?.id])
+
+  function handleTabChange(nextTab) {
+    setActiveTab(nextTab)
+    setRevealSensitive(false)
+    setRevealNotice('')
+  }
+
+  function handleTabKeyDown(event, index) {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      handleTabChange(PROFILE_TAB_IDS[(index + 1) % PROFILE_TAB_IDS.length])
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      handleTabChange(PROFILE_TAB_IDS[(index - 1 + PROFILE_TAB_IDS.length) % PROFILE_TAB_IDS.length])
+    }
+  }
+
+  function handleToggleReveal() {
+    const next = !revealSensitive
+    setRevealSensitive(next)
+    setRevealNotice(next ? t('profile.revealNoticeShow') : t('profile.revealNoticeHide'))
+  }
+
+  const notSpecified = t('profile.notSpecified')
+  const roleLabel = role ? t(`roles.${role}`) : '-'
+  const displayName = profile?.full_name_th || user?.full_name || '-'
+  const displayCode = profile?.employee_code || user?.employee_code || ''
+  const displayEmail = profile?.account?.email || user?.email || '-'
+  const displayCompany = profile?.org?.company_name || user?.company_name || '-'
+  const isForeign = profile?.profile?.nationality_type === 'foreign'
+  const isInProbation = Boolean(profile?.probation?.is_in_probation)
+
+  const avatarChar = displayName && displayName !== '-' ? displayName.trim().charAt(0).toUpperCase() : 'Y'
+  const scopeLabel =
+    role === ROLES.SA ? t('profile.scopeAll') : t('profile.scopeCompany', { company: displayCompany })
+
+  const nicknameText = [profile?.profile?.nickname_th, profile?.profile?.nickname_en]
+    .filter(Boolean)
+    .join(' / ')
+
+  const heroSubParts = [
+    profile?.full_name_en ? `${profile.full_name_en}${nicknameText ? ` (${nicknameText})` : ''}` : null,
+    profile?.org?.position_name || roleLabel,
+    profile?.org?.team_name || null,
+  ].filter(Boolean)
+
+  const docLabel = isForeign ? t('profile.passportNo') : t('profile.nationalId')
+  const docValue = revealSensitive
+    ? (isForeign ? profile?.sensitive_fields?.passport_no : profile?.sensitive_fields?.national_id) ||
+      notSpecified
+    : (isForeign
+        ? profile?.sensitive_fields?.passport_no_masked
+        : profile?.sensitive_fields?.national_id_masked) || notSpecified
+
+  const licenseValue = revealSensitive
+    ? profile?.sensitive_fields?.license_no || notSpecified
+    : profile?.sensitive_fields?.license_no_masked || notSpecified
+
+  const scopeItems = getRoleScopeItems(role, displayCompany, t)
+
+  return (
+    <div className="page-stack">
+      <section className="hero-card">
+        <div className="hero-left">
+          <div className="avatar-lg" aria-hidden="true">
+            {avatarChar}
+          </div>
+          <div>
+            <div className="hero-name-row">
+              <h2 className="hero-name">{displayName}</h2>
+              {displayCode && <StatusBadge variant="neutral" label={displayCode} showDot={false} />}
+            </div>
+            <div className="hero-sub">{heroSubParts.join(' · ')}</div>
+            <div className="hero-badges">
+              <StatusBadge variant="info" label={scopeLabel} showDot={false} />
+              <StatusBadge
+                variant={isInProbation ? 'warning' : 'success'}
+                label={
+                  profile?.employment?.employee_type ||
+                  (isInProbation ? t('profile.probationEmp') : t('profile.activeAccount'))
+                }
+                showDot={false}
+              />
+              {profile && (
+                <StatusBadge
+                  variant={isForeign ? 'warning' : 'neutral'}
+                  label={isForeign ? t('profile.foreignPassport') : t('profile.thaiNational')}
+                  showDot={false}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="hero-right">
+          <div className="mut">{displayEmail}</div>
+          <Link to="/my-assets" className="btn btn-secondary btn-sm">
+            {t('profile.viewMyAssets')}
+          </Link>
+        </div>
+      </section>
+
+      {error && (
+        <ErrorMessage
+          title={t('profile.loadError')}
+          error={error}
+          onRetry={() => {
+            setLoading(true)
+            setError(null)
+            setReloadKey((prev) => prev + 1)
+          }}
+          showCode
+        />
+      )}
+
+      <section className="card card-stack">
+        <div className="tabs-bar" role="tablist" aria-label={t('nav.items.profile')}>
+          {PROFILE_TAB_IDS.map((tabId, idx) => (
+            <button
+              key={tabId}
+              id={`${baseId}-tab-${tabId}`}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tabId}
+              aria-controls={`${baseId}-panel-${tabId}`}
+              className={`tab-btn ${activeTab === tabId ? 'tab-btn--active' : ''}`}
+              onClick={() => handleTabChange(tabId)}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
+            >
+              {t(`profile.tabs.${tabId}`)}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === 'about' && (
+          <div id={`${baseId}-panel-about`} role="tabpanel" aria-labelledby={`${baseId}-tab-about`}>
+            <ProfileWorkInfoTab />
+          </div>
+        )}
+
+        {loading && !['about', 'security'].includes(activeTab) && (
+          <div className="data-table__state">{t('profile.loading')}</div>
+        )}
+
+        {!loading && activeTab === 'personal' && (
+          <div
+            id={`${baseId}-panel-personal`}
+            role="tabpanel"
+            aria-labelledby={`${baseId}-tab-personal`}
+            className="grid-2"
+          >
+            <div className="sub-card">
+              <div className="card-head">
+                <div>
+                  <h3 className="h3">{t('profile.personalTitle')}</h3>
+                  <div className="mut">{t('profile.personalSub')}</div>
+                </div>
+                <StatusBadge
+                  variant={isForeign ? 'warning' : 'info'}
+                  label={isForeign ? t('profile.foreignShort') : t('profile.thaiShort')}
+                  showDot={false}
+                />
+              </div>
+
+              <div className="kv-grid">
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.empCode')}</div>
+                  <div className="kv-v mono">{displayCode || '—'}</div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.nationality')}</div>
+                  <div className="kv-v">
+                    {isForeign ? t('profile.foreignPassport') : t('profile.thaiNational')}
+                  </div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.fullNameTh')}</div>
+                  <div className="kv-v">{displayName}</div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.fullNameEn')}</div>
+                  <div className="kv-v">{profile?.full_name_en || notSpecified}</div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.nickname')}</div>
+                  <div className="kv-v">{nicknameText || notSpecified}</div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.gender')}</div>
+                  <div className="kv-v">
+                    {/* ชื่อเพศตามภาษาที่เลือก · ไม่มีคำแปลใช้ gender_label จาก Backend */}
+                    {(profile?.profile?.gender &&
+                      t(`employeeOptions.genders.${profile.profile.gender}`) !== `employeeOptions.genders.${profile.profile.gender}`
+                      ? t(`employeeOptions.genders.${profile.profile.gender}`)
+                      : null) ||
+                      profile?.profile?.gender_label ||
+                      profile?.profile?.gender ||
+                      notSpecified}
+                  </div>
+                </div>
+                <div className="kv-item kv-item--full">
+                  <div className="kv-k">{t('profile.dob')}</div>
+                  <div className="kv-v">
+                    {profile?.profile?.birth_date ? formatDate(profile.profile.birth_date) : notSpecified}
+                  </div>
+                </div>
+              </div>
+
+              <div className="info-note">{t('profile.personalNote')}</div>
+            </div>
+
+            <div className="sub-card">
+              <div className="card-head">
+                <div>
+                  <h3 className="h3">{t('profile.docTitle')}</h3>
+                  <div className="mut">{t('profile.docSub')}</div>
+                </div>
+                <StatusBadge variant="success" label={t('profile.encryptedBadge')} showDot={false} />
+              </div>
+
+              <div className="sensitive-box">
+                <div className="sensitive-row">
+                  <div>
+                    <div className="kv-k">{docLabel}</div>
+                    <div className="mono">{docValue}</div>
+                  </div>
+                  {profile?.sensitive_fields?.can_reveal && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleToggleReveal}
+                    >
+                      {revealSensitive ? t('profile.hideDoc') : t('profile.revealDoc')}
+                    </button>
+                  )}
+                </div>
+
+                <div className="sensitive-row">
+                  <div>
+                    <div className="kv-k">{t('profile.driverLicense')}</div>
+                    <div className="mono">{licenseValue}</div>
+                  </div>
+                  <StatusBadge variant="neutral" label={t('profile.sensitiveBadge')} showDot={false} />
+                </div>
+              </div>
+
+              {revealNotice && (
+                <div className="mut" role="status" aria-live="polite">
+                  {revealNotice}
+                </div>
+              )}
+
+              {isForeign && (
+                <div className="emp-warn-note">
+                  <strong>{t('profile.foreignNoteTitle')}</strong> {t('profile.foreignNoteBody')}
+                </div>
+              )}
+
+              <div className="info-note">{t('profile.docAuditNote')}</div>
+            </div>
+          </div>
+        )}
+
+        {!loading && activeTab === 'contact' && (
+          <div
+            id={`${baseId}-panel-contact`}
+            role="tabpanel"
+            aria-labelledby={`${baseId}-tab-contact`}
+            className="page-stack"
+          >
+            <div className="grid-2">
+              <div className="sub-card">
+                <div className="card-head">
+                  <div>
+                    <h3 className="h3">{t('profile.contactTitle')}</h3>
+                    <div className="mut">{t('profile.contactSub')}</div>
+                  </div>
+                </div>
+
+                <div className="kv-grid">
+                  <div className="kv-item kv-item--full">
+                    <div className="kv-k">{t('profile.companyEmail')}</div>
+                    <div className="kv-v">{displayEmail}</div>
+                  </div>
+                  <div className="kv-item kv-item--full">
+                    <div className="kv-k">{t('profile.personalEmail')}</div>
+                    <div className="kv-v">{profile?.contact?.personal_email || notSpecified}</div>
+                  </div>
+                  <div className="kv-item">
+                    <div className="kv-k">{t('profile.mobilePhone')}</div>
+                    <div className="kv-v">{profile?.contact?.personal_phone || notSpecified}</div>
+                  </div>
+                  <div className="kv-item">
+                    <div className="kv-k">{t('profile.workPhone')}</div>
+                    <div className="kv-v">{profile?.contact?.work_phone || notSpecified}</div>
+                  </div>
+                  <div className="kv-item kv-item--full">
+                    <div className="kv-k">{t('profile.lineId')}</div>
+                    <div className="kv-v">{profile?.contact?.line_id || notSpecified}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="sub-card">
+                <div className="card-head">
+                  <div>
+                    <h3 className="h3">{t('profile.emergencyTitle')}</h3>
+                    <div className="mut">{t('profile.emergencySub')}</div>
+                  </div>
+                  <StatusBadge variant="warning" label={t('profile.emergencyBadge')} showDot={false} />
+                </div>
+
+                <div className="kv-grid">
+                  <div className="kv-item kv-item--full">
+                    <div className="kv-k">{t('profile.emergencyName')}</div>
+                    <div className="kv-v">
+                      {[
+                        profile?.emergency_contact?.first_name,
+                        profile?.emergency_contact?.last_name,
+                      ]
+                        .filter(Boolean)
+                        .join(' ') || notSpecified}
+                    </div>
+                  </div>
+                  <div className="kv-item">
+                    <div className="kv-k">{t('profile.relationship')}</div>
+                    <div className="kv-v">{profile?.emergency_contact?.relationship || notSpecified}</div>
+                  </div>
+                  <div className="kv-item">
+                    <div className="kv-k">{t('profile.emergencyPhone')}</div>
+                    <div className="kv-v">{profile?.emergency_contact?.phone || notSpecified}</div>
+                  </div>
+                </div>
+
+                <div className="info-note">{t('profile.emergencyNote')}</div>
+              </div>
+            </div>
+
+            <div className="grid-2">
+              <div className="sub-card">
+                <div className="card-head">
+                  <div>
+                    <h3 className="h3">{t('profile.regAddressTitle')}</h3>
+                    <div className="mut">{t('profile.regAddressSub')}</div>
+                  </div>
+                </div>
+                <div className="kv-v">{formatAddress(profile?.addresses?.registered)}</div>
+              </div>
+
+              <div className="sub-card">
+                <div className="card-head">
+                  <div>
+                    <h3 className="h3">{t('profile.curAddressTitle')}</h3>
+                    <div className="mut">{t('profile.curAddressSub')}</div>
+                  </div>
+                </div>
+                <div className="kv-v">{formatAddress(profile?.addresses?.current)}</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {!loading && activeTab === 'org' && (
+          <div
+            id={`${baseId}-panel-org`}
+            role="tabpanel"
+            aria-labelledby={`${baseId}-tab-org`}
+            className="grid-2"
+          >
+            <div className="sub-card">
+              <div className="card-head">
+                <div>
+                  <h3 className="h3">{t('profile.orgTitle')}</h3>
+                  <div className="mut">{t('profile.orgSub')}</div>
+                </div>
+                <StatusBadge
+                  variant="info"
+                  label={t('profile.scopeCompany', { company: displayCompany })}
+                  showDot={false}
+                />
+              </div>
+
+              <div className="kv-grid">
+                <div className="kv-item kv-item--full">
+                  <div className="kv-k">{t('profile.companyBranch')}</div>
+                  <div className="kv-v">
+                    {displayCompany}
+                    {profile?.org?.branch ? ` — ${profile.org.branch}` : ''}
+                  </div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.team')}</div>
+                  <div className="kv-v">{profile?.org?.team_name || notSpecified}</div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.position')}</div>
+                  <div className="kv-v">{profile?.org?.position_name || notSpecified}</div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.jobLevel')}</div>
+                  <div className="kv-v">{profile?.org?.job_level || notSpecified}</div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.supervisor')}</div>
+                  <div className="kv-v">{profile?.employment?.supervisor_name || notSpecified}</div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.startDate')}</div>
+                  <div className="kv-v">
+                    {profile?.org?.start_date ? formatDate(profile.org.start_date) : '—'}
+                    {profile?.org?.tenure_label ? ` (${profile.org.tenure_label})` : ''}
+                  </div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.empType')}</div>
+                  <div className="kv-v">
+                    {[profile?.employment?.employee_type, profile?.employment?.employment_type]
+                      .filter(Boolean)
+                      .join(' · ') || notSpecified}
+                  </div>
+                </div>
+                <div className="kv-item kv-item--full">
+                  <div className="kv-k">{t('profile.workTime')}</div>
+                  <div className="kv-v">
+                    {profile?.employment?.work_in_time && profile?.employment?.work_out_time
+                      ? `${profile.employment.work_in_time} – ${profile.employment.work_out_time}`
+                      : notSpecified}
+                  </div>
+                </div>
+                <div className="kv-item kv-item--full">
+                  <div className="kv-k">{t('profile.workLocation')}</div>
+                  <div className="kv-v">
+                    {profile?.org?.work_place === 'wfh'
+                      ? t('employeeOptions.work_places.wfh')
+                      : [profile?.org?.company_name, profile?.org?.branch].filter(Boolean).join(' — ') || notSpecified}
+                  </div>
+                </div>
+                <div className="kv-item kv-item--full">
+                  <div className="kv-k">{t('profile.holidayCalendar')}</div>
+                  <div className="kv-v">{profile?.employment?.calendar_name || notSpecified}</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="sub-card">
+              <div className="card-head">
+                <div>
+                  <h3 className="h3">{t('profile.scopeTitle')}</h3>
+                  <div className="mut">{t('profile.scopeSub')}</div>
+                </div>
+              </div>
+
+              <div className="scope-list">
+                {scopeItems.map((item) => (
+                  <div key={item.label} className="scope-item">
+                    <div>
+                      <div className="kv-k">{item.label}</div>
+                      <div className="kv-v">{item.value}</div>
+                    </div>
+                    <StatusBadge variant={item.variant} label={roleLabel} showDot={false} />
+                  </div>
+                ))}
+              </div>
+
+              <h4 className="emp-section-title">{t('profile.probationTitle')}</h4>
+              {!isInProbation ? (
+                <div className="prob-pass-box">
+                  ✓ {profile?.probation?.summary_label || t('profile.passedProbation')}
+                </div>
+              ) : (
+                <div className="card-stack">
+                  <div className="mut">{profile?.probation?.summary_label}</div>
+                  <div className="prob-steps">
+                    {(profile?.probation?.stages || []).map((stage) => (
+                      <div
+                        key={stage.stage_code || stage.label}
+                        className={`prob-step ${
+                          stage.status === 'active'
+                            ? 'prob-step--active'
+                            : stage.status === 'done'
+                              ? 'prob-step--done'
+                              : ''
+                        }`}
+                      >
+                        <div className="kv-v">{stage.label}</div>
+                        <div className="mut">{stage.period_label}</div>
+                        <div>
+                          <StatusBadge
+                            variant={
+                              stage.status === 'done'
+                                ? 'success'
+                                : stage.status === 'active'
+                                  ? 'warning'
+                                  : 'neutral'
+                            }
+                            label={stage.status_label}
+                            showDot={false}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {!loading && activeTab === 'security' && (
+          <div
+            id={`${baseId}-panel-security`}
+            role="tabpanel"
+            aria-labelledby={`${baseId}-tab-security`}
+            className="grid-2"
+          >
+            <div className="sub-card">
+              <div className="card-head">
+                <div>
+                  <h3 className="h3">{t('profile.accountTitle')}</h3>
+                  <div className="mut">{t('profile.accountSub')}</div>
+                </div>
+                <StatusBadge
+                  variant={profile?.account?.email_verified === false ? 'warning' : 'success'}
+                  label={
+                    profile?.account?.email_verified === false
+                      ? t('profile.pendingVerify')
+                      : t('profile.verified')
+                  }
+                  showDot={false}
+                />
+              </div>
+
+              <div className="kv-grid">
+                <div className="kv-item kv-item--full">
+                  <div className="kv-k">{t('profile.username')}</div>
+                  <div className="kv-v">{displayEmail}</div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.role')}</div>
+                  <div className="kv-v">{roleLabel}</div>
+                </div>
+                <div className="kv-item">
+                  <div className="kv-k">{t('profile.accountStatus')}</div>
+                  <div className="kv-v">
+                    {profile?.account?.is_active === false
+                      ? t('profile.inactive')
+                      : t('profile.active')}
+                  </div>
+                </div>
+              </div>
+
+              <div className="info-note">{t('profile.accountNote')}</div>
+            </div>
+
+            <ChangePasswordSection />
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}

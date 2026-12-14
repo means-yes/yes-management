@@ -2,24 +2,26 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            RoleSeeder::class,
+            CompanySeeder::class,
+            DevAccountSeeder::class,
+            OrganizationSeeder::class,
+            SettingsSeeder::class,
+            EmployeeSeeder::class,
+            HolidaySeeder::class,
+            // หลัง HolidaySeeder เพราะนับวันลาจากปฏิทินวันหยุดของพนักงาน
+            LeaveSeeder::class,
+            // หลัง EmployeeSeeder และ DevAccountSeeder เพราะกำหนดผู้ถือครองจากพนักงานที่มีอยู่
+            AssetSeeder::class,
+            // ท้ายสุด: ให้พนักงานสมมติทุกคนมีบัญชีผู้ใช้ เหมือนการเพิ่มพนักงานผ่านฟอร์มที่สร้างบัญชีพร้อมกัน
+            EmployeeAccountSeeder::class,
         ]);
     }
 }

@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * กติกาทั้งบริษัท (Feature 14) · 1 บริษัทมี 1 ชุด
+ * Feature อื่นต้องอ่านผ่าน forCompany() ทุกครั้งที่คำนวณ และห้าม cache เพื่อให้ค่าที่ Super admin แก้มีผลทันที (test-plan S1, S2)
+ */
+class SystemSetting extends Model
+{
+    public const RULE_FIELDS = [
+        'work_start', 'work_end', 'late_threshold', 'late_count_limit', 'reminder_minutes',
+        'checkin_open_time', 'half_day_split', 'approval_deadline_days',
+        // Feature 5 · ชั่วโมงทำงานต่อวัน ใช้แปลงลารายชั่วโมงเป็นวัน (ตกลง 11 ธ.ค. 2569)
+        'leave_hours_per_day',
+        // Feature 8 · ทดลองงาน (er-diagram.md จ.1 ข้อ A5)
+        'pre_probation_days', 'pre_probation_alert_days', 'probation_days', 'probation_alert_days',
+        // Feature 9 · ปฏิทินรวม: แจ้งเตือนวันหยุดและวันเกิดที่ใกล้ถึงล่วงหน้ากี่วัน (ตกลง 14 ธ.ค. 2569)
+        'upcoming_alert_days',
+    ];
+
+    protected $fillable = ['company_id', ...self::RULE_FIELDS];
+
+    protected function casts(): array
+    {
+        return [
+            'company_id' => 'integer',
+            'late_count_limit' => 'integer',
+            'reminder_minutes' => 'integer',
+            'approval_deadline_days' => 'integer',
+            'pre_probation_days' => 'integer',
+            'pre_probation_alert_days' => 'integer',
+            'probation_days' => 'integer',
+            'probation_alert_days' => 'integer',
+            'upcoming_alert_days' => 'integer',
+            'leave_hours_per_day' => 'float',
+        ];
+    }
+
+    public static function forCompany(int $companyId): ?self
+    {
+        return static::query()->where('company_id', $companyId)->first();
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+}

@@ -1,0 +1,134 @@
+<?php
+
+namespace Tests\Feature\Settings;
+
+use App\Models\AuditLog;
+use App\Models\SystemSetting;
+use Tests\Feature\Organization\OrganizationTestCase;
+
+/** Feature 14 · กติกาทั้งบริษัท (test-plan S1, S2) */
+class SystemSettingTest extends OrganizationTestCase
+{
+    /** @return array<string, int|string> */
+    private function rules(array $overrides = []): array
+    {
+        return array_merge([
+            'checkin_open_time' => '08:30',
+            'work_start' => '09:30',
+            'late_threshold' => '09:40',
+            'half_day_split' => '12:30',
+            'work_end' => '18:30',
+            'late_count_limit' => 3,
+            'reminder_minutes' => 10,
+            'approval_deadline_days' => 3,
+            'pre_probation_days' => 15,
+            'pre_probation_alert_days' => 5,
+            'probation_days' => 119,
+            'probation_alert_days' => 20,
+            'leave_hours_per_day' => 8,
+            'upcoming_alert_days' => 7,
+        ], $overrides);
+    }
+
+    public function test_only_super_admin_can_access_settings(): void
+    {
+        foreach (['admin', 'hr', 'lead', 'emp'] as $key) {
+            $this->as($key)->getJson('/api/v1/system-settings')->assertForbidden();
+            $this->as($key)->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules())->assertForbidden();
+            // รายการประเภทลาอ่านได้ทุก role (หน้ากติกาวันลาและฟอร์มยื่นใบลา · 10 ธ.ค. 2569) แต่เพิ่มและแก้ได้เฉพาะ Super admin
+            $this->as($key)->getJson('/api/v1/leave-types')->assertOk();
+            $this->as($key)->postJson('/api/v1/leave-types', ['name' => 'ลาบวช', 'default_days' => 15, 'team_overlap_ok' => true])->assertForbidden();
+        }
+        $this->assertSame(0, SystemSetting::count());
+    }
+
+    public function test_company_without_settings_is_listed_and_can_be_configured(): void
+    {
+        $this->as('sa')->getJson('/api/v1/system-settings')->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.configured', false)
+            ->assertJsonPath('data.0.work_start', null);
+
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules())
+            ->assertOk()
+            ->assertJsonPath('data.configured', true)
+            ->assertJsonPath('data.work_start', '09:30')
+            ->assertJsonPath('data.late_threshold', '09:40');
+
+        $log = AuditLog::where('target_table', 'SYSTEM_SETTING')->sole();
+        $this->assertSame('create', $log->action);
+        $this->assertSame($this->companyA->id, $log->company_id);
+        // บริษัทอื่นยังไม่ถูกสร้างค่าให้เอง เพราะระบบห้ามเติมค่าเริ่มต้นนอก seed
+        $this->assertNull(SystemSetting::forCompany($this->companyB->id));
+    }
+
+    public function test_s1_updated_value_is_used_immediately(): void
+    {
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules())->assertOk();
+        $this->assertSame(3, SystemSetting::forCompany($this->companyA->id)->late_count_limit);
+
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules(['late_count_limit' => 4]))->assertOk();
+
+        $this->assertSame(4, SystemSetting::forCompany($this->companyA->id)->late_count_limit);
+        $log = AuditLog::where('target_table', 'SYSTEM_SETTING')->where('action', 'update')->sole();
+        $this->assertSame(['late_count_limit' => 3], $log->old_values);
+        $this->assertSame(['late_count_limit' => 4], $log->new_values);
+    }
+
+    public function test_s2_value_read_before_update_is_not_reused(): void
+    {
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules())->assertOk();
+        $before = SystemSetting::forCompany($this->companyA->id);
+
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules(['late_threshold' => '09:45']))->assertOk();
+
+        $this->assertSame('09:40:00', $before->late_threshold);
+        $this->assertSame('09:45:00', SystemSetting::forCompany($this->companyA->id)->late_threshold);
+    }
+
+    public function test_saving_same_values_does_not_write_audit_log(): void
+    {
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules())->assertOk();
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules())->assertOk();
+
+        $this->assertSame(1, AuditLog::where('target_table', 'SYSTEM_SETTING')->count());
+    }
+
+    public function test_times_must_be_in_order_and_values_in_range(): void
+    {
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules([
+            'checkin_open_time' => '09:45',
+            'late_threshold' => '09:00',
+            'half_day_split' => '19:00',
+            'work_end' => '9.30',
+            'late_count_limit' => 0,
+            'reminder_minutes' => 500,
+        ]))->assertStatus(422)
+            ->assertJsonPath('code', 'VALIDATION_FAILED')
+            ->assertJsonValidationErrors(['checkin_open_time', 'late_threshold', 'half_day_split', 'work_end', 'late_count_limit', 'reminder_minutes']);
+
+        $this->as('sa')->putJson('/api/v1/system-settings/99999', $this->rules())->assertNotFound();
+        $this->assertSame(0, SystemSetting::count());
+    }
+
+    /** Feature 8: วันแจ้งเตือนต้องน้อยกว่าจำนวนวันทดลองงาน */
+    public function test_probation_alert_days_must_be_less_than_probation_days(): void
+    {
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules([
+            'probation_days' => 10, 'probation_alert_days' => 10, 'pre_probation_alert_days' => 20,
+        ]))->assertStatus(422)->assertJsonValidationErrors(['probation_alert_days', 'pre_probation_alert_days']);
+
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules(['probation_days' => 90]))
+            ->assertOk()->assertJsonPath('data.probation_days', 90);
+    }
+
+    /** Feature 9: วันแจ้งเตือนเหตุการณ์ใกล้ถึงต้องอยู่ระหว่าง 0–60 และบันทึกได้ */
+    public function test_upcoming_alert_days_is_validated_and_saved(): void
+    {
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules(['upcoming_alert_days' => 61]))
+            ->assertStatus(422)->assertJsonValidationErrors(['upcoming_alert_days']);
+
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules(['upcoming_alert_days' => 14]))
+            ->assertOk()->assertJsonPath('data.upcoming_alert_days', 14);
+    }
+}

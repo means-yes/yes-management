@@ -38,7 +38,7 @@
 
 ### Feature 4 · ลงเวลาและแก้เวลา (Attendance & Time Correction) · ATT
 
-- **ความหมาย:** การลงเวลาเข้าออกงานประจำวัน เวลางานคือ 9.30–18.30 ทุกเวลาในระบบยึดตามเวลาในแอปเท่านั้น ไม่ใช้เวลาจากเครื่องของพนักงาน เพื่อให้ทุกคนตรงกันและไม่เกิดปัญหาเวลาเครื่องไม่ตรงกัน พนักงานบันทึก check in ได้เมื่อต่อ Wi‑Fi บริษัทและอยู่ในรัศมี GPS ส่วน check out ไม่บังคับ ระบบคำนวณการสายให้อัตโนมัติ ถ้าเข้า 9.31–9.39 ครบ 3 ครั้งในปีปฏิทินเดียวกันนับเป็นขาดครึ่งเช้า 1 ครั้ง ถ้าเข้า 9.40 ขึ้นไปนับเป็นขาดครึ่งเช้าทันที หากลืมบันทึกหรือเวลาไม่ถูกต้อง พนักงานยื่นขอแก้เวลาได้ และ HR ยกเว้นการสายเป็นรายกรณีได้เมื่อมีเหตุจำเป็น ระบบคิดสายจาก "บันทึกเวลาเข้าออก" (work in / out) ของพนักงานคนนั้นในหน้า 3 ของฟอร์ม ซึ่งค่าเริ่มต้นคือ 9.30–18.30 เท่าเวลางานบริษัท และกำหนดเวลาเข้างานได้ 8.30–9.30 ช่วงสายเริ่มนับจากเวลาเข้างานของคนนั้นจนถึง 9.39 ส่วน 9.40 เป็นเกณฑ์ขาดครึ่งเช้าเท่ากันทุกคน ระบบรับ check in ตั้งแต่ 8.30 ไม่มีกะทำงานแยก **(แก้ 3 ธ.ค.)**
+- **ความหมาย:** การลงเวลาเข้าออกงานประจำวัน เวลางานคือ 9.30–18.30 ทุกเวลาในระบบยึดตามเวลาในแอปเท่านั้น ไม่ใช้เวลาจากเครื่องของพนักงาน เพื่อให้ทุกคนตรงกันและไม่เกิดปัญหาเวลาเครื่องไม่ตรงกัน พนักงานบันทึก check in ได้เมื่อต่อ Wi‑Fi บริษัทและอยู่ในรัศมี GPS ส่วน check out ไม่บังคับ ระบบคำนวณการสายให้อัตโนมัติ ถ้าเข้า 9.31–9.39 นับสาย 1 ครั้ง ยอดสายสะสมทั้งปีปฏิทินได้ไม่จำกัด และทุก 3 ครั้งนับเป็นขาดครึ่งเช้า 1 ครั้ง ถ้าเข้า 9.40 ขึ้นไปนับเป็นขาดครึ่งเช้าทันที หากลืมบันทึกหรือเวลาไม่ถูกต้อง พนักงานยื่นขอแก้เวลาได้ และ HR ยกเว้นการสายเป็นรายกรณีได้เมื่อมีเหตุจำเป็น ระบบคิดสายจาก "บันทึกเวลาเข้าออก" (work in / out) ของพนักงานคนนั้นในหน้า 3 ของฟอร์ม ซึ่งค่าเริ่มต้นคือ 9.30–18.30 เท่าเวลางานบริษัท และกำหนดเวลาเข้างานได้ 8.30–9.30 ช่วงสายเริ่มนับจากเวลาเข้างานของคนนั้นจนถึง 9.39 ส่วน 9.40 เป็นเกณฑ์ขาดครึ่งเช้าเท่ากันทุกคน ระบบรับ check in ตั้งแต่ 8.30 ไม่มีกะทำงานแยก **(แก้ 3 ธ.ค.)**
 - **ผู้ใช้งาน:** ทุกคนลงเวลาของตัวเอง · HR และ Admin ดูข้อมูลของทุกคนและยกเว้นการสายได้
 - **ตารางใน ER:** ATTENDANCE, TIME\_CORRECTION (หมวด D)
 
@@ -172,12 +172,20 @@
 | work\_start | time | เวลาเข้างาน | 09:30 |
 | work\_end | time | เวลาเลิกงาน | 18:30 |
 | late\_threshold | time | เข้าตั้งแต่เวลานี้ = ขาดครึ่งเช้าทันที · เวลาตายตัวเท่ากันทุกคน ไม่เลื่อนตาม work\_in\_time · หลังเวลานี้ยกเว้นได้เฉพาะเหตุสุดวิสัย **(ยืนยัน 3 ธ.ค.)** | 09:40 |
-| late\_count\_limit | int | สาย (หลัง work\_in\_time ถึง 09:39:59) ครบกี่ครั้งนับเป็นขาดครึ่งเช้า 1 ครั้ง · นับสะสมรายปีปฏิทิน **(ยืนยัน 3 ธ.ค.)** | 3 |
+| late\_count\_limit | int | สาย (หลัง work\_in\_time ถึง 09:39:59) ทุกกี่ครั้งนับเป็นขาดครึ่งเช้า 1 ครั้ง · ยอดสายสะสมรายปีปฏิทินนับต่อเนื่องไม่จำกัด **(ยืนยัน 3 ธ.ค. · ยืนยันยอดสะสมไม่จำกัด 14 ธ.ค.)** | 3 |
 | reminder\_minutes | int | เตือน check in ก่อนเข้างานกี่นาที นับถอยจาก work\_in\_time ของแต่ละคน (ไม่เตือน check out) **(ยืนยัน 3 ธ.ค.)** | 10 |
 | checkin\_open\_time | time | เวลาแรกที่ระบบรับ check in ก่อนหน้านี้ปฏิเสธ · เป็นขอบล่างของ work\_in\_time **(เพิ่ม 3 ธ.ค.)** | 08:30 |
 | half\_day\_split | time | เวลาแบ่งครึ่งเช้า / ครึ่งบ่าย **(เพิ่ม 3 ธ.ค.)** | 12:30 |
+| leave\_hours\_per\_day | numeric(3,1) | ชั่วโมงทำงานต่อวันสำหรับลารายชั่วโมง: วันลาที่หัก = ชั่วโมงที่ลา ÷ ค่านี้ · seed 8 **(เพิ่ม 11 ธ.ค. ทีมตกลง)** | 8 |
 | approval\_deadline\_days | int | ต้องอนุมัติคำขอลาและแก้เวลาก่อนสิ้นเดือนกี่วัน **(เพิ่ม 3 ธ.ค.)** | 3 |
 | carry\_over\_until | varchar | วันสุดท้ายที่ใช้พักร้อนยกมาได้ รูปแบบ MM-DD **(เพิ่ม 3 ธ.ค.)** · ยังไม่ทราบค่าจริง | 03-31 |
+| pre\_probation\_days | int | จำนวนวันทดลองช่วงแรกของคนต่างชาติ · 1–365 **(เพิ่ม 9 ธ.ค. ตาม จ.1 ข้อ A5)** | 15 |
+| pre\_probation\_alert\_days | int | แจ้ง HR ก่อนครบช่วงแรกกี่วัน · ต้องน้อยกว่า pre\_probation\_days **(เพิ่ม 9 ธ.ค.)** | 5 |
+| probation\_days | int | จำนวนวันทดลองงาน · 1–365 **(เพิ่ม 9 ธ.ค.)** | 119 |
+| probation\_alert\_days | int | แจ้ง HR ก่อนครบทดลองงานกี่วัน · ต้องน้อยกว่า probation\_days **(เพิ่ม 9 ธ.ค.)** | 20 |
+| upcoming\_alert\_days | int | แจ้งเตือนวันหยุด วันเกิด และวันลาที่ใกล้ถึงบนหน้าที่มีปฏิทินล่วงหน้ากี่วัน (Feature 9 ปฏิทินรวม) · 0–60 · 0 = เฉพาะวันนี้ · seed 7 **(เพิ่ม 14 ธ.ค. ทีมตกลง)** | 7 |
+
+ค่าทดลองงานมีผลกับรอบที่เริ่มหลังบันทึก รอบที่เริ่มไปแล้วใช้จำนวนวันที่เก็บไว้ใน PROBATION.days
 
 #### HOLIDAY\_CALENDAR · หมวด A
 
@@ -202,6 +210,9 @@
 | calendar\_id | int | FK → HOLIDAY\_CALENDAR | 1 |
 | holiday\_date | date | วันหยุด · ห้ามซ้ำในปฏิทินเดียวกัน | 2027-04-13 |
 | name | varchar | ชื่อวันหยุด | วันสงกรานต์ |
+| type | varchar | public (วันหยุดราชการ) / substitute (วันหยุดชดเชย) / company (วันหยุดของบริษัท) **(เพิ่ม 8 ธ.ค. ตาม ADR-0007)** | public |
+| source | varchar | google (นำเข้าอัตโนมัติ) / manual (HR เพิ่มหรือแก้เอง) · การนำเข้าซ้ำแทนที่เฉพาะแถว google **(เพิ่ม 8 ธ.ค. ตาม ADR-0007)** | google |
+| thai_holiday_id | int | FK → รายการวันสำคัญของไทย (`thai_holidays`) · NULL เมื่อ HR เพิ่มเอง **(เพิ่ม 8 ธ.ค. ตาม ADR-0007)** | 3 |
 
 #### OFFICE\_LOCATION · หมวด A
 
@@ -285,8 +296,8 @@
 | employee\_id | int | FK → EMPLOYEE · UNIQUE | 23 |
 | role\_id | int | FK → ROLE | 5 |
 | email | varchar | UNIQUE · อีเมลโดเมนบริษัทเท่านั้น · ใช้ login | somchai@yesweb.com |
-| password\_hash | varchar | เก็บแบบ hash เท่านั้น ห้ามเก็บรหัสจริง · NULL จนกว่าจะตั้งรหัส | $2b$12$… |
-| email\_verified | boolean | true เมื่อยืนยันอีเมลแล้ว · DEFAULT false | true |
+| password\_hash | varchar | เก็บแบบ hash เท่านั้น ห้ามเก็บรหัสจริง · NULL จนกว่าจะตั้งรหัส · ใน migration ใช้ชื่อคอลัมน์ `password` ของ Laravel **(แก้ 3 ธ.ค.)** | $2b$12$… |
+| email\_verified | boolean | true เมื่อยืนยันอีเมลแล้ว · ใน migration ใช้ `email_verified_at` (timestamp, NULL = ยังไม่ยืนยัน) ของ Laravel เพื่อรู้วันที่ยืนยันด้วย **(แก้ 3 ธ.ค.)** | true |
 | is\_active | boolean | false = ปิดบัญชี login ไม่ได้ · DEFAULT true | true |
 
 #### ROLE · หมวด B
@@ -352,11 +363,12 @@
 | period\_id | int | FK → EMPLOYMENT\_PERIOD · รอบการจ้างที่ทดลองงานนี้สังกัด **(เพิ่ม 3 ธ.ค.)** | 30 |
 | stage | varchar | pre\_probation (คนต่างชาติ 15 วัน) / probation (119 วัน) · UNIQUE คู่กับ period\_id (เดิมคู่กับ employee\_id ซึ่งรองรับการกลับมาร่วมงานไม่ได้) **(แก้ 3 ธ.ค.)** | probation |
 | status | varchar | in\_probation (ทดลองงาน) / passed (ผ่าน) / failed (ไม่ผ่าน) · ไม่มีการขยายเวลาทดลองงาน | in\_probation |
-| days | int | 15 (stage = pre\_probation) / 119 (stage = probation) · นับทุกวันรวมวันหยุด | 119 |
+| days | int | 15 (stage = pre\_probation) / 119 (stage = probation) · นับทุกวันรวมวันหยุด · คัดลอกจาก SYSTEM\_SETTING ตอนเริ่มรอบ **(แก้ 9 ธ.ค.)** | 119 |
 | start\_date | date | = start\_date ของรอบการจ้างใน EMPLOYMENT\_PERIOD · รอบ 119 วันของคนต่างชาติเริ่มวันถัดจากผ่านช่วง 15 วัน **(แก้ 3 ธ.ค.)** | 2027-01-04 |
 | end\_date | date | วันครบทดลองงาน (นับวันเริ่มเป็นวันที่ 1) | 2027-05-02 |
-| alert\_date | date | end\_date − 20 วัน (stage = probation) / − 5 วัน (stage = pre\_probation) · วันที่ส่งแจ้งเตือน | 2027-04-13 |
+| alert\_date | date | end\_date − 20 วัน (stage = probation) / − 5 วัน (stage = pre\_probation) · วันที่ส่งแจ้งเตือน **(แก้ตัวอย่าง 9 ธ.ค. จาก 2027-04-13 ซึ่งเป็น − 19 วัน)** | 2027-04-12 |
 | result | varchar | ผลประเมินหรือหมายเหตุ · NULL จนกว่าจะประเมิน | ผ่าน |
+| alerted\_at | datetime | เวลาที่ส่งอีเมลแจ้ง HR แล้ว · NULL = ยังไม่ส่ง ใช้กันส่งซ้ำ **(เพิ่ม 9 ธ.ค.)** | 2027-04-12 08:00 |
 
 ### หมวด C · การจ้างงาน (3 ตาราง)
 
@@ -371,7 +383,8 @@
 | company\_id | int | FK → COMPANY · เลือกบริษัทที่บันทึกไว้ ระบบกรอกข้อมูลติดต่อที่ทำงานให้ · พนักงาน 1 คนสังกัดได้ 1 บริษัท (employee\_id เป็น UNIQUE) **(ยืนยัน 3 ธ.ค.)** | 1 |
 | team\_id | int | FK → TEAM · สังกัด | 3 |
 | position\_id | int | FK → POSITION · ตำแหน่ง | 7 |
-| location\_id | int | FK → OFFICE\_LOCATION · สถานที่ทำงาน | 1 |
+| location\_id | int | FK → OFFICE\_LOCATION · ไม่ใช้ผูกจุดรายคนแล้ว (11 ธ.ค. 2569) เก็บเป็น NULL | NULL |
+| work\_place | varchar(10) | สถานที่ทำงาน: office (บริษัทที่สังกัด · ค่าเริ่มต้น) / wfh (Work From Home · check in ไม่ตรวจจุดลงเวลา) · ทีมตกลง 11 ธ.ค. 2569 | office |
 | job\_level | varchar | ระดับตำแหน่ง เลือก 1 ใน 5 ระดับเดียวกับตาราง Role ใน Feature 1: ผู้บังคับบัญชา / CEO · ผู้อำนวยการ / Director · ผู้จัดการ / Manager · หัวหน้าทีม / Team Lead · พนักงาน | หัวหน้าทีม / Team Lead |
 | start\_date | date | วันเริ่มงาน · ใช้นับทดลองงานและอายุงาน | 2027-01-04 |
 
@@ -452,11 +465,12 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | name | varchar | UNIQUE · ลาป่วย / ลากิจ / พักร้อน ฯลฯ | ลาป่วย |
 | team\_overlap\_ok | boolean | true = ลาซ้อนกับคนในทีมได้ (ลาป่วย) | true |
 | cert\_required\_days | int | ลาติดกันกี่วันต้องแนบใบรับรองแพทย์ · NULL = ไม่ต้องแนบ | 3 |
-| default\_days | numeric | โควตาตั้งต้นต่อปี | 3 (ลากิจ) |
+| default\_days | numeric | วันลาที่ได้รับค่าจ้างต่อปี (โควตา) **(ความหมายปรับ 11 ธ.ค.)** | 3 (ลากิจ) |
+| max\_days | numeric(5,1) | วันลาสูงสุดต่อปีรวมลาไม่รับค่าจ้าง ต้องไม่น้อยกว่า default\_days · NULL = ไม่จำกัด · เท่ากับ default\_days = ไม่มีลาไม่รับค่าจ้าง · ส่วนที่เกิน default\_days เป็นลาไม่รับค่าจ้าง **(เพิ่ม 11 ธ.ค. ทีมตกลง)** | 120 (ลาคลอด) |
 | probation\_exempt | boolean | true = ใช้ได้ระหว่างทดลองงานโดยไม่ต้องรอผ่านโปร · DEFAULT false **(เพิ่ม 3 ธ.ค.)** | true (ลาคลอด) |
 | counts\_holidays | boolean | true = วันหยุดในช่วงลานับเป็นวันลาด้วย (ลาคลอดตามกฎหมายแรงงาน) · DEFAULT false **(เพิ่ม 3 ธ.ค.)** | true (ลาคลอด) |
 
-ข้อมูลตั้งต้น (seed): พักร้อน, ลากิจ, ลาป่วย และลาคลอด **(เพิ่ม 3 ธ.ค.)** · ลาคลอด `default_days` = 120, `probation_exempt` = true, `counts_holidays` = true และ `team_overlap_ok` = true (ยืนยัน 3 ธ.ค. 2569) · ตัด `is_paid` ออกแล้ว เพราะระบบไม่มีการเงินเกี่ยวข้อง
+ข้อมูลตั้งต้น (seed): พักร้อน, ลากิจ, ลาป่วย และลาคลอด **(เพิ่ม 3 ธ.ค.)** · ลาคลอด `probation_exempt` = true, `counts_holidays` = true และ `team_overlap_ok` = true (ยืนยัน 3 ธ.ค. 2569) · ตั้งแต่ 11 ธ.ค. 2569 (ทีมตกลง แทนการตัด `is_paid` เดิม): ลาคลอดรับค่าจ้าง `default_days` = 60 ลาได้สูงสุด `max_days` = 120 · ลากิจรับค่าจ้าง 3 วัน `max_days` = NULL (ลาไม่รับค่าจ้างได้ไม่จำกัด) · พักร้อน 6/6 และลาป่วย 30/30 ไม่มีลาไม่รับค่าจ้าง · ประเภทที่ยังไม่มีสิทธิ์ (ทดลองงาน หรืออายุงานไม่ถึง) ลาไม่รับค่าจ้างก็ไม่ได้
 
 #### LEAVE\_QUOTA · หมวด D
 
@@ -469,7 +483,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | leave\_type\_id | int | FK → LEAVE\_TYPE · UNIQUE คู่กับ employee\_id + year | 3 |
 | year | int | ปีของโควตา · รีเซ็ต 31 ธ.ค. 23:59:59 | 2027 |
 | entitled\_days | numeric | สิทธิ์ทั้งปี · 0 ระหว่างทดลองงาน ยกเว้นประเภทที่ probation\_exempt = true | 6 |
-| used\_days | numeric | ใช้ไปแล้ว · ลาครึ่งวัน = 0.5 · DEFAULT 0 | 1.5 |
+| used\_days | numeric(7,3) | ใช้ไปแล้วเฉพาะวันที่ได้รับค่าจ้าง · ลาครึ่งวัน = 0.5 · ลารายชั่วโมงเป็นเศษของวัน · DEFAULT 0 **(ทศนิยม 3 ตำแหน่ง 11 ธ.ค.)** | 1.5 |
 | carried\_days | numeric | ยกมาจากปีก่อน (พักร้อน) · ใช้ได้ถึง SYSTEM\_SETTING.carry\_over\_until แล้วหมดสิทธิ์ ไม่สะสมข้ามปี · DEFAULT 0 | 0 |
 | source | varchar | auto (ระบบสร้าง) / manual (HR เพิ่มด้วยตนเอง) | auto |
 
@@ -485,10 +499,20 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | approver\_id | int | FK → USER\_ACCOUNT · NULL ระหว่างรออนุมัติ | 2 |
 | start\_date | date | วันเริ่มลา | 2027-03-10 |
 | end\_date | date | วันสิ้นสุด · ต้องไม่ก่อน start\_date | 2027-03-10 |
-| period | varchar | full / am (9.30–12.30) / pm (12.30–18.30) | am |
+| period | varchar | full (1 วันขึ้นไป · หน้าจอแยกเป็น "เต็มวัน" ที่ล็อกวันเดียว และ "หลายวัน") / am (เข้างาน–half\_day\_split) / pm (half\_day\_split–เลิกงาน) / hourly (รายชั่วโมง **เพิ่ม 11 ธ.ค.**) | am |
+| start\_time | time | ลารายชั่วโมง: เวลาเริ่ม ภายในเวลางาน · NULL = ไม่ใช่รายชั่วโมง **(เพิ่ม 11 ธ.ค.)** | 10:30 |
+| end\_time | time | ลารายชั่วโมง: เวลาสิ้นสุด ห่างจากเวลาเริ่มเป็นจำนวนเต็มชั่วโมง และน้อยกว่า leave\_hours\_per\_day **(เพิ่ม 11 ธ.ค.)** | 12:30 |
+| hours | numeric(4,1) | ลารายชั่วโมง: จำนวนชั่วโมง **(เพิ่ม 11 ธ.ค.)** | 2 |
 | reason | text | เหตุผลการลา | ไปธุระส่วนตัว |
 | reason\_edit\_count | int | แก้เหตุผลได้สูงสุด 1 ครั้ง · DEFAULT 0 | 0 |
-| status | varchar | pending / need\_reason / approved / rejected | pending |
+| status | varchar | pending / need\_reason / approved / rejected / cancelled · cancelled = พนักงานยกเลิกก่อนพิจารณา หรือระบบยกเลิกเมื่อยื่นเต็มวันแทน **(เพิ่ม 10 ธ.ค. จาก A3)** | pending |
+| days | numeric(7,3) | จำนวนวันที่หักตอนยื่น (ไม่นับเสาร์-อาทิตย์และวันหยุด ยกเว้น counts\_holidays · รายชั่วโมง = hours ÷ leave\_hours\_per\_day) · NULL = ใบที่ยื่นก่อนมีคอลัมน์นี้ ระบบคำนวณจากปฏิทินแทน **(เพิ่ม 10 ธ.ค. จาก A3 · ทศนิยม 3 ตำแหน่ง 11 ธ.ค.)** | 1.5 |
+| paid\_days | numeric(7,3) | วันที่ได้รับค่าจ้าง (หัก LEAVE\_QUOTA.used\_days) · แยกตอนยื่นและคำนวณใหม่ตอนอนุมัติ · NULL = ใบก่อน 11 ธ.ค. นับรับค่าจ้างทั้งใบ **(เพิ่ม 11 ธ.ค.)** | 3 |
+| unpaid\_days | numeric(7,3) | วันที่ไม่ได้รับค่าจ้าง = days − paid\_days ไม่เกิน LEAVE\_TYPE.max\_days **(เพิ่ม 11 ธ.ค.)** | 2 |
+| original\_period | varchar | ลาครึ่งวันกลับไม่ทัน: period ของใบครึ่งวันเดิมที่ใบเต็มวันนี้ยื่นแทน · NULL = ใบปกติ **(เพิ่ม 10 ธ.ค. จาก A3)** | am |
+| period\_change\_reason | text | เหตุผลที่เปลี่ยนจากครึ่งวันเป็นเต็มวัน · บังคับเมื่อมี original\_period **(เพิ่ม 10 ธ.ค. จาก A3)** | ไข้ขึ้นช่วงบ่าย |
+
+ยื่นลาได้ทั้งปีปัจจุบันและปีหน้า โดยใบหนึ่งต้องอยู่ในปีเดียว และใช้ LEAVE\_QUOTA ของปีนั้น ระบบสร้างโควตาของปีหน้าเมื่อมีการใช้ครั้งแรก **(ตกลง 10 ธ.ค. จาก A12)**
 
 #### ATTACHMENT · หมวด D
 
@@ -528,10 +552,11 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | company\_id | int | FK → COMPANY | 1 |
 | holder\_id | int | FK → EMPLOYEE · ผู้ถือครอง · NULL = อยู่คลัง | 23 |
 | name | varchar | ชื่อทรัพย์สิน | MacBook Pro 14 |
-| type | varchar | ประเภท | Notebook |
-| status | varchar | available / in\_use / repair / retired | in\_use |
+| type | varchar | laptop / monitor / tablet / accessory (A7 · ตกลง 11 ธ.ค. 2569) | laptop |
+| status | varchar | available / in\_use / repair / retired (API แสดง in\_use เป็น borrowed) | in\_use |
 | condition | varchar | สภาพ | ดี |
 | warranty\_end | date | วันหมดประกัน · NULL ได้ | 2028-06-30 |
+| assigned\_at | date | วันที่รับมอบให้ผู้ถือครองปัจจุบัน · NULL เมื่ออยู่คลัง (A7 · ตกลง 11 ธ.ค. 2569) | 2027-01-15 |
 
 #### ASSET\_REQUEST · หมวด E
 
@@ -543,9 +568,14 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | asset\_id | int | FK → ASSET | 42 |
 | employee\_id | int | FK → EMPLOYEE · ผู้ยื่น | 23 |
 | approver\_id | int | FK → USER\_ACCOUNT · NULL ระหว่างรออนุมัติ | 3 |
-| type | varchar | borrow / return / change (เปลี่ยน = คืนชิ้นเดิมแล้วยืมชิ้นใหม่) | change |
+| type | varchar | borrow / return / change (เปลี่ยน = คืนชิ้นเดิมแล้วยืมชิ้นใหม่ · API แสดง change เป็น replace) | change |
 | reason | text | เหตุผล | จอเดิมเสีย |
 | status | varchar | pending / approved / rejected | pending |
+| replacement\_asset\_id | int | FK → ASSET · ชิ้นใหม่ที่จ่ายแทน (คำขอเปลี่ยน) · NULL ได้ (A8 · ตกลง 11 ธ.ค. 2569) | 57 |
+| returned\_status | varchar | available / repair / retired · สถานะของชิ้นที่รับคืน บันทึกตอนอนุมัติคืนหรือเปลี่ยน · NULL ได้ (A8) | repair |
+| returned\_condition | varchar | สภาพของชิ้นที่รับคืน · NULL ได้ (A8) | จอมีจุดสีเพี้ยน |
+
+คำขอที่ยังรออนุมัติบนทรัพย์สินชิ้นเดียวกัน (เป็นชิ้นหลักหรือชิ้นที่ขอเปลี่ยนเป็น) มีได้ 1 รายการ (A8)
 
 #### AUDIT\_LOG · หมวด E
 
@@ -554,11 +584,15 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
 | audit\_id | int | PRIMARY KEY | 5012 |
-| user\_id | int | FK → USER\_ACCOUNT · ผู้กระทำ | 3 |
+| user\_id | int | FK → USER\_ACCOUNT · ผู้กระทำ · NULL = ระบบ | 3 |
+| company\_id | int | FK → COMPANY · บริษัทของข้อมูลที่ถูกแก้ ใช้กับคอลัมน์บริษัทในหน้าประวัติระบบ · NULL ได้ **(เพิ่ม 8 ธ.ค.)** | 1 |
 | action | varchar | create / update / delete | update |
-| target\_table | varchar | ตารางที่ถูกแก้ | EMPLOYEE\_ORG |
+| target\_table | varchar | ชื่อตารางตาม ER เช่น USER\_ACCOUNT | EMPLOYEE\_ORG |
 | target\_id | int | id ของแถวที่ถูกแก้ | 23 |
-| acted\_at | timestamp | DEFAULT now() | 2027-03-02 11:05 |
+| old\_values | json | ค่าก่อนแก้ (เฉพาะฟิลด์ที่เปลี่ยน) ใช้กับปุ่ม "ดู Diff ก่อน–หลัง" · NULL ได้ **(เพิ่ม 8 ธ.ค.)** | {"role": "EMP"} |
+| new\_values | json | ค่าหลังแก้ · NULL ได้ **(เพิ่ม 8 ธ.ค.)** | {"role": "LEAD"} |
+| reason | text | เหตุผล เช่น การแต่งตั้ง Admin / Super admin (บังคับ) หรือการยกเว้นสาย · NULL ได้ **(เพิ่ม 8 ธ.ค.)** | เลื่อนตำแหน่ง |
+| acted\_at | timestamp | DEFAULT now() · แถวที่บันทึกแล้วแก้หรือลบไม่ได้ | 2027-03-02 11:05 |
 
 #### NOTIFICATION\_SETTING · หมวด E
 
@@ -642,6 +676,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - คำตอบรอบถัดมา (3 ธ.ค.): เศษครั้งสายเริ่มนับใหม่ทุกปี, ลาคลอดนับรวมวันหยุด (`counts_holidays`) และลาซ้อนในทีมได้, แจ้งเตือน check in 10 นาทีก่อน `work_in_time` ของแต่ละคน, เพิ่ม EMPLOYMENT_PERIOD เก็บประวัติผู้กลับมาร่วมงาน และ PROBATION ผูกกับรอบการจ้าง (`period_id`)
 - คำตอบรอบที่ 3 (3 ธ.ค.): ขาดครึ่งเช้าที่ 09:40 เท่ากันทุกคน หลังจากนั้นยกเว้นได้เฉพาะเหตุสุดวิสัย, ผู้กลับมาร่วมงานนับเป็นรอบใหม่ทั้งทดลองงานและอายุงาน
 - คำตอบรอบที่ 4 (3 ธ.ค.): เวลางานบริษัทยังเป็น 9.30–18.30 ระบบรับ check in ตั้งแต่ 08:30 (`checkin_open_time`), `work_in_time` กำหนดได้ 08:30–09:30 และช่วงสายเริ่มนับจาก `work_in_time` ของแต่ละคน
+- ปรับ (10 ธ.ค.): ผู้ดูแลโครงการตัดสินให้ทุกคนคิดสายจาก SYSTEM_SETTING.`work_start` ของบริษัท เพื่อให้ค่าที่ CEO แก้มีผลกับทุกคน · EMPLOYMENT.`work_in_time` / `work_out_time` ยังอยู่ใน schema แต่ไม่ถูกใช้คิดสาย (ไม่มี migration)
 
 ภาพรายหมวด A–E ในเอกสารต้นฉบับอัปเดตเป็น 32 ตารางแล้ว (3 ธ.ค.) เหลือภาพรวมทั้งระบบที่ยังเป็นฉบับ 29 ตาราง
 
@@ -659,8 +694,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 
 | # | เรื่อง | ข้อเสนอ |
 |---|---|---|
-| 1 | AUDIT_LOG ยังเป็นข้อเสนอในเอกสาร และเก็บแค่ว่าแก้ตารางใด ไม่เก็บค่าก่อนและหลัง | หากทำ ให้เพิ่ม `old_values` และ `new_values` (json) เพราะ Super admin อนุมัติเพียงคนเดียว จึงต้องตรวจย้อนหลังได้ว่าแก้อะไร |
-| 2 | `carry_over_until` เก็บไว้ที่ SYSTEM_SETTING (วันเดียวกันทุกคน) | หากแต่ละคนมีวันหมดอายุต่างกัน ให้ย้ายไปเป็น `carried_expires_on` ใน LEAVE_QUOTA |
+| 1 | `carry_over_until` เก็บไว้ที่ SYSTEM_SETTING (วันเดียวกันทุกคน) | หากแต่ละคนมีวันหมดอายุต่างกัน ให้ย้ายไปเป็น `carried_expires_on` ใน LEAVE_QUOTA |
 
 ### ข. ข้อที่ต้องถามผู้ดูแลโครงการ
 
@@ -668,8 +702,51 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 
 ### ค. ตารางที่ Laravel สร้างให้เอง (ไม่อยู่ใน ER)
 
+ตารางเพิ่มของ ADR-0007 ที่ไม่อยู่ใน ER: `thai_holidays` (รายการวันสำคัญของไทยตามชื่อวัน · `name` UNIQUE, `kind` = public / observance) และ `company_thai_holidays` (บริษัทหยุดวันนั้นหรือไม่ · UNIQUE `company_id` + `thai_holiday_id`, `observed` boolean)
+
+migration ที่สร้างแล้ว (8 ธ.ค. 2569): `roles`, `employees` (เฉพาะ `employee_code` และ `status`), `users`, `companies`, `audit_logs`, `positions`, `teams`, `office_locations` (Feature 2), `system_settings` (ยังไม่มี `carry_over_until` ตามหัวข้อ ก.), `leave_types` (ยังไม่มี `is_active` ตาม จ.1 ข้อ A4) (Feature 14), `employee_profiles`, `employee_contacts`, `employee_addresses`, `emergency_contacts`, `employments` (ยังไม่มี `calendar_id` จนกว่าจะมี HOLIDAY_CALENDAR ใน Feature 9), `employment_periods` (Feature 3), `holiday_calendars`, `holidays` และ `employments.calendar_id` (Feature 9), `attendances` และ `time_corrections` (Feature 4 · 10 ธ.ค. ตาม ER โดยยังไม่มีคอลัมน์ของ จ.1 ข้อ A1, A2 · `attendances.status` เป็น NULL ได้เฉพาะแถวว่างที่สร้างให้คำขอแก้เวลาของวันที่ยังไม่ check in), `leave_quotas` (Feature 6 · 10 ธ.ค. ตาม ER · `carried_days` ยังไม่ใช้จนกว่าหัวข้อ ก. จะตัดสินใจ), `leave_requests` และ `attachments` (Feature 5 · 10 ธ.ค. ตาม ER และเพิ่ม `days`, `original_period`, `period_change_reason` กับสถานะ cancelled ตามข้อ A3 ที่ทีมตกลง 10 ธ.ค. · `attachments` เพิ่ม `original_name` สำหรับแสดงชื่อไฟล์ และ `file_url` เก็บที่อยู่ใน storage ส่วนตัวแบบเข้ารหัส), `approval_logs` (Feature 7 · 10 ธ.ค. ตาม ER · ตอนนี้ใช้ `request_type` = leave และ time_correction) และ `employee_orgs` (`employee_id`, `company_id`, `team_id`, `position_id`, `location_id`, `work_place`, `job_level`, `start_date` · คอลัมน์หลัง `company_id` เป็น NULL ได้ เพราะบัญชีที่สร้างก่อน Feature 3 ยังไม่มีข้อมูลเหล่านี้ ส่วนพนักงานที่เพิ่มผ่านฟอร์มต้องกรอกครบยกเว้น `team_id` · ตั้งแต่ 11 ธ.ค. 2569 ไม่ผูกจุด check in รายคน ฟอร์มไม่ส่ง `location_id` และระบบเก็บเป็น NULL เพราะ check in ได้ทุกจุดของบริษัท · `work_place` เพิ่ม 11 ธ.ค. 2569 ค่าเริ่มต้น office)
+
+ค่าที่เก็บในคอลัมน์ตัวเลือกของ Feature 3 ใช้รหัสภาษาอังกฤษแทนข้อความภาษาไทยในตัวอย่างของ ER เพื่อไม่ให้การแก้คำบนหน้าจอกระทบข้อมูลเดิม รายการเต็มอยู่ที่ `GET /api/v1/employees/options`: `job_level` = ceo / director / manager / team_lead / staff · `employee_type` = permanent / part_time / probationary / intern / contract · `employment_type` = hourly / daily / monthly · `manpower_type` = new / replacement
+
 USER_ACCOUNT ใช้ตาราง `users` ของ Laravel โดยเพิ่มคอลัมน์ตาม ER (ดู ADR-0003) ส่วนตารางต่อไปนี้มาจาก Laravel และไม่ต้องออกแบบเพิ่ม: `password_reset_tokens`, `sessions`, `cache`, `jobs`, `failed_jobs` (ใช้กับ queue ของอีเมลแจ้งเตือน) และ `personal_access_tokens` (หากใช้ Sanctum แบบ token)
 
 ### ง. พักไว้ก่อน (ผู้ดูแลโครงการแจ้งว่ายังไม่ต้องถาม)
 
 - **วันหมดอายุพักร้อนที่ยกมา:** "ยกไปใช้ได้ถึงวันที่กำหนด" ยังไม่กำหนดวันที่ `carry_over_until` ใน seed จึงเป็นค่าตัวอย่าง ห้ามเปิดใช้การหมดอายุพักร้อนยกมาจนกว่าจะได้ค่าจริง
+
+### จ. เทียบกับหน้าออกแบบ UI/UX (mockup) · 8 ธ.ค. 2569
+
+หน้าออกแบบ: https://bomzintern-yes.github.io/yes-mockup.github.io/dashboard.html (15 หน้า เลือก role และบริษัทได้ด้วย `?role=SA|ADMIN|HR|LEAD|EMP&company=C1|C2`) ทุกข้อด้านล่างยังเป็นข้อเสนอ ห้ามนำไปเขียน migration จนกว่าทีมจะตกลง เมื่อตกลงแล้วให้แก้ตารางด้านบนและลบข้อนั้นออก
+
+#### จ.1 mockup ต้องใช้ข้อมูลที่ ER ยังไม่มี (ไม่ขัดกับที่ตกลงไว้)
+
+| # | ตาราง | หน้า mockup | สิ่งที่หน้าจอต้องใช้ | ข้อเสนอ |
+| --- | --- | --- | --- | --- |
+| A1 | ATTENDANCE | attendance | สถานะ "ขาดงาน / ลืมลงเวลา" และ "ลา", ตัวกรอง "สาย (ยังไม่ยกเว้น)" กับ "ยกเว้นสายแล้ว", ระยะห่าง GPS ("ห่าง 38 ม.") | เพิ่มค่า `absent` และ `leave` ใน `status` · เพิ่ม `is_exempt` (boolean), `exempted_by` (FK → USER_ACCOUNT), `check_in_lat`, `check_in_lng`, `distance_m` เพื่อเก็บหลักฐานตอน check in ตามหัวข้อความเสี่ยง GPS ในอาคาร |
+| A2 | TIME_CORRECTION | attendance (ฟอร์มขอแก้เวลา) | ขอแก้วันที่ไม่มีการลงเวลาเลย, เหตุผลหลักแบบตัวเลือก + รายละเอียด, แสดง "เวลาเดิม → เวลาที่ขอแก้" | `attendance_id` NULL ได้ แล้วเพิ่ม `employee_id` และ `work_date` · เพิ่ม `reason_category` (forgot_check_in / wrong_time / system_error / offsite / other) · เพิ่ม `old_check_in`, `old_check_out` เก็บเวลาเดิมตอนยื่น |
+| A4 | LEAVE_TYPE | settings แท็บ 2 | คอลัมน์ "เปิดใช้งาน" | เพิ่ม `is_active` (boolean) · seed ลาป่วย `default_days` = 30 (mockup ยังเขียน TBD) |
+| A5 | SYSTEM_SETTING | settings แท็บ 1 | จำนวนครั้งแก้เหตุผลใบลา | เพิ่ม `reason_edit_limit` (1) · ส่วนจำนวนวันทดลองงานและวันแจ้งเตือน ทีมตกลงแล้ว 9 ธ.ค. และย้ายไปตาราง SYSTEM_SETTING ด้านบน |
+| A6 (ทำแล้ว 8 ธ.ค.) | HOLIDAY | holidays | คอลัมน์ "ประเภท" และ "แหล่งข้อมูล" | รับใน ADR-0007: `type` (public / substitute / company) และ `source` (google / manual แทน import เพราะแหล่งนำเข้าคือ feed ของ Google) |
+| A9 (ทำแล้ว 8 ธ.ค.) | AUDIT_LOG | audit-log, accounts, attendance | ปุ่ม "ดู Diff ก่อน–หลัง", คอลัมน์บริษัท, เหตุผลการแต่งตั้ง role และเหตุผลยกเว้นสาย | เพิ่ม `old_values`, `new_values` (json), `company_id`, `reason` · ข้อนี้ตอบหัวข้อ ก. ข้อ 1 ว่าต้องเก็บค่าก่อนและหลังแก้ |
+| A10 | REPORT_TEMPLATE | reports | ขอบเขต "ใช้ร่วมกันทั้ง 2 บริษัท" และคอลัมน์สถานะ | `company_id` NULL ได้ (NULL = ใช้ทั้ง 2 บริษัท) · ใช้ `is_active` เป็นสถานะ |
+| A11 | USER_ACCOUNT | employees ขั้นที่ 2 | อีเมลบริษัทต้องเป็น `@yesweb.com` | ตรวจโดเมนอีเมลตอนสร้างบัญชี โดยอ่านโดเมนจากการตั้งค่า (ไม่ hard-code) ข้อนี้ตอบเรื่องโดเมนอีเมลที่ค้างอยู่ |
+| A13 | LEAVE_TYPE | settings แท็บ 2 | Feature 6 ต้องรู้ว่าประเภทใดต้องทำงานครบ 1 ปีก่อนได้สิทธิ์ (พักร้อน) ตอนนี้โค้ดระบุด้วยชื่อ "พักร้อน" ซึ่งพังถ้าเปลี่ยนชื่อ | เพิ่ม `min_service_months` (int · DEFAULT 0 · seed พักร้อน = 12) แล้วให้ `QuotaRule` อ่านจากคอลัมน์นี้ |
+
+#### จ.2 mockup ขัดกับที่ตกลงไว้
+
+ผู้ใช้ตัดสินใจเมื่อ 8 ธ.ค. 2569 ให้ยึดกฎเดิมในเอกสารทุกข้อด้านล่าง ส่วน mockup ใช้เป็นแบบอ้างอิงว่า Backend ต้องมีข้อมูลครบพอแสดงผลทุกหน้า
+
+| # | เรื่อง | mockup | ที่ตกลงไว้ | กระทบ |
+| --- | --- | --- | --- | --- |
+| B1 | รอบนับการสาย | สะสมรายเดือน รีเซ็ตทุกวันที่ 1 (หน้า attendance, dashboard, settings) | สะสมรายปีปฏิทิน (ผู้ดูแลโครงการยืนยัน 3 ธ.ค.) | กฎคำนวณ Feature 4 และเทสต์ L5, L10, L11 |
+| B2 | ลาคลอด | 98 วัน (TBD) | 120 วัน ตามกฎหมายแรงงาน (ยืนยัน 3 ธ.ค.) | seed LEAVE_TYPE |
+| B3 | การรับค่าจ้างของประเภทลา | มีตัวเลือก Paid / Unpaid | ตัด `is_paid` เพราะระบบไม่มีการเงิน (ยืนยัน 3 ธ.ค.) · **เปลี่ยน 11 ธ.ค. (ทีมตกลง):** ใช้ `default_days` = วันรับค่าจ้าง และเพิ่ม `max_days` = วันสูงสุดรวมไม่รับค่าจ้าง แทน `is_paid` · ใบลาเก็บ `paid_days` / `unpaid_days` | LEAVE_TYPE, LEAVE_REQUEST |
+| B4 | ตั้งค่า Permission | CEO เปิด/ปิดสิทธิ์รายโมดูลจากหน้าเว็บ (ตาราง ROLE_PERMISSION) | สิทธิ์อยู่ในโค้ด แก้จากหน้าเว็บไม่ได้ (ADR-0006) | ต้องเขียน ADR ใหม่และเพิ่มตาราง ถ้าเลือกตาม mockup |
+| B5 | Dynamic Custom Fields | CEO เพิ่ม setting key ใหม่เองได้ | SYSTEM_SETTING เป็นคอลัมน์ตายตัว | key ที่เพิ่มเองไม่มีโค้ดใดอ่าน จึงไม่มีผลกับระบบจริง ถ้าต้องการต้องบอกว่าจะใช้ทำอะไร |
+| B6 | ใครเข้าหน้าองค์กรได้ | HR, Admin, Super admin | Super admin เท่านั้น (feature-summary.md) | เมนูและสิทธิ์ Feature 2 |
+| B7 | ขอบเขตบริษัทของ Admin / HR | เลือก "ขอบเขตบริษัทที่รับผิดชอบ" แยกจากบริษัทที่สังกัด | ขอบเขตคือบริษัทที่พนักงานสังกัด (EMPLOYEE_ORG) และ 1 คนสังกัด 1 บริษัท | Feature 1 ที่ทำแล้ว ถ้าเลือกตาม mockup ต้องเพิ่มคอลัมน์ขอบเขตใน USER_ACCOUNT |
+| B8 | กติการหัสผ่าน | ต้องมีตัวพิมพ์ใหญ่และพิมพ์เล็ก และตัวเลข | ตัวอักษรและตัวเลข (ไม่บังคับพิมพ์ใหญ่/เล็ก) | Feature 1 ที่ทำแล้ว แก้ 1 บรรทัดใน `PasswordRules` |
+| B9 | เวลาเข้างานรายคน | ฟอร์มพนักงานแสดง "กะทำงานบริษัท (กะเดียว)" | กำหนด `work_in_time` รายคนได้ 08:30–09:30 (ยืนยัน 3 ธ.ค.) | ฟอร์ม Feature 3 และกฎสาย Feature 4 |
+| B10 | ระดับตำแหน่ง | ระดับ 1–4 (เริ่มต้น / ปฏิบัติการ / หัวหน้าทีม / ผู้จัดการ) | 5 ระดับเทียบกับ role (CEO, Director, Manager, Team Lead, พนักงาน) | `EMPLOYEE_ORG.job_level` |
+| B11 | ตำแหน่งงานในฟอร์มพนักงาน | ช่องพิมพ์ข้อความ | เลือกจากตาราง POSITION (หน้าองค์กรของ mockup เองก็มีตารางตำแหน่ง) | เสนอให้ใช้ตัวเลือก เพื่อให้รายงานแยกตำแหน่งได้ |
+| B12 | ใครจัดการวันหยุด | ปุ่มเพิ่ม/นำเข้าวันหยุดระบุ Super admin | HR และ Admin (feature-summary.md Feature 9) | สิทธิ์ Feature 9 |

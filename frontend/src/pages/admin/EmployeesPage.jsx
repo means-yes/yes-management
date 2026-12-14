@@ -1,0 +1,595 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import {
+  listEmployees,
+  normalizeEmployeeError,
+} from '../../api/employees.js'
+import {
+  listCompanies,
+  listPositions,
+  listTeams,
+} from '../../api/organization.js'
+import { DataTable, ErrorMessage, StatusBadge, Toast } from '../../components/common/index.js'
+import { ROLES } from '../../config/navigation.js'
+import { useAuth } from '../../contexts/authContextValue.js'
+import { useLang } from '../../contexts/languageContextValue.js'
+import EmployeeCreateForm from './EmployeeCreateForm.jsx'
+import EmployeeDetailModal from './EmployeeDetailModal.jsx'
+import RehireModal from './RehireModal.jsx'
+import ResignModal from './ResignModal.jsx'
+import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
+import './users.css'
+import './employees.css'
+
+const ROLE_BADGE_VARIANT = {
+  SA: 'danger',
+  ADMIN: 'warning',
+  HR: 'info',
+  LEAD: 'info',
+  EMP: 'neutral',
+}
+
+export default function EmployeesPage() {
+  const { user, role } = useAuth()
+  const { t } = useLang()
+  const outletContext = useOutletContext()
+  const setHeaderActions = outletContext?.setHeaderActions
+
+  const canManage = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
+  const isSuperAdmin = role === ROLES.SA
+  const isLeadReadOnly = role === ROLES.LEAD
+  // ตัวกรองประเภทพนักงานจาก Backend (GET /v1/employees/options) · Lead ไม่มีสิทธิ์เรียก จึงไม่แสดงตัวกรองนี้
+  const { options: empOptions } = useEmployeeOptions()
+  const EMPLOYEE_TYPE_OPTIONS = canManage ? empOptions.employee_types.map((o) => o.label) : []
+  // ข้อมูลพนักงานเก็บประเภทเป็นชื่อไทย (label) จึงแปลงเป็นชื่อตามภาษาที่เลือก (text) ตอนแสดง
+  const employeeTypeText = (label) => empOptions.employee_types.find((o) => o.label === label)?.text || label
+
+  const [employees, setEmployees] = useState([])
+  const [meta, setMeta] = useState({
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+    summary: null,
+  })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [feedback, setFeedback] = useState(null)
+
+  const [search, setSearch] = useState('')
+  const [companyId, setCompanyId] = useState('')
+  const [teamId, setTeamId] = useState('')
+  const [employeeType, setEmployeeType] = useState('')
+  const [includeResigned, setIncludeResigned] = useState(false)
+  const [page, setPage] = useState(1)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const [companies, setCompanies] = useState([])
+  const [teams, setTeams] = useState([])
+  const [positions, setPositions] = useState([])
+
+  const [showCreateWizard, setShowCreateWizard] = useState(false)
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState(null)
+  const [resignTarget, setResignTarget] = useState(null)
+  const [rehireTarget, setRehireTarget] = useState(null)
+
+  useEffect(() => {
+    if (!setHeaderActions) return undefined
+    if (canManage && !showCreateWizard) {
+      setHeaderActions(
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            setFeedback(null)
+            setShowCreateWizard(true)
+          }}
+        >
+          {t('employees.addEmployeeBtn')}
+        </button>,
+      )
+    } else {
+      setHeaderActions(null)
+    }
+    return () => setHeaderActions(null)
+  }, [setHeaderActions, canManage, showCreateWizard, t])
+
+  // โหลด Master Data ครั้งเดียว (Companies, Teams, Positions) · ไม่โหลดจุดลงเวลา เพราะไม่ผูกจุดรายคนแล้ว
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([listCompanies(), listTeams(), listPositions()])
+      .then(([compRes, teamRes, posRes]) => {
+        if (cancelled) return
+        setCompanies(compRes?.data || [])
+        setTeams(teamRes?.data || [])
+        setPositions(posRes?.data || [])
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    listEmployees({
+      search,
+      company_id: isSuperAdmin ? companyId : '',
+      team_id: isLeadReadOnly ? '' : teamId,
+      employee_type: employeeType,
+      include_resigned: includeResigned,
+      page,
+      per_page: 10,
+    })
+      .then((res) => {
+        if (cancelled) return
+        setError(null)
+        setEmployees(res?.data || [])
+        setMeta({
+          current_page: res?.meta?.current_page ?? 1,
+          last_page: res?.meta?.last_page ?? 1,
+          per_page: res?.meta?.per_page ?? 10,
+          total: res?.meta?.total ?? 0,
+          summary: res?.meta?.summary ?? null,
+        })
+      })
+      .catch((err) => {
+        if (!cancelled) setError(normalizeEmployeeError(err))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    search,
+    companyId,
+    teamId,
+    employeeType,
+    includeResigned,
+    page,
+    reloadKey,
+    isSuperAdmin,
+    isLeadReadOnly,
+  ])
+
+  const visibleTeams = useMemo(() => {
+    if (isLeadReadOnly) return []
+    const filterCompId = isSuperAdmin ? companyId : user?.company_id
+    return teams.filter((team) => !filterCompId || String(team.company_id) === String(filterCompId))
+  }, [teams, isLeadReadOnly, isSuperAdmin, companyId, user?.company_id])
+
+  const summary = meta.summary
+
+  function handleSearchChange(nextValue) {
+    if (nextValue === search) return
+    setLoading(true)
+    setError(null)
+    setSearch(nextValue)
+    setPage(1)
+  }
+
+  function handleCompanyFilterChange(nextCompanyId) {
+    if (nextCompanyId === companyId) return
+    setLoading(true)
+    setError(null)
+    setCompanyId(nextCompanyId)
+    setTeamId('')
+    setPage(1)
+  }
+
+  function handleTeamFilterChange(nextTeamId) {
+    if (nextTeamId === teamId) return
+    setLoading(true)
+    setError(null)
+    setTeamId(nextTeamId)
+    setPage(1)
+  }
+
+  function handleEmployeeTypeChange(nextType) {
+    if (nextType === employeeType) return
+    setLoading(true)
+    setError(null)
+    setEmployeeType(nextType)
+    setPage(1)
+  }
+
+  function handleIncludeResignedChange(checked) {
+    if (checked === includeResigned) return
+    setLoading(true)
+    setError(null)
+    setIncludeResigned(checked)
+    setPage(1)
+  }
+
+  function triggerReload(resetToFirstPage = false) {
+    setLoading(true)
+    setError(null)
+    if (resetToFirstPage) setPage(1)
+    setReloadKey((prev) => prev + 1)
+  }
+
+  function handleEmployeeCreated(response) {
+    setShowCreateWizard(false)
+    triggerReload(true)
+    const code = response?.data?.employee_code || ''
+    const email = response?.data?.account?.email || ''
+    setFeedback({
+      type: 'success',
+      message: response?.message || t('employees.createdFallback', { code, email }),
+    })
+  }
+
+  function handleEmployeeSaved(response) {
+    triggerReload(false)
+    const code = response?.data?.employee_code || ''
+    setFeedback({
+      type: 'success',
+      message: response?.message || t('employees.savedFallback', { code }),
+    })
+  }
+
+  function handleEmployeeRehired(response) {
+    setRehireTarget(null)
+    triggerReload(false)
+    const code = response?.data?.employee_code || ''
+    setFeedback({
+      type: 'success',
+      message: response?.message || t('employees.rehiredFallback', { code }),
+    })
+  }
+
+  function handleEmployeeResigned(response) {
+    setResignTarget(null)
+    triggerReload(false)
+    const code = response?.data?.employee_code || ''
+    setFeedback({
+      type: 'success',
+      message: response?.message || t('employees.resignedFallback', { code }),
+    })
+  }
+
+  const columns = [
+    {
+      key: 'employee',
+      label: t('employees.colEmployee'),
+      render: (row) => (
+        <div className="emp-cell-stack">
+          <div className="emp-cell-row">
+            <span className="mono">{row.employee_code}</span>
+            <span className="emp-cell-title">{row.full_name_th}</span>
+          </div>
+          <span className="emp-cell-sub">{row.full_name_en}</span>
+        </div>
+      ),
+    },
+    {
+      key: 'nationality',
+      label: t('employees.colNationality'),
+      render: (row) => {
+        const isForeign = row.nationality_type === 'foreign'
+        return (
+          <div className="emp-cell-stack">
+            <div>
+              <StatusBadge
+                variant={isForeign ? 'warning' : 'info'}
+                label={isForeign ? t('profile.foreignShort') : t('profile.thaiShort')}
+                showDot={false}
+              />
+            </div>
+            <span className="emp-cell-sub">
+              {isLeadReadOnly
+                ? t('employees.restrictedDoc')
+                : row.masked_document_no || t('profile.notSpecified')}
+            </span>
+          </div>
+        )
+      },
+    },
+    {
+      key: 'org',
+      label: t('employees.colOrg'),
+      render: (row) => (
+        <div className="emp-cell-stack">
+          <span className="emp-cell-title">{row.company?.name || '-'}</span>
+          <span className="emp-cell-sub">{row.team?.name || '-'}</span>
+        </div>
+      ),
+    },
+    {
+      key: 'position',
+      label: t('employees.colPosition'),
+      render: (row) => row.position?.name || '-',
+    },
+    {
+      key: 'employee_type',
+      label: t('employees.colEmpType'),
+      render: (row) => (
+        <div className="emp-cell-stack">
+          <span>{row.employee_type ? employeeTypeText(row.employee_type) : '-'}</span>
+          {row.probation_status && (
+            <div>
+              <StatusBadge variant="warning" label={t('dashboard.probation')} showDot={false} />
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'account',
+      label: t('employees.colAccount'),
+      render: (row) => (
+        <div className="emp-cell-stack">
+          <span className="emp-cell-sub">{row.account?.email || '-'}</span>
+          <div className="emp-cell-row">
+            <StatusBadge
+              variant={ROLE_BADGE_VARIANT[row.account?.role] || 'neutral'}
+              label={row.account?.role ? t(`roles.${row.account.role}`) : '-'}
+              showDot={false}
+            />
+            {row.account && !row.account.email_verified && (
+              <StatusBadge variant="warning" label={t('profile.pendingVerify')} showDot={false} />
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      label: t('employees.colStatus'),
+      render: (row) => (
+        <StatusBadge
+          variant={row.status === 'active' ? 'success' : 'danger'}
+          label={row.status === 'active' ? t('employees.statusActive') : t('employees.statusResigned')}
+        />
+      ),
+    },
+    {
+      key: 'actions',
+      label: t('employees.colActions'),
+      align: 'right',
+      render: (row) => {
+        const isSelf = row.user_id === user?.id || row.employee_code === user?.employee_code
+        return (
+          <div className="emp-actions">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setSelectedEmployeeId(row.id)}
+            >
+              {canManage ? t('employees.viewEditBtn') : t('employees.viewBtn')}
+            </button>
+            {canManage && row.status === 'active' && !isSelf && (
+              <button
+                type="button"
+                className="btn btn-danger-outline btn-sm"
+                onClick={() => setResignTarget(row)}
+              >
+                {t('employees.resignBtn')}
+              </button>
+            )}
+            {canManage && row.status === 'resigned' && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setRehireTarget(row)}
+              >
+                {t('employees.rehireBtn')}
+              </button>
+            )}
+          </div>
+        )
+      },
+    },
+  ]
+
+  const filterControls = (
+    <>
+      {isSuperAdmin && (
+        <select
+          className="filter-select"
+          value={companyId}
+          onChange={(e) => handleCompanyFilterChange(e.target.value)}
+          aria-label={t('employees.allCompanies')}
+        >
+          <option value="">{t('employees.allCompanies')}</option>
+          {companies.map((c) => (
+            <option key={c.id} value={String(c.id)}>
+              {c.name} — {c.branch}
+            </option>
+          ))}
+        </select>
+      )}
+
+      {!isLeadReadOnly && (
+        <select
+          className="filter-select"
+          value={teamId}
+          onChange={(e) => handleTeamFilterChange(e.target.value)}
+          aria-label={t('employees.allTeams')}
+        >
+          <option value="">{t('employees.allTeams')}</option>
+          {visibleTeams.map((team) => (
+            <option key={team.id} value={String(team.id)}>
+              {team.name}
+            </option>
+          ))}
+        </select>
+      )}
+
+      <select
+        className="filter-select"
+        value={employeeType}
+        onChange={(e) => handleEmployeeTypeChange(e.target.value)}
+        aria-label={t('employees.allTypes')}
+      >
+        <option value="">{t('employees.allTypes')}</option>
+        {EMPLOYEE_TYPE_OPTIONS.map((type) => (
+          <option key={type} value={type}>
+            {employeeTypeText(type)}
+          </option>
+        ))}
+      </select>
+
+      <label className="emp-chk-wrap">
+        <input
+          type="checkbox"
+          checked={includeResigned}
+          onChange={(e) => handleIncludeResignedChange(e.target.checked)}
+        />
+        <span>{t('employees.showResigned')}</span>
+      </label>
+    </>
+  )
+
+  return (
+    <div className="page-stack">
+      <Toast message={feedback?.message} onClose={() => setFeedback(null)} />
+
+      {error && (
+        <ErrorMessage
+          title={t('employees.loadErrorTitle')}
+          error={error}
+          onRetry={() => triggerReload(false)}
+          showCode
+        />
+      )}
+
+      {isLeadReadOnly && (
+        <div className="info-note" role="note">
+          <strong>{t('employees.leadBannerTitle')}</strong> {t('employees.leadBannerDesc')}
+        </div>
+      )}
+
+      <section className="emp-kpi-grid" aria-label={t('employees.dirTitle')}>
+        <div className="emp-kpi">
+          <div className="emp-kpi__label">{t('employees.kpiActive')}</div>
+          <div className="emp-kpi__val emp-kpi__val--blue">
+            {summary ? t('employees.peopleCount', { count: summary.active_count }) : '—'}
+          </div>
+          <div className="emp-kpi__sub">
+            {summary
+              ? t('employees.kpiActiveSub', { count: summary.resigned_count })
+              : t('common.loading')}
+          </div>
+        </div>
+
+        <div className="emp-kpi">
+          <div className="emp-kpi__label">{t('employees.kpiProbation')}</div>
+          <div className="emp-kpi__val emp-kpi__val--warning">
+            {summary ? t('employees.peopleCount', { count: summary.probation_count }) : '—'}
+          </div>
+          <div className="emp-kpi__sub">{t('employees.kpiProbationSub')}</div>
+        </div>
+
+        <div className="emp-kpi">
+          <div className="emp-kpi__label">{t('employees.kpiForeign')}</div>
+          <div className="emp-kpi__val emp-kpi__val--navy">
+            {summary ? t('employees.peopleCount', { count: summary.foreign_count }) : '—'}
+          </div>
+          <div className="emp-kpi__sub">{t('employees.kpiForeignSub')}</div>
+        </div>
+
+        <div className="emp-kpi">
+          <div className="emp-kpi__label">{t('employees.kpiPendingVerify')}</div>
+          <div
+            className={`emp-kpi__val ${
+              summary && summary.pending_verification_count > 0
+                ? 'emp-kpi__val--danger'
+                : 'emp-kpi__val--success'
+            }`}
+          >
+            {summary
+              ? t('employees.accountsCount', { count: summary.pending_verification_count })
+              : '—'}
+          </div>
+          <div className="emp-kpi__sub">{t('employees.kpiPendingVerifySub')}</div>
+        </div>
+      </section>
+
+      {showCreateWizard && canManage && (
+        <EmployeeCreateForm
+          isSuperAdmin={isSuperAdmin}
+          userCompanyId={user?.company_id}
+          companies={companies}
+          teams={teams}
+          positions={positions}
+          onCancel={() => setShowCreateWizard(false)}
+          onCreated={handleEmployeeCreated}
+        />
+      )}
+
+      <section className="card card-stack">
+        <div className="card-head">
+          <div>
+            <h2 className="h2">{t('employees.dirTitle')}</h2>
+            <div className="mut">
+              {canManage ? t('employees.dirSubManage') : t('employees.dirSubReadOnly')}
+            </div>
+          </div>
+          <StatusBadge
+            variant="info"
+            label={t('employees.totalBadge', { total: meta.total })}
+            showDot={false}
+          />
+        </div>
+
+        <DataTable
+          columns={columns}
+          rows={employees}
+          rowKey="id"
+          loading={loading}
+          emptyMessage={
+            search || companyId || teamId || employeeType || includeResigned
+              ? t('employees.emptyFiltered')
+              : t('employees.emptyDefault')
+          }
+          searchValue={search}
+          onSearchChange={handleSearchChange}
+          searchPlaceholder={t('employees.searchPlaceholder')}
+          filters={filterControls}
+          pagination={{
+            page: meta.current_page,
+            totalPages: meta.last_page,
+            total: meta.total,
+            onPageChange: (nextPage) => {
+              if (nextPage === page) return
+              setLoading(true)
+              setError(null)
+              setPage(nextPage)
+            },
+          }}
+          mobileCardView
+        />
+      </section>
+
+      <EmployeeDetailModal
+        employeeId={selectedEmployeeId}
+        canManage={canManage}
+        teams={teams}
+        positions={positions}
+        onClose={() => setSelectedEmployeeId(null)}
+        onSaved={handleEmployeeSaved}
+      />
+
+      {/* Rehire Modal (รหัสเดิม รอบการจ้างใหม่) */}
+      <RehireModal
+        employee={rehireTarget}
+        isSuperAdmin={isSuperAdmin}
+        companies={companies}
+        teams={teams}
+        positions={positions}
+        onClose={() => setRehireTarget(null)}
+        onRehired={handleEmployeeRehired}
+      />
+
+      {/* Resign Confirmation Modal */}
+      <ResignModal
+        employee={resignTarget}
+        onClose={() => setResignTarget(null)}
+        onResigned={handleEmployeeResigned}
+      />
+    </div>
+  )
+}
