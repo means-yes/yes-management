@@ -6,9 +6,8 @@ import {
   listPositions,
   listTeams,
 } from '../../api/organization.js'
-import { ErrorMessage } from '../../components/common/index.js'
+import { ErrorMessage, Toast } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
-import CheckinLocationsTab from './organization/CheckinLocationsTab.jsx'
 import CompaniesTab from './organization/CompaniesTab.jsx'
 import PositionsTab from './organization/PositionsTab.jsx'
 import TeamsTab from './organization/TeamsTab.jsx'
@@ -67,7 +66,6 @@ export default function OrganizationPage() {
 
   const tabs = [
     { id: 'company', label: t('organization.tabCompany'), count: companies.length },
-    { id: 'checkin', label: t('organization.tabCheckin'), count: locations.length },
     { id: 'team', label: t('organization.tabTeam'), count: teams.length },
     { id: 'position', label: t('organization.tabPosition'), count: positions.length },
   ]
@@ -110,18 +108,7 @@ export default function OrganizationPage() {
         />
       )}
 
-      {successMessage && (
-        <div className="notice-banner--success" role="status">
-          <span>{successMessage}</span>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => setSuccessMessage('')}
-          >
-            {t('common.close')}
-          </button>
-        </div>
-      )}
+      <Toast message={successMessage} onClose={() => setSuccessMessage('')} />
 
       <section className="card card-stack">
         <div className="tabs-bar" role="tablist" aria-label={t('organization.tabsAria')}>
@@ -142,15 +129,6 @@ export default function OrganizationPage() {
 
         {activeTab === 'company' && (
           <CompaniesTab companies={companies} loading={loading} onChanged={handleDataChanged} />
-        )}
-
-        {activeTab === 'checkin' && (
-          <CheckinLocationsTab
-            key={locations.length > 0 ? `loc-${locations[0].id}` : 'loc-empty'}
-            companies={companies}
-            locations={locations}
-            onChanged={handleDataChanged}
-          />
         )}
 
         {activeTab === 'team' && (

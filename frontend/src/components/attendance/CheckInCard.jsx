@@ -11,7 +11,7 @@ import {
 } from '../../api/attendance.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
-import { StatusBadge } from '../common/index.js'
+import { StatusBadge, Toast } from '../common/index.js'
 
 /** 'HH:MM' หรือ 'HH:MM:SS' → วินาทีนับจากเที่ยงคืน · ใช้เทียบกับนาฬิกาเซิร์ฟเวอร์เพื่อเปิดปิดปุ่มตามกติกาบริษัท */
 function toSeconds(time) {
@@ -274,8 +274,7 @@ export default function CheckInCard({
           <h2 className="att-card__title">{t('checkInCard.title')}</h2>
           <p className="att-card__desc">{workScheduleText}</p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <StatusBadge variant="info" label={dateDisplay} showDot={false} />
+        <div className="att-card__header-actions">
           <button
             type="button"
             className="att-btn att-btn--secondary att-btn--sm"
@@ -296,29 +295,30 @@ export default function CheckInCard({
         </div>
       )}
 
-      {successMsg && (
-        <div className="att-banner att-banner--success" role="status" aria-live="polite">
-          <span>{successMsg}</span>
-        </div>
-      )}
+      <Toast message={successMsg} onClose={() => setSuccessMsg('')} />
 
       <div className="att-clock-row">
-        <div className="att-clock-box">
+        <div className="att-clock-main-row">
           <span className="att-clock-label">{t('checkInCard.serverClockLabel')}</span>
           <span className="att-clock-value" aria-live="off">
             {formatServerClock(clock)}
           </span>
-          <span className="att-clock-sub">
-            {t('checkInCard.todayStatus')}{' '}
-            {isHoliday ? (
-              <StatusBadge variant="info" label={t('checkInCard.holidayBadge')} />
-            ) : (
-              <StatusBadge variant={STATUS_VARIANTS[statusKey]} label={t(`attendance.status.${statusKey}`)} />
-            )}
-          </span>
         </div>
 
-        <div className="att-clock-actions">
+        <div className="att-clock-bottom-row">
+          <div className="att-clock-box">
+            <StatusBadge variant="info" label={dateDisplay} showDot={false} />
+            <span className="att-clock-sub">
+              {t('checkInCard.todayStatus')}{' '}
+              {isHoliday ? (
+                <StatusBadge variant="info" label={t('checkInCard.holidayBadge')} />
+              ) : (
+                <StatusBadge variant={STATUS_VARIANTS[statusKey]} label={t(`attendance.status.${statusKey}`)} />
+              )}
+            </span>
+          </div>
+
+          <div className="att-clock-actions">
           {isHoliday ? (
             <>
               <button type="button" className="att-btn att-btn--primary" disabled title={t('checkInCard.holidayClosed')}>
@@ -365,13 +365,13 @@ export default function CheckInCard({
                   : t('checkInCard.checkOutBtn')}
           </button>
           )}
+          </div>
         </div>
       </div>
 
       {/* สรุปเวลาเข้า / ออก / ชั่วโมงทำงานรวม (UI ใหม่) */}
       <div
-        className="att-mini-kpi-grid"
-        style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', marginTop: 'var(--space-4)' }}
+        className="att-summary-kpi-grid"
       >
         <div className="att-mini-kpi">
           <span className="att-mini-kpi__label">{t('checkInCard.checkInTime')}</span>

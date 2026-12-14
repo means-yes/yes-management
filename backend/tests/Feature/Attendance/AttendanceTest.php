@@ -294,6 +294,21 @@ class AttendanceTest extends EmployeeTestCase
             ->assertJsonPath('meta.year_summary.converted_absences', 1)
             ->assertJsonPath('meta.year_summary.remainder', 0)
             ->assertJsonPath('meta.year_summary.total_half_morning_absences', 1);
+
+        // ยอดสายสะสมนับต่อเนื่องไม่จำกัด ไม่ถูกหักหลังแปลง · ครบ 6 ครั้ง = ขาดครึ่งเช้าจากสาย 2 ครั้ง
+        // รวมกับขาดครึ่งเช้าจากการเข้าตั้งแต่ 09:40 อีก 1 ครั้ง
+        foreach (['2027-03-03 09:35:00', '2027-03-04 09:36:00', '2027-04-01 09:39:59'] as $at) {
+            $this->at($at);
+            $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'late');
+        }
+        $this->at('2027-04-02 09:40:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'absent_half_morning');
+        $this->as('emp')->getJson('/api/v1/attendances/me?year=2027')
+            ->assertJsonPath('meta.year_summary.late_count', 6)
+            ->assertJsonPath('meta.year_summary.converted_absences', 2)
+            ->assertJsonPath('meta.year_summary.remainder', 0)
+            ->assertJsonPath('meta.year_summary.absent_half_morning', 1)
+            ->assertJsonPath('meta.year_summary.total_half_morning_absences', 3);
     }
 
     public function test_today_returns_company_rules_and_reminder_time(): void
@@ -482,6 +497,16 @@ class AttendanceTest extends EmployeeTestCase
             ->assertJsonPath("meta.late_count_ytd.{$this->employeeId('emp')}", 2)
             ->assertJsonPath('meta.late_count_limit', 3)
             ->assertJsonPath('meta.late_year', 2027);
+
+        // เข้าตั้งแต่ 09:40 นับขาดครึ่งเช้าของปีแยกจากยอดสาย · รายการที่ยกเว้นไม่นับ
+        $this->at('2027-03-03 09:45:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'absent_half_morning');
+        $this->at('2027-03-04 09:50:00');
+        $exemptId = $this->checkIn()->assertCreated()->json('data.id');
+        $this->as('hr')->postJson("/api/v1/attendances/{$exemptId}/exempt", ['reason' => 'น้ำท่วมฉับพลัน (เหตุสุดวิสัย)'])->assertOk();
+        $this->as('hr')->getJson('/api/v1/attendances?date_from=2027-03-04')->assertOk()
+            ->assertJsonPath("meta.late_count_ytd.{$this->employeeId('emp')}", 2)
+            ->assertJsonPath("meta.absent_half_morning_ytd.{$this->employeeId('emp')}", 1);
     }
 
     public function test_employee_withdraws_pending_time_correction(): void

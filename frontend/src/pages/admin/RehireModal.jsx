@@ -7,7 +7,7 @@ import {
   rehireEmployee,
 } from '../../api/employees.js'
 import { getSystemSettings } from '../../api/settings.js'
-import { ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import { DateInput, ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 
@@ -216,10 +216,8 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
               selectField('company_id', t('employees.rehire.company'), companies, { required: true, labelKey: 'name', onChange: handleCompanyChange })}
 
             <FormField label={t('employees.rehire.startDate')} htmlFor={`${baseId}-start`} required error={firstError(fieldErrors.start_date)}>
-              <input
+              <DateInput
                 id={`${baseId}-start`}
-                type="date"
-                className="input-control"
                 value={form.start_date}
                 onChange={(e) => updateField('start_date', e.target.value)}
                 disabled={submitting}
@@ -248,10 +246,8 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
             {selectField('role_code', t('employees.rehire.role'), CREATE_ACCOUNT_ROLE_OPTIONS.map((o) => ({ value: o.value, label: t(`roles.${o.value}`) })), { required: true, valueKey: 'value', labelKey: 'label' })}
 
             <FormField label={t('employees.rehire.contractEnd')} htmlFor={`${baseId}-contract`} error={firstError(fieldErrors.contract_end_date)}>
-              <input
+              <DateInput
                 id={`${baseId}-contract`}
-                type="date"
-                className="input-control"
                 value={form.contract_end_date}
                 onChange={(e) => updateField('contract_end_date', e.target.value)}
                 disabled={submitting}

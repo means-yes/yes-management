@@ -54,6 +54,57 @@
   flex-wrap: wrap;
 }
 
+/* ส่วนหัวแบบแถบเต็มความกว้าง: ข้อมูลวันที่ซ้าย ตัวกรองขวา อยู่ในการ์ดเดียวกัน */
+.dash-header--bar {
+  align-items: center;
+  gap: 16px 24px;
+  padding: 16px 20px;
+  background: var(--dash-surface);
+  border: 1px solid var(--dash-border);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.dash-header__info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.dash-header__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.dash-header__text {
+  min-width: 0;
+}
+
+.dash-header__date {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dash-header--bar .dash-header__subtitle {
+  margin-top: 2px;
+}
+
 .dash-scope-pill {
   display: inline-flex;
   align-items: center;
@@ -197,6 +248,190 @@
   min-height: 44px;
   font-size: 13px;
   cursor: pointer;
+}
+
+/* แถบตัวกรองส่วนหัว: วันที่ที่ดู + บริษัท (ใช้ token ของธีม) */
+/* กลุ่มตัวกรองภายในแถบส่วนหัว (กรอบอยู่ที่ .dash-header--bar แล้ว) */
+.dash-filterbar {
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.dash-filterbar__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dash-filterbar__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
+
+.dash-filterbar__control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dash-filterbar .date-input-wrap.dash-filterbar__date {
+  width: 168px;
+  border-color: var(--dash-border);
+  border-radius: var(--radius-sm);
+  background: var(--dash-surface);
+}
+
+.dash-filterbar .date-input-wrap.dash-filterbar__date:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, var(--dash-border));
+}
+
+.dash-filterbar .date-input-wrap.dash-filterbar__date:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+
+.dash-filterbar__date .date-input-wrap__text {
+  font-weight: 600;
+}
+
+.dash-filterbar__date .date-input-wrap__btn:hover:not(:disabled) {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.dash-filterbar__today {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text-dark);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dash-filterbar__today:hover {
+  border-color: var(--color-primary);
+}
+
+.dash-filterbar__today:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* dropdown บริษัท */
+.dash-company-dd {
+  position: relative;
+}
+
+.dash-company-dd__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 220px;
+  max-width: 320px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--dash-border);
+  border-radius: var(--radius-sm);
+  background: var(--dash-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dash-company-dd__btn:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, var(--dash-border));
+}
+
+.dash-company-dd__btn:focus-visible,
+.dash-company-dd__btn--open {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+
+.dash-company-dd__icon {
+  flex: none;
+  color: var(--color-primary);
+}
+
+.dash-company-dd__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.dash-company-dd__chev {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.dash-company-dd__btn--open .dash-company-dd__chev {
+  transform: rotate(180deg);
+}
+
+.dash-company-dd__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(360px, 90vw);
+  padding: 6px;
+  background: var(--dash-surface);
+  border: 1px solid var(--dash-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.dash-company-dd__opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.dash-company-dd__opt:hover {
+  background: var(--bg-sidebar-hover);
+}
+
+.dash-company-dd__opt--on {
+  color: var(--color-primary-text-dark);
+  font-weight: 600;
+}
+
+.dash-company-dd__opt input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.dash-company-dd__sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--dash-border-soft);
 }
 
 /* Action Center */
@@ -805,7 +1040,40 @@
     width: 100%;
     min-width: 0;
   }
+  .dash-header--bar {
+    padding: 14px 16px;
+  }
+  .dash-header__date {
+    font-size: 16px;
+  }
+  /* แถบตัวกรอง: แต่ละช่องเต็มความกว้าง */
+  .dash-filterbar {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dash-filterbar .date-input-wrap.dash-filterbar__date {
+    flex: 1;
+    width: auto;
+  }
+  .dash-company-dd__btn {
+    width: 100%;
+    max-width: none;
+  }
+  .dash-company-dd__panel {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
   .dash-card {
     padding: 14px 16px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .dash-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }

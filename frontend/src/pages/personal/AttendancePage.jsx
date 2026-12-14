@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import AttendanceDevTools from '../../components/attendance/AttendanceDevTools.jsx'
 import {
   cancelTimeCorrection,
   getServerTime,
@@ -20,6 +19,7 @@ import {
   DataTable,
   ErrorMessage,
   StatusBadge,
+  Toast,
 } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../attendanceFormat.js'
@@ -78,7 +78,6 @@ export default function AttendancePage() {
     activeCalendarMonth ? Number(activeCalendarMonth.slice(0, 4)) : null,
     activeCalendarMonth ? Number(activeCalendarMonth.slice(5, 7)) : null,
   )
-  const reloadCalendarEvents = calendarEvents.reload
 
   const loadToday = useCallback(async () => {
     setLoadingToday(true)
@@ -176,14 +175,6 @@ export default function AttendancePage() {
     loadToday()
     loadCalendarMonth()
   }, [loadToday, loadCalendarMonth])
-
-  const handleDevToolsChanged = useCallback(() => {
-    loadToday()
-    loadCalendarMonth()
-    loadCorrections()
-    // เวลาทดสอบเปลี่ยน "วันนี้" จึงต้องคำนวณเหตุการณ์ใกล้ถึงใหม่
-    reloadCalendarEvents()
-  }, [loadToday, loadCalendarMonth, loadCorrections, reloadCalendarEvents])
 
   const handleCorrectionSubmitted = useCallback(() => {
     setSuccessBanner(t('attendance.submittedSuccess'))
@@ -388,24 +379,9 @@ export default function AttendancePage() {
 
   return (
     <div className="att-page">
-      {successBanner && (
-        <div className="att-banner att-banner--success" role="status" aria-live="polite">
-          <span>{successBanner}</span>
-          <button
-            type="button"
-            className="att-btn att-btn--secondary att-btn--sm"
-            onClick={() => setSuccessBanner('')}
-          >
-            {t('common.close')}
-          </button>
-        </div>
-      )}
+      <Toast message={successBanner} onClose={() => setSuccessBanner('')} />
 
       {todayError && <ErrorMessage error={todayError} onRetry={loadToday} showCode />}
-
-      {import.meta.env.DEV && (
-        <AttendanceDevTools onChanged={handleDevToolsChanged} locations={rules?.checkin_locations ?? []} />
-      )}
 
       {/* Daily Check-in Card */}
       {loadingToday && !today ? (

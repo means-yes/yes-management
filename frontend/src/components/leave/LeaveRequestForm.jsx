@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { formatDays } from '../../api/leaveQuota.js'
 import {
   createLeaveRequest,
@@ -8,7 +8,7 @@ import {
   parseIsoDate,
 } from '../../api/leaves.js'
 import { useLang } from '../../contexts/languageContextValue.js'
-import { ErrorMessage, StatusBadge } from '../common/index.js'
+import { DateInput, ErrorMessage, StatusBadge } from '../common/index.js'
 import './leave-quota.css'
 
 // ช่วงเวลาที่ลา · multi เป็นตัวเลือกบนหน้าจอเท่านั้น และส่งไป Backend เป็น full (ช่วงหลายวัน)
@@ -57,6 +57,8 @@ export default function LeaveRequestForm({
   const replacesLeaveId = initialValues?.replaces_leave_id ?? null
   const replaceCredit = Number(initialValues?.replace_credit || 0)
   const changeReasonId = useId()
+  const successTitleId = useId()
+  const successCloseBtnRef = useRef(null)
   const [periodChangeReason, setPeriodChangeReason] = useState('')
   const typeId = useId()
   const periodId = useId()
@@ -352,6 +354,18 @@ export default function LeaveRequestForm({
     }
   }
 
+  useEffect(() => {
+    if (!successMsg) return undefined
+    successCloseBtnRef.current?.focus()
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setSuccessMsg('')
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [successMsg])
+
   return (
     <section className="card card-stack" aria-label={t('leave.form.ariaLabel')}>
       <div className="lq-section-head">
@@ -362,15 +376,39 @@ export default function LeaveRequestForm({
       </div>
 
       {successMsg && (
-        <div className="lq-banner lq-banner--success" role="status">
-          <span>{successMsg}</span>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setSuccessMsg('')}
+        <div
+          className="lq-modal-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setSuccessMsg('')
+            }
+          }}
+        >
+          <div
+            className="lq-modal-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={successTitleId}
           >
-            {t('common.close')}
-          </button>
+            <div className="lq-modal-icon lq-modal-icon--success" aria-hidden="true">
+              ✓
+            </div>
+            <h3 id={successTitleId} className="lq-modal-title">
+              {t('leave.form.successModalTitle')}
+            </h3>
+            <p className="lq-modal-desc">{successMsg}</p>
+            <div className="lq-modal-actions">
+              <button
+                ref={successCloseBtnRef}
+                type="button"
+                className="btn btn-primary lq-modal-btn"
+                onClick={() => setSuccessMsg('')}
+              >
+                {t('leave.form.acknowledgeBtn')}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -439,10 +477,9 @@ export default function LeaveRequestForm({
             <label htmlFor={startId} className="lq-field__label">
               {t('leave.form.startDate')} <span className="lq-req">*</span>
             </label>
-            <input
+            <DateInput
               id={startId}
-              type="date"
-              className="input-control lq-touch-input"
+              className="lq-touch-input"
               value={startDate}
               onChange={(e) => handleStartDateChange(e.target.value)}
               disabled={submitting}
@@ -454,10 +491,9 @@ export default function LeaveRequestForm({
             <label htmlFor={endId} className="lq-field__label">
               {t('leave.form.endDate')} <span className="lq-req">*</span>
             </label>
-            <input
+            <DateInput
               id={endId}
-              type="date"
-              className="input-control lq-touch-input"
+              className="lq-touch-input"
               value={effectiveEndDate}
               min={startDate || undefined}
               onChange={(e) => setEndDate(e.target.value)}

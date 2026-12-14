@@ -1,5 +1,5 @@
 // คอมโพเนนต์ที่หน้าลงเวลา (ส่วนตัว) และหน้าการลงเวลาของพนักงาน (ผู้ดูแล) ใช้ร่วมกัน · Feature 4
-import { StatusBadge } from '../components/common/index.js'
+import { StatusBadge, Toast as CommonToast } from '../components/common/index.js'
 import { useLang } from '../contexts/languageContextValue.js'
 import './attendance.css'
 
@@ -24,13 +24,14 @@ export function CorrectionBadge({ status }) {
 export function Toast({ toast, onClose }) {
   const { t } = useLang()
   if (!toast) return null
+  const variant = toast.type === 'error' ? 'danger' : (toast.type || 'success')
   return (
-    <div className={`att-toast att-toast--${toast.type}`} role="status">
-      <span>{toast.message}</span>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label={t('attendance.closeToast')}>
-        {t('common.close')}
-      </button>
-    </div>
+    <CommonToast
+      message={toast.message}
+      variant={variant}
+      onClose={onClose}
+      closeLabel={t('attendance.closeToast')}
+    />
   )
 }
 

@@ -9,6 +9,17 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    build: {
+      rolldownOptions: {
+        output: {
+          // แยก React และ router เป็นไฟล์ของตัวเอง: แทบไม่เปลี่ยนระหว่าง deploy เบราว์เซอร์จึงใช้ cache เดิมได้
+          // หลัง deploy ผู้ใช้โหลดใหม่เฉพาะโค้ดของแอป (หน้าต่าง ๆ แยกไฟล์ด้วย React.lazy ใน App.jsx)
+          codeSplitting: {
+            groups: [{ name: 'vendor-react', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ }],
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       proxy: {

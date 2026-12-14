@@ -2,10 +2,11 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { listAdminAttendance, toMappedError } from '../../api/attendance.js'
 import { listCompanies, listTeams } from '../../api/organization.js'
 import LateExemptionModal from '../../components/attendance/LateExemptionModal.jsx'
-import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { DataTable, DateInput, ErrorMessage, StatusBadge, Toast } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useAutoRefresh from '../../hooks/useAutoRefresh.js'
 import { formatDate } from '../attendanceFormat.js'
 import './attendance.css'
 
@@ -93,9 +94,12 @@ export default function AdminAttendancePage() {
   }, [isSuperAdmin])
 
   const loadAttendance = useCallback(
-    async (page = 1) => {
-      setLoading(true)
-      setLoadError(null)
+    async (page = 1, { silent = false } = {}) => {
+      // silent: โหลดเบื้องหลัง (useAutoRefresh) ไม่แสดงสถานะกำลังโหลด และไม่ล้าง error เดิม
+      if (!silent) {
+        setLoading(true)
+        setLoadError(null)
+      }
       try {
         const res = await listAdminAttendance({
           q: debouncedQ,
@@ -117,10 +121,11 @@ export default function AdminAttendancePage() {
           last_page: res?.meta?.last_page || 1,
           total: res?.meta?.total || 0,
         })
+        if (silent) setLoadError(null)
       } catch (err) {
-        setLoadError(toMappedError(err))
+        if (!silent) setLoadError(toMappedError(err))
       } finally {
-        setLoading(false)
+        if (!silent) setLoading(false)
       }
     },
     [
@@ -146,6 +151,9 @@ export default function AdminAttendancePage() {
       cancelled = true
     }
   }, [loadAttendance])
+
+  // โหลดใหม่เบื้องหลังทุก 1 นาทีและเมื่อกลับมาที่แท็บ ให้ตามทันการลงเวลาที่พนักงานเพิ่งบันทึก (หน้าเดิม ตัวกรองเดิม)
+  useAutoRefresh(() => loadAttendance(meta.current_page, { silent: true }))
 
   const openExemptModal = useCallback((record) => {
     setExemptModal((prev) => ({
@@ -210,14 +218,20 @@ export default function AdminAttendancePage() {
         key: 'late_count_ytd',
         label: t('adminAttendance.colLateYtd'),
         render: (row) => {
+          // ยอดสายสะสมทั้งปี (ไม่จำกัด) · ขาดครึ่งเช้ารวม = ที่แปลงจากสาย (ทุก lateThreshold ครั้ง = 1)
+          // + ที่เข้าตั้งแต่ 09:40 (absent_half_morning_ytd)
           const count = row.late_count_ytd ?? 0
-          const label = lateThreshold
-            ? t('adminAttendance.lateCountOf', { count, threshold: lateThreshold })
-            : t('adminAttendance.lateCountOnly', { count })
+          const converted = lateThreshold ? Math.floor(count / lateThreshold) : 0
+          const absentTotal = converted + (row.absent_half_morning_ytd ?? 0)
+          const remainder = lateThreshold ? count % lateThreshold : count
+          const label =
+            lateThreshold || absentTotal > 0
+              ? t('adminAttendance.lateCountOf', { count, converted: absentTotal })
+              : t('adminAttendance.lateCountOnly', { count })
           const variant =
-            lateThreshold && count >= lateThreshold
+            absentTotal > 0
               ? 'danger'
-              : lateThreshold && count >= Math.max(lateThreshold - 1, 1)
+              : lateThreshold && remainder >= Math.max(lateThreshold - 1, 1)
                 ? 'warning'
                 : 'neutral'
           return <StatusBadge variant={variant} label={label} />
@@ -272,18 +286,7 @@ export default function AdminAttendancePage() {
         />
       </div>
 
-      {successBanner && (
-        <div className="att-banner att-banner--success" role="status" aria-live="polite">
-          <span>{successBanner}</span>
-          <button
-            type="button"
-            className="att-btn att-btn--secondary att-btn--sm"
-            onClick={() => setSuccessBanner('')}
-          >
-            {t('common.close')}
-          </button>
-        </div>
-      )}
+      <Toast message={successBanner} onClose={() => setSuccessBanner('')} />
 
       <section className="att-kpi-grid" aria-label={t('adminAttendance.kpiAria')}>
         <div className="att-kpi-card">
@@ -395,10 +398,8 @@ export default function AdminAttendancePage() {
             <label className="att-filter-label" htmlFor={dateFromId}>
               {t('adminAttendance.dateFrom')}
             </label>
-            <input
+            <DateInput
               id={dateFromId}
-              type="date"
-              className="att-input"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
             />
@@ -408,10 +409,8 @@ export default function AdminAttendancePage() {
             <label className="att-filter-label" htmlFor={dateToId}>
               {t('adminAttendance.dateTo')}
             </label>
-            <input
+            <DateInput
               id={dateToId}
-              type="date"
-              className="att-input"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
             />

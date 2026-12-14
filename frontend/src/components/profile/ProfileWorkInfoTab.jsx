@@ -164,18 +164,26 @@ export default function ProfileWorkInfoTab() {
   const year = Number(today?.work_date?.slice(0, 4)) || null
   const yearLabel = year ? t('attendance.calendarYear', { year }) : t('attendance.currentCalendarYear')
 
+  // ยอดสายสะสมทั้งปีนับต่อเนื่องไม่จำกัด · ทุก lateThreshold ครั้งแปลงเป็นขาดครึ่งเช้า 1 ครั้ง
+  // เกจแสดงความคืบหน้าของรอบปัจจุบัน (เศษที่ยังไม่ครบเกณฑ์)
   const lateThreshold = rules?.late_threshold_count ?? 0
   const lateCount = summary?.late_count ?? 0
+  const convertedAbsences =
+    summary?.converted_absences ?? (lateThreshold > 0 ? Math.floor(lateCount / lateThreshold) : 0)
+  const lateRemainder =
+    summary?.late_remainder ?? (lateThreshold > 0 ? lateCount % lateThreshold : lateCount)
+  const nearConversion = lateThreshold > 0 && lateRemainder >= lateThreshold - 1 && lateRemainder > 0
   const gaugeSegments = useMemo(
     () => buildGaugeSegments(lateThreshold > 0 ? lateThreshold : 3),
     [lateThreshold],
   )
   const gaugeNumColor =
-    lateThreshold > 0 && lateCount >= lateThreshold
+    convertedAbsences > 0 || nearConversion
       ? 'var(--gauge-danger)'
       : lateCount > 0
         ? 'var(--gauge-warning)'
         : 'var(--gauge-success)'
+  const lateBadgeLabel = t('profile.work.lateBadge', { count: lateCount, converted: convertedAbsences })
 
   const historyColumns = useMemo(
     () => [
@@ -226,10 +234,8 @@ export default function ProfileWorkInfoTab() {
             <div className="mut">{t('profile.work.summarySub', { year: yearLabel })}</div>
           </div>
           <StatusBadge
-            variant={
-              lateCount >= lateThreshold ? 'danger' : lateCount > 0 ? 'warning' : 'success'
-            }
-            label={t('profile.work.lateBadge', { count: lateCount, limit: lateThreshold || '-' })}
+            variant={convertedAbsences > 0 ? 'danger' : lateCount > 0 ? 'warning' : 'success'}
+            label={lateBadgeLabel}
             showDot={false}
           />
         </div>
@@ -244,12 +250,12 @@ export default function ProfileWorkInfoTab() {
               <svg
                 viewBox="0 0 146 86"
                 role="img"
-                aria-label={t('profile.work.lateBadge', { count: lateCount, limit: lateThreshold || '-' })}
+                aria-label={`${lateBadgeLabel} · ${t('profile.work.lateCycle', { remainder: lateRemainder, limit: lateThreshold || '-' })}`}
               >
                 {gaugeSegments.map((seg) => {
-                  const isUsed = seg.idx < lateCount
+                  const isUsed = seg.idx < lateRemainder
                   const stroke = isUsed
-                    ? lateCount >= lateThreshold
+                    ? nearConversion
                       ? 'var(--hm-tag-bad)'
                       : 'var(--hm-tag-late)'
                     : 'var(--border-color)'
@@ -267,16 +273,19 @@ export default function ProfileWorkInfoTab() {
               </svg>
               <div className="att-gauge-center">
                 <span className="att-gauge-num" style={{ color: gaugeNumColor }}>
-                  {lateCount} / {lateThreshold}
+                  {lateCount}
                 </span>
                 <span className="att-gauge-lbl">{t('profile.work.lateThisYear')}</span>
+                <span className="att-gauge-lbl">
+                  {t('profile.work.lateCycle', { remainder: lateRemainder, limit: lateThreshold || '-' })}
+                </span>
               </div>
             </div>
 
             <div className="att-viz-right">
               <div
                 className="att-mini-kpi-grid"
-                style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}
+                style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}
               >
                 <div className="att-mini-kpi">
                   <span className="att-mini-kpi__label">{t('attendance.status.on_time')}</span>
@@ -287,7 +296,13 @@ export default function ProfileWorkInfoTab() {
                 <div className="att-mini-kpi">
                   <span className="att-mini-kpi__label">{t('profile.work.lateThisYear')}</span>
                   <span className="att-mini-kpi__value att-mini-kpi__value--warning">
-                    {lateCount} / {lateThreshold}
+                    {lateCount}
+                  </span>
+                </div>
+                <div className="att-mini-kpi">
+                  <span className="att-mini-kpi__label">{t('profile.work.convertedAbsences', { limit: lateThreshold || '-' })}</span>
+                  <span className="att-mini-kpi__value att-mini-kpi__value--danger">
+                    {convertedAbsences}
                   </span>
                 </div>
                 <div className="att-mini-kpi">

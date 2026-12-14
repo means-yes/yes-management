@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { listAuditLogs, normalizeSettingsError } from '../../api/settings.js'
-import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { DataTable, DateInput, ErrorMessage, StatusBadge } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import './settings.css'
 
@@ -219,6 +219,21 @@ function formatDiffJson(value, emptyFallback) {
   } catch {
     return String(value)
   }
+}
+
+const AUDIT_TEXT_EN = {
+  'เข้าสู่ระบบสำเร็จ': 'Signed in successfully',
+  'ออกจากระบบ': 'Signed out',
+  'เปลี่ยนรหัสผ่าน': 'Password changed',
+  'อัปเดตข้อมูลพนักงาน': 'Updated employee profile',
+  'อนุมัติใบลา': 'Approved leave request',
+  'อนุมัติคำขอแก้เวลา': 'Approved time correction request',
+  'แก้ไขกติกาบริษัท': 'Updated company rules',
+}
+
+function translateAuditText(text, lang) {
+  if (!text || lang !== 'en') return text
+  return AUDIT_TEXT_EN[text] || text
 }
 
 export default function AuditLogPage() {
@@ -516,8 +531,8 @@ export default function AuditLogPage() {
       label: t('auditLog.colReason'),
       render: (row) => (
         <div>
-          <div className="audit-cell-primary">{row.reason || row.summary || '-'}</div>
-          {row.reason && row.summary && <div className="audit-cell-sub">{row.summary}</div>}
+          <div className="audit-cell-primary">{translateAuditText(row.reason || row.summary, lang) || '-'}</div>
+          {row.reason && row.summary && <div className="audit-cell-sub">{translateAuditText(row.summary, lang)}</div>}
         </div>
       ),
     },
@@ -718,17 +733,13 @@ export default function AuditLogPage() {
           />
 
           <div className="audit-date-range">
-            <input
-              type="date"
-              className="input-control"
+            <DateInput
               aria-label={t('auditLog.fromDateAria')}
               value={filters.from}
               onChange={(event) => handleFilterChange('from', event.target.value)}
             />
             <span className="audit-date-sep">{t('auditLog.dateSep')}</span>
-            <input
-              type="date"
-              className="input-control"
+            <DateInput
               aria-label={t('auditLog.toDateAria')}
               value={filters.to}
               onChange={(event) => handleFilterChange('to', event.target.value)}
@@ -815,7 +826,7 @@ export default function AuditLogPage() {
                   {t('auditLog.modalTitle', { id: selectedLog.id })}
                 </h2>
                 <p className="diff-modal__sub">
-                  {selectedLog.reason || selectedLog.summary || t('auditLog.noReasonFallback')}
+                  {translateAuditText(selectedLog.reason || selectedLog.summary, lang) || t('auditLog.noReasonFallback')}
                 </p>
               </div>
               <button

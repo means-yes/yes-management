@@ -1,4 +1,3 @@
-import { devTimeHeaders } from './attendance.js'
 import { apiRequest } from './client.js'
 
 const isDevMockEnabled = () => import.meta.env.VITE_USE_DEV_MOCK === 'true'
@@ -165,7 +164,7 @@ export function mapDashboardError(err) {
 
 export async function getPersonalDashboard({ actorRole = 'EMP', actorTeamId = 1, actorCompanyId = 1 } = {}) {
   if (!isDevMockEnabled()) {
-    return apiRequest('/v1/dashboard/personal', { method: 'GET', headers: devTimeHeaders() })
+    return apiRequest('/v1/dashboard/personal', { method: 'GET' })
   }
 
   const isLead = actorRole === 'LEAD'
@@ -252,7 +251,7 @@ export async function getAdminDashboard({
     if (team_id) params.set('team_id', String(team_id))
     if (status_filter) params.set('status_filter', status_filter)
     const qs = params.toString()
-    return apiRequest(`/v1/dashboard/admin${qs ? `?${qs}` : ''}`, { method: 'GET', headers: devTimeHeaders() })
+    return apiRequest(`/v1/dashboard/admin${qs ? `?${qs}` : ''}`, { method: 'GET' })
   }
 
   const isSA = actorRole === 'SA'
@@ -309,10 +308,12 @@ export async function getAdminDashboard({
     : [
         isSA
           ? {
-              id: 'apr-ceo',
+              id: 'pending-approvals',
               title: 'คำขอลาและแก้เวลารออนุมัติ (CEO)',
               subtitle: 'ต้องอนุมัติครบก่อนสิ้นเดือนตามรอบออกรายงาน',
+              count: 3 * mult,
               count_label: `${3 * mult} ใบ`,
+              params: { leaves: 2 * mult, corrections: 1 * mult },
               variant: 'danger',
               to: '/admin/approvals',
             }
@@ -328,7 +329,9 @@ export async function getAdminDashboard({
           id: 'probation-due',
           title: 'ทดลองงานใกล้ครบกำหนด',
           subtitle: 'รอบ 15 วัน: 1 คน · รอบ 119 วัน: 1 คน',
+          count: 2 * mult,
           count_label: `${2 * mult} คน`,
+          params: { rounds: [{ days: 15, count: 1 }, { days: 119, count: 1 }] },
           variant: 'warning',
           to: '/admin/probation',
         },

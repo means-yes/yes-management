@@ -13,6 +13,7 @@ import {
   ErrorMessage,
   FormField,
   StatusBadge,
+  Toast,
 } from '../../components/common/index.js'
 import { ROLE_LABELS, ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
@@ -245,7 +246,7 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
 
 export default function UsersPage() {
   const { user: currentUser, role: currentRole } = useAuth()
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const outletContext = useOutletContext()
   const setHeaderActions = outletContext?.setHeaderActions
   const isSuperAdmin = currentRole === ROLES.SA
@@ -516,15 +517,52 @@ export default function UsersPage() {
     },
   ]
 
+  const ROLE_EN_MAP = {
+    SA: {
+      position_equivalent: 'Executive / CEO',
+      scope: 'Both Companies',
+      permissions_summary:
+        'Manage organization, system settings, assign Admin/Super Admin roles, approve all leave, time correction, and asset requests',
+    },
+    ADMIN: {
+      position_equivalent: 'Director',
+      scope: 'Assigned Company Only',
+      permissions_summary:
+        'Manage employees, assign Employee/Lead roles, activate/deactivate accounts, approve asset requests, view Dashboard and export reports for own company',
+    },
+    LEAD: {
+      position_equivalent: 'Team Lead / Manager',
+      scope: 'Own Team',
+      permissions_summary: 'View team attendance & leave, initial approval for team requests',
+    },
+    EMP: {
+      position_equivalent: 'Employee',
+      scope: 'Self Only',
+      permissions_summary: 'Check-in/out, submit leave & time correction requests, view own profile and assets',
+    },
+  }
+
   const roleColumns = [
     {
       key: 'name',
       label: t('users.colRoleName'),
       render: (row) => <StatusBadge variant="info" label={row.name} showDot={false} />,
     },
-    { key: 'position_equivalent', label: t('users.colPosEquiv') },
-    { key: 'scope', label: t('users.colScope') },
-    { key: 'permissions_summary', label: t('users.colPerms') },
+    {
+      key: 'position_equivalent',
+      label: t('users.colPosEquiv'),
+      render: (row) => (lang === 'en' && ROLE_EN_MAP[row.code]?.position_equivalent) || row.position_equivalent,
+    },
+    {
+      key: 'scope',
+      label: t('users.colScope'),
+      render: (row) => (lang === 'en' && ROLE_EN_MAP[row.code]?.scope) || row.scope,
+    },
+    {
+      key: 'permissions_summary',
+      label: t('users.colPerms'),
+      render: (row) => (lang === 'en' && ROLE_EN_MAP[row.code]?.permissions_summary) || row.permissions_summary,
+    },
   ]
 
   return (
@@ -571,14 +609,7 @@ export default function UsersPage() {
 
       {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
 
-      {successMessage && (
-        <div className="notice-banner--success" role="status">
-          <span>{successMessage}</span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSuccessMessage('')}>
-            {t('users.closeBtn')}
-          </button>
-        </div>
-      )}
+      <Toast message={successMessage} onClose={() => setSuccessMessage('')} closeLabel={t('users.closeBtn')} />
 
       {/* Accounts Table Card */}
       <section className="card card-stack">

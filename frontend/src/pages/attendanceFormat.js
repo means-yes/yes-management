@@ -17,9 +17,8 @@ export function formatDate(ymd) {
   if (!ymd) return '-'
   return new Date(`${ymd}T00:00:00+07:00`).toLocaleDateString(activeLocale(), {
     timeZone: 'Asia/Bangkok',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
+    day: '2-digit',
+    month: '2-digit',
     year: 'numeric',
   })
 }

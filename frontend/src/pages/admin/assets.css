@@ -391,9 +391,17 @@
 
 .ast-act-group {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 6px;
   justify-content: flex-end;
+}
+
+.ast-act-group .ast-btn {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 .ast-form-grid {
