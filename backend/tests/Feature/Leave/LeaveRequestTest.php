@@ -41,6 +41,9 @@ class LeaveRequestTest extends EmployeeTestCase
         foreach (['emp', 'lead', 'hr'] as $key) {
             $this->prepare($key);
         }
+        // ลาคลอดใช้ได้เฉพาะพนักงานหญิง เทสต์ที่ยื่นลาคลอดใช้ emp และ lead
+        $this->setGender('emp', 'female');
+        $this->setGender('lead', 'female');
     }
 
     private function prepare(string $key, string $start = '2026-01-05', ?int $calendarId = null): void
@@ -78,6 +81,25 @@ class LeaveRequestTest extends EmployeeTestCase
     {
         $this->as('emp')->getJson('/api/v1/leave-types')->assertOk()->assertJsonCount(4, 'data');
         $this->as('hr')->postJson('/api/v1/leave-types', ['name' => 'ลาบวช', 'default_days' => 15, 'team_overlap_ok' => true])->assertForbidden();
+    }
+
+    /** ลาคลอดแสดงและยื่นได้เฉพาะพนักงานหญิง · HR ขึ้นไปขอ scope=all เห็นทุกประเภท */
+    public function test_maternity_is_female_only(): void
+    {
+        $this->setGender('emp', 'male');
+        $names = fn (string $who, string $q = '') => collect($this->as($who)->getJson("/api/v1/leave-types{$q}")->assertOk()->json('data'))->pluck('name');
+
+        $this->assertNotContains('ลาคลอด', $names('emp'));
+        $this->assertNotContains('ลาคลอด', $names('emp', '?scope=all')); // Employee ขอ scope=all ไม่มีผล
+        $this->assertNotContains('ลาคลอด', $this->as('emp')->getJson('/api/v1/me/leave-quotas')->json('data.quotas.*.leave_type_name'));
+        $this->assertContains('ลาคลอด', $names('lead'));
+        $this->assertContains('ลาคลอด', $names('hr', '?scope=all'));
+        $this->assertContains('ลาคลอด', $this->as('hr')->getJson('/api/v1/employees/'.$this->employeeId('emp').'/leave-quotas')->json('data.quotas.*.leave_type_name'));
+
+        $this->submit('emp', ['leave_type_id' => $this->types['ลาคลอด'], 'start_date' => '2027-03-02', 'end_date' => '2027-03-03'])
+            ->assertStatus(422)->assertJsonPath('code', 'LEAVE_TYPE_NOT_ALLOWED');
+        $this->submit('lead', ['leave_type_id' => $this->types['ลาคลอด'], 'start_date' => '2027-03-02', 'end_date' => '2027-03-03'])
+            ->assertCreated();
     }
 
     public function test_q6_half_day_and_q7_holiday_not_charged(): void

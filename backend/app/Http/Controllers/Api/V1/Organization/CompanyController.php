@@ -47,7 +47,7 @@ class CompanyController extends OrganizationController
 
     public function update(CompanyRequest $request, int $company): CompanyResource
     {
-        $target = Company::findOrFail($company);
+        $target = Company::query()->visibleTo($request->user())->findOrFail($company);
 
         DB::transaction(function () use ($request, $target) {
             $target->fill($request->validated());

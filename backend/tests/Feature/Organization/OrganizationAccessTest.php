@@ -24,8 +24,8 @@ class OrganizationAccessTest extends OrganizationTestCase
         }
     }
 
-    /** B6: เพิ่ม แก้ ลบ ได้เฉพาะ Super admin แม้ Admin และ HR จะอ่านรายการได้ */
-    public function test_only_super_admin_can_change_organization_data(): void
+    /** Lead และ Employee แก้ข้อมูลองค์กรไม่ได้ · Admin และ HR เพิ่มหรือลบบริษัทไม่ได้ */
+    public function test_roles_below_hr_cannot_change_organization_data(): void
     {
         $company = $this->companyA->id;
         $writes = [
@@ -38,12 +38,39 @@ class OrganizationAccessTest extends OrganizationTestCase
             ['getJson', '/api/v1/organization/lead-candidates', []],
         ];
 
-        foreach (['admin', 'hr', 'lead', 'emp'] as $who) {
+        foreach (['lead', 'emp'] as $who) {
             foreach ($writes as [$method, $url, $body]) {
                 $this->as($who)->{$method}($url, $body)->assertStatus(403);
             }
         }
+        // เพิ่มและลบบริษัทได้เฉพาะ Super admin
+        foreach (['admin', 'hr'] as $who) {
+            $this->as($who)->postJson('/api/v1/companies', $writes[0][2])->assertStatus(403);
+            $this->as($who)->deleteJson("/api/v1/companies/{$company}")->assertStatus(403);
+        }
         $this->assertDatabaseMissing('companies', ['name' => 'ใหม่']);
+    }
+
+    /** Admin และ HR แก้ข้อมูลองค์กรได้เฉพาะบริษัทตน บริษัทอื่นได้ 404 หรือ 422 */
+    public function test_admin_and_hr_change_organization_of_own_company_only(): void
+    {
+        $own = $this->companyA->id;
+        $other = $this->companyB->id;
+        $otherPosition = $this->as('sa')->postJson('/api/v1/positions', ['company_id' => $other, 'name' => 'QA'])->assertCreated()->json('data.id');
+
+        foreach (['admin', 'hr'] as $who) {
+            $this->as($who)->putJson("/api/v1/companies/{$own}", ['name' => 'แก้', 'branch' => "สาขา {$who}", 'address' => 'ที่อยู่', 'phone' => '02'])->assertOk();
+            $this->as($who)->putJson("/api/v1/companies/{$other}", ['name' => 'แก้', 'branch' => "สาขาอื่น {$who}", 'address' => 'ที่อยู่', 'phone' => '02'])->assertNotFound();
+
+            $positionId = $this->as($who)->postJson('/api/v1/positions', ['company_id' => $own, 'name' => "Dev {$who}"])->assertCreated()->json('data.id');
+            $this->as($who)->postJson('/api/v1/positions', ['company_id' => $other, 'name' => 'Dev'])->assertStatus(422)->assertJsonValidationErrors(['company_id']);
+            $this->as($who)->putJson("/api/v1/positions/{$positionId}", ['company_id' => $other, 'name' => 'Dev'])->assertStatus(422);
+            $this->as($who)->postJson('/api/v1/teams', ['company_id' => $own, 'name' => "ทีม {$who}"])->assertCreated();
+            $this->as($who)->postJson('/api/v1/office-locations', ['company_id' => $other, 'name' => 'จุด', 'wifi_ip' => '203.0.113.1', 'latitude' => 13, 'longitude' => 100])->assertStatus(422);
+
+            $this->as($who)->deleteJson("/api/v1/positions/{$otherPosition}")->assertNotFound();
+            $this->as($who)->getJson('/api/v1/organization/lead-candidates')->assertOk();
+        }
     }
 
     /** R2: Admin และ HR เห็นเฉพาะบริษัทตน บริษัทอื่นได้ 404 · Super admin เห็นทั้ง 2 บริษัท */

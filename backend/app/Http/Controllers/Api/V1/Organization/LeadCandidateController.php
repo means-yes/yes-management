@@ -8,7 +8,7 @@ use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
-/** รายชื่อพนักงานที่เลือกเป็น Lead ของทีมได้ (Feature 2 · Super admin) */
+/** รายชื่อพนักงานที่เลือกเป็น Lead ของทีมได้ (Feature 2 · Super admin · Admin และ HR เฉพาะบริษัทตน) */
 class LeadCandidateController extends Controller
 {
     public function __invoke(Request $request): AnonymousResourceCollection
@@ -16,6 +16,7 @@ class LeadCandidateController extends Controller
         $request->validate(['company_id' => ['nullable', 'integer']]);
 
         $employees = Employee::query()
+            ->visibleTo($request->user())
             ->where('status', Employee::STATUS_ACTIVE)
             ->whereHas('org', fn ($q) => $q->when(
                 $request->filled('company_id'),

@@ -529,7 +529,7 @@ export default function UsersPage() {
 
   return (
     <div className="page-stack">
-      {/* CEO Privileged Role Window Banner (AUTH-06 — CEO ONLY) */}
+      {/* Privileged Role Window Banner (AUTH-06 — Super admin เท่านั้น) */}
       {isSuperAdmin ? (
         <div className="priv-banner">
           <div>
@@ -550,18 +550,7 @@ export default function UsersPage() {
         </div>
       ) : (
         <div className="scope-banner">
-          <span>
-            {currentRole === ROLES.HR ? (
-              <>
-                <strong>{t('users.hrScopeTitle')}</strong> {t('users.hrScopeDesc')}
-                {t('users.hrScopeLockedNote')}
-              </>
-            ) : (
-              <>
-                <strong>{t('users.adminScopeTitle')}</strong> {t('users.adminScopeDesc')}
-              </>
-            )}
-          </span>
+          <span>{t('users.scopeNote')}</span>
           <StatusBadge
             variant="info"
             label={currentUser?.company_name || t('users.companyFallback')}

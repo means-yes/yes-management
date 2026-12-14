@@ -10,8 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * ฐานของหน้าองค์กร (Feature 2)
- * ชั้นที่ 1 ของ ADR-0006 ตรวจ role ที่ route: อ่านได้ SA, ADMIN, HR (ใช้เป็นตัวเลือกในฟอร์มพนักงาน Feature 3) · แก้ได้ SA เท่านั้น
- * ชั้นที่ 2 กรองบริษัทด้วย scope visibleTo · ทุกการแก้บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง
+ * ชั้นที่ 1 ของ ADR-0006 ตรวจ role ที่ route: อ่านได้ SA, ADMIN, HR (ใช้เป็นตัวเลือกในฟอร์มพนักงาน Feature 3)
+ * · แก้ได้ SA, ADMIN และ HR (ADMIN และ HR เฉพาะบริษัทตน) · เพิ่มและลบบริษัทได้ SA เท่านั้น
+ * ชั้นที่ 2 กรองบริษัทด้วย scope visibleTo และ ensureOwnCompany · ทุกการแก้บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง
  */
 abstract class OrganizationController extends Controller
 {
@@ -52,6 +53,14 @@ abstract class OrganizationController extends Controller
     protected function companyIdOf(Model $model): ?int
     {
         return $model->getAttribute('company_id') ?? $model->getKey();
+    }
+
+    /** Admin และ HR เพิ่มหรือย้ายข้อมูลไปบริษัทอื่นไม่ได้ (ADR-0006 ชั้นที่ 2) */
+    protected function ensureOwnCompany(User $actor, mixed $companyId): void
+    {
+        if (! $actor->isSuperAdmin() && (int) $companyId !== $actor->companyId()) {
+            throw $this->invalid(['company_id' => ['เลือกได้เฉพาะบริษัทที่ท่านสังกัด']]);
+        }
     }
 
     /** ลบหรือย้ายบริษัทไม่ได้เพราะยังมีข้อมูลอ้างถึง (ADR-0004: 409 พร้อม code เฉพาะ) */

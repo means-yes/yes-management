@@ -30,6 +30,8 @@ class PositionController extends OrganizationController
 
     public function store(PositionRequest $request): JsonResponse
     {
+        $this->ensureOwnCompany($request->user(), $request->validated('company_id'));
+
         $position = DB::transaction(function () use ($request) {
             $position = Position::create($request->validated());
             $this->auditCreated($request->user(), $position);
@@ -44,8 +46,9 @@ class PositionController extends OrganizationController
 
     public function update(PositionRequest $request, int $position): PositionResource
     {
-        $target = Position::findOrFail($position);
+        $target = Position::query()->visibleTo($request->user())->findOrFail($position);
         $target->fill($request->validated());
+        $this->ensureOwnCompany($request->user(), $target->company_id);
 
         // ย้ายตำแหน่งไปบริษัทอื่นไม่ได้ถ้ามีพนักงานใช้อยู่ เพราะพนักงานจะถือตำแหน่งของบริษัทที่ตนไม่ได้สังกัด
         if ($target->isDirty('company_id') && $target->employeeOrgs()->exists()) {
@@ -63,7 +66,7 @@ class PositionController extends OrganizationController
 
     public function destroy(Request $request, int $position): JsonResponse
     {
-        $target = Position::findOrFail($position);
+        $target = Position::query()->visibleTo($request->user())->findOrFail($position);
 
         if ($target->employeeOrgs()->exists()) {
             throw $this->inUse('POSITION_IN_USE', 'ไม่สามารถลบตำแหน่งงานนี้ได้ เนื่องจากยังมีพนักงานใช้งานอยู่');

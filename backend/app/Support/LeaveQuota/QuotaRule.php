@@ -14,6 +14,15 @@ class QuotaRule
 {
     public const VACATION_NAME = 'พักร้อน';
 
+    /** ลาคลอดใช้ได้เฉพาะพนักงานหญิง ระบุด้วยชื่อเหตุผลเดียวกับ VACATION_NAME */
+    public const MATERNITY_NAME = 'ลาคลอด';
+
+    /** ประเภทลานี้ใช้กับพนักงานเพศนี้ได้หรือไม่ (ลาคลอดเฉพาะ female) */
+    public static function allowsGender(?string $typeName, ?string $gender): bool
+    {
+        return $typeName !== self::MATERNITY_NAME || $gender === 'female';
+    }
+
     /**
      * @param  CarbonInterface|null  $periodStart  วันเริ่มรอบการจ้างปัจจุบัน (ผู้กลับมาร่วมงานนับรอบใหม่ · E6)
      * @param  CarbonInterface  $asOf  วันที่ใช้ตัดสินอายุงาน (ปีปัจจุบัน = วันนี้ · ปีก่อน = 31 ธ.ค. ของปีนั้น)

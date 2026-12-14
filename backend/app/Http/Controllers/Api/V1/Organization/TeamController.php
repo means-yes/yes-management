@@ -32,6 +32,7 @@ class TeamController extends OrganizationController
     public function store(TeamRequest $request): JsonResponse
     {
         $team = new Team($request->validated());
+        $this->ensureOwnCompany($request->user(), $team->company_id);
         $this->ensureLeadBelongsToCompany($team);
 
         DB::transaction(function () use ($request, $team) {
@@ -46,8 +47,9 @@ class TeamController extends OrganizationController
 
     public function update(TeamRequest $request, int $team): TeamResource
     {
-        $target = Team::findOrFail($team);
+        $target = Team::query()->visibleTo($request->user())->findOrFail($team);
         $target->fill($request->validated());
+        $this->ensureOwnCompany($request->user(), $target->company_id);
 
         // ย้ายทีมไปบริษัทอื่นไม่ได้ถ้ายังมีสมาชิก เพราะพนักงาน 1 คนสังกัดได้ 1 บริษัท
         if ($target->isDirty('company_id') && $target->members()->exists()) {
@@ -69,7 +71,7 @@ class TeamController extends OrganizationController
 
     public function destroy(Request $request, int $team): JsonResponse
     {
-        $target = Team::findOrFail($team);
+        $target = Team::query()->visibleTo($request->user())->findOrFail($team);
 
         if ($target->members()->exists()) {
             throw $this->inUse('TEAM_IN_USE', 'ไม่สามารถลบทีมนี้ได้ เนื่องจากยังมีสมาชิกสังกัดอยู่');

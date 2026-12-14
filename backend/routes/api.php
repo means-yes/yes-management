@@ -80,9 +80,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/office-locations', [OfficeLocationController::class, 'index'])->name('office-locations.index');
     });
 
-    // Feature 2 · องค์กร: เพิ่ม แก้ และลบ ได้เฉพาะ Super admin (feature-summary.md, er-diagram.md จ.2 ข้อ B6)
+    // Feature 2 · องค์กร: เพิ่มและลบบริษัทได้เฉพาะ Super admin
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->group(function () {
-        Route::apiResource('companies', CompanyController::class)->only(['store', 'update', 'destroy'])->whereNumber('company');
+        Route::apiResource('companies', CompanyController::class)->only(['store', 'destroy'])->whereNumber('company');
+    });
+
+    // Feature 2 · องค์กร: HR, Admin และ Super admin แก้ข้อมูลบริษัท ตำแหน่ง ทีม และจุด check in ได้
+    // HR และ Admin แก้ได้เฉพาะบริษัทตน (ADR-0006 ชั้นที่ 2 ตรวจใน OrganizationController)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::put('/companies/{company}', [CompanyController::class, 'update'])->whereNumber('company')->name('companies.update');
         Route::apiResource('positions', PositionController::class)->only(['store', 'update', 'destroy'])->whereNumber('position');
         Route::apiResource('teams', TeamController::class)->only(['store', 'update', 'destroy'])->whereNumber('team');
         Route::apiResource('office-locations', OfficeLocationController::class)->only(['store', 'update', 'destroy'])

@@ -526,13 +526,14 @@ export async function updateSystemSettings(payload) {
 
 // ================= API Functions: Leave Types (LEAVE_TYPE — โครงสร้าง ER ล่าสุด) =================
 
-export async function listLeaveTypes() {
+// scope 'all' (HR ขึ้นไป) ได้ทุกประเภท · ค่าเริ่มต้นได้เฉพาะประเภทที่ใช้กับผู้ใช้ได้ (ลาคลอดเฉพาะพนักงานหญิง)
+export async function listLeaveTypes({ scope } = {}) {
   if (isDevMockEnabled) {
     await delay()
     return { data: mockLeaveTypes.map(stripInternalLeaveTypeFields) }
   }
   // Backend ใช้ null แทน 0 สำหรับ "ไม่ต้องแนบใบรับรองแพทย์" แปลงเป็น 0 ตามที่หน้าจอใช้
-  const response = await api.get('/v1/leave-types')
+  const response = await api.get(scope ? `/v1/leave-types?scope=${encodeURIComponent(scope)}` : '/v1/leave-types')
   return {
     ...response,
     data: (response?.data || []).map((row) => ({ ...row, cert_required_days: row.cert_required_days ?? 0 })),
