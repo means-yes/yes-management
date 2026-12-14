@@ -41,10 +41,13 @@ class AttendanceController extends Controller
         $now = now();
 
         $attendance = Attendance::with('location')->where('employee_id', $employee->id)->whereDate('work_date', $now->toDateString())->first();
+        $holiday = AttendanceRecorder::holidayOn($employee, $now);
         $meta = [
             'date' => $now->toDateString(),
             'server_time' => $now->toIso8601String(),
-            'is_holiday' => AttendanceRecorder::isHoliday($employee, $now),
+            // วันหยุดปิด check in และ check out หน้าจอใช้ค่านี้ปิดปุ่มและแจ้งชื่อวันหยุด
+            'is_holiday' => $holiday !== null,
+            'holiday_name' => $holiday?->name,
             // เวลาเข้า-เลิกงานของบริษัทที่ Super admin ตั้ง ใช้กับทุกคน (ไม่ใช้ EMPLOYMENT.work_in_time · ตัดสินใจ 10 ธ.ค. 2569)
             'work_in_time' => substr($setting->work_start, 0, 5),
             'work_out_time' => substr($setting->work_end, 0, 5),

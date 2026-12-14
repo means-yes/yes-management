@@ -479,6 +479,7 @@ export async function updateSystemSettings(payload) {
       reminder_minutes: Number(payload.reminder_minutes),
       approval_deadline_days: Number(payload.approval_deadline_days),
       leave_hours_per_day: Number(payload.leave_hours_per_day || 8),
+      upcoming_alert_days: Number(payload.upcoming_alert_days),
       carry_over_until: String(payload.carry_over_until || '').trim() || null,
       updated_at: nextMockTimestamp(),
     }
@@ -521,6 +522,8 @@ export async function updateSystemSettings(payload) {
     pre_probation_alert_days: Number(payload.pre_probation_alert_days),
     probation_days: Number(payload.probation_days),
     probation_alert_days: Number(payload.probation_alert_days),
+    // Feature 9 · แจ้งเตือนวันหยุดและวันเกิดที่ใกล้ถึงบนหน้าที่มีปฏิทิน (วัน)
+    upcoming_alert_days: Number(payload.upcoming_alert_days),
   })
 }
 

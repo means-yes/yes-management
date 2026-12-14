@@ -35,7 +35,10 @@ class AttendanceRecorder
         return ['setting' => $setting];
     }
 
-    /** สถานะสายของเวลาเข้างานตามกติกาปัจจุบันของบริษัท · วันหยุดไม่นับสาย หากมาทำงานบันทึกเป็นตรงเวลา (L8) */
+    /**
+     * สถานะสายของเวลาเข้างานตามกติกาปัจจุบันของบริษัท · วันหยุดไม่นับสาย (L8)
+     * check in วันหยุดถูกปิดแล้ว (ensureNotHoliday) แต่ยังใช้กับคำขอแก้เวลาที่อนุมัติย้อนหลัง
+     */
     public static function statusFor(Employee $employee, CarbonInterface $checkIn, SystemSetting $setting): string
     {
         return self::isHoliday($employee, $checkIn)
@@ -46,10 +49,27 @@ class AttendanceRecorder
     /** วันหยุดตามปฏิทินของพนักงาน (test-plan L8) */
     public static function isHoliday(Employee $employee, CarbonInterface $date): bool
     {
+        return self::holidayOn($employee, $date) !== null;
+    }
+
+    /** วันหยุดของวันนั้นตามปฏิทินที่ HR กำหนดให้พนักงาน (EMPLOYMENT.calendar_id) · ไม่มีปฏิทินถือว่าไม่ใช่วันหยุด */
+    public static function holidayOn(Employee $employee, CarbonInterface $date): ?Holiday
+    {
         $calendarId = $employee->employment?->calendar_id;
 
-        return $calendarId !== null
-            && Holiday::where('calendar_id', $calendarId)->whereDate('holiday_date', $date->toDateString())->exists();
+        return $calendarId === null
+            ? null
+            : Holiday::where('calendar_id', $calendarId)->whereDate('holiday_date', $date->toDateString())->first();
+    }
+
+    /** วันหยุดปิดระบบ check in และ check out การลงเวลาของวันหยุดไม่มีผลในระบบ (test-plan L8) */
+    private static function ensureNotHoliday(Employee $employee, CarbonInterface $date): void
+    {
+        $holiday = self::holidayOn($employee, $date);
+        if ($holiday !== null) {
+            throw new ApiException(422, 'HOLIDAY_NO_ATTENDANCE',
+                "วันนี้เป็นวันหยุด ({$holiday->name}) ระบบปิดการ check in และ check out เนื่องจากวันหยุดไม่มีผลในระบบลงเวลา");
+        }
     }
 
     public static function checkIn(User $user, ?float $lat, ?float $lng, ?string $ip): Attendance
@@ -57,6 +77,7 @@ class AttendanceRecorder
         $employee = self::employeeOf($user);
         $now = now();
         ['setting' => $setting] = self::rulesFor($employee);
+        self::ensureNotHoliday($employee, $now);
 
         if (LateRule::beforeOpen($now, $setting->checkin_open_time)) {
             throw new ApiException(422, 'CHECKIN_NOT_OPEN', 'ยังไม่ถึงเวลาเปิดรับ check in (เริ่ม '.substr($setting->checkin_open_time, 0, 5).' น.)');
@@ -98,6 +119,7 @@ class AttendanceRecorder
         $employee = self::employeeOf($user);
         $now = now();
         ['setting' => $setting] = self::rulesFor($employee);
+        self::ensureNotHoliday($employee, $now);
 
         if (LateRule::beforeOpen($now, $setting->work_end)) {
             throw new ApiException(422, 'CHECKOUT_NOT_OPEN', 'ยังไม่ถึงเวลา check out (เริ่ม '.substr($setting->work_end, 0, 5).' น.)');

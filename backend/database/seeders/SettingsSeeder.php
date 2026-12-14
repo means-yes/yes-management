@@ -29,7 +29,8 @@ class SettingsSeeder extends Seeder
             // Feature 8 (er-diagram.md จ.1 ข้อ A5): เติมเฉพาะแถวที่ยังว่าง จึงไม่ทับค่าที่ Super admin แก้ไว้
             $setting = SystemSetting::forCompany($company->id);
             // Feature 5 · ลารายชั่วโมง: 8 ชั่วโมงต่อวัน (ตกลง 11 ธ.ค. 2569)
-            foreach (['pre_probation_days' => 15, 'pre_probation_alert_days' => 5, 'probation_days' => 119, 'probation_alert_days' => 20, 'leave_hours_per_day' => 8] as $field => $value) {
+            // Feature 9 · ปฏิทินรวม: แจ้งเตือนวันหยุดและวันเกิดล่วงหน้า 7 วัน (ตกลง 14 ธ.ค. 2569)
+            foreach (['pre_probation_days' => 15, 'pre_probation_alert_days' => 5, 'probation_days' => 119, 'probation_alert_days' => 20, 'leave_hours_per_day' => 8, 'upcoming_alert_days' => 7] as $field => $value) {
                 $setting->{$field} ??= $value;
             }
             $setting->save();

@@ -999,6 +999,35 @@
   box-shadow: none;
 }
 
+/* Feature 9 · ปฏิทินรวม: วันหยุด (ปิด check in) วันหยุดของสมาชิกทีม (หัวหน้าทีม) และวันเกิด (หน้าจัดการวันหยุด) */
+.att-hm-tag--t-team {
+  background: var(--color-secondary-2);
+  color: var(--text-inverse);
+}
+.att-hm-dot--team {
+  background: var(--color-secondary-2);
+}
+.att-hm-cell--hol {
+  background: var(--color-danger-soft);
+  border-color: var(--hm-tag-bad);
+  color: var(--hm-tag-bad);
+  box-shadow: none;
+}
+.att-hm-tag--t-hol {
+  background: var(--hm-tag-bad);
+  color: var(--text-inverse);
+}
+.att-hm-tag--t-bday {
+  background: var(--hm-tag-late);
+  color: var(--text-inverse);
+}
+.att-hm-dot--hol {
+  background: var(--hm-tag-bad);
+}
+.att-hm-dot--bday {
+  background: var(--hm-tag-late);
+}
+
 @media (max-width: 767px) {
   .att-tabs {
     flex-wrap: wrap;

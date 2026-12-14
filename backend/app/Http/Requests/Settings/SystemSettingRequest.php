@@ -28,6 +28,8 @@ class SystemSettingRequest extends FormRequest
             'pre_probation_alert_days' => ['required', 'integer', 'min:0', 'lt:pre_probation_days'],
             'probation_days' => ['required', 'integer', 'between:1,365'],
             'probation_alert_days' => ['required', 'integer', 'min:0', 'lt:probation_days'],
+            // Feature 9 · 0 = แจ้งเฉพาะเหตุการณ์ของวันนี้
+            'upcoming_alert_days' => ['required', 'integer', 'between:0,60'],
         ];
     }
 
@@ -49,6 +51,7 @@ class SystemSettingRequest extends FormRequest
             'probation_days.*' => 'กรุณาระบุจำนวนวันทดลองงานเป็นจำนวนเต็มระหว่าง 1 ถึง 365',
             'pre_probation_alert_days.*' => 'วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวันทดลองช่วงแรก',
             'probation_alert_days.*' => 'วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวันทดลองงาน',
+            'upcoming_alert_days.*' => 'กรุณาระบุจำนวนวันแจ้งเตือนเหตุการณ์ใกล้ถึงเป็นจำนวนเต็มระหว่าง 0 ถึง 60',
         ];
     }
 }

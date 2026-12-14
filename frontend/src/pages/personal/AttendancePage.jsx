@@ -11,6 +11,9 @@ import {
 } from '../../api/attendance.js'
 import CheckInCard from '../../components/attendance/CheckInCard.jsx'
 import TimeCorrectionModal from '../../components/attendance/TimeCorrectionModal.jsx'
+import CalendarIcon from '../../components/calendar/CalendarIcon.jsx'
+import UpcomingEventsBanner from '../../components/calendar/UpcomingEventsBanner.jsx'
+import { groupEventsByDate, useMyCalendarEvents } from '../../components/calendar/useCalendarEvents.js'
 import {
   ConfirmDialog,
   DataTable,
@@ -32,45 +35,6 @@ const MONTHS_SHORT = {
 const DOW_HEADERS = {
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   th: ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'],
-}
-
-function HeatmapIcon({ type }) {
-  if (type === 'ok' || type === 'out') {
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <polyline points="20 6 9 17 4 12" />
-      </svg>
-    )
-  }
-  if (type === 'late') {
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" />
-        <polyline points="12 7 12 12 15 14" />
-      </svg>
-    )
-  }
-  if (type === 'bad') {
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <line x1="18" y1="6" x2="6" y2="18" />
-        <line x1="6" y1="6" x2="18" y2="18" />
-      </svg>
-    )
-  }
-  if (type === 'leave') {
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-        <polyline points="14 2 14 8 20 8" />
-      </svg>
-    )
-  }
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />
-    </svg>
-  )
 }
 
 /**
@@ -106,6 +70,14 @@ export default function AttendancePage() {
   const activeCalendarMonth = useMemo(() => {
     return todayIsoDate ? todayIsoDate.slice(0, 7) : ''
   }, [todayIsoDate])
+
+  // Feature 9 · ปฏิทินรวม: วันหยุดของตนเอง (แหล่งเดียวกับที่ปิด check in) ไม่เห็นวันหยุดของคนอื่น
+  // ยกเว้นหัวหน้าทีมเห็นวันหยุดเพิ่มเติมของสมาชิกทีม (team_holiday) และเหตุการณ์ใกล้ถึง
+  const calendarEvents = useMyCalendarEvents(
+    activeCalendarMonth ? Number(activeCalendarMonth.slice(0, 4)) : null,
+    activeCalendarMonth ? Number(activeCalendarMonth.slice(5, 7)) : null,
+  )
+  const reloadCalendarEvents = calendarEvents.reload
 
   const loadToday = useCallback(async () => {
     setLoadingToday(true)
@@ -208,7 +180,9 @@ export default function AttendancePage() {
     loadToday()
     loadCalendarMonth()
     loadCorrections()
-  }, [loadToday, loadCalendarMonth, loadCorrections])
+    // เวลาทดสอบเปลี่ยน "วันนี้" จึงต้องคำนวณเหตุการณ์ใกล้ถึงใหม่
+    reloadCalendarEvents()
+  }, [loadToday, loadCalendarMonth, loadCorrections, reloadCalendarEvents])
 
   const handleCorrectionSubmitted = useCallback(() => {
     setSuccessBanner(t('attendance.submittedSuccess'))
@@ -256,6 +230,7 @@ export default function AttendancePage() {
     if (today?.work_date) {
       rowByDate.set(today.work_date.slice(0, 10), today)
     }
+    const eventsByDate = groupEventsByDate(calendarEvents.events)
 
     const cells = []
     for (let b = 0; b < firstDow; b += 1) {
@@ -270,6 +245,9 @@ export default function AttendancePage() {
       const isFuture = todayIsoDate ? iso > todayIsoDate : false
       const rec = rowByDate.get(iso)
       const dateStr = formatDate(iso)
+      const dayEvents = eventsByDate.get(iso) || []
+      const holiday = dayEvents.find((e) => e.type === 'holiday')
+      const teamHolidays = dayEvents.filter((e) => e.type === 'team_holiday')
 
       let cls = 'fut'
       let tip = `${dateStr} · ${t('attendance.tipUpcoming')}`
@@ -298,6 +276,11 @@ export default function AttendancePage() {
           tags = [{ cls: 't-ok', icon: 'ok', tip: `${t('attendance.colCheckIn')} ${rec.check_in_at || ''}` }]
           if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: `${t('attendance.colCheckOut')} ${rec.check_out_at}` })
         }
+      } else if (holiday) {
+        // วันหยุดปิด check in (Backend HOLIDAY_NO_ATTENDANCE) จึงมาก่อนสถานะ "รอ check in" ของวันนี้
+        cls = 'hol'
+        tip = `${dateStr} · ${t('calendarEvents.holidayTip', { name: holiday.name })}`
+        tags = [{ cls: 't-hol', icon: 'holiday', tip: t('calendarEvents.holidayTip', { name: holiday.name }) }]
       } else if (isToday) {
         cls = 'today'
         tip = `${dateStr} (${t('attendance.todayTag')}) · ${t('attendance.tipPendingCheckIn')}`
@@ -308,6 +291,18 @@ export default function AttendancePage() {
       } else if (!isFuture) {
         cls = 'off'
         tip = `${dateStr} · ${t('attendance.tipNoRecord')}`
+      }
+
+      // วันที่มีบันทึกเดิมอยู่แล้วแต่เป็นวันหยุด (เช่น เพิ่มวันหยุดภายหลัง) ยังแสดงป้ายวันหยุดเพิ่ม
+      if (holiday && cls !== 'hol') {
+        tip = `${tip} · ${t('calendarEvents.holidayTip', { name: holiday.name })}`
+        tags.push({ cls: 't-hol', icon: 'holiday', tip: t('calendarEvents.holidayTip', { name: holiday.name }) })
+      }
+      // หัวหน้าทีม: วันหยุดเพิ่มเติมของสมาชิกทีม (ปฏิทินต่างจากของตน) พร้อมชื่อผู้ที่หยุด
+      for (const th of teamHolidays) {
+        const teamTip = t('calendarEvents.teamHolidayTip', { name: th.name, members: (th.members || []).join(', ') })
+        tip = `${tip} · ${teamTip}`
+        tags.push({ cls: 't-team', icon: 'team', tip: teamTip })
       }
 
       cells.push({ key: iso, type: 'day', day: d, cls, tip, tags })
@@ -324,7 +319,7 @@ export default function AttendancePage() {
       label: `${monthsShort[month - 1]} ${year}`,
       cells,
     }
-  }, [activeCalendarMonth, calendarRows, today, todayIsoDate, monthsShort, t])
+  }, [activeCalendarMonth, calendarRows, calendarEvents.events, today, todayIsoDate, monthsShort, t])
 
   // ค่ากติกาอ่านจาก Backend เท่านั้น ไม่มีค่าสำรองแบบ hard-code
   const lateThreshold = rules?.late_threshold_count ?? '-'
@@ -427,6 +422,9 @@ export default function AttendancePage() {
         />
       )}
 
+      {/* Feature 9 · เหตุการณ์ใกล้ถึง (วันหยุด / วันเกิด) ล่วงหน้าตาม SYSTEM_SETTING.upcoming_alert_days */}
+      <UpcomingEventsBanner upcoming={calendarEvents.upcoming} alertDays={calendarEvents.alertDays} />
+
       {/* Daily Status Calendar Card (Full-width) */}
       {calendarData.cells.length > 0 && (
         <section className="att-card" aria-label={t('attendance.dailyCalendar', { label: calendarData.label })}>
@@ -454,6 +452,16 @@ export default function AttendancePage() {
                   <i className="att-hm-dot att-hm-dot--leave" />
                   {t('attendance.legendLeave')}
                 </span>
+                <span>
+                  <i className="att-hm-dot att-hm-dot--hol" />
+                  {t('calendarEvents.holiday')}
+                </span>
+                {calendarEvents.isTeamLead && (
+                  <span>
+                    <i className="att-hm-dot att-hm-dot--team" />
+                    {t('calendarEvents.teamHoliday')}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -488,7 +496,7 @@ export default function AttendancePage() {
                             title={tag.tip}
                             aria-label={tag.tip}
                           >
-                            <HeatmapIcon type={tag.icon} />
+                            <CalendarIcon type={tag.icon} />
                           </span>
                         ))}
                       </span>

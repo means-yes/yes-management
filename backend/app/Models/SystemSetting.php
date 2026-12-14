@@ -18,6 +18,8 @@ class SystemSetting extends Model
         'leave_hours_per_day',
         // Feature 8 · ทดลองงาน (er-diagram.md จ.1 ข้อ A5)
         'pre_probation_days', 'pre_probation_alert_days', 'probation_days', 'probation_alert_days',
+        // Feature 9 · ปฏิทินรวม: แจ้งเตือนวันหยุดและวันเกิดที่ใกล้ถึงล่วงหน้ากี่วัน (ตกลง 14 ธ.ค. 2569)
+        'upcoming_alert_days',
     ];
 
     protected $fillable = ['company_id', ...self::RULE_FIELDS];
@@ -33,6 +35,7 @@ class SystemSetting extends Model
             'pre_probation_alert_days' => 'integer',
             'probation_days' => 'integer',
             'probation_alert_days' => 'integer',
+            'upcoming_alert_days' => 'integer',
             'leave_hours_per_day' => 'float',
         ];
     }
