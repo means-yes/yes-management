@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createTimeCorrection, toMappedError } from '../../api/attendance.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
-import { ErrorMessage, FormField } from '../common/index.js'
+import { DateInput, ErrorMessage, FormField } from '../common/index.js'
 
 // ชื่อเหตุผลอ่านจาก i18n timeCorrection.reasons.<value> · ส่งเฉพาะรหัสไป Backend
 const REASON_CATEGORIES = ['forgot_checkin', 'wrong_time', 'wifi_gps_issue', 'offsite_work', 'other']
@@ -128,10 +128,8 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
               required
               error={fieldErrors.work_date}
             >
-              <input
+              <DateInput
                 id={dateInputId}
-                type="date"
-                className="att-input"
                 value={workDate}
                 disabled={isLockedDate || submitting}
                 onChange={(e) => setWorkDate(e.target.value)}

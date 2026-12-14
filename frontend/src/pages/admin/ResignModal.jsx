@@ -4,7 +4,7 @@ import {
   normalizeEmployeeError,
   resignEmployee,
 } from '../../api/employees.js'
-import { ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import { DateInput, ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 
@@ -180,10 +180,8 @@ function ResignModalContent({ employee, onClose, onResigned }) {
             required
             error={fieldErrors.end_date}
           >
-            <input
+            <DateInput
               id={`${baseId}-end-date`}
-              type="date"
-              className="input-control"
               value={endDate}
               onChange={(e) => {
                 setEndDate(e.target.value)

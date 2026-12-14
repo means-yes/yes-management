@@ -18,6 +18,7 @@ import {
   DataTable,
   ErrorMessage,
   StatusBadge,
+  Toast,
 } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../attendanceFormat.js'
@@ -377,18 +378,7 @@ export default function AttendancePage() {
 
   return (
     <div className="att-page">
-      {successBanner && (
-        <div className="att-banner att-banner--success" role="status" aria-live="polite">
-          <span>{successBanner}</span>
-          <button
-            type="button"
-            className="att-btn att-btn--secondary att-btn--sm"
-            onClick={() => setSuccessBanner('')}
-          >
-            {t('common.close')}
-          </button>
-        </div>
-      )}
+      <Toast message={successBanner} onClose={() => setSuccessBanner('')} />
 
       {todayError && <ErrorMessage error={todayError} onRetry={loadToday} showCode />}
 

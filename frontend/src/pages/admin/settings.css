@@ -800,9 +800,31 @@
     font-size: 11px;
   }
 
+  .perm-table-scroll {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .perm-table {
+    min-width: 560px;
+    font-size: var(--text-xs);
+  }
+
+  .perm-table th,
+  .perm-table td {
+    padding: 8px 10px;
+  }
+
   .audit-filter-bar {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .audit-filter-search {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: var(--touch-target-min);
+    max-height: 48px;
   }
 
   .audit-filter-search,

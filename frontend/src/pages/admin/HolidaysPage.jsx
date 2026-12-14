@@ -18,7 +18,7 @@ import { listCompanies } from '../../api/organization.js'
 import CalendarIcon from '../../components/calendar/CalendarIcon.jsx'
 import UpcomingEventsBanner from '../../components/calendar/UpcomingEventsBanner.jsx'
 import { eventDetail, eventKey, groupEventsByDate, leaveText, useCompanyCalendarEvents } from '../../components/calendar/useCalendarEvents.js'
-import { DataTable, ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import { ConfirmDialog, DataTable, DateInput, ErrorMessage, FormField, StatusBadge, Toast } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 // ปฏิทินรายเดือนใช้สไตล์ช่องและ icon เดียวกับหน้าลงเวลา (att-hm-*)
@@ -416,12 +416,7 @@ function CalendarTab({ companyId }) {
           }}
         />
       )}
-      {notice && (
-        <div className="notice-banner--success" role="status">
-          <span>{notice}</span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNotice('')}>{t('common.close')}</button>
-        </div>
-      )}
+      <Toast message={notice} onClose={() => setNotice('')} />
 
       <form className="inline-form-box" onSubmit={handleCreate}>
         <div className="inline-form-box__title">{t('holidays.createTitle', { year })}</div>
@@ -694,6 +689,7 @@ function EventListBox({ title, type, events }) {
 
 function CalendarDetail({ calendar, busy, editable, run, onDeleted, form, setForm, formRef, holidayErrors, feedUrl }) {
   const { t, lang } = useLang()
+  const [confirmTarget, setConfirmTarget] = useState(null)
   const holidays = Array.isArray(calendar?.holidays) ? calendar.holidays : []
 
   async function submit(event) {
@@ -708,19 +704,28 @@ function CalendarDetail({ calendar, busy, editable, run, onDeleted, form, setFor
   }
 
   function handleDeleteHoliday(holiday) {
-    if (!window.confirm(t('holidays.confirmDeleteHoliday', { name: holiday.name, date: formatDate(holiday.holiday_date, lang) }))) return
-    run(() => deleteHoliday(holiday.id), {
-      onSuccess: () => {
-        if (form.id === holiday.id) setForm(EMPTY_FORM)
-      },
-    })
+    setConfirmTarget({ type: 'holiday', holiday })
   }
 
   function handleDeleteCalendar() {
-    if (!window.confirm(t('holidays.confirmDeleteCalendar', { name: calendar.name, year: calendar.year }))) return
-    run(() => deleteHolidayCalendar(calendar.id), {
-      onSuccess: () => onDeleted(),
-    })
+    setConfirmTarget({ type: 'calendar' })
+  }
+
+  async function handleConfirmDelete() {
+    if (!confirmTarget) return
+    const target = confirmTarget
+    setConfirmTarget(null)
+    if (target.type === 'holiday') {
+      await run(() => deleteHoliday(target.holiday.id), {
+        onSuccess: () => {
+          if (form.id === target.holiday.id) setForm(EMPTY_FORM)
+        },
+      })
+    } else if (target.type === 'calendar') {
+      await run(() => deleteHolidayCalendar(calendar.id), {
+        onSuccess: () => onDeleted(),
+      })
+    }
   }
 
   const setStatus = (status) => run(() => updateHolidayCalendar(calendar.id, { name: calendar.name, status }))
@@ -832,11 +837,9 @@ function CalendarDetail({ calendar, busy, editable, run, onDeleted, form, setFor
           <div className="inline-form-box__title">{form.id ? t('holidays.editHolidayTitle') : t('holidays.addHolidayTitle')}</div>
           <div className="org-form-grid">
             <FormField label={t('holidays.colDate')} htmlFor="h-date" required error={holidayErrors?.holiday_date}>
-              <input
+              <DateInput
                 id="h-date"
-                type="date"
                 required
-                className="input-control"
                 min={`${calendar.year}-01-01`}
                 max={`${calendar.year}-12-31`}
                 value={form.holiday_date}
@@ -871,6 +874,34 @@ function CalendarDetail({ calendar, busy, editable, run, onDeleted, form, setFor
       )}
 
       <DataTable columns={columns} rows={holidays} emptyMessage={t('holidays.emptyHolidays')} />
+
+      <ConfirmDialog
+        open={Boolean(confirmTarget)}
+        title={
+          confirmTarget?.type === 'calendar'
+            ? t('holidays.deleteCalendarBtn')
+            : t('holidays.deleteBtn')
+        }
+        description={
+          confirmTarget?.type === 'calendar'
+            ? t('holidays.confirmDeleteCalendar', { name: calendar.name, year: calendar.year })
+            : confirmTarget?.type === 'holiday'
+              ? t('holidays.confirmDeleteHoliday', {
+                  name: confirmTarget.holiday.name,
+                  date: formatDate(confirmTarget.holiday.holiday_date, lang),
+                })
+              : ''
+        }
+        confirmLabel={
+          confirmTarget?.type === 'calendar'
+            ? t('holidays.deleteCalendarBtn')
+            : t('holidays.deleteBtn')
+        }
+        variant="danger"
+        loading={busy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmTarget(null)}
+      />
     </div>
   )
 }
@@ -940,12 +971,7 @@ function ThaiHolidaysTab({ companyId }) {
       </div>
 
       {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
-      {notice && (
-        <div className="notice-banner--success" role="status">
-          <span>{notice}</span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNotice('')}>{t('common.close')}</button>
-        </div>
-      )}
+      <Toast message={notice} onClose={() => setNotice('')} />
       {items.length === 0 && <div className="mut">{t('holidays.thaiEmpty')}</div>}
 
       {groups.map(([kind, title]) => {

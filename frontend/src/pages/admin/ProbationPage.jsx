@@ -8,6 +8,7 @@ import {
   DataTable,
   ErrorMessage,
   StatusBadge,
+  Toast,
 } from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
@@ -518,19 +519,12 @@ export default function ProbationPage() {
   return (
     <section className="prb-page" aria-label={t("probation.pageAria")}>
       {/* Toast แจ้งผลสำเร็จ */}
-      {toast && (
-        <div className="prb-toast" role="status" aria-live="polite">
-          <span>{toast.message}</span>
-          <button
-            type="button"
-            className="prb-toast__close"
-            onClick={() => setToast(null)}
-            aria-label={t("probation.closeToastAria")}
-          >
-            {t("common.close")}
-          </button>
-        </div>
-      )}
+      <Toast
+        message={toast?.message}
+        variant={toast?.type === "error" ? "danger" : (toast?.type || "success")}
+        onClose={() => setToast(null)}
+        closeLabel={t("probation.closeToastAria")}
+      />
 
       {/* 2. Due-Soon Alert Banner */}
       {kpi.due_soon_count > 0 ? (

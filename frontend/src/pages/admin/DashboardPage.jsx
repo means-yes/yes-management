@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
-import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { DataTable, DateInput, ErrorMessage, StatusBadge } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -222,6 +222,91 @@ function adminActionText(item, t) {
     default:
       return null
   }
+}
+
+/** ชื่อบริษัทตามภาษา (ข้อมูลสมมติใน seed ใช้ชื่อ บริษัท1 / บริษัท2) */
+function companyDisplayName(company, lang) {
+  if (lang === 'en' && company.name === 'บริษัท1') return 'Company 1'
+  if (lang === 'en' && company.name === 'บริษัท2') return 'Company 2'
+  return company.name
+}
+
+/**
+ * ตัวเลือกบริษัทแบบ dropdown (เฉพาะ Super admin) · เลือกได้หลายบริษัทเหมือนเดิม ไม่เลือกเลย = ทุกบริษัท
+ * ปิดเมื่อคลิกนอกกรอบหรือกด Esc (คืนโฟกัสให้ปุ่ม)
+ */
+function CompanyDropdown({ companies, selected, onSelectAll, onToggle, label, t, lang }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef(null)
+  const buttonRef = useRef(null)
+  const panelId = useId()
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onPointerDown = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false)
+    }
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false)
+        buttonRef.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  const summary =
+    selected.length === 0
+      ? t('dashboard.allCompanies')
+      : selected.length === 1
+        ? companyDisplayName(companies.find((c) => c.id === selected[0]) || { name: '' }, lang)
+        : t('dashboard.companiesSelected', { count: selected.length })
+
+  return (
+    <div className="dash-company-dd" ref={rootRef}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={`dash-company-dd__btn${open ? ' dash-company-dd__btn--open' : ''}`}
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={`${label}: ${summary}`}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <svg className="dash-company-dd__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 21h18" />
+          <path d="M5 21V7l7-4v18" />
+          <path d="M19 21V11l-7-4" />
+          <path d="M9 9h.01M9 13h.01M9 17h.01" />
+        </svg>
+        <span className="dash-company-dd__text">{summary}</span>
+        <svg className="dash-company-dd__chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <div id={panelId} className="dash-company-dd__panel" role="group" aria-label={label}>
+          <label className={`dash-company-dd__opt${selected.length === 0 ? ' dash-company-dd__opt--on' : ''}`}>
+            <input type="checkbox" checked={selected.length === 0} onChange={onSelectAll} />
+            <span>{t('dashboard.allCompanies')}</span>
+          </label>
+          <div className="dash-company-dd__sep" aria-hidden="true" />
+          {companies.map((c) => (
+            <label key={c.id} className={`dash-company-dd__opt${selected.includes(c.id) ? ' dash-company-dd__opt--on' : ''}`}>
+              <input type="checkbox" checked={selected.includes(c.id)} onChange={() => onToggle(c.id)} />
+              <span>{companyDisplayName(c, lang)}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 export default function DashboardPage() {
@@ -579,74 +664,84 @@ export default function DashboardPage() {
 
   return (
     <div className="dash-page">
-      <header className="dash-header">
-        <div>
-          <p className="dash-header__subtitle" role="status" aria-live="polite">
-            <span>
-              {data?.as_of_date
-                ? t('dashboard.asOfDate', { date: formatDate(data.as_of_date) })
-                : t('common.loading')}
-              {updatedAt ? t('dashboard.updatedAt', { time: updatedAt }) : ''}
-            </span>
-            {data && !isToday && (
-              <StatusBadge variant="warning" label={t('dashboard.historicalBadge')} />
-            )}
-          </p>
-        </div>
-        <div className="dash-header__actions">
-          <div className="dash-ctrl-row">
-            <label htmlFor={dateInputId} className="dash-filter-label">
-              {t('dashboard.viewDateLabel')}
-            </label>
-            <input
-              id={dateInputId}
-              type="date"
-              className="dash-select"
-              value={selectedDate || data?.as_of_date || ''}
-              max={data?.server_date || undefined}
-              onChange={(e) => {
-                const value = e.target.value
-                setSelectedDate(value && value !== data?.server_date ? value : '')
-                setTodayPage(1)
-              }}
-            />
-            {selectedDate && (
-              <button
-                type="button"
-                className="dash-btn dash-btn--secondary dash-btn--sm"
-                onClick={() => {
-                  setSelectedDate('')
-                  setTodayPage(1)
-                }}
-              >
-                {t('dashboard.backToToday')}
-              </button>
+      <header className="dash-header dash-header--bar">
+        {/* ฝั่งซ้าย: วันที่ของข้อมูล (เด่น) และเวลาอัปเดตล่าสุด (บรรทัดรอง) */}
+        <div className="dash-header__info" role="status" aria-live="polite">
+          <span className="dash-header__icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+          </span>
+          <div className="dash-header__text">
+            <p className="dash-header__date">
+              <span>
+                {data?.as_of_date
+                  ? t('dashboard.asOfDate', { date: formatDate(data.as_of_date) })
+                  : t('common.loading')}
+              </span>
+              {data && !isToday && (
+                <StatusBadge variant="warning" label={t('dashboard.historicalBadge')} />
+              )}
+            </p>
+            {updatedAt && (
+              <p className="dash-header__subtitle">
+                {t('dashboard.updatedAtShort', { time: updatedAt })}
+              </p>
             )}
           </div>
-          {isSA && companies.length > 0 && (
-            <div className="dash-ctrl-row" role="group" aria-label={t('dashboard.companyLabel')}>
-              <span className="dash-filter-label">{t('dashboard.companyLabel')}</span>
-              <label className="dash-chk-label">
-                <input
-                  type="checkbox"
-                  checked={selectedCompanies.length === 0}
-                  onChange={() => {
-                    setSelectedCompanies([])
+        </div>
+        {/* แถบตัวกรอง: วันที่ที่ดู และบริษัท (เฉพาะ Super admin) · ป้ายอยู่เหนือช่อง ความสูงช่องเท่ากัน */}
+        <div className="dash-header__actions dash-filterbar">
+          <div className="dash-filterbar__field">
+            <label htmlFor={dateInputId} className="dash-filterbar__label">
+              {t('dashboard.viewDateLabel')}
+            </label>
+            <div className="dash-filterbar__control">
+              <DateInput
+                id={dateInputId}
+                className="dash-filterbar__date"
+                value={selectedDate || data?.as_of_date || ''}
+                max={data?.server_date || undefined}
+                onChange={(e) => {
+                  const value = e.target.value
+                  setSelectedDate(value && value !== data?.server_date ? value : '')
+                  setTodayPage(1)
+                }}
+              />
+              {selectedDate && (
+                <button
+                  type="button"
+                  className="dash-filterbar__today"
+                  onClick={() => {
+                    setSelectedDate('')
                     setTodayPage(1)
                   }}
-                />
-                <span>{t('dashboard.allCompanies')}</span>
-              </label>
-              {companies.map((c) => (
-                <label key={c.id} className="dash-chk-label">
-                  <input
-                    type="checkbox"
-                    checked={selectedCompanies.includes(c.id)}
-                    onChange={() => toggleCompany(c.id)}
-                  />
-                  <span>{c.name}</span>
-                </label>
-              ))}
+                >
+                  {t('dashboard.backToToday')}
+                </button>
+              )}
+            </div>
+          </div>
+          {isSA && companies.length > 0 && (
+            <div className="dash-filterbar__field">
+              <span className="dash-filterbar__label" aria-hidden="true">
+                {t('dashboard.companyLabel')}
+              </span>
+              <CompanyDropdown
+                companies={companies}
+                selected={selectedCompanies}
+                onSelectAll={() => {
+                  setSelectedCompanies([])
+                  setTodayPage(1)
+                }}
+                onToggle={toggleCompany}
+                label={t('dashboard.companyLabel')}
+                t={t}
+                lang={lang}
+              />
             </div>
           )}
         </div>

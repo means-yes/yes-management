@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { changePassword } from '../../api/auth.js'
-import { ErrorMessage, FormField } from '../../components/common/index.js'
+import { ErrorMessage, FormField, Toast } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import '../admin/users.css'
@@ -65,11 +65,7 @@ export default function ChangePasswordSection() {
 
       {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
 
-      {successMessage && (
-        <div className="notice-banner--success" role="status">
-          <span>{successMessage}</span>
-        </div>
-      )}
+      <Toast message={successMessage} onClose={() => setSuccessMessage('')} />
 
       <form onSubmit={handleSubmit} noValidate>
         <div className="pw-form-grid">

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { listAdminAttendance, toMappedError } from '../../api/attendance.js'
 import { listCompanies, listTeams } from '../../api/organization.js'
 import LateExemptionModal from '../../components/attendance/LateExemptionModal.jsx'
-import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { DataTable, DateInput, ErrorMessage, StatusBadge, Toast } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -286,18 +286,7 @@ export default function AdminAttendancePage() {
         />
       </div>
 
-      {successBanner && (
-        <div className="att-banner att-banner--success" role="status" aria-live="polite">
-          <span>{successBanner}</span>
-          <button
-            type="button"
-            className="att-btn att-btn--secondary att-btn--sm"
-            onClick={() => setSuccessBanner('')}
-          >
-            {t('common.close')}
-          </button>
-        </div>
-      )}
+      <Toast message={successBanner} onClose={() => setSuccessBanner('')} />
 
       <section className="att-kpi-grid" aria-label={t('adminAttendance.kpiAria')}>
         <div className="att-kpi-card">
@@ -409,10 +398,8 @@ export default function AdminAttendancePage() {
             <label className="att-filter-label" htmlFor={dateFromId}>
               {t('adminAttendance.dateFrom')}
             </label>
-            <input
+            <DateInput
               id={dateFromId}
-              type="date"
-              className="att-input"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
             />
@@ -422,10 +409,8 @@ export default function AdminAttendancePage() {
             <label className="att-filter-label" htmlFor={dateToId}>
               {t('adminAttendance.dateTo')}
             </label>
-            <input
+            <DateInput
               id={dateToId}
-              type="date"
-              className="att-input"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
             />

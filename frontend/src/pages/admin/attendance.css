@@ -105,20 +105,45 @@
 
 .att-clock-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
   padding: var(--space-4);
   background: var(--bg-card-subtle);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
 
+.att-clock-bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
 .att-clock-box {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  align-items: flex-start;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.att-clock-main-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.att-clock-sub .status-badge--neutral {
+  font-size: 11px;
+  padding: 2px 8px;
+  line-height: 1.3;
 }
 
 .att-clock-label {
@@ -128,12 +153,13 @@
 }
 
 .att-clock-value {
-  font-size: 36px;
-  line-height: 1.1;
+  font-size: var(--text-xs);
+  line-height: 1.2;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   font-family: var(--font-mono);
+  text-align: right;
 }
 
 .att-clock-sub {
@@ -737,6 +763,13 @@
   .att-modal__footer .att-btn {
     width: 100%;
   }
+
+  .att-clock-box .status-badge--info {
+    font-size: 24px;
+    font-weight: 700;
+    padding: 6px 14px;
+    line-height: 1.2;
+  }
 }
 
 /* Banner layout */
@@ -1070,5 +1103,140 @@
   .att-hm-tags--duo .att-hm-tag + .att-hm-tag {
     margin-left: -4px;
     border: 2px solid var(--bg-card);
+  }
+}
+
+/* ================= CheckInCard Header & 3-Column Summary ================= */
+
+.att-card__header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.att-card__header-actions .att-btn {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 767px) {
+  .att-card__header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .att-card__header:has(.att-card__header-actions) {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  .att-card__header:has(.att-card__header-actions) > div:first-child {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .att-card__header-actions {
+    width: auto;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .att-card__header-actions .att-btn {
+    min-height: 36px; /* หรือคง var(--touch-target-min) ไว้ได้ */
+    padding: 0 var(--space-3);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+}
+
+.att-clock-value {
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  margin-left: auto;
+}
+
+.att-summary-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+/* ================= Mobile Responsive Overrides (<= 767px) ================= */
+
+@media (max-width: 767px) {
+  .att-page {
+    gap: var(--space-4);
+    padding-bottom: var(--space-6);
+  }
+
+  .att-card {
+    padding: var(--space-4);
+    gap: var(--space-3);
+  }
+
+  .att-card__header > .att-btn {
+    width: 100%;
+  }
+
+  .att-clock-row {
+    padding: var(--space-3);
+    gap: var(--space-3);
+  }
+
+  .att-clock-box .status-badge--info {
+    font-size: 1.25rem;
+    padding: 5px 12px;
+  }
+
+  .att-clock-value {
+    font-size: var(--text-xs);
+  }
+
+  /* 3 ช่องสรุป: แถวบน Check-in | Check-out (2 คอลัมน์), แถวล่าง Total Working Hours (เต็มความกว้าง) */
+  .att-summary-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .att-summary-kpi-grid .att-mini-kpi:last-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .att-mini-kpi {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .att-mini-kpi__value {
+    font-size: var(--text-lg);
+  }
+
+  /* ปฏิทินรายวันบนมือถือให้กระชับขึ้น ไม่ยืดจอเกินไป */
+  .att-hm-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  .att-hm-legend {
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .att-hm-cell {
+    min-height: 52px;
+    padding: 5px 2px;
+  }
+
+  .att-hm-num {
+    font-size: 12px;
   }
 }

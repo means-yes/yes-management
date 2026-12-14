@@ -536,6 +536,10 @@
     flex-shrink: 0;
   }
 
+  .filter-select {
+    height: var(--touch-target-min);
+  }
+
   .priv-modal {
     max-width: 100%;
     max-height: 90dvh;

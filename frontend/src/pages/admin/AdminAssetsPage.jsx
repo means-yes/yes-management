@@ -11,6 +11,7 @@ import {
 } from "../../api/assets.js";
 import {
   DataTable,
+  DateInput,
   ErrorMessage,
   StatusBadge,
 } from "../../components/common/index.js";
@@ -699,10 +700,8 @@ export default function AdminAssetsPage() {
 
               <div className="ast-field">
                 <label htmlFor="ast-add-warranty">{t('assets.admin.colWarranty')}</label>
-                <input
+                <DateInput
                   id="ast-add-warranty"
-                  type="date"
-                  className="ast-input"
                   value={addForm.warranty_expires_at}
                   onChange={(e) =>
                     setAddForm((p) => ({
@@ -1017,10 +1016,8 @@ export default function AdminAssetsPage() {
                 </div>
                 <div className="ast-field">
                   <label htmlFor="ast-ed-warranty">{t('assets.admin.colWarranty')}</label>
-                  <input
+                  <DateInput
                     id="ast-ed-warranty"
-                    type="date"
-                    className="ast-input"
                     value={editForm.warranty_expires_at}
                     onChange={(e) =>
                       setEditForm((p) => ({
