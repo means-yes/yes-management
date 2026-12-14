@@ -34,7 +34,7 @@ class LeaveTypeTest extends OrganizationTestCase
         $this->as('sa')->putJson("/api/v1/leave-types/{$id}", $this->maternity(['default_days' => 98.5]))
             ->assertOk()->assertJsonPath('data.default_days', 98.5);
 
-        $this->as('sa')->getJson('/api/v1/leave-types')->assertOk()->assertJsonCount(1, 'data');
+        $this->as('sa')->getJson('/api/v1/leave-types?scope=all')->assertOk()->assertJsonCount(1, 'data');
         $this->assertSame(['create', 'update'], AuditLog::where('target_table', 'LEAVE_TYPE')->orderBy('id')->pluck('action')->all());
         $update = AuditLog::where('target_table', 'LEAVE_TYPE')->where('action', 'update')->sole();
         $this->assertSame(['name' => 'ลาคลอด', 'default_days' => 98.5], $update->new_values);

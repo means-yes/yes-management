@@ -241,7 +241,7 @@ export default function App() {
               <Route
                 path="/admin/organization"
                 element={
-                  <RequireRole allowedRoles={SA_ONLY}>
+                  <RequireRole allowedRoles={HR_UP}>
                     <OrganizationPage />
                   </RequireRole>
                 }

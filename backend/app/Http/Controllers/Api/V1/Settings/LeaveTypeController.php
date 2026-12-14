@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\LeaveTypeRequest;
 use App\Http\Resources\Settings\LeaveTypeResource;
 use App\Models\LeaveType;
+use App\Models\Role;
 use App\Support\AuditTrail;
+use App\Support\LeaveQuota\QuotaRule;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 
@@ -17,9 +20,21 @@ use Illuminate\Support\Facades\DB;
  */
 class LeaveTypeController extends Controller
 {
-    public function index(): AnonymousResourceCollection
+    /**
+     * scope=all (HR ขึ้นไป ใช้ในหน้าตั้งค่าและภาพรวม) ได้ทุกประเภท
+     * ค่าเริ่มต้นได้เฉพาะประเภทที่ผู้ใช้ยื่นได้ ลาคลอดแสดงเฉพาะพนักงานหญิง
+     */
+    public function index(Request $request): AnonymousResourceCollection
     {
-        return LeaveTypeResource::collection(LeaveType::query()->orderBy('id')->get());
+        $user = $request->user();
+        $types = LeaveType::query()->orderBy('id')->get();
+        $seeAll = $request->query('scope') === 'all' && $user->hasRole(Role::SUPER_ADMIN, Role::ADMIN, Role::HR);
+        if (! $seeAll) {
+            $gender = $user->employee?->profile?->gender;
+            $types = $types->filter(fn (LeaveType $t) => QuotaRule::allowsGender($t->name, $gender))->values();
+        }
+
+        return LeaveTypeResource::collection($types);
     }
 
     public function store(LeaveTypeRequest $request): JsonResponse

@@ -6,8 +6,10 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\LeaveQuota;
+use App\Models\Role;
 use App\Models\User;
 use App\Support\LeaveQuota\QuotaManager;
+use App\Support\LeaveQuota\QuotaRule;
 use App\Support\LeaveQuota\QuotaView;
 use App\Support\RoleCatalog;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,13 +31,15 @@ class LeaveQuotaController extends Controller
             throw new ApiException(404, 'EMPLOYEE_NOT_FOUND', 'ไม่พบข้อมูลพนักงานในระบบ');
         }
 
-        return ['data' => $this->envelope($employee, $this->year($request))];
+        return ['data' => $this->envelope($employee, $this->year($request), true)];
     }
 
-    /** โควตาของพนักงานรายคน (SA, ADMIN, HR บริษัทตน · LEAD ทีมตน) */
+    /** โควตาของพนักงานรายคน (SA, ADMIN, HR บริษัทตน · LEAD ทีมตน) · HR ขึ้นไปเห็นทุกประเภท */
     public function show(Request $request, int $employee): array
     {
-        return ['data' => $this->envelope($this->findVisible($request, $employee), $this->year($request))];
+        $byGender = ! $request->user()->hasRole(Role::SUPER_ADMIN, Role::ADMIN, Role::HR);
+
+        return ['data' => $this->envelope($this->findVisible($request, $employee), $this->year($request), $byGender)];
     }
 
     /** ปรับยอดสิทธิ์ทั้งปี (SA, ADMIN, HR) */
@@ -139,9 +143,13 @@ class LeaveQuotaController extends Controller
         return $employee;
     }
 
-    private function envelope(Employee $employee, int $year): array
+    /** @param  bool  $byGender  ซ่อนประเภทที่ใช้กับเพศของพนักงานไม่ได้ (ลาคลอดเฉพาะพนักงานหญิง) */
+    private function envelope(Employee $employee, int $year, bool $byGender): array
     {
         $unpaid = QuotaView::unpaidUsed([$employee->id], $year);
+        $gender = $employee->profile?->gender;
+        $quotas = QuotaManager::forYear($employee, $year)
+            ->filter(fn (LeaveQuota $q) => ! $byGender || QuotaRule::allowsGender($q->leaveType?->name, $gender));
 
         return [
             'employee_id' => $employee->id,
@@ -151,7 +159,7 @@ class LeaveQuotaController extends Controller
             'is_probation' => QuotaManager::inProbation($employee, now()),
             // วันหมดอายุของวันยกมายังไม่เปิดใช้ (er-diagram.md หัวข้อ ง.)
             'carry_over_until' => null,
-            'quotas' => QuotaManager::forYear($employee, $year)->map(fn (LeaveQuota $q) => $this->item($q, $unpaid))->all(),
+            'quotas' => $quotas->map(fn (LeaveQuota $q) => $this->item($q, $unpaid))->values()->all(),
         ];
     }
 

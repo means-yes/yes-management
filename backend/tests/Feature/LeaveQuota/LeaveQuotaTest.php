@@ -125,6 +125,7 @@ class LeaveQuotaTest extends EmployeeTestCase
 
     public function test_employee_reads_own_quota(): void
     {
+        $this->setGender('emp', 'female');
         $this->as('emp')->getJson('/api/v1/me/leave-quotas')->assertOk()
             ->assertJsonPath('data.employee_id', $this->employeeId('emp'))
             ->assertJsonCount(4, 'data.quotas');
@@ -133,6 +134,7 @@ class LeaveQuotaTest extends EmployeeTestCase
     public function test_quota_shows_max_days_and_unpaid_usage_on_every_endpoint(): void
     {
         $employeeId = $this->employeeId('emp');
+        $this->setGender('emp', 'female');
         EmploymentPeriod::updateOrCreate(['employee_id' => $employeeId], ['company_id' => $this->companyA->id, 'start_date' => '2026-01-05']);
         LeaveType::where('name', 'ลาคลอด')->update(['default_days' => 60]);
         $personal = LeaveType::where('name', 'ลากิจ')->value('id');

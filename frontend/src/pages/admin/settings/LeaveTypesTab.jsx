@@ -72,7 +72,7 @@ export default function LeaveTypesTab({ onSuccess }) {
 
     async function run() {
       try {
-        const response = await listLeaveTypes()
+        const response = await listLeaveTypes({ scope: 'all' })
         if (!cancelled) {
           setItems(response?.data ?? [])
           setError(null)

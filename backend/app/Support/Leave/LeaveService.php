@@ -12,6 +12,7 @@ use App\Models\LeaveType;
 use App\Models\SystemSetting;
 use App\Models\Team;
 use App\Support\LeaveQuota\QuotaManager;
+use App\Support\LeaveQuota\QuotaRule;
 use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -129,6 +130,11 @@ class LeaveService
     public static function submit(Employee $employee, array $data, ?UploadedFile $certificate): LeaveRequest
     {
         $type = LeaveType::findOrFail($data['leave_type_id']);
+        if (! QuotaRule::allowsGender($type->name, $employee->profile?->gender)) {
+            throw new ApiException(422, 'LEAVE_TYPE_NOT_ALLOWED', 'ประเภทการลานี้ไม่สามารถใช้กับบัญชีของท่านได้', [
+                'leave_type_id' => ['ลาคลอดใช้ได้เฉพาะพนักงานหญิง'],
+            ]);
+        }
         $start = Carbon::parse($data['start_date'])->startOfDay();
         // ใบไม่ถึงวัน (ครึ่งวัน รายชั่วโมง) อยู่ในวันเดียวเสมอ
         $end = $data['period'] === 'full' ? Carbon::parse($data['end_date'])->startOfDay() : $start->copy();

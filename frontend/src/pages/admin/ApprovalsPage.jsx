@@ -263,7 +263,7 @@ export default function ApprovalsPage() {
       <div className="att-page">
         <div className="apr-scope-banner" role="status">
           <div>
-            <strong>{t('approvals.hrScopeTitle')}</strong> {t('approvals.hrScopeDesc')}
+            <strong>{t('approvals.hrScopeTitle')}</strong>
           </div>
           <StatusBadge variant="info" label={user?.company_name || t('approvals.assignedCompany')} />
         </div>

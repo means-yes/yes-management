@@ -33,6 +33,8 @@ class OfficeLocationController extends OrganizationController
 
     public function store(OfficeLocationRequest $request): JsonResponse
     {
+        $this->ensureOwnCompany($request->user(), $request->validated('company_id'));
+
         $location = DB::transaction(function () use ($request) {
             $location = OfficeLocation::create($request->validated());
             // อ่านแถวใหม่จากฐานข้อมูล เพื่อให้ได้ radius_m จากค่าเริ่มต้นของคอลัมน์เมื่อผู้ใช้ไม่ได้ส่งมา
@@ -49,8 +51,9 @@ class OfficeLocationController extends OrganizationController
 
     public function update(OfficeLocationRequest $request, int $officeLocation): OfficeLocationResource
     {
-        $target = OfficeLocation::findOrFail($officeLocation);
+        $target = OfficeLocation::query()->visibleTo($request->user())->findOrFail($officeLocation);
         $target->fill($request->validated());
+        $this->ensureOwnCompany($request->user(), $target->company_id);
 
         if ($target->isDirty('company_id') && $target->employeeOrgs()->exists()) {
             throw $this->invalid(['company_id' => ['เปลี่ยนบริษัทของจุด Check-in นี้ไม่ได้ เนื่องจากยังมีพนักงานใช้เป็นสถานที่ทำงานอยู่']]);
@@ -67,7 +70,7 @@ class OfficeLocationController extends OrganizationController
 
     public function destroy(Request $request, int $officeLocation): JsonResponse
     {
-        $target = OfficeLocation::findOrFail($officeLocation);
+        $target = OfficeLocation::query()->visibleTo($request->user())->findOrFail($officeLocation);
 
         if ($target->employeeOrgs()->exists()) {
             throw $this->inUse('LOCATION_IN_USE', 'ไม่สามารถลบจุด Check-in นี้ได้ เนื่องจากยังมีพนักงานใช้เป็นสถานที่ทำงานอยู่');

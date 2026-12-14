@@ -1,5 +1,7 @@
 import { useId, useState } from 'react'
 import { createCompany, deleteCompany, updateCompany } from '../../../api/organization.js'
+import { ROLES } from '../../../config/navigation.js'
+import { useAuth } from '../../../contexts/authContextValue.js'
 import { useLang } from '../../../contexts/languageContextValue.js'
 import {
   ConfirmDialog,
@@ -19,6 +21,9 @@ const EMPTY_FORM = { name: '', branch: '', phone: '', address: '' }
  */
 export default function CompaniesTab({ companies, loading, onChanged }) {
   const { t } = useLang()
+  // เพิ่มและลบบริษัทได้เฉพาะ Super admin (Backend ตรวจซ้ำ) · Admin และ HR แก้ข้อมูลบริษัทตนได้
+  const { role } = useAuth()
+  const canAddOrDelete = role === ROLES.SA
   const [formOpen, setFormOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
@@ -125,15 +130,17 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
           >
             {t('organization.editBtn')}
           </button>
-          <button
-            type="button"
-            className="btn btn-danger btn-sm"
-            disabled={row.employees_count > 0}
-            title={row.employees_count > 0 ? t('organization.cannotDeleteRef') : undefined}
-            onClick={() => setDeleteTarget(row)}
-          >
-            {t('organization.deleteBtn')}
-          </button>
+          {canAddOrDelete && (
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              disabled={row.employees_count > 0}
+              title={row.employees_count > 0 ? t('organization.cannotDeleteRef') : undefined}
+              onClick={() => setDeleteTarget(row)}
+            >
+              {t('organization.deleteBtn')}
+            </button>
+          )}
         </div>
       ),
     },
@@ -148,9 +155,11 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
             {t('organization.companiesSubtitle')}
           </div>
         </div>
-        <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>
-          {t('organization.addCompanyBtn')}
-        </button>
+        {canAddOrDelete && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>
+            {t('organization.addCompanyBtn')}
+          </button>
+        )}
       </div>
 
       {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}

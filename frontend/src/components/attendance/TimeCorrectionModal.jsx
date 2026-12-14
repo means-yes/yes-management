@@ -219,14 +219,6 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
                 onChange={(e) => setReasonDetail(e.target.value)}
               />
             </FormField>
-
-            <div className="att-banner att-banner--warning">
-              <span>
-                {t('timeCorrection.ceoNoticePrefix')}
-                <strong>Super admin (CEO)</strong>
-                {t('timeCorrection.ceoNoticeSuffix')}
-              </span>
-            </div>
           </div>
 
           <div className="att-modal__footer">
