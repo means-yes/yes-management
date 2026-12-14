@@ -40,11 +40,15 @@ class LateRuleTest extends TestCase
         $this->assertSame($expected, LateRule::classify(self::at($checkIn), $workIn, self::THRESHOLD));
     }
 
-    public function test_l5_third_late_in_year_converts_to_one_half_morning_absence(): void
+    public function test_l5_every_third_late_converts_to_one_half_morning_absence(): void
     {
+        // ยอดสายสะสมนับต่อเนื่องไม่จำกัด ไม่ถูกหักเมื่อแปลง · ทุก 3 ครั้ง = ขาดครึ่งเช้า 1 ครั้ง
         $this->assertSame(['late_count' => 2, 'converted_absences' => 0, 'remainder' => 2], LateRule::yearSummary(2, 3));
         $this->assertSame(['late_count' => 3, 'converted_absences' => 1, 'remainder' => 0], LateRule::yearSummary(3, 3));
+        $this->assertSame(['late_count' => 4, 'converted_absences' => 1, 'remainder' => 1], LateRule::yearSummary(4, 3));
+        $this->assertSame(['late_count' => 6, 'converted_absences' => 2, 'remainder' => 0], LateRule::yearSummary(6, 3));
         $this->assertSame(['late_count' => 7, 'converted_absences' => 2, 'remainder' => 1], LateRule::yearSummary(7, 3));
+        $this->assertSame(['late_count' => 30, 'converted_absences' => 10, 'remainder' => 0], LateRule::yearSummary(30, 3));
     }
 
     public function test_late_count_limit_comes_from_settings(): void

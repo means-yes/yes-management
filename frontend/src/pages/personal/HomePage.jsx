@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getDevNow } from '../../api/attendance.js'
 import { getPersonalDashboard, mapDashboardError } from '../../api/dashboard.js'
 import { getMyLeaveQuotas } from '../../api/leaveQuota.js'
 import { ErrorMessage, StatusBadge } from '../../components/common/index.js'
@@ -88,7 +87,6 @@ export default function HomePage() {
   )
 
   useAutoRefresh(() => loadAll({ silent: true }))
-  const devNow = import.meta.env.DEV ? getDevNow() : null
 
   useEffect(() => {
     let cancelled = false
@@ -106,11 +104,6 @@ export default function HomePage() {
 
   return (
     <div className="dash-page">
-      {devNow && (
-        <p className="dash-muted" role="status">
-          {t('home.devModeNotice', { devNow })}
-        </p>
-      )}
       <header className="dash-header">
         <div className="dash-header__actions">
           <Link to="/attendance" className="dash-btn dash-btn--primary">

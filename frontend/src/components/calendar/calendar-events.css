@@ -68,8 +68,8 @@
 }
 
 .cal-event-chip--holiday {
-  background: var(--color-danger-soft);
-  color: var(--hm-tag-bad);
+  background: var(--hm-hol-soft);
+  color: var(--hm-tag-hol);
 }
 
 .cal-event-chip--birthday {

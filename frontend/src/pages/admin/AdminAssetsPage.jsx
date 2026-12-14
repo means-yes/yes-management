@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import {
   ASSET_STATUSES,
   ASSET_TYPES,
@@ -292,14 +292,33 @@ export default function AdminAssetsPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [editAsset, qrAsset]);
 
-  function openAddInline() {
-    setAddError(null);
-    setAddForm({
-      ...emptyAddForm(t),
-      company_id: String(effectiveCompanyId || 1),
-    });
-    setIsAddOpen(true);
-  }
+  // ปุ่มเพิ่มทรัพย์สินอยู่บนแถบหัวของ layout ตำแหน่งเดียวกับปุ่มเพิ่มพนักงาน (EmployeesPage) · ซ่อนขณะเปิดฟอร์มเพิ่ม
+  const outletContext = useOutletContext();
+  const setHeaderActions = outletContext?.setHeaderActions;
+  useEffect(() => {
+    if (!setHeaderActions) return undefined;
+    if (canManage && !isAddOpen) {
+      setHeaderActions(
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            setAddError(null);
+            setAddForm({
+              ...emptyAddForm(t),
+              company_id: String(effectiveCompanyId || 1),
+            });
+            setIsAddOpen(true);
+          }}
+        >
+          {t("assets.admin.addBtn")}
+        </button>,
+      );
+    } else {
+      setHeaderActions(null);
+    }
+    return () => setHeaderActions(null);
+  }, [setHeaderActions, canManage, isAddOpen, effectiveCompanyId, t]);
 
   async function handleAddSubmit(e) {
     e.preventDefault();
@@ -527,36 +546,6 @@ export default function AdminAssetsPage() {
   return (
     <div className="ast-page">
       <Toast toast={toast} onClose={() => setToast(null)} />
-
-      <header className="ast-header">
-        <div className="ast-header__actions">
-          {isSuperAdmin && (
-            <select
-              id={companyFilterId}
-              className="ast-select"
-              aria-label={t('assets.admin.companyAria')}
-              value={companyScope}
-              onChange={(e) => setCompanyScope(e.target.value)}
-            >
-              <option value="ALL">{t('assets.admin.allCompanies')}</option>
-              {MOCK_COMPANIES.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {!isAddOpen && (
-            <button
-              type="button"
-              className="ast-btn ast-btn--primary"
-              onClick={openAddInline}
-            >
-              {t('assets.admin.addBtn')}
-            </button>
-          )}
-        </div>
-      </header>
 
       {error && <ErrorMessage error={error} showCode onRetry={loadAssets} />}
 
@@ -931,6 +920,23 @@ export default function AdminAssetsPage() {
                   />
                   <span>{t('assets.admin.warrantyOnly')}</span>
                 </label>
+                {/* ขอบเขตบริษัท (เฉพาะ Super admin) อยู่แถวเดียวกับหัวข้อทะเบียนทรัพย์สิน ขวาสุดของตัวกรอง */}
+                {isSuperAdmin && (
+                  <select
+                    id={companyFilterId}
+                    className="ast-select"
+                    aria-label={t('assets.admin.companyAria')}
+                    value={companyScope}
+                    onChange={(e) => setCompanyScope(e.target.value)}
+                  >
+                    <option value="ALL">{t('assets.admin.allCompanies')}</option>
+                    {MOCK_COMPANIES.map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             </div>
 

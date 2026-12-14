@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout, ErrorMessage } from './components/common/index.js'
 import { ROLES } from './config/navigation.js'
@@ -5,27 +6,45 @@ import { AuthProvider } from './contexts/AuthContext.jsx'
 import { useAuth } from './contexts/authContextValue.js'
 import { LanguageProvider } from './contexts/LanguageContext.jsx'
 import { useLang } from './contexts/languageContextValue.js'
-import HealthCheckPage from './pages/HealthCheckPage.jsx'
-import PlaceholderPage from './pages/PlaceholderPage.jsx'
-import AdminAttendancePage from './pages/admin/AdminAttendancePage.jsx'
-import ApprovalsPage from './pages/admin/ApprovalsPage.jsx'
-import AuditLogPage from './pages/admin/AuditLogPage.jsx'
-import EmployeesPage from './pages/admin/EmployeesPage.jsx'
-import HolidaysPage from './pages/admin/HolidaysPage.jsx'
-import OrganizationPage from './pages/admin/OrganizationPage.jsx'
-import ProbationPage from './pages/admin/ProbationPage.jsx'
-import SettingsPage from './pages/admin/SettingsPage.jsx'
-import UsersPage from './pages/admin/UsersPage.jsx'
-import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx'
+// หน้าแรกที่ผู้ใช้เห็น โหลดพร้อมแอป
 import LoginPage from './pages/auth/LoginPage.jsx'
-import VerifyEmailPage from './pages/auth/VerifyEmailPage.jsx'
-import AttendancePage from './pages/personal/AttendancePage.jsx'
-import LeavePage from './pages/personal/LeavePage.jsx'
-import ProfilePage from './pages/personal/ProfilePage.jsx'
-import HomePage from './pages/personal/HomePage.jsx'
-import DashboardPage from './pages/admin/DashboardPage.jsx'
-import MyAssetsPage from './pages/personal/MyAssetsPage.jsx'
-import AdminAssetsPage from './pages/admin/AdminAssetsPage.jsx'
+
+// หน้าอื่นแยกไฟล์ (code splitting) โหลดเมื่อเปิดหน้านั้นครั้งแรก ผู้ใช้จึงไม่ต้องโหลดโค้ดของทุกหน้าตั้งแต่เข้าเว็บ
+const HealthCheckPage = lazy(() => import('./pages/HealthCheckPage.jsx'))
+const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage.jsx'))
+const AdminAttendancePage = lazy(() => import('./pages/admin/AdminAttendancePage.jsx'))
+const ApprovalsPage = lazy(() => import('./pages/admin/ApprovalsPage.jsx'))
+const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage.jsx'))
+const EmployeesPage = lazy(() => import('./pages/admin/EmployeesPage.jsx'))
+const HolidaysPage = lazy(() => import('./pages/admin/HolidaysPage.jsx'))
+const OrganizationPage = lazy(() => import('./pages/admin/OrganizationPage.jsx'))
+const ProbationPage = lazy(() => import('./pages/admin/ProbationPage.jsx'))
+const SettingsPage = lazy(() => import('./pages/admin/SettingsPage.jsx'))
+const UsersPage = lazy(() => import('./pages/admin/UsersPage.jsx'))
+const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage.jsx'))
+const VerifyEmailPage = lazy(() => import('./pages/auth/VerifyEmailPage.jsx'))
+const AttendancePage = lazy(() => import('./pages/personal/AttendancePage.jsx'))
+const LeavePage = lazy(() => import('./pages/personal/LeavePage.jsx'))
+const ProfilePage = lazy(() => import('./pages/personal/ProfilePage.jsx'))
+const HomePage = lazy(() => import('./pages/personal/HomePage.jsx'))
+const DashboardPage = lazy(() => import('./pages/admin/DashboardPage.jsx'))
+const MyAssetsPage = lazy(() => import('./pages/personal/MyAssetsPage.jsx'))
+const AdminAssetsPage = lazy(() => import('./pages/admin/AdminAssetsPage.jsx'))
+
+/** ข้อความระหว่างโหลดไฟล์ของหน้า (แสดงในพื้นที่เนื้อหา เมนูและแถบด้านบนยังอยู่) */
+function PageLoading() {
+  const { t } = useLang()
+  return (
+    <div role="status" style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+      {t('common.loading')}
+    </div>
+  )
+}
+
+/** หน้าก่อนเข้าระบบที่แยกไฟล์ */
+function Lazy({ children }) {
+  return <Suspense fallback={<PageLoading />}>{children}</Suspense>
+}
 
 function RequireAuth({ children }) {
   const { isAuthenticated, loading } = useAuth()
@@ -60,7 +79,8 @@ function RequireRole({ allowedRoles, children }) {
       />
     )
   }
-  return children
+  // Suspense อยู่ใน AppLayout จึงแสดงข้อความโหลดเฉพาะพื้นที่เนื้อหา
+  return <Suspense fallback={<PageLoading />}>{children}</Suspense>
 }
 
 function HomeEntryRoute() {
@@ -99,12 +119,12 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             {/* ตรวจการเชื่อมต่อระบบหลังบ้าน */}
-            <Route path="/health" element={<HealthCheckPage />} />
+            <Route path="/health" element={<Lazy><HealthCheckPage /></Lazy>} />
 
             {/* กลุ่มที่ 1: หน้าก่อนเข้าระบบ (Public) */}
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/forgot-password" element={<Lazy><ForgotPasswordPage /></Lazy>} />
+            <Route path="/verify-email" element={<Lazy><VerifyEmailPage /></Lazy>} />
 
             {/* กลุ่มที่ 2 และ 3: หน้าหลังเข้าสู่ระบบ ภายใต้ AppLayout */}
             <Route

@@ -108,6 +108,9 @@
   --hm-tag-late: #FFB020;
   --hm-tag-bad: #F04438;
   --hm-tag-leave: #4C74FF;
+  /* วันหยุด: โทนม่วง แยกจากแดง (ขาดครึ่งเช้า) เหลือง (สาย) เขียว (ตรงเวลา) และน้ำเงิน (ลา) */
+  --hm-tag-hol: #7C3AED;
+  --hm-hol-soft: #F3EEFF;
   --hm-tag-shadow: 0 2px 6px rgba(22, 30, 49, 0.1);
   --gauge-danger: #E03A2E;
   --gauge-warning: #D98A00;

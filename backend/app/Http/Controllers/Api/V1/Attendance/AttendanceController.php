@@ -188,15 +188,20 @@ class AttendanceController extends Controller
             ->orderByDesc('work_date')->orderBy('check_in')
             ->paginate($request->integer('per_page', 20));
 
-        // สายสะสมรายปี (ไม่รวมที่ยกเว้น) ของพนักงานในหน้านี้ · ปีตามวันที่สิ้นสุดที่ดู · ใช้ query เดียวแบบ group
+        // สายสะสมและขาดครึ่งเช้า (เข้าตั้งแต่ late_threshold) รายปี ไม่รวมที่ยกเว้น ของพนักงานในหน้านี้
+        // ปีตามวันที่สิ้นสุดที่ดู · ใช้ query เดียวแบบ group ตามพนักงานและสถานะ
         $year = Carbon::parse($to)->year;
-        $lateCounts = Attendance::query()
+        $yearCounts = Attendance::query()
             ->whereIn('employee_id', $records->getCollection()->pluck('employee_id')->unique()->all())
             ->whereYear('work_date', $year)
-            ->where('status', Attendance::LATE)
+            ->whereIn('status', [Attendance::LATE, Attendance::ABSENT_HALF_MORNING])
             ->where(fn (Builder $w) => $w->whereNull('exception_note')->orWhere('exception_note', ''))
-            ->selectRaw('employee_id, COUNT(*) as total')->groupBy('employee_id')
-            ->pluck('total', 'employee_id')->map(fn ($n) => (int) $n);
+            ->selectRaw('employee_id, status, COUNT(*) as total')->groupBy('employee_id', 'status')
+            ->get();
+        $countsOf = fn (string $status) => $yearCounts->where('status', $status)
+            ->mapWithKeys(fn ($row) => [$row->employee_id => (int) $row->total]);
+        $lateCounts = $countsOf(Attendance::LATE);
+        $absentCounts = $countsOf(Attendance::ABSENT_HALF_MORNING);
 
         // กติกาจำนวนครั้งสายของบริษัทผู้ดู (Super admin ที่ไม่ได้กรองบริษัท ใช้บริษัทของตน)
         $companyId = isset($data['company_id']) && $request->user()->isSuperAdmin() ? (int) $data['company_id'] : $request->user()->companyId();
@@ -207,6 +212,7 @@ class AttendanceController extends Controller
             'date_to' => $to,
             'late_year' => $year,
             'late_count_ytd' => (object) $lateCounts->all(),
+            'absent_half_morning_ytd' => (object) $absentCounts->all(),
             'late_count_limit' => $setting?->late_count_limit,
         ]]);
     }

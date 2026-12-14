@@ -1,7 +1,6 @@
-import { devTimeHeaders } from './attendance.js'
 import { apiRequest } from './client.js'
 
-// Feature 9 · ปฏิทินรวม · เรียก API จริงเสมอ · ส่ง X-Dev-Now ตอนพัฒนาเพื่อให้ "วันนี้" ตรงกับเวลาทดสอบของหน้าลงเวลา
+// Feature 9 · ปฏิทินรวม · เรียก API จริงเสมอ · "วันนี้" ใช้เวลาจริงของเซิร์ฟเวอร์
 
 function query(params) {
   const qs = new URLSearchParams()
@@ -17,7 +16,7 @@ function query(params) {
  * วันหยุดตามปฏิทินของตน (แหล่งเดียวกับที่ปิด check in) และ team_holiday = วันหยุดเพิ่มเติมของสมาชิกทีม (เฉพาะหัวหน้าทีม)
  */
 export function getMyCalendarEvents({ year, month } = {}) {
-  return apiRequest(`/v1/calendar/events${query({ year, month })}`, { method: 'GET', headers: devTimeHeaders() })
+  return apiRequest(`/v1/calendar/events${query({ year, month })}`, { method: 'GET' })
 }
 
 /**
@@ -26,8 +25,5 @@ export function getMyCalendarEvents({ year, month } = {}) {
  * scope = 'year' ได้ข้อมูลทั้งปี (month ไม่มีผล)
  */
 export function getCompanyCalendarEvents({ year, month, company_id, calendar_id, scope } = {}) {
-  return apiRequest(`/v1/calendar/company-events${query({ year, month, company_id, calendar_id, scope })}`, {
-    method: 'GET',
-    headers: devTimeHeaders(),
-  })
+  return apiRequest(`/v1/calendar/company-events${query({ year, month, company_id, calendar_id, scope })}`, { method: 'GET' })
 }

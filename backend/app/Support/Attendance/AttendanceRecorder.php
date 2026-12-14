@@ -209,6 +209,8 @@ class AttendanceRecorder
 
     /**
      * สรุปการสายรายปีปฏิทินของพนักงาน (นับเฉพาะรายการที่ไม่ได้รับการยกเว้น · test-plan L5, L7, L10, L11, L13)
+     * late_count = ยอดสายสะสมทั้งปี (ไม่จำกัด) · ทุก late_count_limit ครั้งแปลงเป็นขาดครึ่งเช้า 1 ครั้ง (converted_absences)
+     * total_half_morning_absences = ขาดครึ่งเช้าจากการเข้าตั้งแต่ late_threshold + ที่แปลงจากสาย
      *
      * @return array{year: int, late_count: int, late_count_limit: int, converted_absences: int, remainder: int, absent_half_morning: int, total_half_morning_absences: int}
      */

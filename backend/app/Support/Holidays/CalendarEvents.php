@@ -9,7 +9,6 @@ use App\Models\LeaveRequest;
 use App\Models\SystemSetting;
 use App\Models\Team;
 use App\Support\Leave\LeaveDays;
-use App\Support\Leave\LeaveService;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -102,18 +101,24 @@ class CalendarEvents
     private static function rangeAndUpcoming(\Closure $collect, Carbon $from, Carbon $to, CarbonInterface $today, ?int $companyId): array
     {
         $alertDays = $companyId !== null ? SystemSetting::forCompany($companyId)?->upcoming_alert_days : null;
+        $events = $collect($from, $to);
 
         $upcoming = [];
         if ($alertDays !== null) {
             $start = Carbon::parse($today->toDateString());
+            $end = $start->copy()->addDays($alertDays);
+            // ช่วงแจ้งเตือนอยู่ในช่วงที่ดึงแล้ว (เช่น ดูทั้งปี) ใช้ผลเดิม ไม่ query ซ้ำ · ทุกเหตุการณ์เป็นรายวัน ผลจึงเท่ากับดึงใหม่
+            $items = $start->gte($from) && $end->lte($to)
+                ? array_values(array_filter($events, fn (array $e) => $e['date'] >= $start->toDateString() && $e['date'] <= $end->toDateString()))
+                : $collect($start, $end);
             $upcoming = array_map(
                 fn (array $e) => $e + ['days_until' => (int) $start->diffInDays(Carbon::parse($e['date']))],
-                $collect($start, $start->copy()->addDays($alertDays)),
+                $items,
             );
         }
 
         return [
-            'events' => $collect($from, $to),
+            'events' => $events,
             'upcoming' => $upcoming,
             'upcoming_alert_days' => $alertDays,
         ];
@@ -130,10 +135,10 @@ class CalendarEvents
     /** @return Collection<int, array<string, mixed>> */
     private static function holidaysOf(int $calendarId, Carbon $from, Carbon $to): Collection
     {
+        // holiday_date เป็นคอลัมน์ DATE จึงเทียบตรง ไม่ครอบด้วย DATE() เพื่อให้ใช้ index ได้
         return Holiday::query()
             ->where('calendar_id', $calendarId)
-            ->whereDate('holiday_date', '>=', $from->toDateString())
-            ->whereDate('holiday_date', '<=', $to->toDateString())
+            ->whereBetween('holiday_date', [$from->toDateString(), $to->toDateString()])
             ->get()
             ->map(fn (Holiday $h) => [
                 'date' => $h->holiday_date->toDateString(),
@@ -219,22 +224,34 @@ class CalendarEvents
      */
     private static function leaves(int $companyId, Carbon $from, Carbon $to): Collection
     {
-        return LeaveRequest::query()
+        // start_date และ end_date เป็นคอลัมน์ DATE จึงเทียบตรง ไม่ครอบด้วย DATE() เพื่อให้ใช้ index ได้
+        $leaves = LeaveRequest::query()
             ->whereIn('status', LeaveRequest::ACTIVE_STATUSES)
-            ->whereDate('start_date', '<=', $to->toDateString())
-            ->whereDate('end_date', '>=', $from->toDateString())
+            ->where('start_date', '<=', $to->toDateString())
+            ->where('end_date', '>=', $from->toDateString())
             ->whereHas('employee.org', fn ($q) => $q->where('company_id', $companyId))
             ->with(['leaveType', 'employee.profile', 'employee.user', 'employee.employment', 'employee.org.team.lead.profile', 'employee.org.team.lead.user'])
-            ->get()
-            ->flatMap(function (LeaveRequest $leave) use ($from, $to) {
+            ->get();
+
+        // วันหยุดของทุกปฏิทินที่เกี่ยวข้องใน query เดียว แทนการ query ทีละใบลา (N+1) · ผลเท่ากับ LeaveService::holidays
+        $calendarIds = $leaves->map(fn (LeaveRequest $l) => $l->employee->employment?->calendar_id)->filter()->unique()->values();
+        $holidaysByCalendar = $calendarIds->isEmpty() ? collect() : Holiday::query()
+            ->whereIn('calendar_id', $calendarIds)
+            ->whereBetween('holiday_date', [$from->toDateString(), $to->toDateString()])
+            ->get(['calendar_id', 'holiday_date'])
+            ->groupBy('calendar_id')
+            ->map(fn (Collection $rows) => $rows->mapWithKeys(fn (Holiday $h) => [$h->holiday_date->toDateString() => true])->all());
+
+        return $leaves
+            ->flatMap(function (LeaveRequest $leave) use ($from, $to, $holidaysByCalendar) {
                 $employee = $leave->employee;
                 $start = $leave->start_date->max($from);
                 $end = $leave->end_date->min($to);
-                $dates = LeaveDays::chargeableDates($start, $end, LeaveService::holidays($employee, $start, $end), (bool) $leave->leaveType?->counts_holidays);
+                $holidays = $holidaysByCalendar->get($employee->employment?->calendar_id, []);
+                $dates = LeaveDays::chargeableDates($start, $end, $holidays, (bool) $leave->leaveType?->counts_holidays);
                 $team = $employee->org?->team;
-
-                return array_map(fn (string $date) => [
-                    'date' => $date,
+                // ข้อมูลเดียวกันทุกวันของใบ คำนวณครั้งเดียว
+                $base = [
                     'type' => self::LEAVE,
                     'name' => self::realName($employee),
                     'employee_id' => $employee->id,
@@ -247,7 +264,9 @@ class CalendarEvents
                     'team_name' => $team?->name,
                     'is_team_lead' => $team !== null && $team->lead_employee_id === $employee->id,
                     'team_lead_name' => $team?->lead !== null ? self::realName($team->lead) : null,
-                ], $dates);
+                ];
+
+                return array_map(fn (string $date) => ['date' => $date, ...$base], $dates);
             })
             ->values();
     }
