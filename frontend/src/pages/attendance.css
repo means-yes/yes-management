@@ -95,9 +95,9 @@
 }
 
 .att-chip--holiday {
-  background: var(--color-warning-bg);
-  border-color: var(--color-warning);
-  color: var(--color-warning-dark);
+  background: var(--hm-hol-soft);
+  border-color: var(--hm-tag-hol);
+  color: var(--hm-tag-hol);
 }
 
 .att-punch {
@@ -292,29 +292,6 @@
   background: var(--color-warning-bg);
   border: 1px solid var(--color-warning);
   color: var(--color-warning-dark);
-}
-
-/* ---------- เครื่องมือทดสอบ ---------- */
-.att-devtools {
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-}
-
-.att-devtools summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.att-devtools__row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  margin-top: var(--space-3);
-}
-
-.att-devtools__row .input-control {
-  width: 150px;
 }
 
 @media (max-width: 900px) {

@@ -1008,13 +1008,13 @@
   background: var(--color-secondary-2);
 }
 .att-hm-cell--hol {
-  background: var(--color-danger-soft);
-  border-color: var(--hm-tag-bad);
-  color: var(--hm-tag-bad);
+  background: var(--hm-hol-soft);
+  border-color: var(--hm-tag-hol);
+  color: var(--hm-tag-hol);
   box-shadow: none;
 }
 .att-hm-tag--t-hol {
-  background: var(--hm-tag-bad);
+  background: var(--hm-tag-hol);
   color: var(--text-inverse);
 }
 .att-hm-tag--t-bday {
@@ -1022,7 +1022,7 @@
   color: var(--text-inverse);
 }
 .att-hm-dot--hol {
-  background: var(--hm-tag-bad);
+  background: var(--hm-tag-hol);
 }
 .att-hm-dot--bday {
   background: var(--hm-tag-late);

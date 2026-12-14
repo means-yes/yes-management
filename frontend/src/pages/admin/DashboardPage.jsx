@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getDevNow } from '../../api/attendance.js'
 import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
 import { DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
@@ -318,7 +317,6 @@ export default function DashboardPage() {
   }, [inspectTarget])
 
   useAutoRefresh(() => loadDashboard({ silent: true }))
-  const devNow = import.meta.env.DEV ? getDevNow() : null
 
   const toggleKpiFilter = useCallback((key) => {
     setActiveKpiFilter((prev) => (prev === key ? 'ALL' : key))
@@ -581,12 +579,6 @@ export default function DashboardPage() {
 
   return (
     <div className="dash-page">
-      {devNow && (
-        <p className="dash-muted" role="status">
-          {t('home.devModeNotice', { devNow })}
-        </p>
-      )}
-
       <header className="dash-header">
         <div>
           <p className="dash-header__subtitle" role="status" aria-live="polite">
@@ -986,7 +978,10 @@ export default function DashboardPage() {
                   </tr>
                 ) : (
                   watchlist.map((w) => {
-                    const isCrit = w.late_count >= lateThreshold
+                    // ยอดสายสะสมทั้งปีไม่จำกัด · จุดแสดงรอบปัจจุบัน · ทุก lateThreshold ครั้ง = ขาดครึ่งเช้า 1 ครั้ง
+                    const converted = w.converted_absences ?? Math.floor(w.late_count / lateThreshold)
+                    const remainder = w.remainder ?? w.late_count % lateThreshold
+                    const isCrit = converted > 0 || remainder >= lateThreshold - 1
                     return (
                       <tr key={w.employee_id}>
                         <td>
@@ -1000,7 +995,7 @@ export default function DashboardPage() {
                                 <span
                                   key={idx}
                                   className={`dash-dot-pip ${
-                                    idx < w.late_count
+                                    idx < remainder
                                       ? isCrit
                                         ? 'dash-dot-pip--crit'
                                         : 'dash-dot-pip--warn'
@@ -1012,7 +1007,7 @@ export default function DashboardPage() {
                             <span
                               className={`dash-dot-lbl dash-text--${isCrit ? 'danger' : 'warning'}`}
                             >
-                              {w.late_count}/{lateThreshold}
+                              {t('dashboard.watchlistCount', { count: w.late_count, converted })}
                             </span>
                           </div>
                         </td>

@@ -2,54 +2,14 @@ import { isDevMockEnabled } from './auth.js'
 import { activeLang, translate } from '../i18n/index.js'
 import { apiRequest, ApiError } from './client.js'
 
-// ================= เครื่องมือทดสอบ (เฉพาะ npm run dev และ Backend APP_ENV=local) =================
-// devNow: เวลาที่ส่งเป็น header X-Dev-Now ("YYYY-MM-DD HH:mm:ss") · devCoords: พิกัดที่ใช้แทน GPS
-// เวอร์ชันที่ build ใช้งานจริง (import.meta.env.DEV = false) ไม่ส่ง header และไม่ใช้พิกัดที่กรอกเอง
-
-// เก็บเวลาทดสอบใน sessionStorage จนกว่าผู้ใช้จะปิดเอง เพื่อให้หน้าอื่น (เช่น Dashboard) ใช้เวลาเดียวกับหน้าลงเวลา
-const DEV_NOW_KEY = 'yes.devNow'
-
-function readStoredDevNow() {
-  if (!import.meta.env.DEV || typeof sessionStorage === 'undefined') return null
-  return sessionStorage.getItem(DEV_NOW_KEY)
-}
-
-let devNow = readStoredDevNow()
-let devCoords = null
-
-export function setDevNow(value) {
-  devNow = import.meta.env.DEV && value ? value : null
-  if (typeof sessionStorage === 'undefined') return
-  if (devNow) sessionStorage.setItem(DEV_NOW_KEY, devNow)
-  else sessionStorage.removeItem(DEV_NOW_KEY)
-}
-
-/** เวลาทดสอบที่ใช้อยู่ ("YYYY-MM-DD HH:mm:ss") หรือ null เมื่อใช้เวลาจริง */
-export function getDevNow() {
-  return devNow
-}
-
-/** header เวลาทดสอบสำหรับ API อื่นที่ต้องใช้เวลาเดียวกับหน้าลงเวลา (Backend รับเฉพาะ APP_ENV=local) */
-export function devTimeHeaders() {
-  return devNow ? { 'X-Dev-Now': devNow } : {}
-}
-
-/** ใช้พิกัดที่กรอกเองแทน GPS · { latitude: null, longitude: null } = จำลองกรณีไม่ส่งพิกัด */
-export function setDevCoords(coords) {
-  devCoords = import.meta.env.DEV && coords ? coords : null
-}
+// ใช้เวลาจริงของเซิร์ฟเวอร์เสมอ (เอาเครื่องมือทดสอบเวลาและพิกัดจำลองออก 14 ธ.ค. 2569)
+// ล้างเวลาทดสอบที่อาจค้างใน sessionStorage จากเวอร์ชันก่อน
+if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('yes.devNow')
 
 const api = {
-  get: (path) => apiRequest(path, { headers: devHeaders() }),
-  post: (path, body) => apiRequest(path, { method: 'POST', body, headers: devHeaders() }),
-  delete: (path) => apiRequest(path, { method: 'DELETE', headers: devHeaders() }),
-}
-
-const devHeaders = devTimeHeaders
-
-/** ล้างการลงเวลาของวันนี้ (ตามเวลาทดสอบ) ของตนเอง · route มีเฉพาะ Backend APP_ENV=local */
-export function devResetToday() {
-  return api.post('/v1/dev/attendances/reset-today')
+  get: (path) => apiRequest(path),
+  post: (path, body) => apiRequest(path, { method: 'POST', body }),
+  delete: (path) => apiRequest(path, { method: 'DELETE' }),
 }
 
 // ================= Server Clock Helpers (Pure Integer Arithmetic — Server Time Only) =================
@@ -129,9 +89,6 @@ export function formatThaiDate(dateIso) {
 // ================= GPS Geolocation Helper =================
 
 export function getCurrentGpsPosition() {
-  if (devCoords) {
-    return Promise.resolve({ latitude: devCoords.latitude, longitude: devCoords.longitude, accuracy_m: 0 })
-  }
   if (isDevMockEnabled) {
     return new Promise((resolve) => {
       setTimeout(() => {
@@ -284,9 +241,12 @@ let mockToday = {
 
 let mockMySummary = {
   on_time_count: 142,
-  late_count: 2,
+  late_count: 4,
   absent_half_morning_count: 1,
   exempted_count: 1,
+  converted_absences: 1,
+  late_remainder: 1,
+  total_half_morning_absences: 2,
 }
 
 let nextAttendanceId = 300
@@ -567,6 +527,21 @@ function computeSummary(records) {
   }
 }
 
+/**
+ * รวมยอดจาก meta.year_summary ของ Backend: late_count = ยอดสายสะสมทั้งปี (ไม่จำกัด)
+ * converted_absences = ขาดครึ่งเช้าที่แปลงจากสาย (ทุก late_count_limit ครั้ง = 1) · remainder = สายในรอบที่ยังไม่ครบ
+ */
+function withYearSummary(summary, yearSummary) {
+  if (!yearSummary) return summary
+  return {
+    ...summary,
+    late_count: yearSummary.late_count ?? summary.late_count,
+    converted_absences: yearSummary.converted_absences ?? 0,
+    late_remainder: yearSummary.remainder ?? 0,
+    total_half_morning_absences: yearSummary.total_half_morning_absences ?? summary.absent_half_morning_count,
+  }
+}
+
 /** กติกาจาก GET /attendances/today (อ่านจาก SYSTEM_SETTING ทุกครั้ง) */
 function rulesFromMeta(meta) {
   return {
@@ -632,10 +607,6 @@ export async function getServerTime() {
       timezone: 'Asia/Bangkok',
     }
   }
-  // /v1/health ไม่ผ่าน middleware ตั้งเวลาทดสอบ จึงคืนเวลาทดสอบเองเมื่อเปิดใช้ ให้นาฬิกาตรงกับที่ Backend ใช้
-  if (devNow) {
-    return { status: 'ok', time: `${devNow.replace(' ', 'T')}+07:00`, timezone: 'Asia/Bangkok' }
-  }
   return api.get('/v1/health')
 }
 
@@ -662,7 +633,7 @@ export async function getTodayAttendance() {
     meta: {
       server_time: meta.server_time,
       calendar_year: year,
-      summary: computeSummary(records),
+      summary: withYearSummary(computeSummary(records), meta.year_summary),
       rules: rulesFromMeta(meta),
       year_summary: meta.year_summary ?? null,
     },
@@ -993,9 +964,15 @@ export async function listAdminAttendance({
   ])
 
   const lateCounts = { ...(kpiRes?.meta?.late_count_ytd || {}), ...(listRes?.meta?.late_count_ytd || {}) }
+  // ขาดครึ่งเช้าจากการเข้าตั้งแต่ late_threshold ของปี (ไม่รวมที่ยกเว้น) แยกจากยอดสาย
+  const absentCounts = {
+    ...(kpiRes?.meta?.absent_half_morning_ytd || {}),
+    ...(listRes?.meta?.absent_half_morning_ytd || {}),
+  }
   const data = (listRes?.data || []).map((row) => ({
     ...mapRecord(row),
     late_count_ytd: lateCounts[row.employee?.id] ?? 0,
+    absent_half_morning_ytd: absentCounts[row.employee?.id] ?? 0,
   }))
   const kpiRows = (kpiRes?.data || []).map(mapRecord)
 

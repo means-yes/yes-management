@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import AttendanceDevTools from '../../components/attendance/AttendanceDevTools.jsx'
 import {
   cancelTimeCorrection,
   getServerTime,
@@ -77,7 +76,6 @@ export default function AttendancePage() {
     activeCalendarMonth ? Number(activeCalendarMonth.slice(0, 4)) : null,
     activeCalendarMonth ? Number(activeCalendarMonth.slice(5, 7)) : null,
   )
-  const reloadCalendarEvents = calendarEvents.reload
 
   const loadToday = useCallback(async () => {
     setLoadingToday(true)
@@ -175,14 +173,6 @@ export default function AttendancePage() {
     loadToday()
     loadCalendarMonth()
   }, [loadToday, loadCalendarMonth])
-
-  const handleDevToolsChanged = useCallback(() => {
-    loadToday()
-    loadCalendarMonth()
-    loadCorrections()
-    // เวลาทดสอบเปลี่ยน "วันนี้" จึงต้องคำนวณเหตุการณ์ใกล้ถึงใหม่
-    reloadCalendarEvents()
-  }, [loadToday, loadCalendarMonth, loadCorrections, reloadCalendarEvents])
 
   const handleCorrectionSubmitted = useCallback(() => {
     setSuccessBanner(t('attendance.submittedSuccess'))
@@ -401,10 +391,6 @@ export default function AttendancePage() {
       )}
 
       {todayError && <ErrorMessage error={todayError} onRetry={loadToday} showCode />}
-
-      {import.meta.env.DEV && (
-        <AttendanceDevTools onChanged={handleDevToolsChanged} locations={rules?.checkin_locations ?? []} />
-      )}
 
       {/* Daily Check-in Card */}
       {loadingToday && !today ? (

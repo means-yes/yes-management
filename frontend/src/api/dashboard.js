@@ -1,4 +1,3 @@
-import { devTimeHeaders } from './attendance.js'
 import { apiRequest } from './client.js'
 
 const isDevMockEnabled = () => import.meta.env.VITE_USE_DEV_MOCK === 'true'
@@ -165,7 +164,7 @@ export function mapDashboardError(err) {
 
 export async function getPersonalDashboard({ actorRole = 'EMP', actorTeamId = 1, actorCompanyId = 1 } = {}) {
   if (!isDevMockEnabled()) {
-    return apiRequest('/v1/dashboard/personal', { method: 'GET', headers: devTimeHeaders() })
+    return apiRequest('/v1/dashboard/personal', { method: 'GET' })
   }
 
   const isLead = actorRole === 'LEAD'
@@ -252,7 +251,7 @@ export async function getAdminDashboard({
     if (team_id) params.set('team_id', String(team_id))
     if (status_filter) params.set('status_filter', status_filter)
     const qs = params.toString()
-    return apiRequest(`/v1/dashboard/admin${qs ? `?${qs}` : ''}`, { method: 'GET', headers: devTimeHeaders() })
+    return apiRequest(`/v1/dashboard/admin${qs ? `?${qs}` : ''}`, { method: 'GET' })
   }
 
   const isSA = actorRole === 'SA'

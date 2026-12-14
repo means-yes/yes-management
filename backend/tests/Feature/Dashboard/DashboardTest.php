@@ -193,6 +193,7 @@ class DashboardTest extends EmployeeTestCase
             ->assertJsonPath('data.rules.late_threshold_count', 2)
             ->assertJsonPath('data.rules.late_cutoff_time', '09:45')
             ->assertJsonCount(2, 'data.watchlist')
+            ->assertJsonPath('data.watchlist.0.late_count', 2)
             ->assertJsonPath('data.watchlist.0.converted_absences', 1);
     }
 

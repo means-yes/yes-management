@@ -517,39 +517,6 @@ export default function ProbationPage() {
 
   return (
     <section className="prb-page" aria-label={t("probation.pageAria")}>
-      {/* 1. Page Header */}
-      <header className="prb-header">
-        {isSuperAdmin && (
-          <div className="prb-header__actions">
-            <div className="prb-company-switcher">
-              <label
-                htmlFor={companySelectId}
-                className="prb-company-switcher__label"
-              >
-                {t("probation.companyScopeLabel")}
-              </label>
-              <select
-                id={companySelectId}
-                className="prb-company-switcher__select"
-                value={companyId}
-                onChange={(event) => {
-                  setCompanyId(event.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="">{t("probation.allCompanies")}</option>
-                {companies.map((comp) => (
-                  <option key={comp.id} value={String(comp.id)}>
-                    {comp.name}
-                    {comp.branch ? ` — ${comp.branch}` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        )}
-      </header>
-
       {/* Toast แจ้งผลสำเร็จ */}
       {toast && (
         <div className="prb-toast" role="status" aria-live="polite">
@@ -944,6 +911,32 @@ export default function ProbationPage() {
                   {t("probation.stageMain", { days: rules.probation_days || "-" })}
                 </option>
               </select>
+
+              {/* ขอบเขตบริษัท (เฉพาะ Super admin) อยู่ขวาสุดของแถวตัวกรอง */}
+              {isSuperAdmin && (
+                <>
+                  <label className="sr-only" htmlFor={companySelectId}>
+                    {t("probation.companyScopeLabel")}
+                  </label>
+                  <select
+                    id={companySelectId}
+                    className="prb-filter-select"
+                    value={companyId}
+                    onChange={(event) => {
+                      setCompanyId(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">{t("probation.allCompanies")}</option>
+                    {companies.map((comp) => (
+                      <option key={comp.id} value={String(comp.id)}>
+                        {comp.name}
+                        {comp.branch ? ` — ${comp.branch}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
             </div>
           }
           pagination={{
