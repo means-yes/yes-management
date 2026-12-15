@@ -8,6 +8,7 @@ import {
 } from '../../api/organization.js'
 import { ErrorMessage, Toast } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import CheckinLocationsTab from './organization/CheckinLocationsTab.jsx'
 import CompaniesTab from './organization/CompaniesTab.jsx'
 import PositionsTab from './organization/PositionsTab.jsx'
 import TeamsTab from './organization/TeamsTab.jsx'
@@ -66,6 +67,8 @@ export default function OrganizationPage() {
 
   const tabs = [
     { id: 'company', label: t('organization.tabCompany'), count: companies.length },
+    // จุด check in (IP สาธารณะ + พิกัด GPS + รัศมี) ที่ Super admin ตั้ง · ถูกลบโดยไม่ตั้งใจใน 9a69104 คืนเมื่อ 15 ธ.ค. 2569
+    { id: 'checkin', label: t('organization.tabCheckin'), count: locations.length },
     { id: 'team', label: t('organization.tabTeam'), count: teams.length },
     { id: 'position', label: t('organization.tabPosition'), count: positions.length },
   ]
@@ -129,6 +132,15 @@ export default function OrganizationPage() {
 
         {activeTab === 'company' && (
           <CompaniesTab companies={companies} loading={loading} onChanged={handleDataChanged} />
+        )}
+
+        {activeTab === 'checkin' && (
+          <CheckinLocationsTab
+            key={locations.length > 0 ? `loc-${locations[0].id}` : 'loc-empty'}
+            companies={companies}
+            locations={locations}
+            onChanged={handleDataChanged}
+          />
         )}
 
         {activeTab === 'team' && (

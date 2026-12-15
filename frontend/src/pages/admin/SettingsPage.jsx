@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useLang } from '../../contexts/languageContextValue.js'
 import CompanyRulesTab from './settings/CompanyRulesTab.jsx'
 import LeaveTypesTab from './settings/LeaveTypesTab.jsx'
+import NotificationRulesTab from './settings/NotificationRulesTab.jsx'
 import PermissionMatrixTab from './settings/PermissionMatrixTab.jsx'
 import './settings.css'
 
@@ -9,6 +10,8 @@ const TAB_KEYS = [
   { id: 'rules', labelKey: 'settings.tabRules' },
   { id: 'leave', labelKey: 'settings.tabLeave' },
   { id: 'perm', labelKey: 'settings.tabPerm' },
+  // ถูกลบโดยไม่ตั้งใจใน 9a69104 คืนเมื่อ 15 ธ.ค. 2569
+  { id: 'notify', labelKey: 'settings.tabNotify' },
 ]
 
 export default function SettingsPage() {
@@ -80,6 +83,7 @@ export default function SettingsPage() {
           {activeTab === 'rules' && <CompanyRulesTab onSuccess={setSuccessMessage} />}
           {activeTab === 'leave' && <LeaveTypesTab onSuccess={setSuccessMessage} />}
           {activeTab === 'perm' && <PermissionMatrixTab />}
+          {activeTab === 'notify' && <NotificationRulesTab />}
         </div>
       </section>
     </div>
