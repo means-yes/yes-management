@@ -5281,10 +5281,10 @@
                 "office-locations"
               ]
             },
-            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4 และ IPv6 · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100)",
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4 และ IPv6 · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100) · require_ip / require_gps (boolean ไม่บังคับ ค่าเริ่มต้น true · ไม่ส่งตอนแก้ = คงค่าเดิม) ปิดข้อใดช่องของข้อนั้นไม่บังคับ ปิดได้ทั้งคู่ (15 ธ.ค. 2569)",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ ชั้น 5\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 100\n}",
+              "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ ชั้น 5\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"require_ip\": true,\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"require_gps\": true,\n  \"radius_m\": 100\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5494,10 +5494,10 @@
                 "1"
               ]
             },
-            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งทุกช่องรวม radius_m · ค่าใหม่มีผลกับการ check in ครั้งถัดไปทันที (test-plan C6)",
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งทุกช่องรวม radius_m · ค่าใหม่มีผลกับการ check in ครั้งถัดไปทันที (test-plan C6) · require_ip / require_gps (boolean ไม่บังคับ ค่าเริ่มต้น true · ไม่ส่งตอนแก้ = คงค่าเดิม) ปิดข้อใดช่องของข้อนั้นไม่บังคับ ปิดได้ทั้งคู่ (15 ธ.ค. 2569)",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 50\n}",
+              "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ บริษัท ตัวอย่าง หนึ่ง\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"require_ip\": true,\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"require_gps\": true,\n  \"radius_m\": 50\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7800,7 +7800,63 @@
                 "check-out"
               ]
             },
-            "description": "ทุก role · ไม่บังคับ · ไม่ตรวจ IP และพิกัด (ไม่จำเป็นต้องอยู่ที่บริษัท) · กดได้ตั้งแต่ work_end ของบริษัท (18:30) ก่อนนั้นได้ 422 CHECKOUT_NOT_OPEN · วันหยุดได้ 422 HOLIDAY_NO_ATTENDANCE · 409 NOT_CHECKED_IN, ALREADY_CHECKED_OUT"
+            "description": "ทุก role · ไม่บังคับ · ไม่ตรวจ IP และพิกัด (ไม่จำเป็นต้องอยู่ที่บริษัท) · กดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569) · ก่อน work_end ของบริษัท (18:30 เทียบระดับวินาที) ต้องส่ง reason ไม่ส่งได้ 422 EARLY_LEAVE_REASON_REQUIRED · สำเร็จแล้ว data.is_early_leave / data.early_leave_reason · หลัง work_end เหตุผลที่ส่งมาถูกละเลย · วันหยุดได้ 422 HOLIDAY_NO_ATTENDANCE · 409 NOT_CHECKED_IN, ALREADY_CHECKED_OUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"ไปพบแพทย์ตามนัด\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ทดสอบ check in / check out (ไม่บันทึก)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"company_id\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/attendances/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attendances",
+                "test"
+              ]
+            },
+            "description": "SA, Admin, HR (Employee และ Lead ได้ 403) · throttle 30 ครั้ง/นาที · ไม่บันทึกข้อมูล ใช้บนระบบจริงได้ (15 ธ.ค. 2569) · ใช้ IP จริงที่เซิร์ฟเวอร์เห็นและพิกัดที่ส่งมา (NULL ได้) ตรวจด้วยตรรกะเดียวกับ check in / check out จริง · company_id มีผลเฉพาะ Super admin (Admin และ HR ส่งบริษัทอื่นได้ 403) · ตอบ data.ip, data.locations[] (ip_match, distance_m, radius_m, inside_radius, pass · null = จุดปิดการตรวจข้อนั้น), data.location, data.check_in (pass, code, message, status_if_now), data.check_out (pass, code, message, early_leave, work_end)"
           },
           "response": []
         },

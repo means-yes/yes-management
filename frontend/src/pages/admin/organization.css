@@ -277,6 +277,130 @@
   margin-top: auto;
 }
 
+/* สวิตช์ตรวจ IP / GPS รายจุด (15 ธ.ค. 2569) */
+.org-check-switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.org-check-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.org-check-switches__warn {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-warning-dark);
+}
+
+/* เครื่องมือทดสอบ check in / check out แบบไม่บันทึก (15 ธ.ค. 2569) */
+.ctp {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-card);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ctp__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ctp__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ctp__result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ctp__facts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.ctp__facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ctp__facts dt {
+  color: var(--text-muted);
+  min-width: 110px;
+}
+
+.ctp__facts dd {
+  margin: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.ctp__table-wrap {
+  overflow-x: auto;
+}
+
+.ctp__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+
+.ctp__table th,
+.ctp__table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-color);
+  vertical-align: top;
+}
+
+.ctp-outcome {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+
+.ctp-outcome__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ctp-outcome__label {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+
+.ctp-outcome__msg {
+  margin: 6px 0 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
 @media (max-width: 767px) {
   .org-form-grid,
   .org-form-grid--3 {

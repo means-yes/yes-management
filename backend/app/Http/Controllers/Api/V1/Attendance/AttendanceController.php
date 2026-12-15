@@ -53,20 +53,22 @@ class AttendanceController extends Controller
             'work_out_time' => substr($setting->work_end, 0, 5),
             'checkin_open_time' => substr($setting->checkin_open_time, 0, 5),
             'late_threshold' => substr($setting->late_threshold, 0, 5),
-            // check out ได้ตั้งแต่เวลาเลิกงานของบริษัท
-            'checkout_open_time' => substr($setting->work_end, 0, 5),
+            // check out กดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569) ก่อน work_out_time ต้องกรอกเหตุผลออกก่อนเวลา
             // test-plan L12: แจ้งเตือนก่อนเวลาเข้างานของบริษัทตาม reminder_minutes (ช่องทางส่งอยู่ใน Feature 11)
             'reminder_at' => LateRule::reminderTime($setting->work_start, $setting->reminder_minutes),
             'year_summary' => AttendanceRecorder::yearSummary($employee, $now->year, $setting),
             // wfh = check in ไม่ตรวจจุดลงเวลา หน้าจอจึงข้ามการตรวจ Wi-Fi และ GPS
             'work_place' => $employee->org?->work_place ?? 'office',
-            // จุด check in ของพนักงาน (เงื่อนไขเดียวกับตอนตรวจ) ให้หน้าจอแสดงรัศมีและให้เครื่องมือทดสอบใช้พิกัด · ไม่ส่ง IP ของ Wi-Fi
+            // จุด check in ของพนักงาน (เงื่อนไขเดียวกับตอนตรวจ) ให้หน้าจอแสดงระยะและรัศมีในหน้าต่างเงื่อนไข · ไม่ส่ง IP ของ Wi-Fi
+            // require_ip / require_gps: สวิตช์ตรวจรายจุด หน้าจอคำนวณระยะเฉพาะจุดที่เปิดตรวจ GPS
             'checkin_locations' => AttendanceRecorder::checkinLocations($employee)->map(fn (OfficeLocation $l) => [
                 'id' => $l->id,
                 'name' => $l->name,
                 'latitude' => $l->latitude,
                 'longitude' => $l->longitude,
                 'radius_m' => $l->radius_m,
+                'require_ip' => $l->require_ip,
+                'require_gps' => $l->require_gps,
             ])->values()->all(),
         ];
 
@@ -98,18 +100,54 @@ class AttendanceController extends Controller
 
     public function checkOut(Request $request): AttendanceResource
     {
-        $attendance = AttendanceRecorder::checkOut($request->user());
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:1000'],
+        ], ['reason.*' => 'เหตุผลออกก่อนเวลายาวได้ไม่เกิน 1000 ตัวอักษร']);
 
-        return (new AttendanceResource($attendance->load('location')))->additional(['message' => 'check out สำเร็จ']);
+        $attendance = AttendanceRecorder::checkOut($request->user(), $data['reason'] ?? null);
+
+        return (new AttendanceResource($attendance->load('location')))->additional([
+            'message' => $attendance->early_leave_reason !== null ? 'check out สำเร็จ (ออกก่อนเวลา)' : 'check out สำเร็จ',
+        ]);
     }
 
-    /** @return array{latitude?: numeric-string|float, longitude?: numeric-string|float} */
-    private function validateCoordinates(Request $request): array
+    /**
+     * เครื่องมือทดสอบ check in / check out แบบไม่บันทึกข้อมูล (SA, Admin, HR · 15 ธ.ค. 2569)
+     * ใช้ IP จริงที่เซิร์ฟเวอร์เห็นและพิกัดที่ส่งมา (GPS ของเครื่อง หรือหมุดจำลองบนแผนที่)
+     * Admin และ HR ทดสอบได้เฉพาะจุดของบริษัทตน (ADR-0006 ชั้นที่ 2) · Super admin เลือกบริษัทได้
+     */
+    public function test(Request $request): array
+    {
+        $data = $this->validateCoordinates($request, ['company_id' => ['nullable', 'integer', 'exists:companies,id']]);
+        /** @var User $user */
+        $user = $request->user();
+
+        $companyId = $user->isSuperAdmin() && isset($data['company_id']) ? (int) $data['company_id'] : $user->companyId();
+        if ($companyId === null) {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', ['company_id' => ['กรุณาเลือกบริษัทที่ต้องการทดสอบ']]);
+        }
+        if (! $user->isSuperAdmin() && isset($data['company_id']) && (int) $data['company_id'] !== $companyId) {
+            throw new ApiException(403, 'FORBIDDEN', 'ท่านทดสอบได้เฉพาะจุด check in ของบริษัทตนเอง');
+        }
+
+        return ['data' => AttendanceRecorder::simulate(
+            $user,
+            $companyId,
+            isset($data['latitude']) ? (float) $data['latitude'] : null,
+            isset($data['longitude']) ? (float) $data['longitude'] : null,
+            $request->ip(),
+        )];
+    }
+
+    /** @return array{latitude?: numeric-string|float, longitude?: numeric-string|float, company_id?: int} */
+    private function validateCoordinates(Request $request, array $extra = []): array
     {
         return $request->validate([
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            ...$extra,
         ], [
+            'company_id.*' => 'ไม่พบบริษัทที่เลือก',
             'latitude.*' => 'พิกัด latitude ไม่ถูกต้อง',
             'longitude.*' => 'พิกัด longitude ไม่ถูกต้อง',
         ]);

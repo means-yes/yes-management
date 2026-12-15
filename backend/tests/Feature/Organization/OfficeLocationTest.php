@@ -62,6 +62,39 @@ class OfficeLocationTest extends OrganizationTestCase
             ->assertCreated()->assertJsonPath('data.wifi_name', null);
     }
 
+    /** สวิตช์ตรวจ IP / GPS รายจุด (15 ธ.ค. 2569): ค่าเริ่มต้นเปิดทั้งคู่ · ปิดข้อใดแล้วช่องของข้อนั้นไม่บังคับ */
+    public function test_check_switches_default_on_and_make_fields_optional_when_off(): void
+    {
+        $this->as('sa')->postJson('/api/v1/office-locations', $this->payload())
+            ->assertCreated()->assertJsonPath('data.require_ip', true)->assertJsonPath('data.require_gps', true);
+
+        $this->as('sa')->postJson('/api/v1/office-locations', $this->payload(['name' => 'จุดไม่มี IP', 'wifi_ip' => null]))
+            ->assertStatus(422)->assertJsonValidationErrors(['wifi_ip']);
+        $this->as('sa')->postJson('/api/v1/office-locations', $this->payload(['name' => 'จุดไม่มี IP', 'wifi_ip' => null, 'require_ip' => false]))
+            ->assertCreated()->assertJsonPath('data.require_ip', false)->assertJsonPath('data.wifi_ip', null);
+
+        $this->as('sa')->postJson('/api/v1/office-locations', $this->payload(['name' => 'จุดไม่มีพิกัด', 'latitude' => null, 'longitude' => null]))
+            ->assertStatus(422)->assertJsonValidationErrors(['latitude', 'longitude']);
+        $this->as('sa')->postJson('/api/v1/office-locations', $this->payload([
+            'name' => 'จุดไม่ตรวจอะไร', 'wifi_ip' => null, 'latitude' => null, 'longitude' => null, 'require_ip' => false, 'require_gps' => false,
+        ]))->assertCreated()->assertJsonPath('data.require_gps', false);
+    }
+
+    public function test_switch_change_is_audited_and_kept_when_not_sent(): void
+    {
+        $location = OfficeLocation::factory()->create(['company_id' => $this->companyA->id, 'require_ip' => false, 'wifi_ip' => null]);
+
+        // ไม่ส่งสวิตช์มา ใช้ค่าเดิม (ปิด IP) จึงไม่บังคับ wifi_ip
+        $this->as('sa')->putJson("/api/v1/office-locations/{$location->id}", $this->payload(['name' => $location->name, 'wifi_ip' => null, 'radius_m' => 100]))
+            ->assertOk()->assertJsonPath('data.require_ip', false);
+
+        $this->as('sa')->putJson("/api/v1/office-locations/{$location->id}", $this->payload(['name' => $location->name, 'radius_m' => 100, 'require_ip' => true]))
+            ->assertOk()->assertJsonPath('data.require_ip', true);
+        $log = AuditLog::where('target_table', 'OFFICE_LOCATION')->where('action', 'update')->latest('id')->first();
+        $this->assertFalse((bool) $log->old_values['require_ip']);
+        $this->assertTrue((bool) $log->new_values['require_ip']);
+    }
+
     public function test_location_in_use_cannot_be_deleted(): void
     {
         $location = OfficeLocation::factory()->create(['company_id' => $this->companyA->id]);

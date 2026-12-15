@@ -4,6 +4,7 @@ import {
   deleteOfficeLocation,
   updateOfficeLocation,
 } from '../../../api/organization.js'
+import { watchBestPosition } from '../../../api/attendance.js'
 import { useLang } from '../../../contexts/languageContextValue.js'
 import {
   ConfirmDialog,
@@ -12,6 +13,7 @@ import {
   StatusBadge,
 } from '../../../components/common/index.js'
 import AddressPinSearch from './AddressPinSearch.jsx'
+import CheckinTestPanel from './CheckinTestPanel.jsx'
 import GoogleMapPicker from './GoogleMapPicker.jsx'
 import '../organization.css'
 import '../users.css'
@@ -34,8 +36,10 @@ function buildFormFromLocation(location, fallbackCompanyId) {
       name: '',
       wifi_name: '',
       wifi_ip: '',
+      require_ip: true,
       latitude: '',
       longitude: '',
+      require_gps: true,
       radius_m: '',
     }
   }
@@ -44,8 +48,11 @@ function buildFormFromLocation(location, fallbackCompanyId) {
     name: location.name || '',
     wifi_name: location.wifi_name || '',
     wifi_ip: location.wifi_ip || '',
+    // สวิตช์ตรวจรายจุด (15 ธ.ค. 2569) · ข้อมูลเก่าที่ไม่มีค่าถือว่าเปิด
+    require_ip: location.require_ip !== false,
     latitude: String(location.latitude ?? ''),
     longitude: String(location.longitude ?? ''),
+    require_gps: location.require_gps !== false,
     radius_m: String(location.radius_m ?? ''),
   }
 }
@@ -119,7 +126,8 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
     }
   }
 
-  function handleUseCurrentGps(target) {    if (!navigator.geolocation) {
+  function handleUseCurrentGps(target) {
+    if (!navigator.geolocation) {
       setError({
         code: 'GEOLOCATION_UNSUPPORTED',
         message: t('organization.geoUnsupportedMsg'),
@@ -128,28 +136,19 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
     }
     setGeoLoading(target)
     setError(null)
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        applyPin(
-          target,
-          position.coords.latitude,
-          position.coords.longitude,
-          Math.round(position.coords.accuracy),
-        )
-        setGeoLoading(null)
-      },
-      (geoError) => {
+    // เก็บพิกัดต่อเนื่องแล้วเลือกค่าที่แม่นที่สุด ไม่ใช้ค่าแรกซึ่งมักคลาดเคลื่อนมาก (ดู watchBestPosition)
+    watchBestPosition()
+      .then((best) => {
+        applyPin(target, best.latitude, best.longitude, Math.round(best.accuracy))
+      })
+      .catch((geoError) => {
+        const isTimeout = geoError?.code === 3
         setError({
-          code: geoError.code === geoError.TIMEOUT ? 'GEOLOCATION_TIMEOUT' : 'GEOLOCATION_DENIED',
-          message:
-            geoError.code === geoError.TIMEOUT
-              ? t('organization.geoTimeoutMsg')
-              : t('organization.geoDeniedMsg'),
+          code: isTimeout ? 'GEOLOCATION_TIMEOUT' : 'GEOLOCATION_DENIED',
+          message: isTimeout ? t('organization.geoTimeoutMsg') : t('organization.geoDeniedMsg'),
         })
-        setGeoLoading(null)
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-    )
+      })
+      .finally(() => setGeoLoading(null))
   }
 
   async function handleSubmit(event) {
@@ -161,9 +160,11 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
         company_id: form.company_id ? Number(form.company_id) : null,
         name: form.name,
         wifi_name: form.wifi_name,
-        wifi_ip: form.wifi_ip,
-        latitude: form.latitude,
-        longitude: form.longitude,
+        wifi_ip: form.require_ip ? form.wifi_ip.trim() || null : null,
+        require_ip: form.require_ip,
+        latitude: form.latitude === '' ? null : form.latitude,
+        longitude: form.longitude === '' ? null : form.longitude,
+        require_gps: form.require_gps,
         radius_m: form.radius_m ? Number(form.radius_m) : null,
       }
       const response = selectedId
@@ -281,23 +282,51 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
               />
             </FormField>
 
-            <FormField
-              label={t('organization.wifiIpLabel')}
-              htmlFor="loc-wifi-ip"
-              required
-              error={fieldErrors.wifi_ip}
-            >
-              <input
-                id="loc-wifi-ip"
-                type="text"
-                className="input-control"
-                value={form.wifi_ip}
-                onChange={(event) => setForm((prev) => ({ ...prev, wifi_ip: event.target.value }))}
-                placeholder={t('organization.wifiIpPlaceholder')}
-                disabled={saving}
-                aria-invalid={Boolean(fieldErrors.wifi_ip)}
-              />
-            </FormField>
+            {/* สวิตช์ตรวจรายจุด: ปิดข้อใด ช่องของข้อนั้นไม่บังคับ · ปิดทั้งคู่ = check in ได้จากทุกที่ */}
+            <div className="org-field--full org-check-switches" role="group" aria-label={t('organization.checkSwitchesLabel')}>
+              <label className="org-check-switch">
+                <input
+                  type="checkbox"
+                  checked={form.require_ip}
+                  onChange={(event) => setForm((prev) => ({ ...prev, require_ip: event.target.checked }))}
+                  disabled={saving}
+                />
+                <span>{t('organization.requireIpLabel')}</span>
+              </label>
+              <label className="org-check-switch">
+                <input
+                  type="checkbox"
+                  checked={form.require_gps}
+                  onChange={(event) => setForm((prev) => ({ ...prev, require_gps: event.target.checked }))}
+                  disabled={saving}
+                />
+                <span>{t('organization.requireGpsLabel')}</span>
+              </label>
+              {!form.require_ip && !form.require_gps && (
+                <p className="org-check-switches__warn" role="note">{t('organization.bothChecksOffWarn')}</p>
+              )}
+            </div>
+
+            {/* ช่อง IP แสดงเฉพาะเมื่อเปิดตรวจ IP สาธารณะ · ปิดแล้วไม่ส่ง IP (ค่าที่พิมพ์ไว้ยังอยู่ในฟอร์ม ติ๊กกลับได้) */}
+            {form.require_ip && (
+              <FormField
+                label={t('organization.wifiIpLabel')}
+                htmlFor="loc-wifi-ip"
+                required
+                error={fieldErrors.wifi_ip}
+              >
+                <input
+                  id="loc-wifi-ip"
+                  type="text"
+                  className="input-control"
+                  value={form.wifi_ip}
+                  onChange={(event) => setForm((prev) => ({ ...prev, wifi_ip: event.target.value }))}
+                  placeholder={t('organization.wifiIpPlaceholder')}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.wifi_ip)}
+                />
+              </FormField>
+            )}
 
             <div className="org-field--full">
               <FormField
@@ -340,7 +369,8 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
             <FormField
               label={t('organization.latLabel')}
               htmlFor="loc-lat"
-              required
+              required={form.require_gps}
+              helperText={form.require_gps ? undefined : t('organization.gpsOffHelper')}
               error={fieldErrors.latitude}
             >
               <input
@@ -360,7 +390,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
             <FormField
               label={t('organization.lngLabel')}
               htmlFor="loc-lng"
-              required
+              required={form.require_gps}
               error={fieldErrors.longitude}
             >
               <input
@@ -412,8 +442,10 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
               <div>
                 <div className="loc-item__title">{loc.name}</div>
                 <div className="loc-item__meta">
-                  IP: <span className="mono">{loc.wifi_ip}</span>
-                  {loc.wifi_name ? ` · Wi-Fi: ${loc.wifi_name}` : ''} · {t('organization.radiusMetersShort', { radius: loc.radius_m })}
+                  IP:{' '}
+                  {loc.require_ip !== false ? <span className="mono">{loc.wifi_ip}</span> : t('organization.checkOff')}
+                  {loc.wifi_name ? ` · Wi-Fi: ${loc.wifi_name}` : ''} · GPS:{' '}
+                  {loc.require_gps !== false ? t('organization.radiusMetersShort', { radius: loc.radius_m }) : t('organization.checkOff')}
                 </div>
               </div>
               <button
@@ -511,6 +543,9 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
           {t('organization.mapFootnoteMid')} <strong>{t('organization.mapFootnoteHaversine')}</strong>{' '}
           {t('organization.mapFootnoteSuffix')}
         </div>
+
+        {/* เครื่องมือทดสอบ check in / check out แบบไม่บันทึก ใช้หมุดจำลองด้านบนหรือ GPS ของเครื่องนี้ */}
+        <CheckinTestPanel companyId={form.company_id || defaultCompanyId} simulatedPin={empPinCoords} />
       </div>
 
       <ConfirmDialog

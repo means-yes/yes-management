@@ -120,28 +120,171 @@ class AttendanceTest extends EmployeeTestCase
             ->postJson('/api/v1/attendances/check-out', array_merge(['latitude' => self::LAT, 'longitude' => self::LNG], $body));
     }
 
-    public function test_check_out_opens_at_company_work_end(): void
+    public function test_l18_early_check_out_requires_reason_and_is_flagged(): void
     {
+        // check out ได้ทุกเวลาหลัง check in (15 ธ.ค. 2569) ก่อน work_end ต้องมีเหตุผล
         $this->at('2027-03-01 09:00:00');
         $this->checkIn()->assertCreated();
 
-        $this->at('2027-03-01 18:29:59');
-        $this->checkOut()->assertStatus(422)->assertJsonPath('code', 'CHECKOUT_NOT_OPEN');
+        $this->at('2027-03-01 15:00:00');
+        $this->checkOut()->assertStatus(422)->assertJsonPath('code', 'EARLY_LEAVE_REASON_REQUIRED')->assertJsonStructure(['errors' => ['reason']]);
+        $this->checkOut(body: ['reason' => '   '])->assertStatus(422)->assertJsonPath('code', 'EARLY_LEAVE_REASON_REQUIRED');
         $this->assertNull(Attendance::sole()->check_out);
 
-        $this->at('2027-03-01 18:30:00');
-        $this->checkOut()->assertOk();
+        $this->checkOut(body: ['reason' => 'ไปโรงพยาบาล'])->assertOk()
+            ->assertJsonPath('data.check_out', now()->toIso8601String())
+            ->assertJsonPath('data.is_early_leave', true)
+            ->assertJsonPath('data.early_leave_reason', 'ไปโรงพยาบาล')
+            // ออกก่อนเวลาไม่เปลี่ยนสถานะสายหรือขาด
+            ->assertJsonPath('data.status', 'on_time');
     }
 
-    public function test_check_out_time_is_read_from_settings(): void
+    public function test_l18_check_out_at_work_end_is_not_early_and_reason_is_ignored(): void
+    {
+        $this->at('2027-03-01 09:00:00');
+        $this->checkIn('emp')->assertCreated();
+        $this->checkIn('lead')->assertCreated();
+
+        // 18:29:59 ยังก่อนเวลา · 18:30:00 ไม่ก่อนเวลา (เทียบระดับวินาที)
+        $this->at('2027-03-01 18:29:59');
+        $this->checkOut('lead')->assertStatus(422)->assertJsonPath('code', 'EARLY_LEAVE_REASON_REQUIRED');
+
+        $this->at('2027-03-01 18:30:00');
+        $this->checkOut(body: ['reason' => 'ไม่ควรถูกเก็บ'])->assertOk()
+            ->assertJsonPath('data.is_early_leave', false)
+            ->assertJsonPath('data.early_leave_reason', null);
+    }
+
+    public function test_early_leave_time_is_read_from_settings(): void
     {
         $this->configure($this->companyA, ['work_end' => '17:30:00']);
         $this->at('2027-03-01 09:00:00');
         $this->checkIn()->assertCreated();
 
         $this->at('2027-03-01 17:30:00');
-        $this->as('emp')->getJson('/api/v1/attendances/today')->assertJsonPath('meta.checkout_open_time', '17:30');
-        $this->checkOut()->assertOk();
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertJsonPath('meta.work_out_time', '17:30');
+        $this->checkOut()->assertOk()->assertJsonPath('data.is_early_leave', false);
+    }
+
+    // ---------- สวิตช์ตรวจ IP / GPS รายจุด (15 ธ.ค. 2569) ----------
+
+    public function test_location_with_ip_check_off_accepts_any_network_within_radius(): void
+    {
+        $this->office->update(['require_ip' => false]);
+        $this->at('2027-03-01 09:20:00');
+
+        $this->checkIn(ip: '198.51.100.7')->assertCreated()->assertJsonPath('data.location.id', $this->office->id);
+        // GPS ยังตรวจ: นอกรัศมีถูกปฏิเสธ
+        $this->checkIn('lead', ['latitude' => self::LAT + 0.0018], '198.51.100.7')->assertStatus(422)->assertJsonPath('code', 'OUTSIDE_RADIUS');
+    }
+
+    public function test_location_with_gps_check_off_accepts_office_network_without_coordinates(): void
+    {
+        $this->office->update(['require_gps' => false]);
+        $this->at('2027-03-01 09:20:00');
+
+        $this->checkIn(body: ['latitude' => null, 'longitude' => null])->assertCreated()->assertJsonPath('data.location.id', $this->office->id);
+        $this->checkIn('lead', ['latitude' => self::LAT + 0.05])->assertCreated();
+        // IP ยังตรวจ
+        $this->checkIn('hr', ip: '198.51.100.7')->assertStatus(422)->assertJsonPath('code', 'OUTSIDE_NETWORK');
+    }
+
+    public function test_location_with_both_checks_off_accepts_check_in_from_anywhere(): void
+    {
+        $this->office->update(['require_ip' => false, 'require_gps' => false]);
+        $this->at('2027-03-01 09:35:00');
+
+        $this->checkIn(body: ['latitude' => null, 'longitude' => null], ip: '198.51.100.7')->assertCreated()
+            ->assertJsonPath('data.location.id', $this->office->id)
+            ->assertJsonPath('data.status', 'late'); // ยังคิดสายตามกติกา
+    }
+
+    public function test_check_in_passes_when_any_location_satisfies_its_own_switches(): void
+    {
+        // จุดหลักตรวจทั้งคู่ (IP ไม่ตรง) · จุดสาขาตรวจเฉพาะ GPS และอยู่ในรัศมี → ผ่านที่จุดสาขา
+        $branch = OfficeLocation::factory()->create([
+            'company_id' => $this->companyA->id, 'require_ip' => false, 'wifi_ip' => null,
+            'latitude' => self::LAT + 0.01, 'longitude' => self::LNG, 'radius_m' => 100,
+        ]);
+        $this->at('2027-03-01 09:20:00');
+
+        $this->checkIn(body: ['latitude' => self::LAT + 0.01], ip: '198.51.100.7')->assertCreated()->assertJsonPath('data.location.id', $branch->id);
+    }
+
+    public function test_today_exposes_location_switches(): void
+    {
+        $this->office->update(['require_ip' => false]);
+        $this->at('2027-03-01 08:00:00');
+
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()
+            ->assertJsonPath('meta.checkin_locations.0.require_ip', false)
+            ->assertJsonPath('meta.checkin_locations.0.require_gps', true)
+            ->assertJsonMissingPath('meta.checkout_open_time');
+    }
+
+    // ---------- เครื่องมือทดสอบแบบไม่บันทึก (15 ธ.ค. 2569) ----------
+
+    private function runCheckTool(string $key, array $body = [], string $ip = self::OFFICE_IP)
+    {
+        return $this->as($key)->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/v1/attendances/test', array_merge(['latitude' => self::LAT, 'longitude' => self::LNG], $body));
+    }
+
+    public function test_check_tool_reports_result_without_recording(): void
+    {
+        $this->at('2027-03-01 09:35:00');
+
+        $this->runCheckTool('hr')->assertOk()
+            ->assertJsonPath('data.ip', self::OFFICE_IP)
+            ->assertJsonPath('data.company_id', $this->companyA->id)
+            ->assertJsonPath('data.locations.0.id', $this->office->id)
+            ->assertJsonPath('data.locations.0.ip_match', true)
+            ->assertJsonPath('data.locations.0.distance_m', 0)
+            ->assertJsonPath('data.locations.0.inside_radius', true)
+            ->assertJsonPath('data.location.pass', true)
+            ->assertJsonPath('data.check_in.pass', true)
+            ->assertJsonPath('data.check_in.status_if_now', 'late')
+            ->assertJsonPath('data.check_out.pass', false)
+            ->assertJsonPath('data.check_out.code', 'NOT_CHECKED_IN');
+
+        $this->assertSame(0, Attendance::count());
+    }
+
+    public function test_check_tool_reports_same_failure_as_real_check_in(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+
+        $this->runCheckTool('hr', ['latitude' => self::LAT + 0.0018])->assertOk()
+            ->assertJsonPath('data.locations.0.inside_radius', false)
+            ->assertJsonPath('data.location.code', 'OUTSIDE_RADIUS')
+            ->assertJsonPath('data.check_in.code', 'OUTSIDE_RADIUS');
+        $this->runCheckTool('hr', ip: '198.51.100.7')->assertOk()
+            ->assertJsonPath('data.locations.0.ip_match', false)
+            ->assertJsonPath('data.check_in.code', 'OUTSIDE_NETWORK');
+    }
+
+    public function test_check_tool_reports_early_leave_for_check_out(): void
+    {
+        $this->at('2027-03-01 09:00:00');
+        $this->checkIn('hr')->assertCreated();
+
+        $this->at('2027-03-01 15:00:00');
+        $this->runCheckTool('hr')->assertOk()
+            ->assertJsonPath('data.check_in.code', 'ALREADY_CHECKED_IN')
+            ->assertJsonPath('data.check_out.pass', true)
+            ->assertJsonPath('data.check_out.early_leave', true)
+            ->assertJsonPath('data.check_out.work_end', '18:30');
+        $this->assertNull(Attendance::sole()->check_out);
+    }
+
+    public function test_check_tool_permissions(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+        $this->runCheckTool('emp')->assertForbidden();
+        $this->runCheckTool('lead')->assertForbidden();
+        // HR ทดสอบจุดของบริษัทอื่นไม่ได้ · Super admin เลือกบริษัทได้
+        $this->runCheckTool('hr', ['company_id' => $this->companyB->id])->assertForbidden();
+        $this->runCheckTool('sa', ['company_id' => $this->companyB->id])->assertOk()->assertJsonPath('data.company_id', $this->companyB->id);
     }
 
     public function test_check_out_does_not_require_being_at_office(): void
@@ -337,6 +480,7 @@ class AttendanceTest extends EmployeeTestCase
             ->assertJsonPath('meta.checkin_locations.0', [
                 'id' => $this->office->id, 'name' => $this->office->name,
                 'latitude' => self::LAT, 'longitude' => self::LNG, 'radius_m' => 100,
+                'require_ip' => true, 'require_gps' => true,
             ]);
         $this->assertSame($other->id, $res->json('meta.checkin_locations.1.id'));
     }

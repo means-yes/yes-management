@@ -249,9 +249,11 @@ export async function createOfficeLocation(payload) {
       company_id: Number(payload.company_id),
       name: payload.name.trim(),
       wifi_name: payload.wifi_name?.trim() || null,
-      wifi_ip: payload.wifi_ip.trim(),
-      latitude: Number(payload.latitude),
-      longitude: Number(payload.longitude),
+      wifi_ip: payload.wifi_ip?.trim() || null,
+      require_ip: payload.require_ip !== false,
+      latitude: payload.latitude == null ? null : Number(payload.latitude),
+      longitude: payload.longitude == null ? null : Number(payload.longitude),
+      require_gps: payload.require_gps !== false,
       radius_m: Number(payload.radius_m),
     }
     mockLocations = [...mockLocations, created]
@@ -284,9 +286,11 @@ export async function updateOfficeLocation(id, payload) {
       company_id: Number(payload.company_id),
       name: payload.name.trim(),
       wifi_name: payload.wifi_name?.trim() || null,
-      wifi_ip: payload.wifi_ip.trim(),
-      latitude: Number(payload.latitude),
-      longitude: Number(payload.longitude),
+      wifi_ip: payload.wifi_ip?.trim() || null,
+      require_ip: payload.require_ip !== false,
+      latitude: payload.latitude == null ? null : Number(payload.latitude),
+      longitude: payload.longitude == null ? null : Number(payload.longitude),
+      require_gps: payload.require_gps !== false,
       radius_m: Number(payload.radius_m),
     }
     mockLocations = mockLocations.map((l) => (l.id === Number(id) ? updated : l))
@@ -311,17 +315,20 @@ function validateLocationPayload(payload) {
   const errors = {}
   if (!payload.company_id) errors.company_id = ['กรุณาเลือกบริษัท / สาขา']
   if (!payload.name?.trim()) errors.name = ['กรุณาระบุชื่อจุด Check-in']
+  // สวิตช์ตรวจรายจุด (15 ธ.ค. 2569): ปิดข้อใด ช่องของข้อนั้นไม่บังคับ (ตรงกับ OfficeLocationRequest ของ Backend)
+  const requireIp = payload.require_ip !== false
+  const requireGps = payload.require_gps !== false
   if (!payload.wifi_ip?.trim()) {
-    errors.wifi_ip = ['กรุณาระบุ IP สาธารณะของ Wi-Fi บริษัท']
+    if (requireIp) errors.wifi_ip = ['กรุณาระบุ IP สาธารณะของ Wi-Fi บริษัท (หรือปิดการตรวจ IP ของจุดนี้)']
   } else if (!isValidIp(payload.wifi_ip)) {
     errors.wifi_ip = ['รูปแบบ IP Address ไม่ถูกต้อง (เช่น 203.0.113.10)']
   }
   const lat = Number(payload.latitude)
   const lng = Number(payload.longitude)
-  if (Number.isNaN(lat) || lat < -90 || lat > 90) {
+  if (payload.latitude == null ? requireGps : Number.isNaN(lat) || lat < -90 || lat > 90) {
     errors.latitude = ['กรุณาระบุค่า Latitude ให้ถูกต้อง (-90 ถึง 90)']
   }
-  if (Number.isNaN(lng) || lng < -180 || lng > 180) {
+  if (payload.longitude == null ? requireGps : Number.isNaN(lng) || lng < -180 || lng > 180) {
     errors.longitude = ['กรุณาระบุค่า Longitude ให้ถูกต้อง (-180 ถึง 180)']
   }
   const radius = Number(payload.radius_m)

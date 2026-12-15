@@ -202,7 +202,18 @@ export default function AdminAttendancePage() {
       {
         key: 'times',
         label: t('adminAttendance.colTimes'),
-        render: (row) => `${row.check_in_at || '-'} – ${row.check_out_at || '-'}`,
+        // ออกก่อนเวลา (15 ธ.ค. 2569) แสดงป้ายพร้อมเหตุผลเมื่อชี้ · ไม่มีผลต่อสถานะสายหรือขาด
+        render: (row) => (
+          <>
+            {`${row.check_in_at || '-'} – ${row.check_out_at || '-'}`}
+            {row.is_early_leave && (
+              <span title={t('attendance.earlyLeaveWithReason', { reason: row.early_leave_reason || '-' })}>
+                {' '}
+                <StatusBadge variant="warning" label={t('attendance.earlyLeave')} showDot={false} />
+              </span>
+            )}
+          </>
+        ),
       },
       {
         key: 'status',

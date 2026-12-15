@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   checkIn,
   checkOut,
@@ -8,10 +8,14 @@ import {
   parseServerIsoTime,
   tickServerTime,
   toMappedError,
+  watchLivePosition,
 } from '../../api/attendance.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
-import { StatusBadge, Toast } from '../common/index.js'
+import { ConfirmDialog, StatusBadge, Toast } from '../common/index.js'
+
+// พิกัดสดที่อ่านมาไม่เกินเวลานี้ใช้ส่ง check in ได้ทันทีโดยไม่ต้องอ่านใหม่ (ผู้ใช้เดินเข้ารัศมีแล้วกดได้เลย)
+const LIVE_POSITION_MAX_AGE_MS = 30000
 
 /** 'HH:MM' หรือ 'HH:MM:SS' → วินาทีนับจากเที่ยงคืน · ใช้เทียบกับนาฬิกาเซิร์ฟเวอร์เพื่อเปิดปิดปุ่มตามกติกาบริษัท */
 function toSeconds(time) {
@@ -29,10 +33,18 @@ function distanceMeters(lat1, lng1, lat2, lng2) {
   return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
 
-/** จุด check in ที่ใกล้ที่สุดจากพิกัดปัจจุบัน และอยู่ในรัศมีหรือไม่ */
+/** จุดที่เปิดตรวจ GPS และมีพิกัด (สวิตช์รายจุด 15 ธ.ค. 2569) · ใช้คำนวณระยะในหน้าต่างเงื่อนไข */
+function gpsLocationsOf(locations) {
+  return (Array.isArray(locations) ? locations : []).filter(
+    (loc) => loc.require_gps !== false && loc.latitude != null && loc.longitude != null,
+  )
+}
+
+/** จุด check in ที่ใกล้ที่สุดจากพิกัดปัจจุบัน และอยู่ในรัศมีหรือไม่ (เฉพาะจุดที่เปิดตรวจ GPS) */
 function nearestLocation(pos, locations) {
-  if (!pos || !Array.isArray(locations) || locations.length === 0) return null
-  return locations
+  const candidates = gpsLocationsOf(locations)
+  if (!pos || candidates.length === 0) return null
+  return candidates
     .map((loc) => {
       const distance = Math.round(distanceMeters(pos.latitude, pos.longitude, loc.latitude, loc.longitude))
       return { ...loc, distance, inside: distance <= loc.radius_m }
@@ -85,7 +97,11 @@ export default function CheckInCard({
   // วันหยุดตามปฏิทิน: ระบบปิด check in / check out (Backend ตรวจซ้ำ) จึงไม่ต้องขอตำแหน่ง
   const holidayName = today?.holiday_name || rules?.holiday_name || ''
   const isHoliday = Boolean(today?.is_holiday || today?.holiday_name || rules?.is_holiday)
-  const needsGpsCheck = !today?.check_in_at && !isWfh && !isHoliday
+  // สวิตช์รายจุด: ไม่มีจุดใดเปิดตรวจ GPS = ไม่ต้องขอตำแหน่ง · ยังไม่มีจุดเลยยังขอตำแหน่ง (Backend แจ้ง NO_CHECKIN_LOCATION)
+  const locations = rules?.checkin_locations ?? []
+  const gpsRequired = locations.length === 0 || gpsLocationsOf(locations).length > 0
+  const ipRequired = locations.length === 0 || locations.some((loc) => loc.require_ip !== false)
+  const needsGpsCheck = !today?.check_in_at && !isWfh && !isHoliday && gpsRequired
   const [gpsState, setGpsState] = useState(() => ({
     status: needsGpsCheck ? 'checking' : 'idle',
     pos: null,
@@ -95,6 +111,15 @@ export default function CheckInCard({
   // เงื่อนไข check in แสดงในหน้าต่าง popup (UI ใหม่)
   const [showConditionsModal, setShowConditionsModal] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
+  // check out ก่อนเวลาเลิกงาน: เปิดหน้าต่างกรอกเหตุผล (15 ธ.ค. 2569)
+  const [earlyLeaveOpen, setEarlyLeaveOpen] = useState(false)
+  // เพิ่มค่าเพื่อเริ่มติดตามตำแหน่งใหม่ (เช่น หลังผู้ใช้เปิดสิทธิ์ตำแหน่งแล้วกดตรวจอีกครั้ง)
+  const [watchKey, setWatchKey] = useState(0)
+  // พิกัดล่าสุดสำหรับ handleCheckIn (อ่านจาก ref เพื่อไม่ต้องสร้าง callback ใหม่ทุกครั้งที่ตำแหน่งเปลี่ยน)
+  const latestPosRef = useRef(null)
+  useEffect(() => {
+    latestPosRef.current = gpsState.pos
+  }, [gpsState.pos])
 
   // ซิงก์เวลาเซิร์ฟเวอร์จาก /api/v1/health (Asia/Bangkok) โดยไม่อิงเวลาเครื่องผู้ใช้
   useEffect(() => {
@@ -140,34 +165,38 @@ export default function CheckInCard({
     if (showError) setActionError(null)
     try {
       const pos = await getCurrentGpsPosition()
-      setGpsState({ status: 'ready', pos, errorMessage: null })
+      setGpsState({ status: 'ready', pos: { ...pos, at: Date.now() }, errorMessage: null })
     } catch (err) {
       const mapped = toMappedError(err)
       setGpsState({ status: 'error', pos: null, errorMessage: mapped.message })
       if (showError) setActionError(mapped)
     } finally {
       setCheckingSignal(false)
+      // เริ่มติดตามสดใหม่ เผื่อการติดตามเดิมหยุดไปเพราะยังไม่ได้รับสิทธิ์ตำแหน่ง
+      setWatchKey((k) => k + 1)
     }
   }, [])
 
   const handleCheckSignal = useCallback(() => checkGps({ showError: true }), [checkGps])
 
-  // ยังไม่ check in: อ่านตำแหน่งให้อัตโนมัติเมื่อเปิดการ์ด เพื่อให้เห็นสถานะข้อ 2 ก่อนกดปุ่ม
+  // ยังไม่ check in: ติดตามตำแหน่งต่อเนื่อง ใช้แสดงสถานะ GPS ในหน้าต่างเงื่อนไข และให้ปุ่ม check in ใช้ตำแหน่งล่าสุดได้ทันที (15 ธ.ค. 2569)
   // ตั้งค่าเฉพาะตอนได้ผลจาก GPS (ระบบภายนอก) และไม่แสดงกล่องแจ้งปัญหา เพราะผู้ใช้ยังไม่ได้กดอะไร
+  // หยุดติดตามเมื่อ check in แล้ว ออกจากหน้า หรือไม่ต้องตรวจ GPS เพื่อไม่เปลืองแบตเตอรี่
   useEffect(() => {
     if (!needsGpsCheck) return undefined
-    let cancelled = false
-    getCurrentGpsPosition()
-      .then((pos) => {
-        if (!cancelled) setGpsState({ status: 'ready', pos, errorMessage: null })
-      })
-      .catch((err) => {
-        if (!cancelled) setGpsState({ status: 'error', pos: null, errorMessage: toMappedError(err).message })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [needsGpsCheck])
+    const stop = watchLivePosition(
+      (pos) => setGpsState({ status: 'ready', pos, errorMessage: null }),
+      (err) => {
+        // ระหว่างติดตาม ถ้ามีพิกัดอยู่แล้วและเป็นปัญหาชั่วคราว ให้คงพิกัดเดิมไว้
+        setGpsState((prev) =>
+          prev.pos && err?.code !== 'GPS_PERMISSION_DENIED'
+            ? prev
+            : { status: 'error', pos: null, errorMessage: toMappedError(err).message },
+        )
+      },
+    )
+    return stop
+  }, [needsGpsCheck, watchKey])
 
   const handleCheckIn = useCallback(async () => {
     setSubmitting(true)
@@ -176,8 +205,15 @@ export default function CheckInCard({
     try {
       let pos = {}
       if (!isWfh) {
-        pos = await getCurrentGpsPosition()
-        setGpsState({ status: 'ready', pos, errorMessage: null })
+        const latest = latestPosRef.current
+        const fresh = latest?.at && Date.now() - latest.at <= LIVE_POSITION_MAX_AGE_MS
+        if (fresh) {
+          // ใช้พิกัดสดล่าสุดทันที ไม่ต้องรออ่านใหม่
+          pos = latest
+        } else if (gpsRequired) {
+          pos = await getCurrentGpsPosition()
+          setGpsState({ status: 'ready', pos: { ...pos, at: Date.now() }, errorMessage: null })
+        }
       }
       const res = await checkIn(pos)
       setSuccessMsg(t('checkInCard.checkInSuccess'))
@@ -190,30 +226,43 @@ export default function CheckInCard({
     } finally {
       setSubmitting(false)
     }
-  }, [onAttendanceUpdated, isWfh, t])
+  }, [onAttendanceUpdated, isWfh, gpsRequired, t])
 
-  const handleCheckOut = useCallback(async () => {
+  // check out ไม่ตรวจ Wi-Fi และ GPS (ยืนยัน 10 ธ.ค. 2569) จึงไม่ขอตำแหน่ง · กดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569)
+  const submitCheckOut = useCallback(async (reason) => {
     setSubmitting(true)
     setActionError(null)
     setSuccessMsg('')
     try {
-      // check out ไม่ตรวจ Wi-Fi และ GPS (ยืนยัน 10 ธ.ค. 2569) จึงไม่ขอตำแหน่ง ผู้ใช้ที่ปิดสิทธิ์ GPS หรืออยู่นอกบริษัทก็ check out ได้
-      const res = await checkOut()
-      setSuccessMsg(t('checkInCard.checkOutSuccess'))
+      const res = await checkOut({ reason })
+      setEarlyLeaveOpen(false)
+      setSuccessMsg(t(res?.data?.is_early_leave ? 'checkInCard.checkOutEarlySuccess' : 'checkInCard.checkOutSuccess'))
       onAttendanceUpdated?.(res)
     } catch (err) {
-      setActionError(toMappedError(err))
+      // นาฬิกาหน้าจอกับเซิร์ฟเวอร์ต่างกันเล็กน้อย Backend จึงอาจขอเหตุผลแม้หน้าจอคิดว่าถึงเวลาแล้ว
+      if (err?.code === 'EARLY_LEAVE_REASON_REQUIRED') {
+        setEarlyLeaveOpen(true)
+      } else {
+        setEarlyLeaveOpen(false)
+        setActionError(toMappedError(err))
+      }
     } finally {
       setSubmitting(false)
     }
   }, [onAttendanceUpdated, t])
 
-  // เปิดปุ่มตามเวลาเปิดรับที่ Super admin ตั้ง (Backend ตรวจซ้ำเสมอ ปุ่มนี้ช่วยให้ผู้ใช้ไม่กดก่อนเวลา)
+  // เปิดปุ่ม check in ตามเวลาเปิดรับที่ Super admin ตั้ง (Backend ตรวจซ้ำเสมอ ปุ่มนี้ช่วยให้ผู้ใช้ไม่กดก่อนเวลา)
   const nowSec = clock ? clock.hours * 3600 + clock.minutes * 60 + clock.seconds : null
   const checkinOpenSec = toSeconds(rules?.checkin_open_time)
-  const checkoutOpenSec = toSeconds(rules?.checkout_open_time)
+  const workOutSec = toSeconds(rules?.work_out_time)
   const beforeCheckinOpen = nowSec !== null && checkinOpenSec !== null && nowSec < checkinOpenSec
-  const beforeCheckoutOpen = nowSec !== null && checkoutOpenSec !== null && nowSec < checkoutOpenSec
+  // ก่อนเวลาเลิกงานของบริษัท = ออกก่อนเวลา ต้องกรอกเหตุผล (เทียบระดับวินาทีเหมือน Backend)
+  const isEarlyLeaveNow = nowSec !== null && workOutSec !== null && nowSec < workOutSec
+
+  const handleCheckOut = useCallback(() => {
+    if (isEarlyLeaveNow) setEarlyLeaveOpen(true)
+    else submitCheckOut()
+  }, [isEarlyLeaveNow, submitCheckOut])
 
   const hasCheckedIn = Boolean(today?.check_in_at)
   const hasCheckedOut = Boolean(today?.check_out_at)
@@ -236,6 +285,9 @@ export default function CheckInCard({
   const gpsCondition = (() => {
     if (isWfh) {
       return { variant: 'success', label: t('checkInCard.notRequired'), detail: t('checkInCard.wfhGpsDetail') }
+    }
+    if (!gpsRequired) {
+      return { variant: 'success', label: t('checkInCard.notRequired'), detail: t('checkInCard.gpsOffDetail') }
     }
     if (today?.check_in_at) {
       return { variant: 'success', label: t('checkInCard.passed'), detail: t('checkInCard.gpsPassedDetail', { radius: radiusText }) }
@@ -353,16 +405,16 @@ export default function CheckInCard({
           <button
             type="button"
             className="att-btn att-btn--secondary"
-            disabled={!hasCheckedIn || hasCheckedOut || submitting || beforeCheckoutOpen}
+            disabled={!hasCheckedIn || hasCheckedOut || submitting}
             onClick={handleCheckOut}
-            title={beforeCheckoutOpen ? t('checkInCard.checkOutOpensTitle', { time: rules.checkout_open_time }) : undefined}
+            title={hasCheckedIn && !hasCheckedOut && isEarlyLeaveNow ? t('checkInCard.checkOutEarlyTitle', { time: rules.work_out_time }) : undefined}
           >
             {hasCheckedOut
-              ? t('checkInCard.checkedOutAt', { time: today.check_out_at })
+              ? t(today.is_early_leave ? 'checkInCard.checkedOutEarlyAt' : 'checkInCard.checkedOutAt', { time: today.check_out_at })
               : submitting && hasCheckedIn
                 ? t('checkInCard.saving')
-                : hasCheckedIn && beforeCheckoutOpen
-                  ? t('checkInCard.checkOutOpensAt', { time: rules.checkout_open_time })
+                : hasCheckedIn && isEarlyLeaveNow
+                  ? t('checkInCard.checkOutEarlyBtn')
                   : t('checkInCard.checkOutBtn')}
           </button>
           )}
@@ -432,13 +484,17 @@ export default function CheckInCard({
                 <div className="att-cond-box__top">
                   <span className="att-cond-box__label">{t('checkInCard.cond1Label')}</span>
                   <StatusBadge
-                    variant={isWfh || today?.wifi_verified ? 'success' : 'warning'}
-                    label={isWfh ? t('checkInCard.notRequired') : today?.wifi_verified ? t('checkInCard.passed') : t('checkInCard.pendingCheck')}
+                    variant={isWfh || !ipRequired || today?.wifi_verified ? 'success' : 'warning'}
+                    label={isWfh || !ipRequired ? t('checkInCard.notRequired') : today?.wifi_verified ? t('checkInCard.passed') : t('checkInCard.pendingCheck')}
                   />
                 </div>
                 <p className="att-cond-box__detail">
-                  {isWfh ? t('checkInCard.wfhNetworkDetail') : today?.office_location_name || t('checkInCard.officeNetwork')}
-                  {!isWfh && today?.wifi_ip_masked ? ` (${today.wifi_ip_masked})` : ''}
+                  {isWfh
+                    ? t('checkInCard.wfhNetworkDetail')
+                    : !ipRequired
+                      ? t('checkInCard.ipOffDetail')
+                      : today?.office_location_name || t('checkInCard.officeNetwork')}
+                  {!isWfh && ipRequired && today?.wifi_ip_masked ? ` (${today.wifi_ip_masked})` : ''}
                 </p>
               </div>
 
@@ -448,7 +504,7 @@ export default function CheckInCard({
                   <StatusBadge variant={gpsCondition.variant} label={gpsCondition.label} />
                 </div>
                 <p className="att-cond-box__detail">{gpsCondition.detail}</p>
-                {!today?.check_in_at && !isWfh && (
+                {!today?.check_in_at && !isWfh && gpsRequired && (
                   <button
                     type="button"
                     className="att-btn att-btn--secondary att-btn--sm"
@@ -466,8 +522,8 @@ export default function CheckInCard({
                 ? t('checkInCard.footerRule', {
                     open: rules.checkin_open_time,
                     cutoff: rules.late_cutoff_time,
-                    checkoutPart: rules.checkout_open_time
-                      ? t('checkInCard.footerCheckoutPart', { time: rules.checkout_open_time })
+                    checkoutPart: rules.work_out_time
+                      ? t('checkInCard.footerCheckoutPart', { time: rules.work_out_time })
                       : '',
                   })
                 : t('checkInCard.footerFallback')}
@@ -481,6 +537,20 @@ export default function CheckInCard({
           </div>
         </div>
       )}
+
+      {/* check out ก่อนเวลาเลิกงาน: ต้องกรอกเหตุผล (15 ธ.ค. 2569) ไม่มีผลต่อสถานะสายหรือขาด */}
+      <ConfirmDialog
+        open={earlyLeaveOpen}
+        title={t('checkInCard.earlyLeaveTitle')}
+        description={t('checkInCard.earlyLeaveDesc', { time: rules?.work_out_time || '-' })}
+        confirmLabel={t('checkInCard.earlyLeaveConfirm')}
+        requireReason
+        reasonLabel={t('checkInCard.earlyLeaveReasonLabel')}
+        reasonPlaceholder={t('checkInCard.earlyLeaveReasonPlaceholder')}
+        loading={submitting}
+        onCancel={() => setEarlyLeaveOpen(false)}
+        onConfirm={(reason) => submitCheckOut(reason)}
+      />
     </section>
   )
 }
