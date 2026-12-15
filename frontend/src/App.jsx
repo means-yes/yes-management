@@ -6,10 +6,8 @@ import { AuthProvider } from './contexts/AuthContext.jsx'
 import { useAuth } from './contexts/authContextValue.js'
 import { LanguageProvider } from './contexts/LanguageContext.jsx'
 import { useLang } from './contexts/languageContextValue.js'
-// หน้าแรกที่ผู้ใช้เห็น โหลดพร้อมแอป
-import LoginPage from './pages/auth/LoginPage.jsx'
-
-// หน้าอื่นแยกไฟล์ (code splitting) โหลดเมื่อเปิดหน้านั้นครั้งแรก ผู้ใช้จึงไม่ต้องโหลดโค้ดของทุกหน้าตั้งแต่เข้าเว็บ
+// แยกไฟล์ทุกหน้า (code splitting) โหลดเมื่อเปิดหน้านั้นครั้งแรก ผู้ใช้จึงไม่ต้องโหลดโค้ดของทุกหน้าตั้งแต่เข้าเว็บ
+const LoginPage = lazy(() => import('./pages/auth/LoginPage.jsx'))
 const HealthCheckPage = lazy(() => import('./pages/HealthCheckPage.jsx'))
 const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage.jsx'))
 const AdminAttendancePage = lazy(() => import('./pages/admin/AdminAttendancePage.jsx'))
@@ -98,6 +96,7 @@ function HomeEntryRoute() {
 const ALL_ROLES = [ROLES.EMP, ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const LEAD_UP = [ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const HR_UP = [ROLES.HR, ROLES.ADMIN, ROLES.SA]
+const ADMIN_UP = [ROLES.ADMIN, ROLES.SA]
 const SA_ONLY = [ROLES.SA]
 
 /** หน้าที่ยังไม่ได้พัฒนา · ชื่อและคำอธิบายอ่านจาก pageMeta ตามภาษาที่เลือก */
@@ -122,7 +121,7 @@ export default function App() {
             <Route path="/health" element={<Lazy><HealthCheckPage /></Lazy>} />
 
             {/* กลุ่มที่ 1: หน้าก่อนเข้าระบบ (Public) */}
-            <Route path="/login" element={<LoginPage />} />
+            <Route path="/login" element={<Lazy><LoginPage /></Lazy>} />
             <Route path="/forgot-password" element={<Lazy><ForgotPasswordPage /></Lazy>} />
             <Route path="/verify-email" element={<Lazy><VerifyEmailPage /></Lazy>} />
 
@@ -261,7 +260,7 @@ export default function App() {
               <Route
                 path="/admin/organization"
                 element={
-                  <RequireRole allowedRoles={HR_UP}>
+                  <RequireRole allowedRoles={ADMIN_UP}>
                     <OrganizationPage />
                   </RequireRole>
                 }

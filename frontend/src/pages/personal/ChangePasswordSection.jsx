@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { changePassword } from '../../api/auth.js'
-import { ErrorMessage, FormField, Toast } from '../../components/common/index.js'
+import { ErrorMessage, FormField, PasswordInput, Toast } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import '../admin/users.css'
@@ -76,11 +76,9 @@ export default function ChangePasswordSection() {
               required
               error={fieldErrors.current_password}
             >
-              <input
+              <PasswordInput
                 id="current-password"
-                type="password"
                 autoComplete="current-password"
-                className="input-control"
                 value={currentPassword}
                 onChange={(event) => setCurrentPassword(event.target.value)}
                 placeholder={t('changePassword.currentPlaceholder')}
@@ -96,11 +94,9 @@ export default function ChangePasswordSection() {
             required
             error={fieldErrors.password}
           >
-            <input
+            <PasswordInput
               id="new-password"
-              type="password"
               autoComplete="new-password"
-              className="input-control"
               value={newPassword}
               onChange={(event) => setNewPassword(event.target.value)}
               placeholder={t('changePassword.newPlaceholder')}
@@ -115,11 +111,9 @@ export default function ChangePasswordSection() {
             required
             error={fieldErrors.password_confirmation}
           >
-            <input
+            <PasswordInput
               id="confirm-new-password"
-              type="password"
               autoComplete="new-password"
-              className="input-control"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
               placeholder={t('changePassword.confirmPlaceholder')}

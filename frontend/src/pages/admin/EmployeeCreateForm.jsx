@@ -80,6 +80,7 @@ export default function EmployeeCreateForm({
   positions = [],
   onCancel,
   onCreated,
+  onDirtyChange,
 }) {
   const { t } = useLang()
   const baseId = useId()
@@ -160,7 +161,12 @@ export default function EmployeeCreateForm({
     }
   }, [form.company_id])
 
+  function markDirty() {
+    onDirtyChange?.(true)
+  }
+
   function updateField(name, value) {
+    markDirty()
     setForm((prev) => ({ ...prev, [name]: value }))
     if (fieldErrors[name]) {
       setFieldErrors((prev) => {
@@ -172,6 +178,7 @@ export default function EmployeeCreateForm({
   }
 
   function handleCompanyChange(nextCompanyId) {
+    markDirty()
     if (nextCompanyId !== form.company_id) {
       setLoadingCompanyConfig(Boolean(Number(nextCompanyId)))
     }
@@ -205,6 +212,7 @@ export default function EmployeeCreateForm({
   }
 
   function updateAddress(type, key, value) {
+    markDirty()
     setForm((prev) => {
       const updatedAddr = { ...prev[type], [key]: value }
       if (type === 'registered_address' && prev.same_as_registered) {

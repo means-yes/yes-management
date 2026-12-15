@@ -1,9 +1,11 @@
 import { useEffect, useId, useMemo, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import { approvalsApi, openAttachment } from '../../api/approvals.js'
 import {
   ConfirmDialog,
   DataTable,
   ErrorMessage,
+  LoadingState,
   StatusBadge,
 } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
@@ -31,6 +33,8 @@ function formatDateTime(value) {
 export default function ApprovalsPage() {
   const { user, role } = useAuth()
   const { t } = useLang()
+  const outletCtx = useOutletContext()
+  const updateNavBadge = outletCtx?.updateNavBadge
   const isSuperAdmin = role === 'SA'
   const isAssetApprover = role === 'HR' || role === 'ADMIN'
 
@@ -138,6 +142,12 @@ export default function ApprovalsPage() {
         if (!cancelled) {
           setRows(res.data ?? [])
           setMeta(res.meta ?? null)
+          if (res.meta) {
+            const pendingCount =
+              res.meta?.gate?.total ??
+              (res.meta?.counts?.leave ?? 0) + (res.meta?.counts?.time_correction ?? 0)
+            updateNavBadge?.('/admin/approvals', pendingCount)
+          }
         }
       } catch (e) {
         if (!cancelled) setError(e)
@@ -149,7 +159,7 @@ export default function ApprovalsPage() {
     return () => {
       cancelled = true
     }
-  }, [filters, refreshKey, isSuperAdmin, activeTab])
+  }, [filters, refreshKey, isSuperAdmin, activeTab, updateNavBadge])
 
   useEffect(() => {
     if (!selected) return undefined
@@ -631,7 +641,7 @@ export default function ApprovalsPage() {
             )}
 
             {!detail && !detailError && (
-              <p className="att-cell__sub">{t('approvals.detailLoading')}</p>
+              <LoadingState compact message={t('approvals.detailLoading')} />
             )}
 
             {detail && (

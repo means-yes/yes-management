@@ -12,6 +12,7 @@ import CheckInCard from '../../components/attendance/CheckInCard.jsx'
 import TimeCorrectionModal from '../../components/attendance/TimeCorrectionModal.jsx'
 import CalendarIcon from '../../components/calendar/CalendarIcon.jsx'
 import UpcomingEventsBanner from '../../components/calendar/UpcomingEventsBanner.jsx'
+import { LoadingState } from '../../components/common/index.js'
 import { groupEventsByDate, useMyCalendarEvents } from '../../components/calendar/useCalendarEvents.js'
 import {
   ConfirmDialog,
@@ -385,7 +386,7 @@ export default function AttendancePage() {
       {/* Daily Check-in Card */}
       {loadingToday && !today ? (
         <section className="att-card" aria-busy="true">
-          <p className="att-card__desc">{t('attendance.loadingToday')}</p>
+          <LoadingState compact message={t('attendance.loadingToday')} />
         </section>
       ) : (
         <CheckInCard

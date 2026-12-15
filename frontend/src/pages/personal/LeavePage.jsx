@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import { formatDays } from '../../api/leaveQuota.js'
 import {
   cancelLeaveRequest,
@@ -45,6 +46,8 @@ function periodLabel(row, t) {
 
 export default function LeavePage() {
   const { t } = useLang()
+  const outletCtx = useOutletContext()
+  const updateNavBadge = outletCtx?.updateNavBadge
   const yearFilterId = useId()
   const statusFilterId = useId()
 
@@ -105,7 +108,14 @@ export default function LeavePage() {
     listMyLeaves({ year: filterYear, status: filterStatus })
       .then((res) => {
         if (cancelled) return
-        setMyLeaves(Array.isArray(res?.data) ? res.data : [])
+        const rows = Array.isArray(res?.data) ? res.data : []
+        setMyLeaves(rows)
+        if (!filterStatus) {
+          const actionCount = rows.filter(
+            (r) => r.status === 'pending' || r.status === 'need_reason',
+          ).length
+          updateNavBadge?.('/leave', actionCount)
+        }
         if (res?.meta) {
           setLeavesMeta((prev) => ({ ...prev, ...res.meta }))
         }
@@ -122,7 +132,7 @@ export default function LeavePage() {
     return () => {
       cancelled = true
     }
-  }, [filterYear, filterStatus, leavesReloadTick])
+  }, [filterYear, filterStatus, leavesReloadTick, updateNavBadge])
 
   const handleQuotaDataLoaded = useCallback((payload) => {
     setQuotaPayload(payload)

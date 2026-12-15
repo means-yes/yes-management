@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { useLang } from '../../contexts/languageContextValue.js'
+import LoadingState from './LoadingState.jsx'
 import './common.css'
 
 export default function DataTable({
@@ -66,7 +67,7 @@ export default function DataTable({
             {loading ? (
               <tr>
                 <td colSpan={Math.max(columns.length, 1)} className="data-table__state">
-                  {t('common.loading')}
+                  <LoadingState compact />
                 </td>
               </tr>
             ) : rows.length === 0 ? (

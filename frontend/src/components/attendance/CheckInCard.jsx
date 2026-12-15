@@ -83,7 +83,8 @@ export default function CheckInCard({
   // Work From Home: Backend ไม่ตรวจ Wi-Fi และ GPS จึงไม่ต้องขอตำแหน่ง
   const isWfh = rules?.work_place === 'wfh'
   // วันหยุดตามปฏิทิน: ระบบปิด check in / check out (Backend ตรวจซ้ำ) จึงไม่ต้องขอตำแหน่ง
-  const isHoliday = Boolean(rules?.is_holiday)
+  const holidayName = today?.holiday_name || rules?.holiday_name || ''
+  const isHoliday = Boolean(today?.is_holiday || today?.holiday_name || rules?.is_holiday)
   const needsGpsCheck = !today?.check_in_at && !isWfh && !isHoliday
   const [gpsState, setGpsState] = useState(() => ({
     status: needsGpsCheck ? 'checking' : 'idle',
@@ -288,8 +289,8 @@ export default function CheckInCard({
       {isHoliday && (
         <div className="att-banner att-banner--info" role="status">
           <span>
-            {rules?.holiday_name
-              ? t('checkInCard.holidayNoticeNamed', { name: rules.holiday_name })
+            {holidayName
+              ? t('checkInCard.holidayNoticeNamed', { name: holidayName })
               : t('checkInCard.holidayNotice')}
           </span>
         </div>

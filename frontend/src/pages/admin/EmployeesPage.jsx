@@ -9,7 +9,7 @@ import {
   listPositions,
   listTeams,
 } from '../../api/organization.js'
-import { DataTable, ErrorMessage, StatusBadge, Toast } from '../../components/common/index.js'
+import { DataTable, ErrorMessage, StatusBadge, Toast, ConfirmDialog } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -69,6 +69,8 @@ export default function EmployeesPage() {
   const [positions, setPositions] = useState([])
 
   const [showCreateWizard, setShowCreateWizard] = useState(false)
+  const [createFormDirty, setCreateFormDirty] = useState(false)
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false)
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(null)
   const [resignTarget, setResignTarget] = useState(null)
   const [rehireTarget, setRehireTarget] = useState(null)
@@ -515,8 +517,18 @@ export default function EmployeesPage() {
           companies={companies}
           teams={teams}
           positions={positions}
-          onCancel={() => setShowCreateWizard(false)}
-          onCreated={handleEmployeeCreated}
+          onDirtyChange={setCreateFormDirty}
+          onCancel={() => {
+            if (createFormDirty) {
+              setShowDiscardConfirm(true)
+            } else {
+              setShowCreateWizard(false)
+            }
+          }}
+          onCreated={(payload) => {
+            setCreateFormDirty(false)
+            handleEmployeeCreated(payload)
+          }}
         />
       )}
 
@@ -589,6 +601,21 @@ export default function EmployeesPage() {
         employee={resignTarget}
         onClose={() => setResignTarget(null)}
         onResigned={handleEmployeeResigned}
+      />
+
+      <ConfirmDialog
+        isOpen={showDiscardConfirm}
+        title={t('employees.unsavedTitle')}
+        message={t('employees.unsavedMessage')}
+        confirmLabel={t('employees.unsavedConfirm')}
+        cancelLabel={t('employees.unsavedCancel')}
+        variant="danger"
+        onConfirm={() => {
+          setShowDiscardConfirm(false)
+          setCreateFormDirty(false)
+          setShowCreateWizard(false)
+        }}
+        onCancel={() => setShowDiscardConfirm(false)}
       />
     </div>
   )

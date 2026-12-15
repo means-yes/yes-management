@@ -1,7 +1,12 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { verifyEmailAndSetPassword } from '../../api/auth.js'
-import { ErrorMessage, FormField, LanguageSwitcher } from '../../components/common/index.js'
+import {
+  ErrorMessage,
+  FormField,
+  LanguageSwitcher,
+  PasswordInput,
+} from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import './auth.css'
 
@@ -138,11 +143,9 @@ export default function VerifyEmailPage() {
               required
               error={fieldErrors.password}
             >
-              <input
+              <PasswordInput
                 id="verify-password"
-                type="password"
                 autoComplete="new-password"
-                className="input-control"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 disabled={submitting}
@@ -156,11 +159,9 @@ export default function VerifyEmailPage() {
               required
               error={fieldErrors.password_confirmation}
             >
-              <input
+              <PasswordInput
                 id="verify-password-confirm"
-                type="password"
                 autoComplete="new-password"
-                className="input-control"
                 value={passwordConfirmation}
                 onChange={(event) => setPasswordConfirmation(event.target.value)}
                 disabled={submitting}

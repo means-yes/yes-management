@@ -283,10 +283,7 @@ export default function ProfileWorkInfoTab() {
             </div>
 
             <div className="att-viz-right">
-              <div
-                className="att-mini-kpi-grid"
-                style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}
-              >
+              <div className="att-mini-kpi-grid att-mini-kpi-grid--5">
                 <div className="att-mini-kpi">
                   <span className="att-mini-kpi__label">{t('attendance.status.on_time')}</span>
                   <span className="att-mini-kpi__value att-mini-kpi__value--success">

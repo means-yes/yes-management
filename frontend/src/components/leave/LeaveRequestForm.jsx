@@ -7,6 +7,7 @@ import {
   mapLeaveError,
   parseIsoDate,
 } from '../../api/leaves.js'
+import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { DateInput, ErrorMessage, StatusBadge } from '../common/index.js'
 import './leave-quota.css'
@@ -15,6 +16,13 @@ import './leave-quota.css'
 // เต็มวันล็อกวันสิ้นสุดเป็นวันเดียวกับวันเริ่ม ส่วนลาหลายวันเลือกวันสิ้นสุดได้ (ตกลง 11 ธ.ค. 2569)
 // ชื่อแสดงอ่านจาก i18n leave.period.<value>Opt (ไม่มีวงเล็บต่อท้าย)
 const PERIOD_OPTIONS = ['hourly', 'am', 'pm', 'full', 'multi']
+
+/** ตรวจสอบว่าประเภทลานี้คือลาคลอดบุตรหรือไม่ */
+function isMaternityLeaveType(lt) {
+  const code = String(lt?.code || '').trim().toLowerCase()
+  const name = String(lt?.name || '').trim().toLowerCase()
+  return code === 'maternity' || name.includes('ลาคลอด') || name.includes('maternity')
+}
 
 /** ชื่อประเภทลาตามภาษาที่เลือก (leaveTypeNames) · ไม่มีคำแปลใช้ชื่อเดิม */
 function formatLeaveTypeName(name, t) {
@@ -52,7 +60,20 @@ export default function LeaveRequestForm({
   // กติกาเวลาของบริษัทจาก GET /me/leaves meta.leave_time_rules { work_start, work_end, half_day_split, hours_per_day }
   timeRules = null,
 }) {
+  const { user } = useAuth()
   const { t } = useLang()
+  const rawGender = user?.gender ?? user?.employee?.gender ?? user?.profile?.gender ?? ''
+  const normalizedGender = String(rawGender).trim().toLowerCase()
+  const isExplicitlyNonFemale =
+    Boolean(normalizedGender) &&
+    normalizedGender !== 'female' &&
+    normalizedGender !== 'f' &&
+    normalizedGender !== 'หญิง'
+
+  const availableLeaveTypes = useMemo(
+    () => (isExplicitlyNonFemale ? leaveTypes.filter((lt) => !isMaternityLeaveType(lt)) : leaveTypes),
+    [leaveTypes, isExplicitlyNonFemale],
+  )
   // ลาครึ่งวันกลับไม่ทัน: ฟอร์มนี้ยื่นเต็มวันแทนใบครึ่งวันเดิม (initialValues.replaces_leave_id)
   const replacesLeaveId = initialValues?.replaces_leave_id ?? null
   const replaceCredit = Number(initialValues?.replace_credit || 0)
@@ -70,7 +91,7 @@ export default function LeaveRequestForm({
   const endTimeId = useId()
 
   const defaultTypeId =
-    initialValues?.leave_type_id ?? (leaveTypes.length > 0 ? leaveTypes[0].id : '')
+    initialValues?.leave_type_id ?? (availableLeaveTypes.length > 0 ? availableLeaveTypes[0].id : '')
 
   const [leaveTypeId, setLeaveTypeId] = useState(String(defaultTypeId || ''))
   const [period, setPeriod] = useState(() => initialPeriodOf(initialValues))
@@ -84,11 +105,16 @@ export default function LeaveRequestForm({
   const [error, setError] = useState(null)
   const [successMsg, setSuccessMsg] = useState('')
 
-  const activeLeaveTypeId = leaveTypeId || (leaveTypes.length > 0 ? String(leaveTypes[0].id) : '')
+  const activeLeaveTypeId =
+    availableLeaveTypes.some((lt) => String(lt.id) === String(leaveTypeId))
+      ? leaveTypeId
+      : availableLeaveTypes.length > 0
+        ? String(availableLeaveTypes[0].id)
+        : ''
 
   const selectedType = useMemo(
-    () => leaveTypes.find((lt) => String(lt.id) === String(activeLeaveTypeId)) || null,
-    [leaveTypes, activeLeaveTypeId],
+    () => availableLeaveTypes.find((lt) => String(lt.id) === String(activeLeaveTypeId)) || null,
+    [availableLeaveTypes, activeLeaveTypeId],
   )
 
   const selectedQuota = useMemo(
@@ -444,9 +470,9 @@ export default function LeaveRequestForm({
               className="input-control lq-touch-input"
               value={activeLeaveTypeId}
               onChange={(e) => setLeaveTypeId(e.target.value)}
-              disabled={submitting || leaveTypes.length === 0}
+              disabled={submitting || availableLeaveTypes.length === 0}
             >
-              {leaveTypes.map((lt) => (
+              {availableLeaveTypes.map((lt) => (
                 <option key={lt.id} value={String(lt.id)}>
                   {formatLeaveTypeName(lt.name, t)}
                 </option>

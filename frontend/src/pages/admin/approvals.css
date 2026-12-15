@@ -25,22 +25,25 @@
 }
 
 .apr-gate-banner {
-  background: color-mix(in srgb, var(--color-warning) 14%, var(--color-secondary-1));
-  border: 1px solid color-mix(in srgb, var(--color-warning) 35%, transparent);
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  border-left: 4px solid var(--color-primary);
   color: var(--text-primary);
   border-radius: 12px;
-  padding: 14px 18px;
+  padding: 15px 18px;
   font-size: 13px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  box-shadow: var(--shadow-sm);
 }
 
 .apr-gate-banner--clear {
-  background: color-mix(in srgb, var(--color-success) 12%, var(--color-secondary-1));
-  border-color: color-mix(in srgb, var(--color-success) 32%, transparent);
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  border-left-color: var(--color-success);
 }
 
 .apr-gate-banner__sub {

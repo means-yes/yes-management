@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getPersonalDashboard, mapDashboardError } from '../../api/dashboard.js'
 import { getMyLeaveQuotas } from '../../api/leaveQuota.js'
-import { ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { ErrorMessage, LoadingState, StatusBadge } from '../../components/common/index.js'
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
@@ -116,6 +116,8 @@ export default function HomePage() {
       </header>
 
       {error && <ErrorMessage error={error} onRetry={loadAll} showCode />}
+
+      {loading && !dashboard && <LoadingState />}
 
       {pendingActions.length > 0 && (
         <section className="dash-action-banner" aria-label={t('home.pendingTitle')}>

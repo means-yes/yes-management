@@ -357,6 +357,10 @@
   gap: var(--space-3);
 }
 
+.att-mini-kpi-grid--5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 .att-mini-kpi {
   background: var(--bg-card-subtle);
   border: 1px solid var(--border-color);
@@ -798,6 +802,7 @@
   width: 152px;
   height: 88px;
   flex-shrink: 0;
+  margin-inline: auto;
 }
 .att-gauge-box svg {
   width: 152px;
@@ -1269,6 +1274,19 @@
   }
 
   .att-summary-kpi-grid .att-mini-kpi:last-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .att-mini-kpi-grid,
+  .att-mini-kpi-grid--5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .att-mini-kpi-grid--5 .att-mini-kpi:last-child {
     grid-column: 1 / -1;
     flex-direction: row;
     align-items: center;

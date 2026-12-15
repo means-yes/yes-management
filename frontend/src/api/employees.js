@@ -119,6 +119,8 @@ const EMPLOYEE_ERROR_MESSAGES = {
   FORBIDDEN_COMPANY_SCOPE: 'ท่านไม่มีสิทธิ์เข้าถึงหรือแก้ไขข้อมูลพนักงานนอกขอบเขตบริษัทของตน',
   UNAUTHENTICATED: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
   CSRF_TOKEN_MISMATCH: 'หน้าเว็บหมดอายุ กรุณารีเฟรชหน้าจอแล้วลองใหม่อีกครั้ง',
+  INVALID_AVATAR_TYPE: 'รองรับเฉพาะไฟล์รูปภาพ .jpg, .jpeg, .png หรือ .webp เท่านั้น',
+  AVATAR_TOO_LARGE: 'ขนาดไฟล์รูปภาพต้องไม่เกิน 2 MB',
   BACKEND_UNAVAILABLE: 'ไม่สามารถเชื่อมต่อกับระบบได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง',
   NETWORK_ERROR: 'ไม่สามารถเชื่อมต่อกับระบบได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง',
 }
@@ -2263,6 +2265,30 @@ export async function getMyProfile() {
   }
 
   return withUiDetail(await api.get('/v1/employees/me'))
+}
+
+/** อัปโหลดรูปโปรไฟล์ของพนักงานที่เข้าสู่ระบบ (POST /v1/employees/me/avatar) */
+export async function uploadMyAvatar(file) {
+  if (isDevMockEnabled) {
+    await delay(150)
+    const previewUrl = typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(file) : ''
+    const actor = await getMockActor()
+    if (actor) {
+      mockEmployees = mockEmployees.map((e) =>
+        e.user_id === actor.id || e.employee_code === actor.employee_code
+          ? { ...e, avatar_url: previewUrl }
+          : e,
+      )
+    }
+    return {
+      data: { avatar_url: previewUrl },
+      message: 'อัปเดตรูปโปรไฟล์เรียบร้อยแล้ว',
+    }
+  }
+
+  const formData = new FormData()
+  formData.append('avatar', file)
+  return callBackend(() => api.post('/v1/employees/me/avatar', formData))
 }
 
 export async function listHolidayCalendars(companyId) {

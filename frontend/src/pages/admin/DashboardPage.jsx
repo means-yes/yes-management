@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
-import { DataTable, DateInput, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { DataTable, DateInput, ErrorMessage, LoadingState, StatusBadge } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -312,6 +312,8 @@ function CompanyDropdown({ companies, selected, onSelectAll, onToggle, label, t,
 export default function DashboardPage() {
   const { user, role } = useAuth()
   const { t, lang } = useLang()
+  const outletCtx = useOutletContext()
+  const updateNavBadge = outletCtx?.updateNavBadge
   const isSA = role === ROLES.SA
   const isLead = role === ROLES.LEAD
   const canViewWorkforce = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
@@ -422,7 +424,32 @@ export default function DashboardPage() {
   const todayEmployees = useMemo(() => data?.today_status?.employees ?? [], [data])
   const history = data?.history || []
   const watchlist = data?.watchlist || []
-  const actionCenter = data?.action_center || []
+  const actionCenter = useMemo(() => data?.action_center || [], [data])
+
+  useEffect(() => {
+    if (!updateNavBadge || !data) return
+    const pathMap = {
+      'pending-approvals': '/admin/approvals',
+      'probation-due': '/admin/probation',
+      'pending-asset-requests': '/admin/assets',
+      'pending-setup': '/admin/users',
+    }
+    const counts = {
+      '/admin/approvals': 0,
+      '/admin/probation': 0,
+      '/admin/assets': 0,
+      '/admin/users': 0,
+    }
+    actionCenter.forEach((item) => {
+      const targetPath = pathMap[item.id]
+      if (targetPath) {
+        counts[targetPath] = Number(item.count) || 0
+      }
+    })
+    Object.entries(counts).forEach(([path, count]) => {
+      updateNavBadge(path, count)
+    })
+  }, [actionCenter, data, updateNavBadge])
   const workforce = data?.workforce || null
 
   const filteredTeams = useMemo(() => {
@@ -844,7 +871,11 @@ export default function DashboardPage() {
               {filteredTeams.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="dash-empty-cell">
-                    {loading ? t('dashboard.loadingTeams') : t('dashboard.emptyTeams')}
+                    {loading ? (
+                      <LoadingState compact message={t('dashboard.loadingTeams')} />
+                    ) : (
+                      t('dashboard.emptyTeams')
+                    )}
                   </td>
                 </tr>
               ) : (
