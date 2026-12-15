@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { approvalsApi, openAttachment } from '../../api/approvals.js'
+import { listAllAssetRequests } from '../../api/assets.js'
 import {
   ConfirmDialog,
   DataTable,
@@ -52,6 +53,7 @@ export default function ApprovalsPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [rows, setRows] = useState([])
   const [meta, setMeta] = useState(null)
+  const [assetPendingCount, setAssetPendingCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -160,6 +162,24 @@ export default function ApprovalsPage() {
       cancelled = true
     }
   }, [filters, refreshKey, isSuperAdmin, activeTab, updateNavBadge])
+
+  useEffect(() => {
+    if (!isSuperAdmin) return undefined
+    let cancelled = false
+    listAllAssetRequests({ status: 'pending' })
+      .then((res) => {
+        if (!cancelled) {
+          const items = res?.data ?? []
+          setAssetPendingCount(Array.isArray(items) ? items.length : 0)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAssetPendingCount(0)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [refreshKey, isSuperAdmin, activeTab])
 
   useEffect(() => {
     if (!selected) return undefined
@@ -505,7 +525,7 @@ export default function ApprovalsPage() {
           onClick={() => handleTabChange('all')}
         >
           {t('approvals.tabAll')}
-          {meta && <span className="apr-tab__count">{meta.total}</span>}
+          {meta && <span className="apr-tab__count">{leaveCount + timeCount + assetPendingCount}</span>}
         </button>
         <button
           type="button"
@@ -535,7 +555,7 @@ export default function ApprovalsPage() {
           onClick={() => handleTabChange('asset')}
         >
           {t('approvals.tabAsset')}
-          <span className="apr-tab__count">0</span>
+          <span className="apr-tab__count">{assetPendingCount}</span>
         </button>
         <button
           type="button"
