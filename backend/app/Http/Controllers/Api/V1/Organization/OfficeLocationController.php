@@ -91,6 +91,6 @@ class OfficeLocationController extends OrganizationController
 
     protected function auditFields(): array
     {
-        return ['company_id', 'name', 'wifi_name', 'wifi_ip', 'latitude', 'longitude', 'radius_m'];
+        return ['company_id', 'name', 'wifi_name', 'wifi_ip', 'require_ip', 'latitude', 'longitude', 'require_gps', 'radius_m'];
     }
 }

@@ -15,7 +15,7 @@ class OfficeLocation extends Model
 {
     use BelongsToCompany, HasFactory;
 
-    protected $fillable = ['company_id', 'name', 'wifi_name', 'wifi_ip', 'latitude', 'longitude', 'radius_m'];
+    protected $fillable = ['company_id', 'name', 'wifi_name', 'wifi_ip', 'require_ip', 'latitude', 'longitude', 'require_gps', 'radius_m'];
 
     protected function casts(): array
     {
@@ -23,6 +23,8 @@ class OfficeLocation extends Model
             'latitude' => 'float',
             'longitude' => 'float',
             'radius_m' => 'integer',
+            'require_ip' => 'boolean',
+            'require_gps' => 'boolean',
         ];
     }
 

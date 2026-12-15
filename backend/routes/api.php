@@ -173,6 +173,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/attendances/{attendance}/exempt', [AttendanceController::class, 'exempt'])->whereNumber('attendance')->name('attendances.exempt');
     });
 
+    // Feature 4 · เครื่องมือทดสอบ check in / check out แบบไม่บันทึกข้อมูล: HR, Admin และ Super admin (ใช้บนระบบจริงได้ · 15 ธ.ค. 2569)
+    // ใช้ DevTimeTravel เหมือน route ลงเวลา เพื่อให้ผลตรงกับการลงเวลาจริง (นอก local ไม่สนใจ header)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR', DevTimeTravel::class])->group(function () {
+        Route::post('/attendances/test', [AttendanceController::class, 'test'])->middleware('throttle:30,1')->name('attendances.test');
+    });
+
     // Feature 7 · กล่องรออนุมัติ: ใบลาและคำขอแก้เวลาอนุมัติได้เฉพาะ Super admin (test-plan A1)
     // คำขอทรัพย์สิน (Feature 10) อนุมัติได้ทั้ง HR, Admin และ SA จึงแยก route ไว้ที่ /approvals/asset ในกลุ่ม Feature 10
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->prefix('approvals')->name('approvals.')->group(function () {

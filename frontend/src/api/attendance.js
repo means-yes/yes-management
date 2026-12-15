@@ -113,15 +113,15 @@ export function getCurrentGpsPosition() {
       return
     }
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
+    watchBestPosition()
+      .then((best) => {
         resolve({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          accuracy_m: Math.round(position.coords.accuracy || 0),
+          latitude: best.latitude,
+          longitude: best.longitude,
+          accuracy_m: Math.round(best.accuracy || 0),
         })
-      },
-      (geoError) => {
+      })
+      .catch((geoError) => {
         let code = 'GPS_UNAVAILABLE'
         if (geoError?.code === 1) code = 'GPS_PERMISSION_DENIED'
         else if (geoError?.code === 2) code = 'GPS_UNAVAILABLE'
@@ -134,9 +134,72 @@ export function getCurrentGpsPosition() {
             message: mapAttendanceError({ code }),
           }),
         )
+      })
+  })
+}
+
+// อ่านพิกัดให้แม่นยำที่สุด: getCurrentPosition คืนค่าแรกที่หาได้ ซึ่งมักมาจาก Wi-Fi/เสาสัญญาณ (คลาดเคลื่อนหลายร้อยเมตร)
+// ก่อนชิป GPS ล็อกดาวเทียมได้ จึงใช้ watchPosition เก็บพิกัดต่อเนื่อง (ทิ้งค่าเก่าจาก cache)
+// หยุดเมื่อได้ค่าที่คลาดไม่เกิน targetAccuracyM ครบ stableSamples ค่า (ค่าแรกที่ล็อกได้มักยังกระโดด) หรือครบ maxWaitMs
+// ผลลัพธ์คือค่าเฉลี่ยถ่วงน้ำหนัก 1/accuracy² ของค่าที่หยาบไม่เกิน 1.5 เท่าของค่าดีที่สุด เพื่อลดการกระโดดของพิกัด
+// reject ด้วย { code } ตาม GeolocationPositionError (1 ไม่ได้รับสิทธิ์, 2 หาตำแหน่งไม่ได้, 3 หมดเวลา)
+export function watchBestPosition({ targetAccuracyM = 10, stableSamples = 3, maxWaitMs = 20000 } = {}) {
+  return new Promise((resolve, reject) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      reject({ code: 2 })
+      return
+    }
+
+    const startedAt = Date.now()
+    const samples = []
+    let lastError = null
+    let watchId = null
+    let timerId = null
+    let done = false
+
+    const combine = () => {
+      const bestAccuracy = Math.min(...samples.map((s) => s.accuracy))
+      const good = samples.filter((s) => s.accuracy <= Math.max(bestAccuracy * 1.5, targetAccuracyM))
+      let sumW = 0
+      let sumLat = 0
+      let sumLng = 0
+      for (const s of good) {
+        const w = 1 / Math.max(s.accuracy, 1) ** 2
+        sumW += w
+        sumLat += s.latitude * w
+        sumLng += s.longitude * w
+      }
+      // รายงาน accuracy ตามค่าที่ดีที่สุดที่อุปกรณ์วัดได้ (ไม่อ้างว่าแม่นกว่าที่อุปกรณ์รายงาน)
+      return { latitude: sumLat / sumW, longitude: sumLng / sumW, accuracy: bestAccuracy }
+    }
+
+    const finish = () => {
+      if (done) return
+      done = true
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId)
+      clearTimeout(timerId)
+      if (samples.length) resolve(combine())
+      else reject(lastError || { code: 3 })
+    }
+
+    watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        const { latitude, longitude, accuracy } = position.coords
+        // ทิ้งค่าที่วัดก่อนเริ่มอ่าน (เบราว์เซอร์บางตัวคืนค่า cache แม้ตั้ง maximumAge: 0) · เผื่อนาฬิกาคลาด 1 วินาที
+        if (position.timestamp && position.timestamp < startedAt - 1000) return
+        if (!Number.isFinite(accuracy)) return
+        samples.push({ latitude, longitude, accuracy })
+        if (samples.filter((s) => s.accuracy <= targetAccuracyM).length >= stableSamples) finish()
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+      (geoError) => {
+        lastError = { code: geoError?.code ?? 2 }
+        // ไม่ได้รับสิทธิ์ รอต่อไปก็ไม่ได้ค่า จึงหยุดทันที · กรณีอื่นรอค่าถัดไปจนครบเวลา
+        if (geoError?.code === 1) finish()
+      },
+      { enableHighAccuracy: true, timeout: maxWaitMs, maximumAge: 0 },
     )
+
+    timerId = setTimeout(finish, maxWaitMs)
   })
 }
 
@@ -168,7 +231,7 @@ const ATTENDANCE_ERROR_MAP = {
   LOCATION_REQUIRED:
     'ระบบต้องใช้ตำแหน่ง GPS เพื่อ check in กรุณาอนุญาตให้เบราว์เซอร์เข้าถึงตำแหน่งแล้วลองใหม่',
   ALREADY_CHECKED_OUT: 'ท่านได้บันทึกเวลาออกงานของวันนี้เรียบร้อยแล้ว',
-  CHECKOUT_NOT_OPEN: 'ยังไม่ถึงเวลาเลิกงาน จึงยังบันทึกเวลาออกงานไม่ได้',
+  EARLY_LEAVE_REASON_REQUIRED: 'ยังไม่ถึงเวลาเลิกงาน กรุณาระบุเหตุผลที่ check out ก่อนเวลา',
   NO_CHECKIN_LOCATION: 'ยังไม่มีจุด check in ของท่าน กรุณาติดต่อผู้ดูแลระบบ',
   ATTENDANCE_RULES_MISSING: 'บริษัทของท่านยังไม่ได้ตั้งกติกาเวลางาน กรุณาติดต่อผู้ดูแลระบบ',
   WORK_HOURS_MISSING: 'ยังไม่มีเวลาเข้างานของท่านในข้อมูลการจ้างงาน กรุณาติดต่อฝ่ายบุคคล',
@@ -495,6 +558,9 @@ function mapRecord(row) {
     work_date: row.work_date,
     check_in_at: hhmm(row.check_in),
     check_out_at: hhmm(row.check_out),
+    // ออกก่อนเวลาเลิกงานของบริษัท (15 ธ.ค. 2569) ไม่มีผลต่อสถานะสายหรือขาด
+    is_early_leave: Boolean(row.is_early_leave),
+    early_leave_reason: row.early_leave_reason ?? null,
     status: viewStatus(row),
     is_late_exempted: Boolean(row.is_exempt),
     late_exemption_reason: row.is_exempt ? row.exception_note : null,
@@ -548,7 +614,6 @@ function rulesFromMeta(meta) {
     work_in_time: meta?.work_in_time ?? null,
     work_out_time: meta?.work_out_time ?? null,
     checkin_open_time: meta?.checkin_open_time ?? null,
-    checkout_open_time: meta?.checkout_open_time ?? null,
     late_cutoff_time: meta?.late_threshold ?? null,
     late_threshold_count: meta?.year_summary?.late_count_limit ?? null,
     late_cycle: 'calendar_year',
@@ -558,7 +623,7 @@ function rulesFromMeta(meta) {
     holiday_name: meta?.holiday_name ?? null,
     // office = check in ต้องผ่าน Wi-Fi + GPS ของจุดลงเวลา · wfh = Work From Home ไม่ตรวจจุด (ทีมตกลง 11 ธ.ค. 2569)
     work_place: meta?.work_place ?? 'office',
-    // จุด check in ของพนักงาน (ชื่อ พิกัด รัศมี) · รัศมีแสดงเป็นตัวเลขเมื่อมีจุดเดียว
+    // จุด check in ของพนักงาน (ชื่อ พิกัด รัศมี สวิตช์ require_ip / require_gps) · รัศมีแสดงเป็นตัวเลขเมื่อมีจุดเดียว
     checkin_locations: meta?.checkin_locations ?? [],
     radius_m: meta?.checkin_locations?.length === 1 ? meta.checkin_locations[0].radius_m : null,
   }
@@ -692,7 +757,11 @@ export async function checkIn({ latitude, longitude, accuracy_m } = {}) {
   return { data: mapRecord(res.data), meta: today.meta, message: res.message }
 }
 
-export async function checkOut({ latitude, longitude, accuracy_m } = {}) {
+/**
+ * check out กดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569) · ก่อนเวลาเลิกงานของบริษัทต้องส่ง reason (Backend ตรวจซ้ำ
+ * ไม่ส่งได้ 422 EARLY_LEAVE_REASON_REQUIRED) · ไม่ตรวจตำแหน่ง (ยืนยัน 10 ธ.ค. 2569)
+ */
+export async function checkOut({ reason } = {}) {
   if (isDevMockEnabled) {
     await delay(160)
     if (!mockToday.check_in_at) {
@@ -714,12 +783,49 @@ export async function checkOut({ latitude, longitude, accuracy_m } = {}) {
       message: 'บันทึกเวลาออกงานเรียบร้อยแล้ว',
     }
   }
-  // check out ไม่ตรวจตำแหน่ง (ยืนยัน 10 ธ.ค. 2569) และรับได้ตั้งแต่เวลาเลิกงานของบริษัท
-  void latitude
-  void longitude
-  void accuracy_m
-  const res = await api.post('/v1/attendances/check-out')
+  const trimmed = String(reason ?? '').trim()
+  const res = await api.post('/v1/attendances/check-out', trimmed ? { reason: trimmed } : {})
   return { data: mapRecord(res.data), message: res.message }
+}
+
+/**
+ * เครื่องมือทดสอบ check in / check out แบบไม่บันทึกข้อมูล (SA, Admin, HR · 15 ธ.ค. 2569)
+ * Backend ใช้ IP จริงที่เห็นและพิกัดที่ส่งไป ตรวจด้วยตรรกะเดียวกับการลงเวลาจริง
+ * company_id ใช้ได้เฉพาะ Super admin (Admin และ HR ทดสอบได้เฉพาะบริษัทตน)
+ */
+export async function testCheckinPoint({ latitude = null, longitude = null, company_id = null } = {}) {
+  const body = { latitude, longitude }
+  if (company_id) body.company_id = Number(company_id)
+  const res = await api.post('/v1/attendances/test', body)
+  return res?.data ?? null
+}
+
+/**
+ * ติดตามตำแหน่งต่อเนื่องก่อน check in (สถานะ GPS ในหน้าต่างเงื่อนไข และตำแหน่งล่าสุดให้ปุ่ม check in) · คืนฟังก์ชันหยุดติดตาม
+ * onUpdate ได้ { latitude, longitude, accuracy_m, at } ทุกครั้งที่อุปกรณ์ส่งค่าใหม่ (ไม่ทิ้งค่าหยาบ ให้หน้าจอแสดงความแม่นยำเอง)
+ * onError ได้ ApiError รหัส GPS_* แบบเดียวกับ getCurrentGpsPosition
+ */
+export function watchLivePosition(onUpdate, onError) {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    onError?.(new ApiError({ status: 0, code: 'GPS_UNAVAILABLE', message: mapAttendanceError({ code: 'GPS_UNAVAILABLE' }) }))
+    return () => {}
+  }
+  const id = navigator.geolocation.watchPosition(
+    (position) => {
+      onUpdate({
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy_m: Math.round(position.coords.accuracy || 0),
+        at: Date.now(),
+      })
+    },
+    (geoError) => {
+      const code = geoError?.code === 1 ? 'GPS_PERMISSION_DENIED' : geoError?.code === 3 ? 'GPS_TIMEOUT' : 'GPS_UNAVAILABLE'
+      onError?.(new ApiError({ status: 0, code, message: mapAttendanceError({ code }) }))
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
+  )
+  return () => navigator.geolocation.clearWatch(id)
 }
 
 export async function listMyAttendance({ month = '', status = '', page = 1, per_page = 10 } = {}) {

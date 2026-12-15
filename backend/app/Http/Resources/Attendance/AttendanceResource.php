@@ -22,6 +22,9 @@ class AttendanceResource extends JsonResource
             'work_date' => $this->work_date?->format('Y-m-d'),
             'check_in' => $this->check_in?->toIso8601String(),
             'check_out' => $this->check_out?->toIso8601String(),
+            // ออกก่อนเวลาเลิกงานของบริษัท (15 ธ.ค. 2569) · มีเหตุผล = ออกก่อนเวลา ไม่มีผลต่อสถานะสายหรือขาด
+            'is_early_leave' => $this->early_leave_reason !== null,
+            'early_leave_reason' => $this->early_leave_reason,
             'status' => $this->status,
             'is_exempt' => $this->isExempt(),
             'exception_note' => $this->exception_note,

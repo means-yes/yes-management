@@ -200,7 +200,18 @@ export default function ProfileWorkInfoTab() {
       {
         key: 'check_out_at',
         label: t('attendance.colCheckOut'),
-        render: (row) => row.check_out_at || '-',
+        // ออกก่อนเวลา (15 ธ.ค. 2569) แสดงป้ายพร้อมเหตุผลเมื่อชี้
+        render: (row) => (
+          <>
+            {row.check_out_at || '-'}
+            {row.is_early_leave && (
+              <span title={t('attendance.earlyLeaveWithReason', { reason: row.early_leave_reason || '-' })}>
+                {' '}
+                <StatusBadge variant="warning" label={t('attendance.earlyLeave')} showDot={false} />
+              </span>
+            )}
+          </>
+        ),
       },
       {
         key: 'location_label',

@@ -77,19 +77,7 @@ class AttendanceRecorder
         $employee = self::employeeOf($user);
         $now = now();
         ['setting' => $setting] = self::rulesFor($employee);
-        self::ensureNotHoliday($employee, $now);
-
-        if (LateRule::beforeOpen($now, $setting->checkin_open_time)) {
-            throw new ApiException(422, 'CHECKIN_NOT_OPEN', 'ยังไม่ถึงเวลาเปิดรับ check in (เริ่ม '.substr($setting->checkin_open_time, 0, 5).' น.)');
-        }
-
-        $existing = Attendance::where('employee_id', $employee->id)->whereDate('work_date', $now->toDateString())->first();
-        if ($existing?->check_in !== null) {
-            throw new ApiException(409, 'ALREADY_CHECKED_IN', 'ท่าน check in ของวันนี้แล้ว');
-        }
-
-        // Work From Home ไม่ตรวจ IP และ GPS ของจุดลงเวลา (ทีมตกลง 11 ธ.ค. 2569) แต่ยังคิดสายตามกติกาเดิม
-        $location = $employee->org?->isWorkFromHome() ? null : self::verifyLocation($employee, $lat, $lng, $ip);
+        ['existing' => $existing, 'location' => $location] = self::assertCanCheckIn($employee, $now, $setting, $lat, $lng, $ip);
 
         $status = self::statusFor($employee, $now, $setting);
 
@@ -111,21 +99,53 @@ class AttendanceRecorder
     }
 
     /**
-     * check out ไม่บังคับและไม่ตรวจตำแหน่ง (ยืนยัน 10 ธ.ค. 2569 ว่าไม่จำเป็นต้องอยู่ที่บริษัท)
-     * กดได้ตั้งแต่เวลาเลิกงานของบริษัท (SYSTEM_SETTING.work_end) เป็นต้นไป โดยไม่มีกติกาอื่น
+     * ตรวจทุกเงื่อนไขของ check in โดยไม่บันทึก (ใช้ร่วมกับเครื่องมือทดสอบ เพื่อให้ผลทดสอบตรงกับการ check in จริง)
+     * ลำดับ: วันหยุด → เวลาเปิดรับ → check in ซ้ำ → จุด check in (Work From Home ข้าม)
+     *
+     * @return array{existing: ?Attendance, location: ?OfficeLocation}
      */
-    public static function checkOut(User $user): Attendance
+    private static function assertCanCheckIn(Employee $employee, CarbonInterface $now, SystemSetting $setting, ?float $lat, ?float $lng, ?string $ip): array
+    {
+        self::ensureNotHoliday($employee, $now);
+
+        if (LateRule::beforeOpen($now, $setting->checkin_open_time)) {
+            throw new ApiException(422, 'CHECKIN_NOT_OPEN', 'ยังไม่ถึงเวลาเปิดรับ check in (เริ่ม '.substr($setting->checkin_open_time, 0, 5).' น.)');
+        }
+
+        $existing = Attendance::where('employee_id', $employee->id)->whereDate('work_date', $now->toDateString())->first();
+        if ($existing?->check_in !== null) {
+            throw new ApiException(409, 'ALREADY_CHECKED_IN', 'ท่าน check in ของวันนี้แล้ว');
+        }
+
+        // Work From Home ไม่ตรวจ IP และ GPS ของจุดลงเวลา (ทีมตกลง 11 ธ.ค. 2569) แต่ยังคิดสายตามกติกาเดิม
+        $location = $employee->org?->isWorkFromHome() ? null : self::verifyLocation(self::checkinLocations($employee), $lat, $lng, $ip);
+
+        return ['existing' => $existing, 'location' => $location];
+    }
+
+    /**
+     * check out ไม่ตรวจตำแหน่ง (ยืนยัน 10 ธ.ค. 2569) และกดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569 ยกเลิกการรอถึง work_end)
+     * ก่อนเวลาเลิกงานของบริษัท (SYSTEM_SETTING.work_end เทียบระดับวินาที) ต้องมีเหตุผล บันทึกที่ early_leave_reason
+     * ออกก่อนเวลาไม่เปลี่ยนสถานะสายหรือขาด และไม่ตัดวันลา
+     */
+    public static function checkOut(User $user, ?string $reason = null): Attendance
     {
         $employee = self::employeeOf($user);
         $now = now();
         ['setting' => $setting] = self::rulesFor($employee);
+        ['attendance' => $attendance, 'early' => $early] = self::assertCanCheckOut($employee, $now, $setting, $reason);
+
+        $attendance->update(['check_out' => $now, 'early_leave_reason' => $early ? trim((string) $reason) : null]);
+
+        return $attendance;
+    }
+
+    /** @return array{attendance: Attendance, early: bool} */
+    private static function assertCanCheckOut(Employee $employee, CarbonInterface $now, SystemSetting $setting, ?string $reason): array
+    {
         self::ensureNotHoliday($employee, $now);
 
-        if (LateRule::beforeOpen($now, $setting->work_end)) {
-            throw new ApiException(422, 'CHECKOUT_NOT_OPEN', 'ยังไม่ถึงเวลา check out (เริ่ม '.substr($setting->work_end, 0, 5).' น.)');
-        }
         $attendance = Attendance::where('employee_id', $employee->id)->whereDate('work_date', $now->toDateString())->first();
-
         if ($attendance?->check_in === null) {
             throw new ApiException(409, 'NOT_CHECKED_IN', 'ท่านยังไม่ได้ check in ของวันนี้ หากลืม check in กรุณายื่นขอแก้เวลา');
         }
@@ -133,9 +153,20 @@ class AttendanceRecorder
             throw new ApiException(409, 'ALREADY_CHECKED_OUT', 'ท่าน check out ของวันนี้แล้ว หากเวลาไม่ถูกต้อง กรุณายื่นขอแก้เวลา');
         }
 
-        $attendance->update(['check_out' => $now]);
+        $early = self::isEarlyLeave($now, $setting);
+        if ($early && trim((string) $reason) === '') {
+            throw new ApiException(422, 'EARLY_LEAVE_REASON_REQUIRED',
+                'ยังไม่ถึงเวลาเลิกงาน ('.substr($setting->work_end, 0, 5).' น.) กรุณาระบุเหตุผลที่ check out ก่อนเวลา',
+                ['reason' => ['กรุณาระบุเหตุผลที่ออกก่อนเวลา']]);
+        }
 
-        return $attendance;
+        return ['attendance' => $attendance, 'early' => $early];
+    }
+
+    /** ออกก่อนเวลา = ก่อนเวลาเลิกงานของบริษัท (เทียบระดับวินาที 18:29:59 ก่อนเวลา · 18:30:00 ไม่ก่อน) */
+    public static function isEarlyLeave(CarbonInterface $now, SystemSetting $setting): bool
+    {
+        return LateRule::beforeOpen($now, $setting->work_end);
     }
 
     /**
@@ -153,39 +184,138 @@ class AttendanceRecorder
     }
 
     /**
-     * ยืนยันจุด check in ด้วย IP สาธารณะ + พิกัด GPS + รัศมี (ชื่อ Wi‑Fi เป็นป้ายกำกับเท่านั้น) · ใช้เฉพาะ check in
-     * check out ไม่เรียกฟังก์ชันนี้ จึงไม่ตรวจเครือข่ายและพิกัด
+     * ผลตรวจรายจุดตามสวิตช์ของจุด (15 ธ.ค. 2569) · ip_ok / gps_ok เป็น null เมื่อจุดนั้นปิดการตรวจข้อนั้น
+     * distance_m คำนวณเมื่อมีพิกัดทั้งสองฝั่ง (แม้ปิดตรวจ GPS ก็คำนวณไว้ให้เครื่องมือทดสอบแสดง)
+     *
+     * @param  Collection<int, OfficeLocation>  $candidates
+     * @return list<array{location: OfficeLocation, ip_ok: ?bool, distance_m: ?float, gps_ok: ?bool, pass: bool}>
      */
-    private static function verifyLocation(Employee $employee, ?float $lat, ?float $lng, ?string $ip): OfficeLocation
+    public static function evaluateLocations(Collection $candidates, ?float $lat, ?float $lng, ?string $ip): array
     {
-        if ($lat === null || $lng === null) {
-            throw new ApiException(422, 'LOCATION_REQUIRED', 'ระบบต้องใช้ตำแหน่ง GPS เพื่อ check in กรุณาอนุญาตให้เบราว์เซอร์เข้าถึงตำแหน่งแล้วลองใหม่', [
-                'latitude' => ['กรุณาอนุญาตให้เบราว์เซอร์เข้าถึงตำแหน่ง'],
-            ]);
-        }
+        return $candidates->map(function (OfficeLocation $l) use ($lat, $lng, $ip) {
+            $ipOk = $l->require_ip ? ($ip !== null && $l->wifi_ip !== null && $l->wifi_ip === $ip) : null;
+            $distance = ($lat !== null && $lng !== null && $l->latitude !== null && $l->longitude !== null)
+                ? GeoDistance::meters($lat, $lng, $l->latitude, $l->longitude) : null;
+            $gpsOk = $l->require_gps ? ($distance !== null && $distance <= $l->radius_m) : null;
 
-        $candidates = self::checkinLocations($employee);
+            return ['location' => $l, 'ip_ok' => $ipOk, 'distance_m' => $distance, 'gps_ok' => $gpsOk, 'pass' => $ipOk !== false && $gpsOk !== false];
+        })->values()->all();
+    }
 
+    /**
+     * ยืนยันจุด check in: ผ่านเมื่อมีอย่างน้อย 1 จุดที่ผ่านทุกข้อที่จุดนั้นเปิดตรวจ (IP สาธารณะ / พิกัด GPS + รัศมี)
+     * จุดที่ปิดการตรวจทั้งคู่ check in ได้จากทุกที่ · ชื่อ Wi‑Fi เป็นป้ายกำกับเท่านั้น · check out ไม่เรียกฟังก์ชันนี้
+     * error ตามลำดับเดิม: LOCATION_REQUIRED → OUTSIDE_NETWORK → OUTSIDE_RADIUS
+     *
+     * @param  Collection<int, OfficeLocation>  $candidates
+     */
+    public static function verifyLocation(Collection $candidates, ?float $lat, ?float $lng, ?string $ip): OfficeLocation
+    {
         if ($candidates->isEmpty()) {
             throw new ApiException(409, 'NO_CHECKIN_LOCATION', 'ยังไม่มีจุด check in ของท่าน กรุณาติดต่อผู้ดูแลระบบ');
         }
 
-        $onNetwork = $candidates->filter(fn (OfficeLocation $l) => $ip !== null && $l->wifi_ip === $ip);
+        $results = collect(self::evaluateLocations($candidates, $lat, $lng, $ip));
+
+        // ผ่านหลายจุด: เลือกจุดที่ใกล้ที่สุด (จุดที่ไม่มีระยะไว้ท้าย)
+        $passed = $results->where('pass', true)->sortBy(fn (array $r) => $r['distance_m'] ?? PHP_FLOAT_MAX)->first();
+        if ($passed !== null) {
+            return $passed['location'];
+        }
+
+        $noCoords = $lat === null || $lng === null;
+        $locationRequired = new ApiException(422, 'LOCATION_REQUIRED', 'ระบบต้องใช้ตำแหน่ง GPS เพื่อ check in กรุณาอนุญาตให้เบราว์เซอร์เข้าถึงตำแหน่งแล้วลองใหม่', [
+            'latitude' => ['กรุณาอนุญาตให้เบราว์เซอร์เข้าถึงตำแหน่ง'],
+        ]);
+
+        $onNetwork = $results->filter(fn (array $r) => $r['ip_ok'] !== false);
         if ($onNetwork->isEmpty()) {
-            throw new ApiException(422, 'OUTSIDE_NETWORK', 'กรุณาเชื่อมต่อ Wi‑Fi ของบริษัทก่อน check in');
+            throw ($noCoords && $results->contains(fn (array $r) => $r['location']->require_gps))
+                ? $locationRequired
+                : new ApiException(422, 'OUTSIDE_NETWORK', 'กรุณาเชื่อมต่อ Wi‑Fi ของบริษัทก่อน check in');
+        }
+        if ($noCoords) {
+            throw $locationRequired;
         }
 
-        $nearest = $onNetwork
-            ->map(fn (OfficeLocation $l) => ['location' => $l, 'distance' => GeoDistance::meters($lat, $lng, $l->latitude, $l->longitude)])
-            ->sortBy('distance')
-            ->first(fn (array $c) => $c['distance'] <= $c['location']->radius_m);
+        $closest = $onNetwork->pluck('distance_m')->filter(fn ($d) => $d !== null)->min();
+        throw new ApiException(422, 'OUTSIDE_RADIUS', $closest !== null
+            ? sprintf('ท่านอยู่ห่างจุด check in ประมาณ %d เมตร ซึ่งเกินรัศมีที่กำหนด', (int) round($closest))
+            : 'ไม่สามารถคำนวณระยะจากจุด check in ได้ เนื่องจากจุดยังไม่มีพิกัด กรุณาติดต่อผู้ดูแลระบบ');
+    }
 
-        if ($nearest === null) {
-            $closest = $onNetwork->map(fn (OfficeLocation $l) => GeoDistance::meters($lat, $lng, $l->latitude, $l->longitude))->min();
-            throw new ApiException(422, 'OUTSIDE_RADIUS', sprintf('ท่านอยู่ห่างจุด check in ประมาณ %d เมตร ซึ่งเกินรัศมีที่กำหนด', (int) round($closest)));
+    /**
+     * เครื่องมือทดสอบ check in / check out แบบไม่บันทึกข้อมูล (15 ธ.ค. 2569) · ใช้ตรรกะเดียวกับการลงเวลาจริงทุกข้อ
+     * - locations: ผลรายจุดของบริษัทที่เลือก (Super admin เลือกบริษัทได้ · Admin และ HR ใช้บริษัทตน ตรวจที่ Controller)
+     * - check_in / check_out: ผลถ้าผู้ทดสอบกดจริงตอนนี้ ตามข้อมูลพนักงานและบริษัทของผู้ทดสอบเอง
+     *
+     * @return array<string, mixed>
+     */
+    public static function simulate(User $user, int $companyId, ?float $lat, ?float $lng, ?string $ip): array
+    {
+        $now = now();
+        $candidates = OfficeLocation::query()->where('company_id', $companyId)->orderBy('id')->get();
+
+        $location = self::attempt(fn () => self::verifyLocation($candidates, $lat, $lng, $ip));
+        $checkIn = ['pass' => false, 'code' => 'NO_EMPLOYEE_RECORD', 'message' => 'บัญชีนี้ยังไม่ผูกกับข้อมูลพนักงาน จึงทดสอบได้เฉพาะจุด check in'];
+        $checkOut = $checkIn + ['early_leave' => null, 'work_end' => null];
+
+        $employee = $user->employee?->loadMissing(['org', 'employment']);
+        if ($employee !== null) {
+            $rules = self::attempt(fn () => self::rulesFor($employee));
+            if ($rules['pass']) {
+                $setting = $rules['value']['setting'];
+                $checkIn = self::attempt(fn () => self::assertCanCheckIn($employee, $now, $setting, $lat, $lng, $ip));
+                $checkIn['location_id'] = $checkIn['pass'] ? $checkIn['value']['location']?->id : null;
+                $checkIn['status_if_now'] = $checkIn['pass'] ? self::statusFor($employee, $now, $setting) : null;
+                // ทดสอบ check out ด้วยเหตุผลสมมติ เพื่อดูว่าจะนับออกก่อนเวลาหรือไม่ (ระบบจริงต้องกรอกเหตุผลเอง)
+                $checkOut = self::attempt(fn () => self::assertCanCheckOut($employee, $now, $setting, 'ทดสอบ'));
+                $checkOut['early_leave'] = self::isEarlyLeave($now, $setting);
+                $checkOut['work_end'] = substr($setting->work_end, 0, 5);
+            } else {
+                $checkIn = $rules;
+                $checkOut = $rules + ['early_leave' => null, 'work_end' => null];
+            }
         }
 
-        return $nearest['location'];
+        return [
+            'server_time' => $now->toIso8601String(),
+            'ip' => $ip,
+            'latitude' => $lat,
+            'longitude' => $lng,
+            'company_id' => $companyId,
+            'locations' => array_map(fn (array $r) => [
+                'id' => $r['location']->id,
+                'name' => $r['location']->name,
+                'require_ip' => $r['location']->require_ip,
+                'require_gps' => $r['location']->require_gps,
+                'ip_match' => $r['ip_ok'],
+                'distance_m' => $r['distance_m'] !== null ? (int) round($r['distance_m']) : null,
+                'radius_m' => $r['location']->radius_m,
+                'inside_radius' => $r['gps_ok'],
+                'pass' => $r['pass'],
+            ], self::evaluateLocations($candidates, $lat, $lng, $ip)),
+            'location' => [...self::withoutValue($location), 'location_id' => $location['pass'] ? $location['value']->id : null],
+            'check_in' => self::withoutValue($checkIn),
+            'check_out' => self::withoutValue($checkOut),
+        ];
+    }
+
+    /** เรียกขั้นตอนตรวจแล้วแปลง ApiException เป็นผล pass/code/message สำหรับเครื่องมือทดสอบ */
+    private static function attempt(callable $check): array
+    {
+        try {
+            return ['pass' => true, 'code' => null, 'message' => null, 'value' => $check()];
+        } catch (ApiException $e) {
+            return ['pass' => false, 'code' => $e->errorCode, 'message' => $e->getMessage(), 'value' => null];
+        }
+    }
+
+    private static function withoutValue(array $result): array
+    {
+        unset($result['value']);
+
+        return $result;
     }
 
     /** ยกเว้นการสายรายกรณี (HR, Admin, Super admin) · ต้องมีเหตุผลเสมอ และหลัง late_threshold ยกเว้นได้เฉพาะเหตุสุดวิสัย */

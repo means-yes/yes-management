@@ -247,6 +247,10 @@ export default function AttendancePage() {
 
       if (rec && rec.status !== 'not_checked_in') {
         const hasOut = Boolean(rec.check_out_at)
+        // ออกก่อนเวลา (15 ธ.ค. 2569) ต่อท้ายเหตุผลใน tooltip ของเวลาออก
+        const outTip = `${t('attendance.colCheckOut')} ${rec.check_out_at}${
+          rec.is_early_leave ? ` · ${t('attendance.earlyLeaveWithReason', { reason: rec.early_leave_reason || '-' })}` : ''
+        }`
         if (rec.status === 'on_leave') {
           cls = 'leave'
           tip = `${dateStr} · ${t('attendance.status.on_leave')}`
@@ -260,13 +264,13 @@ export default function AttendancePage() {
           cls = 'late'
           tip = `${dateStr} · ${t('attendance.status.late')} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
           tags = [{ cls: 't-late', icon: 'late', tip: `${t('attendance.status.late')} ${rec.check_in_at || ''}` }]
-          if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: `${t('attendance.colCheckOut')} ${rec.check_out_at}` })
+          if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: outTip })
         } else {
           cls = hasOut ? 'ok-full' : 'ok'
           const label = t(`attendance.status.${rec.status === 'exempted' ? 'exempted' : 'on_time'}`)
           tip = `${dateStr} · ${label} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
           tags = [{ cls: 't-ok', icon: 'ok', tip: `${t('attendance.colCheckIn')} ${rec.check_in_at || ''}` }]
-          if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: `${t('attendance.colCheckOut')} ${rec.check_out_at}` })
+          if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: outTip })
         }
       } else if (holiday) {
         // วันหยุดปิด check in (Backend HOLIDAY_NO_ATTENDANCE) จึงมาก่อนสถานะ "รอ check in" ของวันนี้
