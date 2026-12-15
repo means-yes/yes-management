@@ -291,21 +291,95 @@ function CompanyDropdown({ companies, selected, onSelectAll, onToggle, label, t,
         </svg>
       </button>
       {open && (
-        <div id={panelId} className="dash-company-dd__panel" role="group" aria-label={label}>
-          <label className={`dash-company-dd__opt${selected.length === 0 ? ' dash-company-dd__opt--on' : ''}`}>
-            <input type="checkbox" checked={selected.length === 0} onChange={onSelectAll} />
+        <div id={panelId} className="dash-company-dd__panel" role="listbox" aria-label={label}>
+          <button
+            type="button"
+            role="option"
+            aria-selected={selected.length === 0}
+            className={`dash-company-dd__opt${selected.length === 0 ? ' dash-company-dd__opt--on' : ''}`}
+            onClick={() => {
+              onSelectAll()
+              setOpen(false)
+            }}
+          >
             <span>{t('dashboard.allCompanies')}</span>
-          </label>
+            {selected.length === 0 && (
+              <svg className="dash-company-dd__check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            )}
+          </button>
           <div className="dash-company-dd__sep" aria-hidden="true" />
-          {companies.map((c) => (
-            <label key={c.id} className={`dash-company-dd__opt${selected.includes(c.id) ? ' dash-company-dd__opt--on' : ''}`}>
-              <input type="checkbox" checked={selected.includes(c.id)} onChange={() => onToggle(c.id)} />
-              <span>{companyDisplayName(c, lang)}</span>
-            </label>
-          ))}
+          {companies.map((c) => {
+            const isSelected = selected.includes(c.id)
+            return (
+              <button
+                key={c.id}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                className={`dash-company-dd__opt${isSelected ? ' dash-company-dd__opt--on' : ''}`}
+                onClick={() => {
+                  onToggle(c.id)
+                  setOpen(false)
+                }}
+              >
+                <span>{companyDisplayName(c, lang)}</span>
+                {isSelected && (
+                  <svg className="dash-company-dd__check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                )}
+              </button>
+            )
+          })}
         </div>
       )}
     </div>
+  )
+}
+
+function ActionItemIcon({ id }) {
+  if (id === 'approvals') {
+    return (
+      <span className="dash-action-item__icon dash-action-item__icon--danger" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      </span>
+    )
+  }
+  if (id === 'assets') {
+    return (
+      <span className="dash-action-item__icon dash-action-item__icon--warning" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+          <line x1="12" y1="22.08" x2="12" y2="12" />
+        </svg>
+      </span>
+    )
+  }
+  if (id === 'pending-setup') {
+    return (
+      <span className="dash-action-item__icon dash-action-item__icon--info" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <circle cx="12" cy="11" r="2.5" />
+        </svg>
+      </span>
+    )
+  }
+  return (
+    <span className="dash-action-item__icon dash-action-item__icon--warning" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <polyline points="12 6 12 12 16 14" />
+      </svg>
+    </span>
   )
 }
 
@@ -686,11 +760,51 @@ export default function DashboardPage() {
     setSelectedCompanies((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].sort((a, b) => a - b),
     )
-    setTodayPage(1)
   }
 
   return (
     <div className="dash-page">
+      {actionCenter.length > 0 && (
+        <section className="dash-action-banner" aria-label={t('dashboard.actionCenterTitle')}>
+          <div className="dash-action-banner__head">
+            <div className="dash-action-banner__head-left">
+              <span className="dash-action-banner__icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                  <line x1="12" y1="9" x2="12" y2="13" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+              </span>
+              <h2 className="dash-action-banner__title">{t('dashboard.actionCenterTitle')}</h2>
+            </div>
+            <Link to="/admin/approvals" className="dash-btn dash-btn--primary dash-btn--sm">
+              <span>{t('dashboard.goToApprovals')}</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            </Link>
+          </div>
+          <div className="dash-action-grid">
+            {actionCenter.map((item) => {
+              const localized = adminActionText(item, t)
+              return (
+                <Link key={item.id} to={item.to} className="dash-action-item">
+                  <div className="dash-action-item__top">
+                    <ActionItemIcon id={item.id} />
+                    <StatusBadge
+                      variant={item.variant}
+                      label={localized ? localized.countLabel : item.count_label}
+                    />
+                  </div>
+                  <div className="dash-action-item__title">{localized ? localized.title : item.title}</div>
+                </Link>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
       <header className="dash-header dash-header--bar">
         {/* ฝั่งซ้าย: วันที่ของข้อมูล (เด่น) และเวลาอัปเดตล่าสุด (บรรทัดรอง) */}
         <div className="dash-header__info" role="status" aria-live="polite">
@@ -775,37 +889,6 @@ export default function DashboardPage() {
       </header>
 
       {error && <ErrorMessage error={error} onRetry={loadDashboard} showCode />}
-
-      {actionCenter.length > 0 && (
-        <section className="dash-action-banner" aria-label={t('dashboard.actionCenterTitle')}>
-          <div className="dash-action-banner__head">
-            <div>
-              <h2 className="dash-action-banner__title">{t('dashboard.actionCenterTitle')}</h2>
-              <p className="dash-muted">{t('dashboard.actionCenterSub')}</p>
-            </div>
-            <Link to="/admin/approvals" className="dash-btn dash-btn--primary dash-btn--sm">
-              {t('dashboard.goToApprovals')}
-            </Link>
-          </div>
-          <div className="dash-action-grid">
-            {actionCenter.map((item) => {
-              const localized = adminActionText(item, t)
-              return (
-                <Link key={item.id} to={item.to} className="dash-action-item">
-                  <div>
-                    <div className="dash-action-item__title">{localized ? localized.title : item.title}</div>
-                    <div className="dash-action-item__sub">{localized ? localized.subtitle : item.subtitle}</div>
-                  </div>
-                  <StatusBadge
-                    variant={item.variant}
-                    label={localized ? localized.countLabel : item.count_label}
-                  />
-                </Link>
-              )
-            })}
-          </div>
-        </section>
-      )}
 
       <section className="dash-kpi-grid" aria-label={t('dashboard.teamStatusTitle', { day: dayWord })}>
         {kpiCards.map((card) => {

@@ -181,12 +181,6 @@ export default function ProbationHistoryModal({ item, onClose }) {
             </div>
           )}
         </div>
-
-        <div className="prb-modal__footer">
-          <button type="button" className="prb-btn" onClick={onClose}>
-            {t('probation.historyModal.closeWindow')}
-          </button>
-        </div>
       </div>
     </div>
   )

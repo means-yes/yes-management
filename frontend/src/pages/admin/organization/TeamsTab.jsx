@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createTeam, deleteTeam, updateTeam } from '../../../api/organization.js'
 import { useLang } from '../../../contexts/languageContextValue.js'
 import {
@@ -14,6 +14,117 @@ import '../users.css'
 /**
  * แท็บ 3: สังกัด / ทีม และหัวหน้าทีม (TEAM — ORG-03) อิงจาก organization.html
  */
+function LeadSelectDropdown({ ariaLabel, value, options, placeholder, disabled, onChange }) {
+  const [open, setOpen] = useState(false)
+  const [menuStyle, setMenuStyle] = useState(null)
+  const rootRef = useRef(null)
+  const btnRef = useRef(null)
+
+  const selectedOpt = options.find((o) => String(o.id) === String(value))
+  const displayLabel = selectedOpt
+    ? `${selectedOpt.employee_code} ${selectedOpt.full_name}`
+    : placeholder
+
+  const updatePosition = () => {
+    const rect = btnRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const menuMaxH = 220
+    const spaceBelow = window.innerHeight - rect.bottom - 12
+    const spaceAbove = rect.top - 12
+    const openUp = spaceBelow < menuMaxH && spaceAbove > spaceBelow
+    const width = Math.max(rect.width, 220)
+    const left = Math.min(rect.left, window.innerWidth - width - 12)
+    setMenuStyle({
+      position: 'fixed',
+      left: `${Math.max(12, left)}px`,
+      width: `${width}px`,
+      maxHeight: `${Math.min(menuMaxH, Math.max(120, openUp ? spaceAbove : spaceBelow))}px`,
+      ...(openUp
+        ? { bottom: `${window.innerHeight - rect.top + 4}px` }
+        : { top: `${rect.bottom + 4}px` }),
+    })
+  }
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onPointerDown = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false)
+    }
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false)
+        btnRef.current?.focus()
+      }
+    }
+    const onScrollOrResize = () => setOpen(false)
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    window.addEventListener('resize', onScrollOrResize)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('resize', onScrollOrResize)
+    }
+  }, [open])
+
+  return (
+    <div className="lead-dd" ref={rootRef}>
+      <button
+        ref={btnRef}
+        type="button"
+        className={`role-select lead-dd__btn${open ? ' lead-dd__btn--open' : ''}`}
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => {
+          if (!open) updatePosition()
+          setOpen((v) => !v)
+        }}
+      >
+        <span className="lead-dd__text">{displayLabel}</span>
+        <svg className="lead-dd__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && menuStyle && (
+        <div className="lead-dd__menu" role="listbox" aria-label={ariaLabel} style={menuStyle}>
+          <button
+            type="button"
+            role="option"
+            aria-selected={!value}
+            className={`lead-dd__opt${!value ? ' lead-dd__opt--active' : ''}`}
+            onClick={() => {
+              onChange('')
+              setOpen(false)
+            }}
+          >
+            {placeholder}
+          </button>
+          {options.map((cand) => {
+            const isSelected = String(cand.id) === String(value)
+            return (
+              <button
+                key={cand.id}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                className={`lead-dd__opt${isSelected ? ' lead-dd__opt--active' : ''}`}
+                onClick={() => {
+                  onChange(String(cand.id))
+                  setOpen(false)
+                }}
+              >
+                {cand.employee_code} {cand.full_name}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function TeamsTab({ companies, teams, leadCandidates, loading, onChanged }) {
   const { t } = useLang()
   const defaultCompanyId = companies[0]?.id ? String(companies[0].id) : ''
@@ -114,20 +225,14 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
       render: (row) => {
         const companyCandidates = leadCandidates.filter((c) => c.company_id === row.company_id)
         return (
-          <select
-            aria-label={t('organization.assignLeadAria', { name: row.name })}
-            className="role-select"
+          <LeadSelectDropdown
+            ariaLabel={t('organization.assignLeadAria', { name: row.name })}
             value={row.lead_employee_id ? String(row.lead_employee_id) : ''}
+            options={companyCandidates}
+            placeholder={t('organization.noLeadOption')}
             disabled={busyTeamId === row.id}
-            onChange={(event) => handleChangeLead(row, event.target.value)}
-          >
-            <option value="">{t('organization.noLeadOption')}</option>
-            {companyCandidates.map((cand) => (
-              <option key={cand.id} value={String(cand.id)}>
-                {cand.employee_code} {cand.full_name}
-              </option>
-            ))}
-          </select>
+            onChange={(nextVal) => handleChangeLead(row, nextVal)}
+          />
         )
       },
     },

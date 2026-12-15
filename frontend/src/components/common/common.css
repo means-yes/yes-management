@@ -55,7 +55,6 @@
   padding: var(--space-3) var(--space-4);
   background-color: var(--color-danger-soft);
   border: 1px solid var(--color-danger-border);
-  border-left: 4px solid var(--color-danger);
   border-radius: var(--radius-sm);
   color: var(--color-danger);
 }
@@ -1206,7 +1205,6 @@
   background: var(--bg-card);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-left-width: 4px;
   box-shadow: var(--shadow-lg);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -1214,19 +1212,19 @@
 }
 
 .toast-snackbar--success {
-  border-left-color: var(--color-success);
+  border-color: var(--color-success-border);
 }
 
 .toast-snackbar--info {
-  border-left-color: var(--color-secondary-2);
+  border-color: var(--color-secondary-2-border);
 }
 
 .toast-snackbar--warning {
-  border-left-color: var(--color-warning);
+  border-color: var(--color-warning-border);
 }
 
 .toast-snackbar--danger {
-  border-left-color: var(--color-danger);
+  border-color: var(--color-danger-border);
 }
 
 .toast-snackbar__dot {
