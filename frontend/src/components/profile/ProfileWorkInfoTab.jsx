@@ -250,7 +250,7 @@ export default function ProfileWorkInfoTab() {
               <svg
                 viewBox="0 0 146 86"
                 role="img"
-                aria-label={`${lateBadgeLabel} · ${t('profile.work.lateCycle', { remainder: lateRemainder, limit: lateThreshold || '-' })}`}
+                aria-label={lateBadgeLabel}
               >
                 {gaugeSegments.map((seg) => {
                   const isUsed = seg.idx < lateRemainder
@@ -276,9 +276,6 @@ export default function ProfileWorkInfoTab() {
                   {lateCount}
                 </span>
                 <span className="att-gauge-lbl">{t('profile.work.lateThisYear')}</span>
-                <span className="att-gauge-lbl">
-                  {t('profile.work.lateCycle', { remainder: lateRemainder, limit: lateThreshold || '-' })}
-                </span>
               </div>
             </div>
 

@@ -1,0 +1,16 @@
+{
+  "status": "interrupted",
+  "failedTests": [
+    "bfce37c7b15ae2ffafd1-17928f5f65af669fac8d",
+    "bfce37c7b15ae2ffafd1-bb0a025e776afbbe853a",
+    "bfce37c7b15ae2ffafd1-575dd03cafd85f59f4cd",
+    "e5f7ae59f646eab248c9-b43a6a78198c0d2bd824",
+    "acbfe57b75e549ff9385-7a4f8d8ae71776d76838",
+    "05d095c2e46319b14ced-38e7bff2f358096dd130",
+    "f8ee690654ede904d39a-174e922e8e083ab775aa",
+    "f8ee690654ede904d39a-619ffcabdb59a2c19456",
+    "f8ee690654ede904d39a-13561803b270284a4a1b",
+    "f8ee690654ede904d39a-d7571e75426d66ed9f37",
+    "f8ee690654ede904d39a-bd4807c6270021c5b850"
+  ]
+}

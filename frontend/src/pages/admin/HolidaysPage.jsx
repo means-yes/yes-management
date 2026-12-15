@@ -570,7 +570,7 @@ function HeatmapMonth({ year, month, holidaysByDate, eventsByDate, onPick }) {
   const months = lang === 'en' ? MONTHS_EN : MONTHS_TH
   const weekdays = lang === 'en' ? WEEKDAYS_EN : WEEKDAYS_TH
   const cells = monthCells(year, month)
-  const padded = [...cells, ...Array((7 - (cells.length % 7)) % 7).fill(null)]
+  const padded = [...cells, ...Array(Math.max(0, 42 - cells.length)).fill(null)]
 
   return (
     <div className="att-hm-grid" role="grid" aria-label={`${months[month]} ${lang === 'en' ? year : year + 543}`}>
@@ -638,12 +638,14 @@ const MiniMonth = memo(function MiniMonth({ year, month, holidaysByDate, eventsB
   const { t, lang } = useLang()
   const months = lang === 'en' ? MONTHS_EN : MONTHS_TH
   const weekdays = lang === 'en' ? WEEKDAYS_EN : WEEKDAYS_TH
+  const cells = monthCells(year, month)
+  const padded = [...cells, ...Array(Math.max(0, 42 - cells.length)).fill(null)]
   return (
     <div className="att-hm-grid hol-mini-grid" role="grid" aria-label={`${months[month]} ${lang === 'en' ? year : year + 543}`}>
       {weekdays.map((d, i) => (
         <div key={d} role="columnheader" className={`att-hm-dow ${i === 0 || i === 6 ? 'att-hm-dow--wknd' : ''}`}>{d}</div>
       ))}
-      {monthCells(year, month).map((day, index) => {
+      {padded.map((day, index) => {
         if (day === null) return <div key={`blank-${index}`} className="att-hm-cell att-hm-cell--empty" />
         const iso = toIsoDate(year, month, day)
         const holiday = holidaysByDate.get(iso)
