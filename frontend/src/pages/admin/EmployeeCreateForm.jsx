@@ -601,6 +601,7 @@ export default function EmployeeCreateForm({
                 id={`${baseId}-dob`}
                 value={form.birth_date}
                 onChange={(e) => updateField('birth_date', e.target.value)}
+                aria-invalid={Boolean(fieldErrors.birth_date)}
               />
             </FormField>
 
@@ -1044,6 +1045,7 @@ export default function EmployeeCreateForm({
                 id={`${baseId}-start`}
                 value={form.start_date}
                 onChange={(e) => updateField('start_date', e.target.value)}
+                aria-invalid={Boolean(fieldErrors.start_date)}
               />
             </FormField>
 
