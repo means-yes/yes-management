@@ -62,6 +62,8 @@ export default function DateInput({
   className = '',
   style,
   'aria-label': ariaLabel,
+  // สถานะช่องผิดสำหรับโปรแกรมอ่านหน้าจอ เหมือน <input type="date"> เดิมก่อนเปลี่ยนเป็น DateInput (9a69104)
+  'aria-invalid': ariaInvalid,
   placeholder,
 }) {
   const { lang } = useLang()
@@ -153,6 +155,7 @@ export default function DateInput({
         disabled={disabled}
         required={required}
         aria-label={ariaLabel}
+        aria-invalid={ariaInvalid || undefined}
         maxLength={10}
         autoComplete="off"
       />

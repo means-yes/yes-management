@@ -530,14 +530,25 @@ export default function UsersPage() {
       permissions_summary:
         'Manage employees, assign Employee/Lead roles, activate/deactivate accounts, approve asset requests, view Dashboard and export reports for own company',
     },
-    LEAD: {
-      position_equivalent: 'Team Lead / Manager',
-      scope: 'Own Team',
-      permissions_summary: 'View team attendance & leave, initial approval for team requests',
+    // แปลจาก RoleCatalog::table() ของ Backend (role HR)
+    HR: {
+      position_equivalent: 'Manager',
+      scope: 'Assigned Company Only',
+      permissions_summary:
+        'Manage employees, leave quotas, probation, holidays, assets and notifications · Create accounts, change roles and activate/deactivate accounts for Employee and Lead only · Approve asset requests',
     },
+    // Lead อนุมัติคำขอไม่ได้ (CLAUDE.md และ RoleCatalog) · แปลให้ตรงสิทธิ์จริง
+    LEAD: {
+      position_equivalent: 'Team Lead',
+      scope: 'Own Data and Own Team',
+      permissions_summary:
+        'Everything an Employee can do · View own team attendance, leave and Dashboard · Cannot approve requests',
+    },
+    // ชื่อ role ในฐานข้อมูลเป็น "Employee (พนักงาน)" จึงใช้ชื่อภาษาอังกฤษแทนเมื่ออยู่หน้าภาษาอังกฤษ
     EMP: {
+      name: 'Employee',
       position_equivalent: 'Employee',
-      scope: 'Self Only',
+      scope: 'Own Data and Company Overview',
       permissions_summary: 'Check-in/out, submit leave & time correction requests, view own profile and assets',
     },
   }
@@ -546,7 +557,9 @@ export default function UsersPage() {
     {
       key: 'name',
       label: t('users.colRoleName'),
-      render: (row) => <StatusBadge variant="info" label={row.name} showDot={false} />,
+      render: (row) => (
+        <StatusBadge variant="info" label={(lang === 'en' && ROLE_EN_MAP[row.code]?.name) || row.name} showDot={false} />
+      ),
     },
     {
       key: 'position_equivalent',
