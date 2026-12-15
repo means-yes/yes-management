@@ -557,3 +557,22 @@
     width: 100%;
   }
 }
+
+.ast-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.ast-pagination__btn {
+  min-height: var(--touch-target-min, 44px);
+}
+
+.ast-pagination__info {
+  font-size: var(--text-sm, 14px);
+  font-weight: 600;
+  color: var(--text-secondary);
+}

@@ -22,6 +22,7 @@ export const ADMIN_VIEW_ROLES = [ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const ALL_ROLES = [ROLES.EMP, ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const LEAD_UP = [ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const HR_UP = [ROLES.HR, ROLES.ADMIN, ROLES.SA]
+const ADMIN_UP = [ROLES.ADMIN, ROLES.SA]
 const SA_ONLY = [ROLES.SA]
 
 export const PERSONAL_NAV_GROUPS = [
@@ -145,7 +146,7 @@ export const ADMIN_NAV_GROUPS = [
         label: 'Organization',
         labelKey: 'nav.items.organization',
         icon: 'org',
-        roles: HR_UP,
+        roles: ADMIN_UP,
       },
     ],
   },

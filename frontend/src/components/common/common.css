@@ -892,7 +892,7 @@
 
   .data-table--mobile-cards .data-table__td:last-child {
     border-bottom: none;
-    justify-content: flex-end;
+    justify-content: space-between;
     padding-top: 6px;
   }
 
@@ -902,6 +902,7 @@
     font-weight: 600;
     color: var(--text-muted);
     text-align: left;
+    margin-right: auto;
     flex-shrink: 0;
     max-width: 44%;
   }
@@ -1068,4 +1069,235 @@
 .lang-switcher__btn--active {
   background-color: var(--color-primary);
   color: var(--text-inverse);
+}
+
+/* ================= PasswordInput ================= */
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.password-input-wrap__input {
+  width: 100%;
+  padding-right: 48px;
+}
+
+.password-input-wrap__toggle {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.password-input-wrap__toggle:hover:not(:disabled) {
+  color: var(--text-primary);
+  background-color: var(--bg-subtle);
+}
+
+.password-input-wrap__toggle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.password-input-wrap__toggle:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ================= DateInput (dd/mm/yyyy) ================= */
+.date-input-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--touch-target-min);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.date-input-wrap:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-ring, rgba(37, 99, 235, 0.15));
+}
+
+.date-input-wrap--disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.date-input-wrap__text {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch-target-min);
+  padding: 0 8px 0 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-family: inherit;
+  outline: none;
+}
+
+.date-input-wrap__text::placeholder {
+  color: var(--text-muted);
+}
+
+.date-input-wrap__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.date-input-wrap__btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background-color: var(--bg-sidebar-hover);
+}
+
+.date-input-wrap__btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.date-input-wrap__native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* ================= Unified Toast Notification / Snackbar ================= */
+.toast-snackbar {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 300;
+  max-width: min(440px, calc(100vw - 32px));
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px 12px 10px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-left-width: 4px;
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  animation: toast-slide-up 0.2s ease-out;
+}
+
+.toast-snackbar--success {
+  border-left-color: var(--color-success);
+}
+
+.toast-snackbar--info {
+  border-left-color: var(--color-secondary-2);
+}
+
+.toast-snackbar--warning {
+  border-left-color: var(--color-warning);
+}
+
+.toast-snackbar--danger {
+  border-left-color: var(--color-danger);
+}
+
+.toast-snackbar__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--color-success);
+}
+
+.toast-snackbar--info .toast-snackbar__dot {
+  background: var(--color-secondary-2);
+}
+
+.toast-snackbar--warning .toast-snackbar__dot {
+  background: var(--color-warning);
+}
+
+.toast-snackbar--danger .toast-snackbar__dot {
+  background: var(--color-danger);
+}
+
+.toast-snackbar__message {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.toast-snackbar__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  margin: -6px -4px -6px 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.toast-snackbar__close:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.toast-snackbar__close:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@keyframes toast-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 767px) {
+  .toast-snackbar {
+    left: 16px;
+    right: 16px;
+    bottom: 84px;
+    max-width: none;
+    width: auto;
+  }
 }

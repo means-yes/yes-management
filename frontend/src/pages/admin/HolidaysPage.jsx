@@ -817,7 +817,7 @@ function CalendarDetail({ calendar, busy, editable, run, onDeleted, form, setFor
                 {busy ? t('holidays.icsUploading') : t('holidays.icsUploadBtn')}
                 <input
                   type="file"
-                  accept=".ics,text/calendar"
+                  accept=".xlsx,.xls,.csv"
                   disabled={busy}
                   onChange={(event) => {
                     const file = event.target.files?.[0]

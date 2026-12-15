@@ -520,7 +520,7 @@ export default function UsersPage() {
   const ROLE_EN_MAP = {
     SA: {
       position_equivalent: 'Executive / CEO',
-      scope: 'Both Companies',
+      scope: 'All Companies',
       permissions_summary:
         'Manage organization, system settings, assign Admin/Super Admin roles, approve all leave, time correction, and asset requests',
     },

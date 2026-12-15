@@ -13,7 +13,7 @@ const MOCK_ROLES = [
     code: 'SA',
     name: 'Super Admin (CEO)',
     position_equivalent: 'ผู้บังคับบัญชา / CEO',
-    scope: 'ทั้ง 2 บริษัท',
+    scope: 'ทุกบริษัท',
     permissions_summary:
       'จัดการองค์กร ตั้งค่าระบบ กำหนดบทบาท Admin/Super Admin อนุมัติใบลา คำขอแก้เวลา และคำขอทรัพย์สินทั้งหมด',
   },

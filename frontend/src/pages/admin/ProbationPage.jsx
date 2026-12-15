@@ -910,32 +910,6 @@ export default function ProbationPage() {
                   {t("probation.stageMain", { days: rules.probation_days || "-" })}
                 </option>
               </select>
-
-              {/* ขอบเขตบริษัท (เฉพาะ Super admin) อยู่ขวาสุดของแถวตัวกรอง */}
-              {isSuperAdmin && (
-                <>
-                  <label className="sr-only" htmlFor={companySelectId}>
-                    {t("probation.companyScopeLabel")}
-                  </label>
-                  <select
-                    id={companySelectId}
-                    className="prb-filter-select"
-                    value={companyId}
-                    onChange={(event) => {
-                      setCompanyId(event.target.value);
-                      setPage(1);
-                    }}
-                  >
-                    <option value="">{t("probation.allCompanies")}</option>
-                    {companies.map((comp) => (
-                      <option key={comp.id} value={String(comp.id)}>
-                        {comp.name}
-                        {comp.branch ? ` — ${comp.branch}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </>
-              )}
             </div>
           }
           pagination={{
@@ -946,6 +920,34 @@ export default function ProbationPage() {
           }}
         />
       </div>
+
+      {/* ขอบเขตบริษัท (เฉพาะ Super admin) วางด้านล่างสุดของหน้า */}
+      {isSuperAdmin && (
+        <div className="prb-table-card">
+          <div className="prb-filters-inline">
+            <label htmlFor={companySelectId}>
+              {t("probation.companyScopeLabel")}
+            </label>
+            <select
+              id={companySelectId}
+              className="prb-filter-select"
+              value={companyId}
+              onChange={(event) => {
+                setCompanyId(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">{t("probation.allCompanies")}</option>
+              {companies.map((comp) => (
+                <option key={comp.id} value={String(comp.id)}>
+                  {comp.name}
+                  {comp.branch ? ` — ${comp.branch}` : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
 
       {/* Modals */}
       {resultTarget && (

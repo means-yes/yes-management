@@ -1,11 +1,11 @@
-import { useEffect, useId, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   formatAddress,
   getMyProfile,
   normalizeEmployeeError,
+  uploadMyAvatar,
 } from '../../api/employees.js'
-import { ErrorMessage, LoadingState, StatusBadge } from '../../components/common/index.js'
+import { ErrorMessage, LoadingState, StatusBadge, Toast } from '../../components/common/index.js'
 import ProfileWorkInfoTab from '../../components/profile/ProfileWorkInfoTab.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
@@ -63,8 +63,6 @@ function getRoleScopeItems(role, companyName, t) {
 export default function ProfilePage() {
   const { user, role } = useAuth()
   const { t } = useLang()
-  const outletContext = useOutletContext()
-  const setHeaderActions = outletContext?.setHeaderActions
   const baseId = useId()
 
   const [activeTab, setActiveTab] = useState('about')
@@ -76,23 +74,11 @@ export default function ProfilePage() {
   const [revealSensitive, setRevealSensitive] = useState(false)
   const [revealNotice, setRevealNotice] = useState('')
 
-  useEffect(() => {
-    if (!setHeaderActions) return undefined
-    setHeaderActions(
-      <button
-        type="button"
-        className="btn btn-secondary btn-sm"
-        onClick={() => {
-          setActiveTab('security')
-          setRevealSensitive(false)
-          setRevealNotice('')
-        }}
-      >
-        {t('profile.changePassword')}
-      </button>,
-    )
-    return () => setHeaderActions(null)
-  }, [setHeaderActions, t])
+  const avatarInputRef = useRef(null)
+  const [avatarUrl, setAvatarUrl] = useState('')
+  const [avatarUploading, setAvatarUploading] = useState(false)
+  const [avatarError, setAvatarError] = useState(null)
+  const [avatarToast, setAvatarToast] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -142,6 +128,36 @@ export default function ProfilePage() {
     setRevealNotice(next ? t('profile.revealNoticeShow') : t('profile.revealNoticeHide'))
   }
 
+  async function handleAvatarChange(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    setAvatarError(null)
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+    const allowedExt = /\.(jpe?g|png|webp)$/i
+    if (!allowedTypes.includes(file.type) && !allowedExt.test(file.name || '')) {
+      setAvatarError({ code: 'INVALID_AVATAR_TYPE', message: t('profile.avatarInvalidType') })
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setAvatarError({ code: 'AVATAR_TOO_LARGE', message: t('profile.avatarTooLarge') })
+      return
+    }
+
+    setAvatarUploading(true)
+    try {
+      const res = await uploadMyAvatar(file)
+      const nextUrl = res?.data?.avatar_url || ''
+      if (nextUrl) setAvatarUrl(nextUrl)
+      setAvatarToast(res?.message || t('profile.avatarUpdated'))
+    } catch (err) {
+      setAvatarError(normalizeEmployeeError(err))
+    } finally {
+      setAvatarUploading(false)
+    }
+  }
+
   const notSpecified = t('profile.notSpecified')
   const roleLabel = role ? t(`roles.${role}`) : '-'
   const displayName = profile?.full_name_th || user?.full_name || '-'
@@ -152,6 +168,7 @@ export default function ProfilePage() {
   const isInProbation = Boolean(profile?.probation?.is_in_probation)
 
   const avatarChar = displayName && displayName !== '-' ? displayName.trim().charAt(0).toUpperCase() : 'Y'
+  const displayedAvatar = avatarUrl || profile?.avatar_url || user?.avatar_url || ''
   const scopeLabel =
     role === ROLES.SA ? t('profile.scopeAll') : t('profile.scopeCompany', { company: displayCompany })
 
@@ -181,45 +198,114 @@ export default function ProfilePage() {
 
   return (
     <div className="page-stack">
+      <Toast message={avatarToast} onClose={() => setAvatarToast('')} />
+
       <section className="hero-card">
-        <div className="hero-left">
-          <div className="avatar-lg" aria-hidden="true">
-            {avatarChar}
+        <div className="hero-card__top">
+          <div className="avatar-wrap">
+            <div className="avatar-lg" aria-hidden={!displayedAvatar}>
+              {displayedAvatar ? (
+                <img src={displayedAvatar} alt={displayName} className="avatar-lg__img" />
+              ) : (
+                avatarChar
+              )}
+            </div>
+            <button
+              type="button"
+              className="avatar-camera-badge"
+              disabled={avatarUploading}
+              onClick={() => avatarInputRef.current?.click()}
+              aria-label={t('profile.changeAvatar')}
+              title={t('profile.changeAvatar')}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            </button>
           </div>
-          <div>
+
+          <div className="hero-info">
             <div className="hero-name-row">
               <h2 className="hero-name">{displayName}</h2>
               {displayCode && <StatusBadge variant="neutral" label={displayCode} showDot={false} />}
             </div>
             <div className="hero-sub">{heroSubParts.join(' · ')}</div>
-            <div className="hero-badges">
-              <StatusBadge variant="info" label={scopeLabel} showDot={false} />
-              <StatusBadge
-                variant={isInProbation ? 'warning' : 'success'}
-                label={
-                  profile?.employment?.employee_type ||
-                  (isInProbation ? t('profile.probationEmp') : t('profile.activeAccount'))
-                }
-                showDot={false}
-              />
-              {profile && (
-                <StatusBadge
-                  variant={isForeign ? 'warning' : 'neutral'}
-                  label={isForeign ? t('profile.foreignPassport') : t('profile.thaiNational')}
-                  showDot={false}
-                />
-              )}
-            </div>
+            {displayEmail && (
+              <div className="hero-email">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+                <span>{displayEmail}</span>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="hero-right">
-          <div className="mut">{displayEmail}</div>
-          <Link to="/my-assets" className="btn btn-secondary btn-sm">
-            {t('profile.viewMyAssets')}
-          </Link>
+        <div className="hero-badges">
+          <StatusBadge variant="info" label={scopeLabel} showDot={false} />
+          <span className="hero-badges__pair">
+            <StatusBadge
+              variant={isInProbation ? 'warning' : 'success'}
+              label={
+                profile?.employment?.employee_type ||
+                (isInProbation ? t('profile.probationEmp') : t('profile.activeAccount'))
+              }
+              showDot={false}
+            />
+            {profile && (
+              <StatusBadge
+                variant={isForeign ? 'warning' : 'neutral'}
+                label={isForeign ? t('profile.foreignPassport') : t('profile.thaiNational')}
+                showDot={false}
+              />
+            )}
+          </span>
+        </div>
+
+        <div className="hero-actions-row">
+          <input
+            ref={avatarInputRef}
+            type="file"
+            accept=".jpg,.jpeg,.png,.webp"
+            className="avatar-upload-input"
+            onChange={handleAvatarChange}
+            aria-label={t('profile.changeAvatar')}
+          />
+          <button
+            type="button"
+            className="btn btn-secondary avatar-upload-btn"
+            disabled={avatarUploading}
+            onClick={() => avatarInputRef.current?.click()}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg>
+            <span>{avatarUploading ? t('profile.avatarUploading') : t('profile.changeAvatar')}</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm hero-password-btn"
+            onClick={() => {
+              setActiveTab('security')
+              setRevealSensitive(false)
+              setRevealNotice('')
+            }}
+          >
+            {t('profile.changePassword')}
+          </button>
         </div>
       </section>
+
+      {avatarError && (
+        <ErrorMessage
+          error={avatarError}
+          showCode
+          onDismiss={() => setAvatarError(null)}
+        />
+      )}
 
       {error && (
         <ErrorMessage

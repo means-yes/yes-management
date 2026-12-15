@@ -228,6 +228,8 @@ export default function AdminAssetsPage() {
     warrantySoon: false,
   });
   const [rows, setRows] = useState([]);
+  const [page, setPage] = useState(1);
+  const perPage = 10;
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -290,6 +292,18 @@ export default function AdminAssetsPage() {
       cancelled = true;
     };
   }, [loadAssets]);
+
+  const updateFilters = useCallback((updater) => {
+    setFilters(updater);
+    setPage(1);
+  }, []);
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / perPage));
+  const currentPage = Math.min(page, totalPages);
+  const pagedRows = useMemo(
+    () => rows.slice((currentPage - 1) * perPage, currentPage * perPage),
+    [rows, currentPage, perPage],
+  );
 
   useEffect(() => {
     if (!editAsset && !qrAsset) return undefined;
@@ -585,7 +599,7 @@ export default function AdminAssetsPage() {
             type="button"
             className={`ast-kpi ${filters.status === item.key ? "ast-kpi--active" : ""}`}
             onClick={() =>
-              setFilters((prev) => ({ ...prev, status: item.key }))
+              updateFilters((prev) => ({ ...prev, status: item.key }))
             }
           >
             <span className="ast-kpi__label">{item.label}</span>
@@ -881,7 +895,7 @@ export default function AdminAssetsPage() {
                   placeholder={t('assets.admin.searchPlaceholder')}
                   value={filters.search}
                   onChange={(e) =>
-                    setFilters((p) => ({ ...p, search: e.target.value }))
+                    updateFilters((p) => ({ ...p, search: e.target.value }))
                   }
                 />
                 <select
@@ -890,7 +904,7 @@ export default function AdminAssetsPage() {
                   aria-label={t('assets.admin.typeFilterAria')}
                   value={filters.type}
                   onChange={(e) =>
-                    setFilters((p) => ({ ...p, type: e.target.value }))
+                    updateFilters((p) => ({ ...p, type: e.target.value }))
                   }
                 >
                   <option value="ALL">{t('assets.admin.allTypes')}</option>
@@ -906,7 +920,7 @@ export default function AdminAssetsPage() {
                   aria-label={t('assets.admin.statusFilterAria')}
                   value={filters.status}
                   onChange={(e) =>
-                    setFilters((p) => ({ ...p, status: e.target.value }))
+                    updateFilters((p) => ({ ...p, status: e.target.value }))
                   }
                 >
                   <option value="ALL">{t('assets.admin.allStatuses')}</option>
@@ -921,7 +935,7 @@ export default function AdminAssetsPage() {
                     type="checkbox"
                     checked={filters.warrantySoon}
                     onChange={(e) =>
-                      setFilters((p) => ({
+                      updateFilters((p) => ({
                         ...p,
                         warrantySoon: e.target.checked,
                       }))
@@ -936,7 +950,10 @@ export default function AdminAssetsPage() {
                     className="ast-select"
                     aria-label={t('assets.admin.companyAria')}
                     value={companyScope}
-                    onChange={(e) => setCompanyScope(e.target.value)}
+                    onChange={(e) => {
+                      setCompanyScope(e.target.value);
+                      setPage(1);
+                    }}
                   >
                     <option value="ALL">{t('assets.admin.allCompanies')}</option>
                     {MOCK_COMPANIES.map((c) => (
@@ -951,11 +968,35 @@ export default function AdminAssetsPage() {
 
             <DataTable
               columns={columns}
-              rows={rows}
+              rows={pagedRows}
               rowKey={(r) => r.id}
               loading={loading}
               emptyMessage={t('assets.admin.empty')}
             />
+
+            {!loading && rows.length > 0 && (
+              <div className="ast-pagination" role="navigation" aria-label={t('assets.admin.registryTitle')}>
+                <button
+                  type="button"
+                  className="ast-btn ast-btn--secondary ast-pagination__btn"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  {t('assets.admin.paginationPrev')}
+                </button>
+                <span className="ast-pagination__info">
+                  {t('assets.admin.paginationInfo', { page: currentPage, totalPages })}
+                </span>
+                <button
+                  type="button"
+                  className="ast-btn ast-btn--secondary ast-pagination__btn"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  {t('assets.admin.paginationNext')}
+                </button>
+              </div>
+            )}
           </section>
         </>
       )}

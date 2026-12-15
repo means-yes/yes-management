@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { changePassword } from '../../api/auth.js'
-import { ErrorMessage, FormField } from '../../components/common/index.js'
+import { ErrorMessage, FormField, PasswordInput, Toast } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import '../admin/users.css'
