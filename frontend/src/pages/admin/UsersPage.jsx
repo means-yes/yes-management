@@ -7,14 +7,12 @@ import {
   updateUserRole,
   updateUserStatus,
 } from '../../api/auth.js'
-import {
-  ConfirmDialog,
+import { ConfirmDialog,
   DataTable,
   ErrorMessage,
   FormField,
   StatusBadge,
-  Toast,
-} from '../../components/common/index.js'
+  Toast, SelectDropdown } from '../../components/common/index.js'
 import { ROLE_LABELS, ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -110,7 +108,7 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
           {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
 
           <FormField label={t('users.privModal.selectUser')} htmlFor={userSelectId} required>
-            <select
+            <SelectDropdown
               id={userSelectId}
               className="input-control"
               value={selectedUserId}
@@ -122,12 +120,12 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
                   {account.employee_code} — {account.full_name} ({ROLE_LABELS[account.role] || account.role})
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
           </FormField>
 
           <div className="pw-form-grid">
             <FormField label={t('users.privModal.selectRole')} htmlFor={roleSelectId} required>
-              <select
+              <SelectDropdown
                 id={roleSelectId}
                 className="input-control"
                 value={selectedRole}
@@ -143,7 +141,7 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
                     {ROLE_LABELS[code]}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField
@@ -151,7 +149,7 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
               htmlFor={scopeSelectId}
               required
             >
-              <select
+              <SelectDropdown
                 id={scopeSelectId}
                 className="input-control"
                 value={selectedRole === ROLES.SA ? 'ALL' : companyScope}
@@ -161,7 +159,7 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
                 <option value="ALL">{t('users.privModal.scopeAll')}</option>
                 <option value="C1">C1</option>
                 <option value="C2">C2</option>
-              </select>
+              </SelectDropdown>
             </FormField>
           </div>
 
@@ -421,7 +419,7 @@ export default function UsersPage() {
           return <StatusBadge variant="info" label={ROLE_LABELS[row.role] || row.role} showDot={false} />
         }
         return (
-          <select
+          <SelectDropdown
             aria-label={t('users.changeRoleAria', { name: row.full_name })}
             className="role-select"
             value={row.role}
@@ -433,7 +431,7 @@ export default function UsersPage() {
                 {ROLE_LABELS[code]}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
         )
       },
     },
@@ -652,7 +650,7 @@ export default function UsersPage() {
           searchPlaceholder={t('users.searchPlaceholder')}
           filters={
             <>
-              <select
+              <SelectDropdown
                 aria-label={t('users.filterRoleAria')}
                 className="filter-select"
                 value={roleFilter}
@@ -667,9 +665,9 @@ export default function UsersPage() {
                     {ROLE_LABELS[code]}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
 
-              <select
+              <SelectDropdown
                 aria-label={t('users.filterVerifyAria')}
                 className="filter-select"
                 value={verifyFilter}
@@ -681,9 +679,9 @@ export default function UsersPage() {
                 <option value="">{t('users.allVerify')}</option>
                 <option value="verified">{t('users.verified')}</option>
                 <option value="unverified">{t('users.unverified')}</option>
-              </select>
+              </SelectDropdown>
 
-              <select
+              <SelectDropdown
                 aria-label={t('users.filterStatusAria')}
                 className="filter-select"
                 value={activeFilter}
@@ -695,7 +693,7 @@ export default function UsersPage() {
                 <option value="">{t('users.allStatus')}</option>
                 <option value="active">{t('users.activeOpt')}</option>
                 <option value="inactive">{t('users.inactiveOpt')}</option>
-              </select>
+              </SelectDropdown>
             </>
           }
           pagination={{

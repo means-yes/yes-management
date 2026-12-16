@@ -7,13 +7,11 @@ import {
   normalizeSettingsError,
   updateLeaveType,
 } from '../../../api/settings.js'
-import {
-  ConfirmDialog,
+import { ConfirmDialog,
   DataTable,
   ErrorMessage,
   FormField,
-  StatusBadge,
-} from '../../../components/common/index.js'
+  StatusBadge, SelectDropdown } from '../../../components/common/index.js'
 
 const EMPTY_LEAVE_FORM = {
   name: '',
@@ -383,7 +381,7 @@ export default function LeaveTypesTab({ onSuccess }) {
             </FormField>
 
             <FormField label={t('settings.leaveFieldUnpaid')} htmlFor={`${idPrefix}-unpaid`}>
-              <select
+              <SelectDropdown
                 id={`${idPrefix}-unpaid`}
                 className="input-control"
                 value={form.unpaid_mode}
@@ -393,7 +391,7 @@ export default function LeaveTypesTab({ onSuccess }) {
                 <option value="none">{t('settings.leaveOptUnpaidNone')}</option>
                 <option value="limit">{t('settings.leaveOptUnpaidLimit')}</option>
                 <option value="unlimited">{t('settings.leaveOptUnpaidUnlimited')}</option>
-              </select>
+              </SelectDropdown>
             </FormField>
 
             {form.unpaid_mode === 'limit' && (
@@ -438,7 +436,7 @@ export default function LeaveTypesTab({ onSuccess }) {
             </FormField>
 
             <FormField label={t('settings.leaveFieldOverlap')} htmlFor={`${idPrefix}-overlap`}>
-              <select
+              <SelectDropdown
                 id={`${idPrefix}-overlap`}
                 className="input-control"
                 value={form.team_overlap_ok}
@@ -447,11 +445,11 @@ export default function LeaveTypesTab({ onSuccess }) {
               >
                 <option value="true">{t('settings.leaveOptOverlapOk')}</option>
                 <option value="false">{t('settings.leaveOptOverlapNo')}</option>
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField label={t('settings.leaveFieldProbation')} htmlFor={`${idPrefix}-probation`}>
-              <select
+              <SelectDropdown
                 id={`${idPrefix}-probation`}
                 className="input-control"
                 value={form.probation_exempt}
@@ -460,11 +458,11 @@ export default function LeaveTypesTab({ onSuccess }) {
               >
                 <option value="true">{t('settings.leaveOptProbationOk')}</option>
                 <option value="false">{t('settings.leaveOptProbationNo')}</option>
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField label={t('settings.leaveFieldHolidays')} htmlFor={`${idPrefix}-holidays`}>
-              <select
+              <SelectDropdown
                 id={`${idPrefix}-holidays`}
                 className="input-control"
                 value={form.counts_holidays}
@@ -473,7 +471,7 @@ export default function LeaveTypesTab({ onSuccess }) {
               >
                 <option value="false">{t('settings.leaveOptHolidaysWorkOnly')}</option>
                 <option value="true">{t('settings.leaveOptHolidaysInclude')}</option>
-              </select>
+              </SelectDropdown>
             </FormField>
           </div>
 

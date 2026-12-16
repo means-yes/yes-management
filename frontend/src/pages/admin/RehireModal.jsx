@@ -7,7 +7,7 @@ import {
   rehireEmployee,
 } from '../../api/employees.js'
 import { getSystemSettings } from '../../api/settings.js'
-import { DateInput, ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import { DateInput, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 
@@ -155,7 +155,7 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
 
   const selectField = (name, label, items, { required = false, valueKey = 'id', labelKey = 'name', placeholder, onChange } = {}) => (
     <FormField label={label} htmlFor={`${baseId}-${name}`} required={required} error={firstError(fieldErrors[name])}>
-      <select
+      <SelectDropdown
         id={`${baseId}-${name}`}
         className="input-control"
         value={form[name]}
@@ -172,7 +172,7 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
             </option>
           )
         })}
-      </select>
+      </SelectDropdown>
     </FormField>
   )
 

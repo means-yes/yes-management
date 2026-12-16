@@ -1,3 +1,4 @@
+import { SelectDropdown } from '../common/index.js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ASSET_REQUEST_TYPES,
@@ -225,7 +226,7 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
             {t('assets.approvals.sub')}
           </p>
         </div>
-        <select
+        <SelectDropdown
           className="ast-select"
           aria-label={t('assets.approvals.filterAria')}
           value={statusFilter}
@@ -235,7 +236,7 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
           <option value="approved">{t('assets.reqStatus.approved')}</option>
           <option value="rejected">{t('assets.reqStatus.rejected')}</option>
           <option value="all">{t('assets.approvals.allStatuses')}</option>
-        </select>
+        </SelectDropdown>
       </div>
 
       {error && <ErrorMessage error={error} showCode onRetry={loadData} />}
@@ -300,7 +301,7 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
               <div className="ast-form-grid ast-form-grid--2">
                 <div className="ast-field">
                   <label htmlFor="ast-ret-status">{t('assets.approvals.returnedStatus')}</label>
-                  <select
+                  <SelectDropdown
                     id="ast-ret-status"
                     className="ast-select"
                     value={returnedStatus}
@@ -309,7 +310,7 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
                     <option value="available">{t('assets.approvals.optAvailable')}</option>
                     <option value="repair">{t('assets.approvals.optRepair')}</option>
                     <option value="retired">{t('assets.approvals.optRetired')}</option>
-                  </select>
+                  </SelectDropdown>
                 </div>
                 <div className="ast-field">
                   <label htmlFor="ast-ret-cond">{t('assets.approvals.returnedCondition')}</label>
@@ -324,7 +325,7 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
                 {selected.type === 'replace' && (
                   <div className="ast-field ast-field--full">
                     <label htmlFor="ast-rep-asset">{t('assets.approvals.replacementLabel')}</label>
-                    <select
+                    <SelectDropdown
                       id="ast-rep-asset"
                       className="ast-select"
                       value={replacementId}
@@ -338,7 +339,7 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
                           {a.asset_code} — {a.name}
                         </option>
                       ))}
-                    </select>
+                    </SelectDropdown>
                   </div>
                 )}
               </div>

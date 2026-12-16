@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { createTeam, deleteTeam, updateTeam } from '../../../api/organization.js'
 import { useLang } from '../../../contexts/languageContextValue.js'
-import {
-  ConfirmDialog,
+import { ConfirmDialog,
   DataTable,
   ErrorMessage,
   FormField,
-  StatusBadge,
-} from '../../../components/common/index.js'
+  StatusBadge, SelectDropdown } from '../../../components/common/index.js'
 import '../organization.css'
 import '../users.css'
 
@@ -291,7 +289,7 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
               required
               error={fieldErrors.company_id}
             >
-              <select
+              <SelectDropdown
                 id="tf-company"
                 className="input-control"
                 value={activeCompanyId}
@@ -306,7 +304,7 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
                     {c.name} — {c.branch}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField label={t('organization.teamNameLabel')} htmlFor="tf-name" required error={fieldErrors.name}>
@@ -327,7 +325,7 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
               htmlFor="tf-lead"
               error={fieldErrors.lead_employee_id}
             >
-              <select
+              <SelectDropdown
                 id="tf-lead"
                 className="input-control"
                 value={leadEmployeeId}
@@ -340,7 +338,7 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
                     {cand.employee_code} {cand.full_name}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
           </div>
 

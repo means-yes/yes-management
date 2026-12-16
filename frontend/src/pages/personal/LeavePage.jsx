@@ -12,7 +12,7 @@ import {
   normalizeLeaveTypeRule,
 } from '../../api/leaves.js'
 import { listLeaveTypes } from '../../api/settings.js'
-import { ConfirmDialog, DataTable, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { ConfirmDialog, DataTable, ErrorMessage, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import EditLeaveReasonModal from '../../components/leave/EditLeaveReasonModal.jsx'
 import LeavePolicyModal from '../../components/leave/LeavePolicyModal.jsx'
 import LeaveQuotaCards from '../../components/leave/LeaveQuotaCards.jsx'
@@ -422,7 +422,7 @@ export default function LeavePage() {
             <label htmlFor={yearFilterId} className="sr-only">
               {t('leave.page.filterYearAria')}
             </label>
-            <select
+            <SelectDropdown
               id={yearFilterId}
               className="input-control lq-touch-input"
               aria-label={t('leave.page.filterYearAria')}
@@ -438,12 +438,12 @@ export default function LeavePage() {
                   {t('leave.page.yearOption', { year: yr })}
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
 
             <label htmlFor={statusFilterId} className="sr-only">
               {t('leave.page.filterStatusAria')}
             </label>
-            <select
+            <SelectDropdown
               id={statusFilterId}
               className="input-control lq-touch-input"
               aria-label={t('leave.page.filterStatusAria')}
@@ -461,7 +461,7 @@ export default function LeavePage() {
               {LEAVE_CANCEL_ENABLED && (
                 <option value="cancelled">{t('leave.status.cancelled')}</option>
               )}
-            </select>
+            </SelectDropdown>
           </div>
         </div>
 

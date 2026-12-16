@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { listAuditLogs, normalizeSettingsError } from '../../api/settings.js'
-import { DataTable, DateInput, ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { DataTable, DateInput, ErrorMessage, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import './settings.css'
 
@@ -746,7 +746,7 @@ export default function AuditLogPage() {
             />
           </div>
 
-          <select
+          <SelectDropdown
             className="input-control audit-filter-select"
             aria-label={t('auditLog.filterTableAria')}
             value={filters.target_table}
@@ -758,9 +758,9 @@ export default function AuditLogPage() {
                 {tableName}
               </option>
             ))}
-          </select>
+          </SelectDropdown>
 
-          <select
+          <SelectDropdown
             className="input-control audit-filter-select"
             aria-label={t('auditLog.filterActionAria')}
             value={filters.action}
@@ -770,7 +770,7 @@ export default function AuditLogPage() {
             <option value="create">{t('auditLog.actionCreate')}</option>
             <option value="update">{t('auditLog.actionUpdate')}</option>
             <option value="delete">{t('auditLog.actionDelete')}</option>
-          </select>
+          </SelectDropdown>
         </div>
 
         <DataTable

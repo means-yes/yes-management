@@ -7,7 +7,7 @@ import {
   updateSystemSettings,
 } from '../../../api/settings.js'
 import { UPCOMING_ALERTS_ENABLED } from '../../../components/calendar/useCalendarEvents.js'
-import { ConfirmDialog, ErrorMessage, FormField } from '../../../components/common/index.js'
+import { ConfirmDialog, ErrorMessage, FormField, SelectDropdown } from '../../../components/common/index.js'
 
 const EMPTY_FORM = {
   work_start: '',
@@ -315,7 +315,7 @@ export default function CompanyRulesTab({ onSuccess }) {
         <div className="settings-section-actions">
           <label className="settings-company-picker" htmlFor={`${idPrefix}-company`}>
             <span>{t('settings.rulesCompanyPickerLabel')}</span>
-            <select
+            <SelectDropdown
               id={`${idPrefix}-company`}
               className="input-control"
               value={selectedCompanyId}
@@ -331,7 +331,7 @@ export default function CompanyRulesTab({ onSuccess }) {
                   </option>
                 ))
               )}
-            </select>
+            </SelectDropdown>
           </label>
 
           <button

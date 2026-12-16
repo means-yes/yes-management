@@ -1,3 +1,4 @@
+import { SelectDropdown } from '../common/index.js'
 import { useEffect, useId, useMemo, useState } from 'react'
 import {
   formatDays,
@@ -225,7 +226,7 @@ export default function LeaveQuotaTable({
             <label htmlFor={yearSelectId} className="sr-only">
               {t('leaveQuota.selectYear')}
             </label>
-            <select
+            <SelectDropdown
               id={yearSelectId}
               className="input-control lq-year-select"
               aria-label={t('leaveQuota.selectYear')}
@@ -238,7 +239,7 @@ export default function LeaveQuotaTable({
                   {t('leaveQuota.yearOption', { year: yr })}
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
           </div>
         )}
       </div>

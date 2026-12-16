@@ -18,7 +18,7 @@ import { listCompanies } from '../../api/organization.js'
 import CalendarIcon from '../../components/calendar/CalendarIcon.jsx'
 import UpcomingEventsBanner from '../../components/calendar/UpcomingEventsBanner.jsx'
 import { eventDetail, eventKey, groupEventsByDate, leaveText, useCompanyCalendarEvents } from '../../components/calendar/useCalendarEvents.js'
-import { ConfirmDialog, DataTable, DateInput, ErrorMessage, FormField, StatusBadge, Toast } from '../../components/common/index.js'
+import { ConfirmDialog, DataTable, DateInput, ErrorMessage, FormField, StatusBadge, Toast, SelectDropdown } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 // ปฏิทินรายเดือนใช้สไตล์ช่องและ icon เดียวกับหน้าลงเวลา (att-hm-*)
@@ -130,13 +130,13 @@ export default function HolidaysPage() {
             ))}
           </div>
           {isSA && companies.length > 1 && (
-            <select className="input-control emp-search" aria-label={t('holidays.selectCompanyAria')} value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+            <SelectDropdown className="input-control emp-search" aria-label={t('holidays.selectCompanyAria')} value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
               {companies.map((c) => (
                 <option key={c.id} value={String(c.id)}>
                   {c.label || `${c.name} — ${c.branch}`}
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
           )}
         </div>
 
@@ -359,11 +359,11 @@ function CalendarTab({ companyId }) {
           </div>
           <label className="hol-show">
             <span>{t('calendarEvents.showLabel')}</span>
-            <select className="input-control" value={show} onChange={(e) => setShow(e.target.value)}>
+            <SelectDropdown className="input-control" value={show} onChange={(e) => setShow(e.target.value)}>
               {SHOW_OPTIONS.map(([id, key]) => (
                 <option key={id} value={id}>{t(key)}</option>
               ))}
-            </select>
+            </SelectDropdown>
           </label>
           {view === 'month' && (
             <div className="hcal-nav">
@@ -864,11 +864,11 @@ function CalendarDetail({ calendar, busy, editable, run, onDeleted, form, setFor
               />
             </FormField>
             <FormField label={t('holidays.colType')} htmlFor="h-type" required error={holidayErrors?.type}>
-              <select id="h-type" className="input-control" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+              <SelectDropdown id="h-type" className="input-control" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
                 {['public', 'substitute', 'company'].map((value) => (
                   <option key={value} value={value}>{getTypeLabel(value, t)}</option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
           </div>
           <div className="org-form-actions">

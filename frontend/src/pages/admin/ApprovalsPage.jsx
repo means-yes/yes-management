@@ -2,13 +2,11 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { approvalsApi, openAttachment } from '../../api/approvals.js'
 import { listAllAssetRequests } from '../../api/assets.js'
-import {
-  ConfirmDialog,
+import { ConfirmDialog,
   DataTable,
   ErrorMessage,
   LoadingState,
-  StatusBadge,
-} from '../../components/common/index.js'
+  StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate, formatTime } from '../attendanceFormat.js'
@@ -453,8 +451,8 @@ export default function ApprovalsPage() {
       {meta && (
         <section className="att-kpis" aria-label={t('approvals.kpiAria')}>
           <Kpi label={t('approvals.kpiTotal')} value={meta.total} tone="info" />
-          <Kpi label={t('approvals.kpiLeave')} value={leaveCount} />
-          <Kpi label={t('approvals.kpiTime')} value={timeCount} />
+          <Kpi label={t('approvals.kpiLeave')} value={leaveCount} tone="warning" />
+          <Kpi label={t('approvals.kpiTime')} value={timeCount} tone="success" />
           <Kpi
             label={t('approvals.kpiOverdue')}
             value={overdueCount}
@@ -591,7 +589,7 @@ export default function ApprovalsPage() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
                 {activeTab !== 'history' && (
-                  <select
+                  <SelectDropdown
                     id={statusSelectId}
                     className="input-control apr-touch-input"
                     aria-label={t('approvals.colStatus')}
@@ -604,7 +602,7 @@ export default function ApprovalsPage() {
                       </option>
                     ))}
                     <option value="all">{t('approvals.allStatuses')}</option>
-                  </select>
+                  </SelectDropdown>
                 )}
                 <input
                   id={monthInputId}

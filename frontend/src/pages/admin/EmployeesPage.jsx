@@ -9,7 +9,7 @@ import {
   listPositions,
   listTeams,
 } from '../../api/organization.js'
-import { DataTable, ErrorMessage, StatusBadge, Toast, ConfirmDialog } from '../../components/common/index.js'
+import { DataTable, ErrorMessage, StatusBadge, Toast, ConfirmDialog, SelectDropdown } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -389,7 +389,7 @@ export default function EmployeesPage() {
   const filterControls = (
     <>
       {isSuperAdmin && (
-        <select
+        <SelectDropdown
           className="filter-select"
           value={companyId}
           onChange={(e) => handleCompanyFilterChange(e.target.value)}
@@ -401,11 +401,11 @@ export default function EmployeesPage() {
               {c.name} — {c.branch}
             </option>
           ))}
-        </select>
+        </SelectDropdown>
       )}
 
       {!isLeadReadOnly && (
-        <select
+        <SelectDropdown
           className="filter-select"
           value={teamId}
           onChange={(e) => handleTeamFilterChange(e.target.value)}
@@ -417,10 +417,10 @@ export default function EmployeesPage() {
               {team.name}
             </option>
           ))}
-        </select>
+        </SelectDropdown>
       )}
 
-      <select
+      <SelectDropdown
         className="filter-select"
         value={employeeType}
         onChange={(e) => handleEmployeeTypeChange(e.target.value)}
@@ -432,7 +432,7 @@ export default function EmployeesPage() {
             {employeeTypeText(type)}
           </option>
         ))}
-      </select>
+      </SelectDropdown>
 
       <label className="emp-chk-wrap">
         <input

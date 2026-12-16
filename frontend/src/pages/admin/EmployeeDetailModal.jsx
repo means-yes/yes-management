@@ -15,7 +15,7 @@ import {
   roundHalfDay,
 } from '../../api/leaveQuota.js'
 import { getSystemSettings } from '../../api/settings.js'
-import { DateInput, ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import { DateInput, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 import { useLang } from '../../contexts/languageContextValue.js'
 
@@ -618,7 +618,7 @@ function EmployeeDetailModalContent({
                   </FormField>
 
                   <FormField label={t('employees.createForm.titlePrefix')} htmlFor={`${baseId}-d-prefix`}>
-                    <select
+                    <SelectDropdown
                       id={`${baseId}-d-prefix`}
                       className="input-control"
                       value={form.title_prefix}
@@ -630,7 +630,7 @@ function EmployeeDetailModalContent({
                           {p}
                         </option>
                       ))}
-                    </select>
+                    </SelectDropdown>
                   </FormField>
 
                   <FormField
@@ -711,7 +711,7 @@ function EmployeeDetailModalContent({
 
                   <FormField label={t('employees.createForm.gender')} htmlFor={`${baseId}-d-gender`}>
                     {canManage ? (
-                      <select
+                      <SelectDropdown
                         id={`${baseId}-d-gender`}
                         className="input-control"
                         value={form.gender}
@@ -722,7 +722,7 @@ function EmployeeDetailModalContent({
                             {g.text}
                           </option>
                         ))}
-                      </select>
+                      </SelectDropdown>
                     ) : (
                       <input
                         id={`${baseId}-d-gender`}
@@ -1001,7 +1001,7 @@ function EmployeeDetailModalContent({
                   </div>
 
                   <FormField label={t('employees.createForm.team')} htmlFor={`${baseId}-o-team`}>
-                    <select
+                    <SelectDropdown
                       id={`${baseId}-o-team`}
                       className="input-control"
                       value={form.team_id}
@@ -1013,11 +1013,11 @@ function EmployeeDetailModalContent({
                           {t.name}
                         </option>
                       ))}
-                    </select>
+                    </SelectDropdown>
                   </FormField>
 
                   <FormField label={t('employees.createForm.position')} htmlFor={`${baseId}-o-pos`}>
-                    <select
+                    <SelectDropdown
                       id={`${baseId}-o-pos`}
                       className="input-control"
                       value={form.position_id}
@@ -1029,7 +1029,7 @@ function EmployeeDetailModalContent({
                           {p.name}
                         </option>
                       ))}
-                    </select>
+                    </SelectDropdown>
                   </FormField>
 
                   <FormField
@@ -1037,7 +1037,7 @@ function EmployeeDetailModalContent({
                     htmlFor={`${baseId}-o-etype`}
                     error={fieldErrors['employment.employee_type']}
                   >
-                    <select
+                    <SelectDropdown
                       id={`${baseId}-o-etype`}
                       className="input-control"
                       value={form.employee_type}
@@ -1049,11 +1049,11 @@ function EmployeeDetailModalContent({
                           {optionText('employee_types', type)}
                         </option>
                       ))}
-                    </select>
+                    </SelectDropdown>
                   </FormField>
 
                   <FormField label={t('employees.detailModal.employmentType')} htmlFor={`${baseId}-o-empmode`}>
-                    <select
+                    <SelectDropdown
                       id={`${baseId}-o-empmode`}
                       className="input-control"
                       value={form.employment_type}
@@ -1065,7 +1065,7 @@ function EmployeeDetailModalContent({
                           {optionText('employment_types', type)}
                         </option>
                       ))}
-                    </select>
+                    </SelectDropdown>
                   </FormField>
 
                   <FormField label={t('employees.createForm.startDate')} htmlFor={`${baseId}-o-start`}>
@@ -1086,7 +1086,7 @@ function EmployeeDetailModalContent({
                         : t('employees.createForm.officeHelper')
                     }
                   >
-                    <select
+                    <SelectDropdown
                       id={`${baseId}-o-loc`}
                       className="input-control"
                       value={form.work_place}
@@ -1100,7 +1100,7 @@ function EmployeeDetailModalContent({
                             : o.text}
                         </option>
                       ))}
-                    </select>
+                    </SelectDropdown>
                   </FormField>
 
                   <FormField
@@ -1144,7 +1144,7 @@ function EmployeeDetailModalContent({
                   <div className="emp-form-grid__full">
                     <FormField label={t('employees.createForm.calendar')} htmlFor={`${baseId}-o-cal`}>
                       {canManage && calendars.length > 0 ? (
-                        <select
+                        <SelectDropdown
                           id={`${baseId}-o-cal`}
                           className="input-control"
                           value={form.calendar_id}
@@ -1155,7 +1155,7 @@ function EmployeeDetailModalContent({
                               {c.name}
                             </option>
                           ))}
-                        </select>
+                        </SelectDropdown>
                       ) : (
                         <input
                           id={`${baseId}-o-cal`}

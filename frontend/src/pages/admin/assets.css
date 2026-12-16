@@ -575,3 +575,88 @@
   font-weight: 600;
   color: var(--text-secondary);
 }
+
+/* Custom Right-Aligned Company Dropdown (.ast-dd) ไม่ทะลุขอบขวาของจอ */
+.ast-dd {
+  position: relative;
+  display: inline-block;
+}
+
+.ast-dd__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 140px;
+  max-width: 240px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ast-dd__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ast-dd__chev {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+}
+
+.ast-dd__btn--open .ast-dd__chev {
+  transform: rotate(180deg);
+}
+
+.ast-dd__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 50;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 24px));
+  max-height: 220px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ast-dd__opt {
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ast-dd__opt:hover {
+  background-color: var(--bg-sidebar-hover);
+}
+
+.ast-dd__opt--active {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-text-dark);
+  font-weight: 600;
+}

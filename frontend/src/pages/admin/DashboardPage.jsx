@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
-import { DataTable, DateInput, ErrorMessage, LoadingState, StatusBadge } from '../../components/common/index.js'
+import { DataTable, DateInput, ErrorMessage, LoadingState, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -1066,7 +1066,7 @@ export default function DashboardPage() {
               <label htmlFor={chartScopeId} className="dash-filter-label">
                 {t('dashboard.viewMode')}
               </label>
-              <select
+              <SelectDropdown
                 id={chartScopeId}
                 className="dash-select"
                 value={chartScope}
@@ -1075,7 +1075,7 @@ export default function DashboardPage() {
                 {!isLead && <option value="all">{t('dashboard.scopeAll')}</option>}
                 <option value="team">{t('dashboard.scopeTeam')}</option>
                 <option value="person">{t('dashboard.scopePerson')}</option>
-              </select>
+              </SelectDropdown>
               <label htmlFor={resignedChkId} className="dash-chk-label">
                 <input
                   id={resignedChkId}
@@ -1248,7 +1248,7 @@ export default function DashboardPage() {
                   <label className="sr-only" htmlFor={quotaTeamId}>
                     {t('dashboard.colTeam')}
                   </label>
-                  <select
+                  <SelectDropdown
                     id={quotaTeamId}
                     className="dash-select"
                     value={quotaTeamFilter}
@@ -1263,13 +1263,13 @@ export default function DashboardPage() {
                         {name}
                       </option>
                     ))}
-                  </select>
+                  </SelectDropdown>
                 </>
               )}
               <label className="sr-only" htmlFor={quotaRoleId}>
                 Role
               </label>
-              <select
+              <SelectDropdown
                 id={quotaRoleId}
                 className="dash-select"
                 value={quotaRoleFilter}
@@ -1284,11 +1284,11 @@ export default function DashboardPage() {
                     {t(`roles.${code}`)}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
               <label className="sr-only" htmlFor={quotaEligibilityId}>
                 {t('dashboard.colEligibility')}
               </label>
-              <select
+              <SelectDropdown
                 id={quotaEligibilityId}
                 className="dash-select"
                 value={quotaEligibilityFilter}
@@ -1303,7 +1303,7 @@ export default function DashboardPage() {
                     {t(`dashboard.eligibility.${key}`)}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </div>
           }
           pagination={{

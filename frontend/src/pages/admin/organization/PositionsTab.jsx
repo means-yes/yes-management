@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { createPosition, deletePosition, updatePosition } from '../../../api/organization.js'
 import { useLang } from '../../../contexts/languageContextValue.js'
-import {
-  ConfirmDialog,
+import { ConfirmDialog,
   DataTable,
   ErrorMessage,
   FormField,
-  StatusBadge,
-} from '../../../components/common/index.js'
+  StatusBadge, SelectDropdown } from '../../../components/common/index.js'
 import '../organization.css'
 import '../users.css'
 
@@ -161,7 +159,7 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
               required
               error={fieldErrors.company_id}
             >
-              <select
+              <SelectDropdown
                 id="pf-company"
                 className="input-control"
                 value={activeCompanyId}
@@ -173,7 +171,7 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
                     {c.name} — {c.branch}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField label={t('organization.colPositionName')} htmlFor="pf-name" required error={fieldErrors.name}>

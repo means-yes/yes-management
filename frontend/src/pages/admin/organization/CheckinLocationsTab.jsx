@@ -5,12 +5,10 @@ import {
   updateOfficeLocation,
 } from '../../../api/organization.js'
 import { useLang } from '../../../contexts/languageContextValue.js'
-import {
-  ConfirmDialog,
+import { ConfirmDialog,
   ErrorMessage,
   FormField,
-  StatusBadge,
-} from '../../../components/common/index.js'
+  StatusBadge, SelectDropdown } from '../../../components/common/index.js'
 import AddressPinSearch from './AddressPinSearch.jsx'
 import GoogleMapPicker from './GoogleMapPicker.jsx'
 import '../organization.css'
@@ -243,7 +241,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
               required
               error={fieldErrors.company_id}
             >
-              <select
+              <SelectDropdown
                 id="loc-company"
                 className="input-control"
                 value={form.company_id}
@@ -259,7 +257,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                     {c.name} — {c.branch}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField
