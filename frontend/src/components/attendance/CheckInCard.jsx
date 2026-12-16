@@ -300,15 +300,21 @@ export default function CheckInCard({
 
       <div className="att-clock-row">
         <div className="att-clock-main-row">
-          <span className="att-clock-label">{t('checkInCard.serverClockLabel')}</span>
+          <span className="att-clock-label">{t('checkInCard.todayAttendance')}</span>
           <span className="att-clock-value" aria-live="off">
-            {formatServerClock(clock)}
+            {dateDisplay}
           </span>
         </div>
 
         <div className="att-clock-bottom-row">
           <div className="att-clock-box">
-            <span className="att-clock-date">{dateDisplay}</span>
+            <span className="att-clock-date" aria-live="off">
+              {hasCheckedIn && hasCheckedOut
+                ? `${checkInHm || today.check_in_at} - ${checkOutHm || today.check_out_at}`
+                : hasCheckedIn
+                  ? `${checkInHm || today.check_in_at} - ${t('checkInCard.nowLabel')}`
+                  : formatServerClock(clock)}
+            </span>
             <span className="att-clock-sub">
               {t('checkInCard.todayStatus')}{' '}
               {isHoliday ? (
@@ -320,71 +326,72 @@ export default function CheckInCard({
           </div>
 
           <div className="att-clock-actions">
-          {isHoliday ? (
-            <>
-              <button type="button" className="att-btn att-btn--primary" disabled title={t('checkInCard.holidayClosed')}>
-                {t('checkInCard.holidayClosed')}
-              </button>
-              <button type="button" className="att-btn att-btn--secondary" disabled title={t('checkInCard.holidayClosed')}>
-                {t('checkInCard.checkOutBtn')}
-              </button>
-            </>
-          ) : !hasCheckedIn ? (
-            <button
-              type="button"
-              className="att-btn att-btn--primary"
-              disabled={submitting || beforeCheckinOpen}
-              onClick={handleCheckIn}
-              title={beforeCheckinOpen ? t('checkInCard.checkInOpensTitle', { time: rules.checkin_open_time }) : undefined}
-            >
-              {submitting
-                ? t('checkInCard.saving')
-                : beforeCheckinOpen
-                  ? t('checkInCard.checkInOpensAt', { time: rules.checkin_open_time })
-                  : t('checkInCard.checkInBtn')}
-            </button>
-          ) : (
-            <button type="button" className="att-btn att-btn--success" disabled>
-              {t('checkInCard.checkedInAt', { time: today.check_in_at })}
-            </button>
-          )}
-
-          {!isHoliday && (
-          <button
-            type="button"
-            className="att-btn att-btn--secondary"
-            disabled={!hasCheckedIn || hasCheckedOut || submitting || beforeCheckoutOpen}
-            onClick={handleCheckOut}
-            title={beforeCheckoutOpen ? t('checkInCard.checkOutOpensTitle', { time: rules.checkout_open_time }) : undefined}
-          >
-            {hasCheckedOut
-              ? t('checkInCard.checkedOutAt', { time: today.check_out_at })
-              : submitting && hasCheckedIn
-                ? t('checkInCard.saving')
-                : hasCheckedIn && beforeCheckoutOpen
-                  ? t('checkInCard.checkOutOpensAt', { time: rules.checkout_open_time })
-                  : t('checkInCard.checkOutBtn')}
-          </button>
-          )}
+            {isHoliday ? (
+              <>
+                <button type="button" className="att-btn att-btn--primary" disabled title={t('checkInCard.holidayClosed')}>
+                  {t('checkInCard.holidayClosed')}
+                </button>
+                <button type="button" className="att-btn att-btn--secondary" disabled title={t('checkInCard.holidayClosed')}>
+                  {t('checkInCard.checkOutBtn')}
+                </button>
+              </>
+            ) : !hasCheckedIn ? (
+              <>
+                <button
+                  type="button"
+                  className="att-btn att-btn--primary"
+                  disabled={submitting || beforeCheckinOpen}
+                  onClick={handleCheckIn}
+                  title={beforeCheckinOpen ? t('checkInCard.checkInOpensTitle', { time: rules.checkin_open_time }) : undefined}
+                >
+                  {submitting
+                    ? t('checkInCard.saving')
+                    : beforeCheckinOpen
+                      ? t('checkInCard.checkInOpensAt', { time: rules.checkin_open_time })
+                      : t('checkInCard.checkInBtn')}
+                </button>
+                <button type="button" className="att-btn att-btn--secondary" disabled>
+                  {t('checkInCard.checkOutBtn')}
+                </button>
+              </>
+            ) : !hasCheckedOut ? (
+              <>
+                <button
+                  type="button"
+                  className="att-btn att-btn--primary"
+                  disabled={submitting || beforeCheckoutOpen}
+                  onClick={handleCheckOut}
+                  title={beforeCheckoutOpen ? t('checkInCard.checkOutOpensTitle', { time: rules.checkout_open_time }) : undefined}
+                >
+                  {submitting
+                    ? t('checkInCard.saving')
+                    : beforeCheckoutOpen
+                      ? t('checkInCard.checkOutOpensAt', { time: rules.checkout_open_time })
+                      : t('checkInCard.checkOutBtn')}
+                </button>
+                <button type="button" className="att-btn att-btn--secondary" disabled>
+                  {t('checkInCard.checkedInCompact', { time: checkInHm || today.check_in_at })}
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="att-btn att-btn--secondary" disabled>
+                  {t('checkInCard.checkedInCompact', { time: checkInHm || today.check_in_at })}
+                </button>
+                <button type="button" className="att-btn att-btn--secondary" disabled>
+                  {t('checkInCard.checkedOutCompact', { time: checkOutHm || today.check_out_at })}
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
 
-      {/* สรุปเวลาเข้า / ออก / ชั่วโมงทำงานรวม (UI ใหม่) */}
-      <div
-        className="att-summary-kpi-grid"
-      >
-        <div className="att-mini-kpi">
-          <span className="att-mini-kpi__label">{t('checkInCard.checkInTime')}</span>
-          <span className="att-mini-kpi__value">{checkInHm || '-'}</span>
-        </div>
-        <div className="att-mini-kpi">
-          <span className="att-mini-kpi__label">{t('checkInCard.checkOutTime')}</span>
-          <span className="att-mini-kpi__value">{checkOutHm || '-'}</span>
-        </div>
+      {/* สรุปชั่วโมงทำงานรวม */}
+      <div className="att-summary-kpi-grid">
         <div className="att-mini-kpi">
           <span className="att-mini-kpi__label">{t('checkInCard.totalHours')}</span>
-          <span className="att-mini-kpi__value att-mini-kpi__value--success">{totalWorkingText}</span>
+          <span className="att-mini-kpi__value">{totalWorkingText}</span>
         </div>
       </div>
 
@@ -474,8 +481,8 @@ export default function CheckInCard({
             </p>
 
             <div className="dialog-panel__actions">
-              <button type="button" className="btn btn-primary" onClick={() => setShowConditionsModal(false)}>
-                {t('common.close')}
+              <button type="button" className="btn btn-secondary" onClick={() => setShowConditionsModal(false)}>
+                {t('common.cancel')}
               </button>
             </div>
           </div>

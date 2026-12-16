@@ -330,6 +330,11 @@ function CalendarTab({ companyId }) {
           <button type="button" className="emp-chip" onClick={() => moveYear(-1)} aria-label={t('holidays.prevYearAria')}>‹</button>
           <span className="emp-chip emp-chip--active">{t('holidays.yearLabel', { year, beYear: year + 543 })}</span>
           <button type="button" className="emp-chip" onClick={() => moveYear(1)} aria-label={t('holidays.nextYearAria')}>›</button>
+          {year !== Number(todayIsoBangkok().slice(0, 4)) && (
+            <button type="button" className="emp-chip" onClick={goToday}>
+              {t('holidays.currentYearBtn')}
+            </button>
+          )}
         </div>
         <div className="emp-chips">
           {calendars.map((c) => (

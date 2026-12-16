@@ -450,13 +450,6 @@ export default function MyAssetsPage() {
                   {t("assets.my.scanSub")}
                 </p>
               </div>
-              <button
-                type="button"
-                className="ast-btn ast-btn--secondary"
-                onClick={() => setScanOpen(false)}
-              >
-                {t('assets.my.close')}
-              </button>
             </div>
 
             <form onSubmit={handleScanSubmit} className="ast-controls">
@@ -530,6 +523,15 @@ export default function MyAssetsPage() {
                 )}
               </div>
             )}
+            <div className="ast-form-foot" style={{ marginTop: "var(--space-3)" }}>
+              <button
+                type="button"
+                className="ast-btn ast-btn--secondary"
+                onClick={() => setScanOpen(false)}
+              >
+                {t('assets.my.cancel')}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -555,13 +557,6 @@ export default function MyAssetsPage() {
                   {t('assets.my.requestSub')}
                 </p>
               </div>
-              <button
-                type="button"
-                className="ast-btn ast-btn--secondary"
-                onClick={() => setReqModal(null)}
-              >
-                {t('assets.my.close')}
-              </button>
             </div>
 
             {formError && <ErrorMessage error={formError} showCode />}
@@ -677,13 +672,6 @@ export default function MyAssetsPage() {
                 <h2 className="ast-card__title">{t('assets.my.qrAria')}</h2>
                 <p className="ast-muted">{qrAsset.name}</p>
               </div>
-              <button
-                type="button"
-                className="ast-btn ast-btn--secondary"
-                onClick={() => setQrAsset(null)}
-              >
-                {t('assets.my.close')}
-              </button>
             </div>
             <div className="ast-qr-box">
               <AssetQrSvg code={qrAsset.asset_code} label={t("assets.my.qrTitle")} />
@@ -691,6 +679,15 @@ export default function MyAssetsPage() {
               <p className="ast-muted">
                 {t("assets.my.qrHolder", { company: qrAsset.company_name, holder: qrAsset.holder_name || t("assets.my.inStock") })}
               </p>
+            </div>
+            <div className="ast-form-foot">
+              <button
+                type="button"
+                className="ast-btn ast-btn--secondary"
+                onClick={() => setQrAsset(null)}
+              >
+                {t('assets.my.cancel')}
+              </button>
             </div>
           </div>
         </div>

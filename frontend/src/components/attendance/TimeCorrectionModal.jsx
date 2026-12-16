@@ -106,16 +106,6 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
           <h2 id={titleId} className="att-modal__title">
             {t('timeCorrection.title')}
           </h2>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="att-btn att-btn--secondary att-btn--sm"
-            disabled={submitting}
-            onClick={onClose}
-            aria-label={t('timeCorrection.closeAria')}
-          >
-            {t('common.close')}
-          </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>

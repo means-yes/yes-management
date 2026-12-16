@@ -509,15 +509,6 @@ function EmployeeDetailModalContent({
               </p>
             )}
           </div>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={onClose}
-            disabled={isBusy}
-          >
-            {t('common.close')}
-          </button>
         </div>
 
         {loading && (
@@ -1254,7 +1245,7 @@ function EmployeeDetailModalContent({
                   onClick={onClose}
                   disabled={saving}
                 >
-                  {t('common.close')}
+                  {t('common.cancel')}
                 </button>
                 {canManage && (
                   <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -1470,7 +1461,7 @@ function EmployeeDetailModalContent({
                         onClick={onClose}
                         disabled={adjustSaving}
                       >
-                        {t('common.close')}
+                        {t('common.cancel')}
                       </button>
                     </div>
                   </div>

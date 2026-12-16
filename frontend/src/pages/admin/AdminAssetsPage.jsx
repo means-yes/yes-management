@@ -1106,13 +1106,6 @@ export default function AdminAssetsPage() {
                   {editAsset.company_name} · {getTypeLabel(editAsset.type, t)}
                 </p>
               </div>
-              <button
-                type="button"
-                className="ast-btn ast-btn--secondary"
-                onClick={() => setEditAsset(null)}
-              >
-                {t('assets.admin.close')}
-              </button>
             </div>
 
             {editError && <ErrorMessage error={editError} showCode />}
@@ -1232,13 +1225,6 @@ export default function AdminAssetsPage() {
                 <h2 className="ast-card__title">{t('assets.admin.qrTitle')}</h2>
                 <p className="ast-muted">{qrAsset.name}</p>
               </div>
-              <button
-                type="button"
-                className="ast-btn ast-btn--secondary"
-                onClick={() => setQrAsset(null)}
-              >
-                {t('assets.admin.close')}
-              </button>
             </div>
             <div className="ast-qr-box">
               <AssetQrSvg code={qrAsset.asset_code} label={t("assets.my.qrTitle")} />
@@ -1252,6 +1238,15 @@ export default function AdminAssetsPage() {
                   ? t("assets.admin.warrantyPart", { date: formatDate(qrAsset.warranty_expires_at) })
                   : ""}
               </p>
+            </div>
+            <div className="ast-form-foot">
+              <button
+                type="button"
+                className="ast-btn ast-btn--secondary"
+                onClick={() => setQrAsset(null)}
+              >
+                {t('assets.admin.cancel')}
+              </button>
             </div>
           </div>
         </div>

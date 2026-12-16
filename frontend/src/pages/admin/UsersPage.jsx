@@ -104,14 +104,6 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
               {t('users.privModal.sub')}
             </div>
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={onClose}
-            disabled={submitting}
-          >
-            {t('users.closeBtn')}
-          </button>
         </div>
 
         <form className="priv-modal-body" onSubmit={handleSubmit} noValidate>

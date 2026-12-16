@@ -85,15 +85,6 @@ function EditLeaveReasonModalContent({
               {t('leave.editReason.remaining', { count: remainingEdits })}
             </p>
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm lq-touch-btn"
-            onClick={onClose}
-            disabled={submitting}
-            aria-label={t('leave.editReason.closeAria')}
-          >
-            {t('leave.editReason.close')}
-          </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>
