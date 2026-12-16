@@ -127,8 +127,13 @@ class EmployeeController extends Controller
         $data = EmployeeValidator::validate($request->all(), $request->user(), [1, 2, 3], EmployeeValidator::MODE_CREATE);
         $employee = EmployeeWriter::create($data, $request->user());
 
+        $email = $data['contact']['email'] ?? null;
+        $message = $email !== null
+            ? "เพิ่มพนักงาน {$employee->employee_code} เรียบร้อยแล้ว และส่งลิงก์ตั้งรหัสผ่านไปที่ {$email}"
+            : "เพิ่มพนักงาน {$employee->employee_code} เรียบร้อยแล้ว ยังไม่ได้สร้างบัญชีผู้ใช้ เพราะยังไม่ได้ระบุอีเมลบริษัท";
+
         return (new EmployeeDetailResource($employee->fresh(self::DETAIL_RELATIONS)))
-            ->additional(['message' => "เพิ่มพนักงาน {$employee->employee_code} เรียบร้อยแล้ว และส่งลิงก์ตั้งรหัสผ่านไปที่ {$data['contact']['email']}"])
+            ->additional(['message' => $message])
             ->response()->setStatusCode(201);
     }
 
@@ -182,6 +187,38 @@ class EmployeeController extends Controller
 
         return (new EmployeeDetailResource($target->fresh(self::DETAIL_RELATIONS)))
             ->additional(['message' => "รับ {$target->employee_code} กลับเข้าทำงานเรียบร้อยแล้ว (รหัสเดิม รอบการจ้างใหม่)"]);
+    }
+
+    /**
+     * ลบพนักงานถาวรพร้อมข้อมูลทั้งหมด route เปิดให้เฉพาะ Super admin (ADR-0006 ชั้นที่ 1)
+     * ห้ามลบตนเองและห้ามลบบัญชี Super admin และต้องพิมพ์รหัสพนักงานให้ตรงเพื่อยืนยัน (test-plan FD1–FD6)
+     */
+    public function forceDelete(Request $request, int $employee): JsonResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $target = $this->findVisible($request, $employee);
+
+        if ($target->id === $actor->employee_id) {
+            throw new ApiException(403, 'CANNOT_DELETE_SELF', 'ไม่สามารถลบข้อมูลพนักงานของตนเองได้');
+        }
+        if ($target->user?->isSuperAdmin()) {
+            throw new ApiException(403, 'CANNOT_DELETE_SUPER_ADMIN', 'ไม่สามารถลบพนักงานที่มีบทบาท Super admin ได้');
+        }
+
+        $data = $request->validate([
+            'confirm_code' => ['required', 'string', Rule::in([$target->employee_code])],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ], [
+            'confirm_code.required' => 'กรุณาพิมพ์รหัสพนักงานเพื่อยืนยันการลบ',
+            'confirm_code.*' => 'รหัสพนักงานที่พิมพ์ไม่ตรงกับพนักงานที่จะลบ',
+            'reason.max' => 'เหตุผลยาวได้ไม่เกิน 500 ตัวอักษร',
+        ]);
+
+        $code = $target->employee_code;
+        EmployeeWriter::forceDelete($target, $actor, $data['reason'] ?? null);
+
+        return response()->json(['message' => "ลบพนักงาน {$code} และข้อมูลทั้งหมดออกจากระบบถาวรเรียบร้อยแล้ว"]);
     }
 
     /** ผู้ลาออกซ่อนจากรายชื่อเป็นค่าเริ่มต้น (er-diagram.md EMPLOYEE.status) */

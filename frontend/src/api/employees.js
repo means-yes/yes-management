@@ -1,5 +1,5 @@
 import { getMe, isDevMockEnabled } from './auth.js'
-import { api, ApiError } from './client.js'
+import { api, ApiError, apiRequest } from './client.js'
 import {
   listCompanies,
   listOfficeLocations,
@@ -1490,10 +1490,11 @@ function toBackendPayload(payload, current = null) {
       registered: toBackendAddress(payload.addresses?.registered ?? current?.addresses?.registered),
     },
     // หน้าจอแก้ได้ผู้ติดต่อฉุกเฉินคนแรก คนอื่นที่มีอยู่ส่งกลับไปตามเดิม
+    // ผู้ติดต่อที่ทุกช่องว่าง = ไม่มีข้อมูล ไม่ส่ง (ฟอร์มเพิ่มพนักงานไม่บังคับกรอก 16 ธ.ค. 2569)
     emergency_contacts: [
       payload.emergency_contact || current?.emergency_contacts?.[0],
       ...(current?.emergency_contacts?.slice(1) || []),
-    ].filter(Boolean),
+    ].filter((person) => person && Object.values(person).some((value) => blankToNull(value))),
     employment,
   }
 }
@@ -1693,7 +1694,8 @@ export async function createEmployee(payload) {
       })
     }
 
-    const companyId = Number(payload?.org?.company_id)
+    // ไม่เลือกบริษัท = บริษัทของผู้บันทึก (เหมือน Backend EmployeeValidator::applyCreateDefaults)
+    const companyId = Number(payload?.org?.company_id) || Number(actor.company_id)
     if (actor.role !== 'SA' && companyId !== actor.company_id) {
       throw new ApiError({
         status: 403,
@@ -1711,7 +1713,8 @@ export async function createEmployee(payload) {
     const org = payload?.org || {}
     const employment = payload?.employment || {}
 
-    if (!['EMP', 'LEAD'].includes(account.role_code)) {
+    const roleCode = account.role_code || 'EMP'
+    if (!['EMP', 'LEAD'].includes(roleCode)) {
       throw new ApiError({
         status: 422,
         code: 'INVALID_ROLE_ASSIGNMENT',
@@ -1720,31 +1723,19 @@ export async function createEmployee(payload) {
       })
     }
 
-    if (!profile.first_name_th?.trim()) errors.first_name_th = ['กรุณาระบุชื่อ (ภาษาไทย)']
-    if (!profile.last_name_th?.trim()) errors.last_name_th = ['กรุณาระบุนามสกุล (ภาษาไทย)']
-    if (!profile.first_name_en?.trim()) errors.first_name_en = ['กรุณาระบุชื่อ (ภาษาอังกฤษ)']
-    if (!profile.last_name_en?.trim()) errors.last_name_en = ['กรุณาระบุนามสกุล (ภาษาอังกฤษ)']
-    if (!profile.birth_date) errors.birth_date = ['กรุณาระบุวันเดือนปีเกิด']
-    if (!account.email?.trim() || !account.email.includes('@')) {
-      errors.email = ['กรุณาระบุอีเมลบริษัทให้ถูกต้อง']
-    }
-    if (!contact.personal_phone?.trim()) errors.personal_phone = ['กรุณาระบุเบอร์โทรศัพท์มือถือ']
-    if (!org.company_id) errors.company_id = ['กรุณาเลือกบริษัทที่สังกัด']
-    if (!org.team_id) errors.team_id = ['กรุณาเลือกทีม / สังกัด']
-    if (!org.position_id) errors.position_id = ['กรุณาเลือกตำแหน่งงาน']
-    if (!org.location_id) errors.location_id = ['กรุณาเลือกสถานที่ทำงาน / จุดลงเวลา']
-    if (!org.start_date) errors.start_date = ['กรุณาระบุวันเริ่มงาน']
-    if (!employment.calendar_id) errors.calendar_id = ['กรุณาเลือกปฏิทินวันหยุด']
+    // ไม่บังคับกรอกทุกช่อง (16 ธ.ค. 2569) ตรวจเฉพาะรูปแบบของช่องที่กรอกแล้ว เหมือน Backend
+    const email = (account.email || '').trim()
+    if (email && !email.includes('@')) errors.email = ['รูปแบบอีเมลบริษัทไม่ถูกต้อง']
 
     const isForeign = profile.nationality_type === 'foreign'
     const cleanNationalId = String(profile.national_id || '').replace(/\D/g, '')
     const cleanPassportNo = String(profile.passport_no || '').trim().toUpperCase()
 
-    if (!isForeign && !/^\d{13}$/.test(cleanNationalId)) {
-      errors.national_id = ['กรุณาระบุเลขประจำตัวประชาชน 13 หลักให้ถูกต้อง']
+    if (!isForeign && cleanNationalId && !/^\d{13}$/.test(cleanNationalId)) {
+      errors.national_id = ['เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก']
     }
-    if (isForeign && (cleanPassportNo.length < 6 || cleanPassportNo.length > 20)) {
-      errors.passport_no = ['กรุณาระบุเลขหนังสือเดินทาง (6–20 ตัวอักษร)']
+    if (isForeign && cleanPassportNo && (cleanPassportNo.length < 6 || cleanPassportNo.length > 20)) {
+      errors.passport_no = ['เลขหนังสือเดินทางต้องมี 6–20 ตัวอักษร']
     }
 
     if (Object.keys(errors).length > 0) {
@@ -1756,11 +1747,12 @@ export async function createEmployee(payload) {
       })
     }
 
-    const workTimeCheck = await validateWorkTimeAgainstSettings(
-      companyId,
-      employment.work_in_time,
-      employment.work_out_time,
-    )
+    // เวลาเข้า-ออกงานที่เว้นว่าง ใช้เวลาทำงานของบริษัทจากหน้าตั้งค่า
+    const companySettings = (await getSystemSettings(companyId))?.data
+    const workInTime = employment.work_in_time || companySettings?.work_start || '09:30'
+    const workOutTime = employment.work_out_time || companySettings?.work_end || '18:30'
+    const startDate = org.start_date || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' })
+    const workTimeCheck = await validateWorkTimeAgainstSettings(companyId, workInTime, workOutTime)
     if (workTimeCheck.code) {
       throw new ApiError({
         status: 422,
@@ -1770,9 +1762,9 @@ export async function createEmployee(payload) {
       })
     }
 
-    // ตรวจซ้ำเลขบัตร / Passport / อีเมล
-    const emailLower = account.email.trim().toLowerCase()
-    if (mockEmployees.some((e) => e.account.email.toLowerCase() === emailLower)) {
+    // ตรวจซ้ำเลขบัตร / Passport / อีเมล (เฉพาะช่องที่กรอก)
+    const emailLower = email.toLowerCase()
+    if (emailLower && mockEmployees.some((e) => (e.account?.email || '').toLowerCase() === emailLower)) {
       throw new ApiError({
         status: 409,
         code: 'DUPLICATE_EMAIL',
@@ -1783,6 +1775,7 @@ export async function createEmployee(payload) {
 
     if (
       !isForeign &&
+      cleanNationalId &&
       mockEmployees.some((e) => String(e.sensitive_raw.national_id || '') === cleanNationalId)
     ) {
       throw new ApiError({
@@ -1795,6 +1788,7 @@ export async function createEmployee(payload) {
 
     if (
       isForeign &&
+      cleanPassportNo &&
       mockEmployees.some(
         (e) => String(e.sensitive_raw.passport_no || '').toUpperCase() === cleanPassportNo,
       )
@@ -1826,20 +1820,20 @@ export async function createEmployee(payload) {
 
     const created = {
       id: newId,
-      user_id: newId,
+      user_id: email ? newId : null,
       employee_code: newCode,
       status: 'active',
       profile: {
         nationality_type: isForeign ? 'foreign' : 'thai',
-        title_prefix: profile.title_prefix || 'นาย',
-        first_name_th: profile.first_name_th.trim(),
-        last_name_th: profile.last_name_th.trim(),
-        first_name_en: profile.first_name_en.trim(),
-        last_name_en: profile.last_name_en.trim(),
+        title_prefix: profile.title_prefix || null,
+        first_name_th: (profile.first_name_th || '').trim(),
+        last_name_th: (profile.last_name_th || '').trim(),
+        first_name_en: (profile.first_name_en || '').trim(),
+        last_name_en: (profile.last_name_en || '').trim(),
         nickname_th: (profile.nickname_th || '').trim(),
         nickname_en: (profile.nickname_en || '').trim(),
-        birth_date: profile.birth_date,
-        gender: profile.gender || 'male',
+        birth_date: profile.birth_date || null,
+        gender: profile.gender || null,
       },
       sensitive_raw: {
         national_id: isForeign ? null : cleanNationalId,
@@ -1849,7 +1843,7 @@ export async function createEmployee(payload) {
       contact: {
         work_phone: contact.work_phone || companyObj?.phone || '',
         personal_email: (contact.personal_email || '').trim(),
-        personal_phone: contact.personal_phone.trim(),
+        personal_phone: (contact.personal_phone || '').trim(),
         line_id: (contact.line_id || '').trim(),
       },
       addresses: {
@@ -1876,40 +1870,37 @@ export async function createEmployee(payload) {
         relationship: (emergency.relationship || '').trim(),
         phone: (emergency.phone || '').trim(),
       },
-      account: {
-        id: newId,
-        email: account.email.trim(),
-        role: account.role_code,
-        email_verified: false,
-        is_active: true,
-      },
+      // ไม่มีอีเมลบริษัท = ยังไม่สร้างบัญชีและไม่ส่งอีเมลเชิญ (เหมือน Backend · รูปเดียวกับ toUiAccount(null))
+      account: email
+        ? { id: newId, email, role: roleCode, email_verified: false, is_active: true }
+        : { id: null, email: '', role: null, email_verified: false, is_active: false },
       org: {
         company_id: companyId,
         company_name: companyObj?.name || `บริษัท #${companyId}`,
         branch: companyObj?.branch || '',
         work_address: companyObj?.address || '',
-        team_id: Number(org.team_id),
+        team_id: idOrNull(org.team_id),
         team_name: teamObj?.name || '-',
-        position_id: Number(org.position_id),
+        position_id: idOrNull(org.position_id),
         position_name: positionObj?.name || '-',
-        location_id: Number(org.location_id),
+        location_id: idOrNull(org.location_id),
         location_name: locationObj?.name || '-',
         work_place: org.work_place || 'office',
         job_level: (org.job_level || 'พนักงาน').trim(),
-        start_date: org.start_date,
+        start_date: startDate,
         tenure_label: isProbation ? 'อยู่ระหว่างทดลองงาน' : 'พนักงานใหม่',
       },
       employment: {
         supervisor_id: null,
         supervisor_name: teamObj?.lead_name || 'รอระบุหัวหน้างาน',
-        calendar_id: Number(employment.calendar_id),
+        calendar_id: idOrNull(employment.calendar_id),
         calendar_name: calendarObj?.name || '-',
         employee_type: employment.employee_type || 'พนักงานทดลองงาน',
         employment_type: employment.employment_type || 'รายเดือน',
         manpower_type: employment.manpower_type || 'ใหม่',
         contract_end_date: employment.contract_end_date || null,
-        work_in_time: normalizeTimeHHmm(employment.work_in_time),
-        work_out_time: normalizeTimeHHmm(employment.work_out_time),
+        work_in_time: normalizeTimeHHmm(workInTime),
+        work_out_time: normalizeTimeHHmm(workOutTime),
       },
       probation: isProbation
         ? {
@@ -1922,7 +1913,7 @@ export async function createEmployee(payload) {
                   {
                     stage_code: 'pre_probation',
                     label: 'ช่วงที่ 1: ประเมินเบื้องต้น',
-                    period_label: `เริ่ม ${org.start_date}`,
+                    period_label: `เริ่ม ${startDate}`,
                     status: 'active',
                     status_label: 'กำลังประเมิน',
                   },
@@ -1938,7 +1929,7 @@ export async function createEmployee(payload) {
                   {
                     stage_code: 'probation',
                     label: 'รอบทดลองงานหลัก',
-                    period_label: `เริ่ม ${org.start_date}`,
+                    period_label: `เริ่ม ${startDate}`,
                     status: 'active',
                     status_label: 'กำลังประเมิน',
                   },
@@ -1954,7 +1945,7 @@ export async function createEmployee(payload) {
           period_id: nextMockPeriodId++,
           company_id: companyId,
           company_name: companyObj?.name || `บริษัท #${companyId}`,
-          start_date: org.start_date,
+          start_date: startDate,
           end_date: null,
           end_reason: null,
           is_current: true,
@@ -1966,7 +1957,9 @@ export async function createEmployee(payload) {
     mockEmployees = [created, ...mockEmployees]
     return {
       data: toEmployeeDetail(created, true),
-      message: `เพิ่มพนักงานรหัส ${newCode} เรียบร้อยแล้ว และระบบได้ส่งอีเมลยืนยันบัญชีไปยัง ${created.account.email} แล้ว`,
+      message: email
+        ? `เพิ่มพนักงานรหัส ${newCode} เรียบร้อยแล้ว และระบบได้ส่งอีเมลยืนยันบัญชีไปยัง ${email} แล้ว`
+        : `เพิ่มพนักงานรหัส ${newCode} เรียบร้อยแล้ว ยังไม่ได้สร้างบัญชีผู้ใช้ เพราะยังไม่ได้ระบุอีเมลบริษัท`,
     }
   }
 
@@ -2196,6 +2189,44 @@ export async function resignEmployee(id, { end_date, end_reason, deactivate_acco
 
   // Backend ปิดบัญชีทุกครั้งที่บันทึกลาออก (test-plan R11) จึงไม่ส่ง deactivate_account
   return withUiDetail(await callBackend(() => api.post(`/v1/employees/${id}/resign`, { end_date, end_reason })))
+}
+
+/**
+ * ลบพนักงานถาวรพร้อมข้อมูลทั้งหมด (DELETE /v1/employees/{id}) เฉพาะ Super admin
+ * ห้ามลบตนเองและบัญชี Super admin · ต้องพิมพ์รหัสพนักงานให้ตรง (confirm_code) · รหัสที่ถูกลบนำไปใช้ใหม่ได้
+ */
+export async function forceDeleteEmployee(id, { confirm_code, reason }) {
+  if (isDevMockEnabled) {
+    await delay(180)
+    const actor = await getMockActor()
+    if (!actor || actor.role !== 'SA') {
+      throw new ApiError({ status: 403, code: 'FORBIDDEN', message: 'เฉพาะ Super admin เท่านั้นที่ลบพนักงานถาวรได้' })
+    }
+    const target = mockEmployees.find((e) => e.id === Number(id))
+    if (!target) {
+      throw new ApiError({ status: 404, code: 'NOT_FOUND', message: EMPLOYEE_ERROR_MESSAGES.EMPLOYEE_NOT_FOUND })
+    }
+    if (target.user_id === actor.id || target.employee_code === actor.employee_code) {
+      throw new ApiError({ status: 403, code: 'CANNOT_DELETE_SELF', message: 'ไม่สามารถลบข้อมูลพนักงานของตนเองได้' })
+    }
+    if (target.account?.role === 'SA') {
+      throw new ApiError({ status: 403, code: 'CANNOT_DELETE_SUPER_ADMIN', message: 'ไม่สามารถลบพนักงานที่มีบทบาท Super admin ได้' })
+    }
+    if (confirm_code !== target.employee_code) {
+      throw new ApiError({
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        message: 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
+        errors: { confirm_code: ['รหัสพนักงานที่พิมพ์ไม่ตรงกับพนักงานที่จะลบ'] },
+      })
+    }
+    mockEmployees = mockEmployees.filter((e) => e.id !== target.id)
+    return { message: `ลบพนักงาน ${target.employee_code} และข้อมูลทั้งหมดออกจากระบบถาวรเรียบร้อยแล้ว` }
+  }
+
+  return callBackend(() =>
+    apiRequest(`/v1/employees/${Number(id)}`, { method: 'DELETE', body: { confirm_code, reason: blankToNull(reason) } }),
+  )
 }
 
 /**

@@ -13,7 +13,7 @@ use App\Notifications\AccountSetupNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
-/** Feature 3 · เพิ่มพนักงานผ่านฟอร์ม 3 หน้า (test-plan E1, E2, E7, E8) */
+/** Feature 3 · เพิ่มพนักงานผ่านฟอร์ม 3 หน้า (test-plan E1, E2, E7–E10) */
 class EmployeeCreateTest extends EmployeeTestCase
 {
     public function test_hr_adds_employee_with_account_and_first_employment_period(): void
@@ -61,12 +61,13 @@ class EmployeeCreateTest extends EmployeeTestCase
             ->assertStatus(409)->assertJsonPath('code', 'EMPLOYEE_CODE_EXHAUSTED');
     }
 
-    public function test_e7_foreigner_requires_passport_and_e8_thai_requires_national_id(): void
+    public function test_e7_e8_identity_numbers_are_optional_on_create_but_format_is_checked(): void
     {
+        // ฟอร์มเพิ่มพนักงานไม่บังคับกรอก (16 ธ.ค. 2569): เว้นเลขไว้แล้วมาเติมที่หน้าแก้ไขได้ แต่ถ้ากรอกต้องถูกรูปแบบ
         $this->as('hr')->postJson('/api/v1/employees', $this->payload(null, ['profile' => ['nationality_type' => 'foreign', 'national_id' => null]]))
-            ->assertStatus(422)->assertJsonValidationErrors(['profile.passport_no']);
+            ->assertCreated()->assertJsonPath('data.profile.nationality_type', 'foreign');
         $this->as('hr')->postJson('/api/v1/employees', $this->payload(null, ['profile' => ['national_id' => null]]))
-            ->assertStatus(422)->assertJsonValidationErrors(['profile.national_id']);
+            ->assertCreated();
         $this->as('hr')->postJson('/api/v1/employees', $this->payload(null, ['profile' => ['national_id' => '12345']]))
             ->assertStatus(422)->assertJsonValidationErrors(['profile.national_id']);
 
@@ -74,6 +75,51 @@ class EmployeeCreateTest extends EmployeeTestCase
         $foreigner = $this->createEmployee('hr', null, ['profile' => ['nationality_type' => 'foreign', 'title_prefix' => 'Mr.', 'passport_no' => 'aa 1234567']]);
         $this->assertNull($foreigner->profile->national_id);
         $this->assertSame('AA1234567', $foreigner->profile->passport_no);
+    }
+
+    public function test_e9_blank_form_is_saved_with_defaults_and_without_account(): void
+    {
+        // ทุกช่องว่างเหมือนกดบันทึกฟอร์มเปล่า (ฟอร์มส่ง string ว่างและที่อยู่/ผู้ติดต่อที่ทุกช่องว่าง)
+        $blank = [
+            'profile' => ['first_name_th' => '', 'birth_date' => ''],
+            'contact' => ['email' => '', 'personal_email' => '', 'personal_phone' => ''],
+            'addresses' => ['current' => ['country' => 'Thailand', 'address_line' => '', 'province' => ''], 'registered' => null],
+            'emergency_contacts' => [['first_name' => '', 'last_name' => '', 'relationship' => '', 'phone' => '']],
+            'employment' => ['company_id' => null, 'start_date' => '', 'work_in_time' => '', 'work_out_time' => ''],
+        ];
+        $response = $this->as('hr')->postJson('/api/v1/employees', $blank)
+            ->assertCreated()
+            ->assertJsonPath('data.account', null)
+            ->assertJsonPath('data.profile.nationality_type', 'thai')
+            ->assertJsonPath('data.employment.work_in_time', '09:30')
+            ->assertJsonPath('data.employment.work_out_time', '18:30')
+            ->assertJsonPath('message', fn ($m) => str_contains($m, 'ยังไม่ได้สร้างบัญชีผู้ใช้'));
+
+        $employee = Employee::findOrFail($response->json('data.id'));
+        $this->assertSame($this->companyA->id, $employee->org->company_id);
+        $this->assertSame(now('Asia/Bangkok')->toDateString(), $employee->currentPeriod->start_date->format('Y-m-d'));
+        $this->assertSame('probationary', $employee->employment->employee_type);
+        $this->assertNull($employee->profile->first_name_th);
+        $this->assertSame(0, $employee->emergencyContacts()->count());
+        $this->assertSame(0, $employee->addresses()->count());
+        $this->assertNull($employee->user);
+        $this->assertSame(1, $employee->probations()->count());
+        Notification::assertNothingSent();
+    }
+
+    public function test_e10_adding_company_email_later_creates_account_and_sends_invitation(): void
+    {
+        $id = $this->as('hr')->postJson('/api/v1/employees', ['profile' => [], 'employment' => []])->assertCreated()->json('data.id');
+
+        $page2 = collect($this->payload())->only(['contact', 'addresses', 'emergency_contacts'])->all();
+        $this->as('hr')->putJson("/api/v1/employees/{$id}", $page2)
+            ->assertOk()
+            ->assertJsonPath('data.account.email', $page2['contact']['email'])
+            ->assertJsonPath('data.account.role_code', 'EMP');
+
+        $user = User::where('email', $page2['contact']['email'])->sole();
+        $this->assertSame($id, $user->employee_id);
+        Notification::assertSentTo($user, AccountSetupNotification::class);
     }
 
     public function test_national_id_and_company_email_must_be_unique(): void
@@ -139,10 +185,11 @@ class EmployeeCreateTest extends EmployeeTestCase
         $payload = $this->payload();
 
         $this->as('hr')->postJson('/api/v1/employees/validate-step', ['step' => 1, 'profile' => $payload['profile']])->assertOk();
+        // ตอนเพิ่มไม่บังคับกรอก จึงเหลือเฉพาะ error ของรูปแบบที่ผิด
         $this->as('hr')->postJson('/api/v1/employees/validate-step', ['step' => 2, 'contact' => ['email' => 'bad']])
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['contact.email', 'contact.personal_email', 'addresses', 'emergency_contacts'])
-            ->assertJsonMissingValidationErrors(['profile', 'employment']);
+            ->assertJsonValidationErrors(['contact.email'])
+            ->assertJsonMissingValidationErrors(['contact.personal_email', 'addresses', 'emergency_contacts', 'profile', 'employment']);
         $this->as('hr')->postJson('/api/v1/employees/validate-step', ['step' => 3, 'employment' => $payload['employment']])->assertOk();
         $this->as('hr')->postJson('/api/v1/employees/validate-step', ['step' => 4])->assertStatus(422);
 

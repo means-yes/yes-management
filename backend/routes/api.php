@@ -119,6 +119,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/{employee}/rehire', [EmployeeController::class, 'rehire'])->whereNumber('employee')->name('rehire');
     });
 
+    // Feature 3 · ข้อมูลพนักงาน: ลบพนักงานถาวรพร้อมข้อมูลทั้งหมด เฉพาะ Super admin
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->prefix('employees')->name('employees.')->group(function () {
+        Route::delete('/{employee}', [EmployeeController::class, 'forceDelete'])->whereNumber('employee')->name('force-delete');
+    });
+
     // Feature 6 · โควตาวันลา: ทุก role ดูโควตาของตนเอง
     // Feature 14 · ประเภทลา: ทุก role อ่านได้ เพราะหน้ากติกาวันลาและฟอร์มยื่นใบลาใช้ (เพิ่มและแก้ได้เฉพาะ Super admin)
     // Feature 5 · ใบลา: ทุก role ยื่นและดูใบลาของตนเอง และดูการลาของเพื่อนร่วมทีม

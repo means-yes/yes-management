@@ -19,14 +19,39 @@ const DEV_SAMPLE_ACCOUNTS = [
   { label: 'Employee', email: 'emp.demo@example.com' },
 ]
 
+// "จดจำฉัน": จำเฉพาะอีเมลไว้ในเบราว์เซอร์เครื่องนี้ ครั้งถัดไปหน้า login เติมอีเมลและติ๊กไว้ให้ ผู้ใช้กรอกรหัสผ่านเอง
+// ห้ามเก็บรหัสผ่านใน localStorage เพราะไม่เข้ารหัสและสคริปต์ในหน้าอ่านได้
+const REMEMBER_EMAIL_KEY = 'yes.login.rememberedEmail'
+// key ของรุ่นทดลองที่เก็บ token แทนรหัสผ่าน (เลิกใช้ 16 ธ.ค. 2569) ลบทิ้งเมื่อเปิดหน้า login
+const RETIRED_REMEMBER_KEY = 'yes.login.remembered'
+
+function readRememberedEmail() {
+  try {
+    window.localStorage.removeItem(RETIRED_REMEMBER_KEY)
+    return window.localStorage.getItem(REMEMBER_EMAIL_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+function writeRememberedEmail(email) {
+  try {
+    if (email) window.localStorage.setItem(REMEMBER_EMAIL_KEY, email)
+    else window.localStorage.removeItem(REMEMBER_EMAIL_KEY)
+  } catch {
+    // เบราว์เซอร์ปิด storage (เช่น โหมดส่วนตัวบางแบบ) ก็ยังเข้าระบบได้ตามปกติ แค่ไม่ถูกจดจำ
+  }
+}
+
 export default function LoginPage() {
   const { isAuthenticated, role, isDevMode, login } = useAuth()
   const { t } = useLang()
   const navigate = useNavigate()
 
-  const [email, setEmail] = useState('')
+  const [savedEmail] = useState(readRememberedEmail)
+  const [email, setEmail] = useState(savedEmail)
   const [password, setPassword] = useState('')
-  const [remember, setRemember] = useState(false)
+  const [remember, setRemember] = useState(savedEmail !== '')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
 
@@ -46,8 +71,10 @@ export default function LoginPage() {
     event.preventDefault()
     setError(null)
     setSubmitting(true)
+    const trimmedEmail = email.trim()
     try {
-      const nextUser = await login({ email: email.trim(), password, remember })
+      const nextUser = await login({ email: trimmedEmail, password, remember })
+      writeRememberedEmail(remember ? trimmedEmail : '')
       navigate(getDefaultRouteForRole(nextUser?.role), { replace: true })
     } catch (err) {
       setError(err)
@@ -130,6 +157,7 @@ export default function LoginPage() {
               disabled={submitting}
               aria-invalid={Boolean(fieldErrors.password)}
             />
+
           </FormField>
 
           <label

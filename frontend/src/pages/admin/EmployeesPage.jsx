@@ -15,6 +15,7 @@ import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import EmployeeCreateForm from './EmployeeCreateForm.jsx'
 import EmployeeDetailModal from './EmployeeDetailModal.jsx'
+import ForceDeleteModal from './ForceDeleteModal.jsx'
 import RehireModal from './RehireModal.jsx'
 import ResignModal from './ResignModal.jsx'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
@@ -77,6 +78,7 @@ export default function EmployeesPage() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(null)
   const [resignTarget, setResignTarget] = useState(null)
   const [rehireTarget, setRehireTarget] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
 
   useEffect(() => {
     if (!setHeaderActions) return undefined
@@ -288,6 +290,15 @@ export default function EmployeesPage() {
     })
   }
 
+  function handleEmployeeDeleted(response, employee) {
+    setDeleteTarget(null)
+    triggerReload(false)
+    setFeedback({
+      type: 'success',
+      message: response?.message || t('employees.forceDeletedFallback', { code: employee?.employee_code || '' }),
+    })
+  }
+
   const columns = [
     {
       key: 'employee',
@@ -414,6 +425,16 @@ export default function EmployeesPage() {
                 onClick={() => setRehireTarget(row)}
               >
                 {t('employees.rehireBtn')}
+              </button>
+            )}
+            {/* ลบถาวรเฉพาะ Super admin ไม่แสดงกับตนเองและบัญชี Super admin (Backend ตรวจซ้ำ) */}
+            {isSuperAdmin && !isSelf && row.account?.role !== ROLES.SA && (
+              <button
+                type="button"
+                className="btn btn-danger-solid btn-sm"
+                onClick={() => setDeleteTarget(row)}
+              >
+                {t('employees.forceDeleteBtn')}
               </button>
             )}
           </div>
@@ -637,6 +658,13 @@ export default function EmployeesPage() {
         employee={resignTarget}
         onClose={() => setResignTarget(null)}
         onResigned={handleEmployeeResigned}
+      />
+
+      {/* ลบพนักงานถาวร (Super admin) */}
+      <ForceDeleteModal
+        employee={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={handleEmployeeDeleted}
       />
 
       {/* ยืนยันออกจากแบบฟอร์ม: "แก้ไขต่อ" อยู่ในฟอร์มเดิม · "ดำเนินการต่อ" ล้างข้อมูลแล้วออก (และไปยังลิงก์ที่กดไว้ ถ้ามี) */}
