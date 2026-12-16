@@ -207,9 +207,14 @@ export default function AdminAttendancePage() {
           <>
             {`${row.check_in_at || '-'} – ${row.check_out_at || '-'}`}
             {row.is_early_leave && (
-              <span title={t('attendance.earlyLeaveWithReason', { reason: row.early_leave_reason || '-' })}>
+              <span title={row.early_leave_reason ? t('attendance.earlyLeaveWithReason', { reason: row.early_leave_reason }) : t('attendance.earlyLeave')}>
                 {' '}
-                <StatusBadge variant="warning" label={t('attendance.earlyLeave')} showDot={false} />
+                {/* มีคำขอออกก่อนเวลาที่อนุมัติแล้ว (16 ธ.ค. 2569) */}
+                <StatusBadge
+                  variant={row.early_leave_approved ? 'info' : 'warning'}
+                  label={t(row.early_leave_approved ? 'attendance.earlyLeaveApproved' : 'attendance.earlyLeave')}
+                  showDot={false}
+                />
               </span>
             )}
           </>

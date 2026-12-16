@@ -7753,7 +7753,7 @@
                 "check-in"
               ]
             },
-            "description": "ทุก role · ใช้เวลาเซิร์ฟเวอร์เท่านั้น ช่องเวลาที่ส่งมาถูกละเลย · ตรวจ IP สาธารณะ + พิกัด + รัศมี ของจุดที่กำหนดให้พนักงาน (ไม่กำหนด ใช้ทุกจุดของบริษัท) · ตอบ 201 · error: 422 HOLIDAY_NO_ATTENDANCE (วันหยุดตามปฏิทินของพนักงาน ปิดการลงเวลา), CHECKIN_NOT_OPEN, LOCATION_REQUIRED, OUTSIDE_NETWORK, OUTSIDE_RADIUS · 409 ALREADY_CHECKED_IN, NO_CHECKIN_LOCATION",
+            "description": "ทุก role · ใช้เวลาเซิร์ฟเวอร์เท่านั้น ช่องเวลาที่ส่งมาถูกละเลย · ตรวจ IP สาธารณะ + พิกัด + รัศมี ของจุดที่กำหนดให้พนักงาน (ไม่กำหนด ใช้ทุกจุดของบริษัท) · ตอบ 201 · check in ได้ทุกเวลา ไม่ล็อกด้วย checkin_open_time (16 ธ.ค. 2569) · error: 422 HOLIDAY_NO_ATTENDANCE (วันหยุดตามปฏิทินของพนักงาน ปิดการลงเวลา), LOCATION_REQUIRED, OUTSIDE_NETWORK, OUTSIDE_RADIUS · 409 ALREADY_CHECKED_IN, NO_CHECKIN_LOCATION",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018\n}",
@@ -7800,7 +7800,7 @@
                 "check-out"
               ]
             },
-            "description": "ทุก role · ไม่บังคับ · ไม่ตรวจ IP และพิกัด (ไม่จำเป็นต้องอยู่ที่บริษัท) · กดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569) · ก่อน work_end ของบริษัท (18:30 เทียบระดับวินาที) ต้องส่ง reason ไม่ส่งได้ 422 EARLY_LEAVE_REASON_REQUIRED · สำเร็จแล้ว data.is_early_leave / data.early_leave_reason · หลัง work_end เหตุผลที่ส่งมาถูกละเลย · วันหยุดได้ 422 HOLIDAY_NO_ATTENDANCE · 409 NOT_CHECKED_IN, ALREADY_CHECKED_OUT",
+            "description": "ทุก role · ไม่บังคับ · ไม่ตรวจ IP และพิกัด (ไม่จำเป็นต้องอยู่ที่บริษัท) · กดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569) · ก่อน work_end ของบริษัท (18:30 เทียบระดับวินาที) บันทึก data.is_early_leave = true โดยไม่บังคับ reason (16 ธ.ค. 2569 ยกเลิก 422 EARLY_LEAVE_REASON_REQUIRED) · reason ส่งได้ เก็บที่ data.early_leave_reason เฉพาะเมื่อออกก่อนเวลา · หลัง work_end เหตุผลที่ส่งมาถูกละเลย · วันหยุดได้ 422 HOLIDAY_NO_ATTENDANCE · 409 NOT_CHECKED_IN, ALREADY_CHECKED_OUT",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"ไปพบแพทย์ตามนัด\"\n}",
@@ -8167,6 +8167,166 @@
               ]
             },
             "description": "เจ้าของคำขอ · เฉพาะสถานะ pending (409 CORRECTION_ALREADY_DECIDED) · ลบคำขอและแถวลงเวลาว่างของคำขอนั้น · คำขอของคนอื่นได้ 404"
+          },
+          "response": []
+        },
+        {
+          "name": "คำขอออกก่อนเวลาของฉัน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/early-leave-requests?per_page=50",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "early-leave-requests"
+              ],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": "ทุก role · เฉพาะคำขอของตนเอง เรียงวันที่ใหม่ก่อน · แต่ละแถวมี status (pending / approved / rejected), approver_comment, actual_check_out และ actual_is_early_leave ของวันนั้น (16 ธ.ค. 2569)"
+          },
+          "response": []
+        },
+        {
+          "name": "ยื่นคำขอออกก่อนเวลา",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/early-leave-requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "early-leave-requests"
+              ]
+            },
+            "description": "ทุก role · ยื่นล่วงหน้าหรือย้อนหลังได้ · leave_time (HH:mm) ต้องก่อน work_end ของบริษัท (422 ที่ leave_time) · reason บังคับ · วันหยุด 422 HOLIDAY_NO_ATTENDANCE · วันละ 1 คำขอที่ pending หรือ approved (409 EARLY_LEAVE_REQUEST_EXISTS) · throttle 20 ครั้ง/นาที · ตอบ 201 (16 ธ.ค. 2569)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"work_date\": \"2027-03-05\",\n  \"leave_time\": \"15:00\",\n  \"reason\": \"ไปพบแพทย์ตามนัด\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ถอนคำขอออกก่อนเวลา",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/early-leave-requests/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "early-leave-requests",
+                "1"
+              ]
+            },
+            "description": "เจ้าของคำขอเท่านั้น (คำขอของผู้อื่น 404) · ถอนได้เฉพาะ pending (ตัดสินแล้ว 409 REQUEST_ALREADY_DECIDED) · ลบแถว (16 ธ.ค. 2569)"
+          },
+          "response": []
+        },
+        {
+          "name": "รีเซตการลงเวลาวันที่ทดสอบ (เครื่องมือทดสอบเวลา)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              },
+              {
+                "key": "X-Dev-Now",
+                "value": "2027-03-02 10:00:00",
+                "description": "ไม่บังคับ · วันที่ทดสอบ (รูปแบบ Y-m-d H:i:s) · ไม่ส่ง = วันนี้ตามเวลาจริง",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/dev/attendances/reset-today",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dev",
+                "attendances",
+                "reset-today"
+              ]
+            },
+            "description": "เครื่องมือทดสอบเวลา (16 ธ.ค. 2569 · test-plan L19) · APP_ENV=local ทุกคน · เซิร์ฟเวอร์อื่นรวม production เฉพาะ Super admin (role อื่น 404) · ลบการลงเวลาของวันที่ทดสอบของผู้เรียกเอง และบันทึก AUDIT_LOG · throttle 30 ครั้ง/นาที · ผู้มีสิทธิ์ส่ง header X-Dev-Now (Y-m-d H:i:s) กับ endpoint ลงเวลาใน F04 ได้เพื่อจำลองเวลาเซิร์ฟเวอร์ · รูปแบบผิด 422 INVALID_TEST_TIME · ตอบ { message, data: { date, deleted } }"
           },
           "response": []
         }
@@ -8752,7 +8912,7 @@
                 }
               ]
             },
-            "description": "Super admin เท่านั้น (HR, Admin, Lead, Employee ได้ 403) · ไม่ระบุ status ใช้ pending · status = pending / need_reason / approved / rejected / all · เรียงตามกำหนดอนุมัติ · data: [{ type (leave / time_correction), id, employee { id, employee_code, name, team, company }, status, is_open, submitted_at, deadline (สิ้นเดือนของคำขอ ลบ approval_deadline_days), detail (ใบลา: leave_type_name, period, start_date, end_date, total_days, reason, reason_edit_count, attachments[{id, name}] · แก้เวลา: work_date, current_check_in, current_check_out, current_status, new_check_in, new_check_out, reason) }] · meta: { total, counts { leave, time_correction }, overdue, server_date } · ไม่แสดงใบลาที่พนักงานยกเลิก (cancelled) · meta.approval_deadline_days จาก SYSTEM_SETTING · meta.gate = { leave, time_correction, total, overdue, passed, month, approval_deadline_days } นับคำขอที่ยังเปิดทุกประเภทของเดือนและบริษัทที่กรอง ไม่ขึ้นกับ type และ status (ใช้กับ banner เงื่อนไขออกรายงาน)"
+            "description": "Super admin เท่านั้น (HR, Admin, Lead, Employee ได้ 403) · ไม่ระบุ status ใช้ pending · status = pending / need_reason / approved / rejected / all · เรียงตามกำหนดอนุมัติ · data: [{ type (leave / time_correction), id, employee { id, employee_code, name, team, company }, status, is_open, submitted_at, deadline (สิ้นเดือนของคำขอ ลบ approval_deadline_days), detail (ใบลา: leave_type_name, period, start_date, end_date, total_days, reason, reason_edit_count, attachments[{id, name}] · แก้เวลา: work_date, current_check_in, current_check_out, current_status, new_check_in, new_check_out, reason) }] · meta: { total, counts { leave, time_correction }, overdue, server_date } · ไม่แสดงใบลาที่พนักงานยกเลิก (cancelled) · meta.approval_deadline_days จาก SYSTEM_SETTING · meta.gate = { leave, time_correction, early_leave (เพิ่ม 16 ธ.ค. 2569), total, overdue, passed, month, approval_deadline_days } นับคำขอที่ยังเปิดทุกประเภทของเดือนและบริษัทที่กรอง ไม่ขึ้นกับ type และ status (ใช้กับ banner เงื่อนไขออกรายงาน)"
           },
           "response": []
         },
@@ -8978,6 +9138,152 @@
               ]
             },
             "description": "Super admin · ถอดรหัสแล้วส่งไฟล์เดิม (Content-Disposition: inline · Cache-Control: no-store)"
+          },
+          "response": []
+        },
+        {
+          "name": "คำขอออกก่อนเวลา (ผู้อนุมัติ)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/early-leave?status=pending&company_id=&month=2027-03",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "approvals",
+                "early-leave"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending"
+                },
+                {
+                  "key": "company_id",
+                  "value": ""
+                },
+                {
+                  "key": "month",
+                  "value": "2027-03"
+                }
+              ]
+            },
+            "description": "SA, Admin, HR (Employee และ Lead 403) · Admin และ HR เห็นเฉพาะบริษัทตน · status = pending (ค่าเริ่มต้น) / approved / rejected / all · meta = { total, pending_count } · แต่ละแถวมี employee (name, role, team, company, is_own) (16 ธ.ค. 2569)"
+          },
+          "response": []
+        },
+        {
+          "name": "อนุมัติคำขอออกก่อนเวลา",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/early-leave/1/approve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "approvals",
+                "early-leave",
+                "1",
+                "approve"
+              ]
+            },
+            "description": "SA, Admin, HR · comment ไม่บังคับ · คำขอบริษัทอื่น 404 REQUEST_NOT_FOUND · คำขอของตนเอง 403 CANNOT_DECIDE_SELF · HR และ Admin ตัดสินได้เฉพาะ Employee และ Lead (403 FORBIDDEN) · ตัดสินแล้ว 409 REQUEST_ALREADY_DECIDED · บันทึก APPROVAL_LOG request_type = early_leave · ผล: การลงเวลาวันนั้นที่ออกก่อนเวลาส่ง early_leave_approved = true (16 ธ.ค. 2569)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ไม่อนุมัติคำขอออกก่อนเวลา",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/early-leave/1/reject",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "approvals",
+                "early-leave",
+                "1",
+                "reject"
+              ]
+            },
+            "description": "SA, Admin, HR · comment บังคับ (422) · สิทธิ์และ error เหมือนการอนุมัติ · พนักงานยื่นคำขอใหม่ของวันเดียวกันได้หลังถูกไม่อนุมัติ (16 ธ.ค. 2569)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"ช่วงนั้นมีงานเร่ง\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "response": []
         }

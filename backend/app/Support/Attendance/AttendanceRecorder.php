@@ -77,7 +77,7 @@ class AttendanceRecorder
         $employee = self::employeeOf($user);
         $now = now();
         ['setting' => $setting] = self::rulesFor($employee);
-        ['existing' => $existing, 'location' => $location] = self::assertCanCheckIn($employee, $now, $setting, $lat, $lng, $ip);
+        ['existing' => $existing, 'location' => $location] = self::assertCanCheckIn($employee, $now, $lat, $lng, $ip);
 
         $status = self::statusFor($employee, $now, $setting);
 
@@ -100,17 +100,14 @@ class AttendanceRecorder
 
     /**
      * ตรวจทุกเงื่อนไขของ check in โดยไม่บันทึก (ใช้ร่วมกับเครื่องมือทดสอบ เพื่อให้ผลทดสอบตรงกับการ check in จริง)
-     * ลำดับ: วันหยุด → เวลาเปิดรับ → check in ซ้ำ → จุด check in (Work From Home ข้าม)
+     * ลำดับ: วันหยุด → check in ซ้ำ → จุด check in (Work From Home ข้าม)
+     * check in ได้ทุกเวลาของวัน ไม่ล็อกด้วย checkin_open_time แล้ว (ผู้ดูแลโครงการตัดสิน 16 ธ.ค. 2569) เกณฑ์สายคงเดิม
      *
      * @return array{existing: ?Attendance, location: ?OfficeLocation}
      */
-    private static function assertCanCheckIn(Employee $employee, CarbonInterface $now, SystemSetting $setting, ?float $lat, ?float $lng, ?string $ip): array
+    private static function assertCanCheckIn(Employee $employee, CarbonInterface $now, ?float $lat, ?float $lng, ?string $ip): array
     {
         self::ensureNotHoliday($employee, $now);
-
-        if (LateRule::beforeOpen($now, $setting->checkin_open_time)) {
-            throw new ApiException(422, 'CHECKIN_NOT_OPEN', 'ยังไม่ถึงเวลาเปิดรับ check in (เริ่ม '.substr($setting->checkin_open_time, 0, 5).' น.)');
-        }
 
         $existing = Attendance::where('employee_id', $employee->id)->whereDate('work_date', $now->toDateString())->first();
         if ($existing?->check_in !== null) {
@@ -124,8 +121,9 @@ class AttendanceRecorder
     }
 
     /**
-     * check out ไม่ตรวจตำแหน่ง (ยืนยัน 10 ธ.ค. 2569) และกดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569 ยกเลิกการรอถึง work_end)
-     * ก่อนเวลาเลิกงานของบริษัท (SYSTEM_SETTING.work_end เทียบระดับวินาที) ต้องมีเหตุผล บันทึกที่ early_leave_reason
+     * check out ไม่ตรวจตำแหน่ง (ยืนยัน 10 ธ.ค. 2569) และกดได้ทุกเวลาหลัง check in โดยไม่บังคับเหตุผล (16 ธ.ค. 2569)
+     * ก่อนเวลาเลิกงานของบริษัท (SYSTEM_SETTING.work_end เทียบระดับวินาที) บันทึก is_early_leave = true ณ เวลาที่กด
+     * เหตุผล (early_leave_reason) ส่งมาได้แต่ไม่บังคับ และเก็บเฉพาะเมื่อออกก่อนเวลา
      * ออกก่อนเวลาไม่เปลี่ยนสถานะสายหรือขาด และไม่ตัดวันลา
      */
     public static function checkOut(User $user, ?string $reason = null): Attendance
@@ -133,15 +131,20 @@ class AttendanceRecorder
         $employee = self::employeeOf($user);
         $now = now();
         ['setting' => $setting] = self::rulesFor($employee);
-        ['attendance' => $attendance, 'early' => $early] = self::assertCanCheckOut($employee, $now, $setting, $reason);
+        ['attendance' => $attendance, 'early' => $early] = self::assertCanCheckOut($employee, $now, $setting);
 
-        $attendance->update(['check_out' => $now, 'early_leave_reason' => $early ? trim((string) $reason) : null]);
+        $reason = trim((string) $reason);
+        $attendance->update([
+            'check_out' => $now,
+            'is_early_leave' => $early,
+            'early_leave_reason' => $early && $reason !== '' ? $reason : null,
+        ]);
 
         return $attendance;
     }
 
     /** @return array{attendance: Attendance, early: bool} */
-    private static function assertCanCheckOut(Employee $employee, CarbonInterface $now, SystemSetting $setting, ?string $reason): array
+    private static function assertCanCheckOut(Employee $employee, CarbonInterface $now, SystemSetting $setting): array
     {
         self::ensureNotHoliday($employee, $now);
 
@@ -153,14 +156,7 @@ class AttendanceRecorder
             throw new ApiException(409, 'ALREADY_CHECKED_OUT', 'ท่าน check out ของวันนี้แล้ว หากเวลาไม่ถูกต้อง กรุณายื่นขอแก้เวลา');
         }
 
-        $early = self::isEarlyLeave($now, $setting);
-        if ($early && trim((string) $reason) === '') {
-            throw new ApiException(422, 'EARLY_LEAVE_REASON_REQUIRED',
-                'ยังไม่ถึงเวลาเลิกงาน ('.substr($setting->work_end, 0, 5).' น.) กรุณาระบุเหตุผลที่ check out ก่อนเวลา',
-                ['reason' => ['กรุณาระบุเหตุผลที่ออกก่อนเวลา']]);
-        }
-
-        return ['attendance' => $attendance, 'early' => $early];
+        return ['attendance' => $attendance, 'early' => self::isEarlyLeave($now, $setting)];
     }
 
     /** ออกก่อนเวลา = ก่อนเวลาเลิกงานของบริษัท (เทียบระดับวินาที 18:29:59 ก่อนเวลา · 18:30:00 ไม่ก่อน) */
@@ -265,11 +261,10 @@ class AttendanceRecorder
             $rules = self::attempt(fn () => self::rulesFor($employee));
             if ($rules['pass']) {
                 $setting = $rules['value']['setting'];
-                $checkIn = self::attempt(fn () => self::assertCanCheckIn($employee, $now, $setting, $lat, $lng, $ip));
+                $checkIn = self::attempt(fn () => self::assertCanCheckIn($employee, $now, $lat, $lng, $ip));
                 $checkIn['location_id'] = $checkIn['pass'] ? $checkIn['value']['location']?->id : null;
                 $checkIn['status_if_now'] = $checkIn['pass'] ? self::statusFor($employee, $now, $setting) : null;
-                // ทดสอบ check out ด้วยเหตุผลสมมติ เพื่อดูว่าจะนับออกก่อนเวลาหรือไม่ (ระบบจริงต้องกรอกเหตุผลเอง)
-                $checkOut = self::attempt(fn () => self::assertCanCheckOut($employee, $now, $setting, 'ทดสอบ'));
+                $checkOut = self::attempt(fn () => self::assertCanCheckOut($employee, $now, $setting));
                 $checkOut['early_leave'] = self::isEarlyLeave($now, $setting);
                 $checkOut['work_end'] = substr($setting->work_end, 0, 5);
             } else {

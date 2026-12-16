@@ -1,15 +1,17 @@
 import { isDevMockEnabled } from './auth.js'
 import { activeLang, translate } from '../i18n/index.js'
 import { apiRequest, ApiError } from './client.js'
+import { testClockHeaders } from './testClock.js'
 
-// ใช้เวลาจริงของเซิร์ฟเวอร์เสมอ (เอาเครื่องมือทดสอบเวลาและพิกัดจำลองออก 14 ธ.ค. 2569)
-// ล้างเวลาทดสอบที่อาจค้างใน sessionStorage จากเวอร์ชันก่อน
+// ใช้เวลาจริงของเซิร์ฟเวอร์ ยกเว้นผู้มีสิทธิ์เครื่องมือทดสอบเวลา (16 ธ.ค. 2569 · ดู testClock.js) ที่ส่ง X-Dev-Now ไปด้วย
+// ล้างเวลาทดสอบที่อาจค้างใน sessionStorage จากเวอร์ชันก่อน 14 ธ.ค. 2569 (ใช้ key ใหม่ yes.testClock แล้ว)
 if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('yes.devNow')
 
+// ส่ง header เวลาทดสอบเฉพาะคำขอของหน้าลงเวลา (Backend ละเลย header นี้เมื่อผู้ใช้ไม่มีสิทธิ์)
 const api = {
-  get: (path) => apiRequest(path),
-  post: (path, body) => apiRequest(path, { method: 'POST', body }),
-  delete: (path) => apiRequest(path, { method: 'DELETE' }),
+  get: (path) => apiRequest(path, { headers: testClockHeaders() }),
+  post: (path, body) => apiRequest(path, { method: 'POST', body, headers: testClockHeaders() }),
+  delete: (path) => apiRequest(path, { method: 'DELETE', headers: testClockHeaders() }),
 }
 
 // ================= Server Clock Helpers (Pure Integer Arithmetic — Server Time Only) =================
@@ -215,7 +217,6 @@ const ATTENDANCE_ERROR_MAP = {
     'ตำแหน่งปัจจุบันอยู่นอกรัศมีสำนักงานที่กำหนด กรุณาเข้าพื้นที่สำนักงานหรือยื่นคำขอแก้ไขเวลา',
   INVALID_OFFICE_IP:
     'ไม่ได้เชื่อมต่อผ่านเครือข่าย Wi-Fi ของสำนักงาน กรุณาปิดอินเทอร์เน็ตมือถือและเชื่อมต่อ Wi-Fi บริษัท',
-  CHECKIN_BEFORE_OPEN_TIME: 'ยังไม่ถึงเวลาเปิดรับการลงเวลาเข้างานตามที่บริษัทกำหนด',
   ALREADY_CHECKED_IN: 'ท่านได้บันทึกเวลาเข้างานของวันนี้เรียบร้อยแล้ว',
   NOT_CHECKED_IN: 'ไม่พบข้อมูลการลงเวลาเข้างานของวันนี้ จึงไม่สามารถบันทึกเวลาออกงานได้',
   TIME_CORRECTION_DUPLICATE: 'มีคำขอแก้ไขเวลาที่อยู่ระหว่างรออนุมัติสำหรับวันที่นี้แล้ว',
@@ -231,7 +232,6 @@ const ATTENDANCE_ERROR_MAP = {
   LOCATION_REQUIRED:
     'ระบบต้องใช้ตำแหน่ง GPS เพื่อ check in กรุณาอนุญาตให้เบราว์เซอร์เข้าถึงตำแหน่งแล้วลองใหม่',
   ALREADY_CHECKED_OUT: 'ท่านได้บันทึกเวลาออกงานของวันนี้เรียบร้อยแล้ว',
-  EARLY_LEAVE_REASON_REQUIRED: 'ยังไม่ถึงเวลาเลิกงาน กรุณาระบุเหตุผลที่ check out ก่อนเวลา',
   NO_CHECKIN_LOCATION: 'ยังไม่มีจุด check in ของท่าน กรุณาติดต่อผู้ดูแลระบบ',
   ATTENDANCE_RULES_MISSING: 'บริษัทของท่านยังไม่ได้ตั้งกติกาเวลางาน กรุณาติดต่อผู้ดูแลระบบ',
   WORK_HOURS_MISSING: 'ยังไม่มีเวลาเข้างานของท่านในข้อมูลการจ้างงาน กรุณาติดต่อฝ่ายบุคคล',
@@ -246,7 +246,6 @@ const ATTENDANCE_ERROR_MAP = {
 const BACKEND_CODE_ALIASES = {
   OUTSIDE_RADIUS: 'OUTSIDE_GEOFENCE',
   OUTSIDE_NETWORK: 'INVALID_OFFICE_IP',
-  CHECKIN_NOT_OPEN: 'CHECKIN_BEFORE_OPEN_TIME',
   CORRECTION_PENDING: 'TIME_CORRECTION_DUPLICATE',
   VALIDATION_FAILED: 'VALIDATION_ERROR',
 }
@@ -286,6 +285,8 @@ const MOCK_RULES = {
   late_threshold_count: 3,
   late_cycle: 'calendar_year',
   radius_m: 100,
+  // dev mock เทียบเท่า APP_ENV=local จึงเปิดเครื่องมือทดสอบเวลา (นาฬิกาจำลองแสดงบนหน้าจอเท่านั้น ข้อมูล mock ไม่เปลี่ยนตามเวลา)
+  test_tools: true,
 }
 
 let mockToday = {
@@ -560,6 +561,8 @@ function mapRecord(row) {
     check_out_at: hhmm(row.check_out),
     // ออกก่อนเวลาเลิกงานของบริษัท (15 ธ.ค. 2569) ไม่มีผลต่อสถานะสายหรือขาด
     is_early_leave: Boolean(row.is_early_leave),
+    // มีคำขอออกก่อนเวลาของวันนั้นที่อนุมัติแล้ว (16 ธ.ค. 2569)
+    early_leave_approved: Boolean(row.early_leave_approved),
     early_leave_reason: row.early_leave_reason ?? null,
     status: viewStatus(row),
     is_late_exempted: Boolean(row.is_exempt),
@@ -626,6 +629,8 @@ function rulesFromMeta(meta) {
     // จุด check in ของพนักงาน (ชื่อ พิกัด รัศมี สวิตช์ require_ip / require_gps) · รัศมีแสดงเป็นตัวเลขเมื่อมีจุดเดียว
     checkin_locations: meta?.checkin_locations ?? [],
     radius_m: meta?.checkin_locations?.length === 1 ? meta.checkin_locations[0].radius_m : null,
+    // เครื่องมือทดสอบเวลา (กำหนดเวลาเอง + รีเซต): local ทุกคน · เซิร์ฟเวอร์อื่นเฉพาะ Super admin (Backend ตัดสิน · 16 ธ.ค. 2569)
+    test_tools: Boolean(meta?.test_tools),
   }
 }
 
@@ -758,8 +763,8 @@ export async function checkIn({ latitude, longitude, accuracy_m } = {}) {
 }
 
 /**
- * check out กดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569) · ก่อนเวลาเลิกงานของบริษัทต้องส่ง reason (Backend ตรวจซ้ำ
- * ไม่ส่งได้ 422 EARLY_LEAVE_REASON_REQUIRED) · ไม่ตรวจตำแหน่ง (ยืนยัน 10 ธ.ค. 2569)
+ * check out กดได้ทุกเวลาหลัง check in และไม่บังคับเหตุผล (16 ธ.ค. 2569) · ก่อนเวลาเลิกงานของบริษัท Backend บันทึก is_early_leave เอง
+ * reason ส่งได้แต่ไม่บังคับ (หน้าจอไม่ถาม) · ไม่ตรวจตำแหน่ง (ยืนยัน 10 ธ.ค. 2569)
  */
 export async function checkOut({ reason } = {}) {
   if (isDevMockEnabled) {
@@ -798,6 +803,20 @@ export async function testCheckinPoint({ latitude = null, longitude = null, comp
   if (company_id) body.company_id = Number(company_id)
   const res = await api.post('/v1/attendances/test', body)
   return res?.data ?? null
+}
+
+/**
+ * เครื่องมือทดสอบเวลา: ลบการลงเวลาของวันที่ทดสอบ (ตามเวลาจำลองถ้าตั้งไว้) ของผู้ใช้เอง (16 ธ.ค. 2569)
+ * ใช้ได้เมื่อ rules.test_tools = true · ผู้ไม่มีสิทธิ์ได้ 404 · Backend บันทึก AUDIT_LOG ทุกครั้งที่ลบ
+ */
+export async function resetTestAttendance() {
+  if (isDevMockEnabled) {
+    await delay(120)
+    const deleted = mockToday.check_in_at ? 1 : 0
+    mockToday = { ...mockToday, id: null, check_in_at: null, check_out_at: null, status: 'not_checked_in' }
+    return { message: deleted ? 'ล้างการลงเวลาแล้ว' : 'ยังไม่มีการลงเวลา', data: { deleted } }
+  }
+  return api.post('/v1/dev/attendances/reset-today')
 }
 
 /**

@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Attendance;
 
 use App\Models\Attendance;
+use App\Models\EarlyLeaveRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -11,6 +12,11 @@ class AttendanceResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        // ค้นคำขอที่อนุมัติเฉพาะแถวที่ออกก่อนเวลา (มีไม่มาก) จึงไม่ต้อง query ทุกแถว
+        $approved = $this->is_early_leave && $this->work_date !== null
+            ? EarlyLeaveRequest::approvedFor($this->employee_id, $this->work_date->format('Y-m-d'))
+            : null;
+
         return [
             'id' => $this->id,
             'employee' => $this->whenLoaded('employee', fn () => [
@@ -22,9 +28,11 @@ class AttendanceResource extends JsonResource
             'work_date' => $this->work_date?->format('Y-m-d'),
             'check_in' => $this->check_in?->toIso8601String(),
             'check_out' => $this->check_out?->toIso8601String(),
-            // ออกก่อนเวลาเลิกงานของบริษัท (15 ธ.ค. 2569) · มีเหตุผล = ออกก่อนเวลา ไม่มีผลต่อสถานะสายหรือขาด
-            'is_early_leave' => $this->early_leave_reason !== null,
-            'early_leave_reason' => $this->early_leave_reason,
+            // ออกก่อนเวลาเลิกงานของบริษัท (บันทึกตอน check out · 16 ธ.ค. 2569) ไม่มีผลต่อสถานะสายหรือขาด
+            'is_early_leave' => (bool) $this->is_early_leave,
+            // มีคำขอออกก่อนเวลาของวันนั้นที่อนุมัติแล้ว · เหตุผลใช้ของตอน check out ก่อน ไม่มีจึงใช้เหตุผลในคำขอ
+            'early_leave_approved' => $approved !== null,
+            'early_leave_reason' => $this->early_leave_reason ?? $approved?->reason,
             'status' => $this->status,
             'is_exempt' => $this->isExempt(),
             'exception_note' => $this->exception_note,

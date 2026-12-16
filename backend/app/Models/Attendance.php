@@ -21,7 +21,7 @@ class Attendance extends Model
 
     public const STATUSES = [self::ON_TIME, self::LATE, self::ABSENT_HALF_MORNING];
 
-    protected $fillable = ['employee_id', 'location_id', 'work_date', 'check_in', 'check_out', 'early_leave_reason', 'ip_address', 'status', 'exception_note'];
+    protected $fillable = ['employee_id', 'location_id', 'work_date', 'check_in', 'check_out', 'is_early_leave', 'early_leave_reason', 'ip_address', 'status', 'exception_note'];
 
     protected function casts(): array
     {
@@ -29,6 +29,7 @@ class Attendance extends Model
             'work_date' => 'date:Y-m-d',
             'check_in' => 'datetime',
             'check_out' => 'datetime',
+            'is_early_leave' => 'boolean',
         ];
     }
 

@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\ApprovalLog;
 use App\Models\Attachment;
+use App\Models\EarlyLeaveRequest;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\SystemSetting;
@@ -194,13 +195,16 @@ class ApprovalController extends Controller
         $filters = array_intersect_key($data, array_flip(['company_id', 'month']));
         $leaves = $this->leaves($actor, [LeaveRequest::PENDING, LeaveRequest::NEED_REASON], $filters)->toBase()->map(fn (LeaveRequest $l) => $this->leaveItem($l));
         $corrections = $this->corrections($actor, [TimeCorrection::PENDING], $filters)->toBase()->map(fn (TimeCorrection $c) => $this->correctionItem($c));
-        $total = $leaves->count() + $corrections->count();
+        $earlyLeaves = $this->pendingEarlyLeaves($actor, $filters);
+        $total = $leaves->count() + $corrections->count() + $earlyLeaves->count();
 
         return [
             'leave' => $leaves->count(),
             'time_correction' => $corrections->count(),
+            // คำขอออกก่อนเวลา (16 ธ.ค. 2569) อนุมัติที่ /approvals/early-leave แต่ยังนับเป็นคำขอค้างของเดือน
+            'early_leave' => $earlyLeaves->count(),
             'total' => $total,
-            'overdue' => $leaves->concat($corrections)->filter($isOverdue)->count(),
+            'overdue' => $leaves->concat($corrections)->concat($earlyLeaves)->filter($isOverdue)->count(),
             'passed' => $total === 0,
             'month' => $data['month'] ?? null,
             'approval_deadline_days' => $this->deadlineDays($actor, $data),
@@ -225,6 +229,28 @@ class ApprovalController extends Controller
             ->when(isset($filters['month']), fn (Builder $q) => $q->whereHas('attendance', fn (Builder $a) => $a
                 ->whereYear('work_date', substr($filters['month'], 0, 4))->whereMonth('work_date', substr($filters['month'], 5, 2))))
             ->get();
+    }
+
+    /**
+     * คำขอออกก่อนเวลาที่รออนุมัติ แปลงเป็นรูป is_open / deadline เพื่อใช้นับรวมในเงื่อนไขออกรายงาน
+     *
+     * @param  array<string, mixed>  $filters
+     * @return Collection<int, array{is_open: bool, deadline: ?string}>
+     */
+    private function pendingEarlyLeaves(User $actor, array $filters): Collection
+    {
+        return EarlyLeaveRequest::query()
+            ->with('employee.org')
+            ->visibleTo($actor)
+            ->where('status', EarlyLeaveRequest::PENDING)
+            ->when(isset($filters['company_id']), fn (Builder $q) => $q->whereHas('employee.org', fn (Builder $o) => $o->where('company_id', $filters['company_id'])))
+            ->when(isset($filters['month']), fn (Builder $q) => $q
+                ->whereYear('work_date', substr($filters['month'], 0, 4))->whereMonth('work_date', substr($filters['month'], 5, 2)))
+            ->get()->toBase()
+            ->map(fn (EarlyLeaveRequest $r) => [
+                'is_open' => true,
+                'deadline' => ApprovalService::deadline($r->work_date, $r->employee->org?->company_id),
+            ]);
     }
 
     private function employee(Employee $employee): array

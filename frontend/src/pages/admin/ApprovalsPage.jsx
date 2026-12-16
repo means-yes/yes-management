@@ -13,6 +13,7 @@ import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate, formatTime } from '../attendanceFormat.js'
 import { Kpi, Toast } from '../attendanceShared.jsx'
 import AssetApprovalsPanel from '../../components/assets/AssetApprovalsPanel.jsx'
+import EarlyLeaveApprovalsPanel from '../../components/attendance/EarlyLeaveApprovalsPanel.jsx'
 import './approvals.css'
 
 const STATUS_VARIANTS = {
@@ -132,7 +133,7 @@ export default function ApprovalsPage() {
   }
 
   useEffect(() => {
-    if (!isSuperAdmin || activeTab === 'asset') return undefined
+    if (!isSuperAdmin || activeTab === 'asset' || activeTab === 'early_leave') return undefined
     let cancelled = false
     async function fetchRows() {
       setLoading(true)
@@ -214,7 +215,7 @@ export default function ApprovalsPage() {
   function handleTabChange(nextTab) {
     setActiveTab(nextTab)
     closeDetailModal()
-    if (nextTab === 'asset') return
+    if (nextTab === 'asset' || nextTab === 'early_leave') return
 
     setFilters((prev) => {
       if (nextTab === 'history') {
@@ -277,7 +278,8 @@ export default function ApprovalsPage() {
           </div>
           <StatusBadge variant="info" label={user?.company_name || t('approvals.assignedCompany')} />
         </div>
-        {/* HR และ Admin อนุมัติได้เฉพาะคำขอทรัพย์สิน (Feature 10) */}
+        {/* HR และ Admin อนุมัติได้เฉพาะคำขอทรัพย์สิน (Feature 10) และคำขอออกก่อนเวลา (16 ธ.ค. 2569) */}
+        <EarlyLeaveApprovalsPanel />
         <AssetApprovalsPanel />
       </div>
     )
@@ -444,7 +446,7 @@ export default function ApprovalsPage() {
         </section>
       )}
 
-      {meta && activeTab !== 'history' && activeTab !== 'asset' && (
+      {meta && activeTab !== 'history' && activeTab !== 'asset' && activeTab !== 'early_leave' && (
         <section className="apr-prop-card" aria-label={t('approvals.propAria')}>
           <div className="apr-prop-head">
             <strong>{t('approvals.propTitle', { total: filterTotal })}</strong>
@@ -540,6 +542,16 @@ export default function ApprovalsPage() {
         <button
           type="button"
           role="tab"
+          aria-selected={activeTab === 'early_leave'}
+          className={`apr-tab ${activeTab === 'early_leave' ? 'apr-tab--active' : ''}`}
+          onClick={() => handleTabChange('early_leave')}
+        >
+          {t('approvals.tabEarlyLeave')}
+          {meta?.gate && <span className="apr-tab__count">{meta.gate.early_leave ?? 0}</span>}
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={activeTab === 'history'}
           className={`apr-tab ${activeTab === 'history' ? 'apr-tab--active' : ''}`}
           onClick={() => handleTabChange('history')}
@@ -551,6 +563,9 @@ export default function ApprovalsPage() {
       {activeTab === 'asset' ? (
         // Super admin อนุมัติคำขอทรัพย์สินในแท็บนี้ (Feature 10)
         <AssetApprovalsPanel />
+      ) : activeTab === 'early_leave' ? (
+        // คำขอออกก่อนเวลา (16 ธ.ค. 2569) · อนุมัติแล้วรีเฟรชตัวนับใน gate
+        <EarlyLeaveApprovalsPanel onChanged={() => setRefreshKey((k) => k + 1)} />
       ) : (
         <section className="att-card apr-full-card">
           <DataTable
