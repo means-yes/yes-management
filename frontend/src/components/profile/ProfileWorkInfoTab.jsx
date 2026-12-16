@@ -205,9 +205,13 @@ export default function ProfileWorkInfoTab() {
           <>
             {row.check_out_at || '-'}
             {row.is_early_leave && (
-              <span title={t('attendance.earlyLeaveWithReason', { reason: row.early_leave_reason || '-' })}>
+              <span title={row.early_leave_reason ? t('attendance.earlyLeaveWithReason', { reason: row.early_leave_reason }) : t('attendance.earlyLeave')}>
                 {' '}
-                <StatusBadge variant="warning" label={t('attendance.earlyLeave')} showDot={false} />
+                <StatusBadge
+                  variant={row.early_leave_approved ? 'info' : 'warning'}
+                  label={t(row.early_leave_approved ? 'attendance.earlyLeaveApproved' : 'attendance.earlyLeave')}
+                  showDot={false}
+                />
               </span>
             )}
           </>

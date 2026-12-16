@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Assets\AssetController;
 use App\Http\Controllers\Api\V1\Assets\AssetRequestController;
 use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
 use App\Http\Controllers\Api\V1\Attendance\DevAttendanceController;
+use App\Http\Controllers\Api\V1\Attendance\EarlyLeaveRequestController;
 use App\Http\Controllers\Api\V1\Attendance\TimeCorrectionController;
 use App\Http\Controllers\Api\V1\Auth\AccountSetupController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
@@ -143,15 +144,14 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             ->whereNumber(['employee', 'quota'])->name('employees.leave-quotas.adjust');
     });
 
-    // Feature 4 · เครื่องมือทดสอบ: ลงทะเบียนเฉพาะ APP_ENV=local (ล้างการลงเวลาวันนี้ของตนเอง)
-    if (app()->environment('local')) {
-        Route::middleware(['auth:sanctum', 'account.active', DevTimeTravel::class])->group(function () {
-            Route::post('/dev/attendances/reset-today', [DevAttendanceController::class, 'reset'])->name('dev.attendances.reset');
-        });
-    }
+    // Feature 4 · เครื่องมือทดสอบเวลา: ล้างการลงเวลาของวันที่ทดสอบของตนเอง (16 ธ.ค. 2569 ลงทะเบียนทุกเซิร์ฟเวอร์
+    // แต่ controller ตรวจ TestClock::allowedFor: local ทุกคน · เซิร์ฟเวอร์อื่นเฉพาะ Super admin · ผู้ไม่มีสิทธิ์ได้ 404)
+    Route::middleware(['auth:sanctum', 'account.active', DevTimeTravel::class, 'throttle:30,1'])->group(function () {
+        Route::post('/dev/attendances/reset-today', [DevAttendanceController::class, 'reset'])->name('dev.attendances.reset');
+    });
 
     // Feature 4 · ลงเวลาและแก้เวลา: ทุก role ลงเวลาและยื่นขอแก้เวลาของตนเอง (เวลาใช้ของเซิร์ฟเวอร์เท่านั้น
-    // ยกเว้นตอนพัฒนาที่ DevTimeTravel อ่าน header X-Dev-Now ได้)
+    // ยกเว้นผู้มีสิทธิ์ตาม TestClock ที่ DevTimeTravel อ่าน header X-Dev-Now ได้)
     Route::middleware(['auth:sanctum', 'account.active', DevTimeTravel::class])->group(function () {
         Route::get('/attendances/today', [AttendanceController::class, 'today'])->name('attendances.today');
         Route::get('/attendances/me', [AttendanceController::class, 'mine'])->name('attendances.me');
@@ -160,6 +160,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/time-corrections', [TimeCorrectionController::class, 'index'])->name('time-corrections.index');
         Route::post('/time-corrections', [TimeCorrectionController::class, 'store'])->name('time-corrections.store');
         Route::delete('/time-corrections/{correction}', [TimeCorrectionController::class, 'destroy'])->whereNumber('correction')->name('time-corrections.destroy');
+        // คำขอออกก่อนเวลาของตนเอง (16 ธ.ค. 2569) · ยื่นล่วงหน้าหรือย้อนหลังได้
+        Route::get('/early-leave-requests', [EarlyLeaveRequestController::class, 'index'])->name('early-leave-requests.index');
+        Route::post('/early-leave-requests', [EarlyLeaveRequestController::class, 'store'])->middleware('throttle:20,1')->name('early-leave-requests.store');
+        Route::delete('/early-leave-requests/{earlyLeave}', [EarlyLeaveRequestController::class, 'destroy'])->whereNumber('earlyLeave')->name('early-leave-requests.destroy');
+    });
+
+    // Feature 4 · อนุมัติคำขอออกก่อนเวลา: HR, Admin (บริษัทตน · เฉพาะ Employee และ Lead) และ Super admin (16 ธ.ค. 2569)
+    // แยกจากกล่องรออนุมัติของ Feature 7 ซึ่งเป็นของ Super admin เท่านั้น แบบเดียวกับ /approvals/asset
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::get('/approvals/early-leave', [EarlyLeaveRequestController::class, 'approvals'])->name('approvals.early-leave.index');
+        Route::post('/approvals/early-leave/{id}/approve', [EarlyLeaveRequestController::class, 'approve'])->whereNumber('id')->name('approvals.early-leave.approve');
+        Route::post('/approvals/early-leave/{id}/reject', [EarlyLeaveRequestController::class, 'reject'])->whereNumber('id')->name('approvals.early-leave.reject');
     });
 
     // Feature 4 · ดูการลงเวลาของทุกคน: SA, ADMIN, HR (บริษัทตน) และ Lead (ทีมตน · test-plan R6, R7) ผ่าน Attendance::visibleTo

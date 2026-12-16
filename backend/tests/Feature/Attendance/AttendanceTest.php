@@ -120,26 +120,24 @@ class AttendanceTest extends EmployeeTestCase
             ->postJson('/api/v1/attendances/check-out', array_merge(['latitude' => self::LAT, 'longitude' => self::LNG], $body));
     }
 
-    public function test_l18_early_check_out_requires_reason_and_is_flagged(): void
+    public function test_l18_early_check_out_is_recorded_without_reason_and_flagged(): void
     {
-        // check out ได้ทุกเวลาหลัง check in (15 ธ.ค. 2569) ก่อน work_end ต้องมีเหตุผล
+        // check out ได้ทุกเวลาหลัง check in ไม่บังคับเหตุผล (16 ธ.ค. 2569) · ก่อน work_end ติดป้ายออกก่อนเวลา
         $this->at('2027-03-01 09:00:00');
         $this->checkIn()->assertCreated();
 
         $this->at('2027-03-01 15:00:00');
-        $this->checkOut()->assertStatus(422)->assertJsonPath('code', 'EARLY_LEAVE_REASON_REQUIRED')->assertJsonStructure(['errors' => ['reason']]);
-        $this->checkOut(body: ['reason' => '   '])->assertStatus(422)->assertJsonPath('code', 'EARLY_LEAVE_REASON_REQUIRED');
-        $this->assertNull(Attendance::sole()->check_out);
-
-        $this->checkOut(body: ['reason' => 'ไปโรงพยาบาล'])->assertOk()
+        $this->checkOut()->assertOk()
             ->assertJsonPath('data.check_out', now()->toIso8601String())
             ->assertJsonPath('data.is_early_leave', true)
-            ->assertJsonPath('data.early_leave_reason', 'ไปโรงพยาบาล')
+            ->assertJsonPath('data.early_leave_reason', null)
+            ->assertJsonPath('message', 'check out สำเร็จ (ออกก่อนเวลา)')
             // ออกก่อนเวลาไม่เปลี่ยนสถานะสายหรือขาด
             ->assertJsonPath('data.status', 'on_time');
+        $this->assertTrue(Attendance::sole()->is_early_leave);
     }
 
-    public function test_l18_check_out_at_work_end_is_not_early_and_reason_is_ignored(): void
+    public function test_l18_optional_reason_is_kept_only_for_early_leave(): void
     {
         $this->at('2027-03-01 09:00:00');
         $this->checkIn('emp')->assertCreated();
@@ -147,7 +145,9 @@ class AttendanceTest extends EmployeeTestCase
 
         // 18:29:59 ยังก่อนเวลา · 18:30:00 ไม่ก่อนเวลา (เทียบระดับวินาที)
         $this->at('2027-03-01 18:29:59');
-        $this->checkOut('lead')->assertStatus(422)->assertJsonPath('code', 'EARLY_LEAVE_REASON_REQUIRED');
+        $this->checkOut('lead', body: ['reason' => '  ไปโรงพยาบาล  '])->assertOk()
+            ->assertJsonPath('data.is_early_leave', true)
+            ->assertJsonPath('data.early_leave_reason', 'ไปโรงพยาบาล');
 
         $this->at('2027-03-01 18:30:00');
         $this->checkOut(body: ['reason' => 'ไม่ควรถูกเก็บ'])->assertOk()
@@ -300,13 +300,14 @@ class AttendanceTest extends EmployeeTestCase
 
     // ---------- เวลาและการสาย ----------
 
-    public function test_l16_checkin_before_open_time_is_rejected(): void
+    public function test_l16_checkin_is_not_locked_by_open_time(): void
     {
-        $this->at('2027-03-01 08:29:59');
-        $this->checkIn()->assertStatus(422)->assertJsonPath('code', 'CHECKIN_NOT_OPEN');
-
-        $this->at('2027-03-01 08:30:00');
+        // ไม่ล็อก check in ด้วย checkin_open_time แล้ว (16 ธ.ค. 2569) · เข้าเช้ากว่าเวลาเข้างานนับตรงเวลา
+        $this->at('2027-03-01 07:00:00');
         $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'on_time');
+
+        $this->at('2027-03-01 00:00:01');
+        $this->checkIn('lead')->assertCreated()->assertJsonPath('data.status', 'on_time');
     }
 
     public function test_l9_server_time_is_used_not_client_time(): void
@@ -344,11 +345,11 @@ class AttendanceTest extends EmployeeTestCase
             ->assertCreated()->assertJsonPath('data.status', 'on_time');
     }
 
-    public function test_checkin_open_time_edited_by_ceo_applies_immediately(): void
+    public function test_checkin_open_time_setting_does_not_block_check_in(): void
     {
         $this->configure($this->companyA, ['checkin_open_time' => '09:00:00']);
         $this->at('2027-03-01 08:45:00');
-        $this->checkIn()->assertStatus(422)->assertJsonPath('code', 'CHECKIN_NOT_OPEN');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'on_time');
     }
 
     public function test_employee_without_employment_record_can_still_check_in(): void
@@ -529,14 +530,54 @@ class AttendanceTest extends EmployeeTestCase
 
     public function test_dev_time_header_is_ignored_outside_local(): void
     {
-        // L9: นอก APP_ENV=local ห้ามให้ผู้ใช้กำหนดเวลาเอง
+        // L9: นอก APP_ENV=local role อื่นนอกจาก Super admin ห้ามกำหนดเวลาเอง
         $this->at('2027-03-01 09:35:00');
         $this->checkIn(body: [])->assertCreated()->assertJsonPath('data.status', 'late');
-        $this->as('emp')->postJson('/api/v1/dev/attendances/reset-today')->assertNotFound();
+        foreach (['emp', 'lead', 'hr', 'admin'] as $key) {
+            $this->as($key)->postJson('/api/v1/dev/attendances/reset-today')->assertNotFound();
+        }
+        $this->assertSame(1, Attendance::count());
 
         $this->as('lead')->withHeader('X-Dev-Now', '2027-03-01 09:00:00')->withServerVariables(['REMOTE_ADDR' => self::OFFICE_IP])
             ->postJson('/api/v1/attendances/check-in', ['latitude' => self::LAT, 'longitude' => self::LNG])
             ->assertCreated()->assertJsonPath('data.status', 'late');
+        $this->as('hr')->withHeader('X-Dev-Now', 'ไม่ใช่เวลา')->getJson('/api/v1/attendances/today')
+            ->assertOk()->assertJsonPath('meta.test_tools', false)->assertJsonPath('meta.server_time', '2027-03-01T09:35:00+07:00');
+    }
+
+    public function test_l19_super_admin_can_use_test_clock_and_reset_outside_local(): void
+    {
+        // ผู้ดูแลโครงการตัดสิน 16 ธ.ค. 2569: Super admin กำหนดเวลาเองและรีเซตการลงเวลาของตนเองได้ทุกเซิร์ฟเวอร์ เพื่อทดสอบหลัง deploy
+        $this->at('2027-03-01 12:00:00');
+        $sa = fn (string $time) => $this->as('sa')->withHeader('X-Dev-Now', $time)->withServerVariables(['REMOTE_ADDR' => self::OFFICE_IP]);
+
+        $sa('2027-03-02 08:15:00')->getJson('/api/v1/attendances/today')->assertOk()
+            ->assertJsonPath('meta.test_tools', true)
+            ->assertJsonPath('meta.date', '2027-03-02')
+            ->assertJsonPath('meta.server_time', '2027-03-02T08:15:00+07:00');
+
+        // check in ตามเวลาทดสอบ ใช้กติกาจริง: 09:35:00 = สาย
+        $sa('2027-03-02 09:35:00')->postJson('/api/v1/attendances/check-in', ['latitude' => self::LAT, 'longitude' => self::LNG])
+            ->assertCreated()->assertJsonPath('data.status', 'late');
+        $this->assertDatabaseHas('attendances', ['employee_id' => $this->employeeId('sa'), 'work_date' => '2027-03-02']);
+
+        // รีเซตลบเฉพาะการลงเวลาของวันที่ทดสอบของตนเอง และบันทึก AUDIT_LOG
+        $this->checkIn('emp')->assertCreated();
+        $attendanceId = Attendance::where('employee_id', $this->employeeId('sa'))->value('id');
+        $sa('2027-03-02 10:00:00')->postJson('/api/v1/dev/attendances/reset-today')->assertOk()
+            ->assertJsonPath('data.date', '2027-03-02')->assertJsonPath('data.deleted', 1);
+        $this->assertDatabaseMissing('attendances', ['id' => $attendanceId]);
+        $this->assertSame(1, Attendance::where('employee_id', $this->employeeId('emp'))->count());
+        $this->assertTrue(AuditLog::where('target_table', 'ATTENDANCE')->where('target_id', $attendanceId)->where('action', 'delete')->exists());
+
+        // รีเซตแล้ว check in ใหม่ได้ · 09:20:00 = ตรงเวลา · ไม่มีการลงเวลาให้ลบ = deleted 0
+        $sa('2027-03-02 09:20:00')->postJson('/api/v1/attendances/check-in', ['latitude' => self::LAT, 'longitude' => self::LNG])
+            ->assertCreated()->assertJsonPath('data.status', 'on_time');
+        $sa('2027-03-05 09:00:00')->postJson('/api/v1/dev/attendances/reset-today')->assertOk()->assertJsonPath('data.deleted', 0);
+
+        // รูปแบบเวลาไม่ถูกต้องหรือวันที่ไม่มีจริง = 422
+        $sa('2027-03-02 9:35')->getJson('/api/v1/attendances/today')->assertStatus(422)->assertJsonPath('code', 'INVALID_TEST_TIME');
+        $sa('2027-02-30 09:00:00')->getJson('/api/v1/attendances/today')->assertStatus(422)->assertJsonPath('code', 'INVALID_TEST_TIME');
     }
 
     public function test_dev_time_header_sets_server_time_in_local(): void

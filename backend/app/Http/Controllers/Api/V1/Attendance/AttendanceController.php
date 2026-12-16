@@ -11,6 +11,7 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Attendance\AttendanceRecorder;
 use App\Support\Attendance\LateRule;
+use App\Support\Attendance\TestClock;
 use App\Support\RoleCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -59,6 +60,8 @@ class AttendanceController extends Controller
             'year_summary' => AttendanceRecorder::yearSummary($employee, $now->year, $setting),
             // wfh = check in ไม่ตรวจจุดลงเวลา หน้าจอจึงข้ามการตรวจ Wi-Fi และ GPS
             'work_place' => $employee->org?->work_place ?? 'office',
+            // เครื่องมือทดสอบเวลา (กำหนดเวลาเอง + รีเซต) ใช้ได้หรือไม่ · หน้าจอแสดงปุ่มตามค่านี้ (16 ธ.ค. 2569)
+            'test_tools' => TestClock::allowedFor($user),
             // จุด check in ของพนักงาน (เงื่อนไขเดียวกับตอนตรวจ) ให้หน้าจอแสดงระยะและรัศมีในหน้าต่างเงื่อนไข · ไม่ส่ง IP ของ Wi-Fi
             // require_ip / require_gps: สวิตช์ตรวจรายจุด หน้าจอคำนวณระยะเฉพาะจุดที่เปิดตรวจ GPS
             'checkin_locations' => AttendanceRecorder::checkinLocations($employee)->map(fn (OfficeLocation $l) => [
@@ -107,7 +110,7 @@ class AttendanceController extends Controller
         $attendance = AttendanceRecorder::checkOut($request->user(), $data['reason'] ?? null);
 
         return (new AttendanceResource($attendance->load('location')))->additional([
-            'message' => $attendance->early_leave_reason !== null ? 'check out สำเร็จ (ออกก่อนเวลา)' : 'check out สำเร็จ',
+            'message' => $attendance->is_early_leave ? 'check out สำเร็จ (ออกก่อนเวลา)' : 'check out สำเร็จ',
         ]);
     }
 

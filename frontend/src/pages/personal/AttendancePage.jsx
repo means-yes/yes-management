@@ -9,6 +9,7 @@ import {
   toMappedError,
 } from '../../api/attendance.js'
 import CheckInCard from '../../components/attendance/CheckInCard.jsx'
+import EarlyLeaveRequestsSection from '../../components/attendance/EarlyLeaveRequestsSection.jsx'
 import TimeCorrectionModal from '../../components/attendance/TimeCorrectionModal.jsx'
 import CalendarIcon from '../../components/calendar/CalendarIcon.jsx'
 import UpcomingEventsBanner from '../../components/calendar/UpcomingEventsBanner.jsx'
@@ -249,7 +250,11 @@ export default function AttendancePage() {
         const hasOut = Boolean(rec.check_out_at)
         // ออกก่อนเวลา (15 ธ.ค. 2569) ต่อท้ายเหตุผลใน tooltip ของเวลาออก
         const outTip = `${t('attendance.colCheckOut')} ${rec.check_out_at}${
-          rec.is_early_leave ? ` · ${t('attendance.earlyLeaveWithReason', { reason: rec.early_leave_reason || '-' })}` : ''
+          rec.is_early_leave
+            ? ` · ${t(rec.early_leave_approved ? 'attendance.earlyLeaveApproved' : 'attendance.earlyLeave')}${
+                rec.early_leave_reason ? `: ${rec.early_leave_reason}` : ''
+              }`
+            : ''
         }`
         if (rec.status === 'on_leave') {
           cls = 'leave'
@@ -531,6 +536,13 @@ export default function AttendancePage() {
           emptyMessage={t('attendance.emptyCorrections')}
         />
       </section>
+
+      {/* คำขอออกก่อนเวลา (16 ธ.ค. 2569) · HR, Admin, Super admin อนุมัติ */}
+      <EarlyLeaveRequestsSection
+        defaultDate={todayIsoDate}
+        workOutTime={rules?.work_out_time || ''}
+        onNotify={setSuccessBanner}
+      />
 
       <TimeCorrectionModal
         key={modalState.key}

@@ -107,7 +107,7 @@ class ApprovalTest extends EmployeeTestCase
         $this->as('sa')->getJson('/api/v1/approvals?type=leave&status=pending')->assertOk()
             ->assertJsonPath('meta.counts.time_correction', 0)
             ->assertJsonPath('meta.gate', [
-                'leave' => 2, 'time_correction' => 1, 'total' => 3, 'overdue' => 1, 'passed' => false,
+                'leave' => 2, 'time_correction' => 1, 'early_leave' => 0, 'total' => 3, 'overdue' => 1, 'passed' => false,
                 'month' => null, 'approval_deadline_days' => 3,
             ]);
 

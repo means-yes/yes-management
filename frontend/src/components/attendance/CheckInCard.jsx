@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   checkIn,
   checkOut,
@@ -6,13 +6,15 @@ import {
   getCurrentGpsPosition,
   getServerTime,
   parseServerIsoTime,
+  resetTestAttendance,
   tickServerTime,
   toMappedError,
   watchLivePosition,
 } from '../../api/attendance.js'
+import { clearTestClock, isTestClockActive, setTestClock, testClockIso, testClockNow } from '../../api/testClock.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
-import { ConfirmDialog, StatusBadge, Toast } from '../common/index.js'
+import { DateInput, FormField, StatusBadge, Toast } from '../common/index.js'
 
 // พิกัดสดที่อ่านมาไม่เกินเวลานี้ใช้ส่ง check in ได้ทันทีโดยไม่ต้องอ่านใหม่ (ผู้ใช้เดินเข้ารัศมีแล้วกดได้เลย)
 const LIVE_POSITION_MAX_AGE_MS = 30000
@@ -87,7 +89,8 @@ export default function CheckInCard({
   onRequestCorrection,
 }) {
   const { t } = useLang()
-  const [clock, setClock] = useState(() => parseServerIsoTime(initialServerTime))
+  // ระหว่างใช้เวลาทดสอบ เริ่มนาฬิกาจากเวลาทดสอบ (ตรงกับที่ Backend ใช้ และใช้ได้ใน dev mock ด้วย)
+  const [clock, setClock] = useState(() => parseServerIsoTime((rules?.test_tools && testClockIso()) || initialServerTime))
   const [submitting, setSubmitting] = useState(false)
   const [checkingSignal, setCheckingSignal] = useState(false)
   // ข้อ 2 · GPS ก่อน check in: idle / checking / ready (มีพิกัด) / error · หลัง check in ใช้ผลที่ Backend ตรวจแล้ว
@@ -111,8 +114,6 @@ export default function CheckInCard({
   // เงื่อนไข check in แสดงในหน้าต่าง popup (UI ใหม่)
   const [showConditionsModal, setShowConditionsModal] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
-  // check out ก่อนเวลาเลิกงาน: เปิดหน้าต่างกรอกเหตุผล (15 ธ.ค. 2569)
-  const [earlyLeaveOpen, setEarlyLeaveOpen] = useState(false)
   // เพิ่มค่าเพื่อเริ่มติดตามตำแหน่งใหม่ (เช่น หลังผู้ใช้เปิดสิทธิ์ตำแหน่งแล้วกดตรวจอีกครั้ง)
   const [watchKey, setWatchKey] = useState(0)
   // พิกัดล่าสุดสำหรับ handleCheckIn (อ่านจาก ref เพื่อไม่ต้องสร้าง callback ใหม่ทุกครั้งที่ตำแหน่งเปลี่ยน)
@@ -121,8 +122,30 @@ export default function CheckInCard({
     latestPosRef.current = gpsState.pos
   }, [gpsState.pos])
 
-  // ซิงก์เวลาเซิร์ฟเวอร์จาก /api/v1/health (Asia/Bangkok) โดยไม่อิงเวลาเครื่องผู้ใช้
+  // เครื่องมือทดสอบเวลา (16 ธ.ค. 2569): Backend บอกสิทธิ์ใน rules.test_tools (local ทุกคน · เซิร์ฟเวอร์อื่นเฉพาะ Super admin)
+  const testToolsOn = Boolean(rules?.test_tools)
+  const testActive = testToolsOn && isTestClockActive()
+  const [showTestModal, setShowTestModal] = useState(false)
+  const [testDate, setTestDate] = useState('')
+  const [testTime, setTestTime] = useState('')
+  const [testError, setTestError] = useState('')
+  const [testBusy, setTestBusy] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
+  const testDateId = useId()
+  const testTimeId = useId()
+
+  // ไม่มีสิทธิ์แต่มีเวลาทดสอบค้างใน sessionStorage (เช่น เปลี่ยนบัญชีในแท็บเดิม) ล้างทิ้งแล้วโหลดด้วยเวลาจริง
   useEffect(() => {
+    if (rules && !rules.test_tools && isTestClockActive()) {
+      clearTestClock()
+      onAttendanceUpdated?.()
+    }
+  }, [rules, onAttendanceUpdated])
+
+  // ซิงก์เวลาเซิร์ฟเวอร์จาก /api/v1/health (Asia/Bangkok) โดยไม่อิงเวลาเครื่องผู้ใช้
+  // ระหว่างใช้เวลาทดสอบไม่ซิงก์ เพราะ health ตอบเวลาจริง ส่วน initialServerTime เป็นเวลาทดสอบที่ Backend ใช้แล้ว
+  useEffect(() => {
+    if (isTestClockActive()) return undefined
     let cancelled = false
     ;(async () => {
       try {
@@ -148,15 +171,69 @@ export default function CheckInCard({
     return () => clearInterval(timer)
   }, [])
 
-  // ปิด popup เงื่อนไขด้วย Escape
+  // ปิด popup เงื่อนไขและหน้าต่างทดสอบเวลาด้วย Escape
   useEffect(() => {
-    if (!showConditionsModal) return undefined
+    if (!showConditionsModal && !showTestModal) return undefined
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setShowConditionsModal(false)
+      if (e.key !== 'Escape') return
+      setShowConditionsModal(false)
+      if (!testBusy) setShowTestModal(false)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [showConditionsModal])
+  }, [showConditionsModal, showTestModal, testBusy])
+
+  // เปิดหน้าต่างทดสอบเวลา: ตั้งค่าเริ่มต้นเป็นเวลาที่หน้าจอแสดงอยู่ (เวลาทดสอบหรือเวลาเซิร์ฟเวอร์)
+  const openTestModal = useCallback(() => {
+    const pad = (n) => String(n).padStart(2, '0')
+    const current = testClockNow()
+    setTestDate(current ? current.slice(0, 10) : clock?.dateIso || '')
+    setTestTime(current ? current.slice(11, 19) : clock ? `${pad(clock.hours)}:${pad(clock.minutes)}:${pad(clock.seconds)}` : '09:30:00')
+    setTestError('')
+    setConfirmReset(false)
+    setShowTestModal(true)
+  }, [clock])
+
+  // ตั้งเวลาทดสอบแล้วโหลดสถานะวันนั้นใหม่ (การ์ดสร้างใหม่ตาม server_time ที่ Backend ตอบเป็นเวลาทดสอบ)
+  const applyTestTime = useCallback(() => {
+    if (!setTestClock(testDate, testTime)) {
+      setTestError(t('checkInCard.testInvalid'))
+      return
+    }
+    setShowTestModal(false)
+    setSuccessMsg(t('checkInCard.testAppliedSuccess', { time: testClockNow() }))
+    onAttendanceUpdated?.()
+  }, [testDate, testTime, onAttendanceUpdated, t])
+
+  const switchToRealTime = useCallback(() => {
+    clearTestClock()
+    setShowTestModal(false)
+    setSuccessMsg(t('checkInCard.testRealTimeSuccess'))
+    onAttendanceUpdated?.()
+  }, [onAttendanceUpdated, t])
+
+  // รีเซต: ลบการลงเวลาของวันที่ทดสอบของตนเอง (ส่ง header เวลาทดสอบไปด้วยจึงลบวันที่จำลอง) แล้วกลับเป็นเวลาจริง
+  const resetAttendance = useCallback(async () => {
+    if (!confirmReset) {
+      setConfirmReset(true)
+      return
+    }
+    setTestBusy(true)
+    setTestError('')
+    try {
+      const res = await resetTestAttendance()
+      clearTestClock()
+      setShowTestModal(false)
+      setActionError(null)
+      setSuccessMsg(res?.message || t('checkInCard.testResetSuccess'))
+      onAttendanceUpdated?.()
+    } catch (err) {
+      setTestError(toMappedError(err).message)
+    } finally {
+      setTestBusy(false)
+      setConfirmReset(false)
+    }
+  }, [confirmReset, onAttendanceUpdated, t])
 
   // อ่านพิกัดเพื่อแสดงระยะห่างจากจุด check in · showError: แสดงกล่องแจ้งปัญหาด้วย (เฉพาะเมื่อผู้ใช้กดเอง)
   const checkGps = useCallback(async ({ showError = false } = {}) => {
@@ -228,41 +305,28 @@ export default function CheckInCard({
     }
   }, [onAttendanceUpdated, isWfh, gpsRequired, t])
 
-  // check out ไม่ตรวจ Wi-Fi และ GPS (ยืนยัน 10 ธ.ค. 2569) จึงไม่ขอตำแหน่ง · กดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569)
-  const submitCheckOut = useCallback(async (reason) => {
+  // check out ไม่ตรวจ Wi-Fi และ GPS (ยืนยัน 10 ธ.ค. 2569) จึงไม่ขอตำแหน่ง
+  // กดได้ทุกเวลาหลัง check in และบันทึกทันทีโดยไม่ถามเหตุผล (16 ธ.ค. 2569) · ก่อนเวลาเลิกงาน Backend ติดป้ายออกก่อนเวลาเอง
+  const handleCheckOut = useCallback(async () => {
     setSubmitting(true)
     setActionError(null)
     setSuccessMsg('')
     try {
-      const res = await checkOut({ reason })
-      setEarlyLeaveOpen(false)
+      const res = await checkOut()
       setSuccessMsg(t(res?.data?.is_early_leave ? 'checkInCard.checkOutEarlySuccess' : 'checkInCard.checkOutSuccess'))
       onAttendanceUpdated?.(res)
     } catch (err) {
-      // นาฬิกาหน้าจอกับเซิร์ฟเวอร์ต่างกันเล็กน้อย Backend จึงอาจขอเหตุผลแม้หน้าจอคิดว่าถึงเวลาแล้ว
-      if (err?.code === 'EARLY_LEAVE_REASON_REQUIRED') {
-        setEarlyLeaveOpen(true)
-      } else {
-        setEarlyLeaveOpen(false)
-        setActionError(toMappedError(err))
-      }
+      setActionError(toMappedError(err))
     } finally {
       setSubmitting(false)
     }
   }, [onAttendanceUpdated, t])
 
-  // เปิดปุ่ม check in ตามเวลาเปิดรับที่ Super admin ตั้ง (Backend ตรวจซ้ำเสมอ ปุ่มนี้ช่วยให้ผู้ใช้ไม่กดก่อนเวลา)
+  // check in ได้ทุกเวลา ไม่ล็อกด้วยเวลาเปิดรับแล้ว (16 ธ.ค. 2569)
+  // ก่อนเวลาเลิกงานของบริษัท = ออกก่อนเวลา ใช้เปลี่ยนป้ายปุ่มเท่านั้น (เทียบระดับวินาทีเหมือน Backend)
   const nowSec = clock ? clock.hours * 3600 + clock.minutes * 60 + clock.seconds : null
-  const checkinOpenSec = toSeconds(rules?.checkin_open_time)
   const workOutSec = toSeconds(rules?.work_out_time)
-  const beforeCheckinOpen = nowSec !== null && checkinOpenSec !== null && nowSec < checkinOpenSec
-  // ก่อนเวลาเลิกงานของบริษัท = ออกก่อนเวลา ต้องกรอกเหตุผล (เทียบระดับวินาทีเหมือน Backend)
   const isEarlyLeaveNow = nowSec !== null && workOutSec !== null && nowSec < workOutSec
-
-  const handleCheckOut = useCallback(() => {
-    if (isEarlyLeaveNow) setEarlyLeaveOpen(true)
-    else submitCheckOut()
-  }, [isEarlyLeaveNow, submitCheckOut])
 
   const hasCheckedIn = Boolean(today?.check_in_at)
   const hasCheckedOut = Boolean(today?.check_out_at)
@@ -328,6 +392,11 @@ export default function CheckInCard({
           <p className="att-card__desc">{workScheduleText}</p>
         </div>
         <div className="att-card__header-actions">
+          {testToolsOn && (
+            <button type="button" className="att-btn att-btn--secondary att-btn--sm" onClick={openTestModal}>
+              {t('checkInCard.testToolsBtn')}
+            </button>
+          )}
           <button
             type="button"
             className="att-btn att-btn--secondary att-btn--sm"
@@ -337,6 +406,15 @@ export default function CheckInCard({
           </button>
         </div>
       </div>
+
+      {testActive && (
+        <div className="att-banner att-banner--warning att-banner--between" role="status">
+          <span>{t('checkInCard.testActiveBanner', { time: formatServerClock(clock), date: formatDate(clock?.dateIso) })}</span>
+          <button type="button" className="att-btn att-btn--secondary att-btn--sm" onClick={switchToRealTime}>
+            {t('checkInCard.testUseRealTime')}
+          </button>
+        </div>
+      )}
 
       {isHoliday && (
         <div className="att-banner att-banner--info" role="status">
@@ -385,15 +463,10 @@ export default function CheckInCard({
             <button
               type="button"
               className="att-btn att-btn--primary"
-              disabled={submitting || beforeCheckinOpen}
+              disabled={submitting}
               onClick={handleCheckIn}
-              title={beforeCheckinOpen ? t('checkInCard.checkInOpensTitle', { time: rules.checkin_open_time }) : undefined}
             >
-              {submitting
-                ? t('checkInCard.saving')
-                : beforeCheckinOpen
-                  ? t('checkInCard.checkInOpensAt', { time: rules.checkin_open_time })
-                  : t('checkInCard.checkInBtn')}
+              {submitting ? t('checkInCard.saving') : t('checkInCard.checkInBtn')}
             </button>
           ) : (
             <button type="button" className="att-btn att-btn--success" disabled>
@@ -518,9 +591,8 @@ export default function CheckInCard({
             </div>
 
             <p className="att-card__footer-note">
-              {rules?.checkin_open_time && rules?.late_cutoff_time
+              {rules?.late_cutoff_time
                 ? t('checkInCard.footerRule', {
-                    open: rules.checkin_open_time,
                     cutoff: rules.late_cutoff_time,
                     checkoutPart: rules.work_out_time
                       ? t('checkInCard.footerCheckoutPart', { time: rules.work_out_time })
@@ -538,19 +610,98 @@ export default function CheckInCard({
         </div>
       )}
 
-      {/* check out ก่อนเวลาเลิกงาน: ต้องกรอกเหตุผล (15 ธ.ค. 2569) ไม่มีผลต่อสถานะสายหรือขาด */}
-      <ConfirmDialog
-        open={earlyLeaveOpen}
-        title={t('checkInCard.earlyLeaveTitle')}
-        description={t('checkInCard.earlyLeaveDesc', { time: rules?.work_out_time || '-' })}
-        confirmLabel={t('checkInCard.earlyLeaveConfirm')}
-        requireReason
-        reasonLabel={t('checkInCard.earlyLeaveReasonLabel')}
-        reasonPlaceholder={t('checkInCard.earlyLeaveReasonPlaceholder')}
-        loading={submitting}
-        onCancel={() => setEarlyLeaveOpen(false)}
-        onConfirm={(reason) => submitCheckOut(reason)}
-      />
+      {/* หน้าต่างทดสอบเวลา (16 ธ.ค. 2569): กำหนดเวลาเองก่อนกด check in / out และรีเซตการลงเวลาของวันที่ทดสอบ · แบบเดียวกับหน้าต่างเงื่อนไข */}
+      {testToolsOn && showTestModal && (
+        <div
+          className="dialog-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !testBusy) setShowTestModal(false)
+          }}
+        >
+          <div className="dialog-panel" role="dialog" aria-modal="true" aria-label={t('checkInCard.testTitle')}>
+            <h2 className="dialog-panel__title">{t('checkInCard.testTitle')}</h2>
+            <p className="dialog-panel__description">{t('checkInCard.testDesc')}</p>
+
+            <div className="att-cond-grid">
+              <div className="att-cond-box">
+                <div className="att-cond-box__top">
+                  <span className="att-cond-box__label">{t('checkInCard.testClockLabel')}</span>
+                  <StatusBadge
+                    variant={testActive ? 'warning' : 'success'}
+                    label={testActive ? t('checkInCard.testModeSimulated') : t('checkInCard.testModeReal')}
+                  />
+                </div>
+                <div className="att-form-row-2">
+                  <FormField label={t('checkInCard.testDateLabel')} htmlFor={testDateId} required>
+                    <DateInput id={testDateId} value={testDate} disabled={testBusy} onChange={(e) => setTestDate(e.target.value)} />
+                  </FormField>
+                  <FormField label={t('checkInCard.testTimeLabel')} htmlFor={testTimeId} required>
+                    <input
+                      id={testTimeId}
+                      type="time"
+                      step="1"
+                      className="att-input"
+                      value={testTime}
+                      disabled={testBusy}
+                      onChange={(e) => setTestTime(e.target.value)}
+                    />
+                  </FormField>
+                </div>
+                <p className="att-cond-box__detail">{t('checkInCard.testClockHint')}</p>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button type="button" className="att-btn att-btn--primary att-btn--sm" disabled={testBusy} onClick={applyTestTime}>
+                    {t('checkInCard.testApply')}
+                  </button>
+                  {testActive && (
+                    <button type="button" className="att-btn att-btn--secondary att-btn--sm" disabled={testBusy} onClick={switchToRealTime}>
+                      {t('checkInCard.testUseRealTime')}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="att-cond-box">
+                <div className="att-cond-box__top">
+                  <span className="att-cond-box__label">{t('checkInCard.testResetLabel')}</span>
+                  <StatusBadge
+                    variant={hasCheckedIn ? 'warning' : 'neutral'}
+                    label={hasCheckedIn ? t('checkInCard.testHasRecord') : t('checkInCard.testNoRecord')}
+                  />
+                </div>
+                <p className="att-cond-box__detail">
+                  {t('checkInCard.testResetDetail', { date: dateDisplay })}
+                </p>
+                <button
+                  type="button"
+                  className={`att-btn att-btn--sm ${confirmReset ? 'att-btn--danger' : 'att-btn--secondary'}`}
+                  disabled={testBusy}
+                  onClick={resetAttendance}
+                >
+                  {testBusy
+                    ? t('checkInCard.saving')
+                    : confirmReset
+                      ? t('checkInCard.testResetConfirm', { date: dateDisplay })
+                      : t('checkInCard.testResetBtn')}
+                </button>
+              </div>
+            </div>
+
+            {testError && (
+              <p className="att-recovery-box__msg" role="alert">
+                {testError}
+              </p>
+            )}
+
+            <div className="dialog-panel__actions">
+              <button type="button" className="btn btn-primary" disabled={testBusy} onClick={() => setShowTestModal(false)}>
+                {t('common.close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </section>
   )
 }

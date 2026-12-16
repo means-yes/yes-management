@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** ER: APPROVAL_LOG (Feature 7) · request_type = leave / time_correction / asset · action = approve / reject / ask_reason */
+/** ER: APPROVAL_LOG (Feature 7) · request_type = leave / time_correction / asset / early_leave · action = approve / reject / ask_reason */
 class ApprovalLog extends Model
 {
     public const TYPE_LEAVE = 'leave';
@@ -14,6 +14,9 @@ class ApprovalLog extends Model
     public const TYPE_TIME_CORRECTION = 'time_correction';
 
     public const TYPE_ASSET = 'asset';
+
+    /** คำขอออกก่อนเวลา (Feature 4 · 16 ธ.ค. 2569) */
+    public const TYPE_EARLY_LEAVE = 'early_leave';
 
     public const APPROVE = 'approve';
 
