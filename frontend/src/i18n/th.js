@@ -71,7 +71,7 @@ export default {
     },
   },
   pageMeta: {
-    defaultTitle: 'Yes Web Management',
+    defaultTitle: 'Yes-Attendance',
     defaultSubtitle: 'ระบบบริหารงานบุคคลภายในองค์กร',
     '/': {
       title: 'หน้าแรก',
