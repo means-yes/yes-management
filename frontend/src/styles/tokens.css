@@ -12,7 +12,7 @@
 
   /* สีรอง */
   --color-secondary-1: #FFFFFF;
-  --color-secondary-2: #2452FD;
+  --color-secondary-2: #4C74FF;
   --color-secondary-2-hover: #1A3FD4;
   --color-secondary-2-dark: #173A85;
   --color-secondary-2-soft: #EEF2FF;
@@ -47,11 +47,11 @@
   --color-logo-shadow: 0 3px 10px rgba(241, 23, 18, 0.28);
   --color-fab-shadow: 0 4px 12px rgba(241, 23, 18, 0.3);
   --color-fab-shadow-active: 0 5px 16px rgba(241, 23, 18, 0.42);
-  --color-focus: #2452FD;
+  --color-focus: #4C74FF;
   --color-gold: #F5B301;
 
   /* สีสถานะ (Harmonized Brand Theme ผ่านเกณฑ์ WCAG AA) */
-  --color-success: #0A8A4E;
+  --color-success: #16B378;
   --color-success-bg: #E6FAF0;
   --color-success-soft: #EDF9F1;
   --color-success-border: #B4E2C8;
@@ -62,7 +62,7 @@
   --color-warning-bg: #FFF4E0;
   --color-warning-soft: #FFF6DD;
   --color-warning-border: #F0D58A;
-  --color-danger: #D9130F;
+  --color-danger: #F04438;
   --color-danger-hover: #B8100C;
   --color-danger-bg: #FFECEB;
   --color-danger-soft: #FFF5F5;

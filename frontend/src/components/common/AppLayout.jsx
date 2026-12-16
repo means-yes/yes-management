@@ -274,10 +274,10 @@ export default function AppLayout({ title, subtitle, children }) {
             onClick={() => setDrawerOpen(false)}
           >
             <div className="brand-mark">
-              <img src="/Yes-Attendance_logo.svg" alt="Yes-Attendance" />
+              <img src="/Yes-Attendance_logo.svg" alt="Yes Attendance" />
             </div>
             <div>
-              <div className="brand-title">Yes-Attendance</div>
+              <div className="brand-title">Yes Attendance</div>
             </div>
           </Link>
           <button

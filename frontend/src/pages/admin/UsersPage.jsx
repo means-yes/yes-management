@@ -172,27 +172,12 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
             <textarea
               id={reasonId}
               className="input-control"
+              rows={3}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               placeholder={t('users.privModal.reasonPlaceholder')}
               disabled={submitting}
               aria-invalid={Boolean(fieldErrors.reason)}
-            />
-          </FormField>
-
-          <FormField
-            label={t('users.privModal.reasonLabel')}
-            htmlFor={reasonId}
-            required
-            error={error?.errors?.reason?.[0]}
-          >
-            <textarea
-              id={reasonId}
-              className="input-control"
-              rows={3}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              disabled={submitting}
             />
           </FormField>
 
@@ -239,9 +224,11 @@ export default function UsersPage() {
   const { t, lang } = useLang()
   const outletContext = useOutletContext()
   const setHeaderActions = outletContext?.setHeaderActions
+  const updateNavBadge = outletContext?.updateNavBadge
   const isSuperAdmin = currentRole === ROLES.SA
 
   const [users, setUsers] = useState([])
+  const [allActiveUsers, setAllActiveUsers] = useState([])
   const [meta, setMeta] = useState({
     current_page: 1,
     last_page: 1,
@@ -296,13 +283,15 @@ export default function UsersPage() {
           inactive: rows.filter((u) => !u.is_active).length,
           privileged: rows.filter((u) => u.is_active && ['SA', 'ADMIN'].includes(u.role)).length,
         }
+        const nextSummary = rawMeta.summary || fallbackSummary
         setUsers(rows)
         setMeta({
           current_page: rawMeta.current_page || 1,
           last_page: rawMeta.last_page || 1,
           total: rawMeta.total ?? rows.length,
-          summary: rawMeta.summary || fallbackSummary,
+          summary: nextSummary,
         })
+        updateNavBadge?.('/admin/users', nextSummary.unverified ?? 0)
         setError(null)
       })
       .catch((err) => {
@@ -315,7 +304,22 @@ export default function UsersPage() {
     return () => {
       cancelled = true
     }
-  }, [search, roleFilter, verifyFilter, activeFilter, page, reloadTick])
+  }, [search, roleFilter, verifyFilter, activeFilter, page, reloadTick, updateNavBadge])
+
+  useEffect(() => {
+    if (!isSuperAdmin || !showPrivilegedModal) return undefined
+    let cancelled = false
+    listUsers({ active: 'active', page: 1, per_page: 200 })
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.data)) {
+          setAllActiveUsers(res.data)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [isSuperAdmin, showPrivilegedModal, reloadTick])
 
   useEffect(() => {
     listRoles()
@@ -742,7 +746,7 @@ export default function UsersPage() {
       {showPrivilegedModal && isSuperAdmin && (
         <PrivilegedRoleModal
           key={privilegedModalUserId ?? 'new'}
-          users={users}
+          users={allActiveUsers.length > 0 ? allActiveUsers : users}
           initialUserId={privilegedModalUserId}
           onClose={() => {
             setShowPrivilegedModal(false)

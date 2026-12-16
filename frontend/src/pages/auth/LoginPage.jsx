@@ -69,10 +69,10 @@ export default function LoginPage() {
         >
           <div className="auth-brand">
             <div className="brand-mark brand-mark--lg">
-              <img src="/Yes-Attendance_logo.svg" alt="Yes-Attendance" />
+              <img src="/Yes-Attendance_logo.svg" alt="Yes Attendance" />
             </div>
             <div>
-              <h1 className="auth-brand__title">Yes-Attendance</h1>
+              <h1 className="auth-brand__title">Yes Attendance</h1>
               <p className="auth-brand__subtitle">{t('auth.brandSubtitle')}</p>
             </div>
           </div>

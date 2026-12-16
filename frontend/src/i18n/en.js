@@ -1,5 +1,6 @@
 export default {
   common: {
+    allCompanies: 'All Companies',
     loading: 'Loading...',
     noRecords: 'No records found.',
     search: 'Search...',
@@ -71,7 +72,7 @@ export default {
     },
   },
   pageMeta: {
-    defaultTitle: 'Yes-Attendance',
+    defaultTitle: 'Yes Attendance',
     defaultSubtitle: 'Internal HR Management System',
     '/': {
       title: 'Home',

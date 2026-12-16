@@ -132,6 +132,7 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
   const [leadEmployeeId, setLeadEmployeeId] = useState('')
   const [saving, setSaving] = useState(false)
   const [busyTeamId, setBusyTeamId] = useState(null)
+  const [editingId, setEditingId] = useState(null)
   const [error, setError] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
@@ -142,6 +143,7 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
   )
 
   function openCreate() {
+    setEditingId(null)
     setCompanyId(defaultCompanyId)
     setName('')
     setLeadEmployeeId('')
@@ -149,8 +151,18 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
     setFormOpen(true)
   }
 
+  function openEdit(team) {
+    setEditingId(team.id)
+    setCompanyId(team.company_id ? String(team.company_id) : defaultCompanyId)
+    setName(team.name || '')
+    setLeadEmployeeId(team.lead_employee_id ? String(team.lead_employee_id) : '')
+    setError(null)
+    setFormOpen(true)
+  }
+
   function closeForm() {
     setFormOpen(false)
+    setEditingId(null)
     setName('')
     setLeadEmployeeId('')
     setError(null)
@@ -161,11 +173,14 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
     setSaving(true)
     setError(null)
     try {
-      const response = await createTeam({
+      const payload = {
         company_id: activeCompanyId ? Number(activeCompanyId) : null,
         name,
         lead_employee_id: leadEmployeeId ? Number(leadEmployeeId) : null,
-      })
+      }
+      const response = editingId
+        ? await updateTeam(editingId, payload)
+        : await createTeam(payload)
       closeForm()
       onChanged(response?.message || t('organization.teamSaveSuccess'))
     } catch (err) {
@@ -249,15 +264,25 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
       key: 'actions',
       label: t('organization.colActions'),
       render: (row) => (
-        <button
-          type="button"
-          className="btn btn-danger btn-sm"
-          disabled={row.members_count > 0 || busyTeamId === row.id}
-          title={row.members_count > 0 ? t('organization.cannotDeleteTeam') : undefined}
-          onClick={() => setDeleteTarget(row)}
-        >
-          {t('organization.deleteBtn')}
-        </button>
+        <div className="row-actions">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={busyTeamId === row.id}
+            onClick={() => openEdit(row)}
+          >
+            {t('organization.editBtn')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            disabled={row.members_count > 0 || busyTeamId === row.id}
+            title={row.members_count > 0 ? t('organization.cannotDeleteTeam') : undefined}
+            onClick={() => setDeleteTarget(row)}
+          >
+            {t('organization.deleteBtn')}
+          </button>
+        </div>
       ),
     },
   ]

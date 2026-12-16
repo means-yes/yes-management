@@ -305,7 +305,7 @@ export function getPageMetaByPath(pathname, t) {
 
   return (
     PAGE_META[pathname] || {
-      title: 'Yes-Attendance',
+      title: 'Yes Attendance',
       subtitle: 'Internal HR Management System',
     }
   )

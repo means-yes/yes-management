@@ -740,37 +740,29 @@
 }
 
 /* ==========================================================================
-   TABLET & MOBILE SHARED DRAWER (<= 1024px ตาม GEMINI.md & responsive.css)
+   TABLET (768px – 1024px) — แสดง Sidebar ด้านซ้ายแบบกะทัดรัด (206px)
    ========================================================================== */
-@media (max-width: 1024px) {
+@media (min-width: 768px) and (max-width: 1024px) {
   .app-shell {
-    display: block;
+    grid-template-columns: 206px minmax(0, 1fr);
   }
 
   .app-sidebar {
-    position: fixed;
-    top: 0;
-    left: -280px;
-    bottom: 0;
-    width: 264px;
-    height: 100dvh;
-    z-index: var(--z-drawer);
-    box-shadow: var(--drawer-shadow);
-    transition: left 0.22s ease;
+    width: 206px;
   }
 
-  .app-sidebar--open {
-    left: 0;
+  .app-main {
+    padding: 18px 18px 28px;
+    min-width: 0;
   }
+}
 
-  .app-sidebar__close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .mob-menu-btn {
-    display: inline-flex;
+/* ==========================================================================
+   MOBILE (<= 767px) — Bottom Nav, Bottom Sheet Drawer, Horizontal Tables, >= 44px
+   ========================================================================== */
+@media (max-width: 767px) {
+  .app-shell {
+    display: block;
   }
 
   .app-drawer-overlay {
@@ -781,24 +773,11 @@
     background-color: var(--bg-drawer-overlay);
     backdrop-filter: blur(2px);
   }
-}
 
-/* ==========================================================================
-   TABLET (768px – 1024px)
-   ========================================================================== */
-@media (min-width: 768px) and (max-width: 1024px) {
-  .app-main {
-    padding: 20px 22px 32px;
-  }
-}
-
-/* ==========================================================================
-   MOBILE (<= 767px) — Bottom Nav, Bottom Sheet Modals, Card Tables, >= 44px
-   ========================================================================== */
-@media (max-width: 767px) {
   .app-main {
     padding: 12px 12px calc(86px + env(safe-area-inset-bottom, 0px));
     gap: 14px;
+    min-width: 0;
   }
 
   .mob-menu-btn {
@@ -822,6 +801,7 @@
 
   /* Touch Target >= 44px บนมือถือ */
   .app-sidebar {
+    position: fixed;
     top: auto;
     left: 0;
     right: 0;
@@ -829,6 +809,8 @@
     width: 100%;
     height: auto;
     max-height: 85dvh;
+    z-index: var(--z-drawer);
+    box-shadow: var(--drawer-shadow);
     border-right: none;
     border-top: 1px solid var(--sidebar-border);
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
@@ -843,6 +825,14 @@
     left: 0;
     transform: translateY(0);
     visibility: visible;
+  }
+
+  .app-sidebar__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
   }
 
   .app-sidebar__brand,
@@ -895,19 +885,6 @@
     padding: 10px 12px;
     font-size: var(--text-xs);
     white-space: nowrap;
-  }
-
-  .data-table--mobile-cards .data-table__state {
-    display: block;
-    background-color: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
-  }
-
-  .data-table--mobile-cards .data-table__pagination {
-    margin-top: 10px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
   }
 
   /* Bottom Sheet Modals (<= 767px) */
