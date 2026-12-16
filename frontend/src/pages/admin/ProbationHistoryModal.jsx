@@ -105,14 +105,6 @@ export default function ProbationHistoryModal({ item, onClose }) {
               {item.employee_code} · {item.company_name} · {item.team_name} · {t('probation.historyModal.currentPeriod')}
             </p>
           </div>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="prb-btn"
-            onClick={onClose}
-          >
-            {t('common.close')}
-          </button>
         </div>
 
         <div className="prb-modal__body">
@@ -180,6 +172,12 @@ export default function ProbationHistoryModal({ item, onClose }) {
               })}
             </div>
           )}
+        </div>
+
+        <div className="prb-modal__footer">
+          <button type="button" className="prb-btn" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
         </div>
       </div>
     </div>

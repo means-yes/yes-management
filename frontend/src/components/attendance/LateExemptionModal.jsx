@@ -88,16 +88,6 @@ export default function LateExemptionModal({ open, record, onClose, onExempted }
           <h2 id={titleId} className="att-modal__title">
             {t('lateExemption.title')}
           </h2>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="att-btn att-btn--secondary att-btn--sm"
-            disabled={submitting}
-            onClick={onClose}
-            aria-label={t('lateExemption.closeAria')}
-          >
-            {t('lateExemption.close')}
-          </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>

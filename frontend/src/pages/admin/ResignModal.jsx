@@ -133,14 +133,6 @@ function ResignModalContent({ employee, onClose, onResigned }) {
               {employee.team?.name || '-'}
             </p>
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={onClose}
-            disabled={submitting}
-          >
-            {t('common.close')}
-          </button>
         </div>
 
         {submitError && (

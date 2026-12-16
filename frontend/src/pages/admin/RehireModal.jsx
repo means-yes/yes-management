@@ -193,9 +193,6 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
               {t('employees.rehire.sub', { name: employee.full_name_th })}
             </p>
           </div>
-          <button ref={cancelBtnRef} type="button" className="btn btn-secondary btn-sm" onClick={onClose} disabled={submitting}>
-            {t('employees.rehire.close')}
-          </button>
         </div>
 
         {loadError && <ErrorMessage error={loadError} showCode />}
