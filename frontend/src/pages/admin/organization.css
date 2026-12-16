@@ -289,6 +289,20 @@
     max-width: 100%;
   }
 
+  .org-form-grid select,
+  .org-form-grid--3 select,
+  .inline-form-box select,
+  .card select,
+  .card .filter-select,
+  .card .role-select,
+  .card .input-control {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    text-overflow: ellipsis;
+  }
+
   .card,
   .org-panel,
   .haversine-bar,

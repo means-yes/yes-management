@@ -417,6 +417,31 @@ export async function getAdminDashboard({
         teams,
         employees: todayEmployees,
       },
+      attendance_ranking: {
+        week: {
+          early: [
+            { employee_id: 101, employee_code: 'YES104', full_name: 'กิตติพงษ์ รุ่งเรือง', team_name: 'ทีม Dev', count: 5, avg_check_in: '09:05' },
+            { employee_id: 201, employee_code: 'YES701', full_name: 'ปิยะวัฒน์ เจริญศรี', team_name: 'ทีม Dev', count: 4, avg_check_in: '09:12' },
+            { employee_id: 104, employee_code: 'YES309', full_name: 'นภาพร แสงใส', team_name: 'ทีม Design', count: 4, avg_check_in: '09:16' },
+          ],
+          late: [
+            { employee_id: 102, employee_code: 'YES218', full_name: 'สมชาย ตัวอย่าง', team_name: 'ทีม Dev', count: 3, avg_check_in: '09:36' },
+            { employee_id: 105, employee_code: 'YES521', full_name: 'มณี ทดสอบ', team_name: 'ทีม Design', count: 2, avg_check_in: '09:35' },
+          ],
+        },
+        month: {
+          early: [
+            { employee_id: 101, employee_code: 'YES104', full_name: 'กิตติพงษ์ รุ่งเรือง', team_name: 'ทีม Dev', count: 19, avg_check_in: '09:07' },
+            { employee_id: 201, employee_code: 'YES701', full_name: 'ปิยะวัฒน์ เจริญศรี', team_name: 'ทีม Dev', count: 17, avg_check_in: '09:13' },
+            { employee_id: 104, employee_code: 'YES309', full_name: 'นภาพร แสงใส', team_name: 'ทีม Design', count: 16, avg_check_in: '09:18' },
+          ],
+          late: [
+            { employee_id: 102, employee_code: 'YES218', full_name: 'สมชาย ตัวอย่าง', team_name: 'ทีม Dev', count: 6, avg_check_in: '09:37' },
+            { employee_id: 106, employee_code: 'YES415', full_name: 'พิมพ์ชนก ดีงาม', team_name: 'ทีม Marketing', count: 4, avg_check_in: '09:35' },
+            { employee_id: 105, employee_code: 'YES521', full_name: 'มณี ทดสอบ', team_name: 'ทีม Design', count: 3, avg_check_in: '09:36' },
+          ],
+        },
+      },
       history,
       watchlist,
       upcoming_events: [

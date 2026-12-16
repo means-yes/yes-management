@@ -128,7 +128,7 @@
 
 .apr-seg--leave { background: var(--color-warning); }
 .apr-seg--time { background: var(--color-danger); }
-.apr-seg--clear { background: var(--color-success); cursor: default; }
+.apr-seg--clear { background: var(--border-color); cursor: default; }
 
 /* Tabs */
 .apr-tabs {
@@ -211,17 +211,18 @@
 
 @media (max-width: 767px) {
   .apr-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 1fr;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     gap: 6px;
+    padding-bottom: 10px;
   }
 
   .apr-tab {
-    width: 100%;
-    height: 100%;
-    justify-content: center;
-    text-align: center;
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-height: var(--touch-target-min);
   }
   .apr-touch-input {
     flex: 1 1 100%;

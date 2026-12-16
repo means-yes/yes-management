@@ -9,6 +9,8 @@ import {
   mapAssetError,
   updateAsset,
 } from "../../api/assets.js";
+import { listEmployees } from "../../api/employees.js";
+import { listCompanies } from "../../api/organization.js";
 import {
   DataTable,
   DateInput,
@@ -205,6 +207,86 @@ const emptyAddForm = (t) => ({
   condition: t('assets.admin.newCondition'),
 });
 
+function getEmployeeDisplayName(emp) {
+  return (
+    emp?.full_name ||
+    emp?.full_name_th ||
+    emp?.full_name_en ||
+    [emp?.first_name_th, emp?.last_name_th].filter(Boolean).join(" ") ||
+    [emp?.first_name_en, emp?.last_name_en].filter(Boolean).join(" ") ||
+    emp?.employee_code ||
+    "-"
+  );
+}
+
+function EmployeeHolderPicker({
+  idPrefix,
+  employees,
+  companyId,
+  selectedCode,
+  selectedName,
+  onSelect,
+  t,
+}) {
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return employees.filter((emp) => {
+      if (companyId && emp?.org?.company_id && Number(emp.org.company_id) !== Number(companyId)) {
+        return false;
+      }
+      if (!q) return true;
+      const code = String(emp?.employee_code || "").toLowerCase();
+      const name = getEmployeeDisplayName(emp).toLowerCase();
+      return code.includes(q) || name.includes(q);
+    });
+  }, [employees, companyId, query]);
+
+  return (
+    <>
+      <div className="ast-field">
+        <label htmlFor={`${idPrefix}-emp-search`}>{t("assets.admin.holderName")}</label>
+        <input
+          id={`${idPrefix}-emp-search`}
+          type="search"
+          className="ast-input"
+          placeholder={t("assets.admin.holderNamePlaceholder")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      <div className="ast-field">
+        <label htmlFor={`${idPrefix}-emp-select`}>{t("assets.admin.holderCode")}</label>
+        <select
+          id={`${idPrefix}-emp-select`}
+          className="ast-select"
+          value={selectedCode || ""}
+          onChange={(e) => {
+            const code = e.target.value;
+            const found = employees.find((emp) => String(emp.employee_code) === code);
+            onSelect({
+              holder_employee_code: code,
+              holder_name: found ? getEmployeeDisplayName(found) : "",
+            });
+          }}
+        >
+          <option value="">-- {t("assets.admin.holderNameShort")} --</option>
+          {selectedCode && !filtered.some((emp) => String(emp.employee_code) === String(selectedCode)) && (
+            <option value={selectedCode}>
+              {selectedCode} — {selectedName || selectedCode}
+            </option>
+          )}
+          {filtered.map((emp) => (
+            <option key={emp.id || emp.employee_code} value={emp.employee_code}>
+              {emp.employee_code} — {getEmployeeDisplayName(emp)}
+            </option>
+          ))}
+        </select>
+      </div>
+    </>
+  );
+}
+
 export default function AdminAssetsPage() {
   const { user, role } = useAuth();
   const { t } = useLang();
@@ -228,6 +310,8 @@ export default function AdminAssetsPage() {
     warrantySoon: false,
   });
   const [rows, setRows] = useState([]);
+  const [companies, setCompanies] = useState(MOCK_COMPANIES);
+  const [employees, setEmployees] = useState([]);
   const [page, setPage] = useState(1);
   const perPage = 10;
   const [summary, setSummary] = useState(null);
@@ -243,6 +327,27 @@ export default function AdminAssetsPage() {
 
   // Edit & QR Modals
   const [editAsset, setEditAsset] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    listCompanies()
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.data) && res.data.length > 0) {
+          setCompanies(res.data);
+        }
+      })
+      .catch(() => {});
+    listEmployees({ per_page: 200 })
+      .then((res) => {
+        if (!cancelled && Array.isArray(res?.data)) {
+          setEmployees(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [editForm, setEditForm] = useState(null);
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState(null);
@@ -665,7 +770,7 @@ export default function AdminAssetsPage() {
                     setAddForm((p) => ({ ...p, company_id: e.target.value }))
                   }
                 >
-                  {MOCK_COMPANIES.map((c) => (
+                  {companies.map((c) => (
                     <option key={c.id} value={String(c.id)}>
                       {c.name}
                     </option>
@@ -752,42 +857,21 @@ export default function AdminAssetsPage() {
 
               {addForm.status === "borrowed" && (
                 <>
-                  <div className="ast-field">
-                    <label htmlFor="ast-add-holder-code">
-                      {t('assets.admin.holderCode')}
-                    </label>
-                    <input
-                      id="ast-add-holder-code"
-                      type="text"
-                      className="ast-input"
-                      placeholder={t('assets.admin.holderCodePlaceholder')}
-                      value={addForm.holder_employee_code}
-                      onChange={(e) =>
-                        setAddForm((p) => ({
-                          ...p,
-                          holder_employee_code: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="ast-field">
-                    <label htmlFor="ast-add-holder-name">
-                      {t('assets.admin.holderName')}
-                    </label>
-                    <input
-                      id="ast-add-holder-name"
-                      type="text"
-                      className="ast-input"
-                      placeholder={t('assets.admin.holderNamePlaceholder')}
-                      value={addForm.holder_name}
-                      onChange={(e) =>
-                        setAddForm((p) => ({
-                          ...p,
-                          holder_name: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
+                  <EmployeeHolderPicker
+                    idPrefix="ast-add"
+                    employees={employees}
+                    companyId={addForm.company_id}
+                    selectedCode={addForm.holder_employee_code}
+                    selectedName={addForm.holder_name}
+                    onSelect={({ holder_employee_code, holder_name }) =>
+                      setAddForm((p) => ({
+                        ...p,
+                        holder_employee_code,
+                        holder_name,
+                      }))
+                    }
+                    t={t}
+                  />
                 </>
               )}
             </div>
@@ -956,7 +1040,7 @@ export default function AdminAssetsPage() {
                     }}
                   >
                     <option value="ALL">{t('assets.admin.allCompanies')}</option>
-                    {MOCK_COMPANIES.map((c) => (
+                    {companies.map((c) => (
                       <option key={c.id} value={String(c.id)}>
                         {c.name}
                       </option>
@@ -1022,13 +1106,6 @@ export default function AdminAssetsPage() {
                   {editAsset.company_name} · {getTypeLabel(editAsset.type, t)}
                 </p>
               </div>
-              <button
-                type="button"
-                className="ast-btn ast-btn--secondary"
-                onClick={() => setEditAsset(null)}
-              >
-                {t('assets.admin.close')}
-              </button>
             </div>
 
             {editError && <ErrorMessage error={editError} showCode />}
@@ -1092,40 +1169,21 @@ export default function AdminAssetsPage() {
                   />
                 </div>
                 {editForm.status === "borrowed" && (
-                  <>
-                    <div className="ast-field">
-                      <label htmlFor="ast-ed-hcode">
-                        {t('assets.admin.holderCode')}
-                      </label>
-                      <input
-                        id="ast-ed-hcode"
-                        type="text"
-                        className="ast-input"
-                        value={editForm.holder_employee_code}
-                        onChange={(e) =>
-                          setEditForm((p) => ({
-                            ...p,
-                            holder_employee_code: e.target.value,
-                          }))
-                        }
-                      />
-                    </div>
-                    <div className="ast-field">
-                      <label htmlFor="ast-ed-hname">{t('assets.admin.holderNameShort')}</label>
-                      <input
-                        id="ast-ed-hname"
-                        type="text"
-                        className="ast-input"
-                        value={editForm.holder_name}
-                        onChange={(e) =>
-                          setEditForm((p) => ({
-                            ...p,
-                            holder_name: e.target.value,
-                          }))
-                        }
-                      />
-                    </div>
-                  </>
+                  <EmployeeHolderPicker
+                    idPrefix="ast-ed"
+                    employees={employees}
+                    companyId={editAsset?.company_id}
+                    selectedCode={editForm.holder_employee_code}
+                    selectedName={editForm.holder_name}
+                    onSelect={({ holder_employee_code, holder_name }) =>
+                      setEditForm((p) => ({
+                        ...p,
+                        holder_employee_code,
+                        holder_name,
+                      }))
+                    }
+                    t={t}
+                  />
                 )}
               </div>
 
@@ -1167,13 +1225,6 @@ export default function AdminAssetsPage() {
                 <h2 className="ast-card__title">{t('assets.admin.qrTitle')}</h2>
                 <p className="ast-muted">{qrAsset.name}</p>
               </div>
-              <button
-                type="button"
-                className="ast-btn ast-btn--secondary"
-                onClick={() => setQrAsset(null)}
-              >
-                {t('assets.admin.close')}
-              </button>
             </div>
             <div className="ast-qr-box">
               <AssetQrSvg code={qrAsset.asset_code} label={t("assets.my.qrTitle")} />
@@ -1187,6 +1238,15 @@ export default function AdminAssetsPage() {
                   ? t("assets.admin.warrantyPart", { date: formatDate(qrAsset.warranty_expires_at) })
                   : ""}
               </p>
+            </div>
+            <div className="ast-form-foot">
+              <button
+                type="button"
+                className="ast-btn ast-btn--secondary"
+                onClick={() => setQrAsset(null)}
+              >
+                {t('assets.admin.cancel')}
+              </button>
             </div>
           </div>
         </div>

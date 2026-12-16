@@ -115,15 +115,6 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
               })}
             </p>
           </div>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="prb-btn"
-            onClick={onClose}
-            disabled={submitting}
-          >
-            {t('common.close')}
-          </button>
         </div>
 
         <div className="prb-modal__body">

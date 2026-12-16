@@ -163,14 +163,6 @@ export default function LeavePolicyModal({ open, onClose }) {
             </h2>
             <p className="lq-modal__sub">{t('leave.policy.sub')}</p>
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm lq-touch-btn"
-            onClick={onClose}
-            aria-label={t('leave.policy.closeAria')}
-          >
-            {t('common.close')}
-          </button>
         </div>
 
         <div className="lq-modal__body">
@@ -192,8 +184,8 @@ export default function LeavePolicyModal({ open, onClose }) {
         </div>
 
         <div className="lq-modal__foot">
-          <button type="button" className="btn btn-primary btn-sm lq-touch-btn" onClick={onClose}>
-            {t('leave.policy.ackBtn')}
+          <button type="button" className="btn btn-secondary btn-sm lq-touch-btn" onClick={onClose}>
+            {t('common.cancel')}
           </button>
         </div>
       </div>

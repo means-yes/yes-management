@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { approvalsApi, openAttachment } from '../../api/approvals.js'
+import { listAllAssetRequests } from '../../api/assets.js'
 import {
   ConfirmDialog,
   DataTable,
@@ -52,6 +53,7 @@ export default function ApprovalsPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [rows, setRows] = useState([])
   const [meta, setMeta] = useState(null)
+  const [assetPendingCount, setAssetPendingCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -160,6 +162,24 @@ export default function ApprovalsPage() {
       cancelled = true
     }
   }, [filters, refreshKey, isSuperAdmin, activeTab, updateNavBadge])
+
+  useEffect(() => {
+    if (!isSuperAdmin) return undefined
+    let cancelled = false
+    listAllAssetRequests({ status: 'pending' })
+      .then((res) => {
+        if (!cancelled) {
+          const items = res?.data ?? []
+          setAssetPendingCount(Array.isArray(items) ? items.length : 0)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAssetPendingCount(0)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [refreshKey, isSuperAdmin, activeTab])
 
   useEffect(() => {
     if (!selected) return undefined
@@ -496,7 +516,8 @@ export default function ApprovalsPage() {
         </section>
       )}
 
-      <div className="apr-tabs" role="tablist" aria-label={t('nav.items.approvals')}>
+      <section className="att-card apr-full-card">
+        <div className="apr-tabs" role="tablist" aria-label={t('nav.items.approvals')}>
         <button
           type="button"
           role="tab"
@@ -505,7 +526,7 @@ export default function ApprovalsPage() {
           onClick={() => handleTabChange('all')}
         >
           {t('approvals.tabAll')}
-          {meta && <span className="apr-tab__count">{meta.total}</span>}
+          {meta && <span className="apr-tab__count">{leaveCount + timeCount + assetPendingCount}</span>}
         </button>
         <button
           type="button"
@@ -535,7 +556,7 @@ export default function ApprovalsPage() {
           onClick={() => handleTabChange('asset')}
         >
           {t('approvals.tabAsset')}
-          <span className="apr-tab__count">0</span>
+          <span className="apr-tab__count">{assetPendingCount}</span>
         </button>
         <button
           type="button"
@@ -548,11 +569,10 @@ export default function ApprovalsPage() {
         </button>
       </div>
 
-      {activeTab === 'asset' ? (
-        // Super admin อนุมัติคำขอทรัพย์สินในแท็บนี้ (Feature 10)
-        <AssetApprovalsPanel />
-      ) : (
-        <section className="att-card apr-full-card">
+        {activeTab === 'asset' ? (
+          // Super admin อนุมัติคำขอทรัพย์สินในแท็บนี้ (Feature 10)
+          <AssetApprovalsPanel />
+        ) : (
           <DataTable
             columns={columns}
             rows={filteredRows}
@@ -597,8 +617,8 @@ export default function ApprovalsPage() {
               </div>
             }
           />
-        </section>
-      )}
+        )}
+      </section>
 
       {selected && (
         <div
@@ -622,13 +642,6 @@ export default function ApprovalsPage() {
                   </p>
                 )}
               </div>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm apr-touch-btn"
-                onClick={closeDetailModal}
-              >
-                {t('common.close')}
-              </button>
             </div>
 
             {detailError && (
@@ -750,37 +763,42 @@ export default function ApprovalsPage() {
                   </div>
                 )}
 
-                {(canDecide || canReject) && (
-                  <div className="apr-modal__foot">
-                    {canDecide && detail.type === 'leave' && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary apr-touch-btn"
-                        onClick={() => setAction('askReason')}
-                      >
-                        {t('approvals.askReasonBtn')}
-                      </button>
-                    )}
-                    {canReject && (
-                      <button
-                        type="button"
-                        className="btn btn-danger apr-touch-btn"
-                        onClick={() => setAction('reject')}
-                      >
-                        {t('approvals.rejectBtn')}
-                      </button>
-                    )}
-                    {canDecide && (
-                      <button
-                        type="button"
-                        className="btn btn-primary apr-touch-btn"
-                        onClick={() => setAction('approve')}
-                      >
-                        {t('approvals.approveBtn')}
-                      </button>
-                    )}
-                  </div>
-                )}
+                <div className="apr-modal__foot">
+                  <button
+                    type="button"
+                    className="btn btn-secondary apr-touch-btn"
+                    onClick={closeDetailModal}
+                  >
+                    {t('common.cancel')}
+                  </button>
+                  {canDecide && detail.type === 'leave' && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary apr-touch-btn"
+                      onClick={() => setAction('askReason')}
+                    >
+                      {t('approvals.askReasonBtn')}
+                    </button>
+                  )}
+                  {canReject && (
+                    <button
+                      type="button"
+                      className="btn btn-danger apr-touch-btn"
+                      onClick={() => setAction('reject')}
+                    >
+                      {t('approvals.rejectBtn')}
+                    </button>
+                  )}
+                  {canDecide && (
+                    <button
+                      type="button"
+                      className="btn btn-primary apr-touch-btn"
+                      onClick={() => setAction('approve')}
+                    >
+                      {t('approvals.approveBtn')}
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>

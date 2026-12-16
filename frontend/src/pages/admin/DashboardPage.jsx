@@ -10,15 +10,7 @@ import { formatDate } from '../attendanceFormat.js'
 import './dashboard.css'
 
 const PERIOD_OPTIONS = [3, 6, 9, 12]
-const PAGE_SIZE = 10
-
-const EMP_STATUS_VARIANTS = {
-  on_time: 'success',
-  late: 'warning',
-  absent_half_morning: 'danger',
-  on_leave: 'info',
-  not_checked_in: 'neutral',
-}
+const PAGE_SIZE = 5
 
 const ELIGIBILITY_VARIANTS = {
   active: 'success',
@@ -398,8 +390,6 @@ export default function DashboardPage() {
   const quotaTeamId = useId()
   const quotaEligibilityId = useId()
   const quotaRoleId = useId()
-  const todayStatusId = useId()
-  const todayTeamId = useId()
 
   const [selectedCompanies, setSelectedCompanies] = useState([])
   const [selectedDate, setSelectedDate] = useState('')
@@ -407,10 +397,7 @@ export default function DashboardPage() {
   const [chartScope, setChartScope] = useState('all')
   const [includeResigned, setIncludeResigned] = useState(false)
   const [activeKpiFilter, setActiveKpiFilter] = useState('ALL')
-
-  const [todaySearch, setTodaySearch] = useState('')
-  const [todayTeamFilter, setTodayTeamFilter] = useState('')
-  const [todayPage, setTodayPage] = useState(1)
+  const [rankingPeriod, setRankingPeriod] = useState('week')
 
   const [quotaSearch, setQuotaSearch] = useState('')
   const [quotaTeamFilter, setQuotaTeamFilter] = useState('')
@@ -481,7 +468,6 @@ export default function DashboardPage() {
 
   const toggleKpiFilter = useCallback((key) => {
     setActiveKpiFilter((prev) => (prev === key ? 'ALL' : key))
-    setTodayPage(1)
   }, [])
 
   const rules = data?.rules || {}
@@ -495,7 +481,7 @@ export default function DashboardPage() {
     not_checked_in: 0,
   }
   const teams = useMemo(() => data?.today_status?.teams ?? [], [data])
-  const todayEmployees = useMemo(() => data?.today_status?.employees ?? [], [data])
+  const attendanceRanking = data?.attendance_ranking?.[rankingPeriod] || { early: [], late: [] }
   const history = data?.history || []
   const watchlist = data?.watchlist || []
   const actionCenter = useMemo(() => data?.action_center || [], [data])
@@ -550,20 +536,6 @@ export default function DashboardPage() {
     })
   }, [data, quotaSearch, quotaTeamFilter, quotaRoleFilter, quotaEligibilityFilter])
 
-  const todayTeamOptions = useMemo(
-    () => uniqueSorted(todayEmployees.map((e) => e.team_name)),
-    [todayEmployees],
-  )
-
-  const filteredTodayEmployees = useMemo(() => {
-    return todayEmployees.filter((item) => {
-      if (activeKpiFilter !== 'ALL' && item.status !== activeKpiFilter) return false
-      if (todayTeamFilter && item.team_name !== todayTeamFilter) return false
-      return matchesKeyword(item, todaySearch)
-    })
-  }, [todayEmployees, activeKpiFilter, todayTeamFilter, todaySearch])
-
-  const todayPaged = paginate(filteredTodayEmployees, todayPage)
   const quotaPaged = paginate(filteredQuotas, quotaPage)
 
   const kpiFilterLabels = useMemo(
@@ -575,42 +547,6 @@ export default function DashboardPage() {
       on_leave: t('attendance.status.on_leave'),
       not_checked_in: t('attendance.status.not_checked_in'),
     }),
-    [t],
-  )
-
-  const todayEmpColumns = useMemo(
-    () => [
-      {
-        key: 'employee',
-        label: t('dashboard.colEmp'),
-        render: (row) => (
-          <div className="dash-cell-stack">
-            <strong>{row.full_name}</strong>
-            <span className="dash-cell-sub">{row.employee_code}</span>
-          </div>
-        ),
-      },
-      {
-        key: 'team_name',
-        label: t('dashboard.colTeam'),
-        render: (row) => row.team_name || '-',
-      },
-      {
-        key: 'check_in_at',
-        label: t('dashboard.colCheckIn'),
-        render: (row) => row.check_in_at || '-',
-      },
-      {
-        key: 'status',
-        label: t('dashboard.colTodayStatus'),
-        render: (row) => {
-          const key = EMP_STATUS_VARIANTS[row.status] ? row.status : 'not_checked_in'
-          return (
-            <StatusBadge variant={EMP_STATUS_VARIANTS[key]} label={t(`attendance.status.${key}`)} />
-          )
-        },
-      },
-    ],
     [t],
   )
 
@@ -760,6 +696,7 @@ export default function DashboardPage() {
     setSelectedCompanies((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].sort((a, b) => a - b),
     )
+    setTodayPage(1)
   }
 
   return (
@@ -849,7 +786,6 @@ export default function DashboardPage() {
                 onChange={(e) => {
                   const value = e.target.value
                   setSelectedDate(value && value !== data?.server_date ? value : '')
-                  setTodayPage(1)
                 }}
               />
               {selectedDate && (
@@ -858,7 +794,6 @@ export default function DashboardPage() {
                   className="dash-filterbar__today"
                   onClick={() => {
                     setSelectedDate('')
-                    setTodayPage(1)
                   }}
                 >
                   {t('dashboard.backToToday')}
@@ -876,7 +811,6 @@ export default function DashboardPage() {
                 selected={selectedCompanies}
                 onSelectAll={() => {
                   setSelectedCompanies([])
-                  setTodayPage(1)
                 }}
                 onToggle={toggleCompany}
                 label={t('dashboard.companyLabel')}
@@ -1015,71 +949,102 @@ export default function DashboardPage() {
         </div>
 
         <div className="dash-sub-section">
-          <h3 className="dash-sub-title">{t('dashboard.todayEmpTitle', { day: dayWord })}</h3>
-          <DataTable
-            columns={todayEmpColumns}
-            rows={todayPaged.rows}
-            keepHeight
-            loading={loading}
-            emptyMessage={t('dashboard.emptyTodayEmp')}
-            searchValue={todaySearch}
-            onSearchChange={(value) => {
-              setTodaySearch(value)
-              setTodayPage(1)
-            }}
-            searchPlaceholder={t('dashboard.searchEmpPlaceholder')}
-            filters={
-              <div className="dash-ctrl-row">
-                <label className="sr-only" htmlFor={todayStatusId}>
-                  {t('dashboard.colTodayStatus')}
-                </label>
-                <select
-                  id={todayStatusId}
-                  className="dash-select"
-                  value={activeKpiFilter}
-                  onChange={(e) => {
-                    setActiveKpiFilter(e.target.value)
-                    setTodayPage(1)
-                  }}
-                >
-                  {Object.entries(kpiFilterLabels).map(([key, label]) => (
-                    <option key={key} value={key}>
-                      {key === 'ALL' ? t('dashboard.allStatuses') : label}
-                    </option>
+          <div className="dash-ranking-head">
+            <div>
+              <h3 className="dash-sub-title">{t('dashboard.rankingTitle')}</h3>
+              <p className="dash-muted">{t('dashboard.rankingSub')}</p>
+            </div>
+            <div className="dash-ctrl-row" role="group" aria-label={t('dashboard.rankingTitle')}>
+              <button
+                type="button"
+                className={`dash-pill ${rankingPeriod === 'week' ? 'dash-pill--active' : ''}`}
+                aria-pressed={rankingPeriod === 'week'}
+                onClick={() => setRankingPeriod('week')}
+              >
+                {t('dashboard.rankingWeek')}
+              </button>
+              <button
+                type="button"
+                className={`dash-pill ${rankingPeriod === 'month' ? 'dash-pill--active' : ''}`}
+                aria-pressed={rankingPeriod === 'month'}
+                onClick={() => setRankingPeriod('month')}
+              >
+                {t('dashboard.rankingMonth')}
+              </button>
+            </div>
+          </div>
+
+          <div className="dash-ranking-grid">
+            <div className="dash-ranking-card">
+              <h4 className="dash-ranking-card__title">
+                <span>{t('dashboard.topEarlyTitle')}</span>
+                <StatusBadge
+                  variant="success"
+                  label={rankingPeriod === 'week' ? t('dashboard.rankingWeek') : t('dashboard.rankingMonth')}
+                  showDot={false}
+                />
+              </h4>
+              {attendanceRanking.early?.length > 0 ? (
+                <ul className="dash-ranking-list">
+                  {attendanceRanking.early.map((item, idx) => (
+                    <li key={item.employee_id || `${item.employee_code}-${idx}`} className="dash-ranking-row">
+                      <div className="dash-ranking-row__left">
+                        <span className="dash-ranking-rank">{idx + 1}</span>
+                        <div className="dash-ranking-row__meta">
+                          <span className="dash-ranking-row__name">{item.full_name}</span>
+                          <span className="dash-ranking-row__sub">
+                            {[item.employee_code, item.team_name, item.avg_check_in].filter(Boolean).join(' · ')}
+                          </span>
+                        </div>
+                      </div>
+                      <StatusBadge
+                        variant="success"
+                        label={t('dashboard.rankingTimesCount', { count: item.count ?? 0 })}
+                        showDot={false}
+                      />
+                    </li>
                   ))}
-                </select>
-                {todayTeamOptions.length > 1 && (
-                  <>
-                    <label className="sr-only" htmlFor={todayTeamId}>
-                      {t('dashboard.colTeam')}
-                    </label>
-                    <select
-                      id={todayTeamId}
-                      className="dash-select"
-                      value={todayTeamFilter}
-                      onChange={(e) => {
-                        setTodayTeamFilter(e.target.value)
-                        setTodayPage(1)
-                      }}
-                    >
-                      <option value="">{t('dashboard.allTeams')}</option>
-                      {todayTeamOptions.map((name) => (
-                        <option key={name} value={name}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                )}
-              </div>
-            }
-            pagination={{
-              page: todayPaged.page,
-              totalPages: todayPaged.totalPages,
-              total: todayPaged.total,
-              onPageChange: setTodayPage,
-            }}
-          />
+                </ul>
+              ) : (
+                <p className="dash-muted">{t('dashboard.rankingEmpty')}</p>
+              )}
+            </div>
+
+            <div className="dash-ranking-card">
+              <h4 className="dash-ranking-card__title">
+                <span>{t('dashboard.topLateTitle')}</span>
+                <StatusBadge
+                  variant="warning"
+                  label={rankingPeriod === 'week' ? t('dashboard.rankingWeek') : t('dashboard.rankingMonth')}
+                  showDot={false}
+                />
+              </h4>
+              {attendanceRanking.late?.length > 0 ? (
+                <ul className="dash-ranking-list">
+                  {attendanceRanking.late.map((item, idx) => (
+                    <li key={item.employee_id || `${item.employee_code}-${idx}`} className="dash-ranking-row">
+                      <div className="dash-ranking-row__left">
+                        <span className="dash-ranking-rank">{idx + 1}</span>
+                        <div className="dash-ranking-row__meta">
+                          <span className="dash-ranking-row__name">{item.full_name}</span>
+                          <span className="dash-ranking-row__sub">
+                            {[item.employee_code, item.team_name, item.avg_check_in].filter(Boolean).join(' · ')}
+                          </span>
+                        </div>
+                      </div>
+                      <StatusBadge
+                        variant="warning"
+                        label={t('dashboard.rankingTimesCount', { count: item.count ?? 0 })}
+                        showDot={false}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="dash-muted">{t('dashboard.rankingEmpty')}</p>
+              )}
+            </div>
+          </div>
         </div>
       </section>
 

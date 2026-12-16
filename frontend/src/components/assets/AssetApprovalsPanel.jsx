@@ -268,13 +268,6 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
                   {t('assets.approvals.submittedBy', { name: selected.employee_name, code: selected.employee_code, company: selected.company_name })}
                 </p>
               </div>
-              <button
-                type="button"
-                className="ast-btn ast-btn--secondary"
-                onClick={() => setSelected(null)}
-              >
-                {t('assets.approvals.close')}
-              </button>
             </div>
 
             {actionError && <ErrorMessage error={actionError} showCode />}
@@ -352,20 +345,30 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
             )}
 
             {selected.status === 'pending' && (
-              <>
-                <div className="ast-field">
-                  <label htmlFor="ast-apr-comment">
-                    {t('assets.approvals.commentLabel')}
-                  </label>
-                  <textarea
-                    id="ast-apr-comment"
-                    className="ast-textarea"
-                    placeholder={t('assets.approvals.commentPlaceholder')}
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                  />
-                </div>
-                <div className="ast-form-foot">
+              <div className="ast-field">
+                <label htmlFor="ast-apr-comment">
+                  {t('assets.approvals.commentLabel')}
+                </label>
+                <textarea
+                  id="ast-apr-comment"
+                  className="ast-textarea"
+                  placeholder={t('assets.approvals.commentPlaceholder')}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                />
+              </div>
+            )}
+            <div className="ast-form-foot">
+              <button
+                type="button"
+                className="ast-btn ast-btn--secondary"
+                disabled={saving}
+                onClick={() => setSelected(null)}
+              >
+                {t('common.cancel')}
+              </button>
+              {selected.status === 'pending' && (
+                <>
                   <button
                     type="button"
                     className="ast-btn ast-btn--secondary"
@@ -382,9 +385,9 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
                   >
                     {saving ? t('assets.approvals.processing') : t('assets.approvals.approveBtn')}
                   </button>
-                </div>
-              </>
-            )}
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
