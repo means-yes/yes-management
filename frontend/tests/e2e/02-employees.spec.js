@@ -1,27 +1,223 @@
 import { expect, test } from '@playwright/test'
 import { loginAs } from './helpers.js'
 
-test.describe('Flow 2: Employees & Add Employee Unsaved Warning', () => {
-  test('HR/SA can open Add Employee modal and sees unsaved warning when closing dirty form', async ({ page }) => {
+async function openAddEmployeeForm(page) {
+  // Dev Mock อาจล็อกอินให้อัตโนมัติ (หน้า /login พาไปหน้าแรกทันที) จึงล็อกอินเฉพาะเมื่อหน้าล็อกอินแสดงอยู่
+  await page.goto('/login')
+  await page.waitForLoadState('networkidle')
+  if (await page.locator('input[type="email"]').isVisible()) {
     await loginAs(page, 'sa.demo@example.com')
-    await page.goto('/admin/employees')
+  }
+  await page.goto('/admin/employees')
+  const addBtn = page.getByRole('button', { name: /เพิ่มพนักงาน|Add Employee/i }).first()
+  await expect(addBtn).toBeVisible()
+  await addBtn.click()
+  const form = page.getByRole('region', { name: /ฟอร์มเพิ่มพนักงานใหม่|Add new employee form/i })
+  await expect(form).toBeVisible()
+  return form
+}
 
-    const addBtn = page.getByRole('button', { name: /เพิ่มพนักงาน|Add Employee/i }).first()
-    await expect(addBtn).toBeVisible()
-    await addBtn.click()
+test.describe('Flow 2: Employees & Add Employee form', () => {
+  test('moves through every step without filling any field', async ({ page }) => {
+    const form = await openAddEmployeeForm(page)
+    await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
+    await expect(form.getByLabel(/^อีเมลบริษัท|^Company Email|^Work Email/i)).toBeVisible()
+    await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
+    await expect(form.getByRole('button', { name: /บันทึกพนักงาน|Save Employee/i })).toBeVisible()
+  })
 
-    const dialog = page.getByRole('dialog').first()
+  test('saving an incomplete form returns to the first step with missing data', async ({ page }) => {
+    const form = await openAddEmployeeForm(page)
+    await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
+    await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
+    await form.getByRole('button', { name: /บันทึกพนักงาน|Save Employee/i }).click()
+    await expect(form.getByText(/ยังกรอกข้อมูลที่จำเป็นไม่ครบ|Some required information is missing/i)).toBeVisible()
+    await expect(form.getByLabel(/^ชื่อ \(ภาษาไทย\)|^First Name \(Thai\)/i)).toBeVisible()
+    await expect(form.locator('.form-field__error').first()).toBeVisible()
+  })
+
+  test('paste pop up distributes details to matching fields and lists them under the steps', async ({ page }) => {
+    const form = await openAddEmployeeForm(page)
+    await form.getByRole('button', { name: /วางข้อมูลรวม|Paste All Details/i }).click()
+    const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
 
-    const firstInput = dialog.locator('input[type="text"]').first()
-    if (await firstInput.isVisible()) {
-      await firstInput.fill('ทดสอบ')
-    }
+    // ข้อความที่ไม่มีข้อมูลตรงช่องใด: แจ้งในหน้าต่างและยังไม่ปิด
+    await dialog.getByLabel(/ข้อมูลพนักงานทั้งหมด|All employee details/i).fill('สวัสดีครับ')
+    await dialog.getByRole('button', { name: /กระจายข้อมูลลงฟอร์ม|Fill the Form/i }).click()
+    await expect(dialog.getByRole('status')).toBeVisible()
 
-    const closeBtn = dialog.getByRole('button', { name: /ยกเลิก|Cancel|ปิด|Close/i }).first()
-    await closeBtn.click()
+    await dialog.getByLabel(/ข้อมูลพนักงานทั้งหมด|All employee details/i).fill(
+      'ชื่อ-นามสกุล: นาย สมชาย ใจดี\nเลขบัตรประชาชน: 1-2345-67890-12-3\nเบอร์โทร: 081-234-5678',
+    )
+    await dialog.getByRole('button', { name: /กระจายข้อมูลลงฟอร์ม|Fill the Form/i }).click()
+    await expect(dialog).toBeHidden()
 
-    // ควรมีกล่องยืนยันเมื่อมีข้อมูลค้างอยู่ หรือปิด modal อย่างปลอดภัย
-    await expect(page.locator('body')).toBeVisible()
+    // คำนำหน้า เพศ (จากคำนำหน้า) ชื่อ นามสกุล เลขบัตร เบอร์โทร = 6 ช่อง แจ้งใต้แถบขั้นตอน
+    const summary = form.getByRole('status').filter({ hasText: /6/ })
+    await expect(summary).toBeVisible()
+    await expect(summary).toContainText(/เลขประจำตัวประชาชน|National ID/)
+    await expect(summary).toContainText(/เบอร์โทรศัพท์มือถือ|Mobile Phone/)
+
+    await expect(form.getByLabel(/^ชื่อ \(ภาษาไทย\)|^First Name \(Thai\)/i)).toHaveValue('สมชาย')
+    await expect(form.getByLabel(/^นามสกุล \(ภาษาไทย\)|^Last Name \(Thai\)/i)).toHaveValue('ใจดี')
+    await expect(form.getByLabel(/^เลขประจำตัวประชาชน|^National ID/i)).toHaveValue('1234567890123')
+    await expect(form.getByLabel(/^ชื่อ \(ภาษาอังกฤษ\)|^First Name \(English\)/i)).toHaveValue('')
+
+    await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
+    await expect(form.getByLabel(/^เบอร์โทรศัพท์มือถือ|^Mobile Phone/i)).toHaveValue('0812345678')
+  })
+
+  test('paste pop up accepts details written as sentences', async ({ page }) => {
+    const form = await openAddEmployeeForm(page)
+    await form.getByRole('button', { name: /วางข้อมูลรวม|Paste All Details/i }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(/ข้อมูลพนักงานทั้งหมด|All employee details/i).fill(
+      [
+        'นายสมชาย ใจดี (Mr. Somchai Jaidee)',
+        'ชื่อเล่นชาย เกิดวันที่ 12/03/2540',
+        'เลขบัตรประชาชน 1-2345-67890-12-3',
+        'เบอร์ 081-234-5678 อีเมล somchai@gmail.com',
+        'ผู้ติดต่อฉุกเฉินคือ นางสมศรี ใจดี (มารดา) เบอร์ 089-876-5432',
+      ].join('\n'),
+    )
+    await dialog.getByRole('button', { name: /กระจายข้อมูลลงฟอร์ม|Fill the Form/i }).click()
+    await expect(dialog).toBeHidden()
+
+    await expect(form.getByLabel(/^ชื่อ \(ภาษาไทย\)|^First Name \(Thai\)/i)).toHaveValue('สมชาย')
+    await expect(form.getByLabel(/^ชื่อ \(ภาษาอังกฤษ\)|^First Name \(English\)/i)).toHaveValue('Somchai')
+    await expect(form.getByLabel(/^ชื่อเล่น \(ภาษาไทย\)|^Nickname \(Thai\)/i)).toHaveValue('ชาย')
+    await expect(form.getByLabel(/^เลขประจำตัวประชาชน|^National ID/i)).toHaveValue('1234567890123')
+
+    await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
+    await expect(form.getByLabel(/^เบอร์โทรศัพท์มือถือ|^Mobile Phone/i)).toHaveValue('0812345678')
+    await expect(form.getByLabel(/^อีเมลส่วนตัว|^Personal Email/i)).toHaveValue('somchai@gmail.com')
+    await expect(form.getByLabel(/^ความสัมพันธ์|^Relationship/i)).toHaveValue('มารดา')
+    await expect(form.getByLabel(/^เบอร์โทรศัพท์ติดต่อฉุกเฉิน|^Emergency Contact Phone/i)).toHaveValue('0898765432')
+  })
+
+  test('paste pop up recognises details without any labels', async ({ page }) => {
+    const form = await openAddEmployeeForm(page)
+    await form.getByRole('button', { name: /วางข้อมูลรวม|Paste All Details/i }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(/ข้อมูลพนักงานทั้งหมด|All employee details/i).fill(
+      [
+        'นายสมชาย ใจดี',
+        'Mr. Somchai Jaidee',
+        'ชาย',
+        '12/03/2540',
+        '1-2345-67890-12-3',
+        '081-234-5678',
+        'somchai@gmail.com',
+        '99/1 ถ.สุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110',
+        'นางสมศรี ใจดี',
+        'มารดา',
+        '089-876-5432',
+      ].join('\n'),
+    )
+    await dialog.getByRole('button', { name: /กระจายข้อมูลลงฟอร์ม|Fill the Form/i }).click()
+    await expect(dialog).toBeHidden()
+
+    // ที่อยู่นับ 5 ช่องย่อย รวมทั้งหมด 19 ช่อง
+    const summary = form.getByRole('status').filter({ hasText: /19/ })
+    await expect(summary).toBeVisible()
+    await expect(summary).toContainText(/ที่อยู่ตามทะเบียนบ้าน|Registered Address/)
+
+    await expect(form.getByLabel(/^ชื่อ \(ภาษาไทย\)|^First Name \(Thai\)/i)).toHaveValue('สมชาย')
+    await expect(form.getByLabel(/^ชื่อ \(ภาษาอังกฤษ\)|^First Name \(English\)/i)).toHaveValue('Somchai')
+    await expect(form.getByLabel(/^เลขประจำตัวประชาชน|^National ID/i)).toHaveValue('1234567890123')
+    // "ชาย" ที่อยู่บรรทัดเดียวเป็นเพศ ไม่ใช่ชื่อเล่น
+    await expect(form.getByLabel(/^ชื่อเล่น \(ภาษาไทย\)|^Nickname \(Thai\)/i)).toHaveValue('')
+
+    await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
+    await expect(form.getByLabel(/^เบอร์โทรศัพท์มือถือ|^Mobile Phone/i)).toHaveValue('0812345678')
+    await expect(form.getByLabel(/^ความสัมพันธ์|^Relationship/i)).toHaveValue('มารดา')
+    await expect(form.getByLabel(/^เบอร์โทรศัพท์ติดต่อฉุกเฉิน|^Emergency Contact Phone/i)).toHaveValue('0898765432')
+  })
+
+  test('asks for confirmation before saving and sending the invitation', async ({ page }) => {
+    const form = await openAddEmployeeForm(page)
+    await form.getByRole('button', { name: /วางข้อมูลรวม|Paste All Details/i }).click()
+    const pasteDialog = page.getByRole('dialog')
+    await pasteDialog.getByLabel(/ข้อมูลพนักงานทั้งหมด|All employee details/i).fill(
+      [
+        'ชื่อ-นามสกุล: นาย สมชาย ใจดี',
+        'Name: Mr. Somchai Jaidee',
+        'เลขบัตรประชาชน: 1-2345-67890-12-3',
+        'วันเกิด: 12/03/2540',
+        'อีเมลบริษัท: somchai.new@example.com',
+        'อีเมลส่วนตัว: somchai@gmail.com',
+        'เบอร์โทร: 081-234-5678',
+        'ที่อยู่: 99/1 ถ.สุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110',
+        'ผู้ติดต่อฉุกเฉิน: นางสมศรี ใจดี',
+        'ความสัมพันธ์: มารดา',
+        'เบอร์ฉุกเฉิน: 089-876-5432',
+        'ทีม: ทีม Dev',
+        'ตำแหน่ง: Frontend Developer',
+        'วันเริ่มงาน: 01/01/2570',
+      ].join('\n'),
+    )
+    await pasteDialog.getByRole('button', { name: /กระจายข้อมูลลงฟอร์ม|Fill the Form/i }).click()
+    await expect(pasteDialog).toBeHidden()
+
+    await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
+    await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
+    await form.getByRole('button', { name: /บันทึกพนักงาน|Save Employee/i }).click()
+
+    const confirm = page.getByRole('dialog')
+    await expect(confirm).toBeVisible()
+    await expect(confirm).toContainText('somchai.new@example.com')
+
+    // แก้ไขต่อ: ปิดหน้าต่างและยังไม่บันทึก
+    await confirm.getByRole('button', { name: /แก้ไขต่อ|Keep Editing/i }).click()
+    await expect(confirm).toBeHidden()
+    await expect(form.getByRole('button', { name: /บันทึกพนักงาน|Save Employee/i })).toBeVisible()
+  })
+
+  test('caps National ID at 13 digits and phone numbers at 10 digits', async ({ page }) => {
+    const form = await openAddEmployeeForm(page)
+    const nationalId = form.getByLabel(/^เลขประจำตัวประชาชน|^National ID/i)
+    await nationalId.fill('1-2345-67890-12-3999')
+    await expect(nationalId).toHaveValue('1234567890123')
+
+    await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
+    const phone = form.getByLabel(/^เบอร์โทรศัพท์มือถือ|^Mobile Phone/i)
+    await phone.fill('081-234-5678999')
+    await expect(phone).toHaveValue('0812345678')
+    const emergencyPhone = form.getByLabel(/^เบอร์โทรศัพท์ติดต่อฉุกเฉิน|^Emergency Contact Phone/i)
+    await emergencyPhone.fill('0898765432123')
+    await expect(emergencyPhone).toHaveValue('0898765432')
+  })
+
+  test('warns before leaving a filled form: keep editing or continue', async ({ page }) => {
+    const form = await openAddEmployeeForm(page)
+    await form.getByLabel(/^ชื่อ \(ภาษาไทย\)|^First Name \(Thai\)/i).fill('ทดสอบ')
+
+    await form.getByRole('button', { name: /กลับไปรายชื่อพนักงาน|Back to Employees/i }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog).toContainText(/ข้อมูลทั้งหมดที่กรอกไว้จะหายไป|will be lost/i)
+
+    // แก้ไขต่อ: อยู่ในฟอร์มเดิม ข้อมูลยังอยู่
+    await dialog.getByRole('button', { name: /แก้ไขต่อ|Keep Editing/i }).click()
+    await expect(dialog).toBeHidden()
+    await expect(form.getByLabel(/^ชื่อ \(ภาษาไทย\)|^First Name \(Thai\)/i)).toHaveValue('ทดสอบ')
+
+    // กดเมนูอื่นในแถบด้านข้างก็ต้องเตือนเช่นกัน
+    await page.getByRole('navigation').getByRole('link').first().click()
+    await expect(dialog).toBeVisible()
+    await expect(page).toHaveURL(/\/admin\/employees/)
+
+    // ดำเนินการต่อ: ออกจากแบบฟอร์มและไปยังเมนูที่กด
+    await dialog.getByRole('button', { name: /ดำเนินการต่อ|^Continue$/i }).click()
+    await expect(dialog).toBeHidden()
+    await expect(form).toBeHidden()
+  })
+
+  test('leaves an untouched form without a warning', async ({ page }) => {
+    const form = await openAddEmployeeForm(page)
+    await form.getByRole('button', { name: /กลับไปรายชื่อพนักงาน|Back to Employees/i }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(form).toBeHidden()
   })
 })

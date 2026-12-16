@@ -8,6 +8,7 @@ import {
 import { getSystemSettings } from '../../api/settings.js'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 import {
+  ConfirmDialog,
   DateInput,
   ErrorMessage,
   FormField,
@@ -15,6 +16,60 @@ import {
   StepForm,
 } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import EmployeeQuickFillDialog from './EmployeeQuickFillDialog.jsx'
+import { digitsOnly, parseEmployeeText } from './employeeQuickFill.js'
+
+// จำกัดความยาวตัวเลขตอนพิมพ์ (16 ธ.ค. 2569): เลขบัตรประชาชน 13 หลัก เบอร์โทร 10 หลัก
+const NATIONAL_ID_DIGITS = 13
+const PHONE_DIGITS = 10
+
+// ช่องของแต่ละขั้นตอน ใช้พาไปขั้นที่มี error ตอนกดบันทึก (ทั้งจากการตรวจหน้าจอและจาก Backend)
+const STEP1_FIELDS = new Set([
+  'nationality_type', 'national_id', 'passport_no', 'title_prefix', 'gender', 'first_name_th', 'last_name_th',
+  'first_name_en', 'last_name_en', 'nickname_th', 'nickname_en', 'birth_date', 'license_no',
+])
+const STEP3_FIELDS = new Set([
+  'company_id', 'team_id', 'position_id', 'location_id', 'work_place', 'job_level', 'employee_type',
+  'employment_type', 'manpower_type', 'start_date', 'contract_end_date', 'calendar_id', 'work_in_time',
+  'work_out_time', 'supervisor_id',
+])
+
+function stepOfField(key) {
+  if (STEP1_FIELDS.has(key)) return 0
+  if (STEP3_FIELDS.has(key)) return 2
+  return 1
+}
+
+// ชื่อช่อง (key ของ i18n ใน employees.createForm) สำหรับรายการแจ้งผลการกรอกอัตโนมัติ
+// เรียงตามลำดับช่องในฟอร์ม เพื่อให้รายการที่แจ้งอ่านตามหน้าจอได้ (null = ชื่อช่องกำหนดพิเศษ)
+const FILL_LABEL_KEYS = {
+  national_id: 'nationalId', passport_no: 'passportNo', title_prefix: 'titlePrefix', gender: 'gender',
+  first_name_th: 'firstNameTh', last_name_th: 'lastNameTh', first_name_en: 'firstNameEn', last_name_en: 'lastNameEn',
+  nickname_th: 'nicknameTh', nickname_en: 'nicknameEn', birth_date: 'birthDate', license_no: 'licenseNo',
+  email: 'workEmail', personal_phone: 'personalPhone', personal_email: 'personalEmail', line_id: null,
+  registered_address: 'regAddressTitle', current_address: 'curAddressTitle',
+  emergency_first_name: 'emFirstName', emergency_last_name: 'emLastName',
+  emergency_relationship: 'emRelationship', emergency_phone: 'emPhone',
+  team_id: 'team', position_id: 'position', start_date: 'startDate', contract_end_date: 'contractEndDate',
+}
+const FILL_ORDER = Object.keys(FILL_LABEL_KEYS)
+const ADDRESS_LABEL_KEYS = {
+  address_line: 'addressLine', subdistrict: 'subdistrict', district: 'district', province: 'province', postal_code: 'postalCode',
+}
+const ADDRESS_ORDER = Object.keys(ADDRESS_LABEL_KEYS)
+
+/** ลำดับของ key ในฟอร์ม · ช่องย่อยของที่อยู่ (registered_address.province) เรียงตามลำดับช่องที่อยู่ */
+function fillOrderOf(key) {
+  const [base, sub] = key.split('.')
+  const index = FILL_ORDER.indexOf(base)
+  return (index === -1 ? FILL_ORDER.length : index) + (sub ? (ADDRESS_ORDER.indexOf(sub) + 1) / 10 : 0)
+}
+
+/** key ที่อยู่จาก Backend (current_address_line) → key ในฟอร์ม (current_address.address_line) */
+function toFormErrorKey(key) {
+  const m = key.match(/^(current|registered)_(address_line|subdistrict|district|province|postal_code|country)$/)
+  return m ? `${m[1]}_address.${m[2]}` : key
+}
 
 const EMPTY_ADDRESS = {
   country: 'Thailand',
@@ -103,6 +158,14 @@ export default function EmployeeCreateForm({
   const [fieldErrors, setFieldErrors] = useState({})
   const [submitError, setSubmitError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [stepIndex, setStepIndex] = useState(0)
+
+  // กรอบวางข้อมูลรวม: วางข้อความทั้งหมดแล้วระบบกระจายลงช่องที่ตรงกันให้อัตโนมัติ
+  const [showQuickFill, setShowQuickFill] = useState(false)
+  // รายชื่อช่องที่กรอกอัตโนมัติล่าสุด แสดงใต้แถบขั้นตอน (null = ไม่แสดง)
+  const [fillSummary, setFillSummary] = useState(null)
+  // ยืนยันก่อนบันทึกและส่งอีเมลเชิญ
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false)
 
   const [companySettings, setCompanySettings] = useState(null)
   const [calendars, setCalendars] = useState([])
@@ -235,6 +298,7 @@ export default function EmployeeCreateForm({
   }
 
   function handleToggleSameAddress(checked) {
+    markDirty()
     setForm((prev) => ({
       ...prev,
       same_as_registered: checked,
@@ -242,7 +306,102 @@ export default function EmployeeCreateForm({
     }))
   }
 
-  function validateStep1() {
+  /**
+   * กระจายข้อความที่วางลงช่องที่ตรงกัน · เติมเฉพาะช่องที่พบข้อมูล ช่องอื่นคงค่าเดิม (ว่างไว้)
+   * คืนจำนวนช่องที่กรอก (0 = ไม่พบ pop up จะแสดงคำแนะนำและยังไม่ปิด)
+   */
+  function handleApplyQuickFill(text) {
+    const { values: parsed } = parseEmployeeText(text, {
+      teams: filteredTeams,
+      positions: filteredPositions,
+    })
+    // ตัดค่าที่ไม่ตรงกับตัวเลือกของฟอร์มออกก่อน เพื่อให้รายการที่แจ้งตรงกับที่ลงฟอร์มจริง
+    const values = { ...parsed }
+    if (values.title_prefix && !TITLE_PREFIX_OPTIONS.includes(values.title_prefix)) delete values.title_prefix
+    if (values.gender && GENDER_OPTIONS.length && !GENDER_OPTIONS.some((o) => o.value === values.gender)) delete values.gender
+
+    const filledKeys = Object.entries(values).flatMap(([key, value]) =>
+      key === 'registered_address' || key === 'current_address'
+        ? Object.keys(value).map((sub) => `${key}.${sub}`)
+        : [key],
+    )
+    if (filledKeys.length === 0) return 0
+
+    markDirty()
+    setShowQuickFill(false)
+    setFillSummary(filledKeys)
+
+    setForm((prev) => {
+      const next = { ...prev }
+      for (const [key, value] of Object.entries(values)) {
+        if (key === 'registered_address' || key === 'current_address') continue
+        next[key] = value
+      }
+      // เลขบัตรประชาชน = คนไทย · พบเฉพาะ Passport = ชาวต่างชาติ (ตรงกับช่องที่ฟอร์มแสดง)
+      if (values.national_id) {
+        next.nationality_type = 'thai'
+        next.passport_no = ''
+      } else if (values.passport_no) {
+        next.nationality_type = 'foreign'
+        next.national_id = ''
+      }
+      if (values.registered_address) {
+        next.registered_address = { ...prev.registered_address, ...values.registered_address }
+      }
+      if (values.current_address) {
+        next.current_address = { ...prev.current_address, ...values.current_address }
+        next.same_as_registered = false
+      } else if (next.same_as_registered) {
+        next.current_address = { ...next.registered_address }
+      }
+      return next
+    })
+
+    // ล้าง error ของช่องที่เพิ่งได้ค่า
+    setFieldErrors((prev) => {
+      const next = { ...prev }
+      for (const [key, value] of Object.entries(values)) {
+        if (key === 'registered_address' || key === 'current_address') {
+          for (const sub of Object.keys(value)) delete next[`${key}.${sub}`]
+        } else {
+          delete next[key]
+        }
+      }
+      return next
+    })
+    return filledKeys.length
+  }
+
+  /**
+   * ชื่อช่องที่แสดงในรายการแจ้งผล ตามภาษาที่เลือกและลำดับในฟอร์ม
+   * ช่องย่อยของที่อยู่รวมเป็นรายการเดียว เช่น "ที่อยู่ตามทะเบียนบ้าน (จังหวัด, รหัสไปรษณีย์)"
+   */
+  function fillSummaryLabels(keys) {
+    const items = []
+    const addressGroups = {}
+    for (const key of [...keys].sort((a, b) => fillOrderOf(a) - fillOrderOf(b))) {
+      const [base, sub] = key.split('.')
+      if (sub) {
+        if (!addressGroups[base]) {
+          addressGroups[base] = []
+          items.push({ address: base })
+        }
+        addressGroups[base].push(t(`employees.createForm.${ADDRESS_LABEL_KEYS[sub]}`))
+      } else if (key === 'line_id') {
+        items.push('LINE ID')
+      } else {
+        items.push(FILL_LABEL_KEYS[key] ? t(`employees.createForm.${FILL_LABEL_KEYS[key]}`) : key)
+      }
+    }
+    return items.map((item) =>
+      typeof item === 'string'
+        ? item
+        : `${t(`employees.createForm.${FILL_LABEL_KEYS[item.address]}`)} (${addressGroups[item.address].join(', ')})`,
+    )
+  }
+
+  // ตรวจช่องจำเป็นตอนกดบันทึกเท่านั้น (16 ธ.ค. 2569) · ระหว่างกรอกเว้นว่างและกดถัดไปได้ทุกขั้น
+  function collectStep1Errors() {
     const errors = {}
     const isForeign = form.nationality_type === 'foreign'
     if (!isForeign) {
@@ -264,11 +423,10 @@ export default function EmployeeCreateForm({
     if (!form.last_name_en.trim()) errors.last_name_en = t('employees.createForm.errLastNameEn')
     if (!form.birth_date) errors.birth_date = t('employees.createForm.errBirthDate')
 
-    setFieldErrors(errors)
-    return Object.keys(errors).length === 0
+    return errors
   }
 
-  function validateStep2() {
+  function collectStep2Errors() {
     const errors = {}
     if (!form.email.trim() || !form.email.includes('@')) {
       errors.email = t('employees.createForm.errEmail')
@@ -306,11 +464,10 @@ export default function EmployeeCreateForm({
       errors.emergency_phone = t('employees.createForm.errEmPhone')
     }
 
-    setFieldErrors(errors)
-    return Object.keys(errors).length === 0
+    return errors
   }
 
-  function validateStep3() {
+  function collectStep3Errors() {
     const errors = {}
     if (!form.company_id) errors.company_id = t('employees.createForm.errCompany')
     if (!form.team_id) errors.team_id = t('employees.createForm.errTeam')
@@ -337,11 +494,25 @@ export default function EmployeeCreateForm({
       errors.work_out_time = t('employees.createForm.errWorkOutAfterIn')
     }
 
-    setFieldErrors(errors)
-    return Object.keys(errors).length === 0
+    return errors
   }
 
   async function handleSubmit() {
+    setSubmitError(null)
+    const stepErrors = [collectStep1Errors(), collectStep2Errors(), collectStep3Errors()]
+    const firstInvalidStep = stepErrors.findIndex((errors) => Object.keys(errors).length > 0)
+    if (firstInvalidStep !== -1) {
+      setFieldErrors(Object.assign({}, ...stepErrors))
+      setStepIndex(firstInvalidStep)
+      setSubmitError({ message: t('employees.createForm.errIncomplete') })
+      return
+    }
+    setFieldErrors({})
+    // ข้อมูลครบแล้ว: ถามยืนยันก่อน เพราะบันทึกแล้วระบบส่งอีเมลเชิญทันทีและยกเลิกไม่ได้
+    setShowSubmitConfirm(true)
+  }
+
+  async function submitEmployee() {
     setSubmitError(null)
     setSubmitting(true)
     try {
@@ -410,10 +581,17 @@ export default function EmployeeCreateForm({
       const response = await createEmployee(payload)
       onCreated?.(response)
     } catch (err) {
+      // ปิด pop up ยืนยันเพื่อให้เห็นข้อความ error ในฟอร์ม (สำเร็จแล้วฟอร์มทั้งหมดถูกปิดโดยหน้าแม่)
+      setShowSubmitConfirm(false)
       const normalized = normalizeEmployeeError(err)
       setSubmitError(normalized)
       if (normalized.errors && Object.keys(normalized.errors).length > 0) {
-        setFieldErrors(normalized.errors)
+        const mapped = {}
+        for (const [key, messages] of Object.entries(normalized.errors)) {
+          mapped[toFormErrorKey(key)] = messages
+        }
+        setFieldErrors(mapped)
+        setStepIndex(Math.min(...Object.keys(mapped).map(stepOfField)))
       }
     } finally {
       setSubmitting(false)
@@ -427,7 +605,6 @@ export default function EmployeeCreateForm({
       id: 'personal',
       title: t('employees.createForm.step1Title'),
       description: t('employees.createForm.step1Desc'),
-      validate: validateStep1,
       content: (
         <div>
           <div className="emp-form-grid">
@@ -438,6 +615,7 @@ export default function EmployeeCreateForm({
                 value={form.nationality_type}
                 onChange={(e) => {
                   const nextNat = e.target.value
+                  markDirty()
                   setForm((prev) => ({
                     ...prev,
                     nationality_type: nextNat,
@@ -474,9 +652,8 @@ export default function EmployeeCreateForm({
                   inputMode="numeric"
                   className="input-control"
                   value={form.national_id}
-                  onChange={(e) => updateField('national_id', e.target.value)}
+                  onChange={(e) => updateField('national_id', digitsOnly(e.target.value, NATIONAL_ID_DIGITS))}
                   placeholder={t('employees.createForm.nationalIdPlaceholder')}
-                  maxLength={17}
                   aria-invalid={Boolean(fieldErrors.national_id)}
                 />
               </FormField>
@@ -635,7 +812,6 @@ export default function EmployeeCreateForm({
       id: 'contact',
       title: t('employees.createForm.step2Title'),
       description: t('employees.createForm.step2Desc'),
-      validate: validateStep2,
       content: (
         <div>
           {/* กล่องสร้างบัญชีผู้ใช้พร้อมกัน */}
@@ -701,10 +877,11 @@ export default function EmployeeCreateForm({
               <input
                 id={`${baseId}-phone`}
                 type="tel"
+                inputMode="numeric"
                 className="input-control"
                 value={form.personal_phone}
-                onChange={(e) => updateField('personal_phone', e.target.value)}
-                placeholder="08x-xxx-xxxx"
+                onChange={(e) => updateField('personal_phone', digitsOnly(e.target.value, PHONE_DIGITS))}
+                placeholder="08xxxxxxxx"
                 aria-invalid={Boolean(fieldErrors.personal_phone)}
               />
             </FormField>
@@ -934,10 +1111,11 @@ export default function EmployeeCreateForm({
               <input
                 id={`${baseId}-em-phone`}
                 type="tel"
+                inputMode="numeric"
                 className="input-control"
                 value={form.emergency_phone}
-                onChange={(e) => updateField('emergency_phone', e.target.value)}
-                placeholder="08x-xxx-xxxx"
+                onChange={(e) => updateField('emergency_phone', digitsOnly(e.target.value, PHONE_DIGITS))}
+                placeholder="08xxxxxxxx"
                 aria-invalid={Boolean(fieldErrors.emergency_phone)}
               />
             </FormField>
@@ -949,7 +1127,6 @@ export default function EmployeeCreateForm({
       id: 'org',
       title: t('employees.createForm.step3Title'),
       description: t('employees.createForm.step3Desc'),
-      validate: validateStep3,
       content: (
         <div>
           <div className="emp-form-grid">
@@ -1229,10 +1406,38 @@ export default function EmployeeCreateForm({
             {t('employees.createForm.subtitle')}
           </div>
         </div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onCancel} disabled={submitting}>
-          {t('employees.createForm.backBtn')}
-        </button>
+        <div className="emp-actions">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setShowQuickFill(true)}
+            aria-haspopup="dialog"
+            disabled={submitting}
+          >
+            {t('employees.createForm.quickFillBtn')}
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onCancel} disabled={submitting}>
+            {t('employees.createForm.backBtn')}
+          </button>
+        </div>
       </div>
+
+      <EmployeeQuickFillDialog
+        open={showQuickFill}
+        onApply={handleApplyQuickFill}
+        onClose={() => setShowQuickFill(false)}
+      />
+
+      <ConfirmDialog
+        open={showSubmitConfirm}
+        title={t('employees.createForm.submitConfirmTitle')}
+        description={t('employees.createForm.submitConfirmDesc', { email: form.email.trim() })}
+        confirmLabel={t('employees.createForm.submitConfirmBtn')}
+        cancelLabel={t('employees.unsavedCancel')}
+        loading={submitting}
+        onConfirm={submitEmployee}
+        onCancel={() => setShowSubmitConfirm(false)}
+      />
 
       {submitError && (
         <ErrorMessage
@@ -1257,6 +1462,38 @@ export default function EmployeeCreateForm({
         onCancel={onCancel}
         submitLabel={t('employees.createForm.submitLabel')}
         loading={submitting}
+        currentIndex={stepIndex}
+        onStepChange={setStepIndex}
+        notice={
+          fillSummary && (
+            <div className="info-note emp-fill-summary" role="status">
+              <div>
+                <strong>{t('employees.createForm.fillSummaryTitle', { count: fillSummary.length })}</strong>
+                <ul className="emp-fill-summary__list">
+                  {steps.map((step, index) => {
+                    const keys = fillSummary.filter((key) => stepOfField(key.split('.')[0]) === index)
+                    if (keys.length === 0) return null
+                    return (
+                      <li key={step.id}>
+                        {t('employees.createForm.fillSummaryStep', { n: index + 1, title: step.title })}{' '}
+                        {fillSummaryLabels(keys).join(', ')}
+                      </li>
+                    )
+                  })}
+                </ul>
+                <div>{t('employees.createForm.fillSummaryNote')}</div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setFillSummary(null)}
+                aria-label={t('employees.createForm.fillSummaryCloseAria')}
+              >
+                {t('common.close')}
+              </button>
+            </div>
+          )
+        }
       />
     </section>
   )

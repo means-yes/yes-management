@@ -219,6 +219,37 @@
   padding-left: 18px;
 }
 
+/* Pop up วางข้อมูลรวมในฟอร์มเพิ่มพนักงาน: ขนาดกลาง กว้างกว่า pop up ยืนยัน (480px) เพราะมีช่องข้อความหลายบรรทัด */
+.dialog-panel.dialog-panel--md {
+  max-width: 640px;
+}
+
+.emp-quickfill__text {
+  width: 100%;
+  min-height: 200px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.6;
+}
+
+/* แจ้งผลการกรอกอัตโนมัติใต้แถบขั้นตอน */
+.emp-fill-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: var(--space-4);
+}
+
+.emp-fill-summary__list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.emp-fill-summary__list li + li {
+  margin-top: 2px;
+}
+
 .emp-section-title {
   margin: 4px 0 10px;
   font-size: var(--text-sm);

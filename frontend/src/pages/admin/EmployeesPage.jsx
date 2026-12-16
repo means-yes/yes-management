@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useNavigate, useOutletContext } from 'react-router-dom'
 import {
   listEmployees,
   normalizeEmployeeError,
@@ -71,6 +71,9 @@ export default function EmployeesPage() {
   const [showCreateWizard, setShowCreateWizard] = useState(false)
   const [createFormDirty, setCreateFormDirty] = useState(false)
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false)
+  // ลิงก์ที่ผู้ใช้กดระหว่างกรอกฟอร์ม (เช่น เมนูด้านข้าง) รอไปต่อหลังยืนยันออกจากแบบฟอร์ม
+  const [pendingHref, setPendingHref] = useState(null)
+  const navigate = useNavigate()
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(null)
   const [resignTarget, setResignTarget] = useState(null)
   const [rehireTarget, setRehireTarget] = useState(null)
@@ -95,6 +98,39 @@ export default function EmployeesPage() {
     }
     return () => setHeaderActions(null)
   }, [setHeaderActions, canManage, showCreateWizard, t])
+
+  // เตือนก่อนออกจากฟอร์มเพิ่มพนักงานที่มีข้อมูล (16 ธ.ค. 2569)
+  // - กดลิงก์ในแอป (เมนูด้านข้าง ฯลฯ): ดักก่อน React Router แล้วเปิด pop up ยืนยันของระบบ
+  // - รีเฟรชหรือปิดแท็บ: เบราว์เซอร์แสดงกล่องเตือนของตัวเอง (กำหนดข้อความเองไม่ได้)
+  // ปุ่มย้อนกลับของเบราว์เซอร์ดักไม่ได้ เพราะแอปใช้ BrowserRouter ซึ่งไม่รองรับ useBlocker
+  const leaveGuardActive = showCreateWizard && createFormDirty
+  useEffect(() => {
+    if (!leaveGuardActive) return undefined
+
+    function handleBeforeUnload(event) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    function handleLinkClick(event) {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
+      if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return
+      const url = new URL(anchor.href, window.location.href)
+      if (url.origin !== window.location.origin) return
+      event.preventDefault()
+      event.stopPropagation()
+      setPendingHref(`${url.pathname}${url.search}${url.hash}`)
+      setShowDiscardConfirm(true)
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    document.addEventListener('click', handleLinkClick, true)
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+      document.removeEventListener('click', handleLinkClick, true)
+    }
+  }, [leaveGuardActive])
 
   // โหลด Master Data ครั้งเดียว (Companies, Teams, Positions) · ไม่โหลดจุดลงเวลา เพราะไม่ผูกจุดรายคนแล้ว
   useEffect(() => {
@@ -603,10 +639,11 @@ export default function EmployeesPage() {
         onResigned={handleEmployeeResigned}
       />
 
+      {/* ยืนยันออกจากแบบฟอร์ม: "แก้ไขต่อ" อยู่ในฟอร์มเดิม · "ดำเนินการต่อ" ล้างข้อมูลแล้วออก (และไปยังลิงก์ที่กดไว้ ถ้ามี) */}
       <ConfirmDialog
-        isOpen={showDiscardConfirm}
+        open={showDiscardConfirm}
         title={t('employees.unsavedTitle')}
-        message={t('employees.unsavedMessage')}
+        description={t('employees.unsavedMessage')}
         confirmLabel={t('employees.unsavedConfirm')}
         cancelLabel={t('employees.unsavedCancel')}
         variant="danger"
@@ -614,8 +651,15 @@ export default function EmployeesPage() {
           setShowDiscardConfirm(false)
           setCreateFormDirty(false)
           setShowCreateWizard(false)
+          if (pendingHref) {
+            setPendingHref(null)
+            navigate(pendingHref)
+          }
         }}
-        onCancel={() => setShowDiscardConfirm(false)}
+        onCancel={() => {
+          setShowDiscardConfirm(false)
+          setPendingHref(null)
+        }}
       />
     </div>
   )
