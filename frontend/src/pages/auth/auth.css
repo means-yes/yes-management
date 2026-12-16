@@ -60,7 +60,7 @@
   padding: var(--space-4);
   margin-bottom: var(--space-4);
   background-color: var(--color-success-bg);
-  border-left: 4px solid var(--color-success);
+  border: 1px solid var(--color-success-border);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   font-size: var(--text-sm);

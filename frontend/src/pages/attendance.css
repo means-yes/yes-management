@@ -178,7 +178,6 @@
 .att-kpi {
   background: var(--bg-card);
   border: 1px solid var(--sidebar-border);
-  border-left: 4px solid var(--sidebar-border-strong);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
   display: flex;
@@ -186,10 +185,10 @@
   gap: 2px;
 }
 
-.att-kpi--warning { border-left-color: var(--color-warning); }
-.att-kpi--danger { border-left-color: var(--color-danger); }
-.att-kpi--info { border-left-color: var(--color-secondary-2); }
-.att-kpi--success { border-left-color: var(--color-success); }
+.att-kpi--warning { border-color: var(--color-warning-border); }
+.att-kpi--danger { border-color: var(--color-danger-border); }
+.att-kpi--info { border-color: var(--color-secondary-2-border); }
+.att-kpi--success { border-color: var(--color-success-border); }
 
 .att-kpi__label {
   font-size: var(--text-xs);
