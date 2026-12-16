@@ -10,11 +10,9 @@ import {
   mapAssetError,
   scanAssetByCode,
 } from "../../api/assets.js";
-import {
-  DataTable,
+import { DataTable,
   ErrorMessage,
-  StatusBadge,
-} from "../../components/common/index.js";
+  StatusBadge, SelectDropdown } from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
 import { formatDate } from "../attendanceFormat.js";
@@ -567,7 +565,7 @@ export default function MyAssetsPage() {
                   <label htmlFor={assetSelectId}>
                     {t('assets.my.selectAvailable')}
                   </label>
-                  <select
+                  <SelectDropdown
                     id={assetSelectId}
                     className="ast-select"
                     value={selectedAssetId}
@@ -582,7 +580,7 @@ export default function MyAssetsPage() {
                         {a.asset_code} — {a.name} ({getTypeLabel(a.type, t)})
                       </option>
                     ))}
-                  </select>
+                  </SelectDropdown>
                 </div>
               ) : (
                 <div className="ast-scan-result">
@@ -604,7 +602,7 @@ export default function MyAssetsPage() {
                   <label htmlFor={replaceSelectId}>
                     {t("assets.my.replacementLabel")}
                   </label>
-                  <select
+                  <SelectDropdown
                     id={replaceSelectId}
                     className="ast-select"
                     value={replacementAssetId}
@@ -618,7 +616,7 @@ export default function MyAssetsPage() {
                         {a.asset_code} — {a.name} ({getTypeLabel(a.type, t)})
                       </option>
                     ))}
-                  </select>
+                  </SelectDropdown>
                 </div>
               )}
 

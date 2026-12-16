@@ -1,5 +1,6 @@
 export default {
   common: {
+    allCompanies: 'ทุกบริษัท',
     loading: 'กำลังโหลดข้อมูล...',
     noRecords: 'ไม่พบข้อมูลที่ตรงตามเงื่อนไข',
     search: 'ค้นหา...',
@@ -71,7 +72,7 @@ export default {
     },
   },
   pageMeta: {
-    defaultTitle: 'Yes-Attendance',
+    defaultTitle: 'Yes Attendance',
     defaultSubtitle: 'ระบบบริหารงานบุคคลภายในองค์กร',
     '/': {
       title: 'หน้าแรก',

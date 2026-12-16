@@ -12,6 +12,7 @@ import {
   DateInput,
   ErrorMessage,
   FormField,
+  SelectDropdown,
   StatusBadge,
   StepForm,
 } from '../../components/common/index.js'
@@ -566,7 +567,7 @@ export default function EmployeeCreateForm({
         <div>
           <div className="emp-form-grid">
             <FormField label={t('employees.createForm.nationality')} htmlFor={`${baseId}-nat`} error={fieldErrors.nationality_type}>
-              <select
+              <SelectDropdown
                 id={`${baseId}-nat`}
                 className="input-control"
                 value={form.nationality_type}
@@ -592,7 +593,7 @@ export default function EmployeeCreateForm({
                     {opt.text}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             {!isForeign ? (
@@ -643,7 +644,7 @@ export default function EmployeeCreateForm({
             )}
 
             <FormField label={t('employees.createForm.titlePrefix')} htmlFor={`${baseId}-prefix`} error={fieldErrors.title_prefix}>
-              <select
+              <SelectDropdown
                 id={`${baseId}-prefix`}
                 className="input-control"
                 value={form.title_prefix}
@@ -654,11 +655,11 @@ export default function EmployeeCreateForm({
                     {prefix}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField label={t('employees.createForm.gender')} htmlFor={`${baseId}-gender`} error={fieldErrors.gender}>
-              <select
+              <SelectDropdown
                 id={`${baseId}-gender`}
                 className="input-control"
                 value={form.gender}
@@ -669,7 +670,7 @@ export default function EmployeeCreateForm({
                     {opt.text}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField label={t('employees.createForm.firstNameTh')} htmlFor={`${baseId}-fn-th`} error={fieldErrors.first_name_th}>
@@ -798,7 +799,7 @@ export default function EmployeeCreateForm({
                 htmlFor={`${baseId}-role`}
                 error={fieldErrors.role_code}
               >
-                <select
+                <SelectDropdown
                   id={`${baseId}-role`}
                   className="input-control"
                   value={form.role_code}
@@ -810,7 +811,7 @@ export default function EmployeeCreateForm({
                       {t(`roles.${opt.value}`)}
                     </option>
                   ))}
-                </select>
+                </SelectDropdown>
               </FormField>
             </div>
 
@@ -1080,7 +1081,7 @@ export default function EmployeeCreateForm({
               error={fieldErrors.company_id}
               helperText={!isSuperAdmin ? t('employees.createForm.companyLockedHelper') : undefined}
             >
-              <select
+              <SelectDropdown
                 id={`${baseId}-company`}
                 className="input-control"
                 value={form.company_id}
@@ -1094,7 +1095,7 @@ export default function EmployeeCreateForm({
                     {c.name} — {c.branch}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField label={t('employees.createForm.workPhone')} htmlFor={`${baseId}-wphone`}>
@@ -1120,7 +1121,7 @@ export default function EmployeeCreateForm({
             </div>
 
             <FormField label={t('employees.createForm.team')} htmlFor={`${baseId}-team`} error={fieldErrors.team_id}>
-              <select
+              <SelectDropdown
                 id={`${baseId}-team`}
                 className="input-control"
                 value={form.team_id}
@@ -1133,11 +1134,11 @@ export default function EmployeeCreateForm({
                     {t.name}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField label={t('employees.createForm.position')} htmlFor={`${baseId}-pos`} error={fieldErrors.position_id}>
-              <select
+              <SelectDropdown
                 id={`${baseId}-pos`}
                 className="input-control"
                 value={form.position_id}
@@ -1150,11 +1151,11 @@ export default function EmployeeCreateForm({
                     {p.name}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField label={t('employees.createForm.employeeType')} htmlFor={`${baseId}-emptype`} error={fieldErrors.employee_type}>
-              <select
+              <SelectDropdown
                 id={`${baseId}-emptype`}
                 className="input-control"
                 value={form.employee_type}
@@ -1165,7 +1166,7 @@ export default function EmployeeCreateForm({
                     {optionText('employee_types', type)}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField label={t('employees.createForm.startDate')} htmlFor={`${baseId}-start`} error={fieldErrors.start_date}>
@@ -1178,7 +1179,7 @@ export default function EmployeeCreateForm({
             </FormField>
 
             <FormField label={t('employees.createForm.jobLevel')} htmlFor={`${baseId}-level`}>
-              <select
+              <SelectDropdown
                 id={`${baseId}-level`}
                 className="input-control"
                 value={form.job_level}
@@ -1189,12 +1190,12 @@ export default function EmployeeCreateForm({
                     {optionText('job_levels', level)}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField label={t('employees.createForm.employmentAndManpower')} htmlFor={`${baseId}-empmode`}>
               <div className="emp-address-grid">
-                <select
+                <SelectDropdown
                   id={`${baseId}-empmode`}
                   className="input-control"
                   value={form.employment_type}
@@ -1206,8 +1207,8 @@ export default function EmployeeCreateForm({
                       {optionText('employment_types', type)}
                     </option>
                   ))}
-                </select>
-                <select
+                </SelectDropdown>
+                <SelectDropdown
                   className="input-control"
                   value={form.manpower_type}
                   onChange={(e) => updateField('manpower_type', e.target.value)}
@@ -1218,7 +1219,7 @@ export default function EmployeeCreateForm({
                       {optionText('manpower_types', m)}
                     </option>
                   ))}
-                </select>
+                </SelectDropdown>
               </div>
             </FormField>
 
@@ -1231,7 +1232,7 @@ export default function EmployeeCreateForm({
                   : t('employees.createForm.officeHelper')
               }
             >
-              <select
+              <SelectDropdown
                 id={`${baseId}-loc`}
                 className="input-control"
                 value={form.work_place}
@@ -1244,7 +1245,7 @@ export default function EmployeeCreateForm({
                       : o.text}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField
@@ -1253,7 +1254,7 @@ export default function EmployeeCreateForm({
               error={fieldErrors.calendar_id}
               helperText={loadingCompanyConfig ? t('employees.createForm.loadingCalendar') : undefined}
             >
-              <select
+              <SelectDropdown
                 id={`${baseId}-cal`}
                 className="input-control"
                 value={form.calendar_id}
@@ -1267,7 +1268,7 @@ export default function EmployeeCreateForm({
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField

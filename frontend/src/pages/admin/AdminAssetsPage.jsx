@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import {
   ASSET_STATUSES,
@@ -11,12 +11,10 @@ import {
 } from "../../api/assets.js";
 import { listEmployees } from "../../api/employees.js";
 import { listCompanies } from "../../api/organization.js";
-import {
-  DataTable,
+import { DataTable,
   DateInput,
   ErrorMessage,
-  StatusBadge,
-} from "../../components/common/index.js";
+  StatusBadge, SelectDropdown } from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
 import { formatDate } from "../attendanceFormat.js";
@@ -257,7 +255,7 @@ function EmployeeHolderPicker({
       </div>
       <div className="ast-field">
         <label htmlFor={`${idPrefix}-emp-select`}>{t("assets.admin.holderCode")}</label>
-        <select
+        <SelectDropdown
           id={`${idPrefix}-emp-select`}
           className="ast-select"
           value={selectedCode || ""}
@@ -281,9 +279,91 @@ function EmployeeHolderPicker({
               {emp.employee_code} — {getEmployeeDisplayName(emp)}
             </option>
           ))}
-        </select>
+        </SelectDropdown>
       </div>
     </>
+  );
+}
+
+function AssetCompanyDropdown({ id, ariaLabel, value, companies, allLabel, onChange }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const btnRef = useRef(null);
+
+  const selected = companies.find((c) => String(c.id) === String(value));
+  const label = value === "ALL" || !selected ? allLabel : selected.name;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        btnRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div className="ast-dd" ref={rootRef}>
+      <button
+        id={id}
+        ref={btnRef}
+        type="button"
+        className={`ast-select ast-dd__btn${open ? " ast-dd__btn--open" : ""}`}
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="ast-dd__text">{label}</span>
+        <svg className="ast-dd__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <div className="ast-dd__menu" role="listbox" aria-label={ariaLabel}>
+          <button
+            type="button"
+            role="option"
+            aria-selected={value === "ALL"}
+            className={`ast-dd__opt${value === "ALL" ? " ast-dd__opt--active" : ""}`}
+            onClick={() => {
+              onChange("ALL");
+              setOpen(false);
+            }}
+          >
+            {allLabel}
+          </button>
+          {companies.map((c) => {
+            const isSelected = String(c.id) === String(value);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                className={`ast-dd__opt${isSelected ? " ast-dd__opt--active" : ""}`}
+                onClick={() => {
+                  onChange(String(c.id));
+                  setOpen(false);
+                }}
+              >
+                {c.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -761,7 +841,7 @@ export default function AdminAssetsPage() {
                 <label htmlFor="ast-add-company">
                   {t('assets.admin.ownerCompany')}
                 </label>
-                <select
+                <SelectDropdown
                   id="ast-add-company"
                   className="ast-select"
                   disabled={!isSuperAdmin}
@@ -775,12 +855,12 @@ export default function AdminAssetsPage() {
                       {c.name}
                     </option>
                   ))}
-                </select>
+                </SelectDropdown>
               </div>
 
               <div className="ast-field">
                 <label htmlFor="ast-add-type">{t('assets.admin.typeLabel')}</label>
-                <select
+                <SelectDropdown
                   id="ast-add-type"
                   className="ast-select"
                   value={addForm.type}
@@ -793,7 +873,7 @@ export default function AdminAssetsPage() {
                       {getTypeLabel(type.value, t)}
                     </option>
                   ))}
-                </select>
+                </SelectDropdown>
               </div>
 
               <div className="ast-field ast-field--full">
@@ -813,7 +893,7 @@ export default function AdminAssetsPage() {
 
               <div className="ast-field">
                 <label htmlFor="ast-add-status">{t('assets.admin.initialStatus')}</label>
-                <select
+                <SelectDropdown
                   id="ast-add-status"
                   className="ast-select"
                   value={addForm.status}
@@ -824,7 +904,7 @@ export default function AdminAssetsPage() {
                   <option value="available">{t('assets.admin.kpiAvailable')}</option>
                   <option value="borrowed">{t('assets.admin.optBorrowed')}</option>
                   <option value="repair">{t('assets.admin.optRepair')}</option>
-                </select>
+                </SelectDropdown>
               </div>
 
               <div className="ast-field">
@@ -982,7 +1062,7 @@ export default function AdminAssetsPage() {
                     updateFilters((p) => ({ ...p, search: e.target.value }))
                   }
                 />
-                <select
+                <SelectDropdown
                   id={typeFilterId}
                   className="ast-select"
                   aria-label={t('assets.admin.typeFilterAria')}
@@ -997,8 +1077,8 @@ export default function AdminAssetsPage() {
                       {getTypeLabel(type.value, t)}
                     </option>
                   ))}
-                </select>
-                <select
+                </SelectDropdown>
+                <SelectDropdown
                   id={statusFilterId}
                   className="ast-select"
                   aria-label={t('assets.admin.statusFilterAria')}
@@ -1013,7 +1093,7 @@ export default function AdminAssetsPage() {
                       {getStatusMeta(s.value, t).label}
                     </option>
                   ))}
-                </select>
+                </SelectDropdown>
                 <label className="ast-chk">
                   <input
                     type="checkbox"
@@ -1029,23 +1109,17 @@ export default function AdminAssetsPage() {
                 </label>
                 {/* ขอบเขตบริษัท (เฉพาะ Super admin) อยู่แถวเดียวกับหัวข้อทะเบียนทรัพย์สิน ขวาสุดของตัวกรอง */}
                 {isSuperAdmin && (
-                  <select
+                  <AssetCompanyDropdown
                     id={companyFilterId}
-                    className="ast-select"
-                    aria-label={t('assets.admin.companyAria')}
+                    ariaLabel={t('assets.admin.companyAria')}
                     value={companyScope}
-                    onChange={(e) => {
-                      setCompanyScope(e.target.value);
+                    companies={companies}
+                    allLabel={t('assets.admin.allCompanies')}
+                    onChange={(nextVal) => {
+                      setCompanyScope(nextVal);
                       setPage(1);
                     }}
-                  >
-                    <option value="ALL">{t('assets.admin.allCompanies')}</option>
-                    {companies.map((c) => (
-                      <option key={c.id} value={String(c.id)}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 )}
               </div>
             </div>
@@ -1127,7 +1201,7 @@ export default function AdminAssetsPage() {
                 </div>
                 <div className="ast-field">
                   <label htmlFor="ast-ed-status">{t('assets.admin.statusLabel')}</label>
-                  <select
+                  <SelectDropdown
                     id="ast-ed-status"
                     className="ast-select"
                     value={editForm.status}
@@ -1140,7 +1214,7 @@ export default function AdminAssetsPage() {
                         {getStatusMeta(s.value, t).label}
                       </option>
                     ))}
-                  </select>
+                  </SelectDropdown>
                 </div>
                 <div className="ast-field">
                   <label htmlFor="ast-ed-warranty">{t('assets.admin.colWarranty')}</label>

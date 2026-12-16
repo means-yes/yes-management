@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
-import { DataTable, DateInput, ErrorMessage, LoadingState, StatusBadge } from '../../components/common/index.js'
+import { DataTable, DateInput, ErrorMessage, LoadingState, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -327,6 +327,88 @@ function CompanyDropdown({ companies, selected, onSelectAll, onToggle, label, t,
           })}
         </div>
       )}
+    </div>
+  )
+}
+
+function AttendanceAreaChart({ history, ariaLabel }) {
+  const gradId = useId()
+  if (!history || history.length === 0) return null
+
+  const vbW = 560
+  const vbH = 210
+  const padL = 46
+  const padR = 24
+  const padT = 26
+  const padB = 30
+  const plotPadX = 16
+  const chartW = vbW - padL - padR - plotPadX * 2
+  const chartH = vbH - padT - padB
+  const yTicks = [100, 80, 60, 40, 20, 0]
+
+  const pts = history.map((item, idx) => {
+    const rate = Math.max(0, Math.min(100, Number(item.attendance_rate) || 0))
+    const x =
+      history.length === 1
+        ? padL + plotPadX + chartW / 2
+        : padL + plotPadX + (idx / (history.length - 1)) * chartW
+    const y = padT + ((100 - rate) / 100) * chartH
+    return { x, y, rate, label: item.month_label }
+  })
+
+  const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
+  const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + chartH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + chartH).toFixed(1)} Z`
+
+  return (
+    <div className="dash-area-wrap">
+      <svg
+        className="dash-area-svg"
+        viewBox={`0 0 ${vbW} ${vbH}`}
+        role="img"
+        aria-label={ariaLabel}
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--color-secondary-2)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--color-secondary-2)" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+
+        {yTicks.map((tick) => {
+          const y = padT + ((100 - tick) / 100) * chartH
+          return (
+            <g key={tick}>
+              <line
+                x1={padL}
+                y1={y}
+                x2={vbW - padR}
+                y2={y}
+                className="dash-area-grid"
+              />
+              <text x={padL - 8} y={y + 4} textAnchor="end" className="dash-area-ylabel">
+                {tick}%
+              </text>
+            </g>
+          )
+        })}
+
+        <path d={areaPath} fill={`url(#${gradId})`} />
+        <path d={linePath} fill="none" className="dash-area-line" />
+
+        {pts.map((p) => (
+          <g key={`${p.label}-${p.x}`}>
+            <circle cx={p.x} cy={p.y} r="4.5" className="dash-area-dot">
+              <title>{`${p.label}: ${p.rate}%`}</title>
+            </circle>
+            <text x={p.x} y={Math.max(13, p.y - 11)} textAnchor="middle" className="dash-area-val">
+              {p.rate}%
+            </text>
+            <text x={p.x} y={vbH - 8} textAnchor="middle" className="dash-area-xlabel">
+              {p.label}
+            </text>
+          </g>
+        ))}
+      </svg>
     </div>
   )
 }
@@ -693,7 +775,10 @@ export default function DashboardPage() {
   const companies = data?.companies || []
 
   const toggleCompany = (id) => {
-    setSelectedCompanies([id])
+    setSelectedCompanies((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].sort((a, b) => a - b),
+    )
+    setTodayPage(1)
   }
 
   return (
@@ -1063,7 +1148,7 @@ export default function DashboardPage() {
               <label htmlFor={chartScopeId} className="dash-filter-label">
                 {t('dashboard.viewMode')}
               </label>
-              <select
+              <SelectDropdown
                 id={chartScopeId}
                 className="dash-select"
                 value={chartScope}
@@ -1072,48 +1157,36 @@ export default function DashboardPage() {
                 {!isLead && <option value="all">{t('dashboard.scopeAll')}</option>}
                 <option value="team">{t('dashboard.scopeTeam')}</option>
                 <option value="person">{t('dashboard.scopePerson')}</option>
-              </select>
-              <label htmlFor={resignedChkId} className="dash-chk-label">
-                <input
-                  id={resignedChkId}
-                  type="checkbox"
-                  checked={includeResigned}
-                  onChange={(e) => setIncludeResigned(e.target.checked)}
-                />
-                <span>{t('dashboard.includeResignedChk')}</span>
-              </label>
+              </SelectDropdown>
             </div>
           </div>
 
-          <div className="dash-ctrl-row" role="group" aria-label={t('dashboard.historyTitle')}>
-            {PERIOD_OPTIONS.map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={`dash-range-btn ${periodMonths === m ? 'dash-range-btn--active' : ''}`}
-                aria-pressed={periodMonths === m}
-                onClick={() => setPeriodMonths(m)}
-              >
-                {t('dashboard.monthsUnit', { m })}
-              </button>
-            ))}
+          <div className="dash-history-controls">
+            <div className="dash-ctrl-row" role="group" aria-label={t('dashboard.historyTitle')}>
+              {PERIOD_OPTIONS.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`dash-range-btn ${periodMonths === m ? 'dash-range-btn--active' : ''}`}
+                  aria-pressed={periodMonths === m}
+                  onClick={() => setPeriodMonths(m)}
+                >
+                  {t('dashboard.monthsUnit', { m })}
+                </button>
+              ))}
+            </div>
+            <label htmlFor={resignedChkId} className="dash-chk-label">
+              <input
+                id={resignedChkId}
+                type="checkbox"
+                checked={includeResigned}
+                onChange={(e) => setIncludeResigned(e.target.checked)}
+              />
+              <span>{t('dashboard.includeResignedChk')}</span>
+            </label>
           </div>
 
-          <div className="dash-bar-chart" aria-label={t('dashboard.historyTitle')}>
-            {history.map((item) => (
-              <div key={item.month_label} className="dash-bar-col">
-                <span className="dash-bar-pct">{item.attendance_rate}%</span>
-                <div
-                  className="dash-bar-rect"
-                  style={{
-                    height: `${Math.max(12, Math.round(item.attendance_rate * 1.35))}px`,
-                  }}
-                  title={`${item.month_label}: ${item.attendance_rate}%`}
-                />
-                <span className="dash-bar-lbl">{item.month_label}</span>
-              </div>
-            ))}
-          </div>
+          <AttendanceAreaChart history={history} ariaLabel={t('dashboard.historyTitle')} />
         </div>
 
         <div className="dash-card">
@@ -1245,7 +1318,7 @@ export default function DashboardPage() {
                   <label className="sr-only" htmlFor={quotaTeamId}>
                     {t('dashboard.colTeam')}
                   </label>
-                  <select
+                  <SelectDropdown
                     id={quotaTeamId}
                     className="dash-select"
                     value={quotaTeamFilter}
@@ -1260,13 +1333,13 @@ export default function DashboardPage() {
                         {name}
                       </option>
                     ))}
-                  </select>
+                  </SelectDropdown>
                 </>
               )}
               <label className="sr-only" htmlFor={quotaRoleId}>
                 Role
               </label>
-              <select
+              <SelectDropdown
                 id={quotaRoleId}
                 className="dash-select"
                 value={quotaRoleFilter}
@@ -1281,11 +1354,11 @@ export default function DashboardPage() {
                     {t(`roles.${code}`)}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
               <label className="sr-only" htmlFor={quotaEligibilityId}>
                 {t('dashboard.colEligibility')}
               </label>
-              <select
+              <SelectDropdown
                 id={quotaEligibilityId}
                 className="dash-select"
                 value={quotaEligibilityFilter}
@@ -1300,7 +1373,7 @@ export default function DashboardPage() {
                     {t(`dashboard.eligibility.${key}`)}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </div>
           }
           pagination={{

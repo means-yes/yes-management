@@ -1,3 +1,4 @@
+import { SelectDropdown } from '../common/index.js'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import {
   getTodayAttendance,
@@ -378,7 +379,7 @@ export default function ProfileWorkInfoTab() {
             <label className="att-filter-label" htmlFor={statusFilterId}>
               {t('attendance.statusLabel')}
             </label>
-            <select
+            <SelectDropdown
               id={statusFilterId}
               className="att-select"
               value={statusFilter}
@@ -390,7 +391,7 @@ export default function ProfileWorkInfoTab() {
               <option value="absent_half_morning">{t('attendance.status.absent_half_morning')}</option>
               <option value="absent">{t('attendance.absentForgot')}</option>
               <option value="exempted">{t('attendance.status.exempted')}</option>
-            </select>
+            </SelectDropdown>
           </div>
         </div>
 

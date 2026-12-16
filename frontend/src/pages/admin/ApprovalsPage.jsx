@@ -2,13 +2,11 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { approvalsApi, openAttachment } from '../../api/approvals.js'
 import { listAllAssetRequests } from '../../api/assets.js'
-import {
-  ConfirmDialog,
+import { ConfirmDialog,
   DataTable,
   ErrorMessage,
   LoadingState,
-  StatusBadge,
-} from '../../components/common/index.js'
+  StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate, formatTime } from '../attendanceFormat.js'
@@ -48,7 +46,7 @@ export default function ApprovalsPage() {
   const [activeTab, setActiveTab] = useState('all')
   const [filters, setFilters] = useState({
     type: '',
-    status: 'pending',
+    status: 'all',
     month: '',
   })
   const [searchQuery, setSearchQuery] = useState('')
@@ -218,13 +216,14 @@ export default function ApprovalsPage() {
     const q = searchQuery.trim().toLowerCase()
     return rows.filter((r) => {
       if (activeTab === 'history' && r.is_open) return false
+      if (activeTab !== 'history' && filters.status === 'all' && r.is_open === false) return false
       if (!q) return true
       const name = (r.employee?.name || '').toLowerCase()
       const code = (r.employee?.employee_code || '').toLowerCase()
       const idText = String(r.id || '').toLowerCase()
       return name.includes(q) || code.includes(q) || idText.includes(q)
     })
-  }, [rows, searchQuery, activeTab])
+  }, [rows, searchQuery, activeTab, filters.status])
 
   function closeDetailModal() {
     setSelected(null)
@@ -241,12 +240,10 @@ export default function ApprovalsPage() {
       if (nextTab === 'history') {
         return { ...prev, type: '', status: 'all' }
       }
-      const nextStatus =
-        prev.status === 'all' && activeTab === 'history' ? 'pending' : prev.status
       return {
         ...prev,
         type: nextTab === 'all' ? '' : nextTab,
-        status: nextStatus,
+        status: activeTab === 'history' ? 'all' : prev.status,
       }
     })
   }
@@ -305,11 +302,17 @@ export default function ApprovalsPage() {
     )
   }
 
-  const leaveCount = meta?.counts?.leave ?? 0
-  const timeCount = meta?.counts?.time_correction ?? 0
-  const filterTotal = leaveCount + timeCount
-  const overdueCount = meta?.overdue ?? 0
-  const gateTotal = meta?.gate?.total ?? filterTotal
+  // ตัวเลขบน Tab อ่านจาก meta.gate เสมอ (นับเฉพาะคำขอที่ยังเปิดอยู่จริง ไม่เปลี่ยนตาม Tab/Filter)
+  const tabLeaveCount = meta?.gate?.leave ?? 0
+  const tabTimeCount = meta?.gate?.time_correction ?? 0
+  const tabAllCount = tabLeaveCount + tabTimeCount + assetPendingCount
+
+  // ตัวเลขบน KPI และแถบสัดส่วนคำนวณจากรายการที่แสดงจริง (ไม่นับรวมรายการที่ปิดไปแล้ว)
+  const leaveCount = filteredRows.filter((r) => r.type === 'leave').length
+  const timeCount = filteredRows.filter((r) => r.type === 'time_correction').length
+  const filterTotal = filteredRows.length
+  const overdueCount = meta?.gate?.overdue ?? meta?.overdue ?? 0
+  const gateTotal = meta?.gate?.total ?? (tabLeaveCount + tabTimeCount)
   const gateOverdue = meta?.gate?.overdue ?? overdueCount
   const gatePassed = meta?.gate
     ? meta.gate.passed
@@ -454,9 +457,9 @@ export default function ApprovalsPage() {
 
       {meta && (
         <section className="att-kpis" aria-label={t('approvals.kpiAria')}>
-          <Kpi label={t('approvals.kpiTotal')} value={meta.total} tone="info" />
-          <Kpi label={t('approvals.kpiLeave')} value={leaveCount} />
-          <Kpi label={t('approvals.kpiTime')} value={timeCount} />
+          <Kpi label={t('approvals.kpiTotal')} value={filterTotal} tone="info" />
+          <Kpi label={t('approvals.kpiLeave')} value={leaveCount} tone="warning" />
+          <Kpi label={t('approvals.kpiTime')} value={timeCount} tone="success" />
           <Kpi
             label={t('approvals.kpiOverdue')}
             value={overdueCount}
@@ -528,7 +531,7 @@ export default function ApprovalsPage() {
           onClick={() => handleTabChange('all')}
         >
           {t('approvals.tabAll')}
-          {meta && <span className="apr-tab__count">{leaveCount + timeCount + assetPendingCount}</span>}
+          {meta && <span className="apr-tab__count">{tabAllCount}</span>}
         </button>
         <button
           type="button"
@@ -538,7 +541,7 @@ export default function ApprovalsPage() {
           onClick={() => handleTabChange('leave')}
         >
           {t('approvals.tabLeave')}
-          {meta && <span className="apr-tab__count">{leaveCount}</span>}
+          {meta && <span className="apr-tab__count">{tabLeaveCount}</span>}
         </button>
         <button
           type="button"
@@ -548,7 +551,7 @@ export default function ApprovalsPage() {
           onClick={() => handleTabChange('time_correction')}
         >
           {t('approvals.tabTime')}
-          {meta && <span className="apr-tab__count">{timeCount}</span>}
+          {meta && <span className="apr-tab__count">{tabTimeCount}</span>}
         </button>
         <button
           type="button"
@@ -606,7 +609,7 @@ export default function ApprovalsPage() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
                 {activeTab !== 'history' && (
-                  <select
+                  <SelectDropdown
                     id={statusSelectId}
                     className="input-control apr-touch-input"
                     aria-label={t('approvals.colStatus')}
@@ -619,7 +622,7 @@ export default function ApprovalsPage() {
                       </option>
                     ))}
                     <option value="all">{t('approvals.allStatuses')}</option>
-                  </select>
+                  </SelectDropdown>
                 )}
                 <input
                   id={monthInputId}

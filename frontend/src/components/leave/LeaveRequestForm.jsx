@@ -1,3 +1,4 @@
+import { SelectDropdown } from '../common/index.js'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { formatDays } from '../../api/leaveQuota.js'
 import {
@@ -465,7 +466,7 @@ export default function LeaveRequestForm({
             <label htmlFor={typeId} className="lq-field__label">
               {t('leave.form.leaveType')} <span className="lq-req">*</span>
             </label>
-            <select
+            <SelectDropdown
               id={typeId}
               className="input-control lq-touch-input"
               value={activeLeaveTypeId}
@@ -477,14 +478,14 @@ export default function LeaveRequestForm({
                   {formatLeaveTypeName(lt.name, t)}
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
           </div>
 
           <div className="lq-field">
             <label htmlFor={periodId} className="lq-field__label">
               {t('leave.form.periodLabel')} <span className="lq-req">*</span>
             </label>
-            <select
+            <SelectDropdown
               id={periodId}
               className="input-control lq-touch-input"
               value={period}
@@ -496,7 +497,7 @@ export default function LeaveRequestForm({
                   {t(`leave.period.${value}Opt`)}
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
           </div>
 
           <div className="lq-field">

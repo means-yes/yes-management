@@ -4,7 +4,7 @@ import {
   normalizeEmployeeError,
   resignEmployee,
 } from '../../api/employees.js'
-import { DateInput, ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import { DateInput, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 
@@ -196,7 +196,7 @@ function ResignModalContent({ employee, onClose, onResigned }) {
             required
             error={fieldErrors.end_reason}
           >
-            <select
+            <SelectDropdown
               id={`${baseId}-end-reason`}
               className="input-control"
               value={endReason}
@@ -208,7 +208,7 @@ function ResignModalContent({ employee, onClose, onResigned }) {
                   {opt.text}
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
           </FormField>
 
           <label className="emp-chk-wrap">

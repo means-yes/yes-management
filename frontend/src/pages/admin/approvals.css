@@ -135,6 +135,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  padding-bottom: var(--space-4);
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .apr-tab {
@@ -296,6 +299,35 @@
     flex-direction: column-reverse;
   }
   .apr-modal__foot .btn {
+    width: 100%;
+  }
+}
+
+/* ให้ตัวกรองในหน้า Approvals เรียงอยู่ในแถวเดียวกันบน Desktop/Tablet */
+.apr-full-card .data-table__filters,
+.apr-full-card .att-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.apr-full-card .att-filters .input-control,
+.apr-full-card .att-filters .ui-select {
+  flex: 1 1 0;
+  min-width: 140px;
+}
+
+@media (max-width: 767px) {
+  .apr-full-card .data-table__filters,
+  .apr-full-card .att-filters {
+    flex-wrap: wrap;
+  }
+
+  .apr-full-card .att-filters .input-control,
+  .apr-full-card .att-filters .ui-select {
+    flex: 1 1 100%;
     width: 100%;
   }
 }

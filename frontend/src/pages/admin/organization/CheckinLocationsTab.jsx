@@ -6,12 +6,10 @@ import {
 } from '../../../api/organization.js'
 import { watchBestPosition } from '../../../api/attendance.js'
 import { useLang } from '../../../contexts/languageContextValue.js'
-import {
-  ConfirmDialog,
+import { ConfirmDialog,
   ErrorMessage,
   FormField,
-  StatusBadge,
-} from '../../../components/common/index.js'
+  StatusBadge, SelectDropdown } from '../../../components/common/index.js'
 import AddressPinSearch from './AddressPinSearch.jsx'
 import CheckinTestPanel from './CheckinTestPanel.jsx'
 import GoogleMapPicker from './GoogleMapPicker.jsx'
@@ -244,7 +242,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
               required
               error={fieldErrors.company_id}
             >
-              <select
+              <SelectDropdown
                 id="loc-company"
                 className="input-control"
                 value={form.company_id}
@@ -260,7 +258,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                     {c.name} — {c.branch}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField

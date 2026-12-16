@@ -5,12 +5,10 @@ import {
   listProbations,
   normalizeProbationError,
 } from "../../api/probation.js";
-import {
-  DataTable,
+import { DataTable,
   ErrorMessage,
   StatusBadge,
-  Toast,
-} from "../../components/common/index.js";
+  Toast, SelectDropdown } from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
 import ProbationHistoryModal from "./ProbationHistoryModal.jsx";
@@ -876,7 +874,7 @@ export default function ProbationPage() {
               <label className="sr-only" htmlFor={nationalitySelectId}>
                 {t("probation.filterNationalityAria")}
               </label>
-              <select
+              <SelectDropdown
                 id={nationalitySelectId}
                 className="prb-filter-select"
                 value={nationality}
@@ -888,12 +886,12 @@ export default function ProbationPage() {
                 <option value="">{t("probation.allNationalities")}</option>
                 <option value="foreign">{t("probation.nationalityForeign")}</option>
                 <option value="thai">{t("probation.nationalityThai")}</option>
-              </select>
+              </SelectDropdown>
 
               <label className="sr-only" htmlFor={stageSelectId}>
                 {t("probation.filterStageAria")}
               </label>
-              <select
+              <SelectDropdown
                 id={stageSelectId}
                 className="prb-filter-select"
                 value={stage}
@@ -909,7 +907,7 @@ export default function ProbationPage() {
                 <option value="probation">
                   {t("probation.stageMain", { days: rules.probation_days || "-" })}
                 </option>
-              </select>
+              </SelectDropdown>
             </div>
           }
           pagination={{
@@ -928,7 +926,7 @@ export default function ProbationPage() {
             <label htmlFor={companySelectId}>
               {t("probation.companyScopeLabel")}
             </label>
-            <select
+            <SelectDropdown
               id={companySelectId}
               className="prb-filter-select"
               value={companyId}
@@ -944,7 +942,7 @@ export default function ProbationPage() {
                   {comp.branch ? ` — ${comp.branch}` : ""}
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
           </div>
         </div>
       )}

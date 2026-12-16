@@ -70,7 +70,7 @@ export default function LeafletMapPicker({
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map)
 
-    const color = readCssColor('--color-secondary-2', '#2452FD')
+    const color = readCssColor('--color-secondary-2', '#4C74FF')
     circleRef.current = L.circle(DEFAULT_CENTER, {
       radius: 0,
       color,

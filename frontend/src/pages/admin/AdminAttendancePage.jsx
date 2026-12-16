@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { listAdminAttendance, toMappedError } from '../../api/attendance.js'
 import { listCompanies, listTeams } from '../../api/organization.js'
 import LateExemptionModal from '../../components/attendance/LateExemptionModal.jsx'
-import { DataTable, DateInput, ErrorMessage, StatusBadge, Toast } from '../../components/common/index.js'
+import { DataTable, DateInput, ErrorMessage, StatusBadge, Toast, SelectDropdown } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -352,7 +352,7 @@ export default function AdminAttendancePage() {
               <label className="att-filter-label" htmlFor={companyId}>
                 {t('adminAttendance.companyLabel')}
               </label>
-              <select
+              <SelectDropdown
                 id={companyId}
                 className="att-select"
                 value={selectedCompany}
@@ -365,7 +365,7 @@ export default function AdminAttendancePage() {
                     {c.branch ? ` (${c.branch})` : ''}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </div>
           )}
 
@@ -373,7 +373,7 @@ export default function AdminAttendancePage() {
             <label className="att-filter-label" htmlFor={teamId}>
               {t('adminAttendance.teamLabel')}
             </label>
-            <select
+            <SelectDropdown
               id={teamId}
               className="att-select"
               value={selectedTeam}
@@ -385,14 +385,14 @@ export default function AdminAttendancePage() {
                   {team.name}
                 </option>
               ))}
-            </select>
+            </SelectDropdown>
           </div>
 
           <div className="att-filter-item">
             <label className="att-filter-label" htmlFor={statusId}>
               {t('adminAttendance.statusLabel')}
             </label>
-            <select
+            <SelectDropdown
               id={statusId}
               className="att-select"
               value={selectedStatus}
@@ -407,7 +407,7 @@ export default function AdminAttendancePage() {
               <option value="absent">{t('attendance.status.absent')}</option>
               <option value="exempted">{t('attendance.status.exempted')}</option>
               <option value="on_leave">{t('attendance.status.on_leave')}</option>
-            </select>
+            </SelectDropdown>
           </div>
 
           <div className="att-filter-item">

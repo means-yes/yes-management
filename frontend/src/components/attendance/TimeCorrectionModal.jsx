@@ -1,3 +1,4 @@
+import { SelectDropdown } from '../common/index.js'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createTimeCorrection, toMappedError } from '../../api/attendance.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -177,7 +178,7 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
               required
               error={fieldErrors.reason_category}
             >
-              <select
+              <SelectDropdown
                 id={categoryId}
                 className="att-select"
                 value={reasonCategory}
@@ -189,7 +190,7 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
                     {t(`timeCorrection.reasons.${value}`)}
                   </option>
                 ))}
-              </select>
+              </SelectDropdown>
             </FormField>
 
             <FormField
