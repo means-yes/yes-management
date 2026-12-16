@@ -261,12 +261,12 @@
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
 | employee\_id | int | PRIMARY KEY | 23 |
-| employee\_code | varchar | UNIQUE ทั้งระบบ (ใช้ร่วมกันทั้ง 2 บริษัท) · ระบบสร้างให้อัตโนมัติ: YES + เลขสุ่ม 3 หลัก สุ่มใหม่ถ้าซ้ำกับรหัสใดก็ตามรวมของผู้ลาออก (รองรับได้ 1,000 รหัส) · ไม่นำรหัสของผู้ลาออกไปให้คนอื่น ผู้ที่กลับมาร่วมงานใช้แถวและรหัสเดิม **(แก้ 3 ธ.ค.)** | YES482 |
+| employee\_code | varchar | UNIQUE ทั้งระบบ (ใช้ร่วมกันทั้ง 2 บริษัท) · ระบบสร้างให้อัตโนมัติ: YES + เลขสุ่ม 3 หลัก สุ่มใหม่ถ้าซ้ำกับรหัสใดก็ตามรวมของผู้ลาออก (รองรับได้ 1,000 รหัส) · ไม่นำรหัสของผู้ลาออกไปให้คนอื่น ผู้ที่กลับมาร่วมงานใช้แถวและรหัสเดิม **(แก้ 3 ธ.ค.)** · ยกเว้นพนักงานที่ Super admin ลบถาวร แถวถูกลบ รหัสจึงว่างและสุ่มให้คนใหม่ได้ **(แก้ 16 ธ.ค.)** | YES482 |
 | status | varchar | active / resigned · ลาออกแล้วซ่อนจากรายชื่อ แต่ไม่ลบแถว · กลับมาร่วมงานให้เปลี่ยนกลับเป็น active และเพิ่มแถวใหม่ใน EMPLOYMENT\_PERIOD | active |
 
 #### EMPLOYEE\_PROFILE · หมวด B
 
-*หน้า 1 ของฟอร์ม ข้อมูลพนักงาน · 1 ต่อ 1 กับ EMPLOYEE*
+*หน้า 1 ของฟอร์ม ข้อมูลพนักงาน · 1 ต่อ 1 กับ EMPLOYEE · title\_prefix, first/last\_name\_th, first/last\_name\_en, birth\_date และ gender รับค่าว่าง (NULL) ได้ เพราะฟอร์มเพิ่มพนักงานไม่บังคับกรอก **(แก้ 16 ธ.ค. 2569)***
 
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
@@ -290,7 +290,7 @@
 
 #### USER\_ACCOUNT · หมวด B
 
-*บัญชี login · อีเมลบริษัทจากหน้า 2 ของฟอร์ม เป็นชื่อผู้ใช้*
+*บัญชี login · อีเมลบริษัทจากหน้า 2 ของฟอร์ม เป็นชื่อผู้ใช้ · พนักงานที่เพิ่มโดยยังไม่ระบุอีเมลบริษัทยังไม่มีแถวนี้ ระบบสร้างให้เมื่อเติมอีเมลที่หน้าแก้ไขพนักงาน **(แก้ 16 ธ.ค. 2569)***
 
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
@@ -314,7 +314,7 @@
 
 #### EMPLOYEE\_CONTACT · หมวด B
 
-*หน้า 2 ข้อมูลสำนักงานและข้อมูลติดต่อส่วนตัว · 1 ต่อ 1 กับ EMPLOYEE*
+*หน้า 2 ข้อมูลสำนักงานและข้อมูลติดต่อส่วนตัว · 1 ต่อ 1 กับ EMPLOYEE · personal\_email และ personal\_phone รับค่าว่าง (NULL) ได้ **(แก้ 16 ธ.ค. 2569)***
 
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
@@ -327,7 +327,7 @@
 
 #### EMPLOYEE\_ADDRESS · หมวด B
 
-*หน้า 2 ที่อยู่ · 1 คนมี 2 แถว: ทะเบียนบ้าน และปัจจุบัน*
+*หน้า 2 ที่อยู่ · 1 คนมีได้ถึง 2 แถว: ทะเบียนบ้าน และปัจจุบัน · ไม่ได้กรอกที่อยู่ = ไม่มีแถว · address\_line, subdistrict, district, province และ postal\_code รับค่าว่าง (NULL) ได้ **(แก้ 16 ธ.ค. 2569)***
 
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
@@ -343,7 +343,7 @@
 
 #### EMERGENCY\_CONTACT · หมวด B
 
-*หน้า 2 ผู้ติดต่อกรณีฉุกเฉิน*
+*หน้า 2 ผู้ติดต่อกรณีฉุกเฉิน · ไม่ได้กรอก = ไม่มีแถว · ทุกคอลัมน์ข้อมูลรับค่าว่าง (NULL) ได้ **(แก้ 16 ธ.ค. 2569)***
 
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
@@ -551,7 +551,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
 | log\_id | int | PRIMARY KEY | 301 |
-| actor\_id | int | FK → USER\_ACCOUNT · ผู้ดำเนินการ | 2 |
+| actor\_id | int | FK → USER\_ACCOUNT · ผู้ดำเนินการ · NULL ได้ และเป็น NULL เมื่อบัญชีผู้ดำเนินการถูกลบ (ลบพนักงานถาวร Feature 3) ประวัติจึงยังอยู่แต่ไม่ระบุผู้อนุมัติ **(แก้ 16 ธ.ค. migration `2026_12_16_130000_make_approval_logs_actor_nullable`)** | 2 |
 | request\_type | varchar | leave / time\_correction / asset / early\_leave **(เพิ่ม 16 ธ.ค.)** | leave |
 | request\_id | int | id ของคำขอในตารางตาม request\_type (ไม่มี FK constraint ตรง) | 152 |
 | action | varchar | approve / reject / ask\_reason | approve |
@@ -699,6 +699,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - ปรับ (15 ธ.ค.): ผู้ดูแลโครงการตัดสิน OFFICE_LOCATION เพิ่ม `require_ip` / `require_gps` (เปิดปิดการตรวจรายจุด ปิดได้ทั้งคู่) และ `wifi_ip`, `latitude`, `longitude` เป็น NULL ได้ · ATTENDANCE เพิ่ม `early_leave_reason` (check out ได้ทุกเวลาหลัง check in ก่อน `work_end` ต้องกรอกเหตุผล) · migration `2026_12_15_100000_add_check_toggles_and_early_leave`
 - ปรับ (16 ธ.ค.): ผู้ดูแลโครงการตัดสิน check in ได้ทุกเวลา (ไม่ล็อกด้วย `checkin_open_time` · ค่านี้ยังใช้เป็นขอบล่างของ `work_in_time`) · check out ไม่บังคับเหตุผล ATTENDANCE เพิ่ม `is_early_leave` (boolean บันทึกตอนกด) แถวเดิมที่มี `early_leave_reason` ตั้งเป็น true · migration `2026_12_16_100000_add_is_early_leave_to_attendances`
 - เพิ่ม (16 ธ.ค.): ผู้ดูแลโครงการตัดสินให้มีคำขอออกก่อนเวลา เพิ่มตาราง EARLY_LEAVE_REQUEST (รวมเป็น 33 ตาราง) และ APPROVAL_LOG.`request_type` เพิ่มค่า `early_leave` · ผู้อนุมัติคือ HR, Admin และ Super admin · ผลคือป้าย "ออกก่อนเวลา (อนุมัติแล้ว)" เท่านั้น · migration `2026_12_16_110000_create_early_leave_requests_table`
+- ปรับ (16 ธ.ค.): ผู้ดูแลโครงการสั่งให้ Super admin ลบพนักงานถาวรได้ APPROVAL_LOG.`actor_id` จึงเป็น NULL ได้และเป็น NULL เมื่อบัญชีถูกลบ (FK nullOnDelete) · รหัสของพนักงานที่ถูกลบถาวรนำไปใช้ใหม่ได้ · migration `2026_12_16_130000_make_approval_logs_actor_nullable`
 
 ภาพรายหมวด A–E ในเอกสารต้นฉบับอัปเดตเป็น 32 ตารางแล้ว (3 ธ.ค.) เหลือภาพรวมทั้งระบบที่ยังเป็นฉบับ 29 ตาราง
 

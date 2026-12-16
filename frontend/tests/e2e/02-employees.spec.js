@@ -26,14 +26,30 @@ test.describe('Flow 2: Employees & Add Employee form', () => {
     await expect(form.getByRole('button', { name: /บันทึกพนักงาน|Save Employee/i })).toBeVisible()
   })
 
-  test('saving an incomplete form returns to the first step with missing data', async ({ page }) => {
+  test('saves a completely blank form without an account or invitation', async ({ page }) => {
     const form = await openAddEmployeeForm(page)
     await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
     await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
     await form.getByRole('button', { name: /บันทึกพนักงาน|Save Employee/i }).click()
-    await expect(form.getByText(/ยังกรอกข้อมูลที่จำเป็นไม่ครบ|Some required information is missing/i)).toBeVisible()
-    await expect(form.getByLabel(/^ชื่อ \(ภาษาไทย\)|^First Name \(Thai\)/i)).toBeVisible()
-    await expect(form.locator('.form-field__error').first()).toBeVisible()
+
+    // ไม่บังคับกรอกช่องใด: ไม่มีข้อความแจ้งช่องว่าง และ pop up บอกว่าไม่มีอีเมลจึงยังไม่ส่งคำเชิญ
+    await expect(form.locator('.form-field__error')).toHaveCount(0)
+    const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'))
+    await expect(dialog).toContainText(/ยังไม่ได้ระบุอีเมลบริษัท|No company email has been entered/)
+    await dialog.getByRole('button', { name: /^บันทึกพนักงาน$|^Save Employee$/ }).click()
+
+    await expect(form).toBeHidden()
+    await expect(page.getByText(/ยังไม่ได้สร้างบัญชีผู้ใช้/)).toBeVisible()
+  })
+
+  test('saving a value in the wrong format still returns to that step', async ({ page }) => {
+    const form = await openAddEmployeeForm(page)
+    await form.getByLabel(/^เลขประจำตัวประชาชน|^National ID/i).fill('12345')
+    await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
+    await form.getByRole('button', { name: /^ถัดไป|^Next/i }).click()
+    await form.getByRole('button', { name: /บันทึกพนักงาน|Save Employee/i }).click()
+    await expect(form.getByText(/มีรูปแบบไม่ถูกต้อง|invalid format/i)).toBeVisible()
+    await expect(form.getByLabel(/^เลขประจำตัวประชาชน|^National ID/i)).toBeVisible()
   })
 
   test('paste pop up distributes details to matching fields and lists them under the steps', async ({ page }) => {
@@ -212,6 +228,33 @@ test.describe('Flow 2: Employees & Add Employee form', () => {
     await dialog.getByRole('button', { name: /ดำเนินการต่อ|^Continue$/i }).click()
     await expect(dialog).toBeHidden()
     await expect(form).toBeHidden()
+  })
+
+  test('super admin deletes an employee permanently after typing the employee code', async ({ page }) => {
+    const form = await openAddEmployeeForm(page)
+    await form.getByRole('button', { name: /กลับไปรายชื่อพนักงาน|Back to Employees/i }).click()
+
+    const deleteBtn = page.getByRole('button', { name: /^ลบถาวร$|^Delete$/ }).first()
+    await expect(deleteBtn).toBeVisible()
+    const row = page.locator('tr, .data-table__card, [role="row"]').filter({ has: deleteBtn }).first()
+    const code = (await row.locator('.mono').first().innerText()).trim()
+    await deleteBtn.click()
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(/ย้อนกลับไม่ได้|cannot be undone/)
+    const confirmBtn = dialog.getByRole('button', { name: /^ลบถาวร$|^Delete Permanently$/ })
+    await expect(confirmBtn).toBeDisabled()
+
+    // พิมพ์รหัสผิด ปุ่มยังกดไม่ได้ · พิมพ์ถูกจึงกดได้
+    const codeInput = dialog.getByLabel(/พิมพ์รหัสพนักงาน|Type employee code/)
+    await codeInput.fill('YES-WRONG')
+    await expect(confirmBtn).toBeDisabled()
+    await codeInput.fill(code)
+    await confirmBtn.click()
+
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText(new RegExp(`ลบพนักงาน ${code}`))).toBeVisible()
+    await expect(page.locator('.mono', { hasText: new RegExp(`^${code}$`) })).toHaveCount(0)
   })
 
   test('leaves an untouched form without a warning', async ({ page }) => {

@@ -7675,6 +7675,222 @@
               "body": "{\n  \"message\": \"รับกลับเข้าทำงานได้เฉพาะพนักงานที่บันทึกลาออกแล้ว\",\n  \"code\": \"EMPLOYEE_NOT_RESIGNED\"\n}"
             }
           ]
+        },
+        {
+          "name": "ลบพนักงานถาวร (Super admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "10"
+              ]
+            },
+            "description": "Super admin เท่านั้น (Admin, HR, Lead, Employee ได้ 403) · ห้ามลบตนเอง (403 CANNOT_DELETE_SELF) และบัญชี Super admin (403 CANNOT_DELETE_SUPER_ADMIN) · confirm_code ต้องตรงกับรหัสพนักงาน ไม่ตรงได้ 422 · reason ไม่บังคับ ไม่เกิน 500 ตัวอักษร · ลบข้อมูลพนักงาน บัญชี การลงเวลา ใบลาพร้อมไฟล์แนบ ทดลองงาน และคำขอทุกประเภทของคนนั้น · ประวัติที่คนนั้นอนุมัติให้ผู้อื่นยังอยู่โดยไม่ระบุผู้อนุมัติ · ทรัพย์สินที่ถือคืนเข้าคลัง · รหัสพนักงานนำไปใช้ใหม่ได้ · บันทึก AUDIT_LOG action delete (FD1–FD6)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm_code\": \"YES010\",\n  \"reason\": \"บันทึกซ้ำโดยไม่ตั้งใจ\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (Admin, HR, Lead, Employee ได้ 403) · ห้ามลบตนเอง (403 CANNOT_DELETE_SELF) และบัญชี Super admin (403 CANNOT_DELETE_SUPER_ADMIN) · confirm_code ต้องตรงกับรหัสพนักงาน ไม่ตรงได้ 422 · reason ไม่บังคับ ไม่เกิน 500 ตัวอักษร · ลบข้อมูลพนักงาน บัญชี การลงเวลา ใบลาพร้อมไฟล์แนบ ทดลองงาน และคำขอทุกประเภทของคนนั้น · ประวัติที่คนนั้นอนุมัติให้ผู้อื่นยังอยู่โดยไม่ระบุผู้อนุมัติ · ทรัพย์สินที่ถือคืนเข้าคลัง · รหัสพนักงานนำไปใช้ใหม่ได้ · บันทึก AUDIT_LOG action delete (FD1–FD6)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"confirm_code\": \"YES010\",\n  \"reason\": \"บันทึกซ้ำโดยไม่ตั้งใจ\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ลบพนักงาน YES010 และข้อมูลทั้งหมดออกจากระบบถาวรเรียบร้อยแล้ว\"\n}"
+            },
+            {
+              "name": "รหัสยืนยันไม่ตรง",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (Admin, HR, Lead, Employee ได้ 403) · ห้ามลบตนเอง (403 CANNOT_DELETE_SELF) และบัญชี Super admin (403 CANNOT_DELETE_SUPER_ADMIN) · confirm_code ต้องตรงกับรหัสพนักงาน ไม่ตรงได้ 422 · reason ไม่บังคับ ไม่เกิน 500 ตัวอักษร · ลบข้อมูลพนักงาน บัญชี การลงเวลา ใบลาพร้อมไฟล์แนบ ทดลองงาน และคำขอทุกประเภทของคนนั้น · ประวัติที่คนนั้นอนุมัติให้ผู้อื่นยังอยู่โดยไม่ระบุผู้อนุมัติ · ทรัพย์สินที่ถือคืนเข้าคลัง · รหัสพนักงานนำไปใช้ใหม่ได้ · บันทึก AUDIT_LOG action delete (FD1–FD6)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"confirm_code\": \"YES010\",\n  \"reason\": \"บันทึกซ้ำโดยไม่ตั้งใจ\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"confirm_code\": [\n      \"รหัสพนักงานที่พิมพ์ไม่ตรงกับพนักงานที่จะลบ\"\n    ]\n  }\n}"
+            },
+            {
+              "name": "ลบบัญชี Super admin",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10"
+                  ]
+                },
+                "description": "Super admin เท่านั้น (Admin, HR, Lead, Employee ได้ 403) · ห้ามลบตนเอง (403 CANNOT_DELETE_SELF) และบัญชี Super admin (403 CANNOT_DELETE_SUPER_ADMIN) · confirm_code ต้องตรงกับรหัสพนักงาน ไม่ตรงได้ 422 · reason ไม่บังคับ ไม่เกิน 500 ตัวอักษร · ลบข้อมูลพนักงาน บัญชี การลงเวลา ใบลาพร้อมไฟล์แนบ ทดลองงาน และคำขอทุกประเภทของคนนั้น · ประวัติที่คนนั้นอนุมัติให้ผู้อื่นยังอยู่โดยไม่ระบุผู้อนุมัติ · ทรัพย์สินที่ถือคืนเข้าคลัง · รหัสพนักงานนำไปใช้ใหม่ได้ · บันทึก AUDIT_LOG action delete (FD1–FD6)",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"confirm_code\": \"YES010\",\n  \"reason\": \"บันทึกซ้ำโดยไม่ตั้งใจ\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ไม่สามารถลบพนักงานที่มีบทบาท Super admin ได้\",\n  \"code\": \"CANNOT_DELETE_SUPER_ADMIN\"\n}"
+            }
+          ]
         }
       ]
     },

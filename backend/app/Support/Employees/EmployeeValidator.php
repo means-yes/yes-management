@@ -4,6 +4,7 @@ namespace App\Support\Employees;
 
 use App\Models\Employee;
 use App\Models\EmployeeProfile;
+use App\Models\Role;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\RoleCatalog;
@@ -37,6 +38,9 @@ class EmployeeValidator
     public static function validate(array $input, User $actor, array $steps, string $mode, ?Employee $existing = null): array
     {
         $input = self::normalize($input);
+        if ($mode === self::MODE_CREATE) {
+            $input = self::applyCreateDefaults($input, $actor);
+        }
         $rules = [];
         foreach ($steps as $step) {
             $rules += match ($step) {
@@ -66,26 +70,73 @@ class EmployeeValidator
         return $input;
     }
 
+    /**
+     * ฟอร์มเพิ่มพนักงานไม่บังคับกรอกทุกช่อง (ตกลง 16 ธ.ค. 2569) จึงเติมค่าตั้งต้นให้ช่องที่ระบบต้องใช้คำนวณ
+     * ค่าเวลาอ่านจาก SYSTEM_SETTING ของบริษัทตอนบันทึกทุกครั้ง ไม่ใส่ค่าตายตัว (CLAUDE.md กติกาค่ากติกา)
+     */
+    private static function applyCreateDefaults(array $input, User $actor): array
+    {
+        $fill = function (string $key, mixed $value) use (&$input) {
+            if (blank(data_get($input, $key))) {
+                data_set($input, $key, $value);
+            }
+        };
+
+        // สัญชาติว่าง: มีเฉพาะเลขหนังสือเดินทาง = ต่างชาติ นอกนั้นถือเป็นคนไทย (ทดลองงาน 119 วัน)
+        $foreign = blank(data_get($input, 'profile.national_id')) && filled(data_get($input, 'profile.passport_no'));
+        $fill('profile.nationality_type', $foreign ? EmployeeProfile::FOREIGN : EmployeeProfile::THAI);
+
+        // บริษัทว่าง = บริษัทของผู้บันทึก (HR และ Admin เพิ่มได้เฉพาะบริษัทตนอยู่แล้ว)
+        $fill('employment.company_id', $actor->companyId());
+        $fill('employment.role_code', Role::EMPLOYEE);
+        $fill('employment.employee_type', 'probationary');
+        $fill('employment.employment_type', 'monthly');
+        $fill('employment.manpower_type', 'new');
+        $fill('employment.start_date', now('Asia/Bangkok')->toDateString());
+
+        $setting = SystemSetting::forCompany((int) data_get($input, 'employment.company_id'));
+        if ($setting !== null) {
+            $fill('employment.work_in_time', substr((string) $setting->work_start, 0, 5));
+            $fill('employment.work_out_time', substr((string) $setting->work_end, 0, 5));
+        }
+
+        // ที่อยู่และผู้ติดต่อฉุกเฉินที่ทุกช่องว่าง = ไม่มีข้อมูล ไม่ต้องสร้างแถว
+        $hasValue = fn ($row) => is_array($row) && collect($row)->except('country')->filter(fn ($v) => filled($v))->isNotEmpty();
+        foreach (['current', 'registered'] as $type) {
+            if (! $hasValue(data_get($input, "addresses.{$type}"))) {
+                data_set($input, "addresses.{$type}", null);
+            }
+        }
+        if (is_array(data_get($input, 'addresses.current'))) {
+            $fill('addresses.current.country', 'Thailand');
+        }
+        $input['emergency_contacts'] = array_values(array_filter((array) ($input['emergency_contacts'] ?? []), $hasValue));
+
+        return $input;
+    }
+
     private static function profileRules(array $input, string $mode, ?Employee $existing): array
     {
         $nationality = data_get($input, 'profile.nationality_type');
         $stored = $existing?->profile;
         // ตอนแก้ บังคับกรอกเลขเฉพาะเมื่อยังไม่เคยมีเลขของสัญชาตินั้น (เช่น เปลี่ยนจากต่างชาติเป็นคนไทย)
-        $needsId = $nationality === EmployeeProfile::THAI && ($mode === self::MODE_CREATE || $stored?->national_id === null);
-        $needsPassport = $nationality === EmployeeProfile::FOREIGN && ($mode === self::MODE_CREATE || $stored?->passport_no === null);
+        // ตอนเพิ่มไม่บังคับ (16 ธ.ค. 2569) ช่องว่างกลับมาเติมที่หน้าแก้ไขพนักงานได้
+        $needsId = $nationality === EmployeeProfile::THAI && $mode !== self::MODE_CREATE && $stored?->national_id === null;
+        $needsPassport = $nationality === EmployeeProfile::FOREIGN && $mode !== self::MODE_CREATE && $stored?->passport_no === null;
+        $req = $mode === self::MODE_CREATE ? 'nullable' : 'required';
 
         return [
-            'profile' => ['required', 'array'],
+            'profile' => [$req, 'array'],
             'profile.nationality_type' => ['required', Rule::in(array_keys(EmployeeOptions::NATIONALITY_TYPES))],
-            'profile.title_prefix' => ['required', Rule::in(array_keys(EmployeeOptions::TITLE_PREFIXES))],
-            'profile.first_name_th' => ['required', 'string', 'max:100'],
-            'profile.last_name_th' => ['required', 'string', 'max:100'],
-            'profile.first_name_en' => ['required', 'string', 'max:100'],
-            'profile.last_name_en' => ['required', 'string', 'max:100'],
+            'profile.title_prefix' => [$req, Rule::in(array_keys(EmployeeOptions::TITLE_PREFIXES))],
+            'profile.first_name_th' => [$req, 'string', 'max:100'],
+            'profile.last_name_th' => [$req, 'string', 'max:100'],
+            'profile.first_name_en' => [$req, 'string', 'max:100'],
+            'profile.last_name_en' => [$req, 'string', 'max:100'],
             'profile.nickname_th' => ['nullable', 'string', 'max:50'],
             'profile.nickname_en' => ['nullable', 'string', 'max:50'],
-            'profile.birth_date' => ['required', 'date_format:Y-m-d', 'before:today', 'after:1900-01-01'],
-            'profile.gender' => ['required', Rule::in(array_keys(EmployeeOptions::GENDERS))],
+            'profile.birth_date' => [$req, 'date_format:Y-m-d', 'before:today', 'after:1900-01-01'],
+            'profile.gender' => [$req, Rule::in(array_keys(EmployeeOptions::GENDERS))],
             'profile.national_id' => [$needsId ? 'required' : 'nullable', 'regex:/^\d{13}$/'],
             'profile.passport_no' => [$needsPassport ? 'required' : 'nullable', 'regex:/^[A-Z0-9]{6,20}$/'],
         ];
@@ -93,6 +144,8 @@ class EmployeeValidator
 
     private static function contactRules(string $mode, ?Employee $existing): array
     {
+        $create = $mode === self::MODE_CREATE;
+        $req = $create ? 'nullable' : 'required';
         $address = fn (string $presence) => [
             'address_line' => [$presence, 'string', 'max:500'],
             'subdistrict' => [$presence, 'string', 'max:100'],
@@ -101,30 +154,31 @@ class EmployeeValidator
             'postal_code' => [$presence, 'string', 'max:20'],
         ];
         $rules = [
-            'contact' => ['required', 'array'],
+            'contact' => [$req, 'array'],
+            // ตอนเพิ่ม อีเมลบริษัทว่างได้ ระบบจะยังไม่สร้างบัญชีและไม่ส่งอีเมลเชิญ (EmployeeWriter::create)
             'contact.email' => [
-                'required', 'email:rfc', 'max:255',
+                $req, 'email:rfc', 'max:255',
                 Rule::unique('users', 'email')->ignore($existing?->user?->id),
             ],
             'contact.work_phone' => ['nullable', 'string', 'max:50'],
-            'contact.personal_email' => ['required', 'email:rfc', 'max:255'],
-            'contact.personal_phone' => ['required', 'regex:/^[0-9+\-\s()]{8,20}$/'],
+            'contact.personal_email' => [$req, 'email:rfc', 'max:255'],
+            'contact.personal_phone' => [$req, 'regex:/^[0-9+\-\s()]{8,20}$/'],
             'contact.line_id' => ['nullable', 'string', 'max:100'],
-            'addresses' => ['required', 'array'],
-            'addresses.current' => ['required', 'array'],
-            'addresses.current.country' => ['required', 'string', 'max:100'],
+            'addresses' => [$req, 'array'],
+            'addresses.current' => [$req, 'array'],
+            'addresses.current.country' => [$create ? 'required_with:addresses.current' : 'required', 'nullable', 'string', 'max:100'],
             // ทะเบียนบ้านไม่บังคับ เพราะพนักงานต่างชาติอาจไม่มีทะเบียนบ้านในไทย
             'addresses.registered' => ['nullable', 'array'],
-            'emergency_contacts' => ['required', 'array', 'min:1', 'max:3'],
-            'emergency_contacts.*.first_name' => ['required', 'string', 'max:100'],
-            'emergency_contacts.*.last_name' => ['required', 'string', 'max:100'],
-            'emergency_contacts.*.relationship' => ['required', 'string', 'max:100'],
-            'emergency_contacts.*.phone' => ['required', 'regex:/^[0-9+\-\s()]{8,20}$/'],
+            'emergency_contacts' => $create ? ['nullable', 'array', 'max:3'] : ['required', 'array', 'min:1', 'max:3'],
+            'emergency_contacts.*.first_name' => [$req, 'string', 'max:100'],
+            'emergency_contacts.*.last_name' => [$req, 'string', 'max:100'],
+            'emergency_contacts.*.relationship' => [$req, 'string', 'max:100'],
+            'emergency_contacts.*.phone' => [$req, 'regex:/^[0-9+\-\s()]{8,20}$/'],
         ];
-        foreach ($address('required') as $field => $rule) {
+        foreach ($address($create ? 'nullable' : 'required') as $field => $rule) {
             $rules["addresses.current.{$field}"] = $rule;
         }
-        foreach ($address('required_with:addresses.registered') as $field => $rule) {
+        foreach ($address($create ? 'nullable' : 'required_with:addresses.registered') as $field => $rule) {
             $rules["addresses.registered.{$field}"] = $rule;
         }
 
@@ -141,12 +195,12 @@ class EmployeeValidator
         return [
             'employment' => ['required', 'array'],
             'employment.company_id' => ['required', 'integer', $companyRule],
-            'employment.position_id' => ['required', 'integer', $inCompany('positions')],
+            'employment.position_id' => [$mode === self::MODE_CREATE ? 'nullable' : 'required', 'integer', $inCompany('positions')],
             'employment.team_id' => ['nullable', 'integer', $inCompany('teams')],
             // ไม่บังคับแล้ว เพราะ check in ได้ทุกจุดของบริษัท · ยังรับค่าจากหน้าเว็บรุ่นเก่าได้แต่ไม่เก็บ (EmployeeWriter)
             'employment.location_id' => ['nullable', 'integer', $inCompany('office_locations')],
             'employment.work_place' => ['nullable', Rule::in(array_keys(EmployeeOptions::WORK_PLACES))],
-            'employment.job_level' => ['required', Rule::in(array_keys(EmployeeOptions::JOB_LEVELS))],
+            'employment.job_level' => [$mode === self::MODE_CREATE ? 'nullable' : 'required', Rule::in(array_keys(EmployeeOptions::JOB_LEVELS))],
             'employment.start_date' => ['required', 'date_format:Y-m-d'],
             'employment.supervisor_id' => ['nullable', 'integer'],
             'employment.calendar_id' => ['nullable', 'integer', $inCompany('holiday_calendars')],
@@ -247,6 +301,7 @@ class EmployeeValidator
             'emergency_contacts.min' => 'กรุณาระบุผู้ติดต่อกรณีฉุกเฉินอย่างน้อย 1 คน',
             'emergency_contacts.max' => 'ระบุผู้ติดต่อกรณีฉุกเฉินได้ไม่เกิน 3 คน',
             'employment.company_id.in' => 'เพิ่มพนักงานได้เฉพาะบริษัทของท่าน',
+            'employment.company_id.required' => 'กรุณาเลือกบริษัท เพราะบัญชีของท่านไม่ได้สังกัดบริษัทใด',
             'employment.role_code.in' => 'role ของพนักงานใหม่เลือกได้เฉพาะ Employee หรือ Lead',
             'employment.contract_end_date.after_or_equal' => 'วันสิ้นสุดสัญญาต้องไม่ก่อนวันเริ่มงาน',
             'employment.work_out_time.after' => 'เวลาออกงานต้องหลังเวลาเข้างาน',

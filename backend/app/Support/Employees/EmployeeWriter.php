@@ -3,13 +3,21 @@
 namespace App\Support\Employees;
 
 use App\Exceptions\ApiException;
+use App\Models\ApprovalLog;
+use App\Models\Asset;
+use App\Models\AssetRequest;
+use App\Models\Attachment;
+use App\Models\Attendance;
+use App\Models\EarlyLeaveRequest;
 use App\Models\EmergencyContact;
 use App\Models\Employee;
 use App\Models\EmployeeAddress;
 use App\Models\EmployeeOrg;
 use App\Models\EmployeeProfile;
 use App\Models\EmploymentPeriod;
+use App\Models\LeaveRequest;
 use App\Models\Role;
+use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Notifications\AccountSetupNotification;
 use App\Support\AccountSessions;
@@ -17,6 +25,7 @@ use App\Support\AuditTrail;
 use App\Support\Probation\ProbationManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * บันทึกข้อมูลพนักงานทุกตารางใน transaction เดียว (Feature 3)
@@ -43,18 +52,22 @@ class EmployeeWriter
             ProbationManager::startFor($employee, $period, $actor); // Feature 8
 
             // บัญชียังไม่มีรหัสผ่านจนพนักงานตั้งเองจากลิงก์ในอีเมล (Feature 1)
-            $user = User::create([
-                'employee_id' => $employee->id,
-                'role_id' => Role::where('code', $data['employment']['role_code'])->value('id'),
-                'email' => $data['contact']['email'],
-                'is_active' => true,
-            ]);
-            $user->notify((new AccountSetupNotification)->afterCommit());
+            // ไม่ได้ระบุอีเมลบริษัท (ฟอร์มไม่บังคับกรอก 16 ธ.ค. 2569) = ยังไม่สร้างบัญชีและไม่ส่งอีเมลเชิญ
+            $email = $data['contact']['email'] ?? null;
+            if ($email !== null) {
+                $user = User::create([
+                    'employee_id' => $employee->id,
+                    'role_id' => Role::where('code', $data['employment']['role_code'])->value('id'),
+                    'email' => $email,
+                    'is_active' => true,
+                ]);
+                $user->notify((new AccountSetupNotification)->afterCommit());
+            }
 
             AuditTrail::record($actor, AuditTrail::CREATE, 'EMPLOYEE', $employee->id, null, [
                 'employee_code' => $employee->employee_code,
                 'name' => $employee->profile->fullNameTh(),
-                'email' => $user->email,
+                'email' => $email,
                 'role' => $data['employment']['role_code'],
             ], (int) $data['employment']['company_id']);
 
@@ -87,6 +100,19 @@ class EmployeeWriter
             if (isset($data['contact']) && self::saveContact($employee, $data, $collect)) {
                 $old['emergency_contacts'] = null;
                 $new['emergency_contacts'] = 'แก้ไขเป็น '.count($data['emergency_contacts']).' คน';
+            }
+            // พนักงานที่เพิ่มโดยยังไม่มีอีเมลบริษัท: เติมอีเมลแล้วสร้างบัญชี Employee และส่งลิงก์ตั้งรหัสผ่าน (role แก้ได้ที่หน้าบัญชีผู้ใช้)
+            if (isset($data['contact']['email']) && $employee->user === null) {
+                $user = User::create([
+                    'employee_id' => $employee->id,
+                    'role_id' => Role::where('code', Role::EMPLOYEE)->value('id'),
+                    'email' => $data['contact']['email'],
+                    'is_active' => $employee->status === Employee::STATUS_ACTIVE,
+                ]);
+                $employee->setRelation('user', $user);
+                $user->notify((new AccountSetupNotification)->afterCommit());
+                $old['account.email'] = null;
+                $new['account.email'] = $user->email;
             }
             if (isset($data['employment'])) {
                 if ($employee->currentPeriod !== null) {
@@ -186,6 +212,66 @@ class EmployeeWriter
         });
     }
 
+    /**
+     * ลบพนักงานออกจากฐานข้อมูลถาวร (Super admin เท่านั้น ตรวจสิทธิ์ที่ EmployeeController::forceDelete)
+     * ลบโปรไฟล์ บัญชี ลงเวลา ใบลาพร้อมไฟล์แนบ ทดลองงาน และคำขอทุกประเภทของคนนั้น รวมถึงประวัติการอนุมัติของคำขอเหล่านั้น
+     * ประวัติที่คนนั้นเคยอนุมัติให้ผู้อื่นยังอยู่แต่ไม่ระบุผู้อนุมัติ (FK nullOnDelete) ทรัพย์สินที่ถืออยู่คืนเข้าคลัง
+     * รหัสพนักงานว่างลงและนำไปใช้ใหม่ได้ (EmployeeCode::next สุ่มจากรหัสที่ยังไม่มีในตาราง employees)
+     * AUDIT_LOG เก็บเฉพาะรหัส ชื่อ อีเมล และบริษัท ไม่เก็บเลขบัตรหรือข้อมูลส่วนบุคคลอื่น
+     */
+    public static function forceDelete(Employee $employee, User $actor, ?string $reason): void
+    {
+        $employee->loadMissing(['profile', 'user', 'org']);
+        $files = [];
+        $folders = [];
+
+        DB::transaction(function () use ($employee, $actor, $reason, &$files, &$folders) {
+            $leaveIds = LeaveRequest::where('employee_id', $employee->id)->pluck('id');
+            $attendanceIds = Attendance::where('employee_id', $employee->id)->pluck('id');
+            $requests = [
+                ApprovalLog::TYPE_LEAVE => $leaveIds,
+                ApprovalLog::TYPE_TIME_CORRECTION => TimeCorrection::whereIn('attendance_id', $attendanceIds)->pluck('id'),
+                ApprovalLog::TYPE_ASSET => AssetRequest::where('employee_id', $employee->id)->pluck('id'),
+                ApprovalLog::TYPE_EARLY_LEAVE => EarlyLeaveRequest::where('employee_id', $employee->id)->pluck('id'),
+            ];
+            foreach ($requests as $type => $ids) {
+                if ($ids->isNotEmpty()) {
+                    ApprovalLog::where('request_type', $type)->whereIn('request_id', $ids)->delete();
+                }
+            }
+            $files = Attachment::whereIn('leave_request_id', $leaveIds)->pluck('file_url')->all();
+            $folders = $leaveIds->map(fn ($id) => 'leave-certificates/'.$id)->all();
+
+            $held = Asset::where('holder_id', $employee->id)->pluck('id');
+            if ($held->isNotEmpty()) {
+                Asset::whereIn('id', $held)->where('status', Asset::IN_USE)->update(['status' => Asset::AVAILABLE]);
+                Asset::whereIn('id', $held)->update(['holder_id' => null, 'assigned_at' => null]);
+            }
+
+            $user = $employee->user;
+            if ($user !== null) {
+                AccountSessions::endAll($user);
+                DB::table(config('auth.passwords.users.table', 'password_reset_tokens'))->where('email', $user->email)->delete();
+                $user->delete();
+            }
+            EmployeeOrg::where('employee_id', $employee->id)->delete();
+            $employee->delete();
+
+            AuditTrail::record($actor, AuditTrail::DELETE, 'EMPLOYEE', $employee->id, [
+                'employee_code' => $employee->employee_code,
+                'name' => $employee->displayName(),
+                'email' => $user?->email,
+                'company_id' => $employee->org?->company_id,
+            ], null, $employee->org?->company_id, $reason !== null && trim($reason) !== '' ? $reason : 'ลบพนักงานถาวร');
+        });
+
+        // ลบไฟล์หลัง commit เท่านั้น หาก transaction ล้ม ไฟล์ยังอยู่คู่กับข้อมูลเดิม
+        Storage::disk('local')->delete($files);
+        foreach ($folders as $folder) {
+            Storage::disk('local')->deleteDirectory($folder);
+        }
+    }
+
     private static function saveProfile(Employee $employee, array $profile, ?callable $collect = null): void
     {
         $model = $employee->profile ?? new EmployeeProfile(['employee_id' => $employee->id]);
@@ -215,12 +301,12 @@ class EmployeeWriter
     private static function saveContact(Employee $employee, array $data, ?callable $collect = null): bool
     {
         $contact = $employee->contact ?? $employee->contact()->make();
-        $contact->fill(collect($data['contact'])->except('email')->all());
+        $contact->fill(collect($data['contact'] ?? [])->except('email')->all());
         $collect && $collect('contact', $contact);
         $contact->save();
 
         $user = $employee->user;
-        if ($user !== null && $user->email !== $data['contact']['email']) {
+        if ($user !== null && isset($data['contact']['email']) && $user->email !== $data['contact']['email']) {
             $user->email = $data['contact']['email'];
             $collect && $collect('account', $user);
             $user->save();
@@ -228,7 +314,7 @@ class EmployeeWriter
             $user->notify((new AccountSetupNotification)->afterCommit());
         }
 
-        $addresses = $data['addresses'];
+        $addresses = $data['addresses'] ?? [];
         foreach ([EmployeeAddress::CURRENT, EmployeeAddress::REGISTERED] as $type) {
             $values = $addresses[$type] ?? null;
             if ($values === null) {
@@ -245,7 +331,7 @@ class EmployeeWriter
         }
 
         $before = $employee->emergencyContacts()->get(EmergencyContact::FIELDS)->toArray();
-        $after = array_map(fn ($c) => collect($c)->only(EmergencyContact::FIELDS)->all(), $data['emergency_contacts']);
+        $after = array_map(fn ($c) => collect($c)->only(EmergencyContact::FIELDS)->all(), $data['emergency_contacts'] ?? []);
         if ($before == $after) {
             return false;
         }
@@ -263,12 +349,12 @@ class EmployeeWriter
         $org->fill([
             'company_id' => $employment['company_id'],
             'team_id' => $employment['team_id'] ?? null,
-            'position_id' => $employment['position_id'],
+            'position_id' => $employment['position_id'] ?? null,
             // ไม่ผูกจุด check in รายคน (ตัดสินใจ 11 ธ.ค. 2569) สถานที่ทำงานคือบริษัทที่สังกัด
             'location_id' => null,
             // ไม่ส่งมา = คงค่าเดิม หรือบริษัทที่สังกัดสำหรับพนักงานใหม่ (ค่าเริ่มต้น) · wfh = Work From Home
             'work_place' => $employment['work_place'] ?? $org->work_place ?? EmployeeOrg::WORK_PLACE_OFFICE,
-            'job_level' => $employment['job_level'],
+            'job_level' => $employment['job_level'] ?? null,
             'start_date' => $employment['start_date'],
         ]);
         $collect && $collect('employment', $org);

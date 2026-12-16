@@ -400,68 +400,33 @@ export default function EmployeeCreateForm({
     )
   }
 
-  // ตรวจช่องจำเป็นตอนกดบันทึกเท่านั้น (16 ธ.ค. 2569) · ระหว่างกรอกเว้นว่างและกดถัดไปได้ทุกขั้น
+  // ไม่บังคับกรอกทุกช่อง เว้นว่างแล้วบันทึกได้ (16 ธ.ค. 2569) · ตรวจเฉพาะรูปแบบของช่องที่กรอกแล้ว
+  // ช่องว่างที่ระบบต้องใช้ Backend เติมค่าตั้งต้นให้ (EmployeeValidator::applyCreateDefaults)
   function collectStep1Errors() {
     const errors = {}
     const isForeign = form.nationality_type === 'foreign'
     if (!isForeign) {
       const digits = form.national_id.replace(/\D/g, '')
-      if (!/^\d{13}$/.test(digits)) {
+      if (digits && !/^\d{13}$/.test(digits)) {
         errors.national_id = t('employees.createForm.errNationalId')
       }
     } else {
       const passport = form.passport_no.trim()
-      if (passport.length < 6 || passport.length > 20) {
+      if (passport && (passport.length < 6 || passport.length > 20)) {
         errors.passport_no = t('employees.createForm.errPassportNo')
       }
     }
-    if (!form.title_prefix) errors.title_prefix = t('employees.createForm.errTitlePrefix')
-    if (!form.gender) errors.gender = t('employees.createForm.errGender')
-    if (!form.first_name_th.trim()) errors.first_name_th = t('employees.createForm.errFirstNameTh')
-    if (!form.last_name_th.trim()) errors.last_name_th = t('employees.createForm.errLastNameTh')
-    if (!form.first_name_en.trim()) errors.first_name_en = t('employees.createForm.errFirstNameEn')
-    if (!form.last_name_en.trim()) errors.last_name_en = t('employees.createForm.errLastNameEn')
-    if (!form.birth_date) errors.birth_date = t('employees.createForm.errBirthDate')
 
     return errors
   }
 
   function collectStep2Errors() {
     const errors = {}
-    if (!form.email.trim() || !form.email.includes('@')) {
+    if (form.email.trim() && !form.email.includes('@')) {
       errors.email = t('employees.createForm.errEmail')
     }
-    if (!['EMP', 'LEAD'].includes(form.role_code)) {
-      errors.role_code = t('employees.createForm.errRoleCode')
-    }
-    if (!form.personal_phone.trim()) {
-      errors.personal_phone = t('employees.createForm.errPersonalPhone')
-    }
-    if (!form.personal_email.trim() || !form.personal_email.includes('@')) {
+    if (form.personal_email.trim() && !form.personal_email.includes('@')) {
       errors.personal_email = t('employees.createForm.errPersonalEmail')
-    }
-    if (!form.registered_address.address_line.trim()) {
-      errors['registered_address.address_line'] = t('employees.createForm.errRegAddress')
-    }
-    if (!form.registered_address.province.trim()) {
-      errors['registered_address.province'] = t('employees.createForm.errRegProvince')
-    }
-    if (!form.same_as_registered) {
-      if (!form.current_address.address_line.trim()) {
-        errors['current_address.address_line'] = t('employees.createForm.errCurAddress')
-      }
-      if (!form.current_address.province.trim()) {
-        errors['current_address.province'] = t('employees.createForm.errCurProvince')
-      }
-    }
-    if (!form.emergency_first_name.trim()) {
-      errors.emergency_first_name = t('employees.createForm.errEmFirstName')
-    }
-    if (!form.emergency_relationship.trim()) {
-      errors.emergency_relationship = t('employees.createForm.errEmRelationship')
-    }
-    if (!form.emergency_phone.trim()) {
-      errors.emergency_phone = t('employees.createForm.errEmPhone')
     }
 
     return errors
@@ -469,15 +434,8 @@ export default function EmployeeCreateForm({
 
   function collectStep3Errors() {
     const errors = {}
-    if (!form.company_id) errors.company_id = t('employees.createForm.errCompany')
-    if (!form.team_id) errors.team_id = t('employees.createForm.errTeam')
-    if (!form.position_id) errors.position_id = t('employees.createForm.errPosition')
-    if (!form.employee_type) errors.employee_type = t('employees.createForm.errEmployeeType')
-    if (!form.start_date) errors.start_date = t('employees.createForm.errStartDate')
-    if (!form.calendar_id) errors.calendar_id = t('employees.createForm.errCalendar')
-    if (!form.work_in_time) {
-      errors.work_in_time = t('employees.createForm.errWorkInTime')
-    } else if (
+    if (
+      form.work_in_time &&
       companySettings?.checkin_open_time &&
       companySettings?.work_start &&
       (form.work_in_time < companySettings.checkin_open_time ||
@@ -488,9 +446,7 @@ export default function EmployeeCreateForm({
         start: companySettings.work_start,
       })
     }
-    if (!form.work_out_time) {
-      errors.work_out_time = t('employees.createForm.errWorkOutTime')
-    } else if (form.work_in_time && form.work_out_time <= form.work_in_time) {
+    if (form.work_in_time && form.work_out_time && form.work_out_time <= form.work_in_time) {
       errors.work_out_time = t('employees.createForm.errWorkOutAfterIn')
     }
 
@@ -508,7 +464,7 @@ export default function EmployeeCreateForm({
       return
     }
     setFieldErrors({})
-    // ข้อมูลครบแล้ว: ถามยืนยันก่อน เพราะบันทึกแล้วระบบส่งอีเมลเชิญทันทีและยกเลิกไม่ได้
+    // ถามยืนยันก่อน เพราะบันทึกแล้วระบบส่งอีเมลเชิญทันทีและยกเลิกไม่ได้ (ไม่มีอีเมลบริษัท = บันทึกโดยยังไม่สร้างบัญชี)
     setShowSubmitConfirm(true)
   }
 
@@ -557,9 +513,10 @@ export default function EmployeeCreateForm({
           phone: form.emergency_phone.trim(),
         },
         org: {
-          company_id: Number(form.company_id),
-          team_id: Number(form.team_id),
-          position_id: Number(form.position_id),
+          // ช่องที่ไม่ได้เลือกส่งเป็น null เพื่อให้ Backend เติมค่าตั้งต้นหรือเว้นว่างไว้
+          company_id: form.company_id ? Number(form.company_id) : null,
+          team_id: form.team_id ? Number(form.team_id) : null,
+          position_id: form.position_id ? Number(form.position_id) : null,
           // ไม่ผูกจุดลงเวลารายคน check in ได้ทุกจุดของบริษัท
           location_id: null,
           work_place: form.work_place,
@@ -567,7 +524,7 @@ export default function EmployeeCreateForm({
           start_date: form.start_date,
         },
         employment: {
-          calendar_id: Number(form.calendar_id),
+          calendar_id: form.calendar_id ? Number(form.calendar_id) : null,
           employee_type: form.employee_type,
           employment_type: form.employment_type,
           manpower_type: form.manpower_type,
@@ -608,7 +565,7 @@ export default function EmployeeCreateForm({
       content: (
         <div>
           <div className="emp-form-grid">
-            <FormField label={t('employees.createForm.nationality')} htmlFor={`${baseId}-nat`} required error={fieldErrors.nationality_type}>
+            <FormField label={t('employees.createForm.nationality')} htmlFor={`${baseId}-nat`} error={fieldErrors.nationality_type}>
               <select
                 id={`${baseId}-nat`}
                 className="input-control"
@@ -642,7 +599,6 @@ export default function EmployeeCreateForm({
               <FormField
                 label={t('employees.createForm.nationalId')}
                 htmlFor={`${baseId}-nid`}
-                required
                 helperText={t('employees.createForm.nationalIdHelper')}
                 error={fieldErrors.national_id}
               >
@@ -661,7 +617,6 @@ export default function EmployeeCreateForm({
               <FormField
                 label={t('employees.createForm.passportNo')}
                 htmlFor={`${baseId}-passport`}
-                required
                 helperText={t('employees.createForm.passportNoHelper')}
                 error={fieldErrors.passport_no}
               >
@@ -687,7 +642,7 @@ export default function EmployeeCreateForm({
               </div>
             )}
 
-            <FormField label={t('employees.createForm.titlePrefix')} htmlFor={`${baseId}-prefix`} required error={fieldErrors.title_prefix}>
+            <FormField label={t('employees.createForm.titlePrefix')} htmlFor={`${baseId}-prefix`} error={fieldErrors.title_prefix}>
               <select
                 id={`${baseId}-prefix`}
                 className="input-control"
@@ -702,7 +657,7 @@ export default function EmployeeCreateForm({
               </select>
             </FormField>
 
-            <FormField label={t('employees.createForm.gender')} htmlFor={`${baseId}-gender`} required error={fieldErrors.gender}>
+            <FormField label={t('employees.createForm.gender')} htmlFor={`${baseId}-gender`} error={fieldErrors.gender}>
               <select
                 id={`${baseId}-gender`}
                 className="input-control"
@@ -717,7 +672,7 @@ export default function EmployeeCreateForm({
               </select>
             </FormField>
 
-            <FormField label={t('employees.createForm.firstNameTh')} htmlFor={`${baseId}-fn-th`} required error={fieldErrors.first_name_th}>
+            <FormField label={t('employees.createForm.firstNameTh')} htmlFor={`${baseId}-fn-th`} error={fieldErrors.first_name_th}>
               <input
                 id={`${baseId}-fn-th`}
                 type="text"
@@ -728,7 +683,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label={t('employees.createForm.lastNameTh')} htmlFor={`${baseId}-ln-th`} required error={fieldErrors.last_name_th}>
+            <FormField label={t('employees.createForm.lastNameTh')} htmlFor={`${baseId}-ln-th`} error={fieldErrors.last_name_th}>
               <input
                 id={`${baseId}-ln-th`}
                 type="text"
@@ -739,7 +694,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label={t('employees.createForm.firstNameEn')} htmlFor={`${baseId}-fn-en`} required error={fieldErrors.first_name_en}>
+            <FormField label={t('employees.createForm.firstNameEn')} htmlFor={`${baseId}-fn-en`} error={fieldErrors.first_name_en}>
               <input
                 id={`${baseId}-fn-en`}
                 type="text"
@@ -750,7 +705,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label={t('employees.createForm.lastNameEn')} htmlFor={`${baseId}-ln-en`} required error={fieldErrors.last_name_en}>
+            <FormField label={t('employees.createForm.lastNameEn')} htmlFor={`${baseId}-ln-en`} error={fieldErrors.last_name_en}>
               <input
                 id={`${baseId}-ln-en`}
                 type="text"
@@ -781,7 +736,7 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label={t('employees.createForm.birthDate')} htmlFor={`${baseId}-dob`} required error={fieldErrors.birth_date}>
+            <FormField label={t('employees.createForm.birthDate')} htmlFor={`${baseId}-dob`} error={fieldErrors.birth_date}>
               <DateInput
                 id={`${baseId}-dob`}
                 value={form.birth_date}
@@ -825,7 +780,6 @@ export default function EmployeeCreateForm({
               <FormField
                 label={t('employees.createForm.workEmail')}
                 htmlFor={`${baseId}-email`}
-                required
                 error={fieldErrors.email}
               >
                 <input
@@ -842,7 +796,6 @@ export default function EmployeeCreateForm({
               <FormField
                 label={t('employees.createForm.initialRole')}
                 htmlFor={`${baseId}-role`}
-                required
                 error={fieldErrors.role_code}
               >
                 <select
@@ -871,7 +824,6 @@ export default function EmployeeCreateForm({
             <FormField
               label={t('employees.createForm.personalPhone')}
               htmlFor={`${baseId}-phone`}
-              required
               error={fieldErrors.personal_phone}
             >
               <input
@@ -889,7 +841,6 @@ export default function EmployeeCreateForm({
             <FormField
               label={t('employees.createForm.personalEmail')}
               htmlFor={`${baseId}-pemail`}
-              required
               error={fieldErrors.personal_email}
             >
               <input
@@ -920,7 +871,6 @@ export default function EmployeeCreateForm({
               <FormField
                 label={t('employees.createForm.addressLine')}
                 htmlFor={`${baseId}-reg-line`}
-                required
                 error={fieldErrors['registered_address.address_line']}
               >
                 <input
@@ -954,7 +904,6 @@ export default function EmployeeCreateForm({
             <FormField
               label={t('employees.createForm.province')}
               htmlFor={`${baseId}-reg-prov`}
-              required
               error={fieldErrors['registered_address.province']}
             >
               <input
@@ -998,7 +947,6 @@ export default function EmployeeCreateForm({
                 <FormField
                   label={t('employees.createForm.addressLine')}
                   htmlFor={`${baseId}-cur-line`}
-                  required
                   error={fieldErrors['current_address.address_line']}
                 >
                   <input
@@ -1032,7 +980,6 @@ export default function EmployeeCreateForm({
               <FormField
                 label={t('employees.createForm.province')}
                 htmlFor={`${baseId}-cur-prov`}
-                required
                 error={fieldErrors['current_address.province']}
               >
                 <input
@@ -1062,7 +1009,6 @@ export default function EmployeeCreateForm({
             <FormField
               label={t('employees.createForm.emFirstName')}
               htmlFor={`${baseId}-em-fn`}
-              required
               error={fieldErrors.emergency_first_name}
             >
               <input
@@ -1088,7 +1034,6 @@ export default function EmployeeCreateForm({
             <FormField
               label={t('employees.createForm.emRelationship')}
               htmlFor={`${baseId}-em-rel`}
-              required
               error={fieldErrors.emergency_relationship}
             >
               <input
@@ -1105,7 +1050,6 @@ export default function EmployeeCreateForm({
             <FormField
               label={t('employees.createForm.emPhone')}
               htmlFor={`${baseId}-em-phone`}
-              required
               error={fieldErrors.emergency_phone}
             >
               <input
@@ -1133,7 +1077,6 @@ export default function EmployeeCreateForm({
             <FormField
               label={t('employees.createForm.company')}
               htmlFor={`${baseId}-company`}
-              required
               error={fieldErrors.company_id}
               helperText={!isSuperAdmin ? t('employees.createForm.companyLockedHelper') : undefined}
             >
@@ -1176,7 +1119,7 @@ export default function EmployeeCreateForm({
               </FormField>
             </div>
 
-            <FormField label={t('employees.createForm.team')} htmlFor={`${baseId}-team`} required error={fieldErrors.team_id}>
+            <FormField label={t('employees.createForm.team')} htmlFor={`${baseId}-team`} error={fieldErrors.team_id}>
               <select
                 id={`${baseId}-team`}
                 className="input-control"
@@ -1193,7 +1136,7 @@ export default function EmployeeCreateForm({
               </select>
             </FormField>
 
-            <FormField label={t('employees.createForm.position')} htmlFor={`${baseId}-pos`} required error={fieldErrors.position_id}>
+            <FormField label={t('employees.createForm.position')} htmlFor={`${baseId}-pos`} error={fieldErrors.position_id}>
               <select
                 id={`${baseId}-pos`}
                 className="input-control"
@@ -1210,7 +1153,7 @@ export default function EmployeeCreateForm({
               </select>
             </FormField>
 
-            <FormField label={t('employees.createForm.employeeType')} htmlFor={`${baseId}-emptype`} required error={fieldErrors.employee_type}>
+            <FormField label={t('employees.createForm.employeeType')} htmlFor={`${baseId}-emptype`} error={fieldErrors.employee_type}>
               <select
                 id={`${baseId}-emptype`}
                 className="input-control"
@@ -1225,7 +1168,7 @@ export default function EmployeeCreateForm({
               </select>
             </FormField>
 
-            <FormField label={t('employees.createForm.startDate')} htmlFor={`${baseId}-start`} required error={fieldErrors.start_date}>
+            <FormField label={t('employees.createForm.startDate')} htmlFor={`${baseId}-start`} error={fieldErrors.start_date}>
               <DateInput
                 id={`${baseId}-start`}
                 value={form.start_date}
@@ -1307,7 +1250,6 @@ export default function EmployeeCreateForm({
             <FormField
               label={t('employees.createForm.calendar')}
               htmlFor={`${baseId}-cal`}
-              required
               error={fieldErrors.calendar_id}
               helperText={loadingCompanyConfig ? t('employees.createForm.loadingCalendar') : undefined}
             >
@@ -1331,7 +1273,6 @@ export default function EmployeeCreateForm({
             <FormField
               label={t('employees.createForm.workInTime')}
               htmlFor={`${baseId}-win`}
-              required
               error={fieldErrors.work_in_time}
               helperText={
                 companySettings
@@ -1355,7 +1296,6 @@ export default function EmployeeCreateForm({
             <FormField
               label={t('employees.createForm.workOutTime')}
               htmlFor={`${baseId}-wout`}
-              required
               error={fieldErrors.work_out_time}
               helperText={
                 companySettings
@@ -1430,9 +1370,13 @@ export default function EmployeeCreateForm({
 
       <ConfirmDialog
         open={showSubmitConfirm}
-        title={t('employees.createForm.submitConfirmTitle')}
-        description={t('employees.createForm.submitConfirmDesc', { email: form.email.trim() })}
-        confirmLabel={t('employees.createForm.submitConfirmBtn')}
+        title={t(form.email.trim() ? 'employees.createForm.submitConfirmTitle' : 'employees.createForm.submitConfirmTitleNoEmail')}
+        description={
+          form.email.trim()
+            ? t('employees.createForm.submitConfirmDesc', { email: form.email.trim() })
+            : t('employees.createForm.submitConfirmDescNoEmail')
+        }
+        confirmLabel={t(form.email.trim() ? 'employees.createForm.submitConfirmBtn' : 'employees.createForm.submitConfirmBtnNoEmail')}
         cancelLabel={t('employees.unsavedCancel')}
         loading={submitting}
         onConfirm={submitEmployee}
