@@ -71,7 +71,7 @@ export default {
     },
   },
   pageMeta: {
-    defaultTitle: 'Yes Web Management',
+    defaultTitle: 'Yes-Attendance',
     defaultSubtitle: 'Internal HR Management System',
     '/': {
       title: 'Home',
