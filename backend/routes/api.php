@@ -262,6 +262,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/assets', [AssetController::class, 'index'])->name('assets.index');
         Route::post('/assets', [AssetController::class, 'store'])->name('assets.store');
         Route::patch('/assets/{asset}', [AssetController::class, 'update'])->whereNumber('asset')->name('assets.update');
+        Route::delete('/assets/{asset}', [AssetController::class, 'destroy'])->whereNumber('asset')->name('assets.destroy');
         Route::get('/asset-requests', [AssetRequestController::class, 'index'])->name('asset-requests.index');
         Route::post('/approvals/asset/{id}/approve', [AssetRequestController::class, 'approve'])->whereNumber('id')->name('approvals.asset.approve');
         Route::post('/approvals/asset/{id}/reject', [AssetRequestController::class, 'reject'])->whereNumber('id')->name('approvals.asset.reject');

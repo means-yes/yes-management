@@ -6,6 +6,7 @@ import { ConfirmDialog,
   ErrorMessage,
   FormField,
   StatusBadge, SelectDropdown } from '../../../components/common/index.js'
+import TabFilterBar from './TabFilterBar.jsx'
 import '../organization.css'
 import '../users.css'
 
@@ -123,7 +124,18 @@ function LeadSelectDropdown({ ariaLabel, value, options, placeholder, disabled, 
   )
 }
 
-export default function TeamsTab({ companies, teams, leadCandidates, loading, onChanged }) {
+export default function TeamsTab({
+  companies,
+  teams,
+  leadCandidates,
+  loading,
+  onChanged,
+  emptyMessage,
+  filter,
+  isFiltered,
+  onFilterChange,
+  onFilterClear,
+}) {
   const { t } = useLang()
   const defaultCompanyId = companies[0]?.id ? String(companies[0].id) : ''
   const [formOpen, setFormOpen] = useState(false)
@@ -296,9 +308,40 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
             {t('organization.teamsSubtitle')}
           </div>
         </div>
-        <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>
-          {t('organization.addTeamBtn')}
-        </button>
+        <div className="org-head-actions">
+          {filter && (
+            <TabFilterBar
+              filter={filter}
+              isFiltered={isFiltered}
+              onChange={onFilterChange}
+              onClear={onFilterClear}
+              searchPlaceholder={t('organization.searchTeams')}
+              selects={[
+                {
+                  field: 'lead',
+                  label: t('organization.colTeamLead'),
+                  options: [
+                    ['ALL', t('organization.filterLeadAll')],
+                    ['HAS', t('organization.filterHasLead')],
+                    ['NONE', t('organization.filterNoLead')],
+                  ],
+                },
+                {
+                  field: 'members',
+                  label: t('organization.colMembersCount'),
+                  options: [
+                    ['ALL', t('organization.filterMembersAll')],
+                    ['HAS', t('organization.filterHasMembers')],
+                    ['NONE', t('organization.filterNoMembers')],
+                  ],
+                },
+              ]}
+            />
+          )}
+          <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>
+            {t('organization.addTeamBtn')}
+          </button>
+        </div>
       </div>
 
       {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
@@ -387,7 +430,7 @@ export default function TeamsTab({ companies, teams, leadCandidates, loading, on
         columns={columns}
         rows={teams}
         loading={loading}
-        emptyMessage={t('organization.emptyTeams')}
+        emptyMessage={emptyMessage || t('organization.emptyTeams')}
       />
 
       <ConfirmDialog

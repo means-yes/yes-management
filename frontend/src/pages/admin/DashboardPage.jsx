@@ -570,6 +570,9 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!updateNavBadge || !data) return
+    // ป้ายบนเมนูต้องเป็นยอดของขอบเขตเต็มของผู้ใช้ ไม่เขียนทับตอนกรองบริษัท (Super admin) หรือกรองทีม
+    const scope = data.scope || {}
+    if ((isSA && scope.all_companies === false) || scope.team_id) return
     const pathMap = {
       'pending-approvals': '/admin/approvals',
       'probation-due': '/admin/probation',
@@ -591,7 +594,7 @@ export default function DashboardPage() {
     Object.entries(counts).forEach(([path, count]) => {
       updateNavBadge(path, count)
     })
-  }, [actionCenter, data, updateNavBadge])
+  }, [actionCenter, data, isSA, updateNavBadge])
   const workforce = data?.workforce || null
 
   const filteredTeams = useMemo(() => {

@@ -383,6 +383,17 @@
   background: var(--bg-page);
 }
 
+/* ปุ่มลบทรัพย์สิน (17 ธ.ค. 2569) · สีเดียวกับ .btn-danger กลาง */
+.ast-btn--danger {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.ast-btn--danger:hover:not(:disabled) {
+  background: var(--color-danger-bg);
+}
+
 .ast-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;

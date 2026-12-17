@@ -120,11 +120,21 @@
 }
 
 /* แผนที่ Google Maps ปักหมุด GPS และวงกลมรัศมี (ORG-04) */
-.map-head-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
+/* แท็บจุด Check-in (จัดเรียงใหม่ 17 ธ.ค. 2569): ฟอร์มกับแผนที่แบ่งครึ่งเฉพาะจอกว้าง · จอแคบกว่านี้เรียงบนลงล่าง
+   เพื่อให้ช่องในฟอร์มยังวางคู่กันได้โดยป้ายไม่ตกบรรทัด */
+@media (max-width: 1279px) {
+  /* ใช้ 2 คลาสเพื่อชนะ .grid-2 ใน users.css ที่โหลดทีหลัง */
+  .grid-2.loc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.loc-grid .org-form-actions {
+  margin-top: 12px;
+}
+
+.org-coords-hint {
+  margin: -4px 0 0;
 }
 
 .gmap-frame {
@@ -283,6 +293,17 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 20px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-card);
+}
+
+.org-check-switches__title {
+  flex-basis: 100%;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .org-check-switch {
@@ -427,6 +448,17 @@
     text-overflow: ellipsis;
   }
 
+  /* แถวรัศมี: กฎ .card .input-control ด้านบนทำให้ช่องตัวเลขกว้าง 100% ข้างแถบเลื่อนจนล้นจอ (แก้บั๊ก 17 ธ.ค. 2569)
+     จึงคงความกว้างช่องตัวเลขไว้ และให้แถบเลื่อนหดได้ */
+  .card .org-range-row .org-range-num {
+    flex: 0 0 92px;
+    width: 92px;
+  }
+
+  .org-range-row input[type='range'] {
+    min-width: 0;
+  }
+
   .card,
   .org-panel,
   .haversine-bar,
@@ -566,14 +598,62 @@
   min-width: 200px;
 }
 
+/* แถบตัวกรองของแท็บทีมและตำแหน่ง (17 ธ.ค. 2569) · อยู่แถวเดียวกับปุ่มเพิ่มทางขวาของหัวการ์ด */
+.org-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.org-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.org-filter-bar__search.input-control {
+  width: 240px;
+  min-height: 38px;
+  font-size: var(--text-sm);
+}
+
+.org-filter-bar .ui-select {
+  width: auto;
+  min-width: 150px;
+}
+
 @media (max-width: 767px) {
+  /* nowrap: กล่อง flex แนวตั้งที่ wrap คิดความกว้างจากเนื้อหา แถบแท็บจึงยืดเท่าแท็บทั้งหมด (724px บนจอ 390px)
+     และเลื่อนซ้ายขวาไม่ได้ (แก้บั๊ก 17 ธ.ค. 2569) */
   .org-tabs-head {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
+  }
+
+  .org-tabs-head .tabs-bar {
+    width: 100%;
+    max-width: 100%;
   }
 
   .org-company-filter {
     width: 100%;
     min-width: 0;
+  }
+
+  .org-head-actions,
+  .org-filter-bar {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .org-filter-bar__search.input-control,
+  .org-filter-bar .ui-select {
+    flex: 1 1 100%;
+    width: 100%;
+    min-height: var(--touch-target-min);
   }
 }

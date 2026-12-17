@@ -274,4 +274,67 @@ class AssetTest extends EmployeeTestCase
             ->assertJsonPath('data.assigned_at', null);
         $this->as('hrB')->patchJson("/api/v1/assets/{$held->id}", ['name' => 'x'])->assertNotFound();
     }
+
+    // ---------- ลบทรัพย์สิน (AD1–AD3 · 17 ธ.ค. 2569) ----------
+
+    public function test_ad1_delete_asset_removes_decided_history_and_keeps_audit(): void
+    {
+        $target = $this->asset();
+        // ประวัติที่ตัดสินแล้ว: ยืมแล้วคืน
+        $borrowId = $this->request('emp', 'borrow', $target)->json('data.id');
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$borrowId}/approve")->assertOk();
+        $returnId = $this->request('emp', 'return', $target)->json('data.id');
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$returnId}/approve", ['returned_status' => 'available'])->assertOk();
+        // คำขอเปลี่ยนของชิ้นอื่นที่เลือกชิ้นนี้เป็นของแทน (ถูกปฏิเสธแล้ว) ต้องคงอยู่
+        $other = $this->heldBy('lead');
+        $replaceId = $this->request('lead', 'replace', $other, ['replacement_asset_id' => $target->id])->json('data.id');
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$replaceId}/reject", ['comment' => 'ยังใช้งานได้'])->assertOk();
+
+        $this->as('hr')->deleteJson("/api/v1/assets/{$target->id}")->assertOk()
+            ->assertJsonPath('message', "ลบทรัพย์สิน {$target->asset_code} เรียบร้อยแล้ว");
+
+        $this->assertNull(Asset::find($target->id));
+        $this->assertSame(0, AssetRequest::whereIn('id', [$borrowId, $returnId])->count());
+        $this->assertSame(0, ApprovalLog::where('request_type', ApprovalLog::TYPE_ASSET)->whereIn('request_id', [$borrowId, $returnId])->count());
+        $this->assertNull(AssetRequest::find($replaceId)->replacement_asset_id);
+        $this->assertTrue(ApprovalLog::for(ApprovalLog::TYPE_ASSET, $replaceId)->exists());
+
+        $audit = AuditLog::where('target_table', 'ASSET')->where('target_id', $target->id)->where('action', 'delete')->sole();
+        $this->assertSame($target->asset_code, $audit->old_values['asset_code']);
+        $this->assertSame(2, $audit->old_values['request_history_deleted']);
+    }
+
+    public function test_ad2_cannot_delete_borrowed_or_pending_request_assets(): void
+    {
+        $held = $this->heldBy('emp');
+        $this->as('hr')->deleteJson("/api/v1/assets/{$held->id}")->assertStatus(409)->assertJsonPath('code', 'ASSET_IN_USE');
+
+        $pendingBorrow = $this->asset();
+        $this->request('lead', 'borrow', $pendingBorrow)->assertCreated();
+        $this->as('hr')->deleteJson("/api/v1/assets/{$pendingBorrow->id}")->assertStatus(409)->assertJsonPath('code', 'ASSET_HAS_PENDING_REQUEST');
+
+        // ชิ้นที่ถูกขอเปลี่ยนเป็น ในคำขอที่ยังรออนุมัติ
+        $replacement = $this->asset();
+        $this->request('emp', 'replace', $held, ['replacement_asset_id' => $replacement->id])->assertCreated();
+        $this->as('hr')->deleteJson("/api/v1/assets/{$replacement->id}")->assertStatus(409)->assertJsonPath('code', 'ASSET_HAS_PENDING_REQUEST');
+
+        $this->assertSame(3, Asset::whereKey([$held->id, $pendingBorrow->id, $replacement->id])->count());
+    }
+
+    public function test_ad3_delete_permissions_and_company_scope(): void
+    {
+        $own = $this->asset();
+        $otherCompany = $this->asset([], $this->companyB);
+
+        foreach (['emp', 'lead'] as $key) {
+            $this->as($key)->deleteJson("/api/v1/assets/{$own->id}")->assertForbidden();
+        }
+        $this->as('hrB')->deleteJson("/api/v1/assets/{$own->id}")->assertNotFound()->assertJsonPath('code', 'ASSET_NOT_FOUND');
+        $this->as('hr')->deleteJson("/api/v1/assets/{$otherCompany->id}")->assertNotFound();
+        $this->assertNotNull($own->fresh());
+
+        $this->as('admin')->deleteJson("/api/v1/assets/{$own->id}")->assertOk();
+        $this->as('sa')->deleteJson("/api/v1/assets/{$otherCompany->id}")->assertOk();
+        $this->assertSame(0, Asset::whereKey([$own->id, $otherCompany->id])->count());
+    }
 }
