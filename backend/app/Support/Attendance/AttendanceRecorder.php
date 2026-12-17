@@ -155,6 +155,15 @@ class AttendanceRecorder
         if ($attendance->check_out !== null) {
             throw new ApiException(409, 'ALREADY_CHECKED_OUT', 'ท่าน check out ของวันนี้แล้ว หากเวลาไม่ถูกต้อง กรุณายื่นขอแก้เวลา');
         }
+        // เวลาออกต้องไม่ก่อนเวลาเข้า (test-plan L20 · 17 ธ.ค. 2569) · ใช้งานจริงเกิดไม่ได้เพราะเวลาเซิร์ฟเวอร์เดินหน้าเสมอ
+        // แต่เครื่องมือทดสอบเวลาเกิดได้เมื่อ check in ด้วยเวลาทดสอบแล้ว check out ด้วยเวลาจริงหรือเวลาทดสอบที่ย้อนหลัง
+        // ซึ่งทำให้ชั่วโมงทำงานติดลบ
+        if ($now->lt($attendance->check_in)) {
+            throw new ApiException(422, 'CHECK_OUT_BEFORE_CHECK_IN', sprintf(
+                'เวลาออกงานต้องไม่ก่อนเวลาเข้างาน (เข้างาน %s น.) หากใช้เครื่องมือทดสอบเวลา กรุณาตั้งเวลาทดสอบให้หลังเวลาเข้างาน',
+                $attendance->check_in->timezone(config('app.timezone'))->format('H:i'),
+            ));
+        }
 
         return ['attendance' => $attendance, 'early' => self::isEarlyLeave($now, $setting)];
     }

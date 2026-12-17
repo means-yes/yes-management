@@ -49,6 +49,7 @@
   justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
+  margin-top: 12px;
 }
 
 .org-range-row {
@@ -107,16 +108,28 @@
   background-color: var(--color-secondary-2-tint);
 }
 
+.loc-item > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.loc-item > .btn,
+.loc-item > button {
+  flex-shrink: 0;
+}
+
 .loc-item__title {
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
 
 .loc-item__meta {
   font-size: var(--text-xs);
   color: var(--text-muted);
   margin-top: 2px;
+  overflow-wrap: anywhere;
 }
 
 /* แผนที่ Google Maps ปักหมุด GPS และวงกลมรัศมี (ORG-04) */
@@ -422,6 +435,13 @@
   color: var(--text-muted);
 }
 
+/* Tablet (768px – 1024px) */
+@media (min-width: 768px) and (max-width: 1024px) {
+  .org-form-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 767px) {
   .org-form-grid,
   .org-form-grid--3 {
@@ -457,6 +477,25 @@
 
   .org-range-row input[type='range'] {
     min-width: 0;
+  }
+
+  .addr-pin__search {
+    flex-direction: column;
+  }
+
+  .addr-pin__search .btn {
+    width: 100%;
+  }
+
+  .gmap-frame {
+    height: 240px;
+  }
+
+  .card-head .btn-sm,
+  .org-form-actions .btn-sm,
+  .loc-item .btn-sm,
+  .addr-pin__presets .btn-sm {
+    min-height: var(--touch-target-min);
   }
 
   .card,
@@ -581,16 +620,28 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
   border-bottom: 1px solid var(--border-color);
   padding-bottom: 12px;
 }
 
 .org-tabs-head .tabs-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
   border-bottom: none;
-  padding-bottom: 0;
+  padding-bottom: 6px;
   margin-bottom: 0;
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.org-tabs-head .tab-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .org-company-filter {
@@ -635,6 +686,7 @@
   }
 
   .org-tabs-head .tabs-bar {
+    flex: none;
     width: 100%;
     max-width: 100%;
   }

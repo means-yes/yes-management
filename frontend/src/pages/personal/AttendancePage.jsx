@@ -263,20 +263,24 @@ export default function AttendancePage() {
         } else if (rec.status === 'absent' || rec.status === 'absent_half_morning') {
           cls = 'bad'
           const label = t(`attendance.status.${rec.status}`)
-          tip = `${dateStr} · ${label}`
-          tags = [{ cls: 't-bad', icon: 'bad', tip: label }]
+          // ขาดครึ่งเช้ายังมีเวลาเข้าออกจริง จึงแสดงเวลาใน tooltip เหมือนสถานะอื่น
+          tip = rec.check_in_at
+            ? `${dateStr} · ${label} (${rec.check_in_at}${hasOut ? ` – ${rec.check_out_at}` : ''})`
+            : `${dateStr} · ${label}`
+          tags = [{ cls: 't-bad', icon: 'bad', tip: rec.check_in_at ? `${label} ${rec.check_in_at}` : label }]
         } else if (rec.status === 'late') {
           cls = 'late'
           tip = `${dateStr} · ${t('attendance.status.late')} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
           tags = [{ cls: 't-late', icon: 'late', tip: `${t('attendance.status.late')} ${rec.check_in_at || ''}` }]
-          if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: outTip })
         } else {
           cls = hasOut ? 'ok-full' : 'ok'
           const label = t(`attendance.status.${rec.status === 'exempted' ? 'exempted' : 'on_time'}`)
           tip = `${dateStr} · ${label} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
           tags = [{ cls: 't-ok', icon: 'ok', tip: `${t('attendance.colCheckIn')} ${rec.check_in_at || ''}` }]
-          if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: outTip })
         }
+        // ป้าย check out แสดงทุกสถานะที่มีเวลาออกงาน (แก้ 17 ธ.ค. 2569 เดิมแสดงเฉพาะตรงเวลาและสาย
+        // วันที่ขาดครึ่งเช้าหรือลาครึ่งวันจึง check out แล้วไม่มีป้าย)
+        if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: outTip })
       } else if (holiday) {
         // วันหยุดปิด check in (Backend HOLIDAY_NO_ATTENDANCE) จึงมาก่อนสถานะ "รอ check in" ของวันนี้
         cls = 'hol'

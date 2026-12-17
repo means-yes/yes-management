@@ -8257,7 +8257,7 @@
                 "check-out"
               ]
             },
-            "description": "ทุก role · ไม่บังคับ · ไม่ตรวจ IP และพิกัด (ไม่จำเป็นต้องอยู่ที่บริษัท) · กดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569) · ก่อน work_end ของบริษัท (18:30 เทียบระดับวินาที) บันทึก data.is_early_leave = true โดยไม่บังคับ reason (16 ธ.ค. 2569 ยกเลิก 422 EARLY_LEAVE_REASON_REQUIRED) · reason ส่งได้ เก็บที่ data.early_leave_reason เฉพาะเมื่อออกก่อนเวลา · หลัง work_end เหตุผลที่ส่งมาถูกละเลย · วันหยุดได้ 422 HOLIDAY_NO_ATTENDANCE · 409 NOT_CHECKED_IN, ALREADY_CHECKED_OUT",
+            "description": "ทุก role · ไม่บังคับ · ไม่ตรวจ IP และพิกัด (ไม่จำเป็นต้องอยู่ที่บริษัท) · กดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569) · ก่อน work_end ของบริษัท (18:30 เทียบระดับวินาที) บันทึก data.is_early_leave = true โดยไม่บังคับ reason (16 ธ.ค. 2569 ยกเลิก 422 EARLY_LEAVE_REASON_REQUIRED) · reason ส่งได้ เก็บที่ data.early_leave_reason เฉพาะเมื่อออกก่อนเวลา · หลัง work_end เหตุผลที่ส่งมาถูกละเลย · วันหยุดได้ 422 HOLIDAY_NO_ATTENDANCE · 409 NOT_CHECKED_IN, ALREADY_CHECKED_OUT · 422 CHECK_OUT_BEFORE_CHECK_IN เมื่อเวลาออกอยู่ก่อนเวลาเข้า (เกิดได้เฉพาะเครื่องมือทดสอบเวลา X-Dev-Now · test-plan L20 · 17 ธ.ค. 2569)",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"ไปพบแพทย์ตามนัด\"\n}",

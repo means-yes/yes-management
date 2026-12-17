@@ -1,7 +1,7 @@
 import { isDevMockEnabled } from './auth.js'
 import { activeLang, translate } from '../i18n/index.js'
 import { apiRequest, ApiError } from './client.js'
-import { testClockHeaders } from './testClock.js'
+import { testClockHeaders, testClockIso, testClockNow } from './testClock.js'
 
 // ใช้เวลาจริงของเซิร์ฟเวอร์ ยกเว้นผู้มีสิทธิ์เครื่องมือทดสอบเวลา (16 ธ.ค. 2569 · ดู testClock.js) ที่ส่ง X-Dev-Now ไปด้วย
 // ล้างเวลาทดสอบที่อาจค้างใน sessionStorage จากเวอร์ชันก่อน 14 ธ.ค. 2569 (ใช้ key ใหม่ yes.testClock แล้ว)
@@ -285,7 +285,8 @@ const MOCK_RULES = {
   late_threshold_count: 3,
   late_cycle: 'calendar_year',
   radius_m: 100,
-  // dev mock เทียบเท่า APP_ENV=local จึงเปิดเครื่องมือทดสอบเวลา (นาฬิกาจำลองแสดงบนหน้าจอเท่านั้น ข้อมูล mock ไม่เปลี่ยนตามเวลา)
+  // dev mock เทียบเท่า APP_ENV=local จึงเปิดเครื่องมือทดสอบเวลา · เวลาเซิร์ฟเวอร์ และเวลา check in / out ใช้เวลาของวันจากเวลาทดสอบ
+  // (17 ธ.ค. 2569 · ดู mockNowHm) ส่วนวันที่และสถานะสายของ mock ไม่เปลี่ยนตามเวลา
   test_tools: true,
 }
 
@@ -686,7 +687,8 @@ export async function getTodayAttendance() {
     return {
       data: { ...mockToday },
       meta: {
-        server_time: MOCK_SERVER_ISO,
+        // ใช้เวลาทดสอบเป็นเวลาเซิร์ฟเวอร์เหมือน Backend (X-Dev-Now) การ์ดจึงสร้างใหม่และนับชั่วโมงทำงานตามเวลาทดสอบ
+        server_time: testClockIso() || MOCK_SERVER_ISO,
         calendar_year: 2026,
         summary: { ...mockMySummary },
         rules: { ...MOCK_RULES },
@@ -710,6 +712,15 @@ export async function getTodayAttendance() {
   }
 }
 
+/**
+ * Dev Mock: เวลา 'HH:MM' ที่ใช้บันทึก check in / out · ใช้เวลาทดสอบเมื่อเปิดอยู่ (17 ธ.ค. 2569) ไม่เปิดใช้ค่าคงที่เดิม
+ * mock ใช้เฉพาะเวลาของวัน ไม่เปลี่ยนวันที่และไม่คำนวณสถานะสายใหม่
+ */
+function mockNowHm(fallback) {
+  const now = testClockNow()
+  return now ? now.slice(11, 16) : fallback
+}
+
 export async function checkIn({ latitude, longitude, accuracy_m } = {}) {
   if (isDevMockEnabled) {
     await delay(180)
@@ -724,7 +735,7 @@ export async function checkIn({ latitude, longitude, accuracy_m } = {}) {
     mockToday = {
       ...mockToday,
       id: newId,
-      check_in_at: '09:29',
+      check_in_at: mockNowHm('09:29'),
       status: 'on_time',
       gps_distance_m: typeof accuracy_m === 'number' ? Math.min(accuracy_m, 45) : 18,
     }
@@ -776,9 +787,18 @@ export async function checkOut({ reason } = {}) {
         message: mapAttendanceError({ code: 'NOT_CHECKED_IN' }),
       })
     }
+    const outHm = mockNowHm('18:32')
+    // เหมือน Backend (L20): เวลาออกต้องไม่ก่อนเวลาเข้า
+    if (outHm < mockToday.check_in_at) {
+      throw new ApiError({
+        status: 422,
+        code: 'CHECK_OUT_BEFORE_CHECK_IN',
+        message: `เวลาออกงานต้องไม่ก่อนเวลาเข้างาน (เข้างาน ${mockToday.check_in_at} น.) หากใช้เครื่องมือทดสอบเวลา กรุณาตั้งเวลาทดสอบให้หลังเวลาเข้างาน`,
+      })
+    }
     mockToday = {
       ...mockToday,
-      check_out_at: '18:32',
+      check_out_at: outHm,
     }
     mockMyHistory = mockMyHistory.map((item) =>
       item.id === mockToday.id ? { ...item, check_out_at: mockToday.check_out_at } : item,

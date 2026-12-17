@@ -14,7 +14,7 @@ import {
 import { clearTestClock, isTestClockActive, setTestClock, testClockIso, testClockNow } from '../../api/testClock.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
-import { DateInput, FormField, StatusBadge, Toast } from '../common/index.js'
+import { ConfirmDialog, DateInput, FormField, StatusBadge, Toast } from '../common/index.js'
 
 // พิกัดสดที่อ่านมาไม่เกินเวลานี้ใช้ส่ง check in ได้ทันทีโดยไม่ต้องอ่านใหม่ (ผู้ใช้เดินเข้ารัศมีแล้วกดได้เลย)
 const LIVE_POSITION_MAX_AGE_MS = 30000
@@ -113,6 +113,7 @@ export default function CheckInCard({
   const [actionError, setActionError] = useState(null)
   // เงื่อนไข check in แสดงในหน้าต่าง popup (UI ใหม่)
   const [showConditionsModal, setShowConditionsModal] = useState(false)
+  const [showCheckOutConfirm, setShowCheckOutConfirm] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
   // เพิ่มค่าเพื่อเริ่มติดตามตำแหน่งใหม่ (เช่น หลังผู้ใช้เปิดสิทธิ์ตำแหน่งแล้วกดตรวจอีกครั้ง)
   const [watchKey, setWatchKey] = useState(0)
@@ -306,16 +307,19 @@ export default function CheckInCard({
   }, [onAttendanceUpdated, isWfh, gpsRequired, t])
 
   // check out ไม่ตรวจ Wi-Fi และ GPS (ยืนยัน 10 ธ.ค. 2569) จึงไม่ขอตำแหน่ง
-  // กดได้ทุกเวลาหลัง check in และบันทึกทันทีโดยไม่ถามเหตุผล (16 ธ.ค. 2569) · ก่อนเวลาเลิกงาน Backend ติดป้ายออกก่อนเวลาเอง
+  // กดได้ทุกเวลาหลัง check in และไม่ถามเหตุผล (16 ธ.ค. 2569) · ก่อนเวลาเลิกงาน Backend ติดป้ายออกก่อนเวลาเอง
+  // ปุ่ม check out เปิดหน้าต่างยืนยัน (ConfirmDialog) ก่อนเรียกฟังก์ชันนี้ (branch fix/phase1-UX/UI)
   const handleCheckOut = useCallback(async () => {
     setSubmitting(true)
     setActionError(null)
     setSuccessMsg('')
     try {
       const res = await checkOut()
+      setShowCheckOutConfirm(false)
       setSuccessMsg(t(res?.data?.is_early_leave ? 'checkInCard.checkOutEarlySuccess' : 'checkInCard.checkOutSuccess'))
       onAttendanceUpdated?.(res)
     } catch (err) {
+      setShowCheckOutConfirm(false)
       setActionError(toMappedError(err))
     } finally {
       setSubmitting(false)
@@ -376,6 +380,11 @@ export default function CheckInCard({
   // สรุปเวลาเข้า-ออกและชั่วโมงทำงานรวม (ยังไม่ check out นับถึงเวลาเซิร์ฟเวอร์ปัจจุบัน)
   const checkInHm = extractHm(today?.check_in_at)
   const checkOutHm = extractHm(today?.check_out_at)
+  // เวลาบนหน้าจออยู่ก่อนเวลาเข้างาน (เช่น check in ด้วยเวลาทดสอบแล้วกลับมาใช้เวลาจริง) · Backend ปฏิเสธ CHECK_OUT_BEFORE_CHECK_IN (L20)
+  // จึงปิดปุ่ม check out และบอกเหตุผล แทนให้กดแล้วได้ error (17 ธ.ค. 2569)
+  const checkInMin = hmToMinutes(checkInHm)
+  const checkOutBeforeCheckIn =
+    checkInMin !== null && !checkOutHm && clock ? clock.hours * 60 + clock.minutes < checkInMin : false
   const totalWorkingText = useMemo(() => {
     const start = hmToMinutes(checkInHm)
     if (start === null) return '-'
@@ -413,6 +422,12 @@ export default function CheckInCard({
           <button type="button" className="att-btn att-btn--secondary att-btn--sm" onClick={switchToRealTime}>
             {t('checkInCard.testUseRealTime')}
           </button>
+        </div>
+      )}
+
+      {checkOutBeforeCheckIn && (
+        <div className="att-banner att-banner--warning" role="status">
+          <span>{t('checkInCard.checkOutBeforeCheckInTitle', { time: checkInHm })}</span>
         </div>
       )}
 
@@ -481,21 +496,27 @@ export default function CheckInCard({
               </>
             ) : !hasCheckedOut ? (
               <>
+                <button type="button" className="att-btn att-btn--secondary" disabled>
+                  {t('checkInCard.checkedInCompact', { time: checkInHm || today.check_in_at })}
+                </button>
                 <button
                   type="button"
-                  className="att-btn att-btn--primary"
-                  disabled={submitting}
-                  onClick={handleCheckOut}
-                  title={isEarlyLeaveNow ? t('checkInCard.checkOutEarlyTitle', { time: rules.work_out_time }) : undefined}
+                  className="att-btn att-btn--checkout"
+                  disabled={submitting || checkOutBeforeCheckIn}
+                  onClick={() => setShowCheckOutConfirm(true)}
+                  title={
+                    checkOutBeforeCheckIn
+                      ? t('checkInCard.checkOutBeforeCheckInTitle', { time: checkInHm })
+                      : isEarlyLeaveNow
+                        ? t('checkInCard.checkOutEarlyTitle', { time: rules.work_out_time })
+                        : undefined
+                  }
                 >
                   {submitting
                     ? t('checkInCard.saving')
                     : isEarlyLeaveNow
                       ? t('checkInCard.checkOutEarlyBtn')
                       : t('checkInCard.checkOutBtn')}
-                </button>
-                <button type="button" className="att-btn att-btn--secondary" disabled>
-                  {t('checkInCard.checkedInCompact', { time: checkInHm || today.check_in_at })}
                 </button>
               </>
             ) : (
@@ -711,6 +732,20 @@ export default function CheckInCard({
         </div>
       )}
 
+      <ConfirmDialog
+        open={showCheckOutConfirm}
+        title={t('checkInCard.checkOutConfirmTitle')}
+        description={t('checkInCard.checkOutConfirmDesc', {
+          now: formatServerClock(clock).slice(0, 5),
+          checkIn: checkInHm || today?.check_in_at || '-',
+        })}
+        confirmLabel={t('checkInCard.checkOutConfirmBtn')}
+        cancelLabel={t('checkInCard.checkOutCancelBtn')}
+        variant="primary"
+        loading={submitting}
+        onConfirm={handleCheckOut}
+        onCancel={() => setShowCheckOutConfirm(false)}
+      />
     </section>
   )
 }

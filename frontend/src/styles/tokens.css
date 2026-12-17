@@ -104,7 +104,8 @@
   --hm-off-border: #E7ECF6;
   --hm-off-text: #8A99B8;
   --hm-tag-ok: #16B378;
-  --hm-tag-out: #0D9668;
+  /* check out: เทาเข้ม แยกจากเขียวของ check in (เดิม #0D9668 ใกล้กันจนดูเหมือนกัน · แก้ 17 ธ.ค. 2569) */
+  --hm-tag-out: #475467;
   --hm-tag-late: #FFB020;
   --hm-tag-bad: #F04438;
   --hm-tag-leave: #4C74FF;

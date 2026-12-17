@@ -1400,3 +1400,26 @@
     font-size: 12px;
   }
 }
+
+/* ปุ่ม Check-out โทนสีส้ม/เหลืองอำพัน (แยกจากปุ่ม Check-in สีแดงอย่างชัดเจน) */
+.att-btn--checkout {
+  background-color: var(--color-warning);
+  border-color: var(--color-warning);
+  color: var(--text-inverse);
+}
+
+.att-btn--checkout:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--color-warning) 88%, var(--text-primary));
+  border-color: color-mix(in srgb, var(--color-warning) 88%, var(--text-primary));
+  color: var(--text-inverse);
+}
+
+.att-btn--checkout:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-warning) 28%, transparent);
+}
+
+.att-btn--checkout:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

@@ -613,6 +613,23 @@ class AttendanceTest extends EmployeeTestCase
         $this->checkOut()->assertStatus(409)->assertJsonPath('code', 'ALREADY_CHECKED_OUT');
     }
 
+    public function test_l20_check_out_before_check_in_time_is_rejected(): void
+    {
+        // check in ด้วยเวลาทดสอบ 11:53 แล้ว check out ด้วยเวลาที่ย้อนหลัง (เช่น กลับไปใช้เวลาจริงตอนเช้า) ต้องไม่บันทึก
+        $this->at('2027-03-01 11:53:41');
+        $this->checkIn()->assertCreated();
+
+        $this->at('2027-03-01 06:53:55');
+        $this->checkOut()->assertStatus(422)
+            ->assertJsonPath('code', 'CHECK_OUT_BEFORE_CHECK_IN')
+            ->assertJsonPath('message', 'เวลาออกงานต้องไม่ก่อนเวลาเข้างาน (เข้างาน 11:53 น.) หากใช้เครื่องมือทดสอบเวลา กรุณาตั้งเวลาทดสอบให้หลังเวลาเข้างาน');
+        $this->assertNull(Attendance::first()->check_out);
+
+        // เวลาเดียวกับเวลาเข้า (ระดับวินาที) และหลังจากนั้น check out ได้
+        $this->at('2027-03-01 11:53:41');
+        $this->checkOut()->assertOk()->assertJsonPath('data.check_out', now()->toIso8601String());
+    }
+
     public function test_check_out_does_not_require_office_network_or_gps(): void
     {
         // check out ไม่ตรวจ Wi-Fi และพิกัด (ยืนยัน 10 ธ.ค. 2569): ออกจากบริษัทแล้วกดจากเครือข่ายอื่นโดยไม่ส่งพิกัดได้

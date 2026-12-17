@@ -12,8 +12,8 @@ import CheckinLocationsTab from './organization/CheckinLocationsTab.jsx'
 import CompaniesTab from './organization/CompaniesTab.jsx'
 import PositionsTab from './organization/PositionsTab.jsx'
 import TeamsTab from './organization/TeamsTab.jsx'
-import './organization.css'
 import './users.css'
+import './organization.css'
 
 // ตัวกรองของแท็บทีมและแท็บตำแหน่ง (17 ธ.ค. 2569) · กรองฝั่งหน้าจอจากข้อมูลที่โหลดมาแล้ว
 // (ข้อมูลองค์กรมีไม่กี่สิบแถว) และใช้ร่วมกับตัวกรองบริษัทด้านบน · ค่า 'ALL' = ไม่กรองตัวเลือกนั้น
