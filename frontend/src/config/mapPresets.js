@@ -3,8 +3,8 @@
 // พิกัดอ้างอิงอาคารวิทยกิตติ์จาก OpenStreetMap (Nominatim) ตรวจเมื่อ 11 ธ.ค. 2569
 export const OFFICE_PIN_PRESETS = [
   {
-    id: 'chula-book-center',
-    name: 'Chula Book Center ชั้น 17 อาคารวิทยกิตติ์',
+    id: 'Wittayakit Building Center',
+    name: '17th Floor, Wittayakit Building',
     address:
       'Chula Book Center, 17th Floor, Wittayakit Building, Phaya Thai Rd, Wang Mai, Pathum Wan, Bangkok 10330',
     lat: 13.743613,

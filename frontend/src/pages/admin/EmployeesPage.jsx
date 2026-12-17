@@ -18,6 +18,7 @@ import EmployeeDetailModal from './EmployeeDetailModal.jsx'
 import ForceDeleteModal from './ForceDeleteModal.jsx'
 import RehireModal from './RehireModal.jsx'
 import ResignModal from './ResignModal.jsx'
+import TransferModal from './TransferModal.jsx'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 import './users.css'
 import './employees.css'
@@ -79,6 +80,7 @@ export default function EmployeesPage() {
   const [resignTarget, setResignTarget] = useState(null)
   const [rehireTarget, setRehireTarget] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [transferTarget, setTransferTarget] = useState(null)
 
   useEffect(() => {
     if (!setHeaderActions) return undefined
@@ -290,6 +292,16 @@ export default function EmployeesPage() {
     })
   }
 
+  function handleEmployeeTransferred(response) {
+    setTransferTarget(null)
+    triggerReload(false)
+    const code = response?.data?.employee_code || ''
+    setFeedback({
+      type: 'success',
+      message: response?.message || t('employees.transferredFallback', { code }),
+    })
+  }
+
   function handleEmployeeDeleted(response, employee) {
     setDeleteTarget(null)
     triggerReload(false)
@@ -416,6 +428,16 @@ export default function EmployeesPage() {
                 onClick={() => setResignTarget(row)}
               >
                 {t('employees.resignBtn')}
+              </button>
+            )}
+            {/* ย้ายบริษัท นับอายุงานต่อเนื่อง (Backend ตรวจสิทธิ์ซ้ำ: HR และ Admin เฉพาะ Employee และ Lead) */}
+            {canManage && row.status === 'active' && !isSelf && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setTransferTarget(row)}
+              >
+                {t('employees.transferBtn')}
               </button>
             )}
             {canManage && row.status === 'resigned' && (
@@ -658,6 +680,14 @@ export default function EmployeesPage() {
         employee={resignTarget}
         onClose={() => setResignTarget(null)}
         onResigned={handleEmployeeResigned}
+      />
+
+      {/* ย้ายบริษัท (นับอายุงานต่อเนื่อง) */}
+      <TransferModal
+        employee={transferTarget}
+        isSuperAdmin={isSuperAdmin}
+        onClose={() => setTransferTarget(null)}
+        onTransferred={handleEmployeeTransferred}
       />
 
       {/* ลบพนักงานถาวร (Super admin) */}

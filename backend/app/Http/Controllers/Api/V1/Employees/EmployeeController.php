@@ -6,8 +6,10 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Employees\EmployeeDetailResource;
 use App\Http\Resources\Employees\EmployeeListResource;
+use App\Models\Company;
 use App\Models\Employee;
 use App\Models\Employment;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Employees\EmployeeOptions;
 use App\Support\Employees\EmployeeValidator;
@@ -137,7 +139,7 @@ class EmployeeController extends Controller
             ->response()->setStatusCode(201);
     }
 
-    /** แก้เฉพาะหน้าที่ส่งมา แต่ละหน้าที่ส่งต้องมีข้อมูลครบทั้งหน้า */
+    /** แก้เฉพาะหน้าที่ส่งมา ไม่บังคับกรอกเหมือนฟอร์มเพิ่ม (test-plan E11) */
     public function update(Request $request, int $employee): EmployeeDetailResource
     {
         $target = $this->findManageable($request, $employee);
@@ -187,6 +189,57 @@ class EmployeeController extends Controller
 
         return (new EmployeeDetailResource($target->fresh(self::DETAIL_RELATIONS)))
             ->additional(['message' => "รับ {$target->employee_code} กลับเข้าทำงานเรียบร้อยแล้ว (รหัสเดิม รอบการจ้างใหม่)"]);
+    }
+
+    /**
+     * รายชื่อบริษัทปลายทางสำหรับย้ายพนักงาน ส่งเฉพาะ id ชื่อ และสาขา (ADR-0006 ข้อยกเว้นการย้ายบริษัท)
+     * Admin และ HR เห็นบริษัทอื่นได้เฉพาะรายการนี้ ข้อมูลอื่นของบริษัทอื่นยังเปิดไม่ได้
+     */
+    public function transferCompanies(): JsonResponse
+    {
+        return response()->json(['data' => Company::orderBy('id')->get(['id', 'name', 'branch'])]);
+    }
+
+    /**
+     * ย้ายพนักงานไปบริษัทอื่น นับอายุงานต่อเนื่อง (ตกลง 17 ธ.ค. 2569 · test-plan TR1–TR5)
+     * SA, Admin, HR · Admin และ HR ย้ายได้เฉพาะพนักงานบริษัทตนที่เป็น Employee หรือ Lead และหลังย้ายจะไม่เห็นคนนั้นอีก
+     */
+    public function transfer(Request $request, int $employee): EmployeeDetailResource
+    {
+        $target = $this->findManageable($request, $employee);
+        if ($target->status === Employee::STATUS_RESIGNED) {
+            throw new ApiException(409, 'EMPLOYEE_RESIGNED', 'ย้ายบริษัทได้เฉพาะพนักงานที่ยังทำงานอยู่ ผู้ลาออกให้รับกลับเข้าทำงานในบริษัทใหม่แทน');
+        }
+        if ($target->id === $request->user()->employee_id) {
+            throw new ApiException(403, 'CANNOT_TRANSFER_SELF', 'ไม่สามารถย้ายบริษัทของตนเองได้');
+        }
+
+        $data = $request->validate([
+            'company_id' => ['required', 'integer', Rule::exists('companies', 'id'), Rule::notIn([$target->org?->company_id])],
+            'note' => ['nullable', 'string', 'max:500'],
+        ], [
+            'company_id.exists' => 'ไม่พบบริษัทที่เลือก',
+            'company_id.not_in' => 'พนักงานสังกัดบริษัทนี้อยู่แล้ว กรุณาเลือกบริษัทอื่น',
+            'company_id.*' => 'กรุณาเลือกบริษัทที่จะย้ายไป',
+            'note.max' => 'หมายเหตุยาวได้ไม่เกิน 500 ตัวอักษร',
+        ]);
+
+        $company = Company::findOrFail($data['company_id']);
+        $setting = SystemSetting::forCompany($company->id);
+        if ($setting === null) {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
+                ['company_id' => ['บริษัทนี้ยังไม่ได้ตั้งค่ากติกาทั้งบริษัท กรุณาให้ Super admin ตั้งค่าที่หน้าตั้งค่าระบบก่อน']]);
+        }
+
+        $timesReset = EmployeeWriter::transfer($target, $company, $setting, $request->user(), $data['note'] ?? null);
+
+        $message = "ย้าย {$target->employee_code} ไปบริษัท {$company->name} เรียบร้อยแล้ว อายุงานและทดลองงานนับต่อเนื่อง"
+            .' · กรุณากำหนดทีม ตำแหน่ง ปฏิทินวันหยุด และผู้บังคับบัญชาของบริษัทใหม่ที่หน้าแก้ไขพนักงาน';
+        if ($timesReset) {
+            $message .= ' · เวลาเข้า-ออกงานเดิมอยู่นอกช่วงของบริษัทใหม่ จึงเปลี่ยนเป็นเวลางานของบริษัทใหม่';
+        }
+
+        return (new EmployeeDetailResource($target->fresh(self::DETAIL_RELATIONS)))->additional(['message' => $message]);
     }
 
     /**

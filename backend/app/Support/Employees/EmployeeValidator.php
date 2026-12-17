@@ -15,7 +15,8 @@ use Illuminate\Validation\Validator as ValidatorInstance;
 /**
  * ตรวจข้อมูลฟอร์มพนักงาน 3 หน้า (Feature 3) ที่เดียว ใช้ทั้งตอนตรวจทีละหน้า เพิ่ม แก้ และรับกลับเข้าทำงาน
  * หน้า 1 = profile · หน้า 2 = contact, addresses, emergency_contacts · หน้า 3 = employment
- * ตอนแก้ (มี $existing) เลขบัตร หนังสือเดินทาง และใบขับขี่ไม่บังคับ ถ้าไม่ส่งมาจะคงค่าเดิม เพราะ API ไม่ส่งเลขเต็มให้หน้าจอ
+ * ตอนเพิ่มและตอนแก้ไม่บังคับกรอก (ตกลง 16 ธ.ค. 2569) ยกเว้นช่องที่ระบบใช้คำนวณ และอีเมลบริษัทของพนักงานที่มีบัญชีแล้ว
+ * เลขบัตร หนังสือเดินทาง และใบขับขี่ ถ้าไม่ส่งมาหรือว่างจะคงค่าเดิม เพราะ API ไม่ส่งเลขเต็มให้หน้าจอ
  */
 class EmployeeValidator
 {
@@ -41,11 +42,14 @@ class EmployeeValidator
         if ($mode === self::MODE_CREATE) {
             $input = self::applyCreateDefaults($input, $actor);
         }
+        if ($mode !== self::MODE_REHIRE && in_array(2, $steps, true)) {
+            $input = self::dropBlankRows($input);
+        }
         $rules = [];
         foreach ($steps as $step) {
             $rules += match ($step) {
-                1 => self::profileRules($input, $mode, $existing),
-                2 => self::contactRules($mode, $existing),
+                1 => self::profileRules(),
+                2 => self::contactRules($existing),
                 3 => self::employmentRules($input, $actor, $mode),
             };
         }
@@ -100,7 +104,17 @@ class EmployeeValidator
             $fill('employment.work_out_time', substr((string) $setting->work_end, 0, 5));
         }
 
-        // ที่อยู่และผู้ติดต่อฉุกเฉินที่ทุกช่องว่าง = ไม่มีข้อมูล ไม่ต้องสร้างแถว
+        return $input;
+    }
+
+    /** ที่อยู่และผู้ติดต่อฉุกเฉินที่ทุกช่องว่าง = ไม่มีข้อมูล ไม่ต้องสร้างแถว (ทั้งตอนเพิ่มและตอนแก้) */
+    private static function dropBlankRows(array $input): array
+    {
+        $fill = function (string $key, mixed $value) use (&$input) {
+            if (blank(data_get($input, $key))) {
+                data_set($input, $key, $value);
+            }
+        };
         $hasValue = fn ($row) => is_array($row) && collect($row)->except('country')->filter(fn ($v) => filled($v))->isNotEmpty();
         foreach (['current', 'registered'] as $type) {
             if (! $hasValue(data_get($input, "addresses.{$type}"))) {
@@ -115,71 +129,64 @@ class EmployeeValidator
         return $input;
     }
 
-    private static function profileRules(array $input, string $mode, ?Employee $existing): array
+    /**
+     * หน้า 1 ใช้ตอนเพิ่มและตอนแก้ ไม่บังคับกรอกทั้งคู่ (ตกลง 16 ธ.ค. 2569) ช่องว่างกลับมาเติมทีหลังได้ แต่ถ้ากรอกต้องถูกรูปแบบ
+     * เลขบัตรและหนังสือเดินทางที่ไม่ส่งมาหรือว่าง = คงเลขเดิม (EmployeeWriter::saveProfile) เพราะ API ไม่ส่งเลขเต็มให้หน้าจอ
+     */
+    private static function profileRules(): array
     {
-        $nationality = data_get($input, 'profile.nationality_type');
-        $stored = $existing?->profile;
-        // ตอนแก้ บังคับกรอกเลขเฉพาะเมื่อยังไม่เคยมีเลขของสัญชาตินั้น (เช่น เปลี่ยนจากต่างชาติเป็นคนไทย)
-        // ตอนเพิ่มไม่บังคับ (16 ธ.ค. 2569) ช่องว่างกลับมาเติมที่หน้าแก้ไขพนักงานได้
-        $needsId = $nationality === EmployeeProfile::THAI && $mode !== self::MODE_CREATE && $stored?->national_id === null;
-        $needsPassport = $nationality === EmployeeProfile::FOREIGN && $mode !== self::MODE_CREATE && $stored?->passport_no === null;
-        $req = $mode === self::MODE_CREATE ? 'nullable' : 'required';
-
         return [
-            'profile' => [$req, 'array'],
+            'profile' => ['nullable', 'array'],
+            // สัญชาติใช้คำนวณทดลองงาน ตอนเพิ่มเติมค่าตั้งต้นให้ ตอนแก้หน้าจอส่งค่าเดิมมา
             'profile.nationality_type' => ['required', Rule::in(array_keys(EmployeeOptions::NATIONALITY_TYPES))],
-            'profile.title_prefix' => [$req, Rule::in(array_keys(EmployeeOptions::TITLE_PREFIXES))],
-            'profile.first_name_th' => [$req, 'string', 'max:100'],
-            'profile.last_name_th' => [$req, 'string', 'max:100'],
-            'profile.first_name_en' => [$req, 'string', 'max:100'],
-            'profile.last_name_en' => [$req, 'string', 'max:100'],
+            'profile.title_prefix' => ['nullable', Rule::in(array_keys(EmployeeOptions::TITLE_PREFIXES))],
+            'profile.first_name_th' => ['nullable', 'string', 'max:100'],
+            'profile.last_name_th' => ['nullable', 'string', 'max:100'],
+            'profile.first_name_en' => ['nullable', 'string', 'max:100'],
+            'profile.last_name_en' => ['nullable', 'string', 'max:100'],
             'profile.nickname_th' => ['nullable', 'string', 'max:50'],
             'profile.nickname_en' => ['nullable', 'string', 'max:50'],
-            'profile.birth_date' => [$req, 'date_format:Y-m-d', 'before:today', 'after:1900-01-01'],
-            'profile.gender' => [$req, Rule::in(array_keys(EmployeeOptions::GENDERS))],
-            'profile.national_id' => [$needsId ? 'required' : 'nullable', 'regex:/^\d{13}$/'],
-            'profile.passport_no' => [$needsPassport ? 'required' : 'nullable', 'regex:/^[A-Z0-9]{6,20}$/'],
+            'profile.birth_date' => ['nullable', 'date_format:Y-m-d', 'before:today', 'after:1900-01-01'],
+            'profile.gender' => ['nullable', Rule::in(array_keys(EmployeeOptions::GENDERS))],
+            'profile.national_id' => ['nullable', 'regex:/^\d{13}$/'],
+            'profile.passport_no' => ['nullable', 'regex:/^[A-Z0-9]{6,20}$/'],
         ];
     }
 
-    private static function contactRules(string $mode, ?Employee $existing): array
+    /** หน้า 2 ใช้ตอนเพิ่มและตอนแก้ ไม่บังคับกรอกทั้งคู่ (ตกลง 16 ธ.ค. 2569) */
+    private static function contactRules(?Employee $existing): array
     {
-        $create = $mode === self::MODE_CREATE;
-        $req = $create ? 'nullable' : 'required';
-        $address = fn (string $presence) => [
-            'address_line' => [$presence, 'string', 'max:500'],
-            'subdistrict' => [$presence, 'string', 'max:100'],
-            'district' => [$presence, 'string', 'max:100'],
-            'province' => [$presence, 'string', 'max:100'],
-            'postal_code' => [$presence, 'string', 'max:20'],
-        ];
         $rules = [
-            'contact' => [$req, 'array'],
-            // ตอนเพิ่ม อีเมลบริษัทว่างได้ ระบบจะยังไม่สร้างบัญชีและไม่ส่งอีเมลเชิญ (EmployeeWriter::create)
+            'contact' => ['nullable', 'array'],
+            // อีเมลบริษัทว่างได้ ระบบจะยังไม่สร้างบัญชีและไม่ส่งอีเมลเชิญ (EmployeeWriter::create / update)
+            // แต่พนักงานที่มีบัญชีแล้วต้องมีอีเมลเสมอ เพราะเป็นชื่อที่ใช้เข้าระบบ
             'contact.email' => [
-                $req, 'email:rfc', 'max:255',
+                $existing?->user !== null ? 'required' : 'nullable', 'email:rfc', 'max:255',
                 Rule::unique('users', 'email')->ignore($existing?->user?->id),
             ],
             'contact.work_phone' => ['nullable', 'string', 'max:50'],
-            'contact.personal_email' => [$req, 'email:rfc', 'max:255'],
-            'contact.personal_phone' => [$req, 'regex:/^[0-9+\-\s()]{8,20}$/'],
+            'contact.personal_email' => ['nullable', 'email:rfc', 'max:255'],
+            'contact.personal_phone' => ['nullable', 'regex:/^[0-9+\-\s()]{8,20}$/'],
             'contact.line_id' => ['nullable', 'string', 'max:100'],
-            'addresses' => [$req, 'array'],
-            'addresses.current' => [$req, 'array'],
-            'addresses.current.country' => [$create ? 'required_with:addresses.current' : 'required', 'nullable', 'string', 'max:100'],
+            'addresses' => ['nullable', 'array'],
+            'addresses.current' => ['nullable', 'array'],
+            'addresses.current.country' => ['required_with:addresses.current', 'nullable', 'string', 'max:100'],
             // ทะเบียนบ้านไม่บังคับ เพราะพนักงานต่างชาติอาจไม่มีทะเบียนบ้านในไทย
             'addresses.registered' => ['nullable', 'array'],
-            'emergency_contacts' => $create ? ['nullable', 'array', 'max:3'] : ['required', 'array', 'min:1', 'max:3'],
-            'emergency_contacts.*.first_name' => [$req, 'string', 'max:100'],
-            'emergency_contacts.*.last_name' => [$req, 'string', 'max:100'],
-            'emergency_contacts.*.relationship' => [$req, 'string', 'max:100'],
-            'emergency_contacts.*.phone' => [$req, 'regex:/^[0-9+\-\s()]{8,20}$/'],
+            'emergency_contacts' => ['nullable', 'array', 'max:3'],
+            'emergency_contacts.*.first_name' => ['nullable', 'string', 'max:100'],
+            'emergency_contacts.*.last_name' => ['nullable', 'string', 'max:100'],
+            'emergency_contacts.*.relationship' => ['nullable', 'string', 'max:100'],
+            'emergency_contacts.*.phone' => ['nullable', 'regex:/^[0-9+\-\s()]{8,20}$/'],
         ];
-        foreach ($address($create ? 'nullable' : 'required') as $field => $rule) {
-            $rules["addresses.current.{$field}"] = $rule;
-        }
-        foreach ($address($create ? 'nullable' : 'required_with:addresses.registered') as $field => $rule) {
-            $rules["addresses.registered.{$field}"] = $rule;
+        foreach (['current', 'registered'] as $type) {
+            $rules += [
+                "addresses.{$type}.address_line" => ['nullable', 'string', 'max:500'],
+                "addresses.{$type}.subdistrict" => ['nullable', 'string', 'max:100'],
+                "addresses.{$type}.district" => ['nullable', 'string', 'max:100'],
+                "addresses.{$type}.province" => ['nullable', 'string', 'max:100'],
+                "addresses.{$type}.postal_code" => ['nullable', 'string', 'max:20'],
+            ];
         }
 
         return $rules;
@@ -191,16 +198,18 @@ class EmployeeValidator
         $inCompany = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $companyId);
         // ADR-0006 ชั้นที่ 2: HR และ Admin เพิ่มพนักงานได้เฉพาะบริษัทตน
         $companyRule = $actor->isSuperAdmin() ? Rule::exists('companies', 'id') : Rule::in([$actor->companyId()]);
+        // ตอนเพิ่มและตอนแก้ไม่บังคับ (ตกลง 16 ธ.ค. 2569) · รับกลับเข้าทำงานเป็นรอบการจ้างใหม่จึงยังต้องระบุ
+        $orgPresence = $mode === self::MODE_REHIRE ? 'required' : 'nullable';
 
         return [
             'employment' => ['required', 'array'],
             'employment.company_id' => ['required', 'integer', $companyRule],
-            'employment.position_id' => [$mode === self::MODE_CREATE ? 'nullable' : 'required', 'integer', $inCompany('positions')],
+            'employment.position_id' => [$orgPresence, 'integer', $inCompany('positions')],
             'employment.team_id' => ['nullable', 'integer', $inCompany('teams')],
             // ไม่บังคับแล้ว เพราะ check in ได้ทุกจุดของบริษัท · ยังรับค่าจากหน้าเว็บรุ่นเก่าได้แต่ไม่เก็บ (EmployeeWriter)
             'employment.location_id' => ['nullable', 'integer', $inCompany('office_locations')],
             'employment.work_place' => ['nullable', Rule::in(array_keys(EmployeeOptions::WORK_PLACES))],
-            'employment.job_level' => [$mode === self::MODE_CREATE ? 'nullable' : 'required', Rule::in(array_keys(EmployeeOptions::JOB_LEVELS))],
+            'employment.job_level' => [$orgPresence, Rule::in(array_keys(EmployeeOptions::JOB_LEVELS))],
             'employment.start_date' => ['required', 'date_format:Y-m-d'],
             'employment.supervisor_id' => ['nullable', 'integer'],
             'employment.calendar_id' => ['nullable', 'integer', $inCompany('holiday_calendars')],
@@ -291,14 +300,11 @@ class EmployeeValidator
             'date_format' => 'รูปแบบ:attributeไม่ถูกต้อง',
             'prohibited' => 'แก้ role ที่หน้าบัญชีผู้ใช้และ Role แทน',
             'contact.email.unique' => 'อีเมลบริษัทนี้มีบัญชีอยู่แล้ว',
-            'profile.national_id.required' => 'กรุณาระบุเลขบัตรประชาชนสำหรับพนักงานคนไทย',
             'profile.national_id.regex' => 'เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก',
-            'profile.passport_no.required' => 'กรุณาระบุเลขหนังสือเดินทางสำหรับพนักงานชาวต่างชาติ',
             'profile.passport_no.regex' => 'เลขหนังสือเดินทางต้องเป็นตัวอักษรภาษาอังกฤษหรือตัวเลข 6–20 ตัว',
             'profile.birth_date.before' => 'วันเกิดต้องก่อนวันนี้',
             'profile.birth_date.after' => 'วันเกิดไม่ถูกต้อง',
             'regex' => 'รูปแบบ:attributeไม่ถูกต้อง',
-            'emergency_contacts.min' => 'กรุณาระบุผู้ติดต่อกรณีฉุกเฉินอย่างน้อย 1 คน',
             'emergency_contacts.max' => 'ระบุผู้ติดต่อกรณีฉุกเฉินได้ไม่เกิน 3 คน',
             'employment.company_id.in' => 'เพิ่มพนักงานได้เฉพาะบริษัทของท่าน',
             'employment.company_id.required' => 'กรุณาเลือกบริษัท เพราะบัญชีของท่านไม่ได้สังกัดบริษัทใด',

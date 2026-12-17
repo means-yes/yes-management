@@ -117,6 +117,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->name('update');
         Route::post('/{employee}/resign', [EmployeeController::class, 'resign'])->whereNumber('employee')->name('resign');
         Route::post('/{employee}/rehire', [EmployeeController::class, 'rehire'])->whereNumber('employee')->name('rehire');
+        // ย้ายบริษัท นับอายุงานต่อเนื่อง (17 ธ.ค. 2569) · รายชื่อบริษัทปลายทางส่งเฉพาะ id ชื่อ สาขา
+        Route::get('/transfer-companies', [EmployeeController::class, 'transferCompanies'])->name('transfer-companies');
+        Route::post('/{employee}/transfer', [EmployeeController::class, 'transfer'])->whereNumber('employee')->name('transfer');
     });
 
     // Feature 3 · ข้อมูลพนักงาน: ลบพนักงานถาวรพร้อมข้อมูลทั้งหมด เฉพาะ Super admin

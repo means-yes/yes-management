@@ -27,19 +27,21 @@ const BASE_DETAIL_TABS = [
 
 function buildFormFromDetail(detail) {
   return {
-    title_prefix: detail.profile?.title_prefix || 'นาย',
+    // ช่องที่ยังว่างคงว่างไว้ ไม่เติมค่าเอง (หน้าแก้ไขไม่บังคับกรอก 16 ธ.ค. 2569)
+    title_prefix: detail.profile?.title_prefix || '',
     first_name_th: detail.profile?.first_name_th || '',
     last_name_th: detail.profile?.last_name_th || '',
     first_name_en: detail.profile?.first_name_en || '',
     last_name_en: detail.profile?.last_name_en || '',
     nickname_th: detail.profile?.nickname_th || '',
     nickname_en: detail.profile?.nickname_en || '',
-    gender: detail.profile?.gender || 'male',
+    gender: detail.profile?.gender || '',
     birth_date: detail.profile?.birth_date || '',
     license_no: detail.sensitive_fields?.license_no || '',
     personal_phone: detail.contact?.personal_phone || '',
     work_phone: detail.contact?.work_phone || '',
     personal_email: detail.contact?.personal_email || '',
+    work_email: detail.account?.email || '',
     line_id: detail.contact?.line_id || '',
     registered_address: {
       country: detail.addresses?.registered?.country || 'Thailand',
@@ -356,9 +358,8 @@ function EmployeeDetailModalContent({
     event.preventDefault()
     if (!canManage || !form || !detail) return
 
+    // ไม่บังคับกรอกเหมือนฟอร์มเพิ่มพนักงาน (16 ธ.ค. 2569) ตรวจเฉพาะเวลาเข้า-ออกงานที่ระบบใช้คำนวณ
     const errors = {}
-    if (!form.first_name_th.trim()) errors.first_name_th = t('employees.createForm.errFirstNameTh')
-    if (!form.last_name_th.trim()) errors.last_name_th = t('employees.createForm.errLastNameTh')
     if (
       companySettings?.checkin_open_time &&
       companySettings?.work_start &&
@@ -407,6 +408,8 @@ function EmployeeDetailModalContent({
           personal_email: form.personal_email.trim(),
           line_id: form.line_id.trim(),
         },
+        // ส่งอีเมลบริษัทเฉพาะเมื่อแก้ได้ ไม่ส่ง = คงอีเมลเดิม (toBackendPayload)
+        ...(canEditWorkEmail ? { account: { email: form.work_email.trim() || null } } : {}),
         addresses: {
           registered: { ...form.registered_address },
           current: { ...form.current_address },
@@ -455,6 +458,9 @@ function EmployeeDetailModalContent({
   }
 
   const isForeign = detail?.profile?.nationality_type === 'foreign'
+  // อีเมลบริษัทแก้ได้เมื่อยังไม่มีบัญชี (กรอกแล้วสร้างบัญชีและส่งลิงก์ตั้งรหัสผ่าน · test-plan E10)
+  // หรือบัญชียังไม่ตั้งรหัสผ่าน (ส่งลิงก์ใหม่ไปอีเมลใหม่) · ตั้งรหัสแล้วเปลี่ยนไม่ได้ (Backend ตรวจซ้ำ)
+  const canEditWorkEmail = Boolean(canManage && detail && (!detail.account?.id || !detail.account.email_verified))
   const canRevealDoc = Boolean(canManage && detail?.sensitive_fields?.can_reveal)
   const docLabel = isForeign
     ? t('employees.createForm.passportNo')
@@ -625,6 +631,7 @@ function EmployeeDetailModalContent({
                       disabled={!canManage}
                       onChange={(e) => updateField('title_prefix', e.target.value)}
                     >
+                      <option value="">{t('employees.detailModal.notSpecified')}</option>
                       {TITLE_PREFIX_OPTIONS.map((p) => (
                         <option key={p} value={p}>
                           {p}
@@ -636,7 +643,6 @@ function EmployeeDetailModalContent({
                   <FormField
                     label={t('employees.createForm.firstNameTh')}
                     htmlFor={`${baseId}-d-fnth`}
-                    required={canManage}
                     error={fieldErrors.first_name_th}
                   >
                     <input
@@ -652,7 +658,6 @@ function EmployeeDetailModalContent({
                   <FormField
                     label={t('employees.createForm.lastNameTh')}
                     htmlFor={`${baseId}-d-lnth`}
-                    required={canManage}
                     error={fieldErrors.last_name_th}
                   >
                     <input
@@ -717,6 +722,7 @@ function EmployeeDetailModalContent({
                         value={form.gender}
                         onChange={(e) => updateField('gender', e.target.value)}
                       >
+                        <option value="">{t('employees.detailModal.notSpecified')}</option>
                         {GENDER_OPTIONS.map((g) => (
                           <option key={g.value} value={g.value}>
                             {g.text}
@@ -728,7 +734,7 @@ function EmployeeDetailModalContent({
                         id={`${baseId}-d-gender`}
                         type="text"
                         className="input-control emp-readonly-input"
-                        value={optionLabel(empOptions.genders, form.gender)}
+                        value={form.gender ? optionLabel(empOptions.genders, form.gender) : notSpecified}
                         readOnly
                       />
                     )}
@@ -767,15 +773,48 @@ function EmployeeDetailModalContent({
                 aria-labelledby={`${baseId}-tab-contact`}
               >
                 <div className="emp-form-grid">
-                  <FormField label={t('employees.detailModal.workEmailReadonly')} htmlFor={`${baseId}-c-email`}>
-                    <input
-                      id={`${baseId}-c-email`}
-                      type="email"
-                      className="input-control emp-readonly-input"
-                      value={detail.account?.email || '-'}
-                      readOnly
-                    />
-                  </FormField>
+                  {canEditWorkEmail ? (
+                    <FormField
+                      label={t('employees.detailModal.workEmail')}
+                      htmlFor={`${baseId}-c-email`}
+                      helperText={t(
+                        detail.account?.id
+                          ? 'employees.detailModal.workEmailPendingHint'
+                          : 'employees.detailModal.workEmailNewHint',
+                      )}
+                      error={fieldErrors.email}
+                    >
+                      <input
+                        id={`${baseId}-c-email`}
+                        type="email"
+                        className="input-control"
+                        value={form.work_email}
+                        placeholder={t('employees.detailModal.workEmailPlaceholder')}
+                        onChange={(e) => {
+                          updateField('work_email', e.target.value)
+                          // Backend ส่ง error ของช่องนี้เป็น contact.email ซึ่งแปลงเป็น email (toUiErrorKey)
+                          if (fieldErrors.email) {
+                            setFieldErrors((prev) => {
+                              const next = { ...prev }
+                              delete next.email
+                              return next
+                            })
+                          }
+                        }}
+                        aria-invalid={Boolean(fieldErrors.email)}
+                      />
+                    </FormField>
+                  ) : (
+                    <FormField label={t('employees.detailModal.workEmailReadonly')} htmlFor={`${baseId}-c-email`}>
+                      <input
+                        id={`${baseId}-c-email`}
+                        type="email"
+                        className="input-control emp-readonly-input"
+                        value={detail.account?.email || '-'}
+                        readOnly
+                      />
+                    </FormField>
+                  )}
 
                   <FormField label={t('employees.createForm.personalPhone')} htmlFor={`${baseId}-c-phone`}>
                     <input

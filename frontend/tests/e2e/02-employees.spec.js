@@ -257,6 +257,35 @@ test.describe('Flow 2: Employees & Add Employee form', () => {
     await expect(page.locator('.mono', { hasText: new RegExp(`^${code}$`) })).toHaveCount(0)
   })
 
+  test('transfers an employee to another company and keeps tenure (TR1)', async ({ page }) => {
+    const form = await openAddEmployeeForm(page)
+    await form.getByRole('button', { name: /กลับไปรายชื่อพนักงาน|Back to Employees/i }).click()
+
+    const transferBtn = page.getByRole('button', { name: /^ย้ายบริษัท$|^Transfer$/ }).first()
+    await expect(transferBtn).toBeVisible()
+    const row = page.locator('tr, .data-table__card, [role="row"]').filter({ has: transferBtn }).first()
+    const code = (await row.locator('.mono').first().innerText()).trim()
+    await transferBtn.click()
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(/นับต่อเนื่อง|continue/)
+    const confirmBtn = dialog.getByRole('button', { name: /ยืนยันการย้าย|Confirm Transfer/ })
+
+    // ยังไม่เลือกบริษัท: แจ้งใต้ช่องและยังไม่ย้าย
+    await confirmBtn.click()
+    await expect(dialog).toContainText(/กรุณาเลือกบริษัทที่จะย้ายไป|select the destination company/)
+
+    await dialog.getByLabel(/บริษัทที่จะย้ายไป|Destination company/).click()
+    const options = page.getByRole('option')
+    await expect(options.nth(1)).toBeVisible()
+    await options.nth(1).click()
+    await dialog.getByLabel(/หมายเหตุ|Note/).fill('ย้ายตามโครงการ')
+    await confirmBtn.click()
+
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText(new RegExp(`ย้าย ${code}`))).toBeVisible()
+  })
+
   test('leaves an untouched form without a warning', async ({ page }) => {
     const form = await openAddEmployeeForm(page)
     await form.getByRole('button', { name: /กลับไปรายชื่อพนักงาน|Back to Employees/i }).click()

@@ -8,15 +8,19 @@ use App\Models\Asset;
 use App\Models\AssetRequest;
 use App\Models\Attachment;
 use App\Models\Attendance;
+use App\Models\Company;
 use App\Models\EarlyLeaveRequest;
 use App\Models\EmergencyContact;
 use App\Models\Employee;
 use App\Models\EmployeeAddress;
 use App\Models\EmployeeOrg;
 use App\Models\EmployeeProfile;
+use App\Models\Employment;
 use App\Models\EmploymentPeriod;
 use App\Models\LeaveRequest;
 use App\Models\Role;
+use App\Models\SystemSetting;
+use App\Models\Team;
 use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Notifications\AccountSetupNotification;
@@ -209,6 +213,51 @@ class EmployeeWriter
                 ['employee_code' => $employee->employee_code, 'status' => Employee::STATUS_ACTIVE, 'account_active' => true,
                     'company_id' => (int) $employment['company_id'], 'start_date' => $employment['start_date']],
                 (int) $employment['company_id'], 'รับกลับเข้าทำงาน (รอบการจ้างใหม่)');
+        });
+    }
+
+    /**
+     * ย้ายพนักงานไปบริษัทอื่น (ตกลง 17 ธ.ค. 2569 · test-plan TR1–TR5) โดยนับอายุงานต่อเนื่อง
+     * รอบการจ้างเดิมยังเปิดอยู่และเปลี่ยนเฉพาะบริษัท ทดลองงาน โควตาลา และประวัติลงเวลาจึงตามไปด้วย
+     * ทีม ตำแหน่ง ปฏิทินวันหยุด และผู้บังคับบัญชาเป็นของบริษัทเดิมจึงล้างทิ้ง ให้ HR บริษัทใหม่กำหนดที่หน้าแก้ไข
+     * ปลดจากหัวหน้าทีมและผู้บังคับบัญชาในบริษัทเดิม · เวลาเข้างานที่อยู่นอกช่วงของบริษัทใหม่ใช้เวลางานของบริษัทใหม่แทน
+     *
+     * @return bool เวลาเข้า-ออกงานถูกเปลี่ยนเป็นเวลางานของบริษัทใหม่หรือไม่
+     */
+    public static function transfer(Employee $employee, Company $company, SystemSetting $setting, User $actor, ?string $note): bool
+    {
+        return DB::transaction(function () use ($employee, $company, $setting, $actor, $note) {
+            $org = $employee->org;
+            $employment = $employee->employment;
+            $from = $org->company;
+            $old = [
+                'company_id' => $from?->id, 'company' => $from?->name, 'team_id' => $org->team_id, 'position_id' => $org->position_id,
+                'calendar_id' => $employment?->calendar_id, 'supervisor_id' => $employment?->supervisor_id,
+                'work_in_time' => $employment?->work_in_time, 'work_out_time' => $employment?->work_out_time,
+            ];
+
+            $org->update(['company_id' => $company->id, 'team_id' => null, 'position_id' => null, 'location_id' => null]);
+            $employee->currentPeriod?->update(['company_id' => $company->id]);
+
+            // เวลาเข้างานรายคนต้องอยู่ระหว่างเวลาเปิดรับ check in กับเวลาเข้างานของบริษัท (อ่านจาก SYSTEM_SETTING ทุกครั้ง)
+            $workIn = substr((string) $employment?->work_in_time, 0, 5);
+            $resetTimes = $workIn < substr($setting->checkin_open_time, 0, 5) || $workIn > substr($setting->work_start, 0, 5);
+            $employment?->update(['calendar_id' => null, 'supervisor_id' => null] + ($resetTimes
+                ? ['work_in_time' => $setting->work_start, 'work_out_time' => $setting->work_end]
+                : []));
+
+            $ledTeams = Team::where('lead_employee_id', $employee->id)->update(['lead_employee_id' => null]);
+            $subordinates = Employment::where('supervisor_id', $employee->id)->update(['supervisor_id' => null]);
+
+            AuditTrail::record($actor, AuditTrail::UPDATE, 'EMPLOYEE', $employee->id,
+                ['employee_code' => $employee->employee_code] + $old,
+                ['employee_code' => $employee->employee_code, 'company_id' => $company->id, 'company' => $company->name,
+                    'team_id' => null, 'position_id' => null, 'calendar_id' => null, 'supervisor_id' => null,
+                    'work_in_time' => $employment?->work_in_time, 'work_out_time' => $employment?->work_out_time,
+                    'released_team_leads' => $ledTeams, 'released_subordinates' => $subordinates],
+                $from?->id, filled($note) ? 'ย้ายบริษัท: '.trim($note) : 'ย้ายบริษัท');
+
+            return $resetTimes;
         });
     }
 

@@ -6884,7 +6884,7 @@
                 "10"
               ]
             },
-            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · หน้าที่ส่งต้องครบทั้งหน้า · ไม่ส่ง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
+            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ไม่บังคับกรอกเหมือนฟอร์มเพิ่ม (E11) ยกเว้นสัญชาติ บริษัท วันเริ่มงาน ประเภทพนักงาน เวลาเข้า-ออกงาน และอีเมลบริษัทของพนักงานที่มีบัญชีแล้ว · ไม่ส่งหรือส่งว่าง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"แก้ชื่อ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\"\n  }\n}",
@@ -6930,7 +6930,7 @@
                     "10"
                   ]
                 },
-                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · หน้าที่ส่งต้องครบทั้งหน้า · ไม่ส่ง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ไม่บังคับกรอกเหมือนฟอร์มเพิ่ม (E11) ยกเว้นสัญชาติ บริษัท วันเริ่มงาน ประเภทพนักงาน เวลาเข้า-ออกงาน และอีเมลบริษัทของพนักงานที่มีบัญชีแล้ว · ไม่ส่งหรือส่งว่าง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"แก้ชื่อ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\"\n  }\n}",
@@ -6986,7 +6986,7 @@
                     "10"
                   ]
                 },
-                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · หน้าที่ส่งต้องครบทั้งหน้า · ไม่ส่ง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ไม่บังคับกรอกเหมือนฟอร์มเพิ่ม (E11) ยกเว้นสัญชาติ บริษัท วันเริ่มงาน ประเภทพนักงาน เวลาเข้า-ออกงาน และอีเมลบริษัทของพนักงานที่มีบัญชีแล้ว · ไม่ส่งหรือส่งว่าง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"แก้ชื่อ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\"\n  }\n}",
@@ -7042,7 +7042,7 @@
                     "10"
                   ]
                 },
-                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · หน้าที่ส่งต้องครบทั้งหน้า · ไม่ส่ง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ไม่บังคับกรอกเหมือนฟอร์มเพิ่ม (E11) ยกเว้นสัญชาติ บริษัท วันเริ่มงาน ประเภทพนักงาน เวลาเข้า-ออกงาน และอีเมลบริษัทของพนักงานที่มีบัญชีแล้ว · ไม่ส่งหรือส่งว่าง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"แก้ชื่อ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\"\n  }\n}",
@@ -7098,7 +7098,7 @@
                     "10"
                   ]
                 },
-                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · หน้าที่ส่งต้องครบทั้งหน้า · ไม่ส่ง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ไม่บังคับกรอกเหมือนฟอร์มเพิ่ม (E11) ยกเว้นสัญชาติ บริษัท วันเริ่มงาน ประเภทพนักงาน เวลาเข้า-ออกงาน และอีเมลบริษัทของพนักงานที่มีบัญชีแล้ว · ไม่ส่งหรือส่งว่าง national_id / passport_no / license_no = คงค่าเดิม · เปลี่ยนบริษัทไม่ได้ (E4) · อีเมลบริษัทแก้ได้เฉพาะก่อนตั้งรหัสผ่าน · ห้ามส่ง role_code",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"profile\": {\n    \"nationality_type\": \"thai\",\n    \"title_prefix\": \"นาย\",\n    \"first_name_th\": \"แก้ชื่อ\",\n    \"last_name_th\": \"ทดสอบ\",\n    \"first_name_en\": \"Sommut\",\n    \"last_name_en\": \"Test\",\n    \"nickname_th\": \"มุด\",\n    \"nickname_en\": null,\n    \"birth_date\": \"1998-05-12\",\n    \"gender\": \"male\"\n  }\n}",
@@ -7673,6 +7673,247 @@
                 }
               ],
               "body": "{\n  \"message\": \"รับกลับเข้าทำงานได้เฉพาะพนักงานที่บันทึกลาออกแล้ว\",\n  \"code\": \"EMPLOYEE_NOT_RESIGNED\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "รายชื่อบริษัทปลายทางสำหรับย้ายพนักงาน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/transfer-companies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "transfer-companies"
+              ]
+            },
+            "description": "SA, Admin, HR · Lead และ Employee ได้ 403 · รายชื่อบริษัทปลายทางสำหรับย้ายพนักงาน ส่งทุกบริษัทเฉพาะ id ชื่อ และสาขา (ข้อยกเว้นใน ADR-0006) · test-plan TR5"
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/transfer-companies",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "transfer-companies"
+                  ]
+                },
+                "description": "SA, Admin, HR · Lead และ Employee ได้ 403 · รายชื่อบริษัทปลายทางสำหรับย้ายพนักงาน ส่งทุกบริษัทเฉพาะ id ชื่อ และสาขา (ข้อยกเว้นใน ADR-0006) · test-plan TR5"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 1,\n      \"name\": \"บริษัท ตัวอย่าง 1 จำกัด\",\n      \"branch\": \"สำนักงานใหญ่\"\n    },\n    {\n      \"id\": 2,\n      \"name\": \"บริษัท ตัวอย่าง 2 จำกัด\",\n      \"branch\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "ย้ายพนักงานไปบริษัทอื่น",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/10/transfer",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "10",
+                "transfer"
+              ]
+            },
+            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตนที่บัญชีเป็น Employee หรือ Lead (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · ย้ายตนเองไม่ได้ (403 CANNOT_TRANSFER_SELF) · ผู้ลาออกย้ายไม่ได้ (409 EMPLOYEE_RESIGNED) · นับอายุงานต่อเนื่อง: รอบการจ้างเดิมยังเปิดและเปลี่ยนเป็นบริษัทใหม่ ทดลองงานไม่เริ่มใหม่ · ล้างทีม ตำแหน่ง ปฏิทินวันหยุด ผู้บังคับบัญชา และปลดหัวหน้าทีม / ผู้บังคับบัญชาในบริษัทเดิม · เวลาเข้างานนอกช่วงของบริษัทใหม่เปลี่ยนเป็นเวลางานของบริษัทใหม่ · บันทึกลง AUDIT_LOG · company_id ต้องเป็นบริษัทอื่นที่ตั้งกติกาแล้ว · note ไม่บังคับ ไม่เกิน 500 ตัวอักษร · test-plan TR1–TR4",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": 2,\n  \"note\": \"ย้ายตามโครงการ\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "สำเร็จ",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10/transfer",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10",
+                    "transfer"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตนที่บัญชีเป็น Employee หรือ Lead (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · ย้ายตนเองไม่ได้ (403 CANNOT_TRANSFER_SELF) · ผู้ลาออกย้ายไม่ได้ (409 EMPLOYEE_RESIGNED) · นับอายุงานต่อเนื่อง: รอบการจ้างเดิมยังเปิดและเปลี่ยนเป็นบริษัทใหม่ ทดลองงานไม่เริ่มใหม่ · ล้างทีม ตำแหน่ง ปฏิทินวันหยุด ผู้บังคับบัญชา และปลดหัวหน้าทีม / ผู้บังคับบัญชาในบริษัทเดิม · เวลาเข้างานนอกช่วงของบริษัทใหม่เปลี่ยนเป็นเวลางานของบริษัทใหม่ · บันทึกลง AUDIT_LOG · company_id ต้องเป็นบริษัทอื่นที่ตั้งกติกาแล้ว · note ไม่บังคับ ไม่เกิน 500 ตัวอักษร · test-plan TR1–TR4",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 2,\n  \"note\": \"ย้ายตามโครงการ\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 10,\n    \"employee_code\": \"YES482\",\n    \"employment\": {\n      \"company_id\": 2,\n      \"team_id\": null,\n      \"position_id\": null,\n      \"calendar_id\": null\n    }\n  },\n  \"message\": \"ย้าย YES482 ไปบริษัท บริษัท ตัวอย่าง 2 จำกัด เรียบร้อยแล้ว อายุงานและทดลองงานนับต่อเนื่อง · กรุณากำหนดทีม ตำแหน่ง ปฏิทินวันหยุด และผู้บังคับบัญชาของบริษัทใหม่ที่หน้าแก้ไขพนักงาน\"\n}"
+            },
+            {
+              "name": "บริษัทเดิม",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{base_url}}"
+                  },
+                  {
+                    "key": "Referer",
+                    "value": "{{base_url}}/"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/employees/10/transfer",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "employees",
+                    "10",
+                    "transfer"
+                  ]
+                },
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตนที่บัญชีเป็น Employee หรือ Lead (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · ย้ายตนเองไม่ได้ (403 CANNOT_TRANSFER_SELF) · ผู้ลาออกย้ายไม่ได้ (409 EMPLOYEE_RESIGNED) · นับอายุงานต่อเนื่อง: รอบการจ้างเดิมยังเปิดและเปลี่ยนเป็นบริษัทใหม่ ทดลองงานไม่เริ่มใหม่ · ล้างทีม ตำแหน่ง ปฏิทินวันหยุด ผู้บังคับบัญชา และปลดหัวหน้าทีม / ผู้บังคับบัญชาในบริษัทเดิม · เวลาเข้างานนอกช่วงของบริษัทใหม่เปลี่ยนเป็นเวลางานของบริษัทใหม่ · บันทึกลง AUDIT_LOG · company_id ต้องเป็นบริษัทอื่นที่ตั้งกติกาแล้ว · note ไม่บังคับ ไม่เกิน 500 ตัวอักษร · test-plan TR1–TR4",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"company_id\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"company_id\": [\n      \"พนักงานสังกัดบริษัทนี้อยู่แล้ว กรุณาเลือกบริษัทอื่น\"\n    ]\n  }\n}"
             }
           ]
         },

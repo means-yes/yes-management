@@ -416,12 +416,14 @@
 | --- | --- | --- | --- |
 | period\_id | int | PRIMARY KEY | 30 |
 | employee\_id | int | FK → EMPLOYEE | 23 |
-| company\_id | int | FK → COMPANY · บริษัทในรอบนั้น | 1 |
+| company\_id | int | FK → COMPANY · บริษัทในรอบนั้น · ย้ายบริษัทเปลี่ยนค่านี้ของรอบปัจจุบันโดยไม่ปิดรอบ (17 ธ.ค. 2569) | 1 |
 | start\_date | date | วันเริ่มงานของรอบนั้น | 2027-01-04 |
 | end\_date | date | วันสิ้นสุดการจ้าง · NULL = รอบปัจจุบัน · มีแถวที่ end\_date เป็น NULL ได้เพียง 1 แถวต่อคน | NULL |
 | end\_reason | varchar | resigned / contract\_end / probation\_failed / terminated · NULL ระหว่างจ้าง | NULL |
 
 การกลับมาร่วมงานนับเป็นรอบใหม่ไม่รวมกับรอบก่อน (ยืนยัน 3 ธ.ค. 2569): สร้าง PROBATION ใหม่ผูกกับ `period_id` ของรอบใหม่ และนับอายุงานสำหรับพักร้อน 6 วันจาก `start_date` ของรอบปัจจุบัน
+
+การย้ายบริษัทนับอายุงานต่อเนื่อง (ผู้ดูแลโครงการตัดสิน 17 ธ.ค. 2569): ไม่สร้างแถวใหม่ เปลี่ยน `company_id` ของรอบปัจจุบันและ EMPLOYEE\_ORG เป็นบริษัทใหม่ PROBATION เดิมจึงยังผูกกับรอบนี้ · ประวัติว่าย้ายจากบริษัทใดเมื่อใดอยู่ใน AUDIT\_LOG (feature-summary.md Feature 3) · ไม่เปลี่ยน schema
 
 EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อมูลรอบปัจจุบัน ส่วน `EMPLOYEE_ORG.start_date` ต้องตรงกับ `start_date` ของรอบที่ `end_date` เป็น NULL
 

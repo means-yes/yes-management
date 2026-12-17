@@ -13,7 +13,7 @@ use App\Notifications\AccountSetupNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
-/** Feature 3 · เพิ่มพนักงานผ่านฟอร์ม 3 หน้า (test-plan E1, E2, E7–E10) */
+/** Feature 3 · เพิ่มพนักงานผ่านฟอร์ม 3 หน้า และแก้ไขภายหลัง (test-plan E1, E2, E7–E11) */
 class EmployeeCreateTest extends EmployeeTestCase
 {
     public function test_hr_adds_employee_with_account_and_first_employment_period(): void
@@ -120,6 +120,49 @@ class EmployeeCreateTest extends EmployeeTestCase
         $user = User::where('email', $page2['contact']['email'])->sole();
         $this->assertSame($id, $user->employee_id);
         Notification::assertSentTo($user, AccountSetupNotification::class);
+    }
+
+    public function test_e11_edit_page_saves_with_blank_fields_like_the_add_form(): void
+    {
+        // พนักงานที่เพิ่มโดยกรอกแค่ชื่อ แล้วแก้ไขทีละช่อง: หน้าแก้ไขส่งครบ 3 หน้าทุกครั้ง ช่องอื่นยังว่างได้
+        $id = $this->as('hr')->postJson('/api/v1/employees', ['profile' => ['first_name_th' => 'มีน'], 'employment' => []])
+            ->assertCreated()->json('data.id');
+        $saved = Employee::findOrFail($id)->employment;
+        $editPage = [
+            'profile' => [
+                'nationality_type' => 'thai', 'title_prefix' => '', 'first_name_th' => 'มีน', 'last_name_th' => '',
+                'first_name_en' => '', 'last_name_en' => '', 'nickname_th' => 'มีน', 'birth_date' => '', 'gender' => '', 'national_id' => null,
+            ],
+            'contact' => ['email' => null, 'work_phone' => null, 'personal_email' => '', 'personal_phone' => '', 'line_id' => null],
+            'addresses' => ['current' => null, 'registered' => null],
+            'emergency_contacts' => [],
+            'employment' => [
+                'company_id' => $this->companyA->id, 'position_id' => null, 'team_id' => null, 'job_level' => null,
+                'start_date' => now('Asia/Bangkok')->toDateString(), 'employee_type' => 'probationary',
+                'employment_type' => 'monthly', 'manpower_type' => 'new',
+                'work_in_time' => substr($saved->work_in_time, 0, 5), 'work_out_time' => substr($saved->work_out_time, 0, 5),
+            ],
+        ];
+        $this->as('hr')->putJson("/api/v1/employees/{$id}", $editPage)
+            ->assertOk()->assertJsonPath('data.account', null);
+        $employee = Employee::findOrFail($id);
+        $this->assertSame('มีน', $employee->profile->nickname_th);
+        $this->assertNull($employee->profile->last_name_th);
+        $this->assertNull($employee->user);
+        Notification::assertNothingSent();
+
+        // ช่องที่ระบบใช้คำนวณยังบังคับ และรูปแบบที่กรอกผิดยังปฏิเสธ
+        $this->as('hr')->putJson("/api/v1/employees/{$id}", array_replace_recursive($editPage, [
+            'employment' => ['work_in_time' => ''], 'contact' => ['personal_email' => 'not-an-email'],
+        ]))->assertStatus(422)->assertJsonValidationErrors(['employment.work_in_time', 'contact.personal_email']);
+
+        // พนักงานที่มีบัญชีแล้ว ลบอีเมลบริษัทออกไม่ได้ · ไม่ส่งเลขบัตร = คงเลขเดิม
+        $withAccount = $this->createEmployee('hr');
+        $this->as('hr')->putJson("/api/v1/employees/{$withAccount->id}", ['contact' => ['email' => null], 'addresses' => [], 'emergency_contacts' => []])
+            ->assertStatus(422)->assertJsonValidationErrors(['contact.email']);
+        $this->as('hr')->putJson("/api/v1/employees/{$withAccount->id}", ['profile' => ['nationality_type' => 'thai', 'national_id' => null]])
+            ->assertOk();
+        $this->assertSame('1000000001000', $withAccount->fresh()->profile->national_id);
     }
 
     public function test_national_id_and_company_email_must_be_unique(): void

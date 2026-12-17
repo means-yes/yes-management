@@ -2192,6 +2192,65 @@ export async function resignEmployee(id, { end_date, end_reason, deactivate_acco
 }
 
 /**
+ * รายชื่อบริษัทปลายทางสำหรับย้ายพนักงาน (GET /v1/employees/transfer-companies)
+ * Admin และ HR เห็นทุกบริษัทเฉพาะในรายการนี้ · คืน [{ id, name, branch }]
+ */
+export async function listTransferCompanies() {
+  if (isDevMockEnabled) {
+    const res = await listCompanies()
+    return { data: (res?.data || []).map((c) => ({ id: c.id, name: c.name, branch: c.branch || null })) }
+  }
+  return api.get('/v1/employees/transfer-companies')
+}
+
+/**
+ * ย้ายพนักงานไปบริษัทอื่น นับอายุงานต่อเนื่อง (POST /v1/employees/{id}/transfer · test-plan TR1–TR5)
+ * Backend ล้างทีม ตำแหน่ง ปฏิทินวันหยุด และผู้บังคับบัญชา ให้ HR บริษัทใหม่กำหนดที่หน้าแก้ไข
+ */
+export async function transferEmployee(id, { company_id, note = '' }) {
+  if (isDevMockEnabled) {
+    await delay(180)
+    const target = mockEmployees.find((e) => e.id === Number(id))
+    if (!target) {
+      throw new ApiError({ status: 404, code: 'EMPLOYEE_NOT_FOUND', message: EMPLOYEE_ERROR_MESSAGES.EMPLOYEE_NOT_FOUND })
+    }
+    const companyId = Number(company_id)
+    if (!companyId || companyId === target.org.company_id) {
+      throw new ApiError({
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        message: EMPLOYEE_ERROR_MESSAGES.VALIDATION_ERROR,
+        errors: { company_id: [companyId ? 'พนักงานสังกัดบริษัทนี้อยู่แล้ว กรุณาเลือกบริษัทอื่น' : 'กรุณาเลือกบริษัทที่จะย้ายไป'] },
+      })
+    }
+    const company = ((await listCompanies())?.data || []).find((c) => c.id === companyId)
+    const updated = {
+      ...target,
+      org: {
+        ...target.org,
+        company_id: companyId,
+        company_name: company?.name || target.org.company_name,
+        branch: company?.branch || '',
+        team_id: null,
+        team_name: '',
+        position_id: null,
+        position_name: '',
+      },
+      employment: { ...target.employment, calendar_id: null, calendar_name: '' },
+    }
+    mockEmployees = mockEmployees.map((e) => (e.id === target.id ? updated : e))
+    return {
+      data: toEmployeeDetail(updated, true),
+      message: `ย้าย ${target.employee_code} ไปบริษัท ${company?.name || ''} เรียบร้อยแล้ว อายุงานและทดลองงานนับต่อเนื่อง`,
+    }
+  }
+
+  return withUiDetail(
+    await callBackend(() => api.post(`/v1/employees/${id}/transfer`, { company_id: Number(company_id), note: note.trim() || null })),
+  )
+}
+
+/**
  * ลบพนักงานถาวรพร้อมข้อมูลทั้งหมด (DELETE /v1/employees/{id}) เฉพาะ Super admin
  * ห้ามลบตนเองและบัญชี Super admin · ต้องพิมพ์รหัสพนักงานให้ตรง (confirm_code) · รหัสที่ถูกลบนำไปใช้ใหม่ได้
  */
