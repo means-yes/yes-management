@@ -530,22 +530,32 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
 }
 
-.audit-date-range .input-control {
-  width: auto;
+.audit-date-range .input-control,
+.audit-date-range .date-input-wrap {
+  width: 156px;
   min-width: 148px;
+  flex: 0 0 auto;
 }
 
 .audit-date-sep {
   font-size: var(--text-xs);
   color: var(--text-muted);
   font-weight: 500;
+  flex-shrink: 0;
+}
+
+.audit-filter-bar .ui-select {
+  width: auto;
+  min-width: 170px;
+  flex: 0 0 auto;
 }
 
 .audit-filter-select {
-  width: auto;
+  width: 100%;
   min-width: 170px;
 }
 
@@ -829,9 +839,19 @@
   .audit-filter-search,
   .audit-date-range,
   .audit-date-range .input-control,
+  .audit-date-range .date-input-wrap,
+  .audit-filter-bar .ui-select,
   .audit-filter-select {
     width: 100%;
     min-width: 0;
+  }
+
+  .audit-date-range {
+    flex-wrap: wrap;
+  }
+
+  .audit-date-range .date-input-wrap {
+    flex: 1 1 140px;
   }
 
   /* Diff Modal แสดงเป็น Bottom Sheet ชิดขอบล่างบนมือถือ */
