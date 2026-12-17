@@ -72,7 +72,12 @@ export default {
       profile: 'Profile',
     },
     badges: {
+      leave: 'Pending leave requests: {count}',
+      approvals: 'Pending approvals: {count}',
+      probation: 'Probation due soon: {count}',
       assets: 'Pending asset requests: {count}',
+      users: 'Unverified accounts: {count}',
+      feedback: 'Open feedback posts: {count}',
     },
   },
   pageMeta: {

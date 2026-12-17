@@ -186,7 +186,11 @@ export default function ProbationPage() {
             },
             rules: { ...DEFAULT_META.rules, ...(response?.meta?.rules || {}) },
           });
-          updateNavBadge?.("/admin/probation", response?.meta?.kpi?.due_soon_count ?? 0);
+          const isUnfiltered =
+            (!isSuperAdmin || !companyId) && !stage && !nationality && !search.trim();
+          if (isUnfiltered) {
+            updateNavBadge?.("/admin/probation", response?.meta?.kpi?.due_soon_count ?? 0);
+          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -205,6 +209,8 @@ export default function ProbationPage() {
     };
   }, [
     effectiveCompanyId,
+    isSuperAdmin,
+    companyId,
     activeTab,
     stage,
     nationality,
@@ -228,7 +234,7 @@ export default function ProbationPage() {
     rules.probation_alert_days,
   );
 
-  const tabs = useMemo(
+  const primaryTabs = useMemo(
     () => [
       { id: "all", label: t("probation.tabAll"), count: counts.all },
       {
@@ -236,6 +242,13 @@ export default function ProbationPage() {
         label: t("probation.tabInProbation"),
         count: counts.in_probation,
       },
+      { id: "evaluated", label: t("probation.tabEvaluated"), count: counts.evaluated },
+    ],
+    [counts, t],
+  );
+
+  const subsetTabs = useMemo(
+    () => [
       { id: "due_soon", label: t("probation.tabDueSoon"), count: counts.due_soon },
       {
         id: "pre_probation",
@@ -244,7 +257,6 @@ export default function ProbationPage() {
           : t("probation.tabPreProbation"),
         count: counts.pre_probation,
       },
-      { id: "evaluated", label: t("probation.tabEvaluated"), count: counts.evaluated },
     ],
     [counts, rules.pre_probation_days, t],
   );
@@ -823,7 +835,7 @@ export default function ProbationPage() {
           role="tablist"
           aria-label={t("probation.tabsAria")}
         >
-          {tabs.map((tab) => {
+          {primaryTabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
@@ -832,6 +844,26 @@ export default function ProbationPage() {
                 role="tab"
                 aria-selected={isActive}
                 className={`prb-tab ${isActive ? "prb-tab--active" : ""}`}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setPage(1);
+                }}
+              >
+                <span>{tab.label}</span>
+                <span className="prb-tab__count">{tab.count}</span>
+              </button>
+            );
+          })}
+          <span className="prb-tabs__sep" aria-hidden="true" />
+          {subsetTabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`prb-tab prb-tab--subset ${isActive ? "prb-tab--active" : ""}`}
                 onClick={() => {
                   setActiveTab(tab.id);
                   setPage(1);

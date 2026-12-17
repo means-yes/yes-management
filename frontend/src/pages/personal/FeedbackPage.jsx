@@ -151,7 +151,8 @@ export default function FeedbackPage() {
             ...res.meta,
             counts: res.meta.counts || prev.counts,
           }))
-          if (isAdmin && res.meta.counts?.open !== undefined) {
+          const isUnfiltered = !searchQuery.trim() && !categoryFilter
+          if (isAdmin && isUnfiltered && res.meta.counts?.open !== undefined) {
             updateNavBadge?.('/admin/feedback', res.meta.counts.open)
           }
         }

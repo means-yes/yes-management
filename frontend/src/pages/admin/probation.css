@@ -337,6 +337,18 @@
   scrollbar-width: thin;
 }
 
+.prb-tabs__sep {
+  width: 1px;
+  height: 24px;
+  background: var(--border-strong);
+  margin: 0 var(--space-1);
+  flex-shrink: 0;
+}
+
+.prb-tab--subset {
+  border-style: dashed;
+}
+
 .prb-tab {
   min-height: var(--touch-target-min);
   padding: 0 var(--space-4);
