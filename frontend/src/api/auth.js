@@ -400,6 +400,7 @@ export async function changePassword({ current_password, password, password_conf
 
 export async function listUsers({
   search = '',
+  company_id = '',
   role = '',
   verified = '',
   active = '',
@@ -439,6 +440,10 @@ export async function listUsers({
       )
     }
 
+    if (company_id) {
+      filtered = filtered.filter((u) => Number(u.company_id) === Number(company_id))
+    }
+
     if (role) {
       filtered = filtered.filter((u) => u.role === role)
     }
@@ -475,6 +480,7 @@ export async function listUsers({
 
   const params = new URLSearchParams()
   if (search) params.set('q', search)
+  if (company_id) params.set('company_id', String(company_id))
   if (role) params.set('role', role)
   // หน้าจอใช้ verified/unverified และ active/inactive · Backend รับ email_verified=verified|pending และ active=active|inactive
   if (verified) params.set('email_verified', verified === 'unverified' ? 'pending' : verified)

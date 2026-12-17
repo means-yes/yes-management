@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
-import { listAdminAttendance, toMappedError } from '../../api/attendance.js'
+import { useOutletContext } from 'react-router-dom'
+import { listAdminAttendance, resetAllAttendances, toMappedError } from '../../api/attendance.js'
 import { listCompanies, listTeams } from '../../api/organization.js'
 import LateExemptionModal from '../../components/attendance/LateExemptionModal.jsx'
-import { DataTable, DateInput, ErrorMessage, StatusBadge, Toast, SelectDropdown } from '../../components/common/index.js'
+import {
+  ConfirmDialog,
+  DataTable,
+  DateInput,
+  ErrorMessage,
+  StatusBadge,
+  Toast,
+  SelectDropdown,
+} from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -23,6 +32,8 @@ const STATUS_VARIANTS = {
 export default function AdminAttendancePage() {
   const { user, role } = useAuth()
   const { t } = useLang()
+  const outletCtx = useOutletContext()
+  const setHeaderActions = outletCtx?.setHeaderActions
   const isSuperAdmin = role === ROLES.SA
   const canManageExemption = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
 
@@ -62,6 +73,23 @@ export default function AdminAttendancePage() {
     key: 0,
   })
   const [successBanner, setSuccessBanner] = useState('')
+  const [showResetConfirm, setShowResetConfirm] = useState(false)
+  const [resetting, setResetting] = useState(false)
+
+  useEffect(() => {
+    if (!setHeaderActions || !isSuperAdmin) return undefined
+    setHeaderActions(
+      <button
+        type="button"
+        className="btn btn-danger-outline btn-sm"
+        disabled={resetting}
+        onClick={() => setShowResetConfirm(true)}
+      >
+        {t('adminAttendance.resetAllBtn')}
+      </button>,
+    )
+    return () => setHeaderActions(null)
+  }, [setHeaderActions, isSuperAdmin, resetting, t])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -454,6 +482,42 @@ export default function AdminAttendancePage() {
         onClose={closeExemptModal}
         onExempted={handleExempted}
       />
+
+      {isSuperAdmin && (
+        <ConfirmDialog
+          open={showResetConfirm}
+          title={t('adminAttendance.resetAllTitle')}
+          description={t('adminAttendance.resetAllDesc')}
+          confirmLabel={
+            resetting ? t('adminAttendance.resetAllLoading') : t('adminAttendance.resetAllConfirm')
+          }
+          cancelLabel={t('common.cancel')}
+          variant="danger"
+          loading={resetting}
+          onCancel={() => {
+            if (!resetting) setShowResetConfirm(false)
+          }}
+          onConfirm={async () => {
+            setResetting(true)
+            setLoadError(null)
+            try {
+              const res = await resetAllAttendances({
+                date_from: dateFrom,
+                date_to: dateTo,
+                company_id: selectedCompany,
+              })
+              setShowResetConfirm(false)
+              setSuccessBanner(res?.message || t('adminAttendance.resetAllSuccess'))
+              await loadAttendance(1)
+            } catch (err) {
+              setShowResetConfirm(false)
+              setLoadError(toMappedError(err))
+            } finally {
+              setResetting(false)
+            }
+          }}
+        />
+      )}
     </div>
   )
 }

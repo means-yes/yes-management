@@ -839,6 +839,32 @@ export async function resetTestAttendance() {
   return api.post('/v1/dev/attendances/reset-today')
 }
 
+/** Super Admin: ล้างข้อมูลสถานะการ Check-in/out ของทุกคนตามวันที่/บริษัทที่เลือก (บันทึก AUDIT_LOG ฝั่ง Backend) */
+export async function resetAllAttendances({ date_from = '', date_to = '', company_id = '' } = {}) {
+  const payload = {}
+  if (date_from) payload.date_from = date_from
+  if (date_to) payload.date_to = date_to
+  if (company_id) payload.company_id = Number(company_id)
+
+  if (isDevMockEnabled) {
+    await delay(180)
+    const before = mockAdminRecords.length
+    mockAdminRecords = mockAdminRecords.filter((r) => {
+      if (company_id && Number(r.company_id) !== Number(company_id)) return true
+      if (date_from && r.work_date < date_from) return true
+      if (date_to && r.work_date > date_to) return true
+      return false
+    })
+    const deleted = before - mockAdminRecords.length
+    mockToday = { ...mockToday, id: null, check_in_at: null, check_out_at: null, status: 'not_checked_in' }
+    return {
+      message: `ล้างข้อมูลการลงเวลาเรียบร้อยแล้ว (${deleted} รายการ)`,
+      data: { deleted },
+    }
+  }
+  return api.post('/v1/attendances/reset', payload)
+}
+
 /**
  * ติดตามตำแหน่งต่อเนื่องก่อน check in (สถานะ GPS ในหน้าต่างเงื่อนไข และตำแหน่งล่าสุดให้ปุ่ม check in) · คืนฟังก์ชันหยุดติดตาม
  * onUpdate ได้ { latitude, longitude, accuracy_m, at } ทุกครั้งที่อุปกรณ์ส่งค่าใหม่ (ไม่ทิ้งค่าหยาบ ให้หน้าจอแสดงความแม่นยำเอง)

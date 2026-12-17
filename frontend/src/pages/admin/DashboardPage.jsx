@@ -576,7 +576,6 @@ export default function DashboardPage() {
     const pathMap = {
       'pending-approvals': '/admin/approvals',
       'probation-due': '/admin/probation',
-      'pending-asset-requests': '/admin/assets',
       'pending-setup': '/admin/users',
     }
     const counts = {
@@ -629,6 +628,7 @@ export default function DashboardPage() {
       on_time: t('attendance.status.on_time'),
       late: t('attendance.status.late'),
       absent_half_morning: t('attendance.status.absent_half_morning'),
+      absent: t('attendance.status.absent'),
       on_leave: t('attendance.status.on_leave'),
       not_checked_in: t('attendance.status.not_checked_in'),
     }),

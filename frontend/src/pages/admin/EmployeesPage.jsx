@@ -315,15 +315,21 @@ export default function EmployeesPage() {
     {
       key: 'employee',
       label: t('employees.colEmployee'),
-      render: (row) => (
-        <div className="emp-cell-stack">
-          <div className="emp-cell-row">
-            <span className="mono">{row.employee_code}</span>
-            <span className="emp-cell-title">{row.full_name_th}</span>
+      render: (row) => {
+        const nameTh = row.full_name_th?.trim() || ''
+        const nameEn = row.full_name_en?.trim() || ''
+        const primaryName = nameTh || nameEn || '-'
+        const secondaryName = nameTh && nameEn && nameEn !== nameTh ? nameEn : ''
+        return (
+          <div className="emp-cell-stack">
+            <div className="emp-cell-row">
+              <span className="mono">{row.employee_code}</span>
+              <span className="emp-cell-title">{primaryName}</span>
+            </div>
+            {secondaryName && <span className="emp-cell-sub">{secondaryName}</span>}
           </div>
-          <span className="emp-cell-sub">{row.full_name_en}</span>
-        </div>
-      ),
+        )
+      },
     },
     {
       key: 'nationality',
@@ -430,16 +436,6 @@ export default function EmployeesPage() {
                 {t('employees.resignBtn')}
               </button>
             )}
-            {/* ย้ายบริษัท นับอายุงานต่อเนื่อง (Backend ตรวจสิทธิ์ซ้ำ: HR และ Admin เฉพาะ Employee และ Lead) */}
-            {canManage && row.status === 'active' && !isSelf && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setTransferTarget(row)}
-              >
-                {t('employees.transferBtn')}
-              </button>
-            )}
             {canManage && row.status === 'resigned' && (
               <button
                 type="button"
@@ -447,16 +443,6 @@ export default function EmployeesPage() {
                 onClick={() => setRehireTarget(row)}
               >
                 {t('employees.rehireBtn')}
-              </button>
-            )}
-            {/* ลบถาวรเฉพาะ Super admin ไม่แสดงกับตนเองและบัญชี Super admin (Backend ตรวจซ้ำ) */}
-            {isSuperAdmin && !isSelf && row.account?.role !== ROLES.SA && (
-              <button
-                type="button"
-                className="btn btn-danger-solid btn-sm"
-                onClick={() => setDeleteTarget(row)}
-              >
-                {t('employees.forceDeleteBtn')}
               </button>
             )}
           </div>
@@ -477,7 +463,7 @@ export default function EmployeesPage() {
           <option value="">{t('employees.allCompanies')}</option>
           {companies.map((c) => (
             <option key={c.id} value={String(c.id)}>
-              {c.name} — {c.branch}
+              {c.branch ? `${c.name} — ${c.branch}` : c.name}
             </option>
           ))}
         </SelectDropdown>
@@ -658,10 +644,20 @@ export default function EmployeesPage() {
       <EmployeeDetailModal
         employeeId={selectedEmployeeId}
         canManage={canManage}
+        isSuperAdmin={isSuperAdmin}
+        currentUser={user}
         teams={teams}
         positions={positions}
         onClose={() => setSelectedEmployeeId(null)}
         onSaved={handleEmployeeSaved}
+        onRequestTransfer={(emp) => {
+          setSelectedEmployeeId(null)
+          setTransferTarget(emp)
+        }}
+        onRequestForceDelete={(emp) => {
+          setSelectedEmployeeId(null)
+          setDeleteTarget(emp)
+        }}
       />
 
       {/* Rehire Modal (รหัสเดิม รอบการจ้างใหม่) */}

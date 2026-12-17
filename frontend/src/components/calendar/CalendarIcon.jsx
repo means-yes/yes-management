@@ -3,15 +3,15 @@
  * type: ok, out, late, bad, leave, holiday, team (วันหยุดของสมาชิกทีม), birthday, today (ค่าอื่น = จุด)
  */
 export default function CalendarIcon({ type }) {
-  if (type === 'ok') {
+  if (type === 'ok' || type === 'out') {
     return (
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <polyline points="20 6 9 17 4 12" />
       </svg>
     )
   }
-  // check out ใช้ไอคอนออกจากประตู (ลูกศรออก) แยกรูปร่างจากเครื่องหมายถูกของ check in (17 ธ.ค. 2569)
-  if (type === 'out') {
+  // ออกก่อนเวลาใช้ไอคอนออกจากประตู (ลูกศรออก) แยกจากติ๊กถูกของการออกงานตรงเวลา
+  if (type === 'outEarly') {
     return (
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />

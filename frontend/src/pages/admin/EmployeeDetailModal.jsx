@@ -17,7 +17,10 @@ import {
 import { getSystemSettings } from '../../api/settings.js'
 import { DateInput, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
+import { ROLES } from '../../config/navigation.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import EmployeeQuickFillDialog from './EmployeeQuickFillDialog.jsx'
+import { parseEmployeeText } from './employeeQuickFill.js'
 
 const BASE_DETAIL_TABS = [
   { id: 'personal', labelKey: 'employees.detailModal.tabPersonal' },
@@ -67,6 +70,10 @@ function buildFormFromDetail(detail) {
     position_id: detail.org?.position_id ? String(detail.org.position_id) : '',
     location_id: detail.org?.location_id ? String(detail.org.location_id) : '',
     work_place: detail.org?.work_place || 'office',
+    require_attendance:
+      detail.org?.require_attendance !== false &&
+      detail.employment?.require_attendance !== false &&
+      detail.org?.work_place !== 'wfh',
     job_level: detail.org?.job_level || '',
     start_date: detail.org?.start_date || '',
     calendar_id: detail.employment?.calendar_id ? String(detail.employment.calendar_id) : '',
@@ -80,10 +87,14 @@ function buildFormFromDetail(detail) {
 export default function EmployeeDetailModal({
   employeeId,
   canManage,
+  isSuperAdmin = false,
+  currentUser = null,
   teams = [],
   positions = [],
   onClose,
   onSaved,
+  onRequestTransfer,
+  onRequestForceDelete,
 }) {
   if (!employeeId) return null
   return (
@@ -91,10 +102,14 @@ export default function EmployeeDetailModal({
       key={employeeId}
       employeeId={employeeId}
       canManage={canManage}
+      isSuperAdmin={isSuperAdmin}
+      currentUser={currentUser}
       teams={teams}
       positions={positions}
       onClose={onClose}
       onSaved={onSaved}
+      onRequestTransfer={onRequestTransfer}
+      onRequestForceDelete={onRequestForceDelete}
     />
   )
 }
@@ -102,10 +117,14 @@ export default function EmployeeDetailModal({
 function EmployeeDetailModalContent({
   employeeId,
   canManage,
+  isSuperAdmin,
+  currentUser,
   teams,
   positions,
   onClose,
   onSaved,
+  onRequestTransfer,
+  onRequestForceDelete,
 }) {
   const { t } = useLang()
   // ตัวเลือกจาก Backend (GET /v1/employees/options) ไม่ hard-code ในหน้าจอ · แสดงผลเป็น text ตามภาษาที่เลือก
@@ -134,6 +153,8 @@ function EmployeeDetailModalContent({
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
+  const [showQuickFill, setShowQuickFill] = useState(false)
+  const [fillSummary, setFillSummary] = useState(null)
 
   // State สำหรับแท็บที่ 4: โควตาวันลา (เฉพาะ canManage === true)
   const [adjustTarget, setAdjustTarget] = useState(null)
@@ -160,13 +181,13 @@ function EmployeeDetailModalContent({
   useEffect(() => {
     closeBtnRef.current?.focus()
     function handleKeyDown(event) {
-      if (event.key === 'Escape' && !isBusy) {
+      if (event.key === 'Escape' && !isBusy && !showQuickFill) {
         onClose?.()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isBusy, onClose])
+  }, [isBusy, showQuickFill, onClose])
 
   useEffect(() => {
     let cancelled = false
@@ -222,6 +243,73 @@ function EmployeeDetailModalContent({
     setActiveTab(nextTab)
     setRevealSensitive(false)
   }
+
+  /** กระจายข้อความที่วางลงช่องที่ตรงกัน (เหมือนหน้า Add Employee) */
+  function handleApplyQuickFill(text) {
+    const { values: parsed } = parseEmployeeText(text, {
+      teams: companyTeams,
+      positions: companyPositions,
+    })
+    const values = { ...parsed }
+    if (values.title_prefix && !TITLE_PREFIX_OPTIONS.includes(values.title_prefix)) delete values.title_prefix
+    if (values.gender && GENDER_OPTIONS.length && !GENDER_OPTIONS.some((o) => o.value === values.gender)) {
+      delete values.gender
+    }
+    if (values.email) {
+      values.work_email = values.email
+      delete values.email
+    }
+
+    const allowedKeys = form ? new Set(Object.keys(form)) : new Set()
+    const filtered = {}
+    for (const [key, value] of Object.entries(values)) {
+      if (key === 'registered_address' || key === 'current_address' || allowedKeys.has(key)) {
+        filtered[key] = value
+      }
+    }
+
+    const filledKeys = Object.entries(filtered).flatMap(([key, value]) =>
+      key === 'registered_address' || key === 'current_address'
+        ? Object.keys(value).map((sub) => `${key}.${sub}`)
+        : [key],
+    )
+    if (filledKeys.length === 0) return 0
+
+    setShowQuickFill(false)
+    setFillSummary(filledKeys)
+    setForm((prev) => {
+      if (!prev) return prev
+      const next = { ...prev }
+      for (const [key, value] of Object.entries(filtered)) {
+        if (key === 'registered_address' || key === 'current_address') continue
+        next[key] = value
+      }
+      if (filtered.registered_address) {
+        next.registered_address = { ...prev.registered_address, ...filtered.registered_address }
+      }
+      if (filtered.current_address) {
+        next.current_address = { ...prev.current_address, ...filtered.current_address }
+      }
+      return next
+    })
+    return filledKeys.length
+  }
+
+  const isSelf =
+    Boolean(detail) &&
+    (detail.account?.id === currentUser?.id ||
+      detail.user_id === currentUser?.id ||
+      detail.employee_code === currentUser?.employee_code)
+  const canTransfer =
+    canManage &&
+    detail?.status === 'active' &&
+    !isSelf &&
+    typeof onRequestTransfer === 'function'
+  const canForceDelete =
+    isSuperAdmin &&
+    !isSelf &&
+    detail?.account?.role !== ROLES.SA &&
+    typeof onRequestForceDelete === 'function'
 
   function handleTabKeyDown(event, index) {
     if (event.key === 'ArrowRight') {
@@ -426,6 +514,7 @@ function EmployeeDetailModalContent({
           // ไม่ผูกจุดลงเวลารายคน check in ได้ทุกจุดของบริษัท
           location_id: null,
           work_place: form.work_place,
+          require_attendance: form.work_place === 'wfh' ? false : Boolean(form.require_attendance),
           job_level: form.job_level.trim(),
           start_date: form.start_date,
         },
@@ -500,7 +589,11 @@ function EmployeeDetailModalContent({
         <div className="emp-modal-head">
           <div>
             <h2 id={titleId} className="emp-modal-title">
-              <span>{detail?.full_name_th || t('employees.detailModal.titleFallback')}</span>
+              <span>
+                {detail?.full_name_th?.trim() ||
+                  detail?.full_name_en?.trim() ||
+                  t('employees.detailModal.titleFallback')}
+              </span>
               {detail?.employee_code && (
                 <StatusBadge variant="neutral" label={detail.employee_code} showDot={false} />
               )}
@@ -510,11 +603,54 @@ function EmployeeDetailModalContent({
             </h2>
             {detail && (
               <p className="emp-modal-sub">
-                {detail.full_name_en} · {detail.org?.company_name} · {detail.org?.team_name} ·{' '}
-                {detail.org?.position_name}
+                {[
+                  detail.full_name_th?.trim() && detail.full_name_en?.trim() !== detail.full_name_th?.trim()
+                    ? detail.full_name_en?.trim()
+                    : null,
+                  detail.org?.company_name,
+                  detail.org?.team_name,
+                  detail.org?.position_name,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
             )}
           </div>
+          {!loading && !loadError && detail && (
+            <div className="emp-actions">
+              {canManage && form && activeTab !== 'leave-quota' && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setShowQuickFill(true)}
+                  aria-haspopup="dialog"
+                  disabled={isBusy}
+                >
+                  {t('employees.createForm.quickFillBtn')}
+                </button>
+              )}
+              {canTransfer && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => onRequestTransfer(detail)}
+                  disabled={isBusy}
+                >
+                  {t('employees.transferBtn')}
+                </button>
+              )}
+              {canForceDelete && (
+                <button
+                  type="button"
+                  className="btn btn-danger-solid btn-sm"
+                  onClick={() => onRequestForceDelete(detail)}
+                  disabled={isBusy}
+                >
+                  {t('employees.forceDeleteBtn')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {loading && (
@@ -558,6 +694,21 @@ function EmployeeDetailModalContent({
 
             {activeTab !== 'leave-quota' ? (
               <form onSubmit={handleSave} className="lq-stack" noValidate>
+                {fillSummary && (
+                  <div className="lq-banner lq-banner--success" role="status">
+                    <span>
+                      {t('employees.createForm.fillSummaryTitle', { count: fillSummary.length })}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setFillSummary(null)}
+                    >
+                      {t('common.close')}
+                    </button>
+                  </div>
+                )}
+
                 {saveError && (
                   <ErrorMessage
                     title={t('employees.detailModal.saveError')}
@@ -1130,7 +1281,11 @@ function EmployeeDetailModalContent({
                       className="input-control"
                       value={form.work_place}
                       disabled={!canManage}
-                      onChange={(e) => updateField('work_place', e.target.value)}
+                      onChange={(e) => {
+                        const nextPlace = e.target.value
+                        updateField('work_place', nextPlace)
+                        if (nextPlace === 'wfh') updateField('require_attendance', false)
+                      }}
                     >
                       {(empOptions.work_places.length ? empOptions.work_places : [{ value: 'office', text: t('employeeOptions.work_places.office') }]).map((o) => (
                         <option key={o.value} value={o.value}>
@@ -1139,6 +1294,27 @@ function EmployeeDetailModalContent({
                             : o.text}
                         </option>
                       ))}
+                    </SelectDropdown>
+                  </FormField>
+
+                  <FormField
+                    label={t('employees.createForm.requireAttendanceLabel')}
+                    htmlFor={`${baseId}-o-req-att`}
+                    helperText={
+                      form.work_place === 'wfh'
+                        ? t('employees.createForm.requireAttendanceWfhNote')
+                        : t('employees.createForm.requireAttendanceHelper')
+                    }
+                  >
+                    <SelectDropdown
+                      id={`${baseId}-o-req-att`}
+                      className="input-control"
+                      value={form.work_place === 'wfh' ? 'no' : form.require_attendance ? 'yes' : 'no'}
+                      disabled={!canManage || form.work_place === 'wfh'}
+                      onChange={(e) => updateField('require_attendance', e.target.value === 'yes')}
+                    >
+                      <option value="yes">{t('employees.createForm.requireAttendanceYes')}</option>
+                      <option value="no">{t('employees.createForm.requireAttendanceNo')}</option>
                     </SelectDropdown>
                   </FormField>
 
@@ -1510,6 +1686,12 @@ function EmployeeDetailModalContent({
           </div>
         )}
       </div>
+
+      <EmployeeQuickFillDialog
+        open={showQuickFill}
+        onApply={handleApplyQuickFill}
+        onClose={() => setShowQuickFill(false)}
+      />
     </div>
   )
 }

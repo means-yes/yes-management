@@ -18,3 +18,13 @@ createRoot(document.getElementById('root')).render(
     <App />
   </StrictMode>,
 )
+
+// ลงทะเบียน Lightweight Service Worker เพื่อให้ติดตั้งเป็น PWA ได้ (ไม่แคช /api/* และ /sanctum/*)
+if (
+  'serviceWorker' in navigator &&
+  (import.meta.env.PROD || ['localhost', '127.0.0.1'].includes(window.location.hostname))
+) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {})
+  })
+}

@@ -1118,6 +1118,7 @@
 }
 
 .date-input-wrap__btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1129,25 +1130,46 @@
   color: var(--text-muted);
   cursor: pointer;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  flex-shrink: 0;
+  overflow: hidden;
 }
 
-.date-input-wrap__btn:hover:not(:disabled) {
+.date-input-wrap:not(.date-input-wrap--disabled) .date-input-wrap__btn:hover {
   color: var(--text-primary);
   background-color: var(--bg-sidebar-hover);
 }
 
-.date-input-wrap__btn:focus-visible {
+.date-input-wrap__btn:focus-within {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
 
 .date-input-wrap__native {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
-  pointer-events: none;
-  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.date-input-wrap__native:disabled {
+  cursor: not-allowed;
+}
+
+.date-input-wrap__native::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 /* ================= Unified Toast Notification / Snackbar ================= */
