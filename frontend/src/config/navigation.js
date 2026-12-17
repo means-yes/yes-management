@@ -55,6 +55,13 @@ export const PERSONAL_NAV_GROUPS = [
         roles: ALL_ROLES,
       },
       {
+        path: '/feedback',
+        label: 'Feedback',
+        labelKey: 'nav.items.feedback',
+        icon: 'messageSquare',
+        roles: ALL_ROLES,
+      },
+      {
         path: '/profile',
         label: 'Profile',
         labelKey: 'nav.items.profile',
@@ -165,6 +172,13 @@ export const ADMIN_NAV_GROUPS = [
         roles: HR_UP,
       },
       {
+        path: '/admin/feedback',
+        label: 'Feedback',
+        labelKey: 'nav.items.feedback',
+        icon: 'messageSquare',
+        roles: ADMIN_UP,
+      },
+      {
         path: '/admin/settings',
         label: 'System Settings',
         labelKey: 'nav.items.settings',
@@ -204,6 +218,10 @@ const PAGE_META = {
   '/my-assets': {
     title: 'My Assets',
     subtitle: 'View assigned assets and submit borrow, return, or replace requests',
+  },
+  '/feedback': {
+    title: 'Feedback Board',
+    subtitle: 'Report bugs, suggest new features, and track progress from the admin team',
   },
   '/profile': {
     title: 'Profile',
@@ -248,6 +266,10 @@ const PAGE_META = {
   '/admin/notifications': {
     title: 'Notifications',
     subtitle: 'Automated notification history and alert rules',
+  },
+  '/admin/feedback': {
+    title: 'Feedback Board',
+    subtitle: 'Review user feedback, update status, and pin important announcements',
   },
   '/admin/organization': {
     title: 'Organization',
