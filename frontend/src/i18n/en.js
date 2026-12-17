@@ -1118,6 +1118,8 @@ export default {
     watchlistTitle: 'Late Watchlist',
     watchlistSub: 'Every {threshold} accumulated lates count as 1 half-day absence',
     watchlistCount: '{count} · {converted} absent',
+    watchlistTimes: '{count} times',
+    watchlistAbsent: 'Absent {count}',
     watchlistEmpty: 'No employees on the watchlist.',
     colAccumulated: 'Accumulated',
     inspectBtn: 'Inspect',

@@ -1179,21 +1179,21 @@ export default function DashboardPage() {
           <AttendanceAreaChart history={history} ariaLabel={t('dashboard.historyTitle')} />
         </div>
 
-        <div className="dash-card">
-          <div className="dash-card__head">
-            <div>
+        <div className="dash-card dash-card--watchlist">
+          <div className="dash-card__head dash-watch-head">
+            <div className="dash-watch-head__row">
               <h2 className="dash-card__title">{t('dashboard.watchlistTitle')}</h2>
-              <p className="dash-muted">
-                {t('dashboard.watchlistSub', { threshold: lateThreshold })}
-              </p>
+              <StatusBadge
+                variant="danger"
+                label={t('dashboard.peopleUnit', { count: watchlist.length })}
+              />
             </div>
-            <StatusBadge
-              variant="danger"
-              label={t('dashboard.peopleUnit', { count: watchlist.length })}
-            />
+            <p className="dash-muted">
+              {t('dashboard.watchlistSub', { threshold: lateThreshold })}
+            </p>
           </div>
 
-          <div className="dash-table-scroll">
+          <div className="dash-table-scroll dash-watch-desktop">
             <table className="dash-table">
               <thead>
                 <tr>
@@ -1260,6 +1260,68 @@ export default function DashboardPage() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          <div className="dash-watch-mobile">
+            {watchlist.length === 0 ? (
+              <p className="dash-empty-cell">{t('dashboard.watchlistEmpty')}</p>
+            ) : (
+              watchlist.map((w) => {
+                const converted = w.converted_absences ?? Math.floor(w.late_count / lateThreshold)
+                const remainder = w.remainder ?? w.late_count % lateThreshold
+                const filledDots = converted > 0 && remainder === 0 ? lateThreshold : remainder
+                const isCrit = converted > 0 || remainder >= lateThreshold - 1
+                return (
+                  <article key={w.employee_id} className="dash-watch-card">
+                    <div className="dash-watch-card__top">
+                      <div className="dash-watch-card__info">
+                        <strong className="dash-watch-card__name">{w.full_name}</strong>
+                        {w.team_name && (
+                          <span className="dash-watch-card__team">{w.team_name}</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="dash-watch-card__btn"
+                        onClick={() => setInspectTarget(w)}
+                      >
+                        {t('dashboard.inspectBtn')}
+                      </button>
+                    </div>
+                    <div className="dash-watch-card__foot">
+                      <span className="dash-watch-card__pips" aria-hidden="true">
+                        {Array.from({ length: lateThreshold }, (_, idx) => (
+                          <span
+                            key={idx}
+                            className={`dash-watch-card__pip${
+                              idx < filledDots
+                                ? isCrit
+                                  ? ' dash-watch-card__pip--crit'
+                                  : ' dash-watch-card__pip--warn'
+                                : ''
+                            }`}
+                          />
+                        ))}
+                      </span>
+                      <div className="dash-watch-card__stats">
+                        <span className={`dash-watch-card__times dash-text--${isCrit ? 'danger' : 'warning'}`}>
+                          {t('dashboard.watchlistTimes', { count: w.late_count })}
+                        </span>
+                        {converted > 0 ? (
+                          <span className="dash-watch-card__absent-pill">
+                            {t('dashboard.watchlistAbsent', { count: converted })}
+                          </span>
+                        ) : (
+                          <span className="dash-watch-card__absent-zero">
+                            · {t('dashboard.watchlistAbsent', { count: 0 })}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                )
+              })
+            )}
           </div>
 
           {(data?.upcoming_events?.length || 0) > 0 && (

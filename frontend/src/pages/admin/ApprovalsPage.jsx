@@ -503,10 +503,11 @@ export default function ApprovalsPage() {
       )}
 
       {meta && (
-        <section className="att-kpis" aria-label={t('approvals.kpiAria')}>
+        <section className="att-kpis apr-kpis" aria-label={t('approvals.kpiAria')}>
           <Kpi label={t('approvals.kpiTotal')} value={filterTotal} tone="info" />
           <Kpi label={t('approvals.kpiLeave')} value={leaveCount} tone="warning" />
           <Kpi label={t('approvals.kpiTime')} value={timeCount} tone="success" />
+          <Kpi label={t('approvals.tabEarlyLeave')} value={tabEarlyLeaveCount} tone="warning" />
           <Kpi
             label={t('approvals.kpiOverdue')}
             value={overdueCount}

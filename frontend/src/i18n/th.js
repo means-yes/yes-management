@@ -1125,6 +1125,8 @@ export default {
     watchlistTitle: 'เฝ้าระวังการสาย',
     watchlistSub: 'สายสะสมทุก {threshold} ครั้งนับเป็นขาดครึ่งเช้า 1 ครั้งตามกติกาบริษัท',
     watchlistCount: '{count} ครั้ง · ขาด {converted}',
+    watchlistTimes: '{count} ครั้ง',
+    watchlistAbsent: 'ขาด {count}',
     watchlistEmpty: 'ไม่มีพนักงานในกลุ่มเฝ้าระวัง',
     colAccumulated: 'สะสม',
     inspectBtn: 'ตรวจสอบ',
