@@ -81,6 +81,15 @@
 | AP3 | Admin, HR, Lead, Employee หรือ HR บริษัทอื่นเรียก (ทั้ง `dry_run` และลบจริง) · ยังไม่เข้าระบบ | 403 `FORBIDDEN` ไม่มีข้อมูลถูกลบและไม่บันทึก AUDIT_LOG · 401 |
 | AP4 | ไม่ส่งวันที่ · วันที่สิ้นสุดก่อนวันเริ่ม · บริษัทที่ไม่มี · ไม่ส่ง `confirm` หรือส่ง false · ช่วงที่ไม่มีข้อมูล | 422 `VALIDATION_FAILED` ทุกกรณีและไม่ลบ · ช่วงที่ไม่มีข้อมูลสำเร็จโดยลบ 0 รายการ |
 
+### พนักงานที่ไม่ต้องลงเวลา (Feature 3, 4, 12 · เพิ่ม 17 ธ.ค. 2569 ผู้ดูแลโครงการตัดสิน · `AttendanceTest.php`, `DashboardTest.php`, `EmployeeCreateTest.php`)
+
+| # | เงื่อนไข | ผลที่คาด |
+|---|---|---|
+| RA1 | พนักงาน Work From Home (`require_attendance` ยังเป็น true) เปิดหน้าลงเวลาและกด check in 09:35 จาก IP ภายนอก | `meta.require_attendance` = false · check in ได้ 422 `ATTENDANCE_NOT_REQUIRED` · ไม่มีแถว ATTENDANCE จึงไม่นับสาย (แทนกรณีเดิมที่ WFH check in ได้และนับสาย) |
+| RA2 | พนักงานที่ทำงานที่บริษัทตั้ง `require_attendance` = false แล้วกด check in · ตั้งกลับเป็น true แล้วกดอีกครั้งในจุดลงเวลา | 422 `ATTENDANCE_NOT_REQUIRED` · สำเร็จ (201) `on_time` และ `meta.require_attendance` กลับเป็น true |
+| RA3 | Dashboard วันที่ Super admin เป็น WFH และ HR ตั้งไม่ต้องลงเวลา โดยทั้งคู่ไม่มีแถวการลงเวลา · ต่อมา HR มีแถวการลงเวลาของวันนั้น | ไม่นับทั้งสองคน (`total` 3, `not_checked_in` 0) · แถวที่มีอยู่นับตามปกติ (`total` 4) |
+| RA4 | สร้างพนักงานโดยไม่ส่ง `employment.require_attendance` · ส่ง false · แก้ไขโดยไม่ส่งค่า · WFH ที่ส่ง true · ส่งค่า "maybe" | ค่าเริ่มต้น true · บันทึก false · คงค่าเดิม · `require_attendance` true แต่ `requires_attendance` false · 422 `employment.require_attendance` |
+
 ### องค์กร (Feature 2 · เพิ่ม 17 ธ.ค. 2569 · `CompanyTest.php`)
 
 | # | เงื่อนไข | ผลที่คาด |

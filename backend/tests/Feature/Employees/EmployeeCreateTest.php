@@ -283,6 +283,39 @@ class EmployeeCreateTest extends EmployeeTestCase
             ->assertStatus(422)->assertJsonValidationErrors(['employment.work_place']);
     }
 
+    public function test_ra4_require_attendance_is_saved_kept_and_validated(): void
+    {
+        // ไม่ส่งมา = ต้องลงเวลา (ค่าเริ่มต้น)
+        $id = $this->as('hr')->postJson('/api/v1/employees', $this->payload())->assertCreated()->json('data.id');
+        $this->assertTrue(EmployeeOrg::where('employee_id', $id)->value('require_attendance'));
+        $this->as('hr')->getJson("/api/v1/employees/{$id}")->assertOk()
+            ->assertJsonPath('data.employment.require_attendance', true)
+            ->assertJsonPath('data.employment.requires_attendance', true);
+
+        // ยกเว้นการลงเวลา
+        $id = $this->as('hr')->postJson('/api/v1/employees', $this->payload(null, ['employment' => ['require_attendance' => false]]))
+            ->assertCreated()->json('data.id');
+        $this->as('hr')->getJson("/api/v1/employees/{$id}")->assertOk()
+            ->assertJsonPath('data.employment.require_attendance', false)
+            ->assertJsonPath('data.employment.requires_attendance', false);
+
+        // แก้ไขโดยไม่ส่งค่า = คงค่าเดิม
+        $edit = $this->payload();
+        unset($edit['employment']['role_code']); // role แก้ที่หน้าบัญชีผู้ใช้ ห้ามส่งตอนแก้ไขพนักงาน
+        $this->as('hr')->putJson("/api/v1/employees/{$id}", $edit)->assertOk();
+        $this->assertFalse(EmployeeOrg::where('employee_id', $id)->value('require_attendance'));
+
+        // Work From Home ไม่ต้องลงเวลาเสมอ แม้ตั้งค่าไว้ว่าต้องลงเวลา
+        $id = $this->as('hr')->postJson('/api/v1/employees', $this->payload(null, ['employment' => ['work_place' => 'wfh', 'require_attendance' => true]]))
+            ->assertCreated()->json('data.id');
+        $this->as('hr')->getJson("/api/v1/employees/{$id}")->assertOk()
+            ->assertJsonPath('data.employment.require_attendance', true)
+            ->assertJsonPath('data.employment.requires_attendance', false);
+
+        $this->as('hr')->postJson('/api/v1/employees', $this->payload(null, ['employment' => ['require_attendance' => 'maybe']]))
+            ->assertStatus(422)->assertJsonValidationErrors(['employment.require_attendance']);
+    }
+
     public function test_profile_includes_gender_label_for_own_profile_page(): void
     {
         // Employee และ Lead เรียก /employees/options ไม่ได้ จึงส่งชื่อเพศมากับข้อมูลโปรไฟล์ของตนเอง

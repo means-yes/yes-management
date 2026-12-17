@@ -218,6 +218,7 @@ const ATTENDANCE_ERROR_MAP = {
   INVALID_OFFICE_IP:
     'ไม่ได้เชื่อมต่อผ่านเครือข่าย Wi-Fi ของสำนักงาน กรุณาปิดอินเทอร์เน็ตมือถือและเชื่อมต่อ Wi-Fi บริษัท',
   ALREADY_CHECKED_IN: 'ท่านได้บันทึกเวลาเข้างานของวันนี้เรียบร้อยแล้ว',
+  ATTENDANCE_NOT_REQUIRED: 'ท่านได้รับการยกเว้นการลงเวลาเข้า-ออกงาน จึงไม่ต้อง check in',
   NOT_CHECKED_IN: 'ไม่พบข้อมูลการลงเวลาเข้างานของวันนี้ จึงไม่สามารถบันทึกเวลาออกงานได้',
   TIME_CORRECTION_DUPLICATE: 'มีคำขอแก้ไขเวลาที่อยู่ระหว่างรออนุมัติสำหรับวันที่นี้แล้ว',
   EXEMPTION_REASON_REQUIRED: 'กรุณาระบุเหตุผลเหตุสุดวิสัยสำหรับการยกเว้นการสายรายการนี้',
@@ -285,6 +286,8 @@ const MOCK_RULES = {
   late_threshold_count: 3,
   late_cycle: 'calendar_year',
   radius_m: 100,
+  work_place: 'office',
+  require_attendance: true,
   // dev mock เทียบเท่า APP_ENV=local จึงเปิดเครื่องมือทดสอบเวลา · เวลาเซิร์ฟเวอร์ และเวลา check in / out ใช้เวลาของวันจากเวลาทดสอบ
   // (17 ธ.ค. 2569 · ดู mockNowHm) ส่วนวันที่และสถานะสายของ mock ไม่เปลี่ยนตามเวลา
   test_tools: true,
@@ -625,8 +628,10 @@ function rulesFromMeta(meta) {
     // วันหยุดตามปฏิทินของพนักงาน: Backend ปิด check in และ check out (HOLIDAY_NO_ATTENDANCE)
     is_holiday: Boolean(meta?.is_holiday),
     holiday_name: meta?.holiday_name ?? null,
-    // office = check in ต้องผ่าน Wi-Fi + GPS ของจุดลงเวลา · wfh = Work From Home ไม่ตรวจจุด (ทีมตกลง 11 ธ.ค. 2569)
+    // office = check in ต้องผ่าน Wi-Fi + GPS ของจุดลงเวลา · wfh = Work From Home
     work_place: meta?.work_place ?? 'office',
+    // false = Work From Home หรือยกเว้นการลงเวลา: ไม่มีปุ่ม check in และ Backend ปิด check in (17 ธ.ค. 2569)
+    require_attendance: meta?.require_attendance !== false,
     // จุด check in ของพนักงาน (ชื่อ พิกัด รัศมี สวิตช์ require_ip / require_gps) · รัศมีแสดงเป็นตัวเลขเมื่อมีจุดเดียว
     checkin_locations: meta?.checkin_locations ?? [],
     radius_m: meta?.checkin_locations?.length === 1 ? meta.checkin_locations[0].radius_m : null,
@@ -837,32 +842,6 @@ export async function resetTestAttendance() {
     return { message: deleted ? 'ล้างการลงเวลาแล้ว' : 'ยังไม่มีการลงเวลา', data: { deleted } }
   }
   return api.post('/v1/dev/attendances/reset-today')
-}
-
-/** Super Admin: ล้างข้อมูลสถานะการ Check-in/out ของทุกคนตามวันที่/บริษัทที่เลือก (บันทึก AUDIT_LOG ฝั่ง Backend) */
-export async function resetAllAttendances({ date_from = '', date_to = '', company_id = '' } = {}) {
-  const payload = {}
-  if (date_from) payload.date_from = date_from
-  if (date_to) payload.date_to = date_to
-  if (company_id) payload.company_id = Number(company_id)
-
-  if (isDevMockEnabled) {
-    await delay(180)
-    const before = mockAdminRecords.length
-    mockAdminRecords = mockAdminRecords.filter((r) => {
-      if (company_id && Number(r.company_id) !== Number(company_id)) return true
-      if (date_from && r.work_date < date_from) return true
-      if (date_to && r.work_date > date_to) return true
-      return false
-    })
-    const deleted = before - mockAdminRecords.length
-    mockToday = { ...mockToday, id: null, check_in_at: null, check_out_at: null, status: 'not_checked_in' }
-    return {
-      message: `ล้างข้อมูลการลงเวลาเรียบร้อยแล้ว (${deleted} รายการ)`,
-      data: { deleted },
-    }
-  }
-  return api.post('/v1/attendances/reset', payload)
 }
 
 /**
@@ -1234,7 +1213,13 @@ export async function purgeAttendance({ date_from, date_to, company_id = '', dry
     const inScope = (r) =>
       r.work_date >= date_from && r.work_date <= date_to && (!company_id || Number(r.company_id) === Number(company_id))
     const count = mockAdminRecords.filter(inScope).length
-    if (!dry_run) mockAdminRecords = mockAdminRecords.filter((r) => !inScope(r))
+    if (!dry_run) {
+      mockAdminRecords = mockAdminRecords.filter((r) => !inScope(r))
+      // การลงเวลาวันนี้ของผู้ใช้จำลอง (บริษัท 1) อยู่ในช่วงที่ล้าง: การ์ด check in กลับเป็นยังไม่ check in เหมือน Backend จริงที่ลบแถวแล้ว
+      if (inScope({ work_date: mockToday.work_date, company_id: 1 })) {
+        mockToday = { ...mockToday, id: null, check_in_at: null, check_out_at: null, status: 'not_checked_in' }
+      }
+    }
     const data = {
       date_from,
       date_to,

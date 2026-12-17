@@ -209,6 +209,8 @@ class EmployeeValidator
             // ไม่บังคับแล้ว เพราะ check in ได้ทุกจุดของบริษัท · ยังรับค่าจากหน้าเว็บรุ่นเก่าได้แต่ไม่เก็บ (EmployeeWriter)
             'employment.location_id' => ['nullable', 'integer', $inCompany('office_locations')],
             'employment.work_place' => ['nullable', Rule::in(array_keys(EmployeeOptions::WORK_PLACES))],
+            // ต้องลงเวลาหรือไม่ (17 ธ.ค. 2569) ไม่ส่งมา = คงค่าเดิม หรือต้องลงเวลาสำหรับพนักงานใหม่ · Work From Home ไม่ต้องลงเวลาเสมอ
+            'employment.require_attendance' => ['sometimes', 'nullable', 'boolean'],
             'employment.job_level' => [$orgPresence, Rule::in(array_keys(EmployeeOptions::JOB_LEVELS))],
             'employment.start_date' => ['required', 'date_format:Y-m-d'],
             'employment.supervisor_id' => ['nullable', 'integer'],
@@ -298,6 +300,7 @@ class EmployeeValidator
             'max' => ':attributeยาวเกินกำหนด',
             'email' => 'รูปแบบ:attributeไม่ถูกต้อง',
             'date_format' => 'รูปแบบ:attributeไม่ถูกต้อง',
+            'boolean' => ':attributeไม่ถูกต้อง กรุณาเลือกจากรายการ',
             'prohibited' => 'แก้ role ที่หน้าบัญชีผู้ใช้และ Role แทน',
             'contact.email.unique' => 'อีเมลบริษัทนี้มีบัญชีอยู่แล้ว',
             'profile.national_id.regex' => 'เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก',
@@ -331,7 +334,7 @@ class EmployeeValidator
             'emergency_contacts.*.last_name' => 'นามสกุลผู้ติดต่อกรณีฉุกเฉิน', 'emergency_contacts.*.relationship' => 'ความสัมพันธ์',
             'emergency_contacts.*.phone' => 'เบอร์โทรผู้ติดต่อกรณีฉุกเฉิน',
             'employment' => 'ข้อมูลการจ้างงาน', 'employment.company_id' => 'บริษัท', 'employment.position_id' => 'ตำแหน่งงาน',
-            'employment.team_id' => 'ทีม', 'employment.location_id' => 'จุดลงเวลา', 'employment.work_place' => 'สถานที่ทำงาน', 'employment.job_level' => 'ระดับตำแหน่ง',
+            'employment.team_id' => 'ทีม', 'employment.location_id' => 'จุดลงเวลา', 'employment.work_place' => 'สถานที่ทำงาน', 'employment.require_attendance' => 'เงื่อนไขการลงเวลา', 'employment.job_level' => 'ระดับตำแหน่ง',
             'employment.start_date' => 'วันเริ่มงาน', 'employment.supervisor_id' => 'ผู้บังคับบัญชา', 'employment.calendar_id' => 'ปฏิทินวันหยุด',
             'employment.employee_type' => 'ประเภทพนักงาน', 'employment.employment_type' => 'ประเภทการจ้าง',
             'employment.manpower_type' => 'ประเภทกำลังคน', 'employment.contract_end_date' => 'วันสิ้นสุดสัญญาจ้าง',

@@ -17,6 +17,26 @@ async function openAddEmployeeForm(page) {
   return form
 }
 
+// เปิดหน้าต่างรายละเอียดของพนักงานคนแรกที่มีปุ่มตาม actionName (Super admin และตนเองไม่มีปุ่มลบหรือย้าย)
+async function openDetailWithAction(page, actionName) {
+  const rows = page.locator('tbody tr').filter({ has: page.locator('.mono') })
+  await expect(rows.first()).toBeVisible()
+  const count = await rows.count()
+  for (let i = 0; i < count; i += 1) {
+    const row = rows.nth(i)
+    const code = (await row.locator('.mono').first().innerText()).trim()
+    await row.getByRole('button', { name: /ดู \/ แก้ไข|ดูข้อมูล|View|Edit/i }).first().click()
+    const detail = page.getByRole('dialog')
+    await expect(detail).toBeVisible()
+    await expect(detail.locator('.data-table__state')).toHaveCount(0)
+    const button = detail.getByRole('button', { name: actionName })
+    if (await button.count()) return { code, button }
+    await page.keyboard.press('Escape')
+    await expect(detail).toHaveCount(0)
+  }
+  throw new Error(`ไม่พบพนักงานที่มีปุ่ม ${actionName}`)
+}
+
 test.describe('Flow 2: Employees & Add Employee form', () => {
   test('moves through every step without filling any field', async ({ page }) => {
     const form = await openAddEmployeeForm(page)
@@ -234,10 +254,8 @@ test.describe('Flow 2: Employees & Add Employee form', () => {
     const form = await openAddEmployeeForm(page)
     await form.getByRole('button', { name: /กลับไปรายชื่อพนักงาน|Back to Employees/i }).click()
 
-    const deleteBtn = page.getByRole('button', { name: /^ลบถาวร$|^Delete$/ }).first()
-    await expect(deleteBtn).toBeVisible()
-    const row = page.locator('tr, .data-table__card, [role="row"]').filter({ has: deleteBtn }).first()
-    const code = (await row.locator('.mono').first().innerText()).trim()
+    // ปุ่มลบถาวรอยู่ในหน้าต่างรายละเอียดพนักงาน (ย้ายจากแถวในตาราง 17 ธ.ค. 2569)
+    const { code, button: deleteBtn } = await openDetailWithAction(page, /^ลบถาวร$|^Delete$/)
     await deleteBtn.click()
 
     const dialog = page.getByRole('dialog')
@@ -261,10 +279,8 @@ test.describe('Flow 2: Employees & Add Employee form', () => {
     const form = await openAddEmployeeForm(page)
     await form.getByRole('button', { name: /กลับไปรายชื่อพนักงาน|Back to Employees/i }).click()
 
-    const transferBtn = page.getByRole('button', { name: /^ย้ายบริษัท$|^Transfer$/ }).first()
-    await expect(transferBtn).toBeVisible()
-    const row = page.locator('tr, .data-table__card, [role="row"]').filter({ has: transferBtn }).first()
-    const code = (await row.locator('.mono').first().innerText()).trim()
+    // ปุ่มย้ายบริษัทอยู่ในหน้าต่างรายละเอียดพนักงาน (ย้ายจากแถวในตาราง 17 ธ.ค. 2569)
+    const { code, button: transferBtn } = await openDetailWithAction(page, /^ย้ายบริษัท$|^Transfer$/)
     await transferBtn.click()
 
     const dialog = page.getByRole('dialog')
@@ -278,7 +294,8 @@ test.describe('Flow 2: Employees & Add Employee form', () => {
     await dialog.getByLabel(/บริษัทที่จะย้ายไป|Destination company/).click()
     const options = page.getByRole('option')
     await expect(options.nth(1)).toBeVisible()
-    await options.nth(1).click()
+    // พนักงานคนแรกที่ย้ายได้ใน Dev Mock สังกัดบริษัทแรก จึงเลือกบริษัทสุดท้ายในรายการเป็นปลายทาง
+    await options.last().click()
     await dialog.getByLabel(/หมายเหตุ|Note/).fill('ย้ายตามโครงการ')
     await confirmBtn.click()
 

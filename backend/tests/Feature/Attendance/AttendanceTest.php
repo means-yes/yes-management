@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Tests\Feature\Employees\EmployeeTestCase;
 
-/** Feature 4 · ลงเวลาและแก้เวลา (test-plan L5, L7–L9, L13, L14, L16, C1–C6, R1, R2, R6, R7) */
+/** Feature 4 · ลงเวลาและแก้เวลา (test-plan L5, L7–L9, L13, L14, L16, C1–C6, R1, R2, R6, R7, RA1, RA2) */
 class AttendanceTest extends EmployeeTestCase
 {
     private const OFFICE_IP = '203.0.113.10';
@@ -497,25 +497,45 @@ class AttendanceTest extends EmployeeTestCase
         $this->checkIn()->assertCreated()->assertJsonPath('data.location.id', $this->office->id);
     }
 
-    public function test_work_from_home_checks_in_without_network_or_gps_but_still_counts_late(): void
+    public function test_ra1_work_from_home_does_not_check_in(): void
     {
-        // Work From Home ไม่ตรวจ IP และ GPS ของจุดลงเวลา (ทีมตกลง 11 ธ.ค. 2569) แต่ยังคิดสายตามกติกาบริษัท
-        $this->assignOrg('emp', ['work_place' => 'wfh']);
+        // Work From Home ไม่ต้องลงเวลา (ผู้ดูแลโครงการตัดสิน 17 ธ.ค. 2569 แทนข้อตกลง 11 ธ.ค. ที่ให้ check in แต่ไม่ตรวจจุด)
+        // แม้ require_attendance ยังเป็น true ก็ไม่ต้องลงเวลา · ไม่เกิดแถวการลงเวลาจึงไม่นับสายหรือขาด
+        $this->assignOrg('emp', ['work_place' => 'wfh', 'require_attendance' => true]);
         $this->users['emp']->refresh();
         $this->at('2027-03-01 09:35:00');
 
-        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()->assertJsonPath('meta.work_place', 'wfh');
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()
+            ->assertJsonPath('meta.work_place', 'wfh')
+            ->assertJsonPath('meta.require_attendance', false);
         $this->as('emp')->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])
             ->postJson('/api/v1/attendances/check-in', [])
-            ->assertCreated()
-            ->assertJsonPath('data.status', 'late')
-            ->assertJsonPath('data.location', null);
+            ->assertStatus(422)->assertJsonPath('code', 'ATTENDANCE_NOT_REQUIRED');
+        $this->assertSame(0, Attendance::where('employee_id', $this->employeeId('emp'))->count());
+    }
+
+    public function test_ra2_exempted_office_employee_cannot_check_in_until_required_again(): void
+    {
+        $this->at('2027-03-01 09:20:00');
+        $this->assignOrg('emp', ['require_attendance' => false]);
+        $this->users['emp']->refresh();
+
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()->assertJsonPath('meta.require_attendance', false);
+        $this->checkIn()->assertStatus(422)->assertJsonPath('code', 'ATTENDANCE_NOT_REQUIRED');
+
+        // กลับมาต้องลงเวลา: check in ได้และตรวจจุดตามปกติ
+        $this->assignOrg('emp', ['require_attendance' => true]);
+        $this->users['emp']->refresh();
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()->assertJsonPath('meta.require_attendance', true);
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'on_time');
     }
 
     public function test_office_work_place_still_requires_company_network(): void
     {
         $this->at('2027-03-01 09:20:00');
-        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()->assertJsonPath('meta.work_place', 'office');
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()
+            ->assertJsonPath('meta.work_place', 'office')
+            ->assertJsonPath('meta.require_attendance', true);
         $this->checkIn(ip: '198.51.100.7')->assertStatus(422)->assertJsonPath('code', 'OUTSIDE_NETWORK');
     }
 

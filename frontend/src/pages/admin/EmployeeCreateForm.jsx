@@ -522,7 +522,7 @@ export default function EmployeeCreateForm({
           // ไม่ผูกจุดลงเวลารายคน check in ได้ทุกจุดของบริษัท
           location_id: null,
           work_place: form.work_place,
-        require_attendance: form.work_place === 'wfh' ? false : Boolean(form.require_attendance),
+          require_attendance: form.work_place === 'wfh' ? false : Boolean(form.require_attendance),
           job_level: form.job_level.trim(),
           start_date: form.start_date,
         },

@@ -403,6 +403,10 @@ class EmployeeWriter
             'location_id' => null,
             // ไม่ส่งมา = คงค่าเดิม หรือบริษัทที่สังกัดสำหรับพนักงานใหม่ (ค่าเริ่มต้น) · wfh = Work From Home
             'work_place' => $employment['work_place'] ?? $org->work_place ?? EmployeeOrg::WORK_PLACE_OFFICE,
+            // ไม่ส่งมา (หรือ null) = คงค่าเดิม หรือต้องลงเวลาสำหรับพนักงานใหม่ (17 ธ.ค. 2569)
+            'require_attendance' => isset($employment['require_attendance'])
+                ? (bool) $employment['require_attendance']
+                : ($org->require_attendance ?? true),
             'job_level' => $employment['job_level'] ?? null,
             'start_date' => $employment['start_date'],
         ]);

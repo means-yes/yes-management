@@ -90,7 +90,11 @@ class DashboardData
 
         $order = array_flip(self::TODAY_STATUSES);
 
-        return $employees->map(function (Employee $e) use ($attendances, $onLeave) {
+        // พนักงานที่ไม่ต้องลงเวลา (Work From Home หรือยกเว้นการลงเวลา · 17 ธ.ค. 2569) ไม่นับในสถานะวันนี้
+        // จึงไม่ขึ้นเป็น "ยังไม่ check in" · แถวการลงเวลาที่มีอยู่ก่อนถูกยกเว้นยังนับตามปกติ
+        $tracked = $employees->filter(fn (Employee $e) => $attendances->has($e->id) || ($e->org?->requiresAttendance() ?? true));
+
+        return $tracked->map(function (Employee $e) use ($attendances, $onLeave) {
             /** @var Attendance|null $attendance */
             $attendance = $attendances->get($e->id);
             $exempt = $attendance?->isExempt() ?? false;

@@ -100,13 +100,19 @@ class AttendanceRecorder
 
     /**
      * ตรวจทุกเงื่อนไขของ check in โดยไม่บันทึก (ใช้ร่วมกับเครื่องมือทดสอบ เพื่อให้ผลทดสอบตรงกับการ check in จริง)
-     * ลำดับ: วันหยุด → check in ซ้ำ → จุด check in (Work From Home ข้าม)
+     * ลำดับ: ไม่ต้องลงเวลา → วันหยุด → check in ซ้ำ → จุด check in
      * check in ได้ทุกเวลาของวัน ไม่ล็อกด้วย checkin_open_time แล้ว (ผู้ดูแลโครงการตัดสิน 16 ธ.ค. 2569) เกณฑ์สายคงเดิม
      *
      * @return array{existing: ?Attendance, location: ?OfficeLocation}
      */
     private static function assertCanCheckIn(Employee $employee, CarbonInterface $now, ?float $lat, ?float $lng, ?string $ip): array
     {
+        // Work From Home และพนักงานที่ยกเว้นการลงเวลาไม่ต้อง check in (ผู้ดูแลโครงการตัดสิน 17 ธ.ค. 2569 แทนข้อตกลง 11 ธ.ค.)
+        // ปิด check in เพื่อไม่ให้เกิดสถานะสายหรือขาดของคนที่ไม่ต้องลงเวลา
+        if ($employee->org !== null && ! $employee->org->requiresAttendance()) {
+            throw new ApiException(422, 'ATTENDANCE_NOT_REQUIRED', 'ท่านได้รับการยกเว้นการลงเวลาเข้า-ออกงาน จึงไม่ต้อง check in');
+        }
+
         self::ensureNotHoliday($employee, $now);
 
         $existing = Attendance::where('employee_id', $employee->id)->whereDate('work_date', $now->toDateString())->first();
@@ -114,8 +120,7 @@ class AttendanceRecorder
             throw new ApiException(409, 'ALREADY_CHECKED_IN', 'ท่าน check in ของวันนี้แล้ว');
         }
 
-        // Work From Home ไม่ตรวจ IP และ GPS ของจุดลงเวลา (ทีมตกลง 11 ธ.ค. 2569) แต่ยังคิดสายตามกติกาเดิม
-        $location = $employee->org?->isWorkFromHome() ? null : self::verifyLocation(self::checkinLocations($employee), $lat, $lng, $ip);
+        $location = self::verifyLocation(self::checkinLocations($employee), $lat, $lng, $ip);
 
         return ['existing' => $existing, 'location' => $location];
     }

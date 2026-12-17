@@ -393,7 +393,8 @@
 | team\_id | int | FK → TEAM · สังกัด | 3 |
 | position\_id | int | FK → POSITION · ตำแหน่ง | 7 |
 | location\_id | int | FK → OFFICE\_LOCATION · ไม่ใช้ผูกจุดรายคนแล้ว (11 ธ.ค. 2569) เก็บเป็น NULL | NULL |
-| work\_place | varchar(10) | สถานที่ทำงาน: office (บริษัทที่สังกัด · ค่าเริ่มต้น) / wfh (Work From Home · check in ไม่ตรวจจุดลงเวลา) · ทีมตกลง 11 ธ.ค. 2569 | office |
+| work\_place | varchar(10) | สถานที่ทำงาน: office (บริษัทที่สังกัด · ค่าเริ่มต้น) / wfh (Work From Home · ไม่ต้องลงเวลา ตั้งแต่ 17 ธ.ค. 2569 แทนข้อตกลง 11 ธ.ค. ที่ให้ check in โดยไม่ตรวจจุด) | office |
+| require\_attendance | boolean | ต้องลงเวลาเข้า-ออกงานหรือไม่ · DEFAULT true · false = ยกเว้นการลงเวลา (check in ไม่ได้ ไม่นับสายหรือขาด Dashboard ไม่นับเป็นยังไม่ check in) · wfh ไม่ต้องลงเวลาเสมอไม่ว่าค่านี้เป็นอะไร **(เพิ่ม 17 ธ.ค. 2569 ผู้ดูแลโครงการตัดสิน)** | true |
 | job\_level | varchar | ระดับตำแหน่ง เลือก 1 ใน 5 ระดับเดียวกับตาราง Role ใน Feature 1: ผู้บังคับบัญชา / CEO · ผู้อำนวยการ / Director · ผู้จัดการ / Manager · หัวหน้าทีม / Team Lead · พนักงาน | หัวหน้าทีม / Team Lead |
 | start\_date | date | วันเริ่มงาน · ใช้นับทดลองงานและอายุงาน | 2027-01-04 |
 

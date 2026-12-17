@@ -98,6 +98,9 @@ class EmployeeDetailResource extends JsonResource
                 'location_name' => $org?->location?->name,
                 'work_place' => $org?->work_place ?? 'office',
                 'work_place_label' => ($org?->work_place ?? 'office') === 'wfh' ? EmployeeOptions::WORK_PLACES['wfh'] : ($org?->company?->label() ?? EmployeeOptions::WORK_PLACES['office']),
+                // ค่าที่ตั้งไว้ (ตั้ง false = ยกเว้นการลงเวลา) · requires_attendance = ผลจริงหลังรวมกติกา Work From Home ไม่ต้องลงเวลา
+                'require_attendance' => $org?->require_attendance ?? true,
+                'requires_attendance' => $org?->requiresAttendance() ?? true,
                 'job_level' => $org?->job_level,
                 'job_level_label' => EmployeeOptions::label(EmployeeOptions::JOB_LEVELS, $org?->job_level),
                 'start_date' => $org?->start_date?->format('Y-m-d'),

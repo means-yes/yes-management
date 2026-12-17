@@ -11,7 +11,7 @@
 
 - Frontend: React + JavaScript สร้างด้วย Vite (`frontend/`) ใช้ Node.js เฉพาะตอนพัฒนาและ build ไม่ใช้เป็น Backend
 - Backend: Laravel REST API (`backend/`) ฐานข้อมูล MySQL เว็บเซิร์ฟเวอร์ NGINX
-- ไม่ใช้ PWA (ไม่มี service worker ไม่ติดตั้งเป็นแอป) หน้า check in เป็นเว็บแบบ responsive บนมือถือ ผู้ใช้เข้าผ่านไอคอนทางลัดบนหน้าจอ (Add to Home Screen) จึงต้องมี favicon และ apple-touch-icon
+- ใช้ PWA แบบไม่ทำงาน offline (ผู้ดูแลโครงการเปลี่ยนกติกา 17 ธ.ค. 2569 · ADR-0001): ติดตั้งเป็นแอปบนมือถือได้ด้วย `manifest.webmanifest` และ `sw.js` แต่ service worker ห้ามแคช `/api/*`, `/sanctum/*` และคำขอที่ไม่ใช่ GET และไม่ทำงานแบบ offline (ส่งทุกคำขอต่อ network ไม่มีเน็ตเปิดไม่ได้) เพื่อไม่ให้ข้อมูลพนักงานค้างในเครื่องหรือค้างเวอร์ชันเก่าหลัง deploy · ยังต้องมี favicon และ apple-touch-icon สำหรับ iPhone ที่ใช้ Add to Home Screen
 - คำสั่ง (ติดตั้งครั้งแรกดู README.md)
   - เปิดทั้งระบบ (MySQL, Backend, Frontend): `.\dev.bat` ที่ root
   - Backend (ใน `backend/`): รัน `php artisan serve --port=8000` · เทสต์ `php artisan test` (ใช้ฐานข้อมูล `yes_management_test`) · migrate `php artisan migrate` · ข้อมูลสมมติ `php artisan migrate:fresh --seed` · queue สำหรับอีเมล `php artisan queue:listen` · จัดรูปแบบโค้ด `./vendor/bin/pint`
