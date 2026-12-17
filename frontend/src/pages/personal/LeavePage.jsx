@@ -85,8 +85,13 @@ export default function LeavePage() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([listLeaveTypes(), listCompanyHolidays(), listTeamLeaves()])
-      .then(([typesRes, holidaysRes, teamRes]) => {
+    Promise.all([
+      listLeaveTypes(),
+      listCompanyHolidays(),
+      listTeamLeaves(),
+      listMyLeaves({}).catch(() => null),
+    ])
+      .then(([typesRes, holidaysRes, teamRes, allMyRes]) => {
         if (cancelled) return
         const normalizedTypes = (Array.isArray(typesRes?.data) ? typesRes.data : [])
           .map(normalizeLeaveTypeRule)
@@ -94,6 +99,13 @@ export default function LeavePage() {
         setLeaveTypes(normalizedTypes)
         setHolidays(Array.isArray(holidaysRes?.data) ? holidaysRes.data : [])
         setTeamLeaves(Array.isArray(teamRes?.data) ? teamRes.data : [])
+        if (allMyRes) {
+          const allRows = Array.isArray(allMyRes?.data) ? allMyRes.data : []
+          const actionCount = allRows.filter(
+            (r) => r.status === 'pending' || r.status === 'need_reason',
+          ).length
+          updateNavBadge?.('/leave', actionCount)
+        }
       })
       .catch(() => {
         // Keep existing state on auxiliary fetch failure
@@ -101,7 +113,7 @@ export default function LeavePage() {
     return () => {
       cancelled = true
     }
-  }, [leavesReloadTick])
+  }, [leavesReloadTick, updateNavBadge])
 
   useEffect(() => {
     let cancelled = false
@@ -110,12 +122,6 @@ export default function LeavePage() {
         if (cancelled) return
         const rows = Array.isArray(res?.data) ? res.data : []
         setMyLeaves(rows)
-        if (!filterStatus) {
-          const actionCount = rows.filter(
-            (r) => r.status === 'pending' || r.status === 'need_reason',
-          ).length
-          updateNavBadge?.('/leave', actionCount)
-        }
         if (res?.meta) {
           setLeavesMeta((prev) => ({ ...prev, ...res.meta }))
         }
@@ -132,7 +138,7 @@ export default function LeavePage() {
     return () => {
       cancelled = true
     }
-  }, [filterYear, filterStatus, leavesReloadTick, updateNavBadge])
+  }, [filterYear, filterStatus, leavesReloadTick])
 
   const handleQuotaDataLoaded = useCallback((payload) => {
     setQuotaPayload(payload)

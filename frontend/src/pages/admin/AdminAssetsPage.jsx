@@ -457,6 +457,11 @@ export default function AdminAssetsPage() {
       setRows(res?.data || []);
       const nextSummary = res?.meta?.summary || null;
       setSummary(nextSummary);
+      // ป้ายบนเมนูนับเฉพาะคำขอทรัพย์สินรออนุมัติ ให้ตรงกับ Dashboard (action center)
+      // และอัปเดตเฉพาะตอนดูทุกบริษัทในขอบเขตของผู้ใช้ เพื่อไม่ให้ตัวเลขที่กรองแล้วเขียนทับ
+      if (nextSummary && (!isSuperAdmin || effectiveCompanyId === undefined)) {
+        updateNavBadge?.("/admin/assets", nextSummary.pending_requests || 0);
+      }
     } catch (err) {
       setError(mapAssetError(err));
     } finally {

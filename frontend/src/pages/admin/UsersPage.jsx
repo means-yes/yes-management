@@ -318,7 +318,10 @@ export default function UsersPage() {
           total: rawMeta.total ?? rows.length,
           summary: nextSummary,
         })
-        updateNavBadge?.('/admin/users', nextSummary.unverified ?? 0)
+        // Backend summary นับทุกบัญชีในขอบเขตไม่ขึ้นกับ filter/pagination · ยึด unverified เป็นสูตรกลาง
+        if (rawMeta.summary && rawMeta.summary.unverified !== undefined) {
+          updateNavBadge?.('/admin/users', rawMeta.summary.unverified)
+        }
         setError(null)
       })
       .catch((err) => {

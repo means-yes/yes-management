@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { approvalsApi, openAttachment } from '../../api/approvals.js'
 import { listAllAssetRequests } from '../../api/assets.js'
+import { listEarlyLeaveApprovals } from '../../api/earlyLeave.js'
 import { ConfirmDialog,
   DataTable,
   ErrorMessage,
@@ -53,6 +54,7 @@ export default function ApprovalsPage() {
   const [rows, setRows] = useState([])
   const [meta, setMeta] = useState(null)
   const [assetPendingCount, setAssetPendingCount] = useState(0)
+  const [earlyLeavePendingCount, setEarlyLeavePendingCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -147,12 +149,6 @@ export default function ApprovalsPage() {
         if (!cancelled) {
           setRows(res.data ?? [])
           setMeta(res.meta ?? null)
-          if (res.meta) {
-            const pendingCount =
-              res.meta?.gate?.total ??
-              (res.meta?.counts?.leave ?? 0) + (res.meta?.counts?.time_correction ?? 0)
-            updateNavBadge?.('/admin/approvals', pendingCount)
-          }
         }
       } catch (e) {
         if (!cancelled) setError(e)
@@ -167,13 +163,15 @@ export default function ApprovalsPage() {
   }, [filters, refreshKey, isSuperAdmin, activeTab, updateNavBadge])
 
   useEffect(() => {
-    if (!isSuperAdmin) return undefined
+    if (!isSuperAdmin && !isAssetApprover) return undefined
     let cancelled = false
     listAllAssetRequests({ status: 'pending' })
       .then((res) => {
         if (!cancelled) {
           const items = res?.data ?? []
-          setAssetPendingCount(Array.isArray(items) ? items.length : 0)
+          const nextAssetCount = Array.isArray(items) ? items.length : 0
+          setAssetPendingCount(nextAssetCount)
+          updateNavBadge?.('/admin/assets', nextAssetCount)
         }
       })
       .catch(() => {
@@ -182,7 +180,51 @@ export default function ApprovalsPage() {
     return () => {
       cancelled = true
     }
-  }, [refreshKey, isSuperAdmin, activeTab])
+  }, [refreshKey, isSuperAdmin, isAssetApprover, activeTab, updateNavBadge])
+
+  // โหลดจำนวนคำขอออกก่อนเวลาสำหรับ HR/Admin (SA อ่านจาก meta.gate.early_leave อยู่แล้ว)
+  useEffect(() => {
+    if (isSuperAdmin || !isAssetApprover) return undefined
+    let cancelled = false
+    listEarlyLeaveApprovals({ status: 'pending' })
+      .then((res) => {
+        if (!cancelled) {
+          const count = res?.meta?.pending_count ?? (Array.isArray(res?.data) ? res.data.length : 0)
+          setEarlyLeavePendingCount(count)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setEarlyLeavePendingCount(0)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [refreshKey, isSuperAdmin, isAssetApprover])
+
+  // ซิงก์ Sidebar Badge /admin/approvals ให้รวมใบลา (pending+need_reason) + แก้เวลา + ออกก่อนเวลา + คำขออุปกรณ์
+  useEffect(() => {
+    if (!updateNavBadge) return
+    if (isSuperAdmin) {
+      if (!meta || filters.company_id || filters.month) return
+      const gateBase =
+        meta?.gate?.total ??
+        (meta?.gate?.leave ?? 0) +
+          (meta?.gate?.time_correction ?? 0) +
+          (meta?.gate?.early_leave ?? 0)
+      updateNavBadge('/admin/approvals', gateBase + assetPendingCount)
+    } else if (isAssetApprover) {
+      updateNavBadge('/admin/approvals', earlyLeavePendingCount + assetPendingCount)
+    }
+  }, [
+    isSuperAdmin,
+    isAssetApprover,
+    meta,
+    filters.company_id,
+    filters.month,
+    assetPendingCount,
+    earlyLeavePendingCount,
+    updateNavBadge,
+  ])
 
   useEffect(() => {
     if (!selected) return undefined
@@ -300,16 +342,17 @@ export default function ApprovalsPage() {
           <StatusBadge variant="info" label={user?.company_name || t('approvals.assignedCompany')} />
         </div>
         {/* HR และ Admin อนุมัติได้เฉพาะคำขอทรัพย์สิน (Feature 10) และคำขอออกก่อนเวลา (16 ธ.ค. 2569) */}
-        <EarlyLeaveApprovalsPanel />
+        <EarlyLeaveApprovalsPanel onChanged={() => setRefreshKey((k) => k + 1)} />
         <AssetApprovalsPanel />
       </div>
     )
   }
 
-  // ตัวเลขบน Tab อ่านจาก meta.gate เสมอ (นับเฉพาะคำขอที่ยังเปิดอยู่จริง ไม่เปลี่ยนตาม Tab/Filter)
+  // ตัวเลขบน Tab อ่านจาก meta.gate เสมอ (นับรวมใบลา pending+need_reason + แก้เวลา + ออกก่อนเวลา + คำขออุปกรณ์)
   const tabLeaveCount = meta?.gate?.leave ?? 0
   const tabTimeCount = meta?.gate?.time_correction ?? 0
-  const tabAllCount = tabLeaveCount + tabTimeCount + assetPendingCount
+  const tabEarlyLeaveCount = meta?.gate?.early_leave ?? 0
+  const tabAllCount = tabLeaveCount + tabTimeCount + tabEarlyLeaveCount + assetPendingCount
 
   // ตัวเลขบน KPI และแถบสัดส่วนคำนวณจากรายการที่แสดงจริง (ไม่นับรวมรายการที่ปิดไปแล้ว)
   const leaveCount = filteredRows.filter((r) => r.type === 'leave').length
@@ -460,10 +503,11 @@ export default function ApprovalsPage() {
       )}
 
       {meta && (
-        <section className="att-kpis" aria-label={t('approvals.kpiAria')}>
+        <section className="att-kpis apr-kpis" aria-label={t('approvals.kpiAria')}>
           <Kpi label={t('approvals.kpiTotal')} value={filterTotal} tone="info" />
           <Kpi label={t('approvals.kpiLeave')} value={leaveCount} tone="warning" />
           <Kpi label={t('approvals.kpiTime')} value={timeCount} tone="success" />
+          <Kpi label={t('approvals.tabEarlyLeave')} value={tabEarlyLeaveCount} tone="warning" />
           <Kpi
             label={t('approvals.kpiOverdue')}
             value={overdueCount}

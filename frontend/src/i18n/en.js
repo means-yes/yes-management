@@ -77,7 +77,12 @@ export default {
       profile: 'Profile',
     },
     badges: {
+      leave: 'Pending leave requests: {count}',
+      approvals: 'Pending approvals: {count}',
+      probation: 'Probation due soon: {count}',
       assets: 'Pending asset requests: {count}',
+      users: 'Unverified accounts: {count}',
+      feedback: 'Open feedback posts: {count}',
     },
   },
   pageMeta: {
@@ -1113,6 +1118,8 @@ export default {
     watchlistTitle: 'Late Watchlist',
     watchlistSub: 'Every {threshold} accumulated lates count as 1 half-day absence',
     watchlistCount: '{count} · {converted} absent',
+    watchlistTimes: '{count} times',
+    watchlistAbsent: 'Absent {count}',
     watchlistEmpty: 'No employees on the watchlist.',
     colAccumulated: 'Accumulated',
     inspectBtn: 'Inspect',
