@@ -945,6 +945,9 @@
 .att-hm-dot--out {
   background: var(--hm-tag-out);
 }
+.att-hm-dot--out-early {
+  background: var(--hm-tag-late);
+}
 .att-hm-dot--late {
   background: var(--hm-tag-late);
 }
@@ -1081,6 +1084,10 @@
 }
 .att-hm-tag--t-out {
   background: var(--hm-tag-out);
+  color: var(--text-inverse);
+}
+.att-hm-tag--t-out-early {
+  background: var(--hm-tag-late);
   color: var(--text-inverse);
 }
 .att-hm-tag--t-late {

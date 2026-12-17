@@ -3,7 +3,14 @@ import { listAdminAttendance, toMappedError } from '../../api/attendance.js'
 import { listCompanies, listTeams } from '../../api/organization.js'
 import AttendancePurgeModal from '../../components/attendance/AttendancePurgeModal.jsx'
 import LateExemptionModal from '../../components/attendance/LateExemptionModal.jsx'
-import { DataTable, DateInput, ErrorMessage, StatusBadge, Toast, SelectDropdown } from '../../components/common/index.js'
+import {
+  DataTable,
+  DateInput,
+  ErrorMessage,
+  StatusBadge,
+  Toast,
+  SelectDropdown,
+} from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'

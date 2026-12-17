@@ -160,7 +160,9 @@ export default function ProfilePage() {
 
   const notSpecified = t('profile.notSpecified')
   const roleLabel = role ? t(`roles.${role}`) : '-'
-  const displayName = profile?.full_name_th || user?.full_name || '-'
+  const nameTh = profile?.full_name_th?.trim() || ''
+  const nameEn = profile?.full_name_en?.trim() || ''
+  const displayName = nameTh || nameEn || user?.full_name || '-'
   const displayCode = profile?.employee_code || user?.employee_code || ''
   const displayEmail = profile?.account?.email || user?.email || '-'
   const displayCompany = profile?.org?.company_name || user?.company_name || '-'
@@ -177,7 +179,11 @@ export default function ProfilePage() {
     .join(' / ')
 
   const heroSubParts = [
-    profile?.full_name_en ? `${profile.full_name_en}${nicknameText ? ` (${nicknameText})` : ''}` : null,
+    nameTh && nameEn && nameEn !== nameTh
+      ? `${nameEn}${nicknameText ? ` (${nicknameText})` : ''}`
+      : nicknameText
+        ? `(${nicknameText})`
+        : null,
     profile?.org?.position_name || roleLabel,
     profile?.org?.team_name || null,
   ].filter(Boolean)
@@ -380,13 +386,15 @@ export default function ProfilePage() {
                     {isForeign ? t('profile.foreignPassport') : t('profile.thaiNational')}
                   </div>
                 </div>
-                <div className="kv-item">
-                  <div className="kv-k">{t('profile.fullNameTh')}</div>
-                  <div className="kv-v">{displayName}</div>
-                </div>
+                {nameTh && (
+                  <div className="kv-item">
+                    <div className="kv-k">{t('profile.fullNameTh')}</div>
+                    <div className="kv-v">{nameTh}</div>
+                  </div>
+                )}
                 <div className="kv-item">
                   <div className="kv-k">{t('profile.fullNameEn')}</div>
-                  <div className="kv-v">{profile?.full_name_en || notSpecified}</div>
+                  <div className="kv-v">{nameEn || notSpecified}</div>
                 </div>
                 <div className="kv-item">
                   <div className="kv-k">{t('profile.nickname')}</div>

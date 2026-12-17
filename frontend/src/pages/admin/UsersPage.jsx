@@ -7,6 +7,7 @@ import {
   updateUserRole,
   updateUserStatus,
 } from '../../api/auth.js'
+import { listCompanies } from '../../api/organization.js'
 import { ConfirmDialog,
   DataTable,
   ErrorMessage,
@@ -241,6 +242,8 @@ export default function UsersPage() {
   const [successMessage, setSuccessMessage] = useState('')
 
   const [search, setSearch] = useState('')
+  const [companyFilter, setCompanyFilter] = useState('')
+  const [companies, setCompanies] = useState([])
   const [roleFilter, setRoleFilter] = useState('')
   const [verifyFilter, setVerifyFilter] = useState('')
   const [activeFilter, setActiveFilter] = useState('')
@@ -263,9 +266,23 @@ export default function UsersPage() {
   }, [setHeaderActions, t])
 
   useEffect(() => {
+    if (!isSuperAdmin) return undefined
+    let cancelled = false
+    listCompanies()
+      .then((res) => {
+        if (!cancelled) setCompanies(res?.data || [])
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [isSuperAdmin])
+
+  useEffect(() => {
     let cancelled = false
     listUsers({
       search,
+      company_id: isSuperAdmin ? companyFilter : '',
       role: roleFilter,
       verified: verifyFilter,
       active: activeFilter,
@@ -274,7 +291,17 @@ export default function UsersPage() {
     })
       .then((response) => {
         if (cancelled) return
-        const rows = response?.data || []
+        let rows = response?.data || []
+        if (isSuperAdmin && companyFilter) {
+          const targetId = Number(companyFilter)
+          const targetComp = companies.find((c) => Number(c.id) === targetId)
+          rows = rows.filter(
+            (u) =>
+              Number(u.company_id) === targetId ||
+              Number(u.company?.id) === targetId ||
+              (targetComp && u.company_name === targetComp.name),
+          )
+        }
         const rawMeta = response?.meta || {}
         const fallbackSummary = {
           total: rawMeta.total ?? rows.length,
@@ -307,7 +334,7 @@ export default function UsersPage() {
     return () => {
       cancelled = true
     }
-  }, [search, roleFilter, verifyFilter, activeFilter, page, reloadTick, updateNavBadge])
+  }, [search, companyFilter, companies, isSuperAdmin, roleFilter, verifyFilter, activeFilter, page, reloadTick, updateNavBadge])
 
   useEffect(() => {
     if (!isSuperAdmin || !showPrivilegedModal) return undefined
@@ -657,6 +684,25 @@ export default function UsersPage() {
           searchPlaceholder={t('users.searchPlaceholder')}
           filters={
             <>
+              {isSuperAdmin && (
+                <SelectDropdown
+                  aria-label={t('common.allCompanies')}
+                  className="filter-select"
+                  value={companyFilter}
+                  onChange={(event) => {
+                    setCompanyFilter(event.target.value)
+                    setPage(1)
+                  }}
+                >
+                  <option value="">{t('common.allCompanies')}</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      {c.branch ? `${c.name} — ${c.branch}` : c.name}
+                    </option>
+                  ))}
+                </SelectDropdown>
+              )}
+
               <SelectDropdown
                 aria-label={t('users.filterRoleAria')}
                 className="filter-select"

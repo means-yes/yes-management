@@ -278,9 +278,14 @@ export default function AttendancePage() {
           tip = `${dateStr} · ${label} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
           tags = [{ cls: 't-ok', icon: 'ok', tip: `${t('attendance.colCheckIn')} ${rec.check_in_at || ''}` }]
         }
-        // ป้าย check out แสดงทุกสถานะที่มีเวลาออกงาน (แก้ 17 ธ.ค. 2569 เดิมแสดงเฉพาะตรงเวลาและสาย
-        // วันที่ขาดครึ่งเช้าหรือลาครึ่งวันจึง check out แล้วไม่มีป้าย)
-        if (hasOut) tags.push({ cls: 't-out', icon: 'out', tip: outTip })
+        // ป้าย check out: ออกตรงเวลา/หลังเลิกงานใช้ติ๊กถูก (out) · ออกก่อนเวลาเปลี่ยนเป็นไอคอนออกก่อนเวลา (outEarly + t-out-early)
+        if (hasOut) {
+          tags.push({
+            cls: rec.is_early_leave ? 't-out-early' : 't-out',
+            icon: rec.is_early_leave ? 'outEarly' : 'out',
+            tip: outTip,
+          })
+        }
       } else if (holiday) {
         // วันหยุดปิด check in (Backend HOLIDAY_NO_ATTENDANCE) จึงมาก่อนสถานะ "รอ check in" ของวันนี้
         cls = 'hol'
@@ -429,6 +434,10 @@ export default function AttendancePage() {
                 <span>
                   <i className="att-hm-dot att-hm-dot--out" />
                   {t('attendance.legendCheckedOut')}
+                </span>
+                <span>
+                  <i className="att-hm-dot att-hm-dot--out-early" />
+                  {t('attendance.earlyLeave')}
                 </span>
                 <span>
                   <i className="att-hm-dot att-hm-dot--late" />

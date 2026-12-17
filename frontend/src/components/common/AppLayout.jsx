@@ -14,6 +14,8 @@ import { listFeedback } from '../../api/feedback.js'
 import { listMyLeaves } from '../../api/leaves.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import usePwaInstall from '../../hooks/usePwaInstall.js'
+import ConfirmDialog from './ConfirmDialog.jsx'
 import LanguageSwitcher from './LanguageSwitcher.jsx'
 import './common.css'
 
@@ -173,8 +175,10 @@ function NavIcon({ name }) {
 
 export default function AppLayout({ title, subtitle, children }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [iosGuideOpen, setIosGuideOpen] = useState(false)
   const [headerActions, setHeaderActions] = useState(null)
   const [navBadges, setNavBadges] = useState({})
+  const { canInstall, isIosGuide, promptInstall } = usePwaInstall()
 
   const updateNavBadge = useCallback((path, count) => {
     const nextCount = Number(count) || 0
@@ -328,6 +332,15 @@ export default function AppLayout({ title, subtitle, children }) {
     navigate('/login')
   }
 
+  async function handleInstallApp() {
+    setDrawerOpen(false)
+    if (isIosGuide) {
+      setIosGuideOpen(true)
+      return
+    }
+    await promptInstall()
+  }
+
   const bottomNavItems = isMgmtRole
     ? [
         { path: '/leave', label: t('nav.bottom.leave'), icon: 'file', mode: 'personal' },
@@ -463,6 +476,24 @@ export default function AppLayout({ title, subtitle, children }) {
         </nav>
 
         <div className="app-sidebar__footer">
+          {canInstall && (
+            <button type="button" className="app-sidebar__link" onClick={handleInstallApp}>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>{t('nav.installApp')}</span>
+            </button>
+          )}
           <button type="button" className="app-sidebar__link" onClick={handleLogout}>
             <svg
               viewBox="0 0 24 24"
@@ -551,6 +582,15 @@ export default function AppLayout({ title, subtitle, children }) {
           <span>{t('nav.menu')}</span>
         </button>
       </nav>
+      <ConfirmDialog
+        open={iosGuideOpen}
+        title={t('nav.installIosTitle')}
+        description={t('nav.installIosDesc')}
+        confirmLabel={t('nav.installIosOk')}
+        cancelLabel={t('common.close')}
+        onConfirm={() => setIosGuideOpen(false)}
+        onCancel={() => setIosGuideOpen(false)}
+      />
     </div>
   )
 }

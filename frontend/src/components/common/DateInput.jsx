@@ -129,12 +129,10 @@ export default function DateInput({
     if (typeof input.showPicker === 'function') {
       try {
         input.showPicker()
-        return
       } catch {
-        // Fallback to click if showPicker is blocked
+        // On mobile browsers native tap on the overlaid input opens the picker directly
       }
     }
-    input.click()
   }
 
   return (
@@ -159,33 +157,26 @@ export default function DateInput({
         maxLength={10}
         autoComplete="off"
       />
-      <button
-        type="button"
-        className="date-input-wrap__btn"
-        onClick={openPicker}
-        disabled={disabled}
-        aria-label="เลือกวันที่"
-        tabIndex={disabled ? -1 : 0}
-      >
+      <span className="date-input-wrap__btn">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
           <line x1="16" y1="2" x2="16" y2="6" />
           <line x1="8" y1="2" x2="8" y2="6" />
           <line x1="3" y1="10" x2="21" y2="10" />
         </svg>
-      </button>
-      <input
-        ref={hiddenDateRef}
-        type="date"
-        className="date-input-wrap__native"
-        tabIndex={-1}
-        aria-hidden="true"
-        value={value || ''}
-        min={min}
-        max={max}
-        disabled={disabled}
-        onChange={handlePickerChange}
-      />
+        <input
+          ref={hiddenDateRef}
+          type="date"
+          className="date-input-wrap__native"
+          aria-label="เลือกวันที่"
+          value={value || ''}
+          min={min}
+          max={max}
+          disabled={disabled}
+          onClick={openPicker}
+          onChange={handlePickerChange}
+        />
+      </span>
     </div>
   )
 }

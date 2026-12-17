@@ -117,6 +117,7 @@ function createInitialForm(defaultCompanyId) {
     job_level: 'พนักงาน',
     // สถานที่ทำงานเริ่มต้นที่บริษัทที่สังกัดเสมอ
     work_place: 'office',
+    require_attendance: true,
     employee_type: 'พนักงานทดลองงาน',
     employment_type: 'รายเดือน',
     manpower_type: 'ใหม่',
@@ -521,6 +522,7 @@ export default function EmployeeCreateForm({
           // ไม่ผูกจุดลงเวลารายคน check in ได้ทุกจุดของบริษัท
           location_id: null,
           work_place: form.work_place,
+        require_attendance: form.work_place === 'wfh' ? false : Boolean(form.require_attendance),
           job_level: form.job_level.trim(),
           start_date: form.start_date,
         },
@@ -1236,7 +1238,11 @@ export default function EmployeeCreateForm({
                 id={`${baseId}-loc`}
                 className="input-control"
                 value={form.work_place}
-                onChange={(e) => updateField('work_place', e.target.value)}
+                onChange={(e) => {
+                  const nextPlace = e.target.value
+                  updateField('work_place', nextPlace)
+                  if (nextPlace === 'wfh') updateField('require_attendance', false)
+                }}
               >
                 {(empOptions.work_places.length ? empOptions.work_places : [{ value: 'office', text: t('employeeOptions.work_places.office') }]).map((o) => (
                   <option key={o.value} value={o.value}>
@@ -1245,6 +1251,27 @@ export default function EmployeeCreateForm({
                       : o.text}
                   </option>
                 ))}
+              </SelectDropdown>
+            </FormField>
+
+            <FormField
+              label={t('employees.createForm.requireAttendanceLabel')}
+              htmlFor={`${baseId}-req-att`}
+              helperText={
+                form.work_place === 'wfh'
+                  ? t('employees.createForm.requireAttendanceWfhNote')
+                  : t('employees.createForm.requireAttendanceHelper')
+              }
+            >
+              <SelectDropdown
+                id={`${baseId}-req-att`}
+                className="input-control"
+                value={form.work_place === 'wfh' ? 'no' : form.require_attendance ? 'yes' : 'no'}
+                disabled={form.work_place === 'wfh'}
+                onChange={(e) => updateField('require_attendance', e.target.value === 'yes')}
+              >
+                <option value="yes">{t('employees.createForm.requireAttendanceYes')}</option>
+                <option value="no">{t('employees.createForm.requireAttendanceNo')}</option>
               </SelectDropdown>
             </FormField>
 

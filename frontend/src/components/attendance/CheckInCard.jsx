@@ -95,8 +95,13 @@ export default function CheckInCard({
   const [checkingSignal, setCheckingSignal] = useState(false)
   // ข้อ 2 · GPS ก่อน check in: idle / checking / ready (มีพิกัด) / error · หลัง check in ใช้ผลที่ Backend ตรวจแล้ว
   // ยังไม่ check in: เริ่มที่ "กำลังตรวจสอบ" แล้ว effect ด้านล่างอ่านพิกัดให้อัตโนมัติ
-  // Work From Home: Backend ไม่ตรวจ Wi-Fi และ GPS จึงไม่ต้องขอตำแหน่ง
+  // Work From Home หรือพนักงานที่ยกเว้นการลงเวลา: ไม่ต้องลงเวลาเข้า-ออกงานและไม่ต้องตรวจ GPS
   const isWfh = rules?.work_place === 'wfh'
+  const isAttendanceExempt =
+    isWfh ||
+    rules?.require_attendance === false ||
+    today?.require_attendance === false ||
+    today?.attendance_exempt === true
   // วันหยุดตามปฏิทิน: ระบบปิด check in / check out (Backend ตรวจซ้ำ) จึงไม่ต้องขอตำแหน่ง
   const holidayName = today?.holiday_name || rules?.holiday_name || ''
   const isHoliday = Boolean(today?.is_holiday || today?.holiday_name || rules?.is_holiday)
@@ -104,7 +109,7 @@ export default function CheckInCard({
   const locations = rules?.checkin_locations ?? []
   const gpsRequired = locations.length === 0 || gpsLocationsOf(locations).length > 0
   const ipRequired = locations.length === 0 || locations.some((loc) => loc.require_ip !== false)
-  const needsGpsCheck = !today?.check_in_at && !isWfh && !isHoliday && gpsRequired
+  const needsGpsCheck = !today?.check_in_at && !isAttendanceExempt && !isHoliday && gpsRequired
   const [gpsState, setGpsState] = useState(() => ({
     status: needsGpsCheck ? 'checking' : 'idle',
     pos: null,
@@ -477,6 +482,20 @@ export default function CheckInCard({
                   {t('checkInCard.holidayClosed')}
                 </button>
                 <button type="button" className="att-btn att-btn--secondary" disabled title={t('checkInCard.holidayClosed')}>
+                  {t('checkInCard.checkOutBtn')}
+                </button>
+              </>
+            ) : isAttendanceExempt ? (
+              <>
+                <button
+                  type="button"
+                  className="att-btn att-btn--secondary"
+                  disabled
+                  title={isWfh ? t('checkInCard.exemptWfh') : t('checkInCard.exemptAttendance')}
+                >
+                  {isWfh ? t('checkInCard.exemptWfh') : t('checkInCard.exemptAttendance')}
+                </button>
+                <button type="button" className="att-btn att-btn--secondary" disabled>
                   {t('checkInCard.checkOutBtn')}
                 </button>
               </>
