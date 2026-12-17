@@ -112,20 +112,24 @@ export default function ApprovalsPage() {
 
   /** จำนวนวันลา และส่วนที่ไม่รับค่าจ้าง (ถ้ามี) */
   function leaveDaysLabel(d) {
+    if (!d || d.total_days == null) return '-'
     return Number(d.unpaid_days) > 0
       ? t('approvals.daysWithUnpaid', { days: d.total_days, unpaid: d.unpaid_days })
       : t('leave.page.daysUnit', { days: d.total_days })
   }
 
   function summaryOf(item) {
-    const d = item.detail
-    if (item.type === 'leave') {
+    const d = item?.detail ?? item
+    if (!d) return '-'
+    if (item?.type === 'leave') {
+      if (!d.start_date && !d.end_date && !d.leave_type_name) return item?.reason || '-'
       const range =
         d.start_date === d.end_date
           ? formatDate(d.start_date)
           : `${formatDate(d.start_date)} – ${formatDate(d.end_date)}`
-      return `${d.leave_type_name} · ${range} · ${leavePeriodLabel(d)} · ${leaveDaysLabel(d)}`
+      return `${d.leave_type_name || '-'} · ${range} · ${leavePeriodLabel(d)} · ${leaveDaysLabel(d)}`
     }
+    if (!d.work_date && !d.current_check_in && !d.new_check_in) return item?.reason || '-'
     return `${formatDate(d.work_date)} · ${formatTime(d.current_check_in)}–${formatTime(d.current_check_out)} → ${
       d.new_check_in ? formatTime(d.new_check_in) : t('approvals.unchanged')
     }–${d.new_check_out ? formatTime(d.new_check_out) : t('approvals.unchanged')}`
