@@ -1355,7 +1355,9 @@ select.audit-filter-select:disabled {
 
 .data-table__filters .ui-select,
 .att-filters .ui-select,
-.dash-ctrl-row .ui-select {
+.dash-ctrl-row .ui-select,
+.ast-card__head .ui-select,
+.ast-controls .ui-select {
   width: auto;
   min-width: 150px;
 }
