@@ -871,6 +871,31 @@ export default function ProbationPage() {
           searchPlaceholder={t("probation.searchPlaceholder")}
           filters={
             <div className="prb-filters-inline">
+              {isSuperAdmin && (
+                <>
+                  <label className="sr-only" htmlFor={companySelectId}>
+                    {t("probation.companyScopeLabel")}
+                  </label>
+                  <SelectDropdown
+                    id={companySelectId}
+                    className="prb-filter-select"
+                    value={companyId}
+                    onChange={(event) => {
+                      setCompanyId(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">{t("probation.allCompanies")}</option>
+                    {companies.map((comp) => (
+                      <option key={comp.id} value={String(comp.id)}>
+                        {comp.name}
+                        {comp.branch ? ` — ${comp.branch}` : ""}
+                      </option>
+                    ))}
+                  </SelectDropdown>
+                </>
+              )}
+
               <label className="sr-only" htmlFor={nationalitySelectId}>
                 {t("probation.filterNationalityAria")}
               </label>
@@ -918,34 +943,6 @@ export default function ProbationPage() {
           }}
         />
       </div>
-
-      {/* ขอบเขตบริษัท (เฉพาะ Super admin) วางด้านล่างสุดของหน้า */}
-      {isSuperAdmin && (
-        <div className="prb-table-card">
-          <div className="prb-filters-inline">
-            <label htmlFor={companySelectId}>
-              {t("probation.companyScopeLabel")}
-            </label>
-            <SelectDropdown
-              id={companySelectId}
-              className="prb-filter-select"
-              value={companyId}
-              onChange={(event) => {
-                setCompanyId(event.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">{t("probation.allCompanies")}</option>
-              {companies.map((comp) => (
-                <option key={comp.id} value={String(comp.id)}>
-                  {comp.name}
-                  {comp.branch ? ` — ${comp.branch}` : ""}
-                </option>
-              ))}
-            </SelectDropdown>
-          </div>
-        </div>
-      )}
 
       {/* Modals */}
       {resultTarget && (
