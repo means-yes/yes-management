@@ -2700,6 +2700,8 @@ export default {
       FEEDBACK_CLOSED: 'This post is closed and cannot accept new replies.',
       FORBIDDEN: 'You do not have permission to perform this action.',
       NOT_FOUND: 'The requested post or reply was not found.',
+      FEEDBACK_NOT_FOUND: 'The requested post was not found. It may have been deleted.',
+      FEEDBACK_REPLY_NOT_FOUND: 'The requested reply was not found. It may have been deleted.',
       VALIDATION_ERROR: 'Please check that all fields are complete and valid.',
       NETWORK_ERROR: 'Unable to connect to the server. Please try again.',
     },

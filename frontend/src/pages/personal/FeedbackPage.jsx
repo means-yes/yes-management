@@ -33,7 +33,8 @@ const STATUS_VARIANTS = {
   closed: 'neutral',
 }
 
-const ADMIN_ROLES = [ROLES.SA, ROLES.ADMIN]
+// ผู้ดูแลกระทู้ (ตรงกับ FeedbackPost::MODERATOR_ROLES ฝั่ง Backend)
+const ADMIN_ROLES = [ROLES.SA, ROLES.ADMIN, ROLES.HR]
 
 function formatDateTime(iso) {
   if (!iso) return '-'

@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\Auth\PasswordController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Dashboard\DashboardController;
 use App\Http\Controllers\Api\V1\Employees\EmployeeController;
+use App\Http\Controllers\Api\V1\Feedback\FeedbackController;
 use App\Http\Controllers\Api\V1\Holidays\CalendarEventController;
 use App\Http\Controllers\Api\V1\Holidays\HolidayCalendarController;
 use App\Http\Controllers\Api\V1\Holidays\HolidayController;
@@ -287,5 +288,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::apiResource('leave-types', LeaveTypeController::class)->only(['store', 'update'])
             ->parameters(['leave-types' => 'leave_type'])->whereNumber('leave_type');
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    });
+
+    // Feature 15 · กระดานข้อเสนอแนะ: กระดานเดียวทั้ง 2 บริษัท ทุก role อ่าน ตั้งกระทู้ ตอบ และลบของตนเอง
+    // การเปลี่ยนสถานะ ปักหมุด และลบของผู้อื่น controller ตรวจ FeedbackPost::MODERATOR_ROLES (SA, ADMIN, HR · test-plan FB1–FB8)
+    Route::middleware(['auth:sanctum', 'account.active'])->prefix('feedback')->name('feedback.')->group(function () {
+        Route::get('/', [FeedbackController::class, 'index'])->name('index');
+        Route::post('/', [FeedbackController::class, 'store'])->middleware('throttle:20,1')->name('store');
+        Route::delete('/replies/{reply}', [FeedbackController::class, 'destroyReply'])->whereNumber('reply')->name('replies.destroy');
+        Route::get('/{feedback}', [FeedbackController::class, 'show'])->whereNumber('feedback')->name('show');
+        Route::patch('/{feedback}', [FeedbackController::class, 'update'])->whereNumber('feedback')->name('update');
+        Route::delete('/{feedback}', [FeedbackController::class, 'destroy'])->whereNumber('feedback')->name('destroy');
+        Route::post('/{feedback}/replies', [FeedbackController::class, 'reply'])->whereNumber('feedback')
+            ->middleware('throttle:30,1')->name('replies.store');
     });
 });

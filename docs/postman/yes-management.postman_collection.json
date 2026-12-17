@@ -14517,6 +14517,337 @@
           ]
         }
       ]
+    },
+    {
+      "name": "F15 กระดานข้อเสนอแนะ",
+      "description": "Feature 15 (เพิ่ม 17 ธ.ค. 2569) · กระดานใช้ร่วมกันทั้ง 2 บริษัท (ข้อยกเว้นใน ADR-0006) · ผู้ดูแลคือ Super admin, Admin และ HR · เทสต์ FB1–FB8 ใน test-plan.md",
+      "item": [
+        {
+          "name": "รายการกระทู้",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/feedback?q=&category=&status=&page=1&per_page=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "feedback"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": ""
+                },
+                {
+                  "key": "category",
+                  "value": ""
+                },
+                {
+                  "key": "status",
+                  "value": ""
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "ทุก role · ปักหมุดก่อนแล้วตามเวลาสร้างล่าสุด · q ค้นหัวข้อ รายละเอียด และชื่อผู้เขียน · category: bug / feature / ui / general · status: open / in_progress / resolved / closed · per_page สูงสุด 50 · meta.counts (all, open, in_progress, resolved, closed) กรองตาม q และ category แต่ไม่กรอง status"
+          },
+          "response": []
+        },
+        {
+          "name": "ตั้งกระทู้",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/feedback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "feedback"
+              ]
+            },
+            "description": "ทุก role · สถานะเริ่มต้น open · title ไม่เกิน 200 ตัวอักษร · body ไม่เกิน 5,000 ตัวอักษร · ตัดช่องว่างหัวท้าย ว่างได้ 422 VALIDATION_FAILED · จำกัด 20 ครั้งต่อนาที · ตอบ 201",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"bug\",\n  \"title\": \"หน้าลงเวลาโหลดช้าตอนเช้า\",\n  \"body\": \"กด check in แล้วรอนานกว่า 10 วินาที\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "รายละเอียดกระทู้และคำตอบ",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/feedback/1?replies_page=1&replies_per_page=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "feedback",
+                "1"
+              ],
+              "query": [
+                {
+                  "key": "replies_page",
+                  "value": "1"
+                },
+                {
+                  "key": "replies_per_page",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "ทุก role · คืน data (กระทู้) และ replies { data, meta } เรียงเก่าไปใหม่ · replies_per_page สูงสุด 50 · ไม่พบได้ 404 FEEDBACK_NOT_FOUND"
+          },
+          "response": []
+        },
+        {
+          "name": "ตอบกระทู้",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/feedback/1/replies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "feedback",
+                "1",
+                "replies"
+              ]
+            },
+            "description": "ทุก role · กระทู้ closed ตอบได้เฉพาะ Super admin, Admin และ HR ผู้อื่นได้ 409 FEEDBACK_CLOSED · ปรับ updated_at ของกระทู้ · body ไม่เกิน 5,000 ตัวอักษร · จำกัด 30 ครั้งต่อนาที · ตอบ 201",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"รับทราบค่ะ กำลังตรวจสอบ\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "เปลี่ยนสถานะหรือปักหมุด",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/feedback/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "feedback",
+                "1"
+              ]
+            },
+            "description": "Super admin, Admin และ HR เท่านั้น (role อื่นรวมถึงเจ้าของกระทู้ได้ 403 FORBIDDEN) · จัดการกระทู้ได้ทั้ง 2 บริษัท · ส่ง status หรือ is_pinned อย่างน้อย 1 ค่า (ว่างได้ 422 VALIDATION_FAILED) · บันทึก AUDIT_LOG FEEDBACK_POST เฉพาะค่าที่เปลี่ยนจริง",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"in_progress\",\n  \"is_pinned\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ลบกระทู้",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/feedback/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "feedback",
+                "1"
+              ]
+            },
+            "description": "เจ้าของกระทู้หรือ Super admin, Admin และ HR (ผู้อื่นได้ 403) · ลบจริงพร้อมคำตอบทั้งหมด · บันทึกหัวข้อ รายละเอียด และคำตอบลง AUDIT_LOG FEEDBACK_POST ก่อนลบ · ไม่พบได้ 404 FEEDBACK_NOT_FOUND"
+          },
+          "response": []
+        },
+        {
+          "name": "ลบคำตอบ",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/feedback/replies/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "feedback",
+                "replies",
+                "1"
+              ]
+            },
+            "description": "ผู้ตอบหรือ Super admin, Admin และ HR (เจ้าของกระทู้ลบคำตอบของผู้อื่นไม่ได้ ได้ 403) · ลบจริงและบันทึก AUDIT_LOG FEEDBACK_REPLY · ไม่พบได้ 404 FEEDBACK_REPLY_NOT_FOUND"
+          },
+          "response": []
+        }
+      ]
     }
   ],
   "variable": [

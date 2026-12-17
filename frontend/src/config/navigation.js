@@ -176,7 +176,7 @@ export const ADMIN_NAV_GROUPS = [
         label: 'Feedback',
         labelKey: 'nav.items.feedback',
         icon: 'messageSquare',
-        roles: ADMIN_UP,
+        roles: HR_UP,
       },
       {
         path: '/admin/settings',
