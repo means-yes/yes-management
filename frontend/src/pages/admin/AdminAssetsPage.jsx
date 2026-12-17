@@ -460,8 +460,14 @@ export default function AdminAssetsPage() {
       const nextSummary = res?.meta?.summary || null;
       setSummary(nextSummary);
       // ป้ายบนเมนูนับเฉพาะคำขอทรัพย์สินรออนุมัติ ให้ตรงกับ Dashboard (action center)
-      // และอัปเดตเฉพาะตอนดูทุกบริษัทในขอบเขตของผู้ใช้ เพื่อไม่ให้ตัวเลขที่กรองแล้วเขียนทับ
-      if (nextSummary && (!isSuperAdmin || effectiveCompanyId === undefined)) {
+      // และอัปเดตเฉพาะตอนไม่ติด Filter ใด ๆ เพื่อไม่ให้ตัวเลขที่กรองแล้วเขียนทับ
+      const isUnfiltered =
+        (!isSuperAdmin || effectiveCompanyId === undefined) &&
+        filters.type === "ALL" &&
+        filters.status === "ALL" &&
+        !filters.search.trim() &&
+        !filters.warrantySoon;
+      if (nextSummary && isUnfiltered) {
         updateNavBadge?.("/admin/assets", nextSummary.pending_requests || 0);
       }
     } catch (err) {

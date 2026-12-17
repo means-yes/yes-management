@@ -5,7 +5,13 @@ import {
   getPageMetaByPath,
   ROLES,
 } from '../../config/navigation.js'
+import { approvalsApi } from '../../api/approvals.js'
+import { listAllAssetRequests } from '../../api/assets.js'
+import { listUsers } from '../../api/auth.js'
+import { getAdminDashboard } from '../../api/dashboard.js'
+import { listEarlyLeaveApprovals } from '../../api/earlyLeave.js'
 import { listFeedback } from '../../api/feedback.js'
+import { listMyLeaves } from '../../api/leaves.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import LanguageSwitcher from './LanguageSwitcher.jsx'
@@ -191,19 +197,98 @@ export default function AppLayout({ title, subtitle, children }) {
   const isAdminFeedbackRole = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
 
   useEffect(() => {
-    if (!isAdminFeedbackRole) return undefined
+    if (!role) return undefined
     let active = true
-    listFeedback({ page: 1, per_page: 1 })
+
+    // โหลดจำนวนใบลาของตนเองที่รอดำเนินการ (ไม่ติด Filter ปี/สถานะ)
+    listMyLeaves({})
       .then((res) => {
-        if (active && res?.meta?.counts?.open !== undefined) {
-          updateNavBadge('/admin/feedback', res.meta.counts.open)
-        }
+        if (!active) return
+        const rows = Array.isArray(res?.data) ? res.data : []
+        const count = rows.filter(
+          (r) => r.status === 'pending' || r.status === 'need_reason',
+        ).length
+        updateNavBadge('/leave', count)
       })
       .catch(() => {})
+
+    if (isMgmtRole) {
+      // 1. ทดลองงานใกล้ครบกำหนด + คำขอทรัพย์สิน จาก Dashboard (ขอบเขตเต็ม ไม่ติด Filter)
+      getAdminDashboard({
+        actorRole: role,
+        actorTeamId: user?.team_id ?? 1,
+        actorCompanyId: user?.company_id ?? 1,
+      })
+        .then((res) => {
+          if (!active) return
+          const items = res?.data?.action_center || []
+          const byId = Object.fromEntries(items.map((it) => [it.id, Number(it.count) || 0]))
+          updateNavBadge('/admin/probation', byId['probation-due'] || 0)
+          updateNavBadge('/admin/assets', byId['pending-asset-requests'] || 0)
+        })
+        .catch(() => {})
+
+      // 2. บัญชีรอยืนยันอีเมล (unverified) จาก /v1/accounts summary ตรงกับหน้า Users
+      listUsers({ page: 1, per_page: 1 })
+        .then((res) => {
+          if (!active) return
+          const unverified = res?.meta?.summary?.unverified
+          if (unverified !== undefined) {
+            updateNavBadge('/admin/users', unverified)
+          }
+        })
+        .catch(() => {})
+
+      // 3. รออนุมัติ: SA นับ gate.total (ใบลา pending+need_reason + แก้เวลา + ออกก่อนเวลา) + คำขอทรัพย์สิน
+      //    HR/Admin นับ คำขอออกก่อนเวลา (pending) + คำขอทรัพย์สิน (pending)
+      if (role === ROLES.SA) {
+        Promise.all([
+          approvalsApi.list({ status: 'pending' }).catch(() => null),
+          listAllAssetRequests({ status: 'pending' }).catch(() => null),
+        ]).then(([aprRes, assetRes]) => {
+          if (!active) return
+          const gate = aprRes?.meta?.gate
+          const gateTotal = gate
+            ? (gate.total ?? ((gate.leave ?? 0) + (gate.time_correction ?? 0) + (gate.early_leave ?? 0)))
+            : 0
+          const assetItems = assetRes?.data ?? []
+          const assetPending = Array.isArray(assetItems) ? assetItems.length : 0
+          if (aprRes || assetRes) {
+            updateNavBadge('/admin/approvals', gateTotal + assetPending)
+            updateNavBadge('/admin/assets', assetPending)
+          }
+        })
+      } else {
+        Promise.all([
+          listEarlyLeaveApprovals({ status: 'pending' }).catch(() => null),
+          listAllAssetRequests({ status: 'pending' }).catch(() => null),
+        ]).then(([elRes, assetRes]) => {
+          if (!active) return
+          const earlyPending = elRes?.meta?.pending_count ?? (Array.isArray(elRes?.data) ? elRes.data.length : 0)
+          const assetItems = assetRes?.data ?? []
+          const assetPending = Array.isArray(assetItems) ? assetItems.length : 0
+          if (elRes || assetRes) {
+            updateNavBadge('/admin/approvals', earlyPending + assetPending)
+            updateNavBadge('/admin/assets', assetPending)
+          }
+        })
+      }
+    }
+
+    if (isAdminFeedbackRole) {
+      listFeedback({ page: 1, per_page: 1 })
+        .then((res) => {
+          if (active && res?.meta?.counts?.open !== undefined) {
+            updateNavBadge('/admin/feedback', res.meta.counts.open)
+          }
+        })
+        .catch(() => {})
+    }
+
     return () => {
       active = false
     }
-  }, [isAdminFeedbackRole, updateNavBadge])
+  }, [role, user?.team_id, user?.company_id, isMgmtRole, isAdminFeedbackRole, updateNavBadge])
   const logoTarget =
     viewMode === 'admin' && canSwitchView
       ? '/admin/dashboard'

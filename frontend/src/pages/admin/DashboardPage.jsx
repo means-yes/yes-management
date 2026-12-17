@@ -573,27 +573,13 @@ export default function DashboardPage() {
     // ป้ายบนเมนูต้องเป็นยอดของขอบเขตเต็มของผู้ใช้ ไม่เขียนทับตอนกรองบริษัท (Super admin) หรือกรองทีม
     const scope = data.scope || {}
     if ((isSA && scope.all_companies === false) || scope.team_id) return
-    const pathMap = {
-      'pending-approvals': '/admin/approvals',
-      'probation-due': '/admin/probation',
-      'pending-asset-requests': '/admin/assets',
-      'pending-setup': '/admin/users',
-    }
-    const counts = {
-      '/admin/approvals': 0,
-      '/admin/probation': 0,
-      '/admin/assets': 0,
-      '/admin/users': 0,
-    }
-    actionCenter.forEach((item) => {
-      const targetPath = pathMap[item.id]
-      if (targetPath) {
-        counts[targetPath] = Number(item.count) || 0
-      }
-    })
-    Object.entries(counts).forEach(([path, count]) => {
-      updateNavBadge(path, count)
-    })
+    // ซิงก์เฉพาะ /admin/probation และ /admin/assets ที่สูตรตรงกับ action_center
+    // ไม่เขียนทับ /admin/approvals (ต้องรวม need_reason + ออกก่อนเวลา) และ /admin/users (ยึด unverified)
+    const byId = Object.fromEntries(
+      actionCenter.map((item) => [item.id, Number(item.count) || 0]),
+    )
+    updateNavBadge('/admin/probation', byId['probation-due'] || 0)
+    updateNavBadge('/admin/assets', byId['pending-asset-requests'] || 0)
   }, [actionCenter, data, isSA, updateNavBadge])
   const workforce = data?.workforce || null
 

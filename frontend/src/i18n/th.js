@@ -72,7 +72,12 @@ export default {
       profile: 'โปรไฟล์',
     },
     badges: {
+      leave: 'ใบลารอดำเนินการ {count} รายการ',
+      approvals: 'คำขอรออนุมัติ {count} รายการ',
+      probation: 'รอประเมินทดลองงาน {count} คน',
       assets: 'คำขอทรัพย์สินรออนุมัติ {count} รายการ',
+      users: 'บัญชีรอยืนยันอีเมล {count} บัญชี',
+      feedback: 'กระทู้ข้อเสนอแนะรอรับเรื่อง {count} เรื่อง',
     },
   },
   pageMeta: {
