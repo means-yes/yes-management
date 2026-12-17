@@ -8786,6 +8786,53 @@
             "description": "เครื่องมือทดสอบเวลา (16 ธ.ค. 2569 · test-plan L19) · APP_ENV=local ทุกคน · เซิร์ฟเวอร์อื่นรวม production เฉพาะ Super admin (role อื่น 404) · ลบการลงเวลาของวันที่ทดสอบของผู้เรียกเอง และบันทึก AUDIT_LOG · throttle 30 ครั้ง/นาที · ผู้มีสิทธิ์ส่ง header X-Dev-Now (Y-m-d H:i:s) กับ endpoint ลงเวลาใน F04 ได้เพื่อจำลองเวลาเซิร์ฟเวอร์ · รูปแบบผิด 422 INVALID_TEST_TIME · ตอบ { message, data: { date, deleted } }"
           },
           "response": []
+        },
+        {
+          "name": "ล้างข้อมูลการลงเวลา (Super admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/attendances/purge",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attendances",
+                "purge"
+              ]
+            },
+            "description": "Super admin เท่านั้น (role อื่น 403 FORBIDDEN) · ใช้ได้ทุกเซิร์ฟเวอร์ · throttle 10 ครั้ง/นาที · date_from, date_to บังคับ (YYYY-MM-DD) · company_id เว้นว่าง = ทุกบริษัท · dry_run = true คืนจำนวน attendances, time_corrections, early_leave_requests โดยไม่ลบ · การลบจริงส่ง confirm = true (ไม่ส่ง 422 VALIDATION_FAILED) · ลบจริงทุกสถานะพร้อมคำขอแก้เวลา คำขอออกก่อนเวลาของช่วงนั้น และ APPROVAL_LOG ของคำขอเหล่านั้น · บันทึก AUDIT_LOG ATTENDANCE action delete 1 รายการ (target_id 0) · ย้อนกลับไม่ได้ ให้เรียก dry_run ก่อนเสมอ",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_from\": \"2027-03-01\",\n  \"date_to\": \"2027-03-05\",\n  \"company_id\": 1,\n  \"dry_run\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
         }
       ]
     },

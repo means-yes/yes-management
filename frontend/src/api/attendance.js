@@ -1188,3 +1188,42 @@ export async function exemptLate(attendanceId, { reason = '' } = {}) {
     throw err
   }
 }
+
+/**
+ * ล้างข้อมูลการลงเวลาของทุกคนในช่วงวันที่ (Super admin เท่านั้น · 17 ธ.ค. 2569 · ตรวจสิทธิ์ที่ Backend)
+ * dry_run = true นับจำนวนที่จะถูกลบโดยไม่ลบ · การลบจริงส่ง confirm = true
+ * คืน { data: { date_from, date_to, company_id, company_name, attendances, time_corrections, early_leave_requests }, message }
+ */
+export async function purgeAttendance({ date_from, date_to, company_id = '', dry_run = false }) {
+  if (isDevMockEnabled) {
+    await delay(160)
+    if (!date_from || !date_to || date_to < date_from) {
+      throw new ApiError({
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        message: 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
+        errors: !date_from || !date_to ? { date_from: ['กรุณาเลือกวันที่เริ่ม'] } : { date_to: ['วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม'] },
+      })
+    }
+    const inScope = (r) =>
+      r.work_date >= date_from && r.work_date <= date_to && (!company_id || Number(r.company_id) === Number(company_id))
+    const count = mockAdminRecords.filter(inScope).length
+    if (!dry_run) mockAdminRecords = mockAdminRecords.filter((r) => !inScope(r))
+    const data = {
+      date_from,
+      date_to,
+      company_id: company_id ? Number(company_id) : null,
+      company_name: null,
+      attendances: count,
+      time_corrections: 0,
+      early_leave_requests: 0,
+    }
+    return dry_run ? { data } : { data, message: `ล้างข้อมูลการลงเวลาแล้ว ${count} รายการ` }
+  }
+
+  const body = { date_from, date_to }
+  if (company_id) body.company_id = Number(company_id)
+  if (dry_run) body.dry_run = true
+  else body.confirm = true
+  return api.post('/v1/attendances/purge', body)
+}
