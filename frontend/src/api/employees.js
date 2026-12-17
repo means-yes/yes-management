@@ -1401,6 +1401,8 @@ function toUiDetail(d) {
       // office = บริษัทที่สังกัด (ค่าเริ่มต้น) · wfh = Work From Home (check in ไม่ตรวจจุดลงเวลา)
       work_place: e.work_place || 'office',
       work_place_label: e.work_place_label || '',
+      // ต้องลงเวลาหรือไม่ (17 ธ.ค. 2569) · Work From Home ไม่ต้องลงเวลาเสมอ (Backend ตัดสินที่ requires_attendance)
+      require_attendance: e.require_attendance !== false,
       job_level: e.job_level_label || '',
       start_date: e.start_date,
       tenure_label: tenureLabel(e.start_date),
@@ -1460,6 +1462,7 @@ function toBackendPayload(payload, current = null) {
     // ไม่ผูกจุดลงเวลารายคน (ตัดสินใจ 11 ธ.ค. 2569) check in ได้ทุกจุดของบริษัท
     location_id: null,
     work_place: org.work_place || cur.work_place || 'office',
+    require_attendance: org.require_attendance ?? cur.require_attendance ?? true,
     job_level: org.job_level !== undefined ? toJobLevelCode(org.job_level) : cur.job_level,
     start_date: org.start_date ?? cur.start_date,
     supervisor_id: idOrNull(emp.supervisor_id ?? cur.supervisor_id),
@@ -1886,6 +1889,7 @@ export async function createEmployee(payload) {
         location_id: idOrNull(org.location_id),
         location_name: locationObj?.name || '-',
         work_place: org.work_place || 'office',
+        require_attendance: org.require_attendance !== false,
         job_level: (org.job_level || 'พนักงาน').trim(),
         start_date: startDate,
         tenure_label: isProbation ? 'อยู่ระหว่างทดลองงาน' : 'พนักงานใหม่',
@@ -2067,6 +2071,7 @@ export async function updateEmployee(id, payload) {
         location_id: nextLocationId,
         location_name: locationObj?.name || existing.org.location_name,
         work_place: payload?.org?.work_place ?? existing.org.work_place ?? 'office',
+        require_attendance: payload?.org?.require_attendance ?? existing.org.require_attendance ?? true,
         job_level: payload?.org?.job_level ?? existing.org.job_level,
         start_date: payload?.org?.start_date ?? existing.org.start_date,
       },

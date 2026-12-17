@@ -17,7 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
 use Tests\Feature\Employees\EmployeeTestCase;
 
-/** Feature 12 · Dashboard (สถานะวันนี้ ย้อนหลัง เฝ้าระวังการสาย โควตา บุคลากร · test-plan R1, R2, R6, R7, R10) */
+/** Feature 12 · Dashboard (สถานะวันนี้ ย้อนหลัง เฝ้าระวังการสาย โควตา บุคลากร · test-plan R1, R2, R6, R7, R10, RA3) */
 class DashboardTest extends EmployeeTestCase
 {
     private LeaveType $personalLeave;
@@ -85,6 +85,27 @@ class DashboardTest extends EmployeeTestCase
             ->assertJsonPath('data.calendar_year_be', 2570)
             ->assertJsonPath('data.server_date_label', 'พุธ 10 มี.ค. 2570')
             ->assertJsonPath('data.companies', []);
+    }
+
+    public function test_ra3_employees_not_required_to_attend_are_not_counted_as_not_checked_in(): void
+    {
+        // Work From Home และพนักงานที่ยกเว้นการลงเวลาไม่นับในสถานะวันนี้ (17 ธ.ค. 2569)
+        $this->assignOrg('sa', ['work_place' => 'wfh']);
+        $this->assignOrg('hr', ['require_attendance' => false]);
+        $this->attend('lead', '2027-03-10 09:20:00', Attendance::ON_TIME);
+        $this->attend('emp', '2027-03-10 09:35:00', Attendance::LATE);
+        $this->leave('admin', '2027-03-09', '2027-03-11', LeaveRequest::APPROVED);
+
+        $this->as('admin')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.today_status.kpi', [
+                'total' => 3, 'on_time' => 1, 'late' => 1, 'absent_half_morning' => 0, 'on_leave' => 1, 'not_checked_in' => 0,
+            ]);
+
+        // แถวการลงเวลาที่มีก่อนถูกยกเว้นยังนับตามปกติ
+        $this->attend('hr', '2027-03-10 09:25:00', Attendance::ON_TIME);
+        $this->as('admin')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.today_status.kpi.total', 4)
+            ->assertJsonPath('data.today_status.kpi.on_time', 2);
     }
 
     public function test_exempted_late_counts_as_on_time_and_status_filter_limits_list(): void

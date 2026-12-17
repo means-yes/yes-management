@@ -14,7 +14,7 @@
 | API & Proxy               | Dev server พอร์ต `5173` ส่ง `/api` และ `/sanctum` ไปยัง Laravel (`http://localhost:8000`)                                                        |
 | API Convention (ADR-0003) | prefix `/api/v1`, URL พหูพจน์ `kebab-case`, JSON key `snake_case`, วันเวลา ISO 8601 เขตเวลา `Asia/Bangkok` (`+07:00`)                            |
 | Error Format (ADR-0004)   | `{ message, code, errors }` — แสดง `message` ภาษาไทยทางการ, ตรวจเงื่อนไขจาก `code` (`UPPER_SNAKE_CASE`), ผูก `errors` รายช่องเมื่อได้ HTTP `422` |
-| มือถือ (ADR-0001)         | Responsive Web App (ไม่ใช้ PWA / ไม่มี service worker) ต้องมี `favicon` และ `apple-touch-icon` สำหรับ Add to Home Screen                         |
+| มือถือ (ADR-0001)         | Responsive Web App + PWA แบบไม่ทำงาน offline (17 ธ.ค. 2569: `manifest.webmanifest`, `sw.js` ไม่แคช `/api` `/sanctum`) ต้องมี `favicon` และ `apple-touch-icon` สำหรับ Add to Home Screen |
 | คอมโพเนนต์ (ADR-0005)     | เขียนคอมโพเนนต์กลางเองไว้ที่ `frontend/src/components/common/` ไม่ใช้ UI library สำเร็จรูป                                                       |
 | Code Style                | `.editorconfig` — indent 2 spaces สำหรับ `.js`, `.jsx`, `.css`, `.json`, UTF-8, LF                                                               |
 
