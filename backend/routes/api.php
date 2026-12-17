@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Approvals\ApprovalController;
 use App\Http\Controllers\Api\V1\Assets\AssetController;
 use App\Http\Controllers\Api\V1\Assets\AssetRequestController;
 use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
+use App\Http\Controllers\Api\V1\Attendance\AttendancePurgeController;
 use App\Http\Controllers\Api\V1\Attendance\DevAttendanceController;
 use App\Http\Controllers\Api\V1\Attendance\EarlyLeaveRequestController;
 use App\Http\Controllers\Api\V1\Attendance\TimeCorrectionController;
@@ -192,6 +193,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Feature 4 · ยกเว้นการสาย: HR, Admin และ Super admin
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
         Route::post('/attendances/{attendance}/exempt', [AttendanceController::class, 'exempt'])->whereNumber('attendance')->name('attendances.exempt');
+    });
+
+    // Feature 4 · ล้างข้อมูลการลงเวลาของทุกคนในช่วงวันที่เลือก: Super admin เท่านั้น ทุกเซิร์ฟเวอร์ (17 ธ.ค. 2569)
+    // ลบจริงพร้อมคำขอแก้เวลาและคำขอออกก่อนเวลาของช่วงนั้น · dry_run นับจำนวนก่อนลบ
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA', 'throttle:10,1'])->group(function () {
+        Route::post('/attendances/purge', AttendancePurgeController::class)->name('attendances.purge');
     });
 
     // Feature 4 · เครื่องมือทดสอบ check in / check out แบบไม่บันทึกข้อมูล: HR, Admin และ Super admin (ใช้บนระบบจริงได้ · 15 ธ.ค. 2569)

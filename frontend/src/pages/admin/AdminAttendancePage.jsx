@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { listAdminAttendance, toMappedError } from '../../api/attendance.js'
 import { listCompanies, listTeams } from '../../api/organization.js'
+import AttendancePurgeModal from '../../components/attendance/AttendancePurgeModal.jsx'
 import LateExemptionModal from '../../components/attendance/LateExemptionModal.jsx'
 import { DataTable, DateInput, ErrorMessage, StatusBadge, Toast, SelectDropdown } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
@@ -62,6 +63,8 @@ export default function AdminAttendancePage() {
     key: 0,
   })
   const [successBanner, setSuccessBanner] = useState('')
+  // ล้างข้อมูลการลงเวลาของทุกคน (Super admin เท่านั้น · Backend ตรวจสิทธิ์ซ้ำ) ปุ่มอยู่ท้ายแถวตัวกรอง
+  const [purgeOpen, setPurgeOpen] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -171,6 +174,16 @@ export default function AdminAttendancePage() {
     setSuccessBanner(t('adminAttendance.exemptedSuccess'))
     loadAttendance(meta.current_page)
   }, [loadAttendance, meta.current_page, t])
+
+  const closePurgeModal = useCallback(() => setPurgeOpen(false), [])
+
+  const handlePurged = useCallback(
+    (res) => {
+      setSuccessBanner(res?.message || t('adminAttendance.purge.title'))
+      loadAttendance(1)
+    },
+    [loadAttendance, t],
+  )
 
   const lateThreshold = rules?.late_threshold_count || null
 
@@ -332,7 +345,7 @@ export default function AdminAttendancePage() {
           <ErrorMessage error={loadError} onRetry={() => loadAttendance(1)} showCode />
         )}
 
-        <div className="att-filter-bar">
+        <div className="att-filter-bar att-filter-bar--fit">
           <div className="att-filter-item att-filter-item--grow">
             <label className="att-filter-label" htmlFor={searchId}>
               {t('adminAttendance.searchLabel')}
@@ -431,6 +444,18 @@ export default function AdminAttendancePage() {
               onChange={(e) => setDateTo(e.target.value)}
             />
           </div>
+
+          {isSuperAdmin && (
+            <div className="att-filter-item att-filter-item--action">
+              <button
+                type="button"
+                className="att-btn att-btn--danger"
+                onClick={() => setPurgeOpen(true)}
+              >
+                {t('adminAttendance.purgeBtn')}
+              </button>
+            </div>
+          )}
         </div>
 
         <DataTable
@@ -454,6 +479,16 @@ export default function AdminAttendancePage() {
         onClose={closeExemptModal}
         onExempted={handleExempted}
       />
+
+      {isSuperAdmin && (
+        <AttendancePurgeModal
+          open={purgeOpen}
+          companies={companies}
+          defaults={{ date_from: dateFrom, date_to: dateTo, company_id: selectedCompany }}
+          onClose={closePurgeModal}
+          onPurged={handlePurged}
+        />
+      )}
     </div>
   )
 }

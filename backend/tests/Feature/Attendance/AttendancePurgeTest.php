@@ -1,0 +1,173 @@
+<?php
+
+namespace Tests\Feature\Attendance;
+
+use App\Models\ApprovalLog;
+use App\Models\Attendance;
+use App\Models\AuditLog;
+use App\Models\EarlyLeaveRequest;
+use App\Models\TimeCorrection;
+use Illuminate\Support\Carbon;
+use Tests\Feature\Organization\OrganizationTestCase;
+
+/** Feature 4 · Super admin ล้างข้อมูลการลงเวลาของทุกคนในช่วงวันที่เลือก (ผู้ใช้สั่ง 17 ธ.ค. 2569 · test-plan AP1–AP4) */
+class AttendancePurgeTest extends OrganizationTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(Carbon::parse('2027-03-10 10:00:00', 'Asia/Bangkok'));
+    }
+
+    private function attend(string $key, string $date, string $status = Attendance::ON_TIME, bool $checkedOut = true): Attendance
+    {
+        return Attendance::create([
+            'employee_id' => $this->employeeId($key),
+            'work_date' => $date,
+            'check_in' => "{$date} 09:35:00",
+            'check_out' => $checkedOut ? "{$date} 18:31:00" : null,
+            'status' => $status,
+        ]);
+    }
+
+    private function correction(Attendance $attendance): TimeCorrection
+    {
+        $correction = TimeCorrection::create([
+            'attendance_id' => $attendance->id, 'new_check_in' => $attendance->work_date->format('Y-m-d').' 09:30:00',
+            'reason' => 'ลืมกดเข้างาน', 'status' => TimeCorrection::APPROVED, 'approver_id' => $this->users['sa']->id,
+        ]);
+        ApprovalLog::create(['actor_id' => $this->users['sa']->id, 'request_type' => ApprovalLog::TYPE_TIME_CORRECTION,
+            'request_id' => $correction->id, 'action' => ApprovalLog::APPROVE, 'acted_at' => now()]);
+
+        return $correction;
+    }
+
+    private function earlyLeave(string $key, string $date): EarlyLeaveRequest
+    {
+        $request = EarlyLeaveRequest::create([
+            'employee_id' => $this->employeeId($key), 'work_date' => $date, 'leave_time' => '15:00:00',
+            'reason' => 'ไปพบแพทย์ตามนัด', 'status' => EarlyLeaveRequest::APPROVED, 'approver_id' => $this->users['hr']->id,
+        ]);
+        ApprovalLog::create(['actor_id' => $this->users['hr']->id, 'request_type' => ApprovalLog::TYPE_EARLY_LEAVE,
+            'request_id' => $request->id, 'action' => ApprovalLog::APPROVE, 'acted_at' => now()]);
+
+        return $request;
+    }
+
+    // ---------- AP1 ล้างทุกสถานะของทุกบริษัทในช่วงวันที่ ----------
+
+    public function test_ap1_super_admin_purges_every_status_of_all_companies_within_range(): void
+    {
+        $inRange = [
+            $this->attend('emp', '2027-03-01', Attendance::LATE),
+            $this->attend('lead', '2027-03-02', Attendance::ABSENT_HALF_MORNING, checkedOut: false),
+            $this->attend('empB', '2027-03-05'),
+        ];
+        $corrected = $this->correction($inRange[0]);
+        $early = $this->earlyLeave('empB', '2027-03-05');
+        $before = $this->attend('emp', '2027-02-28', Attendance::LATE);
+        $after = $this->attend('emp', '2027-03-06');
+        $earlyOutside = $this->earlyLeave('emp', '2027-03-06');
+
+        // นับก่อนลบ ไม่ลบจริง
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-01', 'date_to' => '2027-03-05', 'dry_run' => true])
+            ->assertOk()
+            ->assertJsonPath('data.attendances', 3)
+            ->assertJsonPath('data.time_corrections', 1)
+            ->assertJsonPath('data.early_leave_requests', 1)
+            ->assertJsonPath('data.company_id', null);
+        $this->assertSame(5, Attendance::count());
+
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-01', 'date_to' => '2027-03-05', 'confirm' => true])
+            ->assertOk()
+            ->assertJsonPath('message', 'ล้างข้อมูลการลงเวลาแล้ว 3 รายการ')
+            ->assertJsonPath('data.attendances', 3);
+
+        $this->assertEqualsCanonicalizing([$before->id, $after->id], Attendance::pluck('id')->all());
+        $this->assertDatabaseMissing('time_corrections', ['id' => $corrected->id]);
+        $this->assertDatabaseMissing('early_leave_requests', ['id' => $early->id]);
+        $this->assertDatabaseHas('early_leave_requests', ['id' => $earlyOutside->id]);
+        // ประวัติการอนุมัติของคำขอที่ถูกลบหายไปด้วย ของคำขอนอกช่วงยังอยู่
+        $this->assertSame(0, ApprovalLog::where('request_type', ApprovalLog::TYPE_TIME_CORRECTION)->count());
+        $this->assertSame([$earlyOutside->id], ApprovalLog::where('request_type', ApprovalLog::TYPE_EARLY_LEAVE)->pluck('request_id')->all());
+
+        $log = AuditLog::where('target_table', 'ATTENDANCE')->where('action', 'delete')->sole();
+        $this->assertSame(0, $log->target_id);
+        $this->assertSame($this->users['sa']->id, $log->user_id);
+        $this->assertNull($log->company_id);
+        // MySQL เรียง key ของ json ใหม่ จึงเทียบโดยไม่สนลำดับ
+        $this->assertEquals(['date_from' => '2027-03-01', 'date_to' => '2027-03-05', 'company_id' => null,
+            'attendances' => 3, 'time_corrections' => 1, 'early_leave_requests' => 1], $log->old_values);
+
+        // ยอดสายสะสมนับจากแถวการลงเวลา จึงเหลือเฉพาะวันนอกช่วง
+        $this->as('sa')->getJson('/api/v1/attendances?date_from=2027-02-28&date_to=2027-02-28')->assertOk()
+            ->assertJsonPath('meta.late_count_ytd.'.$this->employeeId('emp'), 1);
+    }
+
+    // ---------- AP2 เลือกบริษัท ----------
+
+    public function test_ap2_company_filter_keeps_other_companies(): void
+    {
+        $this->attend('emp', '2027-03-03');
+        $this->attend('hr', '2027-03-03', Attendance::LATE);
+        $keptB = $this->attend('empB', '2027-03-03');
+        $keptEarlyB = $this->earlyLeave('empB', '2027-03-03');
+        $this->earlyLeave('emp', '2027-03-03');
+
+        $this->as('sa')->postJson('/api/v1/attendances/purge', [
+            'date_from' => '2027-03-03', 'date_to' => '2027-03-03', 'company_id' => $this->companyA->id, 'confirm' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.attendances', 2)
+            ->assertJsonPath('data.early_leave_requests', 1)
+            ->assertJsonPath('data.company_name', $this->companyA->name);
+
+        $this->assertSame([$keptB->id], Attendance::pluck('id')->all());
+        $this->assertSame([$keptEarlyB->id], EarlyLeaveRequest::pluck('id')->all());
+        $this->assertSame($this->companyA->id, AuditLog::where('target_table', 'ATTENDANCE')->sole()->company_id);
+    }
+
+    // ---------- AP3 สิทธิ์ ----------
+
+    public function test_ap3_only_super_admin_can_purge(): void
+    {
+        $attendance = $this->attend('emp', '2027-03-03');
+
+        foreach (['admin', 'hr', 'lead', 'emp', 'hrB'] as $key) {
+            $this->as($key)->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-03', 'date_to' => '2027-03-03', 'confirm' => true])
+                ->assertForbidden()->assertJsonPath('code', 'FORBIDDEN');
+            $this->as($key)->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-03', 'date_to' => '2027-03-03', 'dry_run' => true])
+                ->assertForbidden();
+        }
+        $this->assertDatabaseHas('attendances', ['id' => $attendance->id]);
+        $this->assertSame(0, AuditLog::where('target_table', 'ATTENDANCE')->count());
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-03', 'date_to' => '2027-03-03', 'confirm' => true])
+            ->assertUnauthorized();
+    }
+
+    // ---------- AP4 ข้อมูลที่ส่ง ----------
+
+    public function test_ap4_input_is_validated_and_confirm_is_required(): void
+    {
+        $attendance = $this->attend('emp', '2027-03-03');
+
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['confirm' => true])->assertStatus(422)
+            ->assertJsonPath('code', 'VALIDATION_FAILED')->assertJsonValidationErrors(['date_from', 'date_to']);
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-05', 'date_to' => '2027-03-01', 'confirm' => true])
+            ->assertStatus(422)->assertJsonValidationErrors(['date_to']);
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-03', 'date_to' => '2027-03-03', 'company_id' => 99999, 'confirm' => true])
+            ->assertStatus(422)->assertJsonValidationErrors(['company_id']);
+        // ไม่ยืนยันหรือยืนยันเป็น false ไม่ลบ
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-03', 'date_to' => '2027-03-03'])
+            ->assertStatus(422)->assertJsonValidationErrors(['confirm']);
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-03', 'date_to' => '2027-03-03', 'confirm' => false])
+            ->assertStatus(422)->assertJsonValidationErrors(['confirm']);
+        $this->assertDatabaseHas('attendances', ['id' => $attendance->id]);
+
+        // ช่วงที่ไม่มีข้อมูล สำเร็จโดยลบ 0 รายการ
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-01-01', 'date_to' => '2027-01-31', 'confirm' => true])
+            ->assertOk()->assertJsonPath('data.attendances', 0);
+        $this->assertDatabaseHas('attendances', ['id' => $attendance->id]);
+    }
+}

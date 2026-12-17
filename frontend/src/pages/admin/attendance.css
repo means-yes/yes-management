@@ -496,6 +496,49 @@
   flex: 1 1 220px;
 }
 
+/* แถวตัวกรองของหน้าการลงเวลาพนักงาน (17 ธ.ค. 2569) ทุกช่องแบ่งความกว้างเท่ากันและหดได้ถึง 120px
+   เพื่อให้อยู่แถวเดียวเมื่อพื้นที่พอ ไม่ให้ปุ่มล้างข้อมูลตกไปอยู่แถวใหม่ตัวเดียวจนเหลือพื้นที่ว่าง
+   ใช้ container query เทียบความกว้างของแถวเอง เพราะความกว้างจริงขึ้นกับแถบเมนูด้านข้าง */
+.att-filter-bar--fit {
+  container-type: inline-size;
+}
+
+.att-filter-bar--fit > .att-filter-item {
+  flex: 1 1 0;
+  min-width: 120px;
+}
+
+.att-filter-bar--fit > .att-filter-item--grow {
+  flex-grow: 1.6;
+}
+
+/* ปุ่มล้างข้อมูลการลงเวลา (Super admin) ชิดขวาสุดของแถวตัวกรอง กว้างตามข้อความ */
+.att-filter-bar--fit > .att-filter-item--action {
+  flex: 0 0 auto;
+  min-width: auto;
+}
+
+/* DateInput มีเส้นขอบของตัวห่อเพิ่มอีก 2px ทำให้สูงกว่าช่องอื่นในแถว จึงลดความสูงด้านในให้เท่ากัน */
+.att-filter-bar--fit .date-input-wrap__text,
+.att-filter-bar--fit .date-input-wrap__btn {
+  min-height: calc(var(--touch-target-min) - 2px);
+}
+
+/* พื้นที่ไม่พอแถวเดียว (Super admin 7 ช่อง): เรียงแถวละ 3 ช่อง และปุ่มล้างข้อมูลเต็มแถวสุดท้าย ไม่เหลือช่องว่าง */
+@container (min-width: 600px) and (max-width: 1019px) {
+  .att-filter-bar--fit:has(> .att-filter-item--action) > .att-filter-item {
+    flex: 1 1 calc((100% - 2 * var(--space-3)) / 3);
+  }
+
+  .att-filter-bar--fit:has(> .att-filter-item--action) > .att-filter-item--action {
+    flex: 1 1 100%;
+  }
+
+  .att-filter-bar--fit .att-filter-item--action .att-btn {
+    width: 100%;
+  }
+}
+
 .att-filter-label {
   font-size: var(--text-xs);
   font-weight: 600;
@@ -741,8 +784,16 @@
     align-items: stretch;
   }
 
+  /* แถวตัวกรองเรียงแนวตั้ง: ทุกช่องสูงตามเนื้อหา (เดิม --grow ใช้ flex-basis 220px ซึ่งกลายเป็นความสูง ทำให้มีช่องว่างใต้ช่องค้นหา) */
   .att-filter-item {
     width: 100%;
+    min-width: 0;
+    flex: 0 0 auto;
+  }
+
+  .att-filter-bar--fit > .att-filter-item,
+  .att-filter-bar--fit > .att-filter-item--action {
+    flex: 0 0 auto;
     min-width: 0;
   }
 
@@ -792,6 +843,22 @@
   background: var(--color-danger-hover-bg);
   border-color: var(--color-danger-hover-border);
   color: var(--color-danger-hover);
+}
+.att-btn--danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* หน้าต่างล้างข้อมูลการลงเวลา (Super admin · 17 ธ.ค. 2569): วันที่เริ่ม–สิ้นสุดวางคู่กัน มือถือเรียงลง */
+.att-purge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 480px) {
+  .att-purge-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Semi-circle SVG Gauge */
