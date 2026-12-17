@@ -887,28 +887,20 @@
     white-space: nowrap;
   }
 
-  /* Bottom Sheet Modals (<= 767px) */
+  /* Centered ConfirmDialog Modal on Mobile (<= 767px) */
   .dialog-backdrop {
-    align-items: flex-end;
-    padding: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
   }
 
   .dialog-panel {
-    max-width: 100%;
-    max-height: 90dvh;
+    width: 100%;
+    max-width: 420px;
+    max-height: 85dvh;
     overflow-y: auto;
-    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-    padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .dialog-panel::before {
-    content: '';
-    display: block;
-    width: 40px;
-    height: 4px;
-    border-radius: var(--radius-full);
-    background-color: var(--sheet-handle-bg);
-    margin: 0 auto 12px;
+    border-radius: var(--radius-lg);
+    padding: 20px;
   }
 
   /* Fixed 5-Tab Bottom Navigation Bar */

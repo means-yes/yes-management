@@ -11,7 +11,7 @@ import {
 } from '../../api/attendance.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
-import { StatusBadge, Toast } from '../common/index.js'
+import { ConfirmDialog, StatusBadge, Toast } from '../common/index.js'
 
 /** 'HH:MM' หรือ 'HH:MM:SS' → วินาทีนับจากเที่ยงคืน · ใช้เทียบกับนาฬิกาเซิร์ฟเวอร์เพื่อเปิดปิดปุ่มตามกติกาบริษัท */
 function toSeconds(time) {
@@ -94,6 +94,7 @@ export default function CheckInCard({
   const [actionError, setActionError] = useState(null)
   // เงื่อนไข check in แสดงในหน้าต่าง popup (UI ใหม่)
   const [showConditionsModal, setShowConditionsModal] = useState(false)
+  const [showCheckOutConfirm, setShowCheckOutConfirm] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
 
   // ซิงก์เวลาเซิร์ฟเวอร์จาก /api/v1/health (Asia/Bangkok) โดยไม่อิงเวลาเครื่องผู้ใช้
@@ -199,9 +200,11 @@ export default function CheckInCard({
     try {
       // check out ไม่ตรวจ Wi-Fi และ GPS (ยืนยัน 10 ธ.ค. 2569) จึงไม่ขอตำแหน่ง ผู้ใช้ที่ปิดสิทธิ์ GPS หรืออยู่นอกบริษัทก็ check out ได้
       const res = await checkOut()
+      setShowCheckOutConfirm(false)
       setSuccessMsg(t('checkInCard.checkOutSuccess'))
       onAttendanceUpdated?.(res)
     } catch (err) {
+      setShowCheckOutConfirm(false)
       setActionError(toMappedError(err))
     } finally {
       setSubmitting(false)
@@ -356,11 +359,14 @@ export default function CheckInCard({
               </>
             ) : !hasCheckedOut ? (
               <>
+                <button type="button" className="att-btn att-btn--secondary" disabled>
+                  {t('checkInCard.checkedInCompact', { time: checkInHm || today.check_in_at })}
+                </button>
                 <button
                   type="button"
-                  className="att-btn att-btn--primary"
+                  className="att-btn att-btn--checkout"
                   disabled={submitting || beforeCheckoutOpen}
-                  onClick={handleCheckOut}
+                  onClick={() => setShowCheckOutConfirm(true)}
                   title={beforeCheckoutOpen ? t('checkInCard.checkOutOpensTitle', { time: rules.checkout_open_time }) : undefined}
                 >
                   {submitting
@@ -368,9 +374,6 @@ export default function CheckInCard({
                     : beforeCheckoutOpen
                       ? t('checkInCard.checkOutOpensAt', { time: rules.checkout_open_time })
                       : t('checkInCard.checkOutBtn')}
-                </button>
-                <button type="button" className="att-btn att-btn--secondary" disabled>
-                  {t('checkInCard.checkedInCompact', { time: checkInHm || today.check_in_at })}
                 </button>
               </>
             ) : (
@@ -488,6 +491,20 @@ export default function CheckInCard({
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={showCheckOutConfirm}
+        title={t('checkInCard.checkOutConfirmTitle')}
+        description={t('checkInCard.checkOutConfirmDesc', {
+          now: formatServerClock(clock).slice(0, 5),
+          checkIn: checkInHm || today?.check_in_at || '-',
+        })}
+        confirmLabel={t('checkInCard.checkOutConfirmBtn')}
+        cancelLabel={t('checkInCard.checkOutCancelBtn')}
+        variant="primary"
+        loading={submitting}
+        onConfirm={handleCheckOut}
+        onCancel={() => setShowCheckOutConfirm(false)}
+      />
     </section>
   )
 }

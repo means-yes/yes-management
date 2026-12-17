@@ -12,8 +12,8 @@ import CheckinLocationsTab from './organization/CheckinLocationsTab.jsx'
 import CompaniesTab from './organization/CompaniesTab.jsx'
 import PositionsTab from './organization/PositionsTab.jsx'
 import TeamsTab from './organization/TeamsTab.jsx'
-import './organization.css'
 import './users.css'
+import './organization.css'
 
 export default function OrganizationPage() {
   const { t } = useLang()
