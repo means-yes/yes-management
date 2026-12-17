@@ -27,6 +27,7 @@ const ProfilePage = lazy(() => import('./pages/personal/ProfilePage.jsx'))
 const HomePage = lazy(() => import('./pages/personal/HomePage.jsx'))
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage.jsx'))
 const MyAssetsPage = lazy(() => import('./pages/personal/MyAssetsPage.jsx'))
+const FeedbackPage = lazy(() => import('./pages/personal/FeedbackPage.jsx'))
 const AdminAssetsPage = lazy(() => import('./pages/admin/AdminAssetsPage.jsx'))
 
 /** ข้อความระหว่างโหลดไฟล์ของหน้า (แสดงในพื้นที่เนื้อหา เมนูและแถบด้านบนยังอยู่) */
@@ -168,6 +169,14 @@ export default function App() {
                 }
               />
               <Route
+                path="/feedback"
+                element={
+                  <RequireRole allowedRoles={ALL_ROLES}>
+                    <FeedbackPage />
+                  </RequireRole>
+                }
+              />
+              <Route
                 path="/profile"
                 element={
                   <RequireRole allowedRoles={ALL_ROLES}>
@@ -254,6 +263,14 @@ export default function App() {
                 element={
                   <RequireRole allowedRoles={HR_UP}>
                     <PendingPage path="/admin/notifications" feature="F11" />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/feedback"
+                element={
+                  <RequireRole allowedRoles={ADMIN_UP}>
+                    <FeedbackPage />
                   </RequireRole>
                 }
               />

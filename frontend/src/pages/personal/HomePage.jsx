@@ -49,6 +49,33 @@ function personalActionText(item, t) {
   }
 }
 
+function PersonalActionIcon({ type, variant }) {
+  const tone =
+    variant === 'danger' ? 'danger' : variant === 'info' ? 'info' : 'warning'
+
+  if (type === 'leave_need_reason' || type === 'leave_pending') {
+    return (
+      <span className={`dash-action-item__icon dash-action-item__icon--${tone}`} aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+      </span>
+    )
+  }
+
+  return (
+    <span className={`dash-action-item__icon dash-action-item__icon--${tone}`} aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <polyline points="12 6 12 12 16 14" />
+      </svg>
+    </span>
+  )
+}
+
 export default function HomePage() {
   const { user, role } = useAuth()
   const { t } = useLang()
@@ -122,12 +149,22 @@ export default function HomePage() {
       {pendingActions.length > 0 && (
         <section className="dash-action-banner" aria-label={t('home.pendingTitle')}>
           <div className="dash-action-banner__head">
-            <div>
+            <div className="dash-action-banner__head-left">
+              <span className="dash-action-banner__icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                  <line x1="12" y1="9" x2="12" y2="13" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+              </span>
               <h2 className="dash-action-banner__title">{t('home.pendingTitle')}</h2>
-              <p className="dash-muted">{t('home.pendingSub')}</p>
             </div>
             <Link to="/leave" className="dash-btn dash-btn--primary dash-btn--sm">
-              {t('home.manageMyLeave')}
+              <span>{t('home.manageMyLeave')}</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
             </Link>
           </div>
           <div className="dash-action-grid">
@@ -135,11 +172,12 @@ export default function HomePage() {
               const text = personalActionText(item, t)
               return (
                 <Link key={item.id} to={item.to} className="dash-action-item">
-                  <div>
-                    <div className="dash-action-item__title">{text.title}</div>
-                    <div className="dash-action-item__sub">{text.subtitle}</div>
+                  <div className="dash-action-item__top">
+                    <PersonalActionIcon type={item.type} variant={item.badge_variant} />
+                    <StatusBadge variant={item.badge_variant} label={text.badge} />
                   </div>
-                  <StatusBadge variant={item.badge_variant} label={text.badge} />
+                  <div className="dash-action-item__title">{text.title}</div>
+                  {text.subtitle && <div className="dash-action-item__sub">{text.subtitle}</div>}
                 </Link>
               )
             })}

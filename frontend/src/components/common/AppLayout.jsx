@@ -5,6 +5,7 @@ import {
   getPageMetaByPath,
   ROLES,
 } from '../../config/navigation.js'
+import { listFeedback } from '../../api/feedback.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import LanguageSwitcher from './LanguageSwitcher.jsx'
@@ -153,6 +154,12 @@ function NavIcon({ name }) {
           <line x1="3" y1="18" x2="21" y2="18" />
         </svg>
       )
+    case 'messageSquare':
+      return (
+        <svg {...props}>
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+      )
     default:
       return null
   }
@@ -181,6 +188,22 @@ export default function AppLayout({ title, subtitle, children }) {
   const pageSubtitle = subtitle || meta.subtitle
   const avatarChar = user?.full_name ? user.full_name.trim().charAt(0).toUpperCase() : 'Y'
   const isMgmtRole = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
+  const isAdminFeedbackRole = [ROLES.SA, ROLES.ADMIN].includes(role)
+
+  useEffect(() => {
+    if (!isAdminFeedbackRole) return undefined
+    let active = true
+    listFeedback({ page: 1, per_page: 1 })
+      .then((res) => {
+        if (active && res?.meta?.counts?.open !== undefined) {
+          updateNavBadge('/admin/feedback', res.meta.counts.open)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [isAdminFeedbackRole, updateNavBadge])
   const logoTarget =
     viewMode === 'admin' && canSwitchView
       ? '/admin/dashboard'
