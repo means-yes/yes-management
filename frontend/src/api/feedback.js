@@ -238,10 +238,10 @@ export async function createFeedbackReply(feedbackId, { body }, currentUser = nu
     if (!post) {
       throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'ไม่พบกระทู้ที่ต้องการ' })
     }
-    const isAdmin = ['SA', 'ADMIN'].includes(currentUser?.role)
+    const isAdmin = ['SA', 'ADMIN', 'HR'].includes(currentUser?.role)
     if (post.status === 'closed' && !isAdmin) {
       throw new ApiError({
-        status: 422,
+        status: 409,
         code: 'FEEDBACK_CLOSED',
         message: 'กระทู้นี้ปิดรับคำตอบแล้ว',
       })

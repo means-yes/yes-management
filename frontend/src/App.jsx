@@ -269,7 +269,7 @@ export default function App() {
               <Route
                 path="/admin/feedback"
                 element={
-                  <RequireRole allowedRoles={ADMIN_UP}>
+                  <RequireRole allowedRoles={HR_UP}>
                     <FeedbackPage />
                   </RequireRole>
                 }

@@ -188,7 +188,7 @@ export default function AppLayout({ title, subtitle, children }) {
   const pageSubtitle = subtitle || meta.subtitle
   const avatarChar = user?.full_name ? user.full_name.trim().charAt(0).toUpperCase() : 'Y'
   const isMgmtRole = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
-  const isAdminFeedbackRole = [ROLES.SA, ROLES.ADMIN].includes(role)
+  const isAdminFeedbackRole = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
 
   useEffect(() => {
     if (!isAdminFeedbackRole) return undefined
