@@ -15,10 +15,35 @@ import TeamsTab from './organization/TeamsTab.jsx'
 import './organization.css'
 import './users.css'
 
+// ตัวกรองของแท็บทีมและแท็บตำแหน่ง (17 ธ.ค. 2569) · กรองฝั่งหน้าจอจากข้อมูลที่โหลดมาแล้ว
+// (ข้อมูลองค์กรมีไม่กี่สิบแถว) และใช้ร่วมกับตัวกรองบริษัทด้านบน · ค่า 'ALL' = ไม่กรองตัวเลือกนั้น
+// แท็บบริษัทและแท็บจุด Check-in มีรายการน้อย จึงใช้แค่ตัวกรองบริษัท (ผู้ใช้กำหนด 17 ธ.ค. 2569)
+const EMPTY_TAB_FILTERS = {
+  team: { q: '', lead: 'ALL', members: 'ALL' },
+  position: { q: '', usage: 'ALL' },
+}
+
+function matchesQuery(query, values) {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return true
+  return values.some((value) => String(value ?? '').toLowerCase().includes(needle))
+}
+
+function matchesCount(mode, count) {
+  if (mode === 'HAS') return (count ?? 0) > 0
+  if (mode === 'NONE') return (count ?? 0) === 0
+  return true
+}
+
+function hasActiveFilter(tabId, filter) {
+  return Object.entries(filter).some(([field, value]) => value !== EMPTY_TAB_FILTERS[tabId][field])
+}
+
 export default function OrganizationPage() {
   const { t } = useLang()
   const [activeTab, setActiveTab] = useState('company')
   const [companyFilter, setCompanyFilter] = useState('ALL')
+  const [tabFilters, setTabFilters] = useState(EMPTY_TAB_FILTERS)
   const [companies, setCompanies] = useState([])
   const [locations, setLocations] = useState([])
   const [teams, setTeams] = useState([])
@@ -66,22 +91,45 @@ export default function OrganizationPage() {
     setReloadTick((prev) => prev + 1)
   }
 
-  const filteredCompanies =
-    companyFilter === 'ALL'
-      ? companies
-      : companies.filter((c) => String(c.id) === companyFilter)
-  const filteredLocations =
-    companyFilter === 'ALL'
-      ? locations
-      : locations.filter((l) => String(l.company_id) === companyFilter)
-  const filteredTeams =
-    companyFilter === 'ALL'
-      ? teams
-      : teams.filter((tm) => String(tm.company_id) === companyFilter)
-  const filteredPositions =
-    companyFilter === 'ALL'
-      ? positions
-      : positions.filter((p) => String(p.company_id) === companyFilter)
+  function updateTabFilter(tabId, field, value) {
+    setTabFilters((prev) => ({ ...prev, [tabId]: { ...prev[tabId], [field]: value } }))
+  }
+
+  function clearTabFilter(tabId) {
+    setTabFilters((prev) => ({ ...prev, [tabId]: EMPTY_TAB_FILTERS[tabId] }))
+  }
+
+  const inCompany = (companyId) => companyFilter === 'ALL' || String(companyId) === companyFilter
+  const { team: fTeam, position: fPosition } = tabFilters
+
+  const filteredCompanies = companies.filter((c) => inCompany(c.id))
+  const filteredLocations = locations.filter((l) => inCompany(l.company_id))
+  const filteredTeams = teams.filter(
+    (tm) =>
+      inCompany(tm.company_id) &&
+      matchesQuery(fTeam.q, [tm.name, tm.company_label, tm.lead_name]) &&
+      (fTeam.lead === 'ALL' || (fTeam.lead === 'HAS') === Boolean(tm.lead_employee_id)) &&
+      matchesCount(fTeam.members, tm.members_count),
+  )
+  const filteredPositions = positions.filter(
+    (p) =>
+      inCompany(p.company_id) &&
+      matchesQuery(fPosition.q, [p.name, p.company_label]) &&
+      matchesCount(fPosition.usage, p.employees_count),
+  )
+
+  // ส่งให้แท็บแสดงแถบตัวกรองในแถวเดียวกับปุ่มเพิ่ม · กรองอยู่แล้วไม่พบรายการ ให้บอกว่าไม่ตรงตัวกรอง
+  // ไม่ใช่ "ยังไม่มีข้อมูลในระบบ"
+  function filterPropsFor(tabId) {
+    const isFiltered = hasActiveFilter(tabId, tabFilters[tabId])
+    return {
+      filter: tabFilters[tabId],
+      isFiltered,
+      onFilterChange: (field, value) => updateTabFilter(tabId, field, value),
+      onFilterClear: () => clearTabFilter(tabId),
+      emptyMessage: isFiltered || companyFilter !== 'ALL' ? t('organization.emptyFiltered') : undefined,
+    }
+  }
 
   const tabs = [
     { id: 'company', label: t('organization.tabCompany'), count: filteredCompanies.length },
@@ -187,6 +235,7 @@ export default function OrganizationPage() {
             leadCandidates={leadCandidates}
             loading={loading}
             onChanged={handleDataChanged}
+            {...filterPropsFor('team')}
           />
         )}
 
@@ -196,6 +245,7 @@ export default function OrganizationPage() {
             positions={filteredPositions}
             loading={loading}
             onChanged={handleDataChanged}
+            {...filterPropsFor('position')}
           />
         )}
       </section>

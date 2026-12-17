@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Assets;
 
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
+use App\Models\ApprovalLog;
 use App\Models\Asset;
 use App\Models\AssetRequest;
 use App\Models\Company;
@@ -180,6 +181,47 @@ class AssetController extends Controller
             'data' => AssetPresenter::asset($record->fresh(AssetPresenter::ASSET_RELATIONS)),
             'message' => "อัปเดตข้อมูลทรัพย์สิน {$record->asset_code} เรียบร้อยแล้ว",
         ];
+    }
+
+    /**
+     * ลบทรัพย์สินรายชิ้น (HR, Admin บริษัทตน · SA ทุกบริษัท · ผู้ดูแลโครงการเลือก 17 ธ.ค. 2569 · test-plan AD1–AD3)
+     * ลบไม่ได้เมื่อยังถูกยืมอยู่ หรือมีคำขอรออนุมัติ (ทั้งชิ้นหลักและชิ้นที่ถูกขอเปลี่ยนเป็น)
+     * ประวัติคำขอที่ตัดสินแล้วของชิ้นนี้และ APPROVAL_LOG ลบไปพร้อมกัน · AUDIT_LOG เก็บข้อมูลชิ้นที่ถูกลบไว้
+     * คำขอเปลี่ยนของชิ้นอื่นที่เคยจ่ายชิ้นนี้แทน คงอยู่ และ replacement_asset_id เป็น NULL ตาม FK
+     */
+    public function destroy(Request $request, int $asset): array
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $record = Asset::query()->visibleTo($actor)->find($asset);
+        if ($record === null) {
+            throw new ApiException(404, 'ASSET_NOT_FOUND', 'ไม่พบทรัพย์สินที่ต้องการลบ');
+        }
+
+        DB::transaction(function () use ($record, $actor) {
+            // ล็อกแถวกันการอนุมัติคำขอที่เกิดพร้อมกัน แล้วตรวจสถานะจากค่าล่าสุด
+            $locked = Asset::whereKey($record->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status === Asset::IN_USE) {
+                throw new ApiException(409, 'ASSET_IN_USE', "ทรัพย์สิน {$locked->asset_code} ยังถูกยืมอยู่ กรุณารับคืนก่อนลบ");
+            }
+            $hasPending = AssetRequest::where('status', AssetRequest::PENDING)
+                ->where(fn (Builder $q) => $q->where('asset_id', $locked->id)->orWhere('replacement_asset_id', $locked->id))
+                ->exists();
+            if ($hasPending) {
+                throw new ApiException(409, 'ASSET_HAS_PENDING_REQUEST', "ทรัพย์สิน {$locked->asset_code} มีคำขอที่รออนุมัติอยู่ กรุณาอนุมัติหรือปฏิเสธคำขอก่อนลบ");
+            }
+
+            $requestIds = AssetRequest::where('asset_id', $locked->id)->pluck('id');
+            ApprovalLog::where('request_type', ApprovalLog::TYPE_ASSET)->whereIn('request_id', $requestIds)->delete();
+            AssetRequest::whereKey($requestIds)->delete();
+
+            AuditTrail::record($actor, AuditTrail::DELETE, 'ASSET', $locked->id,
+                $locked->only(['asset_code', ...$locked->getFillable()]) + ['request_history_deleted' => $requestIds->count()],
+                null, $locked->company_id);
+            $locked->delete();
+        });
+
+        return ['message' => "ลบทรัพย์สิน {$record->asset_code} เรียบร้อยแล้ว"];
     }
 
     /** @return array<string, mixed> */

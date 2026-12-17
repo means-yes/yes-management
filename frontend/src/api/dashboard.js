@@ -1,4 +1,5 @@
 import { apiRequest } from './client.js'
+import { countMockPendingAssetRequests } from './assets.js'
 
 const isDevMockEnabled = () => import.meta.env.VITE_USE_DEV_MOCK === 'true'
 
@@ -303,28 +304,32 @@ export async function getAdminDashboard({
   })
 
   const mult = isSA && !effectiveCompanyId ? 2 : 1
+  // คำขอทรัพย์สินรออนุมัตินับจากข้อมูลจำลองชุดเดียวกับหน้าทรัพย์สิน (รูปแบบเดียวกับ Backend DashboardData::actionCenter)
+  const assetParams = countMockPendingAssetRequests(effectiveCompanyId)
+  const assetPending = assetParams.borrow + assetParams.return + assetParams.replace
   const actionCenter = isLead
     ? []
     : [
-        isSA
-          ? {
-              id: 'pending-approvals',
-              title: 'คำขอลาและแก้เวลารออนุมัติ (CEO)',
-              subtitle: 'ต้องอนุมัติครบก่อนสิ้นเดือนตามรอบออกรายงาน',
-              count: 3 * mult,
-              count_label: `${3 * mult} ใบ`,
-              params: { leaves: 2 * mult, corrections: 1 * mult },
-              variant: 'danger',
-              to: '/admin/approvals',
-            }
-          : {
-              id: 'apr-asset',
-              title: 'คำขอทรัพย์สินรออนุมัติ',
-              subtitle: 'ขอยืม 1 · ขอเปลี่ยน 1 (อัปเดตผู้ถือครองอัตโนมัติ)',
-              count_label: '2 รายการ',
-              variant: 'warning',
-              to: '/admin/approvals',
-            },
+        isSA && {
+          id: 'pending-approvals',
+          title: 'คำขอลาและแก้เวลารออนุมัติ (CEO)',
+          subtitle: 'ต้องอนุมัติครบก่อนสิ้นเดือนตามรอบออกรายงาน',
+          count: 3 * mult,
+          count_label: `${3 * mult} ใบ`,
+          params: { leaves: 2 * mult, corrections: 1 * mult },
+          variant: 'danger',
+          to: '/admin/approvals',
+        },
+        assetPending > 0 && {
+          id: 'pending-asset-requests',
+          title: 'คำขอทรัพย์สินรออนุมัติ',
+          subtitle: 'คำขอทรัพย์สินรออนุมัติ (อัปเดตผู้ถือครองอัตโนมัติเมื่ออนุมัติ)',
+          count: assetPending,
+          count_label: `${assetPending} รายการ`,
+          params: assetParams,
+          variant: 'warning',
+          to: '/admin/approvals',
+        },
         {
           id: 'probation-due',
           title: 'ทดลองงานใกล้ครบกำหนด',
@@ -343,7 +348,7 @@ export async function getAdminDashboard({
           variant: 'info',
           to: '/admin/users',
         },
-      ]
+      ].filter(Boolean)
 
   const baseSeries = HISTORY_SERIES[chart_scope] || HISTORY_SERIES.all
   const safePeriod = [3, 6, 9, 12].includes(Number(period_months)) ? Number(period_months) : 6

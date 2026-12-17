@@ -117,6 +117,8 @@ export const ADMIN_NAV_GROUPS = [
         path: '/admin/assets',
         label: 'Assets',
         labelKey: 'nav.items.assets',
+        // คำอธิบายตัวเลขบนป้าย (title / aria-label) · ป้ายนับเฉพาะคำขอทรัพย์สินรออนุมัติ
+        badgeLabelKey: 'nav.badges.assets',
         icon: 'briefcase',
         roles: HR_UP,
       },

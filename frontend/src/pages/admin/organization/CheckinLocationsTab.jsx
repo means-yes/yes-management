@@ -199,7 +199,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
   }
 
   return (
-    <div className="grid-2">
+    <div className="grid-2 loc-grid">
       {/* Left: Check-in Form & Locations List */}
       <div className="sub-card">
         <div className="card-head">
@@ -261,27 +261,10 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
               </SelectDropdown>
             </FormField>
 
-            <FormField
-              label={t('organization.wifiNameLabel')}
-              htmlFor="loc-wifi-name"
-              helperText={t('organization.wifiNameHelper')}
-              error={fieldErrors.wifi_name}
-            >
-              <input
-                id="loc-wifi-name"
-                type="text"
-                className="input-control"
-                value={form.wifi_name}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, wifi_name: event.target.value }))
-                }
-                placeholder={t('organization.wifiNamePlaceholder')}
-                disabled={saving}
-              />
-            </FormField>
-
-            {/* สวิตช์ตรวจรายจุด: ปิดข้อใด ช่องของข้อนั้นไม่บังคับ · ปิดทั้งคู่ = check in ได้จากทุกที่ */}
+            {/* สวิตช์ตรวจรายจุด: ปิดข้อใด ช่องของข้อนั้นไม่บังคับ · ปิดทั้งคู่ = check in ได้จากทุกที่
+                วางก่อนช่อง Wi-Fi / IP / พิกัด เพราะเป็นตัวกำหนดว่าช่องใดต้องกรอก (จัดเรียงใหม่ 17 ธ.ค. 2569) */}
             <div className="org-field--full org-check-switches" role="group" aria-label={t('organization.checkSwitchesLabel')}>
+              <span className="org-check-switches__title">{t('organization.checkSwitchesLabel')}</span>
               <label className="org-check-switch">
                 <input
                   type="checkbox"
@@ -303,6 +286,28 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
               {!form.require_ip && !form.require_gps && (
                 <p className="org-check-switches__warn" role="note">{t('organization.bothChecksOffWarn')}</p>
               )}
+            </div>
+
+            {/* ชื่อ Wi-Fi คู่กับ IP ในแถวเดียวกัน · ปิดตรวจ IP แล้วช่องชื่อ Wi-Fi ขยายเต็มแถว ไม่เหลือที่ว่างครึ่งแถว */}
+            <div className={form.require_ip ? undefined : 'org-field--full'}>
+              <FormField
+                label={t('organization.wifiNameLabel')}
+                htmlFor="loc-wifi-name"
+                helperText={t('organization.wifiNameHelper')}
+                error={fieldErrors.wifi_name}
+              >
+                <input
+                  id="loc-wifi-name"
+                  type="text"
+                  className="input-control"
+                  value={form.wifi_name}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, wifi_name: event.target.value }))
+                  }
+                  placeholder={t('organization.wifiNamePlaceholder')}
+                  disabled={saving}
+                />
+              </FormField>
             </div>
 
             {/* ช่อง IP แสดงเฉพาะเมื่อเปิดตรวจ IP สาธารณะ · ปิดแล้วไม่ส่ง IP (ค่าที่พิมพ์ไว้ยังอยู่ในฟอร์ม ติ๊กกลับได้) */}
@@ -368,7 +373,6 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
               label={t('organization.latLabel')}
               htmlFor="loc-lat"
               required={form.require_gps}
-              helperText={form.require_gps ? undefined : t('organization.gpsOffHelper')}
               error={fieldErrors.latitude}
             >
               <input
@@ -404,6 +408,11 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                 aria-invalid={Boolean(fieldErrors.longitude)}
               />
             </FormField>
+
+            {/* คำแนะนำเดียวใต้แถว Lat / Lng (เดิมอยู่ใต้ Latitude ช่องเดียว ทำให้สองช่องสูงไม่เท่ากัน) */}
+            <p className="org-field--full form-field__helper org-coords-hint">
+              {form.require_gps ? t('organization.coordsHint') : t('organization.gpsOffHelper')}
+            </p>
           </div>
 
           <div className="org-form-actions">
@@ -472,28 +481,34 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                 : t('organization.mapPinSubtitle')}
             </div>
           </div>
-          <div className="map-head-actions">
-            {simPinMode && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => handleUseCurrentGps('employee')}
-                disabled={Boolean(geoLoading)}
-              >
-                {geoLoading === 'employee' ? t('organization.fetchingGps') : t('organization.useDeviceGpsTestBtn')}
-              </button>
-            )}
-            <button
-              type="button"
-              className={`btn btn-sm ${simPinMode ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setSimPinMode((prev) => !prev)}
-            >
-              {simPinMode ? t('organization.backToOfficePinBtn') : t('organization.testEmpPinBtn')}
-            </button>
-          </div>
         </div>
 
-        <AddressPinSearch onSelect={handleAddressSelect} disabled={saving} />
+        {/* ปุ่มโหมดทดสอบอยู่แถวเดียวกับปุ่มปักหมุดสำนักงาน (เดิมอยู่หัวการ์ดและตกบรรทัดแยก เหลือที่ว่างมาก) */}
+        <AddressPinSearch
+          onSelect={handleAddressSelect}
+          disabled={saving}
+          actions={
+            <>
+              <button
+                type="button"
+                className={`btn btn-sm ${simPinMode ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setSimPinMode((prev) => !prev)}
+              >
+                {simPinMode ? t('organization.backToOfficePinBtn') : t('organization.testEmpPinBtn')}
+              </button>
+              {simPinMode && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => handleUseCurrentGps('employee')}
+                  disabled={Boolean(geoLoading)}
+                >
+                  {geoLoading === 'employee' ? t('organization.fetchingGps') : t('organization.useDeviceGpsTestBtn')}
+                </button>
+              )}
+            </>
+          }
+        />
 
         <GoogleMapPicker
           office={hasOfficeCoords ? { lat: officeLat, lng: officeLng } : null}

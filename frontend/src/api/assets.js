@@ -235,6 +235,20 @@ let mockAssets = [
   },
 ]
 
+/**
+ * Dev Mock: นับคำขอทรัพย์สินรออนุมัติแยกตามประเภท (borrow / return / replace)
+ * ให้ Dashboard mock สร้างรายการ pending-asset-requests จากข้อมูลชุดเดียวกับหน้าทรัพย์สิน
+ */
+export function countMockPendingAssetRequests(companyId) {
+  const counts = { borrow: 0, return: 0, replace: 0 }
+  mockAssetRequests
+    .filter((r) => r.status === 'pending' && (!companyId || r.company_id === Number(companyId)))
+    .forEach((r) => {
+      if (counts[r.type] !== undefined) counts[r.type] += 1
+    })
+  return counts
+}
+
 let mockAssetRequests = [
   {
     id: 301,
@@ -620,6 +634,40 @@ export async function updateAsset(id, payload) {
 
   mockAssets = mockAssets.map((a, i) => (i === idx ? updated : a))
   return { data: { ...updated }, message: `อัปเดตข้อมูลทรัพย์สิน ${updated.asset_code} เรียบร้อยแล้ว` }
+}
+
+// ลบทรัพย์สินรายชิ้น (17 ธ.ค. 2569) · กติกาเดียวกับ AssetController::destroy
+// ลบไม่ได้เมื่อยังถูกยืม หรือมีคำขอรออนุมัติ · ประวัติคำขอที่ตัดสินแล้วของชิ้นนี้ลบไปด้วย
+export async function deleteAsset(id) {
+  if (!isDevMockEnabled()) {
+    return api.delete(`/v1/assets/${id}`)
+  }
+  const asset = mockAssets.find((a) => a.id === Number(id))
+  if (!asset) {
+    throw new ApiError({ status: 404, code: 'ASSET_NOT_FOUND', message: 'ไม่พบทรัพย์สินที่ต้องการลบ' })
+  }
+  if (asset.status === 'borrowed') {
+    throw new ApiError({
+      status: 409,
+      code: 'ASSET_IN_USE',
+      message: `ทรัพย์สิน ${asset.asset_code} ยังถูกยืมอยู่ กรุณารับคืนก่อนลบ`,
+    })
+  }
+  const hasPending = mockAssetRequests.some(
+    (r) => r.status === 'pending' && (r.asset_id === asset.id || r.replacement_asset_id === asset.id),
+  )
+  if (hasPending) {
+    throw new ApiError({
+      status: 409,
+      code: 'ASSET_HAS_PENDING_REQUEST',
+      message: `ทรัพย์สิน ${asset.asset_code} มีคำขอที่รออนุมัติอยู่ กรุณาอนุมัติหรือปฏิเสธคำขอก่อนลบ`,
+    })
+  }
+  mockAssetRequests = mockAssetRequests
+    .filter((r) => r.asset_id !== asset.id)
+    .map((r) => (r.replacement_asset_id === asset.id ? { ...r, replacement_asset_id: null } : r))
+  mockAssets = mockAssets.filter((a) => a.id !== asset.id)
+  return { message: `ลบทรัพย์สิน ${asset.asset_code} เรียบร้อยแล้ว` }
 }
 
 export async function listAllAssetRequests({ company_id, status } = {}) {

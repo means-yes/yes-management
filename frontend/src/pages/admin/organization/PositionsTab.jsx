@@ -6,13 +6,24 @@ import { ConfirmDialog,
   ErrorMessage,
   FormField,
   StatusBadge, SelectDropdown } from '../../../components/common/index.js'
+import TabFilterBar from './TabFilterBar.jsx'
 import '../organization.css'
 import '../users.css'
 
 /**
  * แท็บ 4: ตำแหน่งงาน (POSITION — ORG-02) อิงจาก organization.html
  */
-export default function PositionsTab({ companies, positions, loading, onChanged }) {
+export default function PositionsTab({
+  companies,
+  positions,
+  loading,
+  onChanged,
+  emptyMessage,
+  filter,
+  isFiltered,
+  onFilterChange,
+  onFilterClear,
+}) {
   const { t } = useLang()
   const defaultCompanyId = companies[0]?.id ? String(companies[0].id) : ''
   const [formOpen, setFormOpen] = useState(false)
@@ -139,9 +150,31 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
             {t('organization.positionsSubtitle')}
           </div>
         </div>
-        <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>
-          {t('organization.addPositionBtn')}
-        </button>
+        <div className="org-head-actions">
+          {filter && (
+            <TabFilterBar
+              filter={filter}
+              isFiltered={isFiltered}
+              onChange={onFilterChange}
+              onClear={onFilterClear}
+              searchPlaceholder={t('organization.searchPositions')}
+              selects={[
+                {
+                  field: 'usage',
+                  label: t('organization.colUsedEmployees'),
+                  options: [
+                    ['ALL', t('organization.filterUsageAll')],
+                    ['HAS', t('organization.filterInUse')],
+                    ['NONE', t('organization.filterUnused')],
+                  ],
+                },
+              ]}
+            />
+          )}
+          <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>
+            {t('organization.addPositionBtn')}
+          </button>
+        </div>
       </div>
 
       {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
@@ -208,7 +241,7 @@ export default function PositionsTab({ companies, positions, loading, onChanged 
         columns={columns}
         rows={positions}
         loading={loading}
-        emptyMessage={t('organization.emptyPositions')}
+        emptyMessage={emptyMessage || t('organization.emptyPositions')}
       />
 
       <ConfirmDialog

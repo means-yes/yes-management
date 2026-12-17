@@ -333,7 +333,15 @@ export default function AppLayout({ title, subtitle, children }) {
                       <NavIcon name={item.icon} />
                       <span>{item.labelKey ? t(item.labelKey) : item.label}</span>
                       {navBadges[item.path] > 0 && (
-                        <span className="nav-item__badge" aria-label={String(navBadges[item.path])}>
+                        <span
+                          className="nav-item__badge"
+                          title={item.badgeLabelKey ? t(item.badgeLabelKey, { count: navBadges[item.path] }) : undefined}
+                          aria-label={
+                            item.badgeLabelKey
+                              ? t(item.badgeLabelKey, { count: navBadges[item.path] })
+                              : String(navBadges[item.path])
+                          }
+                        >
                           {navBadges[item.path] > 99 ? '99+' : navBadges[item.path]}
                         </span>
                       )}

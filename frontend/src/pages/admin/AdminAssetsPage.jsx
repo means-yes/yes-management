@@ -5,13 +5,15 @@ import {
   ASSET_TYPES,
   MOCK_COMPANIES,
   createAsset,
+  deleteAsset,
   listAdminAssets,
   mapAssetError,
   updateAsset,
 } from "../../api/assets.js";
 import { listEmployees } from "../../api/employees.js";
 import { listCompanies } from "../../api/organization.js";
-import { DataTable,
+import { ConfirmDialog,
+  DataTable,
   DateInput,
   ErrorMessage,
   StatusBadge, SelectDropdown } from "../../components/common/index.js";
@@ -432,6 +434,9 @@ export default function AdminAssetsPage() {
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState(null);
   const [qrAsset, setQrAsset] = useState(null);
+  // ลบทรัพย์สินรายชิ้น (17 ธ.ค. 2569) · Backend ตรวจซ้ำ: ถูกยืมอยู่หรือมีคำขอรออนุมัติลบไม่ได้ (409)
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const effectiveCompanyId = isSuperAdmin
     ? companyScope === "ALL"
@@ -454,19 +459,17 @@ export default function AdminAssetsPage() {
       setRows(res?.data || []);
       const nextSummary = res?.meta?.summary || null;
       setSummary(nextSummary);
-      if (nextSummary) {
-        const followUpCount =
-          (nextSummary.warranty_expiring_soon || 0) +
-          (nextSummary.repair || 0) +
-          (nextSummary.pending_requests || 0);
-        updateNavBadge?.("/admin/assets", followUpCount);
+      // ป้ายบนเมนูนับเฉพาะคำขอทรัพย์สินรออนุมัติ ให้ตรงกับ Dashboard (action center)
+      // และอัปเดตเฉพาะตอนดูทุกบริษัทในขอบเขตของผู้ใช้ เพื่อไม่ให้ตัวเลขที่กรองแล้วเขียนทับ
+      if (nextSummary && (!isSuperAdmin || effectiveCompanyId === undefined)) {
+        updateNavBadge?.("/admin/assets", nextSummary.pending_requests || 0);
       }
     } catch (err) {
       setError(mapAssetError(err));
     } finally {
       setLoading(false);
     }
-  }, [canManage, effectiveCompanyId, filters, updateNavBadge]);
+  }, [canManage, effectiveCompanyId, filters, isSuperAdmin, updateNavBadge]);
 
   useEffect(() => {
     let cancelled = false;
@@ -604,6 +607,25 @@ export default function AdminAssetsPage() {
     }
   }
 
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await deleteAsset(deleteTarget.id);
+      setToast({
+        type: "success",
+        message: res?.message || t("assets.admin.deletedFallback"),
+      });
+      setDeleteTarget(null);
+      await loadAssets();
+    } catch (err) {
+      setToast({ type: "error", message: mapAssetError(err).message });
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   const columns = useMemo(
     () => [
       {
@@ -687,6 +709,16 @@ export default function AdminAssetsPage() {
               onClick={() => openEditModal(r)}
             >
               {t('assets.admin.edit')}
+            </button>
+            {/* ชิ้นที่ถูกยืมอยู่ต้องรับคืนก่อน จึงปิดปุ่มไว้ · คำขอรออนุมัติตรวจที่ Backend (409) */}
+            <button
+              type="button"
+              className="ast-btn ast-btn--danger"
+              disabled={r.status === "borrowed"}
+              title={r.status === "borrowed" ? t("assets.admin.cannotDeleteBorrowed") : undefined}
+              onClick={() => setDeleteTarget(r)}
+            >
+              {t("assets.admin.delete")}
             </button>
           </div>
         ),
@@ -1325,6 +1357,17 @@ export default function AdminAssetsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={t("assets.admin.deleteTitle", { code: deleteTarget?.asset_code || "" })}
+        description={t("assets.admin.deleteDesc", { name: deleteTarget?.name || "" })}
+        confirmLabel={t("assets.admin.confirmDelete")}
+        variant="danger"
+        loading={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

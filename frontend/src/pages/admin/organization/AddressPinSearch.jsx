@@ -19,8 +19,9 @@ function parseLatLng(text) {
 /**
  * ปุ่มปักหมุดสำเร็จรูป (สำนักงาน) + ช่องค้นหาที่อยู่/วางพิกัด
  * onSelect({ lat, lng, name, address }) จะเติมพิกัดในฟอร์ม ส่วนการบันทึกใช้ปุ่มบันทึกของฟอร์มเดิม
+ * actions = ปุ่มเพิ่มเติมที่วางแถวเดียวกับปุ่มปักหมุดสำเร็จรูป (เช่น ปุ่มทดสอบปักตำแหน่งมือถือ · 17 ธ.ค. 2569)
  */
-export default function AddressPinSearch({ onSelect, disabled }) {
+export default function AddressPinSearch({ onSelect, disabled, actions }) {
   const { t, lang } = useLang()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
@@ -93,6 +94,7 @@ export default function AddressPinSearch({ onSelect, disabled }) {
             {t('organization.pinPresetBtn', { name: preset.name })}
           </button>
         ))}
+        {actions}
       </div>
 
       <form className="addr-pin__search" onSubmit={handleSearch}>
