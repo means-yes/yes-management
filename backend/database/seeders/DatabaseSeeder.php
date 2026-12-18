@@ -22,6 +22,8 @@ class DatabaseSeeder extends Seeder
             AssetSeeder::class,
             // ท้ายสุด: ให้พนักงานสมมติทุกคนมีบัญชีผู้ใช้ เหมือนการเพิ่มพนักงานผ่านฟอร์มที่สร้างบัญชีพร้อมกัน
             EmployeeAccountSeeder::class,
+            // รายการอัปเดตระบบ (Feature 16) ไม่ขึ้นกับข้อมูลอื่น · บน server จริงรันแยกด้วย --class=PatchNoteSeeder
+            PatchNoteSeeder::class,
         ]);
     }
 }

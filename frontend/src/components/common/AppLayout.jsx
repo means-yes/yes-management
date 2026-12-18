@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
+  getFooterNavItems,
   getGroupedNavItems,
   getPageMetaByPath,
   ROLES,
@@ -12,6 +13,7 @@ import { getAdminDashboard } from '../../api/dashboard.js'
 import { listEarlyLeaveApprovals } from '../../api/earlyLeave.js'
 import { listFeedback } from '../../api/feedback.js'
 import { listMyLeaves } from '../../api/leaves.js'
+import { getPatchNoteUnreadCount } from '../../api/patchNotes.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import usePwaInstall from '../../hooks/usePwaInstall.js'
@@ -168,6 +170,13 @@ function NavIcon({ name }) {
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
         </svg>
       )
+    case 'sparkle':
+      return (
+        <svg {...props}>
+          <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+          <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+        </svg>
+      )
     default:
       return null
   }
@@ -193,6 +202,7 @@ export default function AppLayout({ title, subtitle, children }) {
   const { t } = useLang()
 
   const navGroups = getGroupedNavItems(role, viewMode)
+  const footerNavItems = getFooterNavItems(role, viewMode)
   const meta = getPageMetaByPath(location.pathname, t)
   const pageTitle = title || meta.title
   const pageSubtitle = subtitle || meta.subtitle
@@ -293,6 +303,33 @@ export default function AppLayout({ title, subtitle, children }) {
       active = false
     }
   }, [role, user?.team_id, user?.company_id, isMgmtRole, isAdminFeedbackRole, updateNavBadge])
+
+// Feature 16 · อัปเดตระบบ: จำนวนอัปเดตที่ยังไม่ได้เปิดดู (personal = เมนูส่วนตัว · all = เมนูผู้ดูแล)
+  // โหลดตอนเข้าระบบ และโหลดใหม่เมื่อผู้ใช้กลับมาที่แท็บนี้ อัปเดตที่เพิ่งเผยแพร่จึงขึ้นตัวเลขโดยไม่ต้องรีเฟรชหน้า
+  useEffect(() => {
+    if (!role) return undefined
+    let active = true
+    function loadPatchNoteBadges() {
+      getPatchNoteUnreadCount(role)
+        .then((res) => {
+          if (!active || !res?.data) return
+          updateNavBadge('/patch-notes', res.data.personal ?? 0)
+          if (res.data.all !== null && res.data.all !== undefined) {
+            updateNavBadge('/admin/patch-notes', res.data.all)
+          }
+        })
+        .catch(() => {})
+    }
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') loadPatchNoteBadges()
+    }
+    loadPatchNoteBadges()
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      active = false
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [role, updateNavBadge])
   const logoTarget =
     viewMode === 'admin' && canSwitchView
       ? '/admin/dashboard'
@@ -339,6 +376,35 @@ export default function AppLayout({ title, subtitle, children }) {
       return
     }
     await promptInstall()
+  }
+
+  // ลิงก์เมนูใน sidebar ใช้ร่วมกันระหว่างกลุ่มเมนูและเมนูท้าย sidebar (เช่น อัปเดตระบบ) ให้หน้าตาและป้ายตัวเลขเหมือนกัน
+  function renderNavLink(item) {
+    const count = navBadges[item.path]
+    const badgeLabel = item.badgeLabelKey ? t(item.badgeLabelKey, { count }) : String(count)
+    return (
+      <NavLink
+        to={item.path}
+        end={item.path === '/'}
+        onClick={() => setDrawerOpen(false)}
+        className={({ isActive }) =>
+          `app-sidebar__link ${isActive ? 'app-sidebar__link--active' : ''}`
+        }
+      >
+        <NavIcon name={item.icon} />
+        <span>{item.labelKey ? t(item.labelKey) : item.label}</span>
+        {count > 0 && (
+          <span
+            className="nav-item__badge"
+            title={item.badgeLabelKey ? badgeLabel : undefined}
+            aria-label={badgeLabel}
+          >
+            {count > 99 ? '99+' : count}
+          </span>
+        )}
+        {item.tag && <span className="nav-tag">{item.tag}</span>}
+      </NavLink>
+    )
   }
 
   const bottomNavItems = isMgmtRole
@@ -442,39 +508,19 @@ export default function AppLayout({ title, subtitle, children }) {
               </div>
               <ul className="app-sidebar__list">
                 {group.items.map((item) => (
-                  <li key={item.path}>
-                    <NavLink
-                      to={item.path}
-                      end={item.path === '/'}
-                      onClick={() => setDrawerOpen(false)}
-                      className={({ isActive }) =>
-                        `app-sidebar__link ${isActive ? 'app-sidebar__link--active' : ''}`
-                      }
-                    >
-                      <NavIcon name={item.icon} />
-                      <span>{item.labelKey ? t(item.labelKey) : item.label}</span>
-                      {navBadges[item.path] > 0 && (
-                        <span
-                          className="nav-item__badge"
-                          title={item.badgeLabelKey ? t(item.badgeLabelKey, { count: navBadges[item.path] }) : undefined}
-                          aria-label={
-                            item.badgeLabelKey
-                              ? t(item.badgeLabelKey, { count: navBadges[item.path] })
-                              : String(navBadges[item.path])
-                          }
-                        >
-                          {navBadges[item.path] > 99 ? '99+' : navBadges[item.path]}
-                        </span>
-                      )}
-                      {item.tag && <span className="nav-tag">{item.tag}</span>}
-                    </NavLink>
-                  </li>
+                  <li key={item.path}>{renderNavLink(item)}</li>
                 ))}
               </ul>
             </div>
           ))}
         </nav>
-
+{footerNavItems.length > 0 && (
+            <ul className="app-sidebar__list">
+              {footerNavItems.map((item) => (
+                <li key={item.path}>{renderNavLink(item)}</li>
+              ))}
+            </ul>
+          )}
         <div className="app-sidebar__footer">
           {canInstall && (
             <button type="button" className="app-sidebar__link" onClick={handleInstallApp}>

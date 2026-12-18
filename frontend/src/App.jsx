@@ -28,6 +28,7 @@ const HomePage = lazy(() => import('./pages/personal/HomePage.jsx'))
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage.jsx'))
 const MyAssetsPage = lazy(() => import('./pages/personal/MyAssetsPage.jsx'))
 const FeedbackPage = lazy(() => import('./pages/personal/FeedbackPage.jsx'))
+const PatchNotesPage = lazy(() => import('./pages/personal/PatchNotesPage.jsx'))
 const AdminAssetsPage = lazy(() => import('./pages/admin/AdminAssetsPage.jsx'))
 
 /** ข้อความระหว่างโหลดไฟล์ของหน้า (แสดงในพื้นที่เนื้อหา เมนูและแถบด้านบนยังอยู่) */
@@ -177,6 +178,15 @@ export default function App() {
                 }
               />
               <Route
+                path="/patch-notes"
+                element={
+                  <RequireRole allowedRoles={ALL_ROLES}>
+                    {/* key แยกมุมมอง: สลับส่วนตัว ↔ ผู้ดูแลแล้วสร้างหน้าใหม่ ตัวกรองและการทำเครื่องหมายอ่านเริ่มใหม่ */}
+                    <PatchNotesPage key="personal" />
+                  </RequireRole>
+                }
+              />
+              <Route
                 path="/profile"
                 element={
                   <RequireRole allowedRoles={ALL_ROLES}>
@@ -271,6 +281,14 @@ export default function App() {
                 element={
                   <RequireRole allowedRoles={HR_UP}>
                     <FeedbackPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/patch-notes"
+                element={
+                  <RequireRole allowedRoles={HR_UP}>
+                    <PatchNotesPage key="admin" />
                   </RequireRole>
                 }
               />
