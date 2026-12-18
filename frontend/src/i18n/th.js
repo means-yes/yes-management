@@ -2,6 +2,8 @@ export default {
   common: {
     allCompanies: 'ทุกบริษัท',
     loading: 'กำลังโหลดข้อมูล...',
+    switchToDarkMode: 'เปลี่ยนเป็นโหมดมืด',
+    switchToLightMode: 'เปลี่ยนเป็นโหมดสว่าง',
     noRecords: 'ไม่พบข้อมูลที่ตรงตามเงื่อนไข',
     search: 'ค้นหา...',
     previous: 'ก่อนหน้า',

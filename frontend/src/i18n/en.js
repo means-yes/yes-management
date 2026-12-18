@@ -2,6 +2,8 @@ export default {
   common: {
     allCompanies: 'All Companies',
     loading: 'Loading...',
+    switchToDarkMode: 'Switch to Dark Mode',
+    switchToLightMode: 'Switch to Light Mode',
     noRecords: 'No records found.',
     search: 'Search...',
     previous: 'Previous',
