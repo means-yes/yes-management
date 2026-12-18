@@ -86,8 +86,9 @@ function RequireRole({ allowedRoles, children }) {
 
 function HomeEntryRoute() {
   const { role, canSwitchView, viewMode } = useAuth()
-  // Employee เข้าหน้าลงเวลาก่อน (จาก branch feat/i18n-th-en-switcher)
-  if (role === ROLES.EMP) {
+  const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
+  // บน Mobile ทุก Role (และ Employee บนทุกอุปกรณ์) เข้าหน้าเช็คอินก่อนเสมอ
+  if (isMobile || role === ROLES.EMP) {
     return <Navigate to="/attendance" replace />
   }
   if (canSwitchView && viewMode === 'admin') {

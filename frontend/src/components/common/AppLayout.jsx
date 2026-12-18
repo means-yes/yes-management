@@ -20,6 +20,7 @@ import usePwaInstall from '../../hooks/usePwaInstall.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import LanguageSwitcher from './LanguageSwitcher.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
+import { formatEmployeeDisplayName } from '../../utils/employeeName.js'
 import './common.css'
 
 function NavIcon({ name }) {
@@ -200,14 +201,15 @@ export default function AppLayout({ title, subtitle, children }) {
   const location = useLocation()
   const navigate = useNavigate()
   const { user, role, viewMode, canSwitchView, setViewMode, logout } = useAuth()
-  const { t } = useLang()
+  const { t, lang } = useLang()
 
   const navGroups = getGroupedNavItems(role, viewMode)
   const footerNavItems = getFooterNavItems(role, viewMode)
   const meta = getPageMetaByPath(location.pathname, t)
   const pageTitle = title || meta.title
   const pageSubtitle = subtitle || meta.subtitle
-  const avatarChar = user?.full_name ? user.full_name.trim().charAt(0).toUpperCase() : 'Y'
+  const displayUserName = user ? formatEmployeeDisplayName(user, lang) : ''
+  const avatarChar = displayUserName && displayUserName !== '-' ? displayUserName.trim().charAt(0).toUpperCase() : 'Y'
   const isMgmtRole = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
   const isAdminFeedbackRole = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
 
@@ -578,7 +580,7 @@ export default function AppLayout({ title, subtitle, children }) {
                 <div className="avatar" aria-hidden="true">
                   {avatarChar}
                 </div>
-                <span>{user.full_name}</span>
+                <span>{displayUserName}</span>
               </div>
             )}
           </div>

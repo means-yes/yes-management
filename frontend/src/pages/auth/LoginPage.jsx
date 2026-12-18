@@ -55,8 +55,10 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
 
+  const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
+
   if (isAuthenticated) {
-    return <Navigate to={getDefaultRouteForRole(role)} replace />
+    return <Navigate to={isMobile ? '/attendance' : getDefaultRouteForRole(role)} replace />
   }
 
   const fieldErrors = error?.errors || {}
@@ -75,7 +77,7 @@ export default function LoginPage() {
     try {
       const nextUser = await login({ email: trimmedEmail, password, remember })
       writeRememberedEmail(remember ? trimmedEmail : '')
-      navigate(getDefaultRouteForRole(nextUser?.role), { replace: true })
+      navigate(isMobile ? '/attendance' : getDefaultRouteForRole(nextUser?.role), { replace: true })
     } catch (err) {
       setError(err)
     } finally {

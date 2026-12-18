@@ -11,6 +11,7 @@ import { DataTable,
   Toast, SelectDropdown } from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
+import { formatEmployeeDisplayName } from "../../utils/employeeName.js";
 import ProbationHistoryModal from "./ProbationHistoryModal.jsx";
 import ProbationResultModal from "./ProbationResultModal.jsx";
 import "./probation.css";
@@ -103,7 +104,7 @@ function formatDateDDMMYYYY(ymd) {
 
 export default function ProbationPage() {
   const { user, role } = useAuth();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const outletCtx = useOutletContext();
   const updateNavBadge = outletCtx?.updateNavBadge;
   const isSuperAdmin = role === "SA";
@@ -302,7 +303,7 @@ export default function ProbationPage() {
       render: (row) => (
         <div className="prb-emp-cell">
           <span className="prb-emp-code">{row.employee_code}</span>
-          <span className="prb-emp-name">{row.full_name}</span>
+          <span className="prb-emp-name">{formatEmployeeDisplayName(row, lang)}</span>
           <span className="prb-emp-meta">
             {row.position_name} · {row.nationality_label}
           </span>
@@ -442,7 +443,7 @@ export default function ProbationPage() {
       render: (row) => (
         <div className="prb-emp-cell">
           <span className="prb-emp-code">{row.employee_code}</span>
-          <span className="prb-emp-name">{row.full_name}</span>
+          <span className="prb-emp-name">{formatEmployeeDisplayName(row, lang)}</span>
           <span className="prb-emp-meta">
             {row.position_name} · {row.nationality_label}
           </span>

@@ -375,7 +375,7 @@ export default function LeavePage() {
         </div>
       </div>
 
-      <LeaveQuotaCards quotas={quotas} myLeaves={myLeaves} loading={!quotaPayload} />
+      <LeaveQuotaCards quotas={quotas} leaveTypes={leaveTypes} myLeaves={myLeaves} loading={!quotaPayload} />
 
       {showQuotaTable && (
         <section className="card card-stack" aria-label={t('leaveQuota.titleDefault')}>

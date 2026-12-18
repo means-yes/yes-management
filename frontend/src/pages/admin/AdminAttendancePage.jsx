@@ -16,6 +16,7 @@ import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useAutoRefresh from '../../hooks/useAutoRefresh.js'
 import { formatDate } from '../attendanceFormat.js'
+import { formatEmployeeDisplayName, isInternEmployee } from '../../utils/employeeName.js'
 import './attendance.css'
 
 const STATUS_VARIANTS = {
@@ -30,7 +31,7 @@ const STATUS_VARIANTS = {
 
 export default function AdminAttendancePage() {
   const { user, role } = useAuth()
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const isSuperAdmin = role === ROLES.SA
   const canManageExemption = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
 
@@ -201,7 +202,12 @@ export default function AdminAttendancePage() {
         label: t('adminAttendance.colEmployee'),
         render: (row) => (
           <div className="att-cell-stack">
-            <strong>{row.full_name}</strong>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <strong>{formatEmployeeDisplayName(row, lang)}</strong>
+              {isInternEmployee(row) && (
+                <StatusBadge variant="info" label={t('adminAttendance.internBadge')} showDot={false} />
+              )}
+            </div>
             <span className="att-cell-sub">
               {row.employee_code}
               {isSuperAdmin && row.company_name ? ` · ${row.company_name}` : ''}

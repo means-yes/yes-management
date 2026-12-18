@@ -15,6 +15,7 @@ import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import EmployeeCreateForm from './EmployeeCreateForm.jsx'
 import EmployeeDetailModal from './EmployeeDetailModal.jsx'
+import { formatEmployeeDisplayName, getEmployeeBaseName } from '../../utils/employeeName.js'
 import ForceDeleteModal from './ForceDeleteModal.jsx'
 import RehireModal from './RehireModal.jsx'
 import ResignModal from './ResignModal.jsx'
@@ -33,7 +34,7 @@ const ROLE_BADGE_VARIANT = {
 
 export default function EmployeesPage() {
   const { user, role } = useAuth()
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const outletContext = useOutletContext()
   const setHeaderActions = outletContext?.setHeaderActions
 
@@ -61,6 +62,7 @@ export default function EmployeesPage() {
   const [search, setSearch] = useState('')
   const [companyId, setCompanyId] = useState('')
   const [teamId, setTeamId] = useState('')
+  const [positionId, setPositionId] = useState('')
   const [employeeType, setEmployeeType] = useState('')
   const [includeResigned, setIncludeResigned] = useState(false)
   const [page, setPage] = useState(1)
@@ -158,6 +160,7 @@ export default function EmployeesPage() {
       search,
       company_id: isSuperAdmin ? companyId : '',
       team_id: isLeadReadOnly ? '' : teamId,
+      position_id: positionId,
       employee_type: employeeType,
       include_resigned: includeResigned,
       page,
@@ -188,6 +191,7 @@ export default function EmployeesPage() {
     search,
     companyId,
     teamId,
+    positionId,
     employeeType,
     includeResigned,
     page,
@@ -201,6 +205,11 @@ export default function EmployeesPage() {
     const filterCompId = isSuperAdmin ? companyId : user?.company_id
     return teams.filter((team) => !filterCompId || String(team.company_id) === String(filterCompId))
   }, [teams, isLeadReadOnly, isSuperAdmin, companyId, user?.company_id])
+
+  const visiblePositions = useMemo(() => {
+    const filterCompId = isSuperAdmin ? companyId : user?.company_id
+    return positions.filter((pos) => !filterCompId || !pos.company_id || String(pos.company_id) === String(filterCompId))
+  }, [positions, isSuperAdmin, companyId, user?.company_id])
 
   const summary = meta.summary
 
@@ -218,6 +227,7 @@ export default function EmployeesPage() {
     setError(null)
     setCompanyId(nextCompanyId)
     setTeamId('')
+    setPositionId('')
     setPage(1)
   }
 
@@ -226,6 +236,14 @@ export default function EmployeesPage() {
     setLoading(true)
     setError(null)
     setTeamId(nextTeamId)
+    setPage(1)
+  }
+
+  function handlePositionFilterChange(nextPositionId) {
+    if (nextPositionId === positionId) return
+    setLoading(true)
+    setError(null)
+    setPositionId(nextPositionId)
     setPage(1)
   }
 
@@ -316,10 +334,14 @@ export default function EmployeesPage() {
       key: 'employee',
       label: t('employees.colEmployee'),
       render: (row) => {
-        const nameTh = row.full_name_th?.trim() || ''
-        const nameEn = row.full_name_en?.trim() || ''
-        const primaryName = nameTh || nameEn || '-'
-        const secondaryName = nameTh && nameEn && nameEn !== nameTh ? nameEn : ''
+        const primaryName = formatEmployeeDisplayName(row, lang)
+        const baseTh = row.full_name_th?.trim() || ''
+        const baseEn = row.full_name_en?.trim() || ''
+        const primaryBase = getEmployeeBaseName(row, lang)
+        const secondaryName =
+          lang === 'en'
+            ? baseTh && baseTh !== primaryBase ? baseTh : ''
+            : baseEn && baseEn !== primaryBase ? baseEn : ''
         return (
           <div className="emp-cell-stack">
             <div className="emp-cell-row">
@@ -484,6 +506,20 @@ export default function EmployeesPage() {
           ))}
         </SelectDropdown>
       )}
+
+      <SelectDropdown
+        className="filter-select"
+        value={positionId}
+        onChange={(e) => handlePositionFilterChange(e.target.value)}
+        aria-label={t('employees.filterPositionAria')}
+      >
+        <option value="">{t('employees.allPositions')}</option>
+        {visiblePositions.map((pos) => (
+          <option key={pos.id} value={String(pos.id)}>
+            {pos.name}
+          </option>
+        ))}
+      </SelectDropdown>
 
       <SelectDropdown
         className="filter-select"
