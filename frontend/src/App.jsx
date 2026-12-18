@@ -6,6 +6,7 @@ import { AuthProvider } from './contexts/AuthContext.jsx'
 import { useAuth } from './contexts/authContextValue.js'
 import { LanguageProvider } from './contexts/LanguageContext.jsx'
 import { useLang } from './contexts/languageContextValue.js'
+import { ThemeProvider } from './contexts/ThemeContext.jsx'
 // แยกไฟล์ทุกหน้า (code splitting) โหลดเมื่อเปิดหน้านั้นครั้งแรก ผู้ใช้จึงไม่ต้องโหลดโค้ดของทุกหน้าตั้งแต่เข้าเว็บ
 const LoginPage = lazy(() => import('./pages/auth/LoginPage.jsx'))
 const HealthCheckPage = lazy(() => import('./pages/HealthCheckPage.jsx'))
@@ -115,7 +116,8 @@ function PendingPage({ path, feature }) {
 
 export default function App() {
   return (
-    <LanguageProvider>
+    <ThemeProvider>
+      <LanguageProvider>
       <AuthProvider>
         <BrowserRouter>
           <Routes>
@@ -323,5 +325,6 @@ export default function App() {
         </BrowserRouter>
       </AuthProvider>
     </LanguageProvider>
+    </ThemeProvider>
   )
 }

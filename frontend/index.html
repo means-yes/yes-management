@@ -20,6 +20,17 @@
       rel="stylesheet"
     />
     <title>Yes Attendance</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('yes_theme');
+          if (t === 'dark') {
+            document.documentElement.dataset.theme = 'dark';
+            document.documentElement.style.colorScheme = 'dark';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

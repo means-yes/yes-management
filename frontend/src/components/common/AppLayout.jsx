@@ -19,6 +19,7 @@ import { useLang } from '../../contexts/languageContextValue.js'
 import usePwaInstall from '../../hooks/usePwaInstall.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import LanguageSwitcher from './LanguageSwitcher.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
 import './common.css'
 
 function NavIcon({ name }) {
@@ -570,6 +571,7 @@ export default function AppLayout({ title, subtitle, children }) {
 
           <div className="app-topbar__right">
             {headerActions}
+            <ThemeToggle />
             <LanguageSwitcher />
             {user && (
               <div className="user-chip">
