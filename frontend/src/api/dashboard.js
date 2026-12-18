@@ -422,7 +422,21 @@ export async function getAdminDashboard({
         teams,
         employees: todayEmployees,
       },
+      // รูปแบบเดียวกับ Backend DashboardData::attendanceRanking · day เรียงตามเวลา check in ของวันที่ดู
       attendance_ranking: {
+        day: {
+          from: date || '2026-12-10',
+          to: date || '2026-12-10',
+          early: [
+            { employee_id: 201, employee_code: 'YES701', full_name: 'ปิยะวัฒน์ เจริญศรี', team_name: 'ทีม Dev', count: 1, check_in_at: '09:12', avg_check_in: '09:12', status: 'on_time' },
+            { employee_id: 101, employee_code: 'YES104', full_name: 'กิตติพงษ์ รุ่งเรือง', team_name: 'ทีม Dev', count: 1, check_in_at: '09:15', avg_check_in: '09:15', status: 'on_time' },
+          ],
+          late: [
+            { employee_id: 103, employee_code: 'YES520', full_name: 'Kenji Tanaka', team_name: 'ทีม Dev', count: 1, check_in_at: '09:44', avg_check_in: '09:44', status: 'absent_half_morning' },
+            { employee_id: 105, employee_code: 'YES521', full_name: 'มณี ทดสอบ', team_name: 'ทีม Design', count: 1, check_in_at: '09:37', avg_check_in: '09:37', status: 'late' },
+            { employee_id: 102, employee_code: 'YES218', full_name: 'สมชาย ตัวอย่าง', team_name: 'ทีม Dev', count: 1, check_in_at: '09:35', avg_check_in: '09:35', status: 'late' },
+          ],
+        },
         week: {
           early: [
             { employee_id: 101, employee_code: 'YES104', full_name: 'กิตติพงษ์ รุ่งเรือง', team_name: 'ทีม Dev', count: 5, avg_check_in: '09:05' },

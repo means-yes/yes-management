@@ -48,6 +48,9 @@ class DashboardData
     /** ลำดับสิทธิ์ของ role (Super admin ⊇ Admin ⊇ HR) ใช้เรียงตารางโควตา */
     public const ROLE_RANK = [Role::SUPER_ADMIN => 5, Role::ADMIN => 4, Role::HR => 3, Role::LEAD => 2, Role::EMPLOYEE => 1];
 
+    /** จำนวนอันดับที่แสดงต่อรายการในสรุปอันดับการเข้างาน (ขนาดการแสดงผล ไม่ใช่กติกาธุรกิจ · ผู้ใช้กำหนด 18 ธ.ค. 2569) */
+    public const RANKING_LIMIT = 5;
+
     private const RELATIONS = ['profile', 'user.role', 'employment', 'currentPeriod', 'org.company', 'org.team.lead.profile', 'org.team.lead.user'];
 
     /**
@@ -229,6 +232,111 @@ class DashboardData
                 ])->values()->all(),
             ];
         })->filter()->sortBy([['late_count', 'desc'], ['employee_code', 'asc']])->values()->all();
+    }
+
+    /**
+     * สรุปอันดับการเข้างาน (ผู้ใช้กำหนด 18 ธ.ค. 2569 · test-plan AR1–AR5) ทุกช่วงสิ้นสุดที่วันที่ดู
+     * - day: วันที่ดู เรียงตามเวลา check in (มาเช้า: เช้าสุดก่อน · มาสาย: สายสุดก่อน)
+     * - week: จันทร์ของสัปดาห์ที่มีวันที่ดู · month: วันที่ 1 ของเดือน · เรียงตามจำนวนครั้งมากสุด แล้วเวลาเข้าเฉลี่ย
+     * มาเช้า = สถานะ on_time (check in ไม่เกิน work_in_time ของแต่ละคน) · มาสาย = late และ absent_half_morning
+     * ที่ไม่ได้รับการยกเว้น · สถานะคำนวณไว้แล้วตอนลงเวลาจาก SYSTEM_SETTING จึงไม่อ่านกติกาซ้ำที่นี่
+     *
+     * @param  Collection<int, Employee>  $employees  พนักงานในขอบเขตที่ผู้ใช้มองเห็น ณ วันที่ดู
+     */
+    public static function attendanceRanking(Collection $employees, CarbonInterface $asOf): array
+    {
+        $byId = $employees->keyBy('id');
+        $to = $asOf->toDateString();
+        $periods = [
+            'day' => $to,
+            'week' => $asOf->copy()->startOfWeek(CarbonInterface::MONDAY)->toDateString(),
+            'month' => $asOf->copy()->startOfMonth()->toDateString(),
+        ];
+
+        $records = Attendance::whereIn('employee_id', $byId->keys()->all())
+            ->whereNotNull('check_in')
+            ->whereIn('status', [Attendance::ON_TIME, Attendance::LATE, Attendance::ABSENT_HALF_MORNING])
+            ->whereDate('work_date', '>=', min($periods))->whereDate('work_date', '<=', $to)
+            ->get(['employee_id', 'work_date', 'check_in', 'status', 'exception_note']);
+        $early = $records->filter(fn (Attendance $a) => $a->status === Attendance::ON_TIME);
+        $late = $records->filter(fn (Attendance $a) => $a->status !== Attendance::ON_TIME && ! $a->isExempt());
+
+        $ranking = [];
+        foreach ($periods as $period => $from) {
+            $within = fn (Collection $items) => $items->filter(fn (Attendance $a) => $a->work_date->toDateString() >= $from);
+            $ranking[$period] = [
+                'from' => $from,
+                'to' => $to,
+                'early' => $period === 'day' ? self::rankDaily($within($early), $byId, true) : self::rankCumulative($within($early), $byId, true),
+                'late' => $period === 'day' ? self::rankDaily($within($late), $byId, false) : self::rankCumulative($within($late), $byId, false),
+            ];
+        }
+
+        return $ranking;
+    }
+
+    /**
+     * รายวัน: 1 แถวต่อคน (1 คนลงเวลาได้วันละครั้ง) เรียงตามเวลา check in
+     *
+     * @param  Collection<int, Attendance>  $items
+     * @param  Collection<int, Employee>  $byId
+     */
+    private static function rankDaily(Collection $items, Collection $byId, bool $earliestFirst): array
+    {
+        return $items
+            ->map(fn (Attendance $a) => [
+                ...self::rankingPerson($byId->get($a->employee_id)),
+                'count' => 1,
+                'check_in_at' => $a->check_in->format('H:i'),
+                'avg_check_in' => $a->check_in->format('H:i'),
+                'status' => $a->status,
+                '_seconds' => self::secondsOfDay($a->check_in),
+            ])
+            ->sortBy([['_seconds', $earliestFirst ? 'asc' : 'desc'], ['employee_code', 'asc']])
+            ->take(self::RANKING_LIMIT)
+            ->map(fn (array $row) => array_diff_key($row, ['_seconds' => true]))
+            ->values()->all();
+    }
+
+    /**
+     * รายสัปดาห์และรายเดือน: นับครั้งต่อคน เสมอกันให้เวลาเข้าเฉลี่ยตัดสิน (มาเช้า: เฉลี่ยเช้ากว่าก่อน · มาสาย: เฉลี่ยสายกว่าก่อน)
+     *
+     * @param  Collection<int, Attendance>  $items
+     * @param  Collection<int, Employee>  $byId
+     */
+    private static function rankCumulative(Collection $items, Collection $byId, bool $earliestFirst): array
+    {
+        return $items->groupBy('employee_id')
+            ->map(function (Collection $group, int $employeeId) use ($byId) {
+                $average = (int) round($group->avg(fn (Attendance $a) => self::secondsOfDay($a->check_in)));
+
+                return [
+                    ...self::rankingPerson($byId->get($employeeId)),
+                    'count' => $group->count(),
+                    'avg_check_in' => sprintf('%02d:%02d', intdiv($average, 3600), intdiv($average % 3600, 60)),
+                    '_seconds' => $average,
+                ];
+            })
+            ->sortBy([['count', 'desc'], ['_seconds', $earliestFirst ? 'asc' : 'desc'], ['employee_code', 'asc']])
+            ->take(self::RANKING_LIMIT)
+            ->map(fn (array $row) => array_diff_key($row, ['_seconds' => true]))
+            ->values()->all();
+    }
+
+    private static function secondsOfDay(CarbonInterface $time): int
+    {
+        return $time->hour * 3600 + $time->minute * 60 + $time->second;
+    }
+
+    /** @return array<string, mixed> */
+    private static function rankingPerson(Employee $e): array
+    {
+        return [
+            'employee_id' => $e->id,
+            'employee_code' => $e->employee_code,
+            'full_name' => $e->displayName(),
+            ...self::orgFields($e),
+        ];
     }
 
     /**

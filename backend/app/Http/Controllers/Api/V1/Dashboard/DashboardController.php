@@ -169,6 +169,8 @@ class DashboardController extends Controller
                 $now,
                 $months,
             ),
+            // สรุปอันดับการเข้างานรายวัน รายสัปดาห์ รายเดือน ที่สิ้นสุดวันที่เลือก (18 ธ.ค. 2569)
+            'attendance_ranking' => DashboardData::attendanceRanking($employeesOnDate, $asOf),
             // เฝ้าระวังการสายนับสายของปีปฏิทินของวันที่เลือก
             'watchlist' => DashboardData::watchlist($employeesOnDate, $asOf->year, $settings),
             'upcoming_events' => DashboardData::upcomingEvents($companyIds, $employees, $now),
