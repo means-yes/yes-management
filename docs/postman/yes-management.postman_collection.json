@@ -6017,7 +6017,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/employees?status=active&q=&company_id=&page=1&per_page=20&team_id=&employee_type=",
+              "raw": "{{base_url}}/api/v1/employees?status=active&q=&company_id=&page=1&per_page=20&team_id=&position_id=&employee_type=",
               "host": [
                 "{{base_url}}"
               ],
@@ -6057,13 +6057,18 @@
                   "description": "ไม่บังคับ"
                 },
                 {
+                  "key": "position_id",
+                  "value": "",
+                  "description": "ไม่บังคับ · กรองตามตำแหน่ง (18 ธ.ค. 2569 · test-plan EF1)"
+                },
+                {
                   "key": "employee_type",
                   "value": "",
                   "description": "permanent / part_time / probationary / intern / contract"
                 }
               ]
             },
-            "description": "SA, Admin, HR (เฉพาะบริษัทตน) และ Lead (เฉพาะทีมตน ไม่มี masked_document_no) · Employee ได้ 403 · status ค่าเริ่มต้น active · q ค้นรหัส ชื่อ ชื่อเล่น อีเมล · meta.summary = ตัวเลขสรุปในขอบเขตที่เห็น (ก่อนกรองสถานะและประเภท) · เรียงตาม role ของบัญชีสูงไปต่ำ (SA → ADMIN → HR → LEAD → EMP · ไม่มีบัญชีอยู่ท้าย) แล้วตามรหัสพนักงาน (test-plan EO1)"
+            "description": "SA, Admin, HR (เฉพาะบริษัทตน) และ Lead (เฉพาะทีมตน ไม่มี masked_document_no) · Employee ได้ 403 · status ค่าเริ่มต้น active · q ค้นรหัส ชื่อ ชื่อเล่น อีเมล · meta.summary = ตัวเลขสรุปในขอบเขตที่เห็น (กรองตามบริษัท ทีม และตำแหน่งแล้ว แต่ก่อนกรองสถานะและประเภท) · เรียงตาม role ของบัญชีสูงไปต่ำ (SA → ADMIN → HR → LEAD → EMP · ไม่มีบัญชีอยู่ท้าย) แล้วตามรหัสพนักงาน (test-plan EO1)"
           },
           "response": [
             {

@@ -50,6 +50,7 @@ class EmployeeController extends Controller
             'status' => ['nullable', Rule::in(['active', 'probation', 'resigned', 'all'])],
             'company_id' => ['nullable', 'integer'],
             'team_id' => ['nullable', 'integer'],
+            'position_id' => ['nullable', 'integer'],
             'employee_type' => ['nullable', Rule::in(array_keys(EmployeeOptions::EMPLOYEE_TYPES))],
             'per_page' => ['nullable', 'integer', 'between:1,100'],
         ], ['status.in' => 'สถานะต้องเป็น active, probation, resigned หรือ all', 'employee_type.in' => 'ประเภทพนักงานไม่ถูกต้อง']);
@@ -58,7 +59,9 @@ class EmployeeController extends Controller
         $scoped = Employee::query()
             ->visibleTo($request->user())
             ->when($request->filled('company_id'), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('company_id', $request->integer('company_id'))))
-            ->when($request->filled('team_id'), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('team_id', $request->integer('team_id'))));
+            ->when($request->filled('team_id'), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('team_id', $request->integer('team_id'))))
+            // ตัวกรองตำแหน่งในหน้ารายชื่อพนักงาน (หน้าจอส่งมาแล้วแต่ Backend ไม่เคยกรอง · แก้ 18 ธ.ค. 2569 · test-plan EF1)
+            ->when($request->filled('position_id'), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('position_id', $request->integer('position_id'))));
         $summary = $this->summary(clone $scoped);
 
         $employees = $scoped

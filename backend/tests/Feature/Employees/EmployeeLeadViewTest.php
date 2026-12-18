@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Employees;
 
+use App\Models\Position;
 use App\Models\Team;
 
 /** Feature 3 · Lead ดูรายชื่อและข้อมูลงานของทีมตน (test-plan R6, R7) และตัวกรอง/สรุปของหน้ารายชื่อ */
@@ -53,5 +54,19 @@ class EmployeeLeadViewTest extends EmployeeTestCase
 
         $this->as('hr')->getJson('/api/v1/employees?team_id='.$this->org[$this->companyA->id]['team'])->assertJsonPath('meta.total', 1);
         $this->as('hr')->getJson('/api/v1/employees?employee_type=unknown')->assertStatus(422);
+    }
+
+    public function test_ef1_list_filters_by_position(): void
+    {
+        $otherPosition = Position::factory()->create(['company_id' => $this->companyA->id])->id;
+        $match = $this->createEmployee('hr', null, ['employment' => ['position_id' => $otherPosition]]);
+        $this->createEmployee();
+
+        $response = $this->as('hr')->getJson("/api/v1/employees?position_id={$otherPosition}")->assertOk()
+            ->assertJsonPath('meta.total', 1);
+        $this->assertSame([$match->employee_code], array_column($response->json('data'), 'employee_code'));
+        // ตัวเลขสรุปบนการ์ดกรองตามตำแหน่งเหมือนตัวกรองทีม
+        $this->assertSame(1, $response->json('meta.summary.active_count'));
+        $this->as('hr')->getJson('/api/v1/employees?position_id=abc')->assertStatus(422);
     }
 }

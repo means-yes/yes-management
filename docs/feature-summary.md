@@ -254,7 +254,7 @@ HR และ Admin เห็นเฉพาะพนักงานของบ�
 | ส่วน | Backend | Frontend |
 | --- | --- | --- |
 | ฟอร์ม 3 หน้าและสร้างบัญชี | เสร็จ มีเทสต์ (`POST /api/v1/employees`, `POST /api/v1/employees/validate-step`, `GET /api/v1/employees/options`) | หน้า `/admin/employees` ของผู้ดูแล Frontend ต่อ Backend จริงผ่านตัวแปลงใน `frontend/src/api/employees.js` |
-| รายชื่อพนักงาน | เสร็จ มีเทสต์ (`GET /api/v1/employees?status=&q=&team_id=&employee_type=` พร้อม `meta.summary` สำหรับการ์ดสรุป) | ต่อแล้ว |
+| รายชื่อพนักงาน | เสร็จ มีเทสต์ (`GET /api/v1/employees?status=&q=&team_id=&position_id=&employee_type=` พร้อม `meta.summary` สำหรับการ์ดสรุป · `position_id` เพิ่ม 18 ธ.ค. 2569 เพราะหน้าจอมีตัวกรองตำแหน่งแต่ Backend ไม่กรอง · test-plan EF1) | ต่อแล้ว (ตัวกรองตำแหน่งแสดงเฉพาะตำแหน่งของบริษัทที่เลือก) |
 | ดูข้อมูลรายคนและของตนเอง | เสร็จ มีเทสต์ (`GET /api/v1/employees/{id}`, `GET /api/v1/employees/me`) | ต่อแล้ว (หน้ารายละเอียดและหน้าข้อมูลของฉัน) |
 | แก้ไข บันทึกลาออก และรับกลับเข้าทำงาน | เสร็จ มีเทสต์ (`PUT /api/v1/employees/{id}`, `POST .../resign`, `POST .../rehire`) | ต่อแล้วทั้ง 3 ส่วน · รับกลับเข้าทำงานใช้ปุ่มในแถวพนักงานที่ลาออก (ติ๊ก "แสดงผู้ลาออก") แล้วกรอกข้อมูลการจ้างรอบใหม่ใน `RehireModal` ที่เติมค่ารอบล่าสุดให้ล่วงหน้า (11 ธ.ค. 2569) |
 | ย้ายบริษัท (17 ธ.ค. 2569) | เสร็จ มีเทสต์ TR1–TR5 (`POST /api/v1/employees/{id}/transfer` body `company_id`, `note` · `GET /api/v1/employees/transfer-companies`) | ปุ่ม "ย้ายบริษัท" ในแถวพนักงานที่ยังทำงานอยู่ (ไม่แสดงกับตนเอง) · `TransferModal.jsx` เลือกบริษัทปลายทางและหมายเหตุ |
