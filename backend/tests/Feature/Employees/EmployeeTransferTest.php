@@ -91,7 +91,7 @@ class EmployeeTransferTest extends EmployeeTestCase
         $this->as('sa')->postJson("/api/v1/employees/{$this->employeeId('sa')}/transfer", $body)
             ->assertForbidden()->assertJsonPath('code', 'CANNOT_TRANSFER_SELF');
 
-        $this->as('hr')->postJson("/api/v1/employees/{$mover->id}/resign", ['end_date' => '2027-02-01', 'end_reason' => 'resigned'])->assertOk();
+        $this->resignNow($mover, '2027-02-01');
         $this->as('hr')->postJson("/api/v1/employees/{$mover->id}/transfer", $body)
             ->assertStatus(409)->assertJsonPath('code', 'EMPLOYEE_RESIGNED');
 

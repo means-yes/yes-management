@@ -13,6 +13,7 @@ use App\Models\HolidayCalendar;
 use App\Models\LeaveQuota;
 use App\Models\LeaveRequest;
 use App\Models\Probation;
+use App\Models\ResignationRequest;
 use App\Models\Role;
 use App\Models\SystemSetting;
 use App\Models\TimeCorrection;
@@ -458,6 +459,21 @@ class DashboardData
                     'count_label' => ($leaves + $corrections).' ใบ',
                     // ตัวเลขดิบให้หน้าจอสร้างข้อความตามภาษาที่เลือก (i18n) · title / subtitle เป็นภาษาไทยสำรอง
                     'params' => ['leaves' => $leaves, 'corrections' => $corrections],
+                    'variant' => 'danger',
+                    'to' => '/admin/approvals',
+                ];
+            }
+
+            // คำขอลาออกอนุมัติได้เฉพาะ Super admin แสดงจนกว่าจะตัดสิน (ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569 · test-plan RS6)
+            $resignations = ResignationRequest::whereIn('employee_id', $employeeIds)->where('status', ResignationRequest::PENDING)->count();
+            if ($resignations > 0) {
+                $items[] = [
+                    'id' => 'pending-resignations',
+                    'title' => 'คำขอลาออกรออนุมัติ',
+                    'subtitle' => "คำขอลาออก {$resignations} รายการ · การลาออกจะมีผลเมื่อได้รับอนุมัติ",
+                    'count' => $resignations,
+                    'count_label' => "{$resignations} รายการ",
+                    'params' => ['count' => $resignations],
                     'variant' => 'danger',
                     'to' => '/admin/approvals',
                 ];

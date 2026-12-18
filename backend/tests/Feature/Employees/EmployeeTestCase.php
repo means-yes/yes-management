@@ -6,8 +6,10 @@ use App\Models\Company;
 use App\Models\Employee;
 use App\Models\OfficeLocation;
 use App\Models\Position;
+use App\Models\ResignationRequest;
 use App\Models\SystemSetting;
 use App\Models\Team;
+use App\Support\Employees\ResignationService;
 use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Organization\OrganizationTestCase;
 
@@ -79,6 +81,18 @@ abstract class EmployeeTestCase extends OrganizationTestCase
         ];
 
         return array_replace_recursive($base, $overrides);
+    }
+
+    /**
+     * บันทึกลาออกให้มีผลทันที (ยื่น → Super admin อนุมัติ → บันทึกลาออก) สำหรับเทสต์ที่ต้องการพนักงานที่ลาออกแล้วเป็นข้อมูลตั้งต้น
+     * ขั้นตอนอนุมัติและเวลาที่มีผลทดสอบใน ResignationRequestTest (test-plan RS1–RS6)
+     */
+    protected function resignNow(Employee $employee, string $endDate, string $actor = 'hr', string $reason = 'resigned'): void
+    {
+        $id = $this->as($actor)->postJson("/api/v1/employees/{$employee->id}/resign", ['end_date' => $endDate, 'end_reason' => $reason])
+            ->assertStatus(202)->json('meta.resignation_request.id');
+        $this->as('sa')->postJson("/api/v1/approvals/resignations/{$id}/approve")->assertOk();
+        ResignationService::complete(ResignationRequest::findOrFail($id));
     }
 
     protected function createEmployee(string $actor = 'hr', ?Company $company = null, array $overrides = []): Employee

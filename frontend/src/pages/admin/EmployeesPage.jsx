@@ -23,6 +23,12 @@ import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 import './users.css'
 import './employees.css'
 
+// YYYY-MM-DD → DD/MM/YYYY สำหรับป้ายวันที่มีผลลาออก
+function formatIsoDate(value) {
+  const [y, m, d] = String(value || '').split('-')
+  return y && m && d ? `${d}/${m}/${y}` : value || '-'
+}
+
 const ROLE_BADGE_VARIANT = {
   SA: 'danger',
   ADMIN: 'warning',
@@ -406,10 +412,28 @@ export default function EmployeesPage() {
       key: 'status',
       label: t('employees.colStatus'),
       render: (row) => (
-        <StatusBadge
-          variant={row.status === 'active' ? 'success' : 'danger'}
-          label={row.status === 'active' ? t('employees.statusActive') : t('employees.statusResigned')}
-        />
+        <div className="emp-cell-stack">
+          <div>
+            <StatusBadge
+              variant={row.status === 'active' ? 'success' : 'danger'}
+              label={row.status === 'active' ? t('employees.statusActive') : t('employees.statusResigned')}
+            />
+          </div>
+          {/* คำขอลาออกที่ยังเปิดอยู่ แสดงจนกว่า CEO จะตัดสินและจนถึงวันที่มีผล (Backend ส่งเฉพาะ HR, Admin, Super admin) */}
+          {row.resignation && (
+            <div>
+              <StatusBadge
+                variant={row.resignation.status === 'pending' ? 'warning' : 'info'}
+                label={
+                  row.resignation.status === 'pending'
+                    ? t('employees.resignationPending')
+                    : t('employees.resignationApproved', { date: formatIsoDate(row.resignation.end_date) })
+                }
+                showDot={false}
+              />
+            </div>
+          )}
+        </div>
       ),
     },
     {
@@ -427,7 +451,7 @@ export default function EmployeesPage() {
             >
               {canManage ? t('employees.viewEditBtn') : t('employees.viewBtn')}
             </button>
-            {canManage && row.status === 'active' && !isSelf && (
+            {canManage && row.status === 'active' && !isSelf && !row.resignation && (
               <button
                 type="button"
                 className="btn btn-danger-outline btn-sm"

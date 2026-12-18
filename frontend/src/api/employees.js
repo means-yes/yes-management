@@ -1354,6 +1354,8 @@ function toUiListRow(row) {
     probation_status: row.employee_type === 'probationary' ? 'อยู่ระหว่างทดลองงาน' : null,
     account: toUiAccount({ id: row.user_id, email: row.email, role_code: row.role_code, status: row.account_status }),
     held_assets_count: 0,
+    // คำขอลาออกที่ยังเปิดอยู่ { id, status: pending|approved, end_date } หรือ null (ส่งเฉพาะ HR, Admin, Super admin)
+    resignation: row.resignation ?? null,
   }
 }
 
@@ -1367,6 +1369,7 @@ function toUiDetail(d) {
     user_id: d.account?.id ?? null,
     employee_code: d.employee_code,
     status: d.status,
+    resignation: d.resignation ?? null,
     full_name_th: p.full_name_th || d.account?.email || d.employee_code,
     full_name_en: [p.first_name_en, p.last_name_en].filter(Boolean).join(' '),
     profile: { ...p },
@@ -2097,7 +2100,11 @@ export async function updateEmployee(id, payload) {
   return withUiDetail(await callBackend(() => api.put(`/v1/employees/${id}`, toBackendPayload(payload, current))))
 }
 
-export async function resignEmployee(id, { end_date, end_reason, deactivate_account = true }) {
+/**
+ * ยื่นคำขอลาออกให้ CEO (Super admin) อนุมัติ (POST /v1/employees/{id}/resign → 202 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569)
+ * ยังไม่เปลี่ยนสถานะหรือปิดบัญชีจนกว่าจะอนุมัติและพ้นวันที่มีผล 23:59:59 · คืน { data: รายละเอียดพนักงาน (มี resignation), message }
+ */
+export async function resignEmployee(id, { end_date, end_reason, note = '' }) {
   if (isDevMockEnabled) {
     await delay(180)
     const actor = await getMockActor()
@@ -2154,46 +2161,27 @@ export async function resignEmployee(id, { end_date, end_reason, deactivate_acco
       })
     }
 
-    const updatedPeriods = target.employment_periods.map((period) =>
-      period.is_current
-        ? {
-            ...period,
-            end_date,
-            end_reason,
-            is_current: false,
-          }
-        : period,
-    )
-
-    const updated = {
-      ...target,
-      status: 'resigned',
-      account: {
-        ...target.account,
-        is_active: deactivate_account ? false : target.account.is_active,
-      },
-      org: {
-        ...target.org,
-        tenure_label: 'สิ้นสุดการจ้างแล้ว',
-      },
-      probation: {
-        is_in_probation: false,
-        summary_label: 'สิ้นสุดการจ้างแล้ว',
-        stages: target.probation?.stages || [],
-      },
-      employment_periods: updatedPeriods,
+    if (target.resignation) {
+      throw new ApiError({
+        status: 409,
+        code: 'RESIGNATION_REQUEST_EXISTS',
+        message: 'พนักงานคนนี้มีคำขอลาออกที่รออนุมัติหรือรอวันที่มีผลอยู่แล้ว',
+      })
     }
 
+    // dev mock: สร้างคำขอรออนุมัติ ยังไม่เปลี่ยนสถานะพนักงานหรือปิดบัญชี (เหมือน Backend)
+    const updated = { ...target, resignation: { id: Date.now(), status: 'pending', end_date } }
     mockEmployees = mockEmployees.map((e) => (e.id === target.id ? updated : e))
-    const suffix = deactivate_account ? ' และปิดการใช้งานบัญชีผู้ใช้แล้ว' : ''
     return {
-      data: toEmployeeDetail(updated, true),
-      message: `ปรับสถานะพนักงานรหัส ${updated.employee_code} เป็นลาออกเรียบร้อยแล้ว${suffix}`,
+      data: { ...toEmployeeDetail(updated, true), resignation: updated.resignation },
+      message: 'ส่งคำขอลาออกให้ CEO พิจารณาอนุมัติแล้ว การลาออกจะมีผลเมื่อได้รับอนุมัติ',
     }
   }
 
-  // Backend ปิดบัญชีทุกครั้งที่บันทึกลาออก (test-plan R11) จึงไม่ส่ง deactivate_account
-  return withUiDetail(await callBackend(() => api.post(`/v1/employees/${id}/resign`, { end_date, end_reason })))
+  // Backend ปิดบัญชีเองเมื่อการลาออกมีผล (ResignationService) จึงไม่ส่ง deactivate_account
+  const body = { end_date, end_reason }
+  if (String(note ?? '').trim()) body.note = String(note).trim()
+  return withUiDetail(await callBackend(() => api.post(`/v1/employees/${id}/resign`, body)))
 }
 
 /**

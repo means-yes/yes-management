@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Employees\ResignationService;
 use App\Support\Holidays\CalendarRollover;
 use App\Support\Probation\ProbationAlerts;
 use Illuminate\Foundation\Inspiring;
@@ -34,3 +35,13 @@ Artisan::command('probation:send-alerts', function () {
 })->purpose('ส่งอีเมลแจ้ง HR ก่อนครบทดลองงาน (คนไทย 20 วัน คนต่างชาติช่วงแรก 5 วัน ตามค่าในตั้งค่าระบบ)');
 
 Schedule::command('probation:send-alerts')->dailyAt('08:00');
+
+// Feature 3 · คำขอลาออกที่ CEO อนุมัติแล้ว: บัญชีใช้ได้ถึงวันที่มีผล 23:59:59 แล้วบันทึกลาออกจริง (18 ธ.ค. 2569)
+// รันทุกนาทีเพื่อให้ปิดบัญชีทันทีหลังเที่ยงคืน และตามเก็บรอบที่ scheduler หยุดไป
+Artisan::command('resignations:complete', function () {
+    foreach (ResignationService::completeDue(now()) as $line) {
+        $this->info($line);
+    }
+})->purpose('บันทึกลาออกและปิดบัญชีของคำขอลาออกที่อนุมัติแล้วและพ้นวันที่มีผล');
+
+Schedule::command('resignations:complete')->everyMinute()->withoutOverlapping();

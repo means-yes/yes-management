@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Employees\EmployeeDetailResource;
 use App\Http\Resources\Employees\EmployeeListResource;
+use App\Http\Resources\Employees\ResignationRequestResource;
 use App\Models\Company;
 use App\Models\Employee;
 use App\Models\Employment;
@@ -15,6 +16,7 @@ use App\Models\User;
 use App\Support\Employees\EmployeeOptions;
 use App\Support\Employees\EmployeeValidator;
 use App\Support\Employees\EmployeeWriter;
+use App\Support\Employees\ResignationService;
 use App\Support\RoleCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -33,6 +35,7 @@ class EmployeeController extends Controller
     private const DETAIL_RELATIONS = [
         'profile', 'contact', 'addresses', 'emergencyContacts', 'user.role', 'employment.supervisor.profile',
         'employment.supervisor.user', 'employment.calendar', 'org.company', 'org.position', 'org.team', 'org.location', 'periods.company',
+        'openResignation',
     ];
 
     public function options(): JsonResponse
@@ -59,7 +62,7 @@ class EmployeeController extends Controller
         $summary = $this->summary(clone $scoped);
 
         $employees = $scoped
-            ->with(['profile', 'user.role', 'employment', 'org.company', 'org.position', 'org.team'])
+            ->with(['profile', 'user.role', 'employment', 'org.company', 'org.position', 'org.team', 'openResignation'])
             ->when($request->filled('employee_type'), fn (Builder $q) => $q->whereHas('employment', fn (Builder $e) => $e->where('employee_type', $request->input('employee_type'))))
             ->tap(fn (Builder $q) => $this->filterStatus($q, (string) $request->input('status', 'active')))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
@@ -162,7 +165,11 @@ class EmployeeController extends Controller
             ->additional(['message' => 'บันทึกการแก้ไขข้อมูลพนักงานเรียบร้อยแล้ว']);
     }
 
-    public function resign(Request $request, int $employee): EmployeeDetailResource
+    /**
+     * ยื่นคำขอลาออกให้ Super admin (CEO) อนุมัติ (ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569 · test-plan RS1–RS2)
+     * ยังไม่เปลี่ยนสถานะหรือปิดบัญชี จนกว่าจะอนุมัติและพ้นวันที่มีผล (ResignationService) · ตอบ 202 พร้อมข้อมูลพนักงานและคำขอ
+     */
+    public function resign(Request $request, int $employee): JsonResponse
     {
         $target = $this->findManageable($request, $employee);
         if ($target->id === $request->user()->employee_id) {
@@ -174,14 +181,18 @@ class EmployeeController extends Controller
             'end_reason' => ['required', Rule::in(array_keys(EmployeeOptions::END_REASONS))],
             'note' => ['nullable', 'string', 'max:500'],
         ], [
-            'end_date.*' => 'กรุณาระบุวันที่สิ้นสุดการจ้างในรูปแบบ YYYY-MM-DD',
+            'end_date.*' => 'กรุณาระบุวันที่มีผลลาออกในรูปแบบ YYYY-MM-DD',
             'end_reason.*' => 'กรุณาเลือกเหตุผลการสิ้นสุดการจ้าง',
             'note.max' => 'หมายเหตุยาวได้ไม่เกิน 500 ตัวอักษร',
         ]);
-        EmployeeWriter::resign($target, $data, $request->user());
+        $resignation = ResignationService::request($target, $data, $request->user());
 
         return (new EmployeeDetailResource($target->fresh(self::DETAIL_RELATIONS)))
-            ->additional(['message' => 'บันทึกการลาออกและปิดบัญชีผู้ใช้เรียบร้อยแล้ว']);
+            ->additional([
+                'meta' => ['resignation_request' => (new ResignationRequestResource($resignation))->resolve($request)],
+                'message' => 'ส่งคำขอลาออกให้ CEO พิจารณาอนุมัติแล้ว การลาออกจะมีผลเมื่อได้รับอนุมัติ',
+            ])
+            ->response()->setStatusCode(202);
     }
 
     public function rehire(Request $request, int $employee): EmployeeDetailResource

@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\Auth\PasswordController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
 use App\Http\Controllers\Api\V1\Dashboard\DashboardController;
 use App\Http\Controllers\Api\V1\Employees\EmployeeController;
+use App\Http\Controllers\Api\V1\Employees\ResignationApprovalController;
 use App\Http\Controllers\Api\V1\Feedback\FeedbackController;
 use App\Http\Controllers\Api\V1\Holidays\CalendarEventController;
 use App\Http\Controllers\Api\V1\Holidays\HolidayCalendarController;
@@ -128,6 +129,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Feature 3 · ข้อมูลพนักงาน: ลบพนักงานถาวรพร้อมข้อมูลทั้งหมด เฉพาะ Super admin
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->prefix('employees')->name('employees.')->group(function () {
         Route::delete('/{employee}', [EmployeeController::class, 'forceDelete'])->whereNumber('employee')->name('force-delete');
+    });
+
+    // Feature 3 · อนุมัติคำขอลาออก: เฉพาะ Super admin (CEO) แม้ Super admin เป็นผู้ยื่นเอง (ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->prefix('approvals/resignations')->name('approvals.resignations.')->group(function () {
+        Route::get('/', [ResignationApprovalController::class, 'index'])->name('index');
+        Route::post('/{id}/approve', [ResignationApprovalController::class, 'approve'])->whereNumber('id')->name('approve');
+        Route::post('/{id}/reject', [ResignationApprovalController::class, 'reject'])->whereNumber('id')->name('reject');
     });
 
     // Feature 6 · โควตาวันลา: ทุก role ดูโควตาของตนเอง

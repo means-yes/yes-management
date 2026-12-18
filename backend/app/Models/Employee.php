@@ -75,6 +75,12 @@ class Employee extends Model
         return $this->hasOne(EmploymentPeriod::class)->whereNull('end_date');
     }
 
+    /** คำขอลาออกที่รออนุมัติ หรืออนุมัติแล้วแต่ยังไม่ถึงวันที่มีผล (Feature 3 · 18 ธ.ค. 2569) */
+    public function openResignation(): HasOne
+    {
+        return $this->hasOne(ResignationRequest::class)->open()->latest('id');
+    }
+
     /** ADR-0006 ชั้นที่ 2: Super admin เห็นทุกบริษัท คนอื่นเห็นเฉพาะพนักงานของบริษัทตน (ผลที่หาไม่เจอตอบ 404) */
     public function scopeVisibleTo(Builder $query, User $actor): Builder
     {
