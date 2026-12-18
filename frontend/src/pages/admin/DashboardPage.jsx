@@ -546,7 +546,7 @@ export default function DashboardPage() {
   const [chartScope, setChartScope] = useState('all')
   const [includeResigned, setIncludeResigned] = useState(false)
   const [activeKpiFilter, setActiveKpiFilter] = useState('ALL')
-  const [rankingPeriod, setRankingPeriod] = useState('week')
+  const [rankingPeriod, setRankingPeriod] = useState('day')
 
   const [quotaSearch, setQuotaSearch] = useState('')
   const [quotaTeamFilter, setQuotaTeamFilter] = useState('')
@@ -558,6 +558,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [inspectTarget, setInspectTarget] = useState(null)
+  // หน้าต่างรายชื่อพนักงานของทีมตามสถานะที่กดในตารางสถานะรายทีม: { companyId, teamId, teamName, statusKey, label }
+  const [teamStatusTarget, setTeamStatusTarget] = useState(null)
 
   const loadDashboard = useCallback(
     async ({ silent = false } = {}) => {
@@ -613,6 +615,15 @@ export default function DashboardPage() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [inspectTarget])
 
+  useEffect(() => {
+    if (!teamStatusTarget) return undefined
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setTeamStatusTarget(null)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [teamStatusTarget])
+
   useAutoRefresh(() => loadDashboard({ silent: true }))
 
   const toggleKpiFilter = useCallback((key) => {
@@ -656,6 +667,22 @@ export default function DashboardPage() {
     if (activeKpiFilter === 'ALL') return teams
     return teams.filter((team) => (team[activeKpiFilter] || 0) > 0)
   }, [teams, activeKpiFilter])
+
+  const teamDisplayName = (name) => (name === 'ไม่ระบุทีม' && lang === 'en' ? 'Unassigned Team' : name)
+
+  // รายชื่อของทีมและสถานะที่กด: กรองจาก today_status.employees ชุดเดียวกับที่ใช้นับจำนวนในตาราง จึงได้จำนวนตรงกัน
+  // (ทีม = บริษัท + ทีม · พนักงานไม่มีทีมอยู่กลุ่ม "ไม่ระบุทีม" ของบริษัทตน) · ข้อมูลรีเฟรชแล้วรายชื่อเปลี่ยนตาม
+  const teamStatusMembers = useMemo(() => {
+    if (!teamStatusTarget) return []
+    const { companyId, teamId, statusKey } = teamStatusTarget
+    return (data?.today_status?.employees || [])
+      .filter((e) => e.status === statusKey && e.company_id === companyId && (e.team_id ?? null) === teamId)
+      .sort(
+        (a, b) =>
+          String(a.check_in_at || '99:99').localeCompare(String(b.check_in_at || '99:99')) ||
+          String(a.employee_code).localeCompare(String(b.employee_code)),
+      )
+  }, [data, teamStatusTarget])
 
   const teamOptions = useMemo(
     () => uniqueSorted((data?.leave_quotas || []).map((i) => i.team_name)),
@@ -1040,9 +1067,7 @@ export default function DashboardPage() {
                 filteredTeams.map((team) => (
                   <tr key={`${team.company_id}-${team.team_id ?? 'none'}`}>
                     <td>
-                      <strong>
-                        {team.team_name === 'ไม่ระบุทีม' && lang === 'en' ? 'Unassigned Team' : team.team_name}
-                      </strong>
+                      <strong>{teamDisplayName(team.team_name)}</strong>
                       <div className="dash-muted">{team.lead_name}</div>
                     </td>
                     <td>
@@ -1070,12 +1095,34 @@ export default function DashboardPage() {
                         {segDefs
                           .filter((s) => (team[s.key] || 0) > 0)
                           .map((s) => (
-                            <span
+                            <button
                               key={s.key}
-                              className={`dash-mini-chip dash-mini-chip--${s.tone} ${activeKpiFilter !== 'ALL' && activeKpiFilter !== s.key ? 'dash-mini-chip--dim' : ''}`}
+                              type="button"
+                              className={`dash-mini-chip dash-mini-chip--btn dash-mini-chip--${s.tone} ${activeKpiFilter !== 'ALL' && activeKpiFilter !== s.key ? 'dash-mini-chip--dim' : ''}`}
+                              aria-haspopup="dialog"
+                              title={t('dashboard.teamChipHint')}
+                              aria-label={t('dashboard.teamChipAria', {
+                                status: s.label,
+                                count: team[s.key],
+                                team: teamDisplayName(team.team_name),
+                              })}
+                              onClick={() =>
+                                setTeamStatusTarget({
+                                  companyId: team.company_id,
+                                  teamId: team.team_id ?? null,
+                                  teamName: teamDisplayName(team.team_name),
+                                  statusKey: s.key,
+                                  label: s.label,
+                                })
+                              }
                             >
-                              {s.label} {team[s.key]}
-                            </span>
+                              <span>
+                                {s.label} {team[s.key]}
+                              </span>
+                              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <polyline points="9 18 15 12 9 6" />
+                              </svg>
+                            </button>
                           ))}
                       </div>
                     </td>
@@ -1636,6 +1683,93 @@ export default function DashboardPage() {
                 type="button"
                 className="dash-btn dash-btn--primary dash-btn--sm"
                 onClick={() => setInspectTarget(null)}
+              >
+                {t('dashboard.closeModal')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {teamStatusTarget && (
+        <div
+          className="dash-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dash-team-status-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTeamStatusTarget(null)
+          }}
+        >
+          <div className="dash-modal">
+            <div className="dash-modal__head">
+              <div>
+                <h2 id="dash-team-status-title" className="dash-card__title">
+                  {t('dashboard.teamStatusModalTitle', { status: teamStatusTarget.label, team: teamStatusTarget.teamName })}
+                </h2>
+                <p className="dash-muted">
+                  {t('dashboard.teamStatusModalSub', {
+                    count: teamStatusMembers.length,
+                    date: data?.as_of_date_label || '',
+                  })}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="dash-btn dash-btn--secondary dash-btn--sm"
+                onClick={() => setTeamStatusTarget(null)}
+                autoFocus
+              >
+                {t('common.close')}
+              </button>
+            </div>
+
+            {teamStatusMembers.length === 0 ? (
+              <p className="dash-muted">{t('dashboard.teamStatusEmpty')}</p>
+            ) : (
+              <ul className="dash-inspect-list dash-team-members">
+                {teamStatusMembers.map((member) => (
+                  <li key={member.id} className="dash-inspect-item">
+                    <div className="dash-cell-stack">
+                      {canViewWorkforce ? (
+                        <Link
+                          to={`/admin/employees?q=${encodeURIComponent(member.employee_code)}`}
+                          className="dash-emp-link"
+                          onClick={() => setTeamStatusTarget(null)}
+                        >
+                          {member.full_name}
+                        </Link>
+                      ) : (
+                        <strong>{member.full_name}</strong>
+                      )}
+                      <span className="dash-cell-sub">{member.employee_code}</span>
+                    </div>
+                    <div className="dash-team-members__right">
+                      {member.is_exempted && (
+                        <StatusBadge variant="info" label={t('attendance.status.exempted')} showDot={false} />
+                      )}
+                      {member.check_in_at ? (
+                        <span className="dash-team-members__time">
+                          {t('dashboard.checkInPrefix', { time: member.check_in_at })}
+                        </span>
+                      ) : (
+                        <StatusBadge
+                          variant={member.status === 'on_leave' ? 'info' : 'neutral'}
+                          label={t(`attendance.status.${member.status}`)}
+                          showDot={false}
+                        />
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="dash-modal__foot">
+              <button
+                type="button"
+                className="dash-btn dash-btn--primary dash-btn--sm"
+                onClick={() => setTeamStatusTarget(null)}
               >
                 {t('dashboard.closeModal')}
               </button>

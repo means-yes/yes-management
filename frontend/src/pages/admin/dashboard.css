@@ -791,6 +791,62 @@
 .dash-mini-chip--neutral { background: var(--dash-tint-neutral); color: var(--text-muted); }
 .dash-mini-chip--dim { opacity: 0.35; }
 
+/* ชิปสถานะในตารางสถานะรายทีมเป็นปุ่มเปิดรายชื่อ: มีขอบ ลูกศร และพื้นเข้มขึ้นตอนชี้ ให้รู้ว่ากดได้ */
+.dash-mini-chip--btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 3px 8px 3px 10px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  font-family: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dash-mini-chip--btn svg {
+  flex-shrink: 0;
+  opacity: 0.8;
+  transition: transform 0.15s ease;
+}
+
+.dash-mini-chip--btn:hover {
+  background: color-mix(in srgb, currentColor 18%, var(--dash-surface));
+  border-color: currentColor;
+  box-shadow: 0 1px 4px color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.dash-mini-chip--btn:hover svg {
+  transform: translateX(2px);
+}
+
+.dash-mini-chip--btn.dash-mini-chip--dim:hover {
+  opacity: 0.8;
+}
+
+/* รายชื่อในหน้าต่างสถานะรายทีม */
+.dash-team-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dash-team-members__right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.dash-team-members__time {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
 /* Range Buttons & Bar Chart */
 .dash-range-btn {
   min-height: 44px;
