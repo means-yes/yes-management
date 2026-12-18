@@ -11,6 +11,73 @@ import './dashboard.css'
 
 const PERIOD_OPTIONS = [3, 6, 9, 12]
 const PAGE_SIZE = 5
+// ช่วงของสรุปอันดับการเข้างาน ตรงกับคีย์ data.attendance_ranking ของ Backend (DashboardData::attendanceRanking)
+const RANKING_PERIODS = [
+  { id: 'day', labelKey: 'dashboard.rankingDay' },
+  { id: 'week', labelKey: 'dashboard.rankingWeek' },
+  { id: 'month', labelKey: 'dashboard.rankingMonth' },
+]
+
+// กรอบอันดับ 1–3 (ทอง เงิน ทองแดง) · อันดับอื่นใช้กรอบปกติ
+const RANKING_MEDALS = ['gold', 'silver', 'bronze']
+// สีป้ายช่วงเวลาและจำนวนครั้งของการ์ดอันดับ: ห้ามใช้เขียว เหลือง หรือเทา เพราะซ้ำกับกรอบทองและเงิน (ผู้ใช้สั่ง 18 ธ.ค. 2569)
+const RANKING_EARLY_VARIANT = 'info'
+const RANKING_LATE_VARIANT = 'danger'
+
+/**
+ * รายการอันดับการเข้างาน 1 การ์ด (มาเช้าหรือมาสาย)
+ * เวลาเข้างานแสดงเด่นด้านขวาของแต่ละคน: รายวัน = เวลา check in ของวันนั้น · รายสัปดาห์/รายเดือน = เวลาเข้าเฉลี่ย พร้อมจำนวนครั้ง
+ */
+function RankingList({ items, variant, isDaily, t }) {
+  if (!items?.length) {
+    return <p className="dash-muted">{t('dashboard.rankingEmpty')}</p>
+  }
+
+  return (
+    <ol className="dash-ranking-list">
+      {items.map((item, idx) => {
+        const rank = idx + 1
+        const medal = RANKING_MEDALS[idx]
+        const time = (isDaily ? item.check_in_at : item.avg_check_in) || item.avg_check_in || '-'
+        return (
+          <li
+            key={item.employee_id || `${item.employee_code}-${idx}`}
+            className={`dash-ranking-row${medal ? ` dash-ranking-row--${medal}` : ''}`}
+          >
+            <div className="dash-ranking-row__left">
+              <span className="dash-ranking-rank" aria-label={t('dashboard.rankingRankLabel', { rank })}>
+                {rank}
+              </span>
+              <div className="dash-ranking-row__meta">
+                <span className="dash-ranking-row__name">{item.full_name}</span>
+                <span className="dash-ranking-row__sub">
+                  {[item.employee_code, item.team_name].filter(Boolean).join(' · ')}
+                </span>
+              </div>
+            </div>
+            <div className="dash-ranking-row__right">
+              <div className="dash-ranking-time">
+                <span className="dash-ranking-time__label">
+                  {t(isDaily ? 'dashboard.rankingCheckInLabel' : 'dashboard.rankingAvgCheckInLabel')}
+                </span>
+                <span className="dash-ranking-time__value">
+                  {t('dashboard.rankingCheckInAt', { time })}
+                </span>
+              </div>
+              {!isDaily && (
+                <StatusBadge
+                  variant={variant}
+                  label={t('dashboard.rankingTimesCount', { count: item.count ?? 0 })}
+                  showDot={false}
+                />
+              )}
+            </div>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
 
 const ELIGIBILITY_VARIANTS = {
   active: 'success',
@@ -564,6 +631,8 @@ export default function DashboardPage() {
   }
   const teams = useMemo(() => data?.today_status?.teams ?? [], [data])
   const attendanceRanking = data?.attendance_ranking?.[rankingPeriod] || { early: [], late: [] }
+  const isDailyRanking = rankingPeriod === 'day'
+  const rankingPeriodLabel = t(RANKING_PERIODS.find((p) => p.id === rankingPeriod)?.labelKey || 'dashboard.rankingWeek')
   const history = data?.history || []
   const watchlist = data?.watchlist || []
   const actionCenter = useMemo(() => data?.action_center || [], [data])
@@ -1027,94 +1096,35 @@ export default function DashboardPage() {
               <p className="dash-muted">{t('dashboard.rankingSub')}</p>
             </div>
             <div className="dash-ctrl-row" role="group" aria-label={t('dashboard.rankingTitle')}>
-              <button
-                type="button"
-                className={`dash-pill ${rankingPeriod === 'week' ? 'dash-pill--active' : ''}`}
-                aria-pressed={rankingPeriod === 'week'}
-                onClick={() => setRankingPeriod('week')}
-              >
-                {t('dashboard.rankingWeek')}
-              </button>
-              <button
-                type="button"
-                className={`dash-pill ${rankingPeriod === 'month' ? 'dash-pill--active' : ''}`}
-                aria-pressed={rankingPeriod === 'month'}
-                onClick={() => setRankingPeriod('month')}
-              >
-                {t('dashboard.rankingMonth')}
-              </button>
+              {RANKING_PERIODS.map((period) => (
+                <button
+                  key={period.id}
+                  type="button"
+                  className={`dash-pill ${rankingPeriod === period.id ? 'dash-pill--active' : ''}`}
+                  aria-pressed={rankingPeriod === period.id}
+                  onClick={() => setRankingPeriod(period.id)}
+                >
+                  {t(period.labelKey)}
+                </button>
+              ))}
             </div>
           </div>
 
           <div className="dash-ranking-grid">
             <div className="dash-ranking-card">
               <h4 className="dash-ranking-card__title">
-                <span>{t('dashboard.topEarlyTitle')}</span>
-                <StatusBadge
-                  variant="success"
-                  label={rankingPeriod === 'week' ? t('dashboard.rankingWeek') : t('dashboard.rankingMonth')}
-                  showDot={false}
-                />
+                <span>{t(isDailyRanking ? 'dashboard.topEarlyDayTitle' : 'dashboard.topEarlyTitle')}</span>
+                <StatusBadge variant={RANKING_EARLY_VARIANT} label={rankingPeriodLabel} showDot={false} />
               </h4>
-              {attendanceRanking.early?.length > 0 ? (
-                <ul className="dash-ranking-list">
-                  {attendanceRanking.early.map((item, idx) => (
-                    <li key={item.employee_id || `${item.employee_code}-${idx}`} className="dash-ranking-row">
-                      <div className="dash-ranking-row__left">
-                        <span className="dash-ranking-rank">{idx + 1}</span>
-                        <div className="dash-ranking-row__meta">
-                          <span className="dash-ranking-row__name">{item.full_name}</span>
-                          <span className="dash-ranking-row__sub">
-                            {[item.employee_code, item.team_name, item.avg_check_in].filter(Boolean).join(' · ')}
-                          </span>
-                        </div>
-                      </div>
-                      <StatusBadge
-                        variant="success"
-                        label={t('dashboard.rankingTimesCount', { count: item.count ?? 0 })}
-                        showDot={false}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="dash-muted">{t('dashboard.rankingEmpty')}</p>
-              )}
+              <RankingList items={attendanceRanking.early} variant={RANKING_EARLY_VARIANT} isDaily={isDailyRanking} t={t} />
             </div>
 
             <div className="dash-ranking-card">
               <h4 className="dash-ranking-card__title">
-                <span>{t('dashboard.topLateTitle')}</span>
-                <StatusBadge
-                  variant="warning"
-                  label={rankingPeriod === 'week' ? t('dashboard.rankingWeek') : t('dashboard.rankingMonth')}
-                  showDot={false}
-                />
+                <span>{t(isDailyRanking ? 'dashboard.topLateDayTitle' : 'dashboard.topLateTitle')}</span>
+                <StatusBadge variant={RANKING_LATE_VARIANT} label={rankingPeriodLabel} showDot={false} />
               </h4>
-              {attendanceRanking.late?.length > 0 ? (
-                <ul className="dash-ranking-list">
-                  {attendanceRanking.late.map((item, idx) => (
-                    <li key={item.employee_id || `${item.employee_code}-${idx}`} className="dash-ranking-row">
-                      <div className="dash-ranking-row__left">
-                        <span className="dash-ranking-rank">{idx + 1}</span>
-                        <div className="dash-ranking-row__meta">
-                          <span className="dash-ranking-row__name">{item.full_name}</span>
-                          <span className="dash-ranking-row__sub">
-                            {[item.employee_code, item.team_name, item.avg_check_in].filter(Boolean).join(' · ')}
-                          </span>
-                        </div>
-                      </div>
-                      <StatusBadge
-                        variant="warning"
-                        label={t('dashboard.rankingTimesCount', { count: item.count ?? 0 })}
-                        showDot={false}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="dash-muted">{t('dashboard.rankingEmpty')}</p>
-              )}
+              <RankingList items={attendanceRanking.late} variant={RANKING_LATE_VARIANT} isDaily={isDailyRanking} t={t} />
             </div>
           </div>
         </div>

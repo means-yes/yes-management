@@ -7,6 +7,10 @@
   --dash-tint-warning: color-mix(in srgb, var(--color-warning) 14%, var(--color-secondary-1));
   --dash-tint-danger: color-mix(in srgb, var(--color-danger) 12%, var(--color-secondary-1));
   --dash-tint-neutral: color-mix(in srgb, var(--text-muted) 12%, var(--color-secondary-1));
+  /* สีกรอบอันดับ 1–3 ของสรุปอันดับการเข้างาน (ทองใช้ token กลาง เงินและทองแดงใช้เฉพาะหน้านี้) */
+  --dash-medal-gold: var(--color-gold);
+  --dash-medal-silver: #9aa3ae;
+  --dash-medal-bronze: #9a5b2a;
 
   display: flex;
   flex-direction: column;
@@ -518,6 +522,8 @@
 .dash-action-item:hover {
   border-color: var(--color-secondary-2);
   box-shadow: var(--shadow-sm);
+  /* ทับ a:hover ใน index.css ที่ใส่เส้นใต้ให้ทุกลิงก์ การ์ดทั้งใบเป็นลิงก์จึงไม่ต้องมีเส้นใต้ */
+  text-decoration: none;
 }
 
 .dash-action-item__top {
@@ -1263,9 +1269,86 @@
   color: var(--text-muted);
 }
 
+/* เวลาเข้างานรายบุคคล: ตัวเลขใหญ่ชิดขวา อ่านเทียบกันได้ทันที */
+.dash-ranking-row__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.dash-ranking-time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+}
+
+.dash-ranking-time__label {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dash-ranking-time__value {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* กรอบอันดับ 1 ทอง · 2 เงิน · 3 ทองแดง */
+.dash-ranking-row--gold,
+.dash-ranking-row--silver,
+.dash-ranking-row--bronze {
+  border-width: 2px;
+  border-color: var(--medal);
+  background: color-mix(in srgb, var(--medal) 9%, var(--bg-card));
+}
+
+.dash-ranking-row--gold {
+  --medal: var(--dash-medal-gold);
+  --medal-text: #3d2c00;
+}
+
+.dash-ranking-row--silver {
+  --medal: var(--dash-medal-silver);
+  --medal-text: #1f2533;
+}
+
+.dash-ranking-row--bronze {
+  --medal: var(--dash-medal-bronze);
+  --medal-text: #ffffff;
+}
+
+.dash-ranking-row--gold .dash-ranking-rank,
+.dash-ranking-row--silver .dash-ranking-rank,
+.dash-ranking-row--bronze .dash-ranking-rank {
+  width: 28px;
+  height: 28px;
+  background: var(--medal);
+  border-color: var(--medal);
+  color: var(--medal-text);
+  font-size: var(--text-sm);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--medal) 35%, transparent);
+}
+
 @media (max-width: 767px) {
   .dash-ranking-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .dash-ranking-time__value {
+    font-size: 16px;
+  }
+
+  .dash-ranking-row__right {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 4px;
   }
 }
 

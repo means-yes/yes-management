@@ -17,7 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
 use Tests\Feature\Employees\EmployeeTestCase;
 
-/** Feature 12 · Dashboard (สถานะวันนี้ ย้อนหลัง เฝ้าระวังการสาย โควตา บุคลากร · test-plan R1, R2, R6, R7, R10, RA3) */
+/** Feature 12 · Dashboard (สถานะวันนี้ ย้อนหลัง เฝ้าระวังการสาย อันดับการเข้างาน โควตา บุคลากร · test-plan R1, R2, R6, R7, R10, RA3, AR1–AR5) */
 class DashboardTest extends EmployeeTestCase
 {
     private LeaveType $personalLeave;
@@ -216,6 +216,107 @@ class DashboardTest extends EmployeeTestCase
             ->assertJsonCount(2, 'data.watchlist')
             ->assertJsonPath('data.watchlist.0.late_count', 2)
             ->assertJsonPath('data.watchlist.0.converted_absences', 1);
+    }
+
+    // ---------- สรุปอันดับการเข้างาน (test-plan AR1–AR5) ----------
+
+    /** @return list<array{0: int, 1: int|string}> คู่ [employee_id, ค่าที่ต้องการ] ของแต่ละอันดับ */
+    private function ranking(array $rows, string $field): array
+    {
+        return array_map(fn (array $r) => [$r['employee_id'], $r[$field]], $rows);
+    }
+
+    public function test_ar1_daily_ranking_orders_by_check_in_time_and_skips_exempt_and_other_company(): void
+    {
+        $this->attend('sa', '2027-03-10 09:10:00', Attendance::ON_TIME);
+        $this->attend('lead', '2027-03-10 09:20:00', Attendance::ON_TIME);
+        $this->attend('emp', '2027-03-10 09:35:00', Attendance::LATE);
+        $this->attend('admin', '2027-03-10 09:45:00', Attendance::ABSENT_HALF_MORNING);
+        $this->attend('hr', '2027-03-10 09:36:00', Attendance::LATE, 'เหตุสุดวิสัย'); // ยกเว้นแล้ว ไม่นับ
+        $this->attend('empB', '2027-03-10 09:00:00', Attendance::ON_TIME); // บริษัทอื่น
+        $this->attend('emp', '2027-03-09 09:05:00', Attendance::ON_TIME); // เมื่อวาน ไม่อยู่ในรายวัน
+
+        $day = $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()->json('data.attendance_ranking.day');
+
+        $this->assertSame(['2027-03-10', '2027-03-10'], [$day['from'], $day['to']]);
+        $this->assertSame([[$this->employeeId('sa'), '09:10'], [$this->employeeId('lead'), '09:20']], $this->ranking($day['early'], 'check_in_at'));
+        // มาสายเรียงสายสุดก่อน และรวมขาดครึ่งเช้า
+        $this->assertSame([[$this->employeeId('admin'), '09:45'], [$this->employeeId('emp'), '09:35']], $this->ranking($day['late'], 'check_in_at'));
+        $this->assertSame([Attendance::ABSENT_HALF_MORNING, 1], [$day['late'][0]['status'], $day['late'][0]['count']]);
+        $this->assertSame($this->teamA->name, $day['late'][1]['team_name']);
+    }
+
+    public function test_ar2_weekly_and_monthly_count_per_person_and_break_ties_by_average_time(): void
+    {
+        // 10 มี.ค. 2570 เป็นวันพุธ: สัปดาห์เริ่ม 8 มี.ค. · เดือนเริ่ม 1 มี.ค.
+        foreach (['2027-03-08 09:35:00', '2027-03-09 09:38:00', '2027-03-10 09:32:00', '2027-03-01 09:31:00', '2027-02-26 09:33:00'] as $at) {
+            $this->attend('emp', $at, Attendance::LATE);
+        }
+        $this->attend('lead', '2027-03-09 09:50:00', Attendance::ABSENT_HALF_MORNING);
+        $this->attend('lead', '2027-03-02 09:34:00', Attendance::LATE, 'ยกเว้น'); // ยกเว้นแล้ว ไม่นับ
+        $this->attend('sa', '2027-03-08 09:10:00', Attendance::ON_TIME);
+        $this->attend('sa', '2027-03-09 09:20:00', Attendance::ON_TIME);
+        $this->attend('admin', '2027-03-08 09:00:00', Attendance::ON_TIME);
+        $this->attend('admin', '2027-03-10 09:10:00', Attendance::ON_TIME);
+        $this->attend('admin', '2027-03-01 09:00:00', Attendance::ON_TIME);
+        $this->attend('hr', '2027-03-07 09:00:00', Attendance::ON_TIME); // วันอาทิตย์ของสัปดาห์ก่อน นับเฉพาะรายเดือน
+
+        $ranking = $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()->json('data.attendance_ranking');
+
+        $this->assertSame('2027-03-08', $ranking['week']['from']);
+        // admin กับ sa มา 2 ครั้งเท่ากัน · admin เฉลี่ย 09:05 เช้ากว่า sa 09:15 จึงขึ้นก่อน
+        $this->assertSame([[$this->employeeId('admin'), 2], [$this->employeeId('sa'), 2]], $this->ranking($ranking['week']['early'], 'count'));
+        $this->assertSame(['09:05', '09:15'], array_column($ranking['week']['early'], 'avg_check_in'));
+        $this->assertSame([[$this->employeeId('emp'), 3], [$this->employeeId('lead'), 1]], $this->ranking($ranking['week']['late'], 'count'));
+        $this->assertSame('09:35', $ranking['week']['late'][0]['avg_check_in']);
+
+        $this->assertSame('2027-03-01', $ranking['month']['from']);
+        $this->assertSame([[$this->employeeId('admin'), 3], [$this->employeeId('sa'), 2], [$this->employeeId('hr'), 1]], $this->ranking($ranking['month']['early'], 'count'));
+        $this->assertSame([[$this->employeeId('emp'), 4], [$this->employeeId('lead'), 1]], $this->ranking($ranking['month']['late'], 'count'));
+        $this->assertSame('09:34', $ranking['month']['late'][0]['avg_check_in']);
+    }
+
+    public function test_ar3_ranking_shows_at_most_five_people(): void
+    {
+        foreach (['sa', 'admin', 'hr', 'lead', 'emp', 'hrB', 'empB'] as $i => $key) {
+            $this->attend($key, sprintf('2027-03-10 09:%02d:00', $i + 1), Attendance::ON_TIME);
+        }
+
+        $early = $this->as('sa')->getJson('/api/v1/dashboard/admin')->assertOk()->json('data.attendance_ranking.day.early');
+
+        $this->assertCount(5, $early);
+        $this->assertSame([$this->employeeId('sa'), $this->employeeId('emp')], [$early[0]['employee_id'], $early[4]['employee_id']]);
+    }
+
+    public function test_ar4_ranking_ends_on_selected_past_date_and_week_can_cross_month_and_year(): void
+    {
+        $this->attend('emp', '2027-03-08 09:35:00', Attendance::LATE);
+        $this->attend('emp', '2027-03-09 09:36:00', Attendance::LATE); // หลังวันที่เลือก ไม่นับ
+        $this->attend('emp', '2027-03-01 09:31:00', Attendance::LATE);
+
+        $ranking = $this->as('hr')->getJson('/api/v1/dashboard/admin?date=2027-03-08')->assertOk()->json('data.attendance_ranking');
+        $this->assertSame([[$this->employeeId('emp'), '09:35']], $this->ranking($ranking['day']['late'], 'check_in_at'));
+        $this->assertSame(['2027-03-08', '2027-03-08', 1], [$ranking['week']['from'], $ranking['week']['to'], $ranking['week']['late'][0]['count']]);
+        $this->assertSame(2, $ranking['month']['late'][0]['count']);
+
+        // 1 ม.ค. 2570 เป็นวันศุกร์: สัปดาห์เริ่ม 28 ธ.ค. 2569 จึงนับวันของปีก่อน แต่รายเดือนเริ่ม 1 ม.ค.
+        $this->attend('emp', '2026-12-29 09:33:00', Attendance::LATE);
+        $ranking = $this->as('hr')->getJson('/api/v1/dashboard/admin?date=2027-01-01')->assertOk()->json('data.attendance_ranking');
+        $this->assertSame(['2026-12-28', 1], [$ranking['week']['from'], $ranking['week']['late'][0]['count']]);
+        $this->assertSame(['2027-01-01', []], [$ranking['month']['from'], $ranking['month']['late']]);
+    }
+
+    public function test_ar5_lead_ranking_covers_only_own_team(): void
+    {
+        $this->attend('sa', '2027-03-10 09:00:00', Attendance::ON_TIME);
+        $this->attend('hr', '2027-03-10 09:39:00', Attendance::LATE);
+        $this->attend('lead', '2027-03-10 09:20:00', Attendance::ON_TIME);
+        $this->attend('emp', '2027-03-10 09:35:00', Attendance::LATE);
+
+        $day = $this->as('lead')->getJson('/api/v1/dashboard/admin')->assertOk()->json('data.attendance_ranking.day');
+
+        $this->assertSame([$this->employeeId('lead')], array_column($day['early'], 'employee_id'));
+        $this->assertSame([$this->employeeId('emp')], array_column($day['late'], 'employee_id'));
     }
 
     // ---------- ดูย้อนหลัง ----------
