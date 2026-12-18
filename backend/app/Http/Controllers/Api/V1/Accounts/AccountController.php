@@ -11,9 +11,11 @@ use App\Models\User;
 use App\Notifications\AccountSetupNotification;
 use App\Support\AccountSessions;
 use App\Support\AuditTrail;
+use App\Support\Organization\TeamLeadSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -101,13 +103,20 @@ class AccountController extends Controller
             ]);
         }
 
+        $note = '';
         if ($oldRole !== $newRole) {
-            $target->role()->associate(Role::where('code', $newRole)->firstOrFail());
-            $target->save();
-            $this->audit($request, $target, ['role' => $oldRole], ['role' => $newRole], $reason);
+            // ซิงก์หัวหน้าทีมใน transaction เดียวกับการเปลี่ยน role (ผู้ใช้ยืนยัน 18 ธ.ค. 2569 · test-plan TL1, TL2)
+            $note = DB::transaction(function () use ($request, $target, $oldRole, $newRole, $reason) {
+                $target->role()->associate(Role::where('code', $newRole)->firstOrFail());
+                $target->save();
+                $this->audit($request, $target, ['role' => $oldRole], ['role' => $newRole], $reason);
+
+                return TeamLeadSync::describe(TeamLeadSync::afterRoleChange($target, $oldRole, $newRole, $request->user()));
+            });
         }
 
-        return new AccountResource($target->load(['role', 'employee.org.company']));
+        return (new AccountResource($target->load(['role', 'employee.org.company'])))
+            ->additional(['message' => 'อัปเดตบทบาทผู้ใช้งานเรียบร้อยแล้ว'.$note]);
     }
 
     public function deactivate(Request $request, int $account): AccountResource

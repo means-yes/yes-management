@@ -6,6 +6,7 @@ use App\Http\Requests\Organization\TeamRequest;
 use App\Http\Resources\Organization\TeamResource;
 use App\Models\Employee;
 use App\Models\Team;
+use App\Support\Organization\TeamLeadSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -35,13 +36,15 @@ class TeamController extends OrganizationController
         $this->ensureOwnCompany($request->user(), $team->company_id);
         $this->ensureLeadBelongsToCompany($team);
 
-        DB::transaction(function () use ($request, $team) {
+        $promoted = DB::transaction(function () use ($request, $team) {
             $team->save();
             $this->auditCreated($request->user(), $team);
+
+            return TeamLeadSync::promoteTeamLead($team, $request->user());
         });
 
         return (new TeamResource($this->loadForResponse($team)))
-            ->additional(['message' => 'เพิ่มทีมใหม่เรียบร้อยแล้ว'])
+            ->additional(['message' => 'เพิ่มทีมใหม่เรียบร้อยแล้ว'.$this->promotedNote($promoted)])
             ->response()->setStatusCode(201);
     }
 
@@ -60,13 +63,16 @@ class TeamController extends OrganizationController
             $this->ensureLeadBelongsToCompany($target);
         }
 
-        DB::transaction(function () use ($request, $target) {
+        $leadChanged = $target->isDirty('lead_employee_id');
+        $promoted = DB::transaction(function () use ($request, $target, $leadChanged) {
             $this->auditUpdating($request->user(), $target);
             $target->save();
+
+            return $leadChanged ? TeamLeadSync::promoteTeamLead($target, $request->user()) : null;
         });
 
         return (new TeamResource($this->loadForResponse($target)))
-            ->additional(['message' => 'อัปเดตข้อมูลทีมและหัวหน้าทีมเรียบร้อยแล้ว']);
+            ->additional(['message' => 'อัปเดตข้อมูลทีมและหัวหน้าทีมเรียบร้อยแล้ว'.$this->promotedNote($promoted)]);
     }
 
     public function destroy(Request $request, int $team): JsonResponse
@@ -105,6 +111,12 @@ class TeamController extends OrganizationController
         if (! $valid) {
             throw $this->invalid(['lead_employee_id' => ['หัวหน้าทีมต้องเป็นพนักงานที่ยังทำงานอยู่และบัญชียังเปิดอยู่ ในบริษัทเดียวกับทีม']]);
         }
+    }
+
+    /** หัวหน้าทีมที่บัญชีเป็น Employee ถูกเปลี่ยนเป็น Lead (TeamLeadSync · test-plan TL4) */
+    private function promotedNote(?string $email): string
+    {
+        return $email === null ? '' : " · เปลี่ยน role ของบัญชี {$email} เป็น Lead แล้ว";
     }
 
     private function loadForResponse(Team $team): Team

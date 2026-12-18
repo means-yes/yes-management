@@ -551,7 +551,8 @@ export async function updateUserRole(userId, { role_code, company_scope, reason 
 
   // reason บังคับเมื่อแต่งตั้งหรือถอด Admin / Super admin และบันทึกลงประวัติระบบ
   const response = await api.put(`/v1/accounts/${userId}/role`, { role_code, reason })
-  return { ...withUiUser(response), message: 'อัปเดตบทบาทผู้ใช้งานเรียบร้อยแล้ว' }
+  // ข้อความจาก Backend บอกด้วยว่าหัวหน้าทีมเปลี่ยนตาม role หรือไม่ (TeamLeadSync · 18 ธ.ค. 2569)
+  return { ...withUiUser(response), message: response?.message || 'อัปเดตบทบาทผู้ใช้งานเรียบร้อยแล้ว' }
 }
 
 export async function updateUserStatus(userId, { is_active, reason = '' }) {
