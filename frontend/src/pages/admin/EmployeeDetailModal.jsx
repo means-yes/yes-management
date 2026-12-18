@@ -31,6 +31,7 @@ const BASE_DETAIL_TABS = [
 function buildFormFromDetail(detail) {
   return {
     // ช่องที่ยังว่างคงว่างไว้ ไม่เติมค่าเอง (หน้าแก้ไขไม่บังคับกรอก 16 ธ.ค. 2569)
+    nationality: detail.profile?.nationality || '',
     title_prefix: detail.profile?.title_prefix || '',
     first_name_th: detail.profile?.first_name_th || '',
     last_name_th: detail.profile?.last_name_th || '',
@@ -480,6 +481,7 @@ function EmployeeDetailModalContent({
     try {
       const payload = {
         profile: {
+          nationality: isForeign ? (form.nationality.trim() || null) : null,
           title_prefix: form.title_prefix,
           first_name_th: form.first_name_th.trim(),
           last_name_th: form.last_name_th.trim(),
@@ -773,6 +775,24 @@ function EmployeeDetailModalContent({
                       readOnly
                     />
                   </FormField>
+
+                  {isForeign && (
+                    <FormField
+                      label={t('employees.createForm.foreignNationality')}
+                      htmlFor={`${baseId}-d-nat-custom`}
+                      error={fieldErrors.nationality}
+                    >
+                      <input
+                        id={`${baseId}-d-nat-custom`}
+                        type="text"
+                        className="input-control"
+                        value={form.nationality}
+                        disabled={!canManage}
+                        onChange={(e) => updateField('nationality', e.target.value)}
+                        placeholder={t('employees.createForm.foreignNationalityPlaceholder')}
+                      />
+                    </FormField>
+                  )}
 
                   <FormField label={t('employees.createForm.titlePrefix')} htmlFor={`${baseId}-d-prefix`}>
                     <SelectDropdown

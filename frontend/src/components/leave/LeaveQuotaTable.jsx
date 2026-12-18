@@ -8,6 +8,11 @@ import {
 } from '../../api/leaveQuota.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
+import {
+  getLeaveTypeDisplayName,
+  isUnlimitedLeaveMax,
+  isUnpaidLeaveType,
+} from '../../utils/leaveTypeDisplay.js'
 import { DataTable, ErrorMessage, StatusBadge } from '../common/index.js'
 import './leave-quota.css'
 
@@ -19,7 +24,7 @@ export default function LeaveQuotaTable({
   onSelectAdjust = null,
   onDataLoaded = null,
 }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const yearSelectId = useId()
 
   const [selectedYear, setSelectedYear] = useState(null)
@@ -76,10 +81,7 @@ export default function LeaveQuotaTable({
         render: (row) => (
           <div className="lq-type-cell">
             <span className="lq-type-cell__name">
-              {/* ชื่อประเภทลาตามภาษาที่เลือก (leaveTypeNames) · ไม่มีคำแปลใช้ชื่อเดิม */}
-              {t(`leaveTypeNames.${row.leave_type_name}`) !== `leaveTypeNames.${row.leave_type_name}`
-                ? t(`leaveTypeNames.${row.leave_type_name}`)
-                : row.leave_type_name}
+              {getLeaveTypeDisplayName(row, lang, t)}
             </span>
             <div>
               <StatusBadge
@@ -99,11 +101,16 @@ export default function LeaveQuotaTable({
         key: 'entitled_days',
         label: t('leaveQuota.colEntitled'),
         align: 'right',
-        render: (row) => (
-          <span className="lq-num">
-            {t('leaveQuota.daysUnit', { days: formatDays(row.entitled_days) })}
-          </span>
-        ),
+        render: (row) =>
+          isUnpaidLeaveType(row) && row.allows_unpaid ? (
+            <StatusBadge variant="neutral" label={t('settings.leaveUnpaidBadge')} showDot={false} />
+          ) : row.entitled_days === null || row.entitled_days === undefined ? (
+            <StatusBadge variant="info" label={t('settings.leaveMaxUnlimited')} showDot={false} />
+          ) : (
+            <span className="lq-num">
+              {t('leaveQuota.daysUnit', { days: formatDays(row.entitled_days ?? 0) })}
+            </span>
+          ),
       },
       {
         key: 'carried_days',
@@ -134,15 +141,27 @@ export default function LeaveQuotaTable({
         key: 'remaining_days',
         label: t('leaveQuota.colRemaining'),
         align: 'right',
-        render: (row) => (
-          <span
-            className={`lq-num ${
-              row.remaining_days > 0 ? 'lq-num--remaining-ok' : 'lq-num--remaining-zero'
-            }`}
-          >
-            {t('leaveQuota.daysUnit', { days: formatDays(row.remaining_days) })}
-          </span>
-        ),
+        render: (row) => {
+          const isUnlimitedRem =
+            row.remaining_days === null ||
+            row.remaining_days === undefined ||
+            (isUnpaidLeaveType(row) && row.allows_unpaid && isUnlimitedLeaveMax(row.max_days))
+          if (isUnlimitedRem) {
+            return (
+              <StatusBadge variant="info" label={t('settings.leaveMaxUnlimited')} showDot={false} />
+            )
+          }
+          const remVal = Number(row.remaining_days)
+          return (
+            <span
+              className={`lq-num ${
+                remVal > 0 ? 'lq-num--remaining-ok' : 'lq-num--remaining-zero'
+              }`}
+            >
+              {t('leaveQuota.daysUnit', { days: formatDays(Number.isFinite(remVal) ? remVal : 0) })}
+            </span>
+          )
+        },
       },
       {
         // วันลาสูงสุดรวมไม่รับค่าจ้าง (11 ธ.ค. 2569) · ประเภทที่ไม่มีลาไม่รับค่าจ้างแสดง "-"
@@ -153,13 +172,13 @@ export default function LeaveQuotaTable({
           row.allows_unpaid ? (
             <div className="lq-num">
               <span>
-                {row.max_days === null
-                  ? t('leaveQuota.unpaidUnlimitedShort')
+                {isUnlimitedLeaveMax(row.max_days)
+                  ? t('settings.leaveMaxUnlimited')
                   : t('leaveQuota.unpaidMaxTotal', { days: formatDays(row.max_days) })}
               </span>
               <span className="lq-sub-note">
-                {t('leaveQuota.unpaidUsedLine', { days: formatDays(row.unpaid_used_days) })}
-                {row.max_remaining_days !== null &&
+                {t('leaveQuota.unpaidUsedLine', { days: formatDays(row.unpaid_used_days ?? 0) })}
+                {!isUnlimitedLeaveMax(row.max_remaining_days) &&
                   t('leaveQuota.unpaidLeftLine', { days: formatDays(row.max_remaining_days) })}
               </span>
             </div>
@@ -187,7 +206,7 @@ export default function LeaveQuotaTable({
     }
 
     return baseCols
-  }, [editable, onSelectAdjust, displayYear, t])
+  }, [editable, onSelectAdjust, displayYear, lang, t])
 
   function handleYearChange(event) {
     const nextYear = Number(event.target.value)

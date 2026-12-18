@@ -387,9 +387,11 @@ function validateLeaveTypePayload(payload, excludeId = null) {
     errors.name = ['กรุณาระบุชื่อประเภทการลา']
   }
 
-  const defaultDays = Number(payload.default_days)
-  if (!Number.isInteger(defaultDays) || defaultDays < 0) {
-    errors.default_days = ['กรุณาระบุโควตาตั้งต้นเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป']
+  if (payload.default_days !== null && payload.default_days !== undefined && payload.default_days !== '') {
+    const defaultDays = Number(payload.default_days)
+    if (!Number.isFinite(defaultDays) || defaultDays < 0 || defaultDays > 365) {
+      errors.default_days = ['กรุณาระบุวันลาที่ได้รับค่าจ้างตั้งแต่ 0 ถึง 365 วัน หรือเว้นว่างหากไม่จำกัด']
+    }
   }
 
   const certDays = Number(payload.cert_required_days)
@@ -423,7 +425,10 @@ function stripInternalLeaveTypeFields(item) {
   return {
     id: item.id,
     name: item.name,
+    name_en: item.name_en ?? null,
+    is_paid: item.is_paid ?? Number(item.default_days ?? 0) > 0,
     default_days: item.default_days,
+    max_days: item.max_days === undefined ? item.default_days : item.max_days,
     team_overlap_ok: Boolean(item.team_overlap_ok),
     cert_required_days: item.cert_required_days,
     probation_exempt: Boolean(item.probation_exempt),
@@ -550,7 +555,12 @@ export async function createLeaveType(payload) {
     const created = {
       id: nextLeaveTypeId++,
       name: payload.name.trim(),
-      default_days: Number(payload.default_days),
+      name_en: payload.name_en ? String(payload.name_en).trim() : null,
+      is_paid: payload.is_paid ?? (payload.default_days === null || Number(payload.default_days) > 0),
+      default_days:
+        payload.default_days === null || payload.default_days === undefined || payload.default_days === ''
+          ? null
+          : Number(payload.default_days),
       max_days: payload.max_days === null || payload.max_days === undefined ? null : Number(payload.max_days),
       team_overlap_ok: Boolean(payload.team_overlap_ok),
       cert_required_days: Number(payload.cert_required_days || 0),
@@ -577,7 +587,12 @@ export async function createLeaveType(payload) {
 
   return api.post('/v1/leave-types', {
     name: payload.name.trim(),
-    default_days: Number(payload.default_days),
+    ...(payload.name_en ? { name_en: String(payload.name_en).trim() } : { name_en: null }),
+    is_paid: payload.is_paid ?? (payload.default_days === null || Number(payload.default_days) > 0),
+    default_days:
+      payload.default_days === null || payload.default_days === undefined || payload.default_days === ''
+        ? null
+        : Number(payload.default_days),
     // วันลาสูงสุดรวมไม่รับค่าจ้าง · null = ไม่จำกัด
     max_days: payload.max_days === null || payload.max_days === undefined ? null : Number(payload.max_days),
     team_overlap_ok: Boolean(payload.team_overlap_ok),
@@ -604,7 +619,12 @@ export async function updateLeaveType(id, payload) {
     const updated = {
       ...target,
       name: payload.name.trim(),
-      default_days: Number(payload.default_days),
+      name_en: payload.name_en ? String(payload.name_en).trim() : null,
+      is_paid: payload.is_paid ?? (payload.default_days === null || Number(payload.default_days) > 0),
+      default_days:
+        payload.default_days === null || payload.default_days === undefined || payload.default_days === ''
+          ? null
+          : Number(payload.default_days),
       max_days: payload.max_days === null || payload.max_days === undefined ? null : Number(payload.max_days),
       team_overlap_ok: Boolean(payload.team_overlap_ok),
       cert_required_days: Number(payload.cert_required_days || 0),
@@ -630,7 +650,12 @@ export async function updateLeaveType(id, payload) {
 
   return api.put(`/v1/leave-types/${id}`, {
     name: payload.name.trim(),
-    default_days: Number(payload.default_days),
+    ...(payload.name_en ? { name_en: String(payload.name_en).trim() } : { name_en: null }),
+    is_paid: payload.is_paid ?? (payload.default_days === null || Number(payload.default_days) > 0),
+    default_days:
+      payload.default_days === null || payload.default_days === undefined || payload.default_days === ''
+        ? null
+        : Number(payload.default_days),
     // วันลาสูงสุดรวมไม่รับค่าจ้าง · null = ไม่จำกัด
     max_days: payload.max_days === null || payload.max_days === undefined ? null : Number(payload.max_days),
     team_overlap_ok: Boolean(payload.team_overlap_ok),
