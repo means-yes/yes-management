@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * สร้างและอ่านโควตาวันลารายปี (Feature 6)
  * โควตาของปีหนึ่งสร้างเมื่อมีการอ่านครั้งแรก ปีใหม่จึงเริ่มยอดใหม่เองหลัง 31 ธ.ค. 23:59:59 (Q4) โดยไม่ต้องมีคำสั่งรายปี
- * แถว auto ของปีปัจจุบันคำนวณใหม่ทุกครั้งที่อ่าน เพื่อให้ผลของการผ่านทดลองงาน ครบ 1 ปี และค่าที่แก้ใน LEAVE_TYPE มีผลทันที
+ * แถว auto ของปีปัจจุบันคำนวณใหม่ทุกครั้งที่อ่าน เพื่อให้ผลของการผ่านทดลองงานและค่าที่แก้ใน LEAVE_TYPE มีผลทันที
  * ยังไม่ยกพักร้อนข้ามปี (carried_days = 0) เพราะวันหมดอายุยังรอทีมตัดสินใจ (er-diagram.md หัวข้อ ก. และ ง.)
  */
 class QuotaManager
@@ -60,19 +60,11 @@ class QuotaManager
         $inProbation = self::inProbation($employee, $asOf, $isCurrent || $isFuture);
         // แถว auto ของปีปัจจุบันและปีหน้าคำนวณใหม่ทุกครั้ง เพราะสถานะทดลองงานและค่าใน LEAVE_TYPE อาจเปลี่ยนก่อนถึงปี
         $refresh = $isCurrent || $isFuture;
-        $periodStart = $employee->currentPeriod?->start_date;
         $existing = LeaveQuota::where('employee_id', $employee->id)->where('year', $year)->get()->keyBy('leave_type_id');
 
-        DB::transaction(function () use ($employee, $year, $refresh, $asOf, $inProbation, $periodStart, $existing) {
+        DB::transaction(function () use ($employee, $year, $refresh, $inProbation, $existing) {
             foreach (LeaveType::orderBy('id')->get() as $type) {
-                $entitled = QuotaRule::entitled(
-                    $type->default_days,
-                    $type->probation_exempt,
-                    $type->name === QuotaRule::VACATION_NAME,
-                    $inProbation,
-                    $periodStart,
-                    $asOf,
-                );
+                $entitled = QuotaRule::entitled($type->default_days, $type->probation_exempt, $inProbation);
 
                 $quota = $existing->get($type->id);
                 if ($quota === null) {
