@@ -639,6 +639,17 @@ function EmployeeDetailModalContent({
               {detail?.employee_code && (
                 <StatusBadge variant="neutral" label={detail.employee_code} showDot={false} />
               )}
+              {detail?.resignation && (
+                <StatusBadge
+                  variant={detail.resignation.status === 'pending' ? 'warning' : 'info'}
+                  label={
+                    detail.resignation.status === 'pending'
+                      ? t('employees.resignationPending')
+                      : t('employees.resignationApproved', { date: detail.resignation.end_date.split('-').reverse().join('/') })
+                  }
+                  showDot={false}
+                />
+              )}
               {detail?.status === 'resigned' && (
                 <StatusBadge variant="danger" label={t('employees.detailModal.resignedBadge')} />
               )}

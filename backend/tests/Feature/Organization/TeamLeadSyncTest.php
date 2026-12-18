@@ -94,7 +94,7 @@ class TeamLeadSyncTest extends EmployeeTestCase
         $this->assertSame($first->id, $team->fresh()->lead_employee_id, 'ทีมที่มีหัวหน้าแล้วต้องไม่ถูกแทนที่');
 
         // รับกลับเข้าทำงานเป็น Lead ในทีมที่ยังไม่มีหัวหน้า (ทีมบริษัท B)
-        $this->as('sa')->postJson("/api/v1/employees/{$second->id}/resign", ['end_date' => '2027-06-30', 'end_reason' => 'resigned'])->assertOk();
+        $this->resignNow($second, '2027-06-30', 'sa');
         $employment = ['start_date' => '2028-01-03', 'role_code' => 'LEAD'] + $this->payload($this->companyB)['employment'];
         $this->as('sa')->postJson("/api/v1/employees/{$second->id}/rehire", ['employment' => $employment])->assertOk();
         $this->assertSame($second->id, Team::findOrFail($this->org[$this->companyB->id]['team'])->lead_employee_id);

@@ -116,14 +116,16 @@ class EmployeeManageTest extends EmployeeTestCase
 
         $this->as('hr')->postJson("/api/v1/employees/{$employee->id}/resign", ['end_date' => '2026-12-31', 'end_reason' => 'resigned'])
             ->assertStatus(422)->assertJsonValidationErrors(['end_date']);
-        $this->as('hr')->postJson("/api/v1/employees/{$employee->id}/resign", ['end_date' => '2027-03-31', 'end_reason' => 'resigned', 'note' => 'ลาออกเอง'])
+        // ยื่น → CEO อนุมัติ → พ้นวันที่มีผล (ขั้นตอนอนุมัติทดสอบใน ResignationRequestTest RS1–RS6)
+        $this->resignNow($employee, '2027-03-31');
+        $this->as('hr')->getJson("/api/v1/employees/{$employee->id}")
             ->assertOk()
             ->assertJsonPath('data.status', 'resigned')
             ->assertJsonPath('data.account.status', 'inactive')
             ->assertJsonPath('data.periods.0.end_reason_label', 'ลาออก');
 
         $this->as('hr')->postJson("/api/v1/employees/{$employee->id}/resign", ['end_date' => '2027-03-31', 'end_reason' => 'resigned'])
-            ->assertStatus(409);
+            ->assertStatus(409)->assertJsonPath('code', 'EMPLOYEE_ALREADY_RESIGNED');
         $this->as('hr')->getJson('/api/v1/employees?q='.$employee->employee_code)->assertJsonPath('meta.total', 0);
         $this->as('hr')->getJson('/api/v1/employees?status=resigned')->assertJsonPath('meta.total', 1);
 
@@ -138,7 +140,7 @@ class EmployeeManageTest extends EmployeeTestCase
         $code = $employee->employee_code;
         $this->as('sa')->postJson("/api/v1/employees/{$employee->id}/rehire", ['employment' => $this->payload()['employment']])
             ->assertStatus(409)->assertJsonPath('code', 'EMPLOYEE_NOT_RESIGNED');
-        $this->as('sa')->postJson("/api/v1/employees/{$employee->id}/resign", ['end_date' => '2027-06-30', 'end_reason' => 'resigned'])->assertOk();
+        $this->resignNow($employee, '2027-06-30', 'sa');
 
         $employment = $this->payload($this->companyB)['employment'];
         $this->as('sa')->postJson("/api/v1/employees/{$employee->id}/rehire", ['employment' => ['start_date' => '2027-06-30'] + $employment])

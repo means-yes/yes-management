@@ -59,6 +59,7 @@ class EmployeeDetailResource extends JsonResource
             'id' => $this->id,
             'employee_code' => $this->employee_code,
             'status' => $this->status,
+            'resignation' => EmployeeListResource::resignation($this->resource, request()),
             'account' => $this->user ? [
                 'id' => $this->user->id,
                 'email' => $this->user->email,

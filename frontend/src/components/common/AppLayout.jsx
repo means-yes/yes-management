@@ -11,6 +11,7 @@ import { listAllAssetRequests } from '../../api/assets.js'
 import { listUsers } from '../../api/auth.js'
 import { getAdminDashboard } from '../../api/dashboard.js'
 import { listEarlyLeaveApprovals } from '../../api/earlyLeave.js'
+import { listResignationApprovals } from '../../api/resignations.js'
 import { listFeedback } from '../../api/feedback.js'
 import { listMyLeaves } from '../../api/leaves.js'
 import { getPatchNoteUnreadCount } from '../../api/patchNotes.js'
@@ -258,11 +259,13 @@ export default function AppLayout({ title, subtitle, children }) {
 
       // 3. รออนุมัติ: SA นับ gate.total (ใบลา pending+need_reason + แก้เวลา + ออกก่อนเวลา) + คำขอทรัพย์สิน
       //    HR/Admin นับ คำขอออกก่อนเวลา (pending) + คำขอทรัพย์สิน (pending)
+      //    SA นับคำขอลาออกที่รออนุมัติรวมด้วย (18 ธ.ค. 2569) แสดงจนกว่าจะตัดสิน
       if (role === ROLES.SA) {
         Promise.all([
           approvalsApi.list({ status: 'pending' }).catch(() => null),
           listAllAssetRequests({ status: 'pending' }).catch(() => null),
-        ]).then(([aprRes, assetRes]) => {
+          listResignationApprovals({ status: 'pending' }).catch(() => null),
+        ]).then(([aprRes, assetRes, resignRes]) => {
           if (!active) return
           const gate = aprRes?.meta?.gate
           const gateTotal = gate
@@ -270,8 +273,9 @@ export default function AppLayout({ title, subtitle, children }) {
             : 0
           const assetItems = assetRes?.data ?? []
           const assetPending = Array.isArray(assetItems) ? assetItems.length : 0
-          if (aprRes || assetRes) {
-            updateNavBadge('/admin/approvals', gateTotal + assetPending)
+          const resignPending = resignRes?.meta?.pending_count ?? 0
+          if (aprRes || assetRes || resignRes) {
+            updateNavBadge('/admin/approvals', gateTotal + assetPending + resignPending)
             updateNavBadge('/admin/assets', assetPending)
           }
         })

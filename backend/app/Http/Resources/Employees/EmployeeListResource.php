@@ -48,7 +48,24 @@ class EmployeeListResource extends JsonResource
             'start_date' => $this->org?->start_date?->format('Y-m-d'),
             'status' => $this->status,
             'account_status' => self::accountStatus($this->resource),
+            'resignation' => self::resignation($this->resource, $request),
         ];
+    }
+
+    /**
+     * คำขอลาออกที่ยังเปิดอยู่ (pending = รออนุมัติ · approved = อนุมัติแล้วรอวันที่มีผล) ใช้ติดป้ายในรายชื่อและหน้ารายละเอียด
+     * ส่งเฉพาะ HR, Admin, Super admin เพื่อไม่ให้พนักงานหรือ Lead เห็นก่อน CEO อนุมัติ · ไม่มี = null
+     *
+     * @return array{id: int, status: string, end_date: string}|null
+     */
+    public static function resignation(Employee $employee, Request $request): ?array
+    {
+        if (! $employee->relationLoaded('openResignation') || ! $request->user()?->hasRole('SA', 'ADMIN', 'HR')) {
+            return null;
+        }
+        $open = $employee->openResignation;
+
+        return $open === null ? null : ['id' => $open->id, 'status' => $open->status, 'end_date' => $open->end_date->format('Y-m-d')];
     }
 
     /** pending = ยังไม่ตั้งรหัสผ่าน · inactive = ปิดบัญชี · active = ใช้งานได้ · none = ไม่มีบัญชี */

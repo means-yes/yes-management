@@ -7123,7 +7123,7 @@
           ]
         },
         {
-          "name": "บันทึกลาออก",
+          "name": "ยื่นคำขอลาออก (รอ CEO อนุมัติ)",
           "request": {
             "method": "POST",
             "header": [
@@ -7157,7 +7157,7 @@
                 "resign"
               ]
             },
-            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · บันทึกลง AUDIT_LOG (ไม่บันทึกเลขบัตร หนังสือเดินทาง ใบขับขี่) · ปิดรอบการจ้าง ปิดบัญชี และออกจากระบบทุกอุปกรณ์ (R11) · end_reason = resigned / contract_end / probation_failed / terminated",
+            "description": "ยื่นคำขอลาออกให้ CEO อนุมัติ (18 ธ.ค. 2569 · test-plan RS1–RS6) · SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตน (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · HR และ Admin จัดการได้เฉพาะพนักงานที่บัญชีเป็น Employee หรือ Lead · ตอบ 202 พร้อมข้อมูลพนักงาน (data.resignation = { id, status: pending, end_date }) และ meta.resignation_request · ยังไม่เปลี่ยนสถานะ ไม่ปิดรอบการจ้าง ไม่ปิดบัญชี จนกว่า Super admin อนุมัติที่ POST /api/v1/approvals/resignations/{id}/approve และพ้นวันที่มีผล 23:59:59 (คำสั่ง resignations:complete ทุกนาที) จึงปิดรอบการจ้าง ปิดบัญชี และออกจากระบบทุกอุปกรณ์ (R11) · มีคำขอเปิดอยู่แล้วได้ 409 RESIGNATION_REQUEST_EXISTS · ลาออกแล้วได้ 409 EMPLOYEE_ALREADY_RESIGNED · end_reason = resigned / contract_end / probation_failed / terminated",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"end_date\": \"2027-06-30\",\n  \"end_reason\": \"resigned\",\n  \"note\": \"ลาออกเอง\"\n}",
@@ -7398,6 +7398,76 @@
               "body": "{\n  \"message\": \"พนักงานคนนี้บันทึกลาออกไปแล้ว\",\n  \"code\": \"EMPLOYEE_ALREADY_RESIGNED\"\n}"
             }
           ]
+        },
+        {
+          "name": "รายการคำขอลาออก (Super admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/resignations?status=pending&company_id=",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "resignations"],
+              "query": [
+                { "key": "status", "value": "pending", "description": "pending (ค่าเริ่มต้น) / approved / rejected / all" },
+                { "key": "company_id", "value": "", "description": "กรองบริษัท (ไม่บังคับ)" }
+              ]
+            },
+            "description": "เฉพาะ Super admin (role อื่นได้ 403) · data[] = { id, end_date, end_reason, end_reason_label, note, status, completed_at (null = อนุมัติแล้วแต่ยังไม่ถึงวันที่มีผล), approver_comment, requested_by, employee } · meta.pending_count ใช้แสดงตัวเลขบนเมนูอนุมัติ (test-plan RS3, RS4)"
+          },
+          "response": []
+        },
+        {
+          "name": "อนุมัติคำขอลาออก (Super admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/resignations/1/approve",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "resignations", "1", "approve"]
+            },
+            "description": "เฉพาะ Super admin แม้ Super admin เป็นผู้ยื่นเอง · comment ไม่บังคับ · การลาออกมีผลเมื่อพ้นวันที่มีผล 23:59:59 (resignations:complete) ถ้าวันที่มีผลผ่านไปแล้วบันทึกลาออกและปิดบัญชีทันที (completed_at มีค่า) · ตัดสินซ้ำได้ 409 REQUEST_ALREADY_DECIDED · บันทึก APPROVAL_LOG (request_type = resignation) (test-plan RS4, RS5)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"อนุมัติตามคำขอ\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ไม่อนุมัติคำขอลาออก (Super admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/resignations/1/reject",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "resignations", "1", "reject"]
+            },
+            "description": "เฉพาะ Super admin · ต้องระบุ comment (ว่างได้ 422) · ข้อมูลพนักงานและบัญชีไม่เปลี่ยน · ยื่นคำขอใหม่ได้หลังถูกปฏิเสธ (test-plan RS3)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"ขอให้หารือกับหัวหน้าทีมก่อน\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
         },
         {
           "name": "รับกลับเข้าทำงาน",

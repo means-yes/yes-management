@@ -272,6 +272,12 @@ function adminActionText(item, t) {
         }),
         countLabel: t('dashboard.actions.itemsCount', { count: item.count }),
       }
+    case 'pending-resignations':
+      return {
+        title: t('dashboard.actions.pendingResignationsTitle'),
+        subtitle: t('dashboard.actions.pendingResignationsSub', { count: p.count }),
+        countLabel: t('dashboard.actions.itemsCount', { count: item.count }),
+      }
     case 'pending-setup':
       return {
         title: t('dashboard.actions.pendingSetupTitle'),

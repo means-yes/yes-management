@@ -33,7 +33,6 @@ function ResignModalContent({ employee, onClose, onResigned }) {
 
   const [endDate, setEndDate] = useState('')
   const [endReason, setEndReason] = useState('resigned')
-  const [deactivateAccount, setDeactivateAccount] = useState(true)
 
   const [fieldErrors, setFieldErrors] = useState({})
   const [submitError, setSubmitError] = useState(null)
@@ -87,10 +86,10 @@ function ResignModalContent({ employee, onClose, onResigned }) {
     setSubmitting(true)
 
     try {
+      // ส่งเป็นคำขอให้ CEO อนุมัติ (Backend ตอบ 202) การลาออกและการปิดบัญชีมีผลเมื่ออนุมัติและพ้นวันที่มีผล
       const response = await resignEmployee(employee.id, {
         end_date: endDate,
         end_reason: endReason,
-        deactivate_account: deactivateAccount,
       })
       onResigned?.(response)
     } catch (err) {
@@ -170,6 +169,7 @@ function ResignModalContent({ employee, onClose, onResigned }) {
             label={t('employees.resignModal.endDateLabel')}
             htmlFor={`${baseId}-end-date`}
             required
+            helperText={t('employees.resignModal.endDateHelper')}
             error={fieldErrors.end_date}
           >
             <DateInput
@@ -211,15 +211,8 @@ function ResignModalContent({ employee, onClose, onResigned }) {
             </SelectDropdown>
           </FormField>
 
-          <label className="emp-chk-wrap">
-            <input
-              type="checkbox"
-              checked={deactivateAccount}
-              onChange={(e) => setDeactivateAccount(e.target.checked)}
-              disabled={submitting}
-            />
-            <span>{t('employees.resignModal.deactivateAccount')}</span>
-          </label>
+          {/* ระบบปิดบัญชีเองเมื่อการลาออกมีผล จึงแสดงเป็นข้อความแจ้ง ไม่ใช่ตัวเลือก */}
+          <p className="mut">{t('employees.resignModal.deactivateAccount')}</p>
 
           <div className="info-note emp-resign-notes" role="note">
             <strong>{t('employees.resignModal.noteTitle')}</strong>

@@ -3,6 +3,8 @@ import { useOutletContext } from 'react-router-dom'
 import { approvalsApi, openAttachment } from '../../api/approvals.js'
 import { listAllAssetRequests } from '../../api/assets.js'
 import { listEarlyLeaveApprovals } from '../../api/earlyLeave.js'
+import { listResignationApprovals } from '../../api/resignations.js'
+import ResignationApprovalsPanel from './ResignationApprovalsPanel.jsx'
 import { ConfirmDialog,
   DataTable,
   ErrorMessage,
@@ -91,6 +93,30 @@ function normalizeEarlyLeaveRow(r) {
   }
 }
 
+// คำขอลาออก (Feature 3 · 18 ธ.ค. 2569) อนุมัติได้เฉพาะ Super admin ในแท็บ "คำขอลาออก"
+function normalizeResignationRow(r) {
+  return {
+    id: r.id,
+    type: 'resignation',
+    status: r.status,
+    is_open: r.status === 'pending',
+    deadline: null,
+    submitted_at: r.created_at || '',
+    employee: {
+      name: r.employee?.name || '-',
+      employee_code: r.employee?.employee_code || '-',
+      team: r.employee?.team || null,
+      company: r.employee?.company || '-',
+      is_own: false,
+    },
+    detail: {
+      end_date: r.end_date,
+      end_reason_label: r.end_reason_label,
+      note: r.note,
+    },
+  }
+}
+
 export default function ApprovalsPage() {
   const { user, role } = useAuth()
   const { t, lang } = useLang()
@@ -119,6 +145,9 @@ export default function ApprovalsPage() {
   const [earlyLeaveRows, setEarlyLeaveRows] = useState([])
   const [assetLoaded, setAssetLoaded] = useState(false)
   const [earlyLeaveLoaded, setEarlyLeaveLoaded] = useState(false)
+  const [resignationRows, setResignationRows] = useState([])
+  const [resignationPendingCount, setResignationPendingCount] = useState(0)
+  const [resignationLoaded, setResignationLoaded] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -221,6 +250,10 @@ export default function ApprovalsPage() {
       const timeText = d.leave_time ? displayTime(d.leave_time) : '-'
       return [dateText, timeText, d.reason].filter(Boolean).join(' · ')
     }
+    if (item?.type === 'resignation') {
+      const dateText = d.end_date ? formatDate(d.end_date) : '-'
+      return [t('resignationApprovals.colEndDate') + ' ' + dateText, d.end_reason_label, d.note].filter(Boolean).join(' · ')
+    }
     if (!d.work_date && !d.current_check_in && !d.new_check_in) return item?.reason || '-'
     return `${formatDate(d.work_date)} · ${formatTime(d.current_check_in)}–${formatTime(d.current_check_out)} → ${
       d.new_check_in ? formatTime(d.new_check_in) : t('approvals.unchanged')
@@ -228,7 +261,7 @@ export default function ApprovalsPage() {
   }
 
   useEffect(() => {
-    if (!isSuperAdmin || activeTab === 'asset' || activeTab === 'early_leave') return undefined
+    if (!isSuperAdmin || activeTab === 'asset' || activeTab === 'early_leave' || activeTab === 'resignation') return undefined
     let cancelled = false
     async function fetchRows() {
       setLoading(true)
@@ -326,6 +359,36 @@ export default function ApprovalsPage() {
     }
   }, [refreshKey, isSuperAdmin, isAssetApprover, activeTab, filters.status, filters.month])
 
+  // โหลดรายการและจำนวนคำขอลาออก (เฉพาะ Super admin · รวมในแท็บ "ทั้งหมด" และตัวเลขบนเมนู)
+  useEffect(() => {
+    if (!isSuperAdmin) return undefined
+    let cancelled = false
+    setResignationLoaded(false)
+    const reqStatus = activeTab === 'all' && filters.status !== 'all' ? filters.status : 'pending'
+    if (reqStatus === 'need_reason') {
+      setResignationRows([])
+      setResignationLoaded(true)
+      return undefined
+    }
+    listResignationApprovals({ status: reqStatus })
+      .then((res) => {
+        if (cancelled) return
+        const items = Array.isArray(res?.data) ? res.data : []
+        setResignationPendingCount(res?.meta?.pending_count ?? items.filter((r) => r.status === 'pending').length)
+        setResignationRows(items.map(normalizeResignationRow))
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setResignationPendingCount(0)
+          setResignationRows([])
+        }
+      })
+      .finally(() => { if (!cancelled) setResignationLoaded(true) })
+    return () => {
+      cancelled = true
+    }
+  }, [refreshKey, isSuperAdmin, activeTab, filters.status])
+
   // ซิงก์ Sidebar Badge /admin/approvals ให้ตรงกับแท็บ "ทั้งหมด" (tabAllCount) เสมอ · ใบลา + แก้เวลา + ออกก่อนเวลา + คำขออุปกรณ์
   const sidebarAllCount = useMemo(() => {
     const leaveN =
@@ -340,7 +403,7 @@ export default function ApprovalsPage() {
   useEffect(() => {
     if (!updateNavBadge) return
     if (isSuperAdmin) {
-      if (loading || !assetLoaded || !earlyLeaveLoaded) return
+      if (loading || !assetLoaded || !earlyLeaveLoaded || !resignationLoaded) return
       if (filters.company_id || filters.month) return
       const leaveCnt =
         meta?.gate?.leave ?? rows.filter((r) => r.type === 'leave' && r.is_open !== false).length
@@ -349,7 +412,7 @@ export default function ApprovalsPage() {
         rows.filter((r) => r.type === 'time_correction' && r.is_open !== false).length
       updateNavBadge(
         '/admin/approvals',
-        leaveCnt + timeCnt + earlyLeavePendingCount + assetPendingCount,
+        leaveCnt + timeCnt + earlyLeavePendingCount + assetPendingCount + resignationPendingCount,
       )
     } else if (isAssetApprover) {
       if (!assetLoaded || !earlyLeaveLoaded) return
@@ -364,6 +427,8 @@ export default function ApprovalsPage() {
     filters.month,
     assetPendingCount,
     earlyLeavePendingCount,
+    resignationPendingCount,
+    resignationLoaded,
     updateNavBadge,
   ])
 
@@ -405,7 +470,7 @@ export default function ApprovalsPage() {
 
     const extraRows =
       activeTab === 'all'
-        ? [...assetRows, ...earlyLeaveRows].filter((r) => {
+        ? [...assetRows, ...earlyLeaveRows, ...resignationRows].filter((r) => {
             if (monthFilter) {
               const dateStr = r.work_date || r.submitted_at || ''
               if (!dateStr.startsWith(monthFilter)) return false
@@ -423,7 +488,7 @@ export default function ApprovalsPage() {
       const idText = String(r.detail?.request_code || r.id || '').toLowerCase()
       return name.includes(q) || code.includes(q) || idText.includes(q)
     })
-  }, [rows, assetRows, earlyLeaveRows, searchQuery, activeTab, filters.status, filters.month])
+  }, [rows, assetRows, earlyLeaveRows, resignationRows, searchQuery, activeTab, filters.status, filters.month])
 
   function closeDetailModal() {
     setSelected(null)
@@ -434,7 +499,7 @@ export default function ApprovalsPage() {
   function handleTabChange(nextTab) {
     setActiveTab(nextTab)
     closeDetailModal()
-    if (nextTab === 'asset' || nextTab === 'early_leave') return
+    if (nextTab === 'asset' || nextTab === 'early_leave' || nextTab === 'resignation') return
 
     setFilters((prev) => {
       if (nextTab === 'history') {
@@ -506,8 +571,8 @@ export default function ApprovalsPage() {
   const tabLeaveCount = meta?.gate?.leave ?? rows.filter((r) => r.type === 'leave' && r.is_open !== false).length
   const tabTimeCount = meta?.gate?.time_correction ?? rows.filter((r) => r.type === 'time_correction' && r.is_open !== false).length
   const tabEarlyLeaveCount = earlyLeavePendingCount
-  const tabAllCount = tabLeaveCount + tabTimeCount + tabEarlyLeaveCount + assetPendingCount
-  const isAllDataReady = !loading && assetLoaded && earlyLeaveLoaded
+  const tabAllCount = tabLeaveCount + tabTimeCount + tabEarlyLeaveCount + assetPendingCount + resignationPendingCount
+  const isAllDataReady = !loading && assetLoaded && earlyLeaveLoaded && resignationLoaded
 
   // ตัวเลขบน KPI และแถบสัดส่วนคำนวณจากรายการที่แสดงจริง (ไม่นับรวมรายการที่ปิดไปแล้ว)
   const leaveCount = filteredRows.filter((r) => r.type === 'leave').length
@@ -606,6 +671,10 @@ export default function ApprovalsPage() {
               handleTabChange('early_leave')
               return
             }
+            if (r.type === 'resignation') {
+              handleTabChange('resignation')
+              return
+            }
             setDetail(null)
             setDetailError(null)
             setSelected({ type: r.type, id: r.id })
@@ -680,7 +749,7 @@ export default function ApprovalsPage() {
         </section>
       )}
 
-      {meta && activeTab !== 'history' && activeTab !== 'asset' && activeTab !== 'early_leave' && (
+      {meta && activeTab !== 'history' && activeTab !== 'asset' && activeTab !== 'early_leave' && activeTab !== 'resignation' && (
         <section className="apr-prop-card" aria-label={t('approvals.propAria')}>
           <div className="apr-prop-head">
             <strong>{t('approvals.propTitle', { total: filterTotal })}</strong>
@@ -787,6 +856,16 @@ export default function ApprovalsPage() {
         <button
           type="button"
           role="tab"
+          aria-selected={activeTab === 'resignation'}
+          className={`apr-tab ${activeTab === 'resignation' ? 'apr-tab--active' : ''}`}
+          onClick={() => handleTabChange('resignation')}
+        >
+          {t('approvals.tabResignation')}
+          <span className="apr-tab__count">{resignationLoaded ? resignationPendingCount : '…'}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={activeTab === 'history'}
           className={`apr-tab ${activeTab === 'history' ? 'apr-tab--active' : ''}`}
           onClick={() => handleTabChange('history')}
@@ -801,6 +880,9 @@ export default function ApprovalsPage() {
         ) : activeTab === 'early_leave' ? (
           // คำขอออกก่อนเวลา (16 ธ.ค. 2569) · อนุมัติแล้วรีเฟรชตัวนับใน gate
           <EarlyLeaveApprovalsPanel onChanged={() => setRefreshKey((k) => k + 1)} />
+        ) : activeTab === 'resignation' ? (
+          // คำขอลาออก (18 ธ.ค. 2569) · อนุมัติแล้วรีเฟรชตัวนับบนแท็บและเมนู
+          <ResignationApprovalsPanel onChanged={() => setRefreshKey((k) => k + 1)} />
         ) : (
           <DataTable
             columns={columns}

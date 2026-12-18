@@ -168,7 +168,7 @@ class ProbationTest extends EmployeeTestCase
     {
         $employee = $this->createEmployee();
         $first = $this->probationOf($employee);
-        $this->as('hr')->postJson("/api/v1/employees/{$employee->id}/resign", ['end_date' => '2027-02-01', 'end_reason' => 'resigned'])->assertOk();
+        $this->resignNow($employee, '2027-02-01');
 
         $body = $this->payload(overrides: ['employment' => ['start_date' => '2027-06-01']]);
         $this->as('hr')->postJson("/api/v1/employees/{$employee->id}/rehire", ['employment' => $body['employment']])->assertOk();
