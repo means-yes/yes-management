@@ -14895,6 +14895,291 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "F16 อัปเดตระบบ",
+      "description": "Feature 16 (เพิ่ม 18 ธ.ค. 2569) · ใช้ร่วมกันทั้ง 2 บริษัท (ข้อยกเว้นใน ADR-0006) · อัปเดตกลุ่ม admin เห็นเฉพาะ Super admin, Admin และ HR · เพิ่ม แก้ ลบได้เฉพาะ Super admin · เทสต์ PN1–PN7 ใน test-plan.md",
+      "item": [
+        {
+          "name": "รายการอัปเดต",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/patch-notes?scope=personal&audience=&type=&menu=&page=1&per_page=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "patch-notes"
+              ],
+              "query": [
+                {
+                  "key": "scope",
+                  "value": "personal"
+                },
+                {
+                  "key": "audience",
+                  "value": ""
+                },
+                {
+                  "key": "type",
+                  "value": ""
+                },
+                {
+                  "key": "menu",
+                  "value": ""
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "ทุก role · scope: personal (ค่าเริ่มต้น เฉพาะกลุ่มส่วนตัว) / all (ทุกกลุ่ม เฉพาะ SA, Admin, HR · role อื่นได้ 403 FORBIDDEN) · audience: personal / admin · type: feature / improvement / fix · menu ตาม PatchNote::MENUS · เรียงเวลาเผยแพร่ล่าสุดก่อน · per_page สูงสุด 50 ค่าเริ่มต้น 20 · รายการมี items (แยกบรรทัดจาก body) is_read is_scheduled · รายการตั้งเวลาล่วงหน้าเห็นเฉพาะ SA ใน scope=all · meta.counts (all, feature, improvement, fix) กรองตาม audience และ menu แต่ไม่กรอง type · meta.unread · meta.can_manage"
+          },
+          "response": []
+        },
+        {
+          "name": "จำนวนอัปเดตที่ยังไม่อ่าน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/patch-notes/unread-count",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "patch-notes",
+                "unread-count"
+              ]
+            },
+            "description": "ทุก role · ตอบ data.personal (จำนวนอัปเดตส่วนตัวที่ยังไม่อ่าน) และ data.all (ทุกกลุ่ม เฉพาะ SA, Admin, HR · role อื่นเป็น null) · นับต่อบัญชี ไม่นับรายการที่ตั้งเวลาไว้และยังไม่ถึงเวลา"
+          },
+          "response": []
+        },
+        {
+          "name": "ทำเครื่องหมายอ่านแล้ว",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/patch-notes/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "patch-notes",
+                "read"
+              ]
+            },
+            "description": "ทุก role · ทำเครื่องหมายเฉพาะรายการที่เผยแพร่แล้วในขอบเขตที่ขอ (scope=all ได้เฉพาะ SA, Admin, HR · role อื่นได้ 403) · เรียกซ้ำไม่เพิ่มแถว · ตอบจำนวนที่ยังไม่อ่านแบบเดียวกับ unread-count",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scope\": \"personal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "เพิ่มอัปเดต",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/patch-notes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "patch-notes"
+              ]
+            },
+            "description": "Super admin เท่านั้น (role อื่นได้ 403 FORBIDDEN) · title ไม่เกิน 200 ตัวอักษร · body ไม่เกิน 5,000 ตัวอักษร เขียนรายการละ 1 บรรทัด · ตัดช่องว่างหัวท้าย ว่างได้ 422 VALIDATION_FAILED · published_at รูปแบบ YYYY-MM-DDTHH:mm เวลาไทย ไม่ระบุหรือ null ใช้เวลาปัจจุบัน เวลาในอนาคตคือตั้งเวลาเผยแพร่ · บันทึก AUDIT_LOG PATCH_NOTE · ตอบ 201",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"audience\": \"personal\",\n  \"type\": \"improvement\",\n  \"menu\": \"attendance\",\n  \"title\": \"ปรับหน้าลงเวลาให้โหลดเร็วขึ้น\",\n  \"body\": \"แสดงปุ่ม check in ก่อนโหลดประวัติ\\nย่อตารางประวัติบนมือถือ\",\n  \"published_at\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "แก้อัปเดต",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/patch-notes/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "patch-notes",
+                "1"
+              ]
+            },
+            "description": "Super admin เท่านั้น · ส่งครบทุกช่องเหมือนตอนเพิ่ม · published_at ว่างหรือ null คงเวลาเดิม · ผู้ที่อ่านแล้วไม่กลับเป็นรายการใหม่ · AUDIT_LOG บันทึกเฉพาะค่าที่เปลี่ยนจริง · ไม่พบได้ 404 PATCH_NOTE_NOT_FOUND",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"audience\": \"personal\",\n  \"type\": \"improvement\",\n  \"menu\": \"attendance\",\n  \"title\": \"ปรับหน้าลงเวลาให้โหลดเร็วขึ้น\",\n  \"body\": \"แสดงปุ่ม check in ก่อนโหลดประวัติ\\nย่อตารางประวัติบนมือถือ\",\n  \"published_at\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ลบอัปเดต",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/patch-notes/1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "patch-notes",
+                "1"
+              ]
+            },
+            "description": "Super admin เท่านั้น · ลบจริงและลบสถานะอ่านของทุกบัญชีตาม · บันทึก AUDIT_LOG PATCH_NOTE · ไม่พบได้ 404 PATCH_NOTE_NOT_FOUND"
+          },
+          "response": []
+        }
+      ]
     }
   ],
   "variable": [

@@ -209,6 +209,31 @@ export const ADMIN_NAV_GROUPS = [
   },
 ]
 
+// เมนูท้าย sidebar: แสดงล่างสุดเหนือปุ่มออกจากระบบ แยกตามมุมมองเหมือนกลุ่มเมนูด้านบน
+export const PERSONAL_FOOTER_NAV = [
+  {
+    // Feature 16 · อัปเดตระบบ: มุมมองส่วนตัวแสดงเฉพาะอัปเดตส่วนตัว · ป้าย = อัปเดตที่ยังไม่ได้เปิดดู
+    path: '/patch-notes',
+    label: 'Updates',
+    labelKey: 'nav.items.patchNotes',
+    badgeLabelKey: 'nav.badges.patchNotes',
+    icon: 'sparkle',
+    roles: ALL_ROLES,
+  },
+]
+
+export const ADMIN_FOOTER_NAV = [
+  {
+    // Feature 16 · อัปเดตระบบ: มุมมองผู้ดูแลแสดงทั้งอัปเดตส่วนตัวและผู้ดูแล (SA, Admin, HR · Lead ใช้มุมมองส่วนตัว)
+    path: '/admin/patch-notes',
+    label: 'Updates',
+    labelKey: 'nav.items.patchNotes',
+    badgeLabelKey: 'nav.badges.patchNotes',
+    icon: 'sparkle',
+    roles: HR_UP,
+  },
+]
+
 const PAGE_META = {
   '/': {
     title: 'Home',
@@ -233,6 +258,10 @@ const PAGE_META = {
   '/feedback': {
     title: 'Feedback Board',
     subtitle: 'Report bugs, suggest new features, and track progress from the admin team',
+  },
+  '/patch-notes': {
+    title: 'System Updates',
+    subtitle: 'What has been fixed or added, with the date and time of each update',
   },
   '/profile': {
     title: 'Profile',
@@ -282,6 +311,10 @@ const PAGE_META = {
     title: 'Feedback Board',
     subtitle: 'Review user feedback, update status, and pin important announcements',
   },
+  '/admin/patch-notes': {
+    title: 'System Updates',
+    subtitle: 'All personal and admin updates, grouped by type and menu',
+  },
   '/admin/organization': {
     title: 'Organization',
     subtitle: 'Manage companies, positions, and teams',
@@ -318,6 +351,13 @@ export function getGroupedNavItems(role, viewMode = 'personal') {
       items: group.items.filter((item) => item.roles.includes(role)),
     }))
     .filter((group) => group.items.length > 0)
+}
+
+export function getFooterNavItems(role, viewMode = 'personal') {
+  if (!role) return []
+  const useAdmin = viewMode === 'admin' && canAccessAdminView(role)
+  const source = useAdmin ? ADMIN_FOOTER_NAV : PERSONAL_FOOTER_NAV
+  return source.filter((item) => item.roles.includes(role))
 }
 
 export function getPageMetaByPath(pathname, t) {

@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\V1\Organization\LeadCandidateController;
 use App\Http\Controllers\Api\V1\Organization\OfficeLocationController;
 use App\Http\Controllers\Api\V1\Organization\PositionController;
 use App\Http\Controllers\Api\V1\Organization\TeamController;
+use App\Http\Controllers\Api\V1\PatchNotes\PatchNoteController;
 use App\Http\Controllers\Api\V1\Probation\ProbationController;
 use App\Http\Controllers\Api\V1\Settings\LeaveTypeController;
 use App\Http\Controllers\Api\V1\Settings\SystemSettingController;
@@ -308,5 +309,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('/{feedback}', [FeedbackController::class, 'destroy'])->whereNumber('feedback')->name('destroy');
         Route::post('/{feedback}/replies', [FeedbackController::class, 'reply'])->whereNumber('feedback')
             ->middleware('throttle:30,1')->name('replies.store');
+    });
+
+    // Feature 16 · อัปเดตระบบ: ทุก role ดูอัปเดตส่วนตัวและทำเครื่องหมายอ่านแล้ว
+    // scope=all (อัปเดตของผู้ดูแล) controller ตรวจ PatchNote::STAFF_ROLES · เพิ่ม แก้ ลบ ตรวจ PatchNote::MANAGER_ROLES (SA · test-plan PN1–PN7)
+    Route::middleware(['auth:sanctum', 'account.active'])->prefix('patch-notes')->name('patch-notes.')->group(function () {
+        Route::get('/', [PatchNoteController::class, 'index'])->name('index');
+        Route::get('/unread-count', [PatchNoteController::class, 'unreadCount'])->name('unread-count');
+        Route::post('/read', [PatchNoteController::class, 'markRead'])->name('read');
+        Route::post('/', [PatchNoteController::class, 'store'])->name('store');
+        Route::put('/{patchNote}', [PatchNoteController::class, 'update'])->whereNumber('patchNote')->name('update');
+        Route::delete('/{patchNote}', [PatchNoteController::class, 'destroy'])->whereNumber('patchNote')->name('destroy');
     });
 });
