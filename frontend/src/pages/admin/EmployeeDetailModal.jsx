@@ -28,7 +28,18 @@ const BASE_DETAIL_TABS = [
   { id: 'org', labelKey: 'employees.detailModal.tabOrg' },
 ]
 
+const ADDRESS_KEYS = ['country', 'address_line', 'subdistrict', 'district', 'province', 'postal_code']
+
 function buildFormFromDetail(detail) {
+  const form = buildFormFields(detail)
+  // ติ๊ก "เหมือนที่อยู่ตามทะเบียนบ้าน" ให้เองเมื่อที่อยู่ปัจจุบันตรงกับที่อยู่ตามทะเบียนทุกช่อง (เหมือนฟอร์มเพิ่มพนักงาน)
+  form.same_as_registered = ADDRESS_KEYS.every(
+    (key) => form.registered_address[key].trim() === form.current_address[key].trim(),
+  )
+  return form
+}
+
+function buildFormFields(detail) {
   return {
     // ช่องที่ยังว่างคงว่างไว้ ไม่เติมค่าเอง (หน้าแก้ไขไม่บังคับกรอก 16 ธ.ค. 2569)
     title_prefix: detail.profile?.title_prefix || '',
@@ -137,6 +148,8 @@ function EmployeeDetailModalContent({
   const baseId = useId()
   const titleId = `${baseId}-title`
   const closeBtnRef = useRef(null)
+  // ปิดเมื่อกดและปล่อยเมาส์ที่พื้นหลังเท่านั้น · ลากเลือกข้อความจากในกรอบแล้วปล่อยนอกกรอบต้องไม่ปิด (18 ธ.ค. 2569)
+  const pressedOnBackdropRef = useRef(false)
 
   const [detail, setDetail] = useState(null)
   const [form, setForm] = useState(null)
@@ -289,6 +302,9 @@ function EmployeeDetailModalContent({
       }
       if (filtered.current_address) {
         next.current_address = { ...prev.current_address, ...filtered.current_address }
+        next.same_as_registered = false
+      } else if (next.same_as_registered) {
+        next.current_address = { ...next.registered_address }
       }
       return next
     })
@@ -439,7 +455,26 @@ function EmployeeDetailModalContent({
   }
 
   function updateAddress(type, key, value) {
-    setForm((prev) => (prev ? { ...prev, [type]: { ...prev[type], [key]: value } } : prev))
+    setForm((prev) => {
+      if (!prev) return prev
+      const updatedAddr = { ...prev[type], [key]: value }
+      if (type === 'registered_address' && prev.same_as_registered) {
+        return { ...prev, registered_address: updatedAddr, current_address: { ...updatedAddr } }
+      }
+      return { ...prev, [type]: updatedAddr }
+    })
+  }
+
+  function handleToggleSameAddress(checked) {
+    setForm((prev) =>
+      prev
+        ? {
+            ...prev,
+            same_as_registered: checked,
+            current_address: checked ? { ...prev.registered_address } : prev.current_address,
+          }
+        : prev,
+    )
   }
 
   async function handleSave(event) {
@@ -500,7 +535,7 @@ function EmployeeDetailModalContent({
         ...(canEditWorkEmail ? { account: { email: form.work_email.trim() || null } } : {}),
         addresses: {
           registered: { ...form.registered_address },
-          current: { ...form.current_address },
+          current: form.same_as_registered ? { ...form.registered_address } : { ...form.current_address },
         },
         emergency_contact: {
           first_name: form.emergency_first_name.trim(),
@@ -574,8 +609,13 @@ function EmployeeDetailModalContent({
     <div
       className="dialog-backdrop"
       role="presentation"
+      onMouseDown={(event) => {
+        pressedOnBackdropRef.current = event.target === event.currentTarget
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget && !isBusy) {
+        const pressedOnBackdrop = pressedOnBackdropRef.current
+        pressedOnBackdropRef.current = false
+        if (pressedOnBackdrop && event.target === event.currentTarget && !isBusy) {
           onClose?.()
         }
       }}
@@ -1068,7 +1108,21 @@ function EmployeeDetailModalContent({
                   </FormField>
                 </div>
 
-                <h4 className="emp-section-title">{t('employees.createForm.curAddressTitle')}</h4>
+                <div className="card-head" style={{ marginTop: 'var(--space-2)' }}>
+                  <h4 className="emp-section-title" style={{ borderBottom: 'none', marginBottom: 0 }}>
+                    {t('employees.createForm.curAddressTitle')}
+                  </h4>
+                  <label className="emp-chk-inline">
+                    <input
+                      type="checkbox"
+                      checked={form.same_as_registered}
+                      disabled={!canManage}
+                      onChange={(e) => handleToggleSameAddress(e.target.checked)}
+                    />
+                    <span>{t('employees.createForm.sameAsRegistered')}</span>
+                  </label>
+                </div>
+                {!form.same_as_registered && (
                 <div className="emp-address-grid">
                   <div className="emp-form-grid__full">
                     <FormField label={t('employees.detailModal.addressShort')} htmlFor={`${baseId}-c-curline`}>
@@ -1123,6 +1177,7 @@ function EmployeeDetailModalContent({
                     />
                   </FormField>
                 </div>
+                )}
 
                 <h4 className="emp-section-title">{t('employees.createForm.emergencyTitle')}</h4>
                 <div className="emp-form-grid">

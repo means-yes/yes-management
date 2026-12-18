@@ -19,6 +19,8 @@ function QuickFillContent({ onApply, onClose }) {
   const textRef = useRef(null)
   const [text, setText] = useState('')
   const [noMatch, setNoMatch] = useState(false)
+  // ปิดเมื่อกดและปล่อยเมาส์ที่พื้นหลังเท่านั้น · ลากเลือกข้อความจากในกรอบแล้วปล่อยนอกกรอบต้องไม่ปิด (18 ธ.ค. 2569)
+  const pressedOnBackdropRef = useRef(false)
 
   useEffect(() => {
     textRef.current?.focus()
@@ -38,8 +40,13 @@ function QuickFillContent({ onApply, onClose }) {
     <div
       className="dialog-backdrop"
       role="presentation"
+      onMouseDown={(event) => {
+        pressedOnBackdropRef.current = event.target === event.currentTarget
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose?.()
+        const pressedOnBackdrop = pressedOnBackdropRef.current
+        pressedOnBackdropRef.current = false
+        if (pressedOnBackdrop && event.target === event.currentTarget) onClose?.()
       }}
     >
       <div className="dialog-panel dialog-panel--md" role="dialog" aria-modal="true" aria-labelledby={titleId}>
