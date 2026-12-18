@@ -519,6 +519,8 @@ export async function listAdminAssets({
     return true
   })
 
+  const hay = `${a.asset_code} ${a.serial_number || ''} ${a.name} ${a.holder_name || ''} ${a.holder_employee_code || ''}`.toLowerCase()
+
   const pendingRequests = mockAssetRequests.filter(
     (r) => r.status === 'pending' && (!company_id || r.company_id === Number(company_id)),
   ).length
@@ -583,6 +585,7 @@ export async function createAsset(payload) {
   const created = {
     id: nextAssetId++,
     asset_code: code,
+    serial_number: String(payload?.serial_number || '').trim() || null,
     company_id: companyId,
     company_name: companyNameById(companyId),
     name,
@@ -614,6 +617,10 @@ export async function updateAsset(id, payload) {
   const updated = {
     ...current,
     name: String(payload?.name || current.name).trim(),
+    serial_number:
+    payload?.serial_number !== undefined
+      ? String(payload.serial_number || '').trim() || null
+      : current.serial_number ?? null,
     type: payload?.type || current.type,
     status: nextStatus,
     condition: String(payload?.condition || current.condition).trim(),
@@ -801,4 +808,20 @@ export async function rejectAssetRequest(id, { comment, actorName = 'ผู้�
   }
   mockAssetRequests = mockAssetRequests.map((r) => (r.id === req.id ? updatedReq : r))
   return { data: updatedReq, message: 'ปฏิเสธคำขอทรัพย์สินเรียบร้อยแล้ว' }
+}
+
+export async function cancelAssetRequest(id) {
+  if (!isDevMockEnabled()) {
+    return api.post(`/v1/me/asset-requests/${id}/cancel`)
+  }
+  const req = mockAssetRequests.find((r) => r.id === Number(id))
+  if (!req) {
+    throw new ApiError({ status: 404, code: 'ASSET_NOT_FOUND', message: 'ไม่พบคำขอทรัพย์สิน' })
+  }
+  if (req.status !== 'pending') {
+    throw new ApiError({ status: 422, code: 'INVALID_STATUS', message: 'ยกเลิกได้เฉพาะคำขอที่รออนุมัติ' })
+  }
+  const updatedReq = { ...req, status: 'cancelled' }
+  mockAssetRequests = mockAssetRequests.map((r) => (r.id === req.id ? updatedReq : r))
+  return { data: updatedReq, message: 'ยกเลิกคำขอเรียบร้อยแล้ว' }
 }

@@ -12,60 +12,103 @@ let mockApprovalsStore = [
     id: 9001,
     type: 'leave',
     status: 'pending',
+    is_open: true,
+    submitted_at: '2026-12-14T09:00:00+07:00',
     employee: {
       id: 102,
       employee_code: 'EMP002',
-      full_name: 'สมชาย ใจดี',
-      department: 'Engineering',
-      company_name: 'บริษัท เยสเว็บ ดีไซน์ จำกัด',
+      name: 'สมชาย ใจดี',
+      team: 'Engineering',
+      company: 'บริษัท เยสเว็บ ดีไซน์ จำกัด',
+      is_own: false,
     },
-    leave_type: { code: 'ANNUAL', name: 'ลาพักร้อน' },
-    start_date: '2026-12-20',
-    end_date: '2026-12-21',
-    total_days: 2,
-    reason: 'พักผ่อนประจำปี',
-    created_at: '2026-12-14T09:00:00+07:00',
-    attachments: [],
+    detail: {
+      leave_type_name: 'ลาพักร้อน',
+      leave_type_name_en: 'Annual Leave',
+      period: 'full',
+      start_date: '2026-12-20',
+      end_date: '2026-12-21',
+      total_days: 2,
+      unpaid_days: 0,
+      reason: 'พักผ่อนประจำปี',
+      attachments: [],
+    },
   },
   {
     id: 9002,
-    type: 'attendance_correction',
+    type: 'time_correction',
     status: 'pending',
+    is_open: true,
+    submitted_at: '2026-12-13T10:15:00+07:00',
     employee: {
       id: 103,
       employee_code: 'EMP003',
-      full_name: 'สมหญิง รักงาน',
-      department: 'Design',
-      company_name: 'บริษัท เยสเว็บ ดีไซน์ จำกัด',
+      name: 'สมหญิง รักงาน',
+      team: 'Design',
+      company: 'บริษัท เยสเว็บ ดีไซน์ จำกัด',
+      is_own: false,
     },
-    work_date: '2026-12-12',
-    requested_check_in: '09:30',
-    requested_check_out: '18:30',
-    reason: 'ลืมกดลงเวลาเข้างาน',
-    created_at: '2026-12-13T10:15:00+07:00',
-    attachments: [],
+    detail: {
+      work_date: '2026-12-12',
+      current_check_in: '09:00',
+      current_check_out: '18:00',
+      new_check_in: '09:30',
+      new_check_out: '18:30',
+      reason: 'ลืมกดลงเวลาเข้างาน',
+    },
   },
 ]
 
+function withOpenFlag(item) {
+  return {
+    ...item,
+    is_open: item.status === 'pending' || item.status === 'need_reason',
+  }
+}
+
 function filterMockApprovals(params = {}) {
-  return mockApprovalsStore.filter((item) => {
-    if (params.type && params.type !== 'all' && item.type !== params.type) return false
-    if (params.status && params.status !== 'all' && item.status !== params.status) return false
-    if (params.q) {
-      const q = String(params.q).toLowerCase()
-      const name = item.employee?.full_name?.toLowerCase() || ''
-      const code = item.employee?.employee_code?.toLowerCase() || ''
-      if (!name.includes(q) && !code.includes(q)) return false
-    }
-    return true
-  })
+  return mockApprovalsStore
+    .map(withOpenFlag)
+    .filter((item) => {
+      if (params.type && params.type !== 'all' && item.type !== params.type) return false
+      if (params.status && params.status !== 'all' && item.status !== params.status) return false
+      if (params.q) {
+        const q = String(params.q).toLowerCase()
+        const name = item.employee?.name?.toLowerCase() || ''
+        const code = item.employee?.employee_code?.toLowerCase() || ''
+        if (!name.includes(q) && !code.includes(q)) return false
+      }
+      return true
+    })
+}
+
+function computeMockGate() {
+  const openItems = mockApprovalsStore.map(withOpenFlag).filter((item) => item.is_open)
+  const leave = openItems.filter((item) => item.type === 'leave').length
+  const timeCorrection = openItems.filter((item) => item.type === 'time_correction').length
+  const earlyLeave = openItems.filter((item) => item.type === 'early_leave').length
+  const total = leave + timeCorrection + earlyLeave
+  return {
+    leave,
+    time_correction: timeCorrection,
+    early_leave: earlyLeave,
+    total,
+    overdue: 0,
+    passed: total === 0,
+  }
 }
 
 export const approvalsApi = {
   list: async (params = {}) => {
     if (isDevMockEnabled) {
       const items = filterMockApprovals(params)
-      return { data: items, meta: { total: items.length } }
+      return {
+        data: items,
+        meta: {
+          total: items.length,
+          gate: computeMockGate(),
+        },
+      }
     }
     return api.get(`/v1/approvals${qs(params)}`)
   },
@@ -75,7 +118,7 @@ export const approvalsApi = {
       if (!found) {
         throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'ไม่พบรายการที่ต้องการ' })
       }
-      return { data: found }
+      return { data: withOpenFlag(found) }
     }
     return api.get(`/v1/approvals/${type}/${id}`)
   },
@@ -83,7 +126,7 @@ export const approvalsApi = {
     if (isDevMockEnabled) {
       mockApprovalsStore = mockApprovalsStore.map((item) =>
         item.type === type && String(item.id) === String(id)
-          ? { ...item, status: 'approved', approver_comment: comment || null }
+          ? withOpenFlag({ ...item, status: 'approved', approver_comment: comment || null })
           : item
       )
       return { data: { ok: true } }
@@ -94,7 +137,7 @@ export const approvalsApi = {
     if (isDevMockEnabled) {
       mockApprovalsStore = mockApprovalsStore.map((item) =>
         item.type === type && String(item.id) === String(id)
-          ? { ...item, status: 'rejected', approver_comment: comment || null }
+          ? withOpenFlag({ ...item, status: 'rejected', approver_comment: comment || null })
           : item
       )
       return { data: { ok: true } }
@@ -105,7 +148,7 @@ export const approvalsApi = {
     if (isDevMockEnabled) {
       mockApprovalsStore = mockApprovalsStore.map((item) =>
         item.type === type && String(item.id) === String(id)
-          ? { ...item, status: 'need_info', approver_comment: comment || null }
+          ? withOpenFlag({ ...item, status: 'need_reason', approver_comment: comment || null })
           : item
       )
       return { data: { ok: true } }

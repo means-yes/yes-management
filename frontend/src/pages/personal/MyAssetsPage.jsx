@@ -3,6 +3,7 @@ import {
   ASSET_REQUEST_TYPES,
   ASSET_STATUSES,
   ASSET_TYPES,
+  cancelAssetRequest,
   createAssetRequest,
   listAvailableAssets,
   listMyAssetRequests,
@@ -10,9 +11,13 @@ import {
   mapAssetError,
   scanAssetByCode,
 } from "../../api/assets.js";
-import { DataTable,
+import {
+  ConfirmDialog,
+  DataTable,
   ErrorMessage,
-  StatusBadge, SelectDropdown } from "../../components/common/index.js";
+  StatusBadge,
+  SelectDropdown,
+} from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
 import { formatDate } from "../attendanceFormat.js";
@@ -20,7 +25,12 @@ import { Toast } from "../attendanceShared.jsx";
 import "../admin/assets.css";
 
 // ชื่อสถานะคำขอ ประเภท และสถานะทรัพย์สินอ่านจาก i18n (assets.reqStatus / types / statuses)
-const REQ_STATUS_VARIANTS = { pending: "warning", approved: "success", rejected: "danger" };
+const REQ_STATUS_VARIANTS = {
+  pending: "warning",
+  approved: "success",
+  rejected: "danger",
+  cancelled: "neutral",
+};
 
 function getTypeLabel(type, t) {
   return ASSET_TYPES.some((x) => x.value === type) ? t(`assets.types.${type}`) : type;
@@ -85,6 +95,8 @@ export default function MyAssetsPage() {
   const [myAssets, setMyAssets] = useState([]);
   const [availableAssets, setAvailableAssets] = useState([]);
   const [myRequests, setMyRequests] = useState([]);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
@@ -227,7 +239,14 @@ export default function MyAssetsPage() {
       {
         key: "asset_code",
         label: t('assets.my.colCode'),
-        render: (r) => <span className="ast-mono">{r.asset_code}</span>,
+        render: (r) => (
+          <div>
+            <span className="ast-mono">{r.asset_code}</span>
+            {r.serial_number && (
+              <div className="ast-muted ast-mono">S/N: {r.serial_number}</div>
+            )}
+          </div>
+        ),
       },
       {
         key: "name",
@@ -352,6 +371,23 @@ export default function MyAssetsPage() {
             : { label: r.status, variant: "neutral" };
           return <StatusBadge variant={st.variant} label={st.label} />;
         },
+      },
+      {
+        key: "actions",
+        label: t('assets.my.colActions'),
+        align: "right",
+        render: (r) =>
+          r.status === "pending" ? (
+            <button
+              type="button"
+              className="ast-btn ast-btn--secondary"
+              onClick={() => setCancelTarget(r)}
+            >
+              {t('assets.my.cancelRequestBtn')}
+            </button>
+          ) : (
+            "-"
+          ),
       },
     ],
     [t],
@@ -485,6 +521,12 @@ export default function MyAssetsPage() {
                     <div className="ast-kv-label">{t('assets.my.assetName')}</div>
                     <div className="ast-kv-val">{scanResult.name}</div>
                   </div>
+                  {scanResult.serial_number && (
+                    <div>
+                      <div className="ast-kv-label">{t('assets.my.serialNumber')}</div>
+                      <div className="ast-kv-val ast-mono">{scanResult.serial_number}</div>
+                    </div>
+                  )}
                   <div>
                     <div className="ast-kv-label">{t('assets.my.type')}</div>
                     <div className="ast-kv-val">
@@ -690,6 +732,30 @@ export default function MyAssetsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(cancelTarget)}
+        title={t('assets.my.cancelConfirmTitle')}
+        message={t('assets.my.cancelConfirmMessage', { code: cancelTarget?.request_code || '' })}
+        confirmLabel={t('assets.my.cancelRequestBtn')}
+        variant="danger"
+        loading={cancelling}
+        onCancel={() => !cancelling && setCancelTarget(null)}
+        onConfirm={async () => {
+          if (!cancelTarget) return;
+          setCancelling(true);
+          try {
+            await cancelAssetRequest(cancelTarget.id);
+            setCancelTarget(null);
+            setToast({ type: "success", message: t('assets.my.cancelSuccess') });
+            await loadAll();
+          } catch (err) {
+            setToast({ type: "error", message: mapAssetError(err, t) });
+          } finally {
+            setCancelling(false);
+          }
+        }}
+      />
     </div>
   );
 }

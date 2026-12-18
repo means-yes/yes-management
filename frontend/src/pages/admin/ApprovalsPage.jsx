@@ -10,6 +10,7 @@ import { ConfirmDialog,
   StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import { getLeaveTypeDisplayName } from '../../utils/leaveTypeDisplay.js'
 import { formatDate, formatTime } from '../attendanceFormat.js'
 import { Kpi, Toast } from '../attendanceShared.jsx'
 import AssetApprovalsPanel from '../../components/assets/AssetApprovalsPanel.jsx'
@@ -31,9 +32,68 @@ function formatDateTime(value) {
   return timeMatch ? `${dateText} ${timeMatch[1]}` : dateText
 }
 
+function displayTime(value) {
+  if (!value || typeof value !== 'string') return '-'
+  const trimmed = value.trim()
+  if (/^\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
+    return trimmed.slice(0, 5)
+  }
+  const formatted = formatTime(trimmed)
+  return formatted === 'Invalid Date' ? trimmed : formatted
+}
+
+function normalizeAssetRow(r) {
+  return {
+    id: r.id,
+    type: 'asset',
+    status: r.status,
+    is_open: r.status === 'pending',
+    deadline: null,
+    submitted_at: r.submitted_at || r.created_at || '',
+    employee: {
+      name: r.employee_name || '-',
+      employee_code: r.employee_code || '-',
+      team: r.team_name || null,
+      company: r.company_name || '-',
+      is_own: false,
+    },
+    detail: {
+      request_code: r.request_code,
+      request_type: r.type, // borrow | return | replace
+      asset_code: r.asset_code,
+      asset_name: r.asset_name,
+      reason: r.reason,
+    },
+  }
+}
+
+function normalizeEarlyLeaveRow(r) {
+  return {
+    id: r.id,
+    type: 'early_leave',
+    status: r.status,
+    is_open: r.status === 'pending',
+    deadline: null,
+    submitted_at: r.created_at || '',
+    work_date: r.work_date || '',
+    employee: {
+      name: r.employee?.name || '-',
+      employee_code: r.employee?.employee_code || '-',
+      team: r.employee?.team || null,
+      company: r.employee?.company || '-',
+      is_own: Boolean(r.employee?.is_own),
+    },
+    detail: {
+      work_date: r.work_date,
+      leave_time: r.leave_time,
+      reason: r.reason,
+    },
+  }
+}
+
 export default function ApprovalsPage() {
   const { user, role } = useAuth()
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const outletCtx = useOutletContext()
   const updateNavBadge = outletCtx?.updateNavBadge
   const isSuperAdmin = role === 'SA'
@@ -55,6 +115,10 @@ export default function ApprovalsPage() {
   const [meta, setMeta] = useState(null)
   const [assetPendingCount, setAssetPendingCount] = useState(0)
   const [earlyLeavePendingCount, setEarlyLeavePendingCount] = useState(0)
+  const [assetRows, setAssetRows] = useState([])
+  const [earlyLeaveRows, setEarlyLeaveRows] = useState([])
+  const [assetLoaded, setAssetLoaded] = useState(false)
+  const [earlyLeaveLoaded, setEarlyLeaveLoaded] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -130,7 +194,32 @@ export default function ApprovalsPage() {
         d.start_date === d.end_date
           ? formatDate(d.start_date)
           : `${formatDate(d.start_date)} – ${formatDate(d.end_date)}`
-      return `${d.leave_type_name || '-'} · ${range} · ${leavePeriodLabel(d)} · ${leaveDaysLabel(d)}`
+      const leaveName = getLeaveTypeDisplayName(
+        { name: d.leave_type_name, name_en: d.leave_type_name_en },
+        lang,
+        t,
+      )
+      return `${leaveName} · ${range} · ${leavePeriodLabel(d)} · ${leaveDaysLabel(d)}`
+    }
+    if (item?.type === 'asset') {
+      const reqTypeKey = `assets.requestTypes.${d.request_type}`
+      const reqTypeLabel = t(reqTypeKey) !== reqTypeKey ? t(reqTypeKey) : d.request_type
+      const assetInfo = [d.asset_code, d.asset_name].filter(Boolean).join(' · ')
+      return [reqTypeLabel, assetInfo, d.reason].filter(Boolean).join(' — ') || '-'
+    }
+    if (item?.type === 'early_leave') {
+      const dateText = d.work_date ? formatDate(d.work_date) : '-'
+      const timeText = d.leave_time
+        ? /^\d{2}:\d{2}$/.test(d.leave_time)
+          ? d.leave_time
+          : formatTime(d.leave_time)
+        : '-'
+      return [dateText, timeText, d.reason].filter(Boolean).join(' · ')
+    }
+    if (item?.type === 'early_leave') {
+      const dateText = d.work_date ? formatDate(d.work_date) : '-'
+      const timeText = d.leave_time ? displayTime(d.leave_time) : '-'
+      return [dateText, timeText, d.reason].filter(Boolean).join(' · ')
     }
     if (!d.work_date && !d.current_check_in && !d.new_check_in) return item?.reason || '-'
     return `${formatDate(d.work_date)} · ${formatTime(d.current_check_in)}–${formatTime(d.current_check_out)} → ${
@@ -165,60 +254,112 @@ export default function ApprovalsPage() {
   useEffect(() => {
     if (!isSuperAdmin && !isAssetApprover) return undefined
     let cancelled = false
-    listAllAssetRequests({ status: 'pending' })
-      .then((res) => {
-        if (!cancelled) {
-          const items = res?.data ?? []
-          const nextAssetCount = Array.isArray(items) ? items.length : 0
-          setAssetPendingCount(nextAssetCount)
-          updateNavBadge?.('/admin/assets', nextAssetCount)
+    setAssetLoaded(false)
+    const reqStatus =
+      activeTab === 'all' && filters.status !== 'all' ? filters.status : 'pending'
+
+    Promise.all([
+      listAllAssetRequests({ status: 'pending' }),
+      reqStatus !== 'pending' && reqStatus !== 'need_reason'
+        ? listAllAssetRequests({ status: reqStatus })
+        : null,
+    ])
+      .then(([pendingRes, filteredRes]) => {
+        if (cancelled) return
+        const pendingItems = Array.isArray(pendingRes?.data) ? pendingRes.data : []
+        setAssetPendingCount(pendingItems.length)
+        updateNavBadge?.('/admin/assets', pendingItems.length)
+
+        if (reqStatus === 'need_reason') {
+          setAssetRows([])
+        } else {
+          const listItems = filteredRes
+            ? Array.isArray(filteredRes?.data) ? filteredRes.data : []
+            : pendingItems
+          setAssetRows(listItems.map(normalizeAssetRow))
         }
       })
       .catch(() => {
-        if (!cancelled) setAssetPendingCount(0)
+        if (!cancelled) {
+          setAssetPendingCount(0)
+          setAssetRows([])
+        }
       })
+      .finally(() => { if (!cancelled) setAssetLoaded(true) })
     return () => {
       cancelled = true
     }
-  }, [refreshKey, isSuperAdmin, isAssetApprover, activeTab, updateNavBadge])
+  }, [refreshKey, isSuperAdmin, isAssetApprover, activeTab, filters.status, updateNavBadge])
 
-  // โหลดจำนวนคำขอออกก่อนเวลาสำหรับ HR/Admin (SA อ่านจาก meta.gate.early_leave อยู่แล้ว)
+  // โหลดรายการและจำนวนคำขอออกก่อนเวลา (ทั้ง SA สำหรับรวมในแท็บ "ทั้งหมด" และ HR/Admin)
   useEffect(() => {
-    if (isSuperAdmin || !isAssetApprover) return undefined
+    if (!isSuperAdmin && !isAssetApprover) return undefined
     let cancelled = false
-    listEarlyLeaveApprovals({ status: 'pending' })
+    setEarlyLeaveLoaded(false)
+    const reqStatus =
+      activeTab === 'all' && filters.status !== 'all' ? filters.status : 'pending'
+
+    if (reqStatus === 'need_reason') {
+      setEarlyLeaveRows([])
+      setEarlyLeaveLoaded(true)
+      return undefined
+    }
+
+    listEarlyLeaveApprovals({ status: reqStatus, month: filters.month })
       .then((res) => {
-        if (!cancelled) {
-          const count = res?.meta?.pending_count ?? (Array.isArray(res?.data) ? res.data.length : 0)
-          setEarlyLeavePendingCount(count)
-        }
+        if (cancelled) return
+        const items = Array.isArray(res?.data) ? res.data : []
+        const pendingCount =
+          res?.meta?.pending_count ?? items.filter((r) => r.status === 'pending').length
+        setEarlyLeavePendingCount(pendingCount)
+        setEarlyLeaveRows(items.map(normalizeEarlyLeaveRow))
       })
       .catch(() => {
-        if (!cancelled) setEarlyLeavePendingCount(0)
+        if (!cancelled) {
+          setEarlyLeavePendingCount(0)
+          setEarlyLeaveRows([])
+        }
       })
+      .finally(() => { if (!cancelled) setEarlyLeaveLoaded(true) })
     return () => {
       cancelled = true
     }
-  }, [refreshKey, isSuperAdmin, isAssetApprover])
+  }, [refreshKey, isSuperAdmin, isAssetApprover, activeTab, filters.status, filters.month])
 
-  // ซิงก์ Sidebar Badge /admin/approvals ให้รวมใบลา (pending+need_reason) + แก้เวลา + ออกก่อนเวลา + คำขออุปกรณ์
+  // ซิงก์ Sidebar Badge /admin/approvals ให้ตรงกับแท็บ "ทั้งหมด" (tabAllCount) เสมอ · ใบลา + แก้เวลา + ออกก่อนเวลา + คำขออุปกรณ์
+  const sidebarAllCount = useMemo(() => {
+    const leaveN =
+      meta?.gate?.leave ?? rows.filter((r) => r.type === 'leave' && r.is_open !== false).length
+    const timeN =
+      meta?.gate?.time_correction ??
+      rows.filter((r) => r.type === 'time_correction' && r.is_open !== false).length
+    const earlyN = meta?.gate?.early_leave ?? earlyLeavePendingCount
+    return leaveN + timeN + earlyN + assetPendingCount
+  }, [meta, rows, earlyLeavePendingCount, assetPendingCount])
+
   useEffect(() => {
     if (!updateNavBadge) return
     if (isSuperAdmin) {
-      if (!meta || filters.company_id || filters.month) return
-      const gateBase =
-        meta?.gate?.total ??
-        (meta?.gate?.leave ?? 0) +
-          (meta?.gate?.time_correction ?? 0) +
-          (meta?.gate?.early_leave ?? 0)
-      updateNavBadge('/admin/approvals', gateBase + assetPendingCount)
+      if (loading || !assetLoaded || !earlyLeaveLoaded) return
+      if (filters.company_id || filters.month) return
+      const leaveCnt =
+        meta?.gate?.leave ?? rows.filter((r) => r.type === 'leave' && r.is_open !== false).length
+      const timeCnt =
+        meta?.gate?.time_correction ??
+        rows.filter((r) => r.type === 'time_correction' && r.is_open !== false).length
+      updateNavBadge(
+        '/admin/approvals',
+        leaveCnt + timeCnt + earlyLeavePendingCount + assetPendingCount,
+      )
     } else if (isAssetApprover) {
+      if (!assetLoaded || !earlyLeaveLoaded) return
       updateNavBadge('/admin/approvals', earlyLeavePendingCount + assetPendingCount)
     }
   }, [
     isSuperAdmin,
     isAssetApprover,
     meta,
+    rows,
     filters.company_id,
     filters.month,
     assetPendingCount,
@@ -260,16 +401,29 @@ export default function ApprovalsPage() {
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
-    return rows.filter((r) => {
+    const monthFilter = filters.month || ''
+
+    const extraRows =
+      activeTab === 'all'
+        ? [...assetRows, ...earlyLeaveRows].filter((r) => {
+            if (monthFilter) {
+              const dateStr = r.work_date || r.submitted_at || ''
+              if (!dateStr.startsWith(monthFilter)) return false
+            }
+            return true
+          })
+        : []
+
+    return [...rows, ...extraRows].filter((r) => {
       if (activeTab === 'history' && r.is_open) return false
       if (activeTab !== 'history' && filters.status === 'all' && r.is_open === false) return false
       if (!q) return true
       const name = (r.employee?.name || '').toLowerCase()
       const code = (r.employee?.employee_code || '').toLowerCase()
-      const idText = String(r.id || '').toLowerCase()
+      const idText = String(r.detail?.request_code || r.id || '').toLowerCase()
       return name.includes(q) || code.includes(q) || idText.includes(q)
     })
-  }, [rows, searchQuery, activeTab, filters.status])
+  }, [rows, assetRows, earlyLeaveRows, searchQuery, activeTab, filters.status, filters.month])
 
   function closeDetailModal() {
     setSelected(null)
@@ -349,10 +503,11 @@ export default function ApprovalsPage() {
   }
 
   // ตัวเลขบน Tab อ่านจาก meta.gate เสมอ (นับรวมใบลา pending+need_reason + แก้เวลา + ออกก่อนเวลา + คำขออุปกรณ์)
-  const tabLeaveCount = meta?.gate?.leave ?? 0
-  const tabTimeCount = meta?.gate?.time_correction ?? 0
-  const tabEarlyLeaveCount = meta?.gate?.early_leave ?? 0
+  const tabLeaveCount = meta?.gate?.leave ?? rows.filter((r) => r.type === 'leave' && r.is_open !== false).length
+  const tabTimeCount = meta?.gate?.time_correction ?? rows.filter((r) => r.type === 'time_correction' && r.is_open !== false).length
+  const tabEarlyLeaveCount = earlyLeavePendingCount
   const tabAllCount = tabLeaveCount + tabTimeCount + tabEarlyLeaveCount + assetPendingCount
+  const isAllDataReady = !loading && assetLoaded && earlyLeaveLoaded
 
   // ตัวเลขบน KPI และแถบสัดส่วนคำนวณจากรายการที่แสดงจริง (ไม่นับรวมรายการที่ปิดไปแล้ว)
   const leaveCount = filteredRows.filter((r) => r.type === 'leave').length
@@ -372,7 +527,7 @@ export default function ApprovalsPage() {
         ? t('approvals.deadlineEndOfMonth')
         : t('approvals.deadlineDaysBefore', { days: deadlineDays })
   const leavePct = filterTotal > 0 ? Math.round((leaveCount / filterTotal) * 100) : 0
-  const timePct = filterTotal > 0 ? 100 - leavePct : 0
+  const timePct = filterTotal > 0 ? Math.round((timeCount / filterTotal) * 100) : 0
 
   const columns = [
     {
@@ -443,6 +598,14 @@ export default function ApprovalsPage() {
           type="button"
           className="btn btn-secondary btn-sm apr-touch-btn"
           onClick={() => {
+            if (r.type === 'asset') {
+              handleTabChange('asset')
+              return
+            }
+            if (r.type === 'early_leave') {
+              handleTabChange('early_leave')
+              return
+            }
             setDetail(null)
             setDetailError(null)
             setSelected({ type: r.type, id: r.id })
@@ -579,7 +742,7 @@ export default function ApprovalsPage() {
           onClick={() => handleTabChange('all')}
         >
           {t('approvals.tabAll')}
-          {meta && <span className="apr-tab__count">{tabAllCount}</span>}
+          {meta && <span className="apr-tab__count">{isAllDataReady ? tabAllCount : '…'}</span>}
         </button>
         <button
           type="button"
@@ -589,7 +752,7 @@ export default function ApprovalsPage() {
           onClick={() => handleTabChange('leave')}
         >
           {t('approvals.tabLeave')}
-          {meta && <span className="apr-tab__count">{tabLeaveCount}</span>}
+          {meta && <span className="apr-tab__count">{isAllDataReady ? tabLeaveCount : '…'}</span>}
         </button>
         <button
           type="button"
@@ -599,7 +762,7 @@ export default function ApprovalsPage() {
           onClick={() => handleTabChange('time_correction')}
         >
           {t('approvals.tabTime')}
-          {meta && <span className="apr-tab__count">{tabTimeCount}</span>}
+          {meta && <span className="apr-tab__count">{isAllDataReady ? tabTimeCount : '…'}</span>}
         </button>
         <button
           type="button"
@@ -609,7 +772,7 @@ export default function ApprovalsPage() {
           onClick={() => handleTabChange('asset')}
         >
           {t('approvals.tabAsset')}
-          <span className="apr-tab__count">{assetPendingCount}</span>
+          <span className="apr-tab__count">{assetLoaded ? assetPendingCount : '…'}</span>
         </button>
         <button
           type="button"
@@ -619,7 +782,7 @@ export default function ApprovalsPage() {
           onClick={() => handleTabChange('early_leave')}
         >
           {t('approvals.tabEarlyLeave')}
-          {meta?.gate && <span className="apr-tab__count">{meta.gate.early_leave ?? 0}</span>}
+          <span className="apr-tab__count">{earlyLeaveLoaded ? tabEarlyLeaveCount : '…'}</span>
         </button>
         <button
           type="button"
@@ -634,7 +797,7 @@ export default function ApprovalsPage() {
 
         {activeTab === 'asset' ? (
           // Super admin อนุมัติคำขอทรัพย์สินในแท็บนี้ (Feature 10)
-          <AssetApprovalsPanel />
+          <AssetApprovalsPanel onChanged={() => setRefreshKey((k) => k + 1)} />
         ) : activeTab === 'early_leave' ? (
           // คำขอออกก่อนเวลา (16 ธ.ค. 2569) · อนุมัติแล้วรีเฟรชตัวนับใน gate
           <EarlyLeaveApprovalsPanel onChanged={() => setRefreshKey((k) => k + 1)} />
@@ -643,7 +806,7 @@ export default function ApprovalsPage() {
             columns={columns}
             rows={filteredRows}
             rowKey={(r) => `${r.type}-${r.id}`}
-            loading={loading}
+            loading={activeTab === 'all' ? !isAllDataReady : loading}
             emptyMessage={t('approvals.emptyList')}
             filters={
               <div className="att-filters">
@@ -739,7 +902,12 @@ export default function ApprovalsPage() {
                   <div className="att-punch__times">
                     <div className="att-punch__slot">
                       <span className="att-punch__slot-label">
-                        {d.leave_type_name} · {leavePeriodLabel(d)}
+                        {getLeaveTypeDisplayName(
+                      { name: d.leave_type_name, name_en: d.leave_type_name_en },
+                      lang,
+                      t,
+                    )}{' '}
+                    · {leavePeriodLabel(d)}
                       </span>
                       <span className="att-punch__slot-value">
                         {leaveDaysLabel(d)}
@@ -775,6 +943,9 @@ export default function ApprovalsPage() {
                       <span className="att-punch__slot-value">
                         {formatTime(d.current_check_in)} – {formatTime(d.current_check_out)}
                       </span>
+                      <span className="att-punch__slot-value">
+                        {displayTime(d.current_check_in)} – {displayTime(d.current_check_out)}
+                      </span>
                       <span className="att-cell__sub">
                         {d.current_status
                           ? t(`attendance.status.${d.current_status}`)
@@ -786,6 +957,10 @@ export default function ApprovalsPage() {
                       <span className="att-punch__slot-value">
                         {d.new_check_in ? formatTime(d.new_check_in) : t('approvals.unchanged')} –{' '}
                         {d.new_check_out ? formatTime(d.new_check_out) : t('approvals.unchanged')}
+                      </span>
+                      <span className="att-punch__slot-value">
+                        {d.new_check_in ? displayTime(d.new_check_in) : t('approvals.unchanged')} –{' '}
+                        {d.new_check_out ? displayTime(d.new_check_out) : t('approvals.unchanged')}
                       </span>
                       <span className="att-cell__sub">{t('approvals.recalcNote')}</span>
                     </div>

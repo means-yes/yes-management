@@ -977,6 +977,11 @@
   flex-wrap: wrap;
 }
 
+.lq-filter-row .ui-select {
+  width: auto;
+  min-width: 140px;
+}
+
 .lq-row-actions {
   display: flex;
   align-items: center;
@@ -1138,8 +1143,10 @@
     width: 100%;
   }
 
-  .lq-filter-row .input-control {
+  .lq-filter-row .input-control,
+  .lq-filter-row .ui-select {
     flex: 1 1 140px;
+    min-width: 0;
   }
 
   .lq-modal-backdrop {

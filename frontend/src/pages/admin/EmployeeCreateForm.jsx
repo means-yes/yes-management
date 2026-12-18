@@ -85,6 +85,7 @@ function createInitialForm(defaultCompanyId) {
   return {
     // Step 1
     nationality_type: 'thai',
+    nationality: '',
     national_id: '',
     passport_no: '',
     title_prefix: 'นาย',
@@ -482,6 +483,7 @@ export default function EmployeeCreateForm({
       const payload = {
         profile: {
           nationality_type: form.nationality_type,
+          nationality: isForeign ? (form.nationality.trim() || null) : null,
           title_prefix: form.title_prefix,
           first_name_th: form.first_name_th.trim(),
           last_name_th: form.last_name_th.trim(),
@@ -579,6 +581,7 @@ export default function EmployeeCreateForm({
                   setForm((prev) => ({
                     ...prev,
                     nationality_type: nextNat,
+                    nationality: nextNat === 'thai' ? '' : prev.nationality,
                     national_id: nextNat === 'foreign' ? '' : prev.national_id,
                     passport_no: nextNat === 'thai' ? '' : prev.passport_no,
                   }))
@@ -597,6 +600,23 @@ export default function EmployeeCreateForm({
                 ))}
               </SelectDropdown>
             </FormField>
+
+            {isForeign && (
+              <FormField
+                label={t('employees.createForm.foreignNationality')}
+                htmlFor={`${baseId}-nat-custom`}
+                error={fieldErrors.nationality}
+              >
+                <input
+                  id={`${baseId}-nat-custom`}
+                  type="text"
+                  className="input-control"
+                  value={form.nationality}
+                  onChange={(e) => updateField('nationality', e.target.value)}
+                  placeholder={t('employees.createForm.foreignNationalityPlaceholder')}
+                />
+              </FormField>
+            )}
 
             {!isForeign ? (
               <FormField

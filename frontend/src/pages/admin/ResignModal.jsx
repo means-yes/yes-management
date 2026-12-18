@@ -221,8 +221,15 @@ function ResignModalContent({ employee, onClose, onResigned }) {
             <span>{t('employees.resignModal.deactivateAccount')}</span>
           </label>
 
-          <div className="info-note">
-            {t('employees.resignModal.keepHistoryNote', { code: employee.employee_code })}
+          <div className="info-note emp-resign-notes" role="note">
+            <strong>{t('employees.resignModal.noteTitle')}</strong>
+            <ol className="emp-resign-notes__list">
+              <li>{t('employees.resignModal.effectiveDateNote')}</li>
+              <li>{t('employees.resignModal.ceoApprovalNote')}</li>
+              <li>
+                {t('employees.resignModal.keepHistoryNote', { code: employee.employee_code })}
+              </li>
+            </ol>
           </div>
 
           <div className="emp-modal-foot">

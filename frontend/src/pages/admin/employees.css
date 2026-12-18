@@ -326,6 +326,20 @@
   flex-wrap: wrap;
 }
 
+.emp-resign-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.emp-resign-notes__list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 /* ================= Sensitive Box & Probation & Periods ================= */
 .sensitive-box {
   background-color: var(--bg-row-hover);

@@ -355,7 +355,6 @@ function CalendarTab({ companyId }) {
                 {label}
               </button>
             ))}
-            <button type="button" className="emp-chip" onClick={goToday}>{t('holidays.todayBtn')}</button>
           </div>
           <label className="hol-show">
             <span>{t('calendarEvents.showLabel')}</span>

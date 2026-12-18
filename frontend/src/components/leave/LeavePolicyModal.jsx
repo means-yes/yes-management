@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
 import { listLeaveTypes } from '../../api/settings.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import {
+  getLeaveTypeDisplayName,
+  isUnlimitedLeaveMax,
+  isUnpaidLeaveType,
+} from '../../utils/leaveTypeDisplay.js'
 import { DataTable, ErrorMessage, StatusBadge } from '../common/index.js'
 import './leave-quota.css'
 
 export default function LeavePolicyModal({ open, onClose }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const [leaveTypes, setLeaveTypes] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -56,7 +61,7 @@ export default function LeavePolicyModal({ open, onClose }) {
       label: t('leave.policy.colType'),
       render: (row) => (
         <div className="lq-type-cell">
-          <span className="lq-type-name">{row.name}</span>
+          <span className="lq-type-name">{getLeaveTypeDisplayName(row, lang, t)}</span>
           {row.code && <span className="lq-type-code">{row.code}</span>}
         </div>
       ),
@@ -65,80 +70,104 @@ export default function LeavePolicyModal({ open, onClose }) {
       key: 'max_days_per_year',
       label: t('leave.policy.colMaxDays'),
       // วันรับค่าจ้าง และวันลาสูงสุดรวมไม่รับค่าจ้าง (11 ธ.ค. 2569)
-      render: (row) => (
-        <div>
-          <span className="lq-num lq-num--strong">
-            {row.max_days_per_year !== null && row.max_days_per_year !== undefined
-              ? t('leave.policy.paidPerYear', { days: row.max_days_per_year })
-              : t('leave.policy.perCompanyPolicy')}
-          </span>
-          {row.max_days === null ? (
-            <span className="lq-sub-note">{t('leave.policy.unpaidUnlimitedNote')}</span>
-          ) : Number(row.max_days) > Number(row.paid_days) ? (
-            <span className="lq-sub-note">
-              {t('leave.policy.unpaidMaxNote', {
-                max: row.max_days,
-                unpaid: Number(row.max_days) - Number(row.paid_days),
-              })}
-            </span>
-          ) : (
-            <span className="lq-sub-note">{t('leave.policy.noUnpaidNote')}</span>
-          )}
-        </div>
-      ),
+      render: (row) => {
+        const paidDays = row.paid_days ?? row.default_days ?? row.max_days_per_year
+        const unpaid = isUnpaidLeaveType({ is_paid: row.is_paid, default_days: paidDays })
+        const maxDays = row.max_days
+        return (
+          <div>
+            {unpaid ? (
+              <StatusBadge variant="neutral" label={t('settings.leaveUnpaidBadge')} showDot={false} />
+            ) : paidDays === null || paidDays === undefined ? (
+              <StatusBadge variant="info" label={t('settings.leaveMaxUnlimited')} showDot={false} />
+            ) : (
+              <span className="lq-num lq-num--strong">
+                {t('leave.policy.paidPerYear', { days: paidDays })}
+              </span>
+            )}
+            {isUnlimitedLeaveMax(maxDays) ? (
+              <span className="lq-sub-note">{t('settings.leaveMaxUnlimited')}</span>
+            ) : Number(maxDays) > Number(paidDays ?? 0) && Number(paidDays ?? 0) > 0 ? (
+              <span className="lq-sub-note">
+                {t('leave.policy.unpaidMaxNote', {
+                  max: maxDays,
+                  unpaid: Number(maxDays) - Number(paidDays ?? 0),
+                })}
+              </span>
+            ) : unpaid ? (
+              <span className="lq-sub-note">
+                {t('settings.leaveDaysUnit', { days: maxDays })}
+              </span>
+            ) : (
+              <span className="lq-sub-note">{t('leave.policy.noUnpaidNote')}</span>
+            )}
+          </div>
+        )
+      },
     },
     {
       key: 'count_holidays',
       label: t('leave.policy.colCountHolidays'),
-      render: (row) => (
-        <StatusBadge
-          variant={row.count_holidays ? 'warning' : 'neutral'}
-          label={
-            row.count_holidays
-              ? t('leave.policy.countHolidaysYes')
-              : t('leave.policy.countHolidaysNo')
-          }
-          showDot={false}
-        />
-      ),
+      render: (row) => {
+        const countsHolidays = Boolean(row.count_holidays ?? row.counts_holidays)
+        return (
+          <StatusBadge
+            variant={countsHolidays ? 'warning' : 'neutral'}
+            label={
+              countsHolidays
+                ? t('leave.policy.countHolidaysYes')
+                : t('leave.policy.countHolidaysNo')
+            }
+            showDot={false}
+          />
+        )
+      },
     },
     {
       key: 'require_medical_cert_days',
       label: t('leave.policy.colMedCert'),
-      render: (row) =>
-        row.require_medical_cert_days
-          ? t('leave.policy.medCertRequired', { days: row.require_medical_cert_days })
-          : t('leave.policy.medCertNotRequired'),
+      render: (row) => {
+        const certDays = Number(row.require_medical_cert_days ?? row.cert_required_days ?? 0)
+        return certDays > 0
+          ? t('leave.policy.medCertRequired', { days: certDays })
+          : t('leave.policy.medCertNotRequired')
+      },
     },
     {
       key: 'allow_team_overlap',
       label: t('leave.policy.colOverlap'),
-      render: (row) => (
-        <StatusBadge
-          variant={row.allow_team_overlap ? 'success' : 'warning'}
-          label={
-            row.allow_team_overlap
-              ? t('leave.policy.overlapAllowed')
-              : t('leave.policy.overlapBlocked')
-          }
-          showDot={false}
-        />
-      ),
+      render: (row) => {
+        const overlapOk = Boolean(row.allow_team_overlap ?? row.team_overlap_ok)
+        return (
+          <StatusBadge
+            variant={overlapOk ? 'success' : 'warning'}
+            label={
+              overlapOk
+                ? t('leave.policy.overlapAllowed')
+                : t('leave.policy.overlapBlocked')
+            }
+            showDot={false}
+          />
+        )
+      },
     },
     {
       key: 'allow_during_probation',
       label: t('leave.policy.colProbation'),
-      render: (row) => (
-        <StatusBadge
-          variant={row.allow_during_probation ? 'info' : 'neutral'}
-          label={
-            row.allow_during_probation
-              ? t('leave.policy.probationAllowed')
-              : t('leave.policy.probationAfter')
-          }
-          showDot={false}
-        />
-      ),
+      render: (row) => {
+        const probationOk = Boolean(row.allow_during_probation ?? row.probation_exempt)
+        return (
+          <StatusBadge
+            variant={probationOk ? 'info' : 'neutral'}
+            label={
+              probationOk
+                ? t('leave.policy.probationAllowed')
+                : t('leave.policy.probationAfter')
+            }
+            showDot={false}
+          />
+        )
+      },
     },
   ]
 

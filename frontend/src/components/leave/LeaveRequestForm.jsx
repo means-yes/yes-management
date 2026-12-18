@@ -10,6 +10,11 @@ import {
 } from '../../api/leaves.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import {
+  getLeaveTypeDisplayName,
+  isUnlimitedLeaveMax,
+  isUnpaidLeaveType,
+} from '../../utils/leaveTypeDisplay.js'
 import { DateInput, ErrorMessage, StatusBadge } from '../common/index.js'
 import './leave-quota.css'
 
@@ -25,12 +30,9 @@ function isMaternityLeaveType(lt) {
   return code === 'maternity' || name.includes('ลาคลอด') || name.includes('maternity')
 }
 
-/** ชื่อประเภทลาตามภาษาที่เลือก (leaveTypeNames) · ไม่มีคำแปลใช้ชื่อเดิม */
-function formatLeaveTypeName(name, t) {
-  if (!name) return '-'
-  const key = `leaveTypeNames.${name}`
-  const translated = t(key)
-  return translated !== key ? translated : name
+/** ชื่อประเภทลาตามภาษาที่เลือก (รองรับ name_en + 5 ประเภทมาตรฐาน fallback) */
+function formatLeaveTypeName(leaveTypeOrName, lang, t) {
+  return getLeaveTypeDisplayName(leaveTypeOrName, lang, t)
 }
 
 /** "HH:MM" เป็นนาที · คืน null เมื่อรูปแบบไม่ถูกต้อง */
@@ -62,7 +64,7 @@ export default function LeaveRequestForm({
   timeRules = null,
 }) {
   const { user } = useAuth()
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const rawGender = user?.gender ?? user?.employee?.gender ?? user?.profile?.gender ?? ''
   const normalizedGender = String(rawGender).trim().toLowerCase()
   const isExplicitlyNonFemale =
@@ -222,22 +224,35 @@ export default function LeaveRequestForm({
     } else netDays = workingDates.length > 0 ? 0.5 : 0
 
     // ใบครึ่งวันเดิมที่อนุมัติแล้วจะถูกคืนโควตาตอนยื่นแทน จึงบวกกลับก่อนเทียบ
-    const remaining = (selectedQuota ? Number(selectedQuota.remaining_days || 0) : 0) + replaceCredit
+    const rawRemaining = selectedQuota?.remaining_days
+    const isUnlimitedQuota =
+      rawRemaining === null ||
+      (isUnpaidLeaveType(selectedType) && isUnlimitedLeaveMax(selectedType.max_days))
+    const remaining = isUnlimitedQuota
+      ? Number.POSITIVE_INFINITY
+      : (Number.isFinite(Number(rawRemaining)) ? Number(rawRemaining) : 0) + replaceCredit
     // ลาของปีหน้าใช้โควตาปีหน้า (A12) ซึ่งหน้าจอไม่ได้โหลด จึงให้ Backend ตรวจตอนส่ง
     const otherYear = Boolean(quotaYear) && Number(startDate.slice(0, 4)) !== Number(quotaYear)
     // ส่วนที่เกินวันรับค่าจ้างเป็นลาไม่รับค่าจ้าง ได้เมื่อประเภทนี้เปิดให้ (max_days ว่าง หรือมากกว่าวันรับค่าจ้าง)
     // ใช้ allows_unpaid และ max_remaining_days จาก GET /me/leave-quotas (ค่าเดียวกับที่ Backend ตรวจ) ถ้ามี
     // ใบที่ยังรออนุมัติ Backend หักเพิ่มตอนส่ง
+    const paidRule = selectedType.paid_days ?? selectedType.default_days ?? 0
     const allowsUnpaid = selectedQuota && 'allows_unpaid' in selectedQuota
       ? selectedQuota.allows_unpaid
-      : selectedType.max_days === null || selectedType.max_days > selectedType.paid_days
-    const paidDays = Math.min(netDays, Math.max(0, remaining))
+      : isUnlimitedLeaveMax(selectedType.max_days) || Number(selectedType.max_days) > Number(paidRule)
+    const paidDays = isUnlimitedQuota
+      ? (isUnpaidLeaveType(selectedType) ? 0 : netDays)
+      : Math.min(netDays, Math.max(0, remaining))
     const unpaidDays = Math.round((netDays - paidDays) * 1000) / 1000
     const maxRemaining = selectedQuota && 'max_remaining_days' in selectedQuota
       ? selectedQuota.max_remaining_days
       : selectedType.max_days
-    const withinMax = maxRemaining === null || netDays <= Number(maxRemaining) + replaceCredit
-    const quotaOk = netDays > 0 && (otherYear || remaining >= netDays || (allowsUnpaid && withinMax))
+    const withinMax =
+      isUnlimitedLeaveMax(maxRemaining) ||
+      !Number.isFinite(Number(maxRemaining)) ||
+      netDays <= Number(maxRemaining) + replaceCredit
+    const quotaOk =
+      netDays > 0 && (otherYear || isUnlimitedQuota || remaining >= netDays || (allowsUnpaid && withinMax))
 
     const overlapDates = []
     if (!selectedType.allow_team_overlap) {
@@ -475,7 +490,7 @@ export default function LeaveRequestForm({
             >
               {availableLeaveTypes.map((lt) => (
                 <option key={lt.id} value={String(lt.id)}>
-                  {formatLeaveTypeName(lt.name, t)}
+                  {formatLeaveTypeName(lt, lang, t)}
                 </option>
               ))}
             </SelectDropdown>
@@ -635,7 +650,7 @@ export default function LeaveRequestForm({
             {selectedType && selectedType.require_medical_cert_days > 0 && (
               <span className="lq-field__hint">
                 {t('leave.form.medCertHint', {
-                  type: formatLeaveTypeName(selectedType.name, t),
+                  type: formatLeaveTypeName(selectedType, lang, t),
                   days: selectedType.require_medical_cert_days,
                 })}
               </span>
@@ -677,14 +692,21 @@ export default function LeaveRequestForm({
                   {validation.otherYear
                     ? t('leave.form.quotaOtherYear', {
                         year: startDate.slice(0, 4),
-                        type: formatLeaveTypeName(selectedType?.name, t),
+                        type: formatLeaveTypeName(selectedType, lang, t),
                       })
-                    : t('leave.form.paidRemaining', {
-                        type: formatLeaveTypeName(selectedType?.name, t),
-                        days: selectedQuota
-                          ? formatDays(Number(selectedQuota.remaining_days || 0) + replaceCredit)
-                          : '0',
-                      })}
+                    : selectedQuota?.remaining_days === null ||
+                        (isUnpaidLeaveType(selectedType) && isUnlimitedLeaveMax(selectedType?.max_days))
+                      ? `${formatLeaveTypeName(selectedType, lang, t)} · ${t('settings.leaveMaxUnlimited')}`
+                      : t('leave.form.paidRemaining', {
+                          type: formatLeaveTypeName(selectedType, lang, t),
+                          days: selectedQuota
+                            ? formatDays(
+                                (Number.isFinite(Number(selectedQuota.remaining_days))
+                                  ? Number(selectedQuota.remaining_days)
+                                  : 0) + replaceCredit,
+                              )
+                            : '0',
+                        })}
                 </span>
                 <StatusBadge
                   variant={validation.quotaOk ? (validation.unpaidDays > 0 && !validation.otherYear ? 'warning' : 'success') : 'danger'}
@@ -707,7 +729,7 @@ export default function LeaveRequestForm({
                     })}
                   </span>
                   <span className="lq-field__hint">
-                    {selectedType?.max_days === null
+                    {isUnlimitedLeaveMax(selectedType?.max_days)
                       ? t('leave.form.unpaidUnlimited')
                       : validation.allowsUnpaid
                         ? t('leave.form.unpaidMax', {

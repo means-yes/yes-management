@@ -95,6 +95,12 @@ function renderAlertBadge(item, t) {
   return <StatusBadge variant="neutral" label={t("probation.statusNotDue")} />;
 }
 
+function formatDateDDMMYYYY(ymd) {
+  if (!ymd || typeof ymd !== 'string') return '-'
+  const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : ymd
+}
+
 export default function ProbationPage() {
   const { user, role } = useAuth();
   const { t } = useLang();
@@ -324,7 +330,7 @@ export default function ProbationPage() {
       render: (row) => (
         <div className="prb-emp-cell">
           <span>
-            {row.start_date} – {row.due_date}
+            {formatDateDDMMYYYY(row.start_date)} – {formatDateDDMMYYYY(row.due_date)}
           </span>
           <span className="prb-emp-meta">
             {t("probation.totalDaysHolidays", { days: row.total_days })}
@@ -460,7 +466,7 @@ export default function ProbationPage() {
         <div className="prb-emp-cell">
           {renderStageBadge(row, t)}
           <span className="prb-emp-meta">
-            {row.start_date} – {row.due_date}
+            {formatDateDDMMYYYY(row.start_date)} – {formatDateDDMMYYYY(row.due_date)}
           </span>
         </div>
       ),

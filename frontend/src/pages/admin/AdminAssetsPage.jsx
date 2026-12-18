@@ -197,6 +197,7 @@ function StatusDonutChart({ summary }) {
 /** ค่าเริ่มต้นของฟอร์มเพิ่มทรัพย์สิน · สภาพเริ่มต้นแปลตามภาษาที่เลือก จึงต้องรับ t จาก component */
 const emptyAddForm = (t) => ({
   asset_code: "",
+  serial_number: "",
   company_id: "1",
   type: "laptop",
   name: "",
@@ -540,6 +541,7 @@ export default function AdminAssetsPage() {
     try {
       const res = await createAsset({
         asset_code: addForm.asset_code.trim() || undefined,
+        serial_number: addForm.serial_number.trim() || null,
         company_id: Number(addForm.company_id),
         type: addForm.type,
         name: addForm.name,
@@ -568,6 +570,7 @@ export default function AdminAssetsPage() {
     setEditAsset(asset);
     setEditForm({
       name: asset.name || "",
+      serial_number: asset.serial_number || "",
       type: asset.type || "laptop",
       status: asset.status || "available",
       holder_employee_code: asset.holder_employee_code || "",
@@ -585,6 +588,7 @@ export default function AdminAssetsPage() {
     try {
       const res = await updateAsset(editAsset.id, {
         name: editForm.name,
+        serial_number: editForm.serial_number.trim() || null,
         type: editForm.type,
         status: editForm.status,
         holder_employee_code:
@@ -631,7 +635,14 @@ export default function AdminAssetsPage() {
       {
         key: "asset_code",
         label: t('assets.admin.colCode'),
-        render: (r) => <span className="ast-mono">{r.asset_code}</span>,
+        render: (r) => (
+          <div>
+            <span className="ast-mono">{r.asset_code}</span>
+            {r.serial_number && (
+              <div className="ast-muted ast-mono">S/N: {r.serial_number}</div>
+            )}
+          </div>
+        ),
       },
       {
         key: "name",
@@ -908,7 +919,7 @@ export default function AdminAssetsPage() {
                 </SelectDropdown>
               </div>
 
-              <div className="ast-field ast-field--full">
+              <div className="ast-field">
                 <label htmlFor="ast-add-name">{t('assets.admin.nameLabel')}</label>
                 <input
                   id="ast-add-name"
@@ -920,6 +931,20 @@ export default function AdminAssetsPage() {
                     setAddForm((p) => ({ ...p, name: e.target.value }))
                   }
                   required
+                />
+              </div>
+
+              <div className="ast-field">
+                <label htmlFor="ast-add-serial">{t('assets.admin.serialLabel')}</label>
+                <input
+                  id="ast-add-serial"
+                  type="text"
+                  className="ast-input"
+                  placeholder={t('assets.admin.serialPlaceholder')}
+                  value={addForm.serial_number}
+                  onChange={(e) =>
+                    setAddForm((p) => ({ ...p, serial_number: e.target.value }))
+                  }
                 />
               </div>
 
@@ -1218,7 +1243,7 @@ export default function AdminAssetsPage() {
 
             <form onSubmit={handleEditSubmit} className="ast-page">
               <div className="ast-form-grid ast-form-grid--2">
-                <div className="ast-field ast-field--full">
+                <div className="ast-field">
                   <label htmlFor="ast-ed-name">{t('assets.admin.nameLabel')}</label>
                   <input
                     id="ast-ed-name"
@@ -1229,6 +1254,19 @@ export default function AdminAssetsPage() {
                       setEditForm((p) => ({ ...p, name: e.target.value }))
                     }
                     required
+                  />
+                </div>
+                <div className="ast-field">
+                  <label htmlFor="ast-ed-serial">{t('assets.admin.serialLabel')}</label>
+                  <input
+                    id="ast-ed-serial"
+                    type="text"
+                    className="ast-input"
+                    placeholder={t('assets.admin.serialPlaceholder')}
+                    value={editForm.serial_number}
+                    onChange={(e) =>
+                      setEditForm((p) => ({ ...p, serial_number: e.target.value }))
+                    }
                   />
                 </div>
                 <div className="ast-field">

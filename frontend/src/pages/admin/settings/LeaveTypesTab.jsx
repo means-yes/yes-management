@@ -7,17 +7,26 @@ import {
   normalizeSettingsError,
   updateLeaveType,
 } from '../../../api/settings.js'
-import { ConfirmDialog,
+import {
+  ConfirmDialog,
   DataTable,
   ErrorMessage,
   FormField,
-  StatusBadge, SelectDropdown } from '../../../components/common/index.js'
+  StatusBadge,
+  SelectDropdown,
+} from '../../../components/common/index.js'
+import {
+  getLeaveTypeDisplayName,
+  isUnlimitedLeaveMax,
+  isUnlimitedPaidDays,
+  isUnpaidLeaveType,
+} from '../../../utils/leaveTypeDisplay.js'
 
 const EMPTY_LEAVE_FORM = {
   name: '',
+  name_en: '',
+  is_paid: true,
   default_days: '',
-  // ลาไม่รับค่าจ้าง: none = ไม่มี (สูงสุดเท่าวันรับค่าจ้าง) · limit = กำหนดวันสูงสุด · unlimited = ไม่จำกัด
-  unpaid_mode: 'none',
   max_days: '',
   cert_required_days: '0',
   team_overlap_ok: 'true',
@@ -25,21 +34,37 @@ const EMPTY_LEAVE_FORM = {
   counts_holidays: 'false',
 }
 
+function isHalfStepNumber(n) {
+  return Number.isFinite(n) && Math.round(n * 2) === n * 2
+}
+
 function validateLeaveForm(values, t) {
   const errors = {}
   if (!values.name.trim()) {
     errors.name = t('settings.leaveErrName')
   }
-  const days = Number(values.default_days)
-  if (values.default_days === '' || !Number.isInteger(days) || days < 0) {
-    errors.default_days = t('settings.leaveErrDefaultDays')
+
+  let paidDays = 0
+  if (values.is_paid) {
+    if (values.default_days === '' || values.default_days === null || values.default_days === undefined) {
+      paidDays = null
+    } else {
+      const days = Number(values.default_days)
+      if (!isHalfStepNumber(days) || days < 0 || days > 365) {
+        errors.default_days = t('settings.leaveErrDefaultDays')
+      } else {
+        paidDays = days
+      }
+    }
   }
-  if (values.unpaid_mode === 'limit') {
+
+  if (values.max_days !== '' && values.max_days !== null && values.max_days !== undefined) {
     const max = Number(values.max_days)
-    if (values.max_days === '' || !Number.isInteger(max) || max <= days) {
+    if (!isHalfStepNumber(max) || max < 0 || max > 366 || (paidDays !== null && max < paidDays)) {
       errors.max_days = t('settings.leaveErrMaxDays')
     }
   }
+
   const certDays = Number(values.cert_required_days)
   if (values.cert_required_days === '' || !Number.isInteger(certDays) || certDays < 0) {
     errors.cert_required_days = t('settings.leaveErrCertDays')
@@ -48,7 +73,7 @@ function validateLeaveForm(values, t) {
 }
 
 export default function LeaveTypesTab({ onSuccess }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -112,13 +137,18 @@ export default function LeaveTypesTab({ onSuccess }) {
   }
 
   function handleOpenEdit(row) {
+    const unpaid = isUnpaidLeaveType(row)
     setEditingItem(row)
     setForm({
       name: row.name ?? '',
-      default_days: String(row.default_days ?? 0),
-      unpaid_mode:
-        row.max_days === null ? 'unlimited' : Number(row.max_days) > Number(row.default_days) ? 'limit' : 'none',
-      max_days: row.max_days === null || row.max_days === undefined ? '' : String(row.max_days),
+      name_en: row.name_en ?? '',
+      is_paid: !unpaid,
+      default_days: unpaid
+        ? '0'
+        : row.default_days === null || row.default_days === undefined
+          ? ''
+          : String(row.default_days),
+      max_days: isUnlimitedLeaveMax(row.max_days) ? '' : String(row.max_days),
       cert_required_days: String(row.cert_required_days ?? 0),
       team_overlap_ok: row.team_overlap_ok ? 'true' : 'false',
       probation_exempt: row.probation_exempt ? 'true' : 'false',
@@ -147,6 +177,21 @@ export default function LeaveTypesTab({ onSuccess }) {
     }
   }
 
+  function handleTogglePaid(checked) {
+    setForm((prev) => ({
+      ...prev,
+      is_paid: checked,
+      default_days: checked ? (prev.default_days === '0' ? '' : prev.default_days) : '0',
+    }))
+    if (fieldErrors.default_days) {
+      setFieldErrors((prev) => {
+        const next = { ...prev }
+        delete next.default_days
+        return next
+      })
+    }
+  }
+
   async function handleSubmitForm(event) {
     event.preventDefault()
     setError(null)
@@ -156,16 +201,16 @@ export default function LeaveTypesTab({ onSuccess }) {
       return
     }
 
+    const rawPaid = String(form.default_days ?? '').trim()
+    const paidDays = !form.is_paid ? 0 : rawPaid === '' ? null : Number(rawPaid)
+    const rawMax = String(form.max_days ?? '').trim()
     const payload = {
       name: form.name.trim(),
-      default_days: Number(form.default_days),
-      // ไม่มีลาไม่รับค่าจ้าง = สูงสุดเท่าวันรับค่าจ้าง · ไม่จำกัด = null
-      max_days:
-        form.unpaid_mode === 'unlimited'
-          ? null
-          : form.unpaid_mode === 'limit'
-            ? Number(form.max_days)
-            : Number(form.default_days),
+      name_en: form.name_en.trim() || null,
+      is_paid: Boolean(form.is_paid),
+      default_days: paidDays,
+      // ปล่อยว่าง = null (ไม่จำกัดวันลาสูงสุด/ปี)
+      max_days: rawMax === '' ? null : Number(rawMax),
       cert_required_days: Number(form.cert_required_days),
       team_overlap_ok: form.team_overlap_ok === 'true',
       probation_exempt: form.probation_exempt === 'true',
@@ -214,27 +259,37 @@ export default function LeaveTypesTab({ onSuccess }) {
     {
       key: 'name',
       label: t('settings.leaveColName'),
-      render: (row) => {
-        const key = `leaveTypeNames.${row.name}`
-        const label = t(key)
-        return <strong className="audit-cell-primary">{label !== key ? label : row.name}</strong>
-      },
+      render: (row) => (
+        <strong className="audit-cell-primary">
+          {getLeaveTypeDisplayName(row, lang, t)}
+        </strong>
+      ),
     },
     {
       key: 'default_days',
       label: t('settings.leaveColQuota'),
-      render: (row) => t('settings.leaveDaysUnit', { days: row.default_days }),
+      render: (row) =>
+        isUnpaidLeaveType(row) ? (
+          <StatusBadge variant="neutral" label={t('settings.leaveUnpaidBadge')} showDot={false} />
+        ) : isUnlimitedPaidDays(row) ? (
+          <StatusBadge variant="info" label={t('settings.leaveMaxUnlimited')} showDot={false} />
+        ) : (
+          t('settings.leaveDaysUnit', { days: row.default_days })
+        ),
     },
     {
       key: 'max_days',
       label: t('settings.leaveColMax'),
       render: (row) =>
-        row.max_days === null ? (
-          <StatusBadge variant="info" label={t('settings.leaveMaxUnlimited')} />
-        ) : Number(row.max_days) > Number(row.default_days) ? (
-          t('settings.leaveMaxWithUnpaid', { max: row.max_days, unpaid: Number(row.max_days) - Number(row.default_days) })
+        isUnlimitedLeaveMax(row.max_days) ? (
+          <StatusBadge variant="info" label={t('settings.leaveMaxUnlimited')} showDot={false} />
+        ) : Number(row.max_days) > Number(row.default_days ?? 0) && Number(row.default_days ?? 0) > 0 ? (
+          t('settings.leaveMaxWithUnpaid', {
+            max: row.max_days,
+            unpaid: Number(row.max_days) - Number(row.default_days ?? 0),
+          })
         ) : (
-          t('settings.leaveDaysUnit', { days: row.max_days ?? row.default_days })
+          t('settings.leaveDaysUnit', { days: row.max_days })
         ),
     },
     {
@@ -252,7 +307,10 @@ export default function LeaveTypesTab({ onSuccess }) {
       label: t('settings.leaveColCert'),
       render: (row) =>
         Number(row.cert_required_days) > 0 ? (
-          <StatusBadge variant="warning" label={t('settings.leaveCertDays', { days: row.cert_required_days })} />
+          <StatusBadge
+            variant="warning"
+            label={t('settings.leaveCertDays', { days: row.cert_required_days })}
+          />
         ) : (
           <StatusBadge variant="neutral" label={t('settings.leaveCertNone')} />
         ),
@@ -273,7 +331,11 @@ export default function LeaveTypesTab({ onSuccess }) {
       render: (row) => (
         <StatusBadge
           variant={row.counts_holidays ? 'warning' : 'neutral'}
-          label={row.counts_holidays ? t('settings.leaveHolidaysInclude') : t('settings.leaveHolidaysWorkOnly')}
+          label={
+            row.counts_holidays
+              ? t('settings.leaveHolidaysInclude')
+              : t('settings.leaveHolidaysWorkOnly')
+          }
         />
       ),
     },
@@ -308,9 +370,7 @@ export default function LeaveTypesTab({ onSuccess }) {
       <div className="settings-section-head">
         <div>
           <h2 className="settings-section-title">{t('settings.leaveTitle')}</h2>
-          <p className="settings-section-sub">
-            {t('settings.leaveSubtitle')}
-          </p>
+          <p className="settings-section-sub">{t('settings.leaveSubtitle')}</p>
         </div>
 
         <div className="settings-section-actions">
@@ -338,7 +398,11 @@ export default function LeaveTypesTab({ onSuccess }) {
       {formOpen && (
         <form className="settings-inline-box" onSubmit={handleSubmitForm} noValidate>
           <h3 className="settings-sub-title">
-            {editingItem ? t('settings.leaveFormEditTitle', { name: editingItem.name }) : t('settings.leaveFormAddTitle')}
+            {editingItem
+              ? t('settings.leaveFormEditTitle', {
+                  name: getLeaveTypeDisplayName(editingItem, lang, t),
+                })
+              : t('settings.leaveFormAddTitle')}
           </h3>
 
           <div className="settings-form-grid settings-form-grid--3">
@@ -361,60 +425,85 @@ export default function LeaveTypesTab({ onSuccess }) {
             </FormField>
 
             <FormField
+              label={t('settings.leaveFieldNameEn')}
+              htmlFor={`${idPrefix}-name-en`}
+              helperText={t('settings.leaveFieldNameEnHelper')}
+              error={fieldErrors.name_en}
+            >
+              <input
+                id={`${idPrefix}-name-en`}
+                type="text"
+                className="input-control"
+                placeholder={t('settings.leaveFieldNameEnPlaceholder')}
+                value={form.name_en}
+                onChange={(event) => handleFieldChange('name_en', event.target.value)}
+                disabled={saving}
+                aria-invalid={Boolean(fieldErrors.name_en)}
+              />
+            </FormField>
+
+            <FormField
+              label={t('settings.leaveFieldIsPaid')}
+              htmlFor={`${idPrefix}-is-paid`}
+              helperText={t('settings.leaveFieldIsPaidHelper')}
+            >
+              <SelectDropdown
+                id={`${idPrefix}-is-paid`}
+                className="input-control"
+                value={form.is_paid ? 'true' : 'false'}
+                onChange={(event) => handleTogglePaid(event.target.value === 'true')}
+                disabled={saving}
+              >
+                <option value="true">{t('settings.leaveIsPaidYes')}</option>
+                <option value="false">{t('settings.leaveIsPaidNo')}</option>
+              </SelectDropdown>
+            </FormField>
+
+            <FormField
               label={t('settings.leaveFieldDefaultDays')}
               htmlFor={`${idPrefix}-days`}
-              required
-              helperText={t('settings.leaveFieldDefaultDaysHelper')}
+              helperText={
+                form.is_paid
+                  ? t('settings.leaveFieldDefaultDaysHelper')
+                  : t('settings.leaveFieldDefaultDaysUnpaidHelper')
+              }
               error={fieldErrors.default_days}
             >
               <input
                 id={`${idPrefix}-days`}
                 type="number"
                 min="0"
-                step="1"
+                max="365"
+                step="0.5"
                 className="input-control"
-                value={form.default_days}
+                placeholder={form.is_paid ? t('settings.leaveFieldMaxDaysPlaceholder') : '0'}
+                value={form.is_paid ? form.default_days : '0'}
                 onChange={(event) => handleFieldChange('default_days', event.target.value)}
-                disabled={saving}
+                disabled={saving || !form.is_paid}
                 aria-invalid={Boolean(fieldErrors.default_days)}
               />
             </FormField>
 
-            <FormField label={t('settings.leaveFieldUnpaid')} htmlFor={`${idPrefix}-unpaid`}>
-              <SelectDropdown
-                id={`${idPrefix}-unpaid`}
+            <FormField
+              label={t('settings.leaveFieldMaxDays')}
+              htmlFor={`${idPrefix}-max`}
+              helperText={t('settings.leaveFieldMaxDaysHelper')}
+              error={fieldErrors.max_days}
+            >
+              <input
+                id={`${idPrefix}-max`}
+                type="number"
+                min="0"
+                max="366"
+                step="0.5"
                 className="input-control"
-                value={form.unpaid_mode}
-                onChange={(event) => handleFieldChange('unpaid_mode', event.target.value)}
+                placeholder={t('settings.leaveFieldMaxDaysPlaceholder')}
+                value={form.max_days}
+                onChange={(event) => handleFieldChange('max_days', event.target.value)}
                 disabled={saving}
-              >
-                <option value="none">{t('settings.leaveOptUnpaidNone')}</option>
-                <option value="limit">{t('settings.leaveOptUnpaidLimit')}</option>
-                <option value="unlimited">{t('settings.leaveOptUnpaidUnlimited')}</option>
-              </SelectDropdown>
+                aria-invalid={Boolean(fieldErrors.max_days)}
+              />
             </FormField>
-
-            {form.unpaid_mode === 'limit' && (
-              <FormField
-                label={t('settings.leaveFieldMaxDays')}
-                htmlFor={`${idPrefix}-max`}
-                required
-                helperText={t('settings.leaveFieldMaxDaysHelper')}
-                error={fieldErrors.max_days}
-              >
-                <input
-                  id={`${idPrefix}-max`}
-                  type="number"
-                  min="0"
-                  step="1"
-                  className="input-control"
-                  value={form.max_days}
-                  onChange={(event) => handleFieldChange('max_days', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.max_days)}
-                />
-              </FormField>
-            )}
 
             <FormField
               label={t('settings.leaveFieldCertDays')}
@@ -505,7 +594,9 @@ export default function LeaveTypesTab({ onSuccess }) {
         title={t('settings.leaveDeleteTitle')}
         description={
           deleteTarget
-            ? t('settings.leaveDeleteDesc', { name: deleteTarget.name })
+            ? t('settings.leaveDeleteDesc', {
+                name: getLeaveTypeDisplayName(deleteTarget, lang, t),
+              })
             : ''
         }
         variant="danger"
