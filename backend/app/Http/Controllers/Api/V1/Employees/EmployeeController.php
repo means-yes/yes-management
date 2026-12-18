@@ -9,6 +9,7 @@ use App\Http\Resources\Employees\EmployeeListResource;
 use App\Models\Company;
 use App\Models\Employee;
 use App\Models\Employment;
+use App\Models\Role;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Employees\EmployeeOptions;
@@ -68,6 +69,8 @@ class EmployeeController extends Controller
                     ->where('first_name_th', 'like', "%{$search}%")->orWhere('last_name_th', 'like', "%{$search}%")
                     ->orWhere('first_name_en', 'like', "%{$search}%")->orWhere('last_name_en', 'like', "%{$search}%")
                     ->orWhere('nickname_th', 'like', "%{$search}%")))))
+            // เรียงตาม role ของบัญชีสูงไปต่ำเหมือนหน้าบัญชีผู้ใช้ คนที่ยังไม่มีบัญชีอยู่ท้าย แล้วตามรหัสพนักงาน (ผู้ใช้สั่ง 18 ธ.ค. 2569 · test-plan EO1)
+            ->orderByRaw(Role::rankSql('(SELECT users.role_id FROM users WHERE users.employee_id = employees.id LIMIT 1)'))
             ->orderBy('employee_code')
             ->paginate($request->integer('per_page', 20))
             ->withQueryString();

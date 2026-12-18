@@ -1315,7 +1315,7 @@
                 }
               ]
             },
-            "description": "HR, Admin, SA · HR และ Admin เห็นเฉพาะบริษัทตน SA เห็นทั้ง 2 บริษัท · กรองด้วย q (อีเมลหรือรหัสพนักงาน), role (SA/ADMIN/HR/LEAD/EMP), status (active/pending_setup/disabled) · แบ่งหน้าละ 20 · ฟิลด์ can และ assignable_roles บอกหน้าจอว่าผู้ใช้ปัจจุบันทำอะไรกับบัญชีนั้นได้ · email_verified = verified / pending"
+            "description": "HR, Admin, SA · HR และ Admin เห็นเฉพาะบริษัทตน SA เห็นทั้ง 2 บริษัท · กรองด้วย q (อีเมล รหัสพนักงาน ชื่อ-นามสกุลหรือชื่อเล่นไทย/อังกฤษ), role (SA/ADMIN/HR/LEAD/EMP), status (active/pending_setup/disabled) · แบ่งหน้าละ 20 (per_page 5–100) · company_id กรองตามบริษัทที่ Backend (UL3; HR/Admin กรองได้เฉพาะบริษัทของตน) · เรียงตาม role สูงไปต่ำ (SA → ADMIN → HR → LEAD → EMP) แล้วตามอีเมล · full_name = ชื่อ-นามสกุลภาษาไทย (null ถ้ายังไม่มีข้อมูลพนักงาน) · ฟิลด์ can และ assignable_roles บอกหน้าจอว่าผู้ใช้ปัจจุบันทำอะไรกับบัญชีนั้นได้ · email_verified = verified / pending · test-plan UL1, UL2"
           },
           "response": [
             {
@@ -6063,7 +6063,7 @@
                 }
               ]
             },
-            "description": "SA, Admin, HR (เฉพาะบริษัทตน) และ Lead (เฉพาะทีมตน ไม่มี masked_document_no) · Employee ได้ 403 · status ค่าเริ่มต้น active · q ค้นรหัส ชื่อ ชื่อเล่น อีเมล · meta.summary = ตัวเลขสรุปในขอบเขตที่เห็น (ก่อนกรองสถานะและประเภท)"
+            "description": "SA, Admin, HR (เฉพาะบริษัทตน) และ Lead (เฉพาะทีมตน ไม่มี masked_document_no) · Employee ได้ 403 · status ค่าเริ่มต้น active · q ค้นรหัส ชื่อ ชื่อเล่น อีเมล · meta.summary = ตัวเลขสรุปในขอบเขตที่เห็น (ก่อนกรองสถานะและประเภท) · เรียงตาม role ของบัญชีสูงไปต่ำ (SA → ADMIN → HR → LEAD → EMP · ไม่มีบัญชีอยู่ท้าย) แล้วตามรหัสพนักงาน (test-plan EO1)"
           },
           "response": [
             {

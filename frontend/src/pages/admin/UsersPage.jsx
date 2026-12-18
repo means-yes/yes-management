@@ -22,31 +22,58 @@ import './users.css'
 const GENERAL_ROLE_OPTIONS = [ROLES.EMP, ROLES.LEAD]
 const ALL_ROLE_OPTIONS = [ROLES.SA, ROLES.ADMIN, ROLES.HR, ROLES.LEAD, ROLES.EMP]
 
-function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
+// ลำดับ role จากสูงไปต่ำ ใช้เรียงรายชื่อในหน้าต่างกำหนด Role ระดับสูง (ตรงกับลำดับของตารางที่ Backend เรียงให้)
+const ROLE_RANK = { SA: 1, ADMIN: 2, HR: 3, LEAD: 4, EMP: 5 }
+
+/** ข้อความค้นหา: ชื่อ รหัสพนักงาน อีเมล และบริษัท ไม่สนตัวพิมพ์เล็กใหญ่ */
+function matchesAccount(account, query) {
+  if (!query) return true
+  const haystack = [account.full_name, account.employee_code, account.email, account.company_name]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => haystack.includes(word))
+}
+
+function PrivilegedRoleModal({ users, loadingUsers, initialUserId, onClose, onSaved }) {
   const { t } = useLang()
   const titleId = useId()
-  const userSelectId = useId()
+  const userSearchId = useId()
   const roleSelectId = useId()
-  const scopeSelectId = useId()
+  const scopeId = useId()
   const reasonId = useId()
   const guardId = useId()
 
-  const activeUsers = users.filter((u) => u.is_active)
-  const defaultId = initialUserId
-    ? String(initialUserId)
-    : activeUsers[0]?.id
-      ? String(activeUsers[0].id)
-      : ''
-  const initialAccount = activeUsers.find((u) => String(u.id) === defaultId)
-
-  const [selectedUserId, setSelectedUserId] = useState(defaultId)
-  const [selectedRole, setSelectedRole] = useState(
-    initialAccount && ['SA', 'ADMIN', 'HR'].includes(initialAccount.role)
-      ? initialAccount.role
-      : ROLES.ADMIN,
+  const activeUsers = users
+    .filter((u) => u.is_active)
+    .sort(
+      (a, b) =>
+        (ROLE_RANK[a.role] ?? 9) - (ROLE_RANK[b.role] ?? 9) ||
+        String(a.full_name || a.email).localeCompare(String(b.full_name || b.email), 'th'),
+    )
+  // ไม่เลือกบัญชีให้ล่วงหน้า (เดิมเลือกคนแรกของรายการ เสี่ยงกำหนดสิทธิ์ผิดคน) ยกเว้นเปิดจากปุ่มของแถวนั้น
+  const [selectedUserId, setSelectedUserId] = useState(initialUserId ? String(initialUserId) : '')
+  const selectedAccount = activeUsers.find((u) => String(u.id) === selectedUserId) ?? null
+  const [query, setQuery] = useState('')
+  const [roleFilter, setRoleFilter] = useState('')
+  const [companyFilter, setCompanyFilter] = useState('')
+  const companyOptions = [...new Set(activeUsers.map((u) => u.company_name).filter(Boolean))].sort()
+  const results = activeUsers.filter(
+    (u) =>
+      (!roleFilter || u.role === roleFilter) &&
+      (!companyFilter || u.company_name === companyFilter) &&
+      matchesAccount(u, query.trim()),
   )
-  const [companyScope, setCompanyScope] = useState(
-    initialAccount?.role === ROLES.SA ? 'ALL' : 'C1',
+
+  // เปิดจากปุ่มของแถวที่เป็น SA / Admin / HR อยู่แล้ว เริ่มที่ role เดิม นอกนั้นเริ่มที่ Admin
+  const [selectedRole, setSelectedRole] = useState(() =>
+    selectedAccount && [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(selectedAccount.role)
+      ? selectedAccount.role
+      : ROLES.ADMIN,
   )
   const [reason, setReason] = useState('')
   const [confirmed, setConfirmed] = useState(false)
@@ -69,9 +96,9 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
     setError(null)
     setSubmitting(true)
     try {
+      // ไม่ส่งขอบเขตบริษัท: Backend ใช้บริษัทที่บัญชีสังกัดเป็นขอบเขตของ Admin / HR และ Super admin ดูแลทุกบริษัท (ADR-0006)
       const response = await updateUserRole(Number(selectedUserId), {
         role_code: selectedRole,
-        company_scope: selectedRole === ROLES.SA ? 'ALL' : companyScope,
         reason: reason.trim(),
       })
       onSaved(response?.message || t('users.privModal.savedFallback'))
@@ -108,20 +135,97 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
         <form className="priv-modal-body" onSubmit={handleSubmit} noValidate>
           {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
 
-          <FormField label={t('users.privModal.selectUser')} htmlFor={userSelectId} required>
-            <SelectDropdown
-              id={userSelectId}
-              className="input-control"
-              value={selectedUserId}
-              onChange={(event) => setSelectedUserId(event.target.value)}
-              disabled={submitting || activeUsers.length === 0}
-            >
-              {activeUsers.map((account) => (
-                <option key={account.id} value={String(account.id)}>
-                  {account.employee_code} — {account.full_name} ({ROLE_LABELS[account.role] || account.role})
-                </option>
-              ))}
-            </SelectDropdown>
+          <FormField label={t('users.privModal.selectUser')} htmlFor={userSearchId} required>
+            <div className="priv-picker">
+              <div className="priv-picker__toolbar">
+                <input
+                  id={userSearchId}
+                  type="search"
+                  className="input-control"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t('users.privModal.searchPlaceholder')}
+                  autoComplete="off"
+                  disabled={submitting}
+                />
+                {companyOptions.length > 1 && (
+                  <SelectDropdown
+                    className="input-control priv-picker__company"
+                    value={companyFilter}
+                    onChange={(event) => setCompanyFilter(event.target.value)}
+                    disabled={submitting}
+                    aria-label={t('users.privModal.filterCompanyAll')}
+                  >
+                    <option value="">{t('users.privModal.filterCompanyAll')}</option>
+                    {companyOptions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </SelectDropdown>
+                )}
+              </div>
+              <div className="priv-picker__chips" role="group" aria-label={t('users.privModal.filterRoleAria')}>
+                {['', ...ALL_ROLE_OPTIONS].map((code) => (
+                  <button
+                    key={code || 'all'}
+                    type="button"
+                    className={`priv-chip ${roleFilter === code ? 'priv-chip--active' : ''}`}
+                    aria-pressed={roleFilter === code}
+                    onClick={() => setRoleFilter(code)}
+                    disabled={submitting}
+                  >
+                    {code ? ROLE_LABELS[code] : t('users.privModal.filterRoleAll')}
+                  </button>
+                ))}
+              </div>
+              <div className="priv-picker__count" aria-live="polite">
+                {loadingUsers
+                  ? t('users.privModal.loadingUsers')
+                  : t('users.privModal.resultCount', { count: results.length })}
+              </div>
+              <ul className="priv-picker__list" role="listbox" aria-label={t('users.privModal.selectUser')}>
+                {!loadingUsers && results.length === 0 && (
+                  <li className="priv-picker__empty">{t('users.privModal.noResult')}</li>
+                )}
+                {results.map((account) => {
+                  const selected = String(account.id) === selectedUserId
+                  return (
+                    <li key={account.id} role="option" aria-selected={selected}>
+                      <button
+                        type="button"
+                        className={`priv-option ${selected ? 'priv-option--selected' : ''}`}
+                        onClick={() => setSelectedUserId(String(account.id))}
+                        disabled={submitting}
+                      >
+                        <span className="priv-option__main">
+                          <span className="priv-option__name">{account.full_name || account.email}</span>
+                          <span className="priv-option__meta">
+                            {[account.employee_code, account.email, account.company_name || t('users.privModal.noCompany')]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </span>
+                        <span className="priv-option__role">{ROLE_LABELS[account.role] || account.role}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              <div className={`priv-picker__selected ${selectedAccount ? '' : 'priv-picker__selected--empty'}`}>
+                {selectedAccount ? (
+                  <>
+                    <span className="priv-picker__selected-label">{t('users.privModal.selectedLabel')}</span>
+                    <strong>{selectedAccount.full_name || selectedAccount.email}</strong>
+                    <span>
+                      {selectedAccount.employee_code} · {ROLE_LABELS[selectedAccount.role] || selectedAccount.role}
+                    </span>
+                  </>
+                ) : (
+                  t('users.privModal.noneSelected')
+                )}
+              </div>
+            </div>
           </FormField>
 
           <div className="pw-form-grid">
@@ -130,11 +234,7 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
                 id={roleSelectId}
                 className="input-control"
                 value={selectedRole}
-                onChange={(event) => {
-                  const next = event.target.value
-                  setSelectedRole(next)
-                  if (next === ROLES.SA) setCompanyScope('ALL')
-                }}
+                onChange={(event) => setSelectedRole(event.target.value)}
                 disabled={submitting}
               >
                 {ALL_ROLE_OPTIONS.map((code) => (
@@ -145,22 +245,30 @@ function PrivilegedRoleModal({ users, initialUserId, onClose, onSaved }) {
               </SelectDropdown>
             </FormField>
 
-            <FormField
-              label={t('users.privModal.selectScope')}
-              htmlFor={scopeSelectId}
-              required
-            >
-              <SelectDropdown
-                id={scopeSelectId}
-                className="input-control"
-                value={selectedRole === ROLES.SA ? 'ALL' : companyScope}
-                onChange={(event) => setCompanyScope(event.target.value)}
-                disabled={submitting || selectedRole === ROLES.SA}
-              >
-                <option value="ALL">{t('users.privModal.scopeAll')}</option>
-                <option value="C1">C1</option>
-                <option value="C2">C2</option>
-              </SelectDropdown>
+            {/* ขอบเขตบริษัทเป็นผลจาก role กับบริษัทที่บัญชีสังกัด ไม่ใช่ค่าที่เลือกเอง จึงแสดงแบบอ่านอย่างเดียว */}
+            <FormField label={t('users.privModal.selectScope')} htmlFor={scopeId}>
+              <div id={scopeId} className="priv-scope" aria-live="polite">
+                {!selectedAccount ? (
+                  <span className="priv-scope__hint">{t('users.privModal.scopePickUser')}</span>
+                ) : (
+                  <>
+                    <strong className="priv-scope__value">
+                      {selectedRole === ROLES.SA
+                        ? t('users.privModal.scopeAllCompanies')
+                        : selectedAccount.company_name || t('users.privModal.noCompany')}
+                    </strong>
+                    <span className="priv-scope__hint">
+                      {selectedRole === ROLES.SA
+                        ? t('users.privModal.scopeSaHint')
+                        : selectedRole === ROLES.LEAD
+                          ? t('users.privModal.scopeLeadHint')
+                          : selectedRole === ROLES.EMP
+                            ? t('users.privModal.scopeEmpHint')
+                            : t('users.privModal.scopeCompanyHint')}
+                    </span>
+                  </>
+                )}
+              </div>
             </FormField>
           </div>
 
@@ -230,6 +338,7 @@ export default function UsersPage() {
 
   const [users, setUsers] = useState([])
   const [allActiveUsers, setAllActiveUsers] = useState([])
+  const [loadingAllUsers, setLoadingAllUsers] = useState(false)
   const [meta, setMeta] = useState({
     current_page: 1,
     last_page: 1,
@@ -291,17 +400,8 @@ export default function UsersPage() {
     })
       .then((response) => {
         if (cancelled) return
-        let rows = response?.data || []
-        if (isSuperAdmin && companyFilter) {
-          const targetId = Number(companyFilter)
-          const targetComp = companies.find((c) => Number(c.id) === targetId)
-          rows = rows.filter(
-            (u) =>
-              Number(u.company_id) === targetId ||
-              Number(u.company?.id) === targetId ||
-              (targetComp && u.company_name === targetComp.name),
-          )
-        }
+        // Backend กรองบริษัทจาก company_id แล้ว (test-plan UL3) จึงไม่กรองซ้ำฝั่งหน้าจอ
+        const rows = response?.data || []
         const rawMeta = response?.meta || {}
         const fallbackSummary = {
           total: rawMeta.total ?? rows.length,
@@ -336,16 +436,28 @@ export default function UsersPage() {
     }
   }, [search, companyFilter, companies, isSuperAdmin, roleFilter, verifyFilter, activeFilter, page, reloadTick, updateNavBadge])
 
+  // รายชื่อทั้งหมดสำหรับหน้าต่างกำหนด Role ระดับสูง: Backend ให้สูงสุด 100 ต่อหน้า จึงโหลดทีละหน้าจนครบ
+  // (เดิมขอ per_page=200 แล้วได้ 422 รายชื่อในหน้าต่างจึงว่าง)
   useEffect(() => {
     if (!isSuperAdmin || !showPrivilegedModal) return undefined
     let cancelled = false
-    listUsers({ active: 'active', page: 1, per_page: 200 })
-      .then((res) => {
-        if (!cancelled && Array.isArray(res?.data)) {
-          setAllActiveUsers(res.data)
+    async function loadAll() {
+      setLoadingAllUsers(true)
+      const rows = []
+      try {
+        for (let p = 1; p <= 20; p += 1) {
+          const res = await listUsers({ active: 'active', page: p, per_page: 100 })
+          rows.push(...(res?.data || []))
+          if (p >= (res?.meta?.last_page || 1)) break
         }
-      })
-      .catch(() => {})
+        if (!cancelled) setAllActiveUsers(rows)
+      } catch {
+        // รายการว่างพร้อมข้อความ "ไม่พบบัญชี" ผู้ใช้ปิดแล้วเปิดใหม่เพื่อโหลดอีกครั้งได้
+      } finally {
+        if (!cancelled) setLoadingAllUsers(false)
+      }
+    }
+    loadAll()
     return () => {
       cancelled = true
     }
@@ -796,6 +908,7 @@ export default function UsersPage() {
         <PrivilegedRoleModal
           key={privilegedModalUserId ?? 'new'}
           users={allActiveUsers.length > 0 ? allActiveUsers : users}
+          loadingUsers={loadingAllUsers}
           initialUserId={privilegedModalUserId}
           onClose={() => {
             setShowPrivilegedModal(false)

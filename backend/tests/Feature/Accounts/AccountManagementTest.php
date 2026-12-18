@@ -3,6 +3,7 @@
 namespace Tests\Feature\Accounts;
 
 use App\Models\Company;
+use App\Models\EmployeeProfile;
 use App\Models\Role;
 use App\Models\User;
 use App\Notifications\AccountSetupNotification;
@@ -91,6 +92,15 @@ class AccountManagementTest extends AuthTestCase
             $this->as($who)->postJson('/api/v1/accounts/'.$this->id('empB').'/deactivate')->assertStatus(404);
         }
         $this->assertTrue($this->users['empB']->fresh()->is_active);
+    }
+
+    /** UL3: ตัวกรองบริษัทกรองที่ Backend และไม่เปิดให้ HR เห็นบริษัทอื่น */
+    public function test_ul3_company_filter(): void
+    {
+        $emails = collect($this->as('sa')->getJson('/api/v1/accounts?company_id='.$this->companyB->id)->assertOk()->json('data'))->pluck('email')->sort()->values();
+        $this->assertEquals(['empB@example.com', 'hrB@example.com'], $emails->all());
+
+        $this->as('hr')->getJson('/api/v1/accounts?company_id='.$this->companyB->id)->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_super_admin_sees_both_companies(): void
@@ -209,6 +219,45 @@ class AccountManagementTest extends AuthTestCase
         $this->as('sa')->getJson('/api/v1/accounts?q=empB')->assertOk()->assertJsonCount(1, 'data');
         User::factory()->pendingSetup()->forCompany($this->companyA)->create();
         $this->as('sa')->getJson('/api/v1/accounts?status=pending_setup')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    /** UL1 ค้นหาจากชื่อ-นามสกุลและชื่อเล่น (ไทย/อังกฤษ) และรายการส่ง full_name ให้หน้าจอ */
+    public function test_ul1_search_by_employee_name_and_full_name_is_returned(): void
+    {
+        EmployeeProfile::create([
+            'employee_id' => $this->users['empB']->employee_id, 'nationality_type' => 'thai', 'title_prefix' => 'นาย',
+            'first_name_th' => 'สมชาย', 'last_name_th' => 'ใจดี', 'first_name_en' => 'Somchai', 'last_name_en' => 'Jaidee',
+            'nickname_th' => 'ชาย', 'nickname_en' => 'Chai', 'birth_date' => '1995-01-01', 'gender' => 'male',
+        ]);
+
+        foreach (['สมชาย', 'ใจดี', 'jaidee', 'Chai'] as $term) {
+            $this->as('sa')->getJson('/api/v1/accounts?q='.urlencode($term))->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.email', 'empB@example.com')
+                ->assertJsonPath('data.0.full_name', 'สมชาย ใจดี');
+        }
+        // บัญชีที่ยังไม่มีข้อมูลหน้า 1 ได้ full_name เป็น null (หน้าจอใช้อีเมลแทน) · HR บริษัท A ค้นชื่อคนบริษัท B ไม่เจอ
+        $this->as('sa')->getJson('/api/v1/accounts?q=hrB')->assertJsonPath('data.0.full_name', null);
+        $this->as('hr')->getJson('/api/v1/accounts?q='.urlencode('สมชาย'))->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    /** UL2 รายการเรียงตาม role สูงไปต่ำ (SA → Admin → HR → Lead → Employee) แล้วตามอีเมล */
+    public function test_ul2_accounts_are_ordered_by_role_rank_then_email(): void
+    {
+        User::factory()->withRole(Role::SUPER_ADMIN)->forCompany($this->companyB)->create(['email' => 'zz-sa@example.com']);
+        User::factory()->withRole(Role::EMPLOYEE)->forCompany($this->companyA)->create(['email' => 'aa-emp@example.com']);
+
+        $rows = collect($this->as('sa')->getJson('/api/v1/accounts?per_page=100')->assertOk()->json('data'));
+
+        $this->assertSame(
+            ['SA', 'SA', 'ADMIN', 'HR', 'HR', 'LEAD', 'EMP', 'EMP', 'EMP'],
+            $rows->pluck('role.code')->all(),
+        );
+        $this->assertSame(
+            ['sa@example.com', 'zz-sa@example.com', 'admin@example.com', 'hr@example.com', 'hrB@example.com',
+                'lead@example.com', 'aa-emp@example.com', 'emp@example.com', 'empB@example.com'],
+            $rows->pluck('email')->all(),
+        );
     }
 
     public function test_summary_counts_every_visible_account_not_only_current_page(): void

@@ -243,7 +243,7 @@ export default function AppLayout({ title, subtitle, children }) {
         .catch(() => {})
 
       // 2. บัญชีรอยืนยันอีเมล (unverified) จาก /v1/accounts summary ตรงกับหน้า Users
-      listUsers({ page: 1, per_page: 1 })
+      listUsers({ page: 1, per_page: 5 })
         .then((res) => {
           if (!active) return
           const unverified = res?.meta?.summary?.unverified
