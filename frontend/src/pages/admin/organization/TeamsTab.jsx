@@ -6,6 +6,7 @@ import { ConfirmDialog,
   ErrorMessage,
   FormField,
   StatusBadge, SelectDropdown } from '../../../components/common/index.js'
+import OrgFormDialog from './OrgFormDialog.jsx'
 import TabFilterBar from './TabFilterBar.jsx'
 import '../organization.css'
 import '../users.css'
@@ -145,10 +146,12 @@ export default function TeamsTab({
   const [saving, setSaving] = useState(false)
   const [busyTeamId, setBusyTeamId] = useState(null)
   const [editingId, setEditingId] = useState(null)
+  // error ของการลบและเปลี่ยนหัวหน้าทีมในตารางแสดงในหน้า · error ของฟอร์มแสดงใน pop up
   const [error, setError] = useState(null)
+  const [formError, setFormError] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
-  const fieldErrors = error?.errors || {}
+  const fieldErrors = formError?.errors || {}
   const activeCompanyId = companyId || defaultCompanyId
   const candidatesForForm = leadCandidates.filter(
     (c) => String(c.company_id) === String(activeCompanyId),
@@ -159,7 +162,7 @@ export default function TeamsTab({
     setCompanyId(defaultCompanyId)
     setName('')
     setLeadEmployeeId('')
-    setError(null)
+    setFormError(null)
     setFormOpen(true)
   }
 
@@ -168,7 +171,7 @@ export default function TeamsTab({
     setCompanyId(team.company_id ? String(team.company_id) : defaultCompanyId)
     setName(team.name || '')
     setLeadEmployeeId(team.lead_employee_id ? String(team.lead_employee_id) : '')
-    setError(null)
+    setFormError(null)
     setFormOpen(true)
   }
 
@@ -177,13 +180,13 @@ export default function TeamsTab({
     setEditingId(null)
     setName('')
     setLeadEmployeeId('')
-    setError(null)
+    setFormError(null)
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
     setSaving(true)
-    setError(null)
+    setFormError(null)
     try {
       const payload = {
         company_id: activeCompanyId ? Number(activeCompanyId) : null,
@@ -196,7 +199,7 @@ export default function TeamsTab({
       closeForm()
       onChanged(response?.message || t('organization.teamSaveSuccess'))
     } catch (err) {
-      setError(err)
+      setFormError(err)
     } finally {
       setSaving(false)
     }
@@ -346,11 +349,16 @@ export default function TeamsTab({
 
       {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
 
-      {formOpen && (
-        <form className="inline-form-box" onSubmit={handleSubmit} noValidate>
-          <div className="inline-form-box__title">{t('organization.addTeamTitle')}</div>
+      <OrgFormDialog
+        open={formOpen}
+        title={editingId ? t('organization.editTeamTitle') : t('organization.addTeamTitle')}
+        busy={saving}
+        onClose={closeForm}
+      >
+        <form onSubmit={handleSubmit} noValidate>
+          {formError && <ErrorMessage error={formError} showCode onDismiss={() => setFormError(null)} />}
 
-          <div className="org-form-grid org-form-grid--3">
+          <div className="org-form-grid">
             <FormField
               label={t('organization.companyBranchLabel')}
               htmlFor="tf-company"
@@ -388,43 +396,40 @@ export default function TeamsTab({
               />
             </FormField>
 
-            <FormField
-              label={t('organization.teamLeadFieldLabel')}
-              htmlFor="tf-lead"
-              error={fieldErrors.lead_employee_id}
-            >
-              <SelectDropdown
-                id="tf-lead"
-                className="input-control"
-                value={leadEmployeeId}
-                onChange={(event) => setLeadEmployeeId(event.target.value)}
-                disabled={saving}
+            <div className="org-field--full">
+              <FormField
+                label={t('organization.teamLeadFieldLabel')}
+                htmlFor="tf-lead"
+                error={fieldErrors.lead_employee_id}
               >
-                <option value="">{t('organization.noLeadOption')}</option>
-                {candidatesForForm.map((cand) => (
-                  <option key={cand.id} value={String(cand.id)}>
-                    {cand.employee_code} {cand.full_name}
-                  </option>
-                ))}
-              </SelectDropdown>
-            </FormField>
+                <SelectDropdown
+                  id="tf-lead"
+                  className="input-control"
+                  value={leadEmployeeId}
+                  onChange={(event) => setLeadEmployeeId(event.target.value)}
+                  disabled={saving}
+                >
+                  <option value="">{t('organization.noLeadOption')}</option>
+                  {candidatesForForm.map((cand) => (
+                    <option key={cand.id} value={String(cand.id)}>
+                      {cand.employee_code} {cand.full_name}
+                    </option>
+                  ))}
+                </SelectDropdown>
+              </FormField>
+            </div>
           </div>
 
-          <div className="org-form-actions">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={closeForm}
-              disabled={saving}
-            >
+          <div className="dialog-panel__actions">
+            <button type="button" className="btn btn-secondary" onClick={closeForm} disabled={saving}>
               {t('organization.cancelBtn')}
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? t('organization.savingBtn') : t('organization.saveTeamBtn')}
             </button>
           </div>
         </form>
-      )}
+      </OrgFormDialog>
 
       <DataTable
         columns={columns}

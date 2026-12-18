@@ -13,7 +13,7 @@ class Company extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'branch', 'address', 'phone'];
+    protected $fillable = ['name', 'branch', 'address', 'phone', 'email'];
 
     public function employeeOrgs(): HasMany
     {

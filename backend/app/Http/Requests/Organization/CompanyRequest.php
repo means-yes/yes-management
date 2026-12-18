@@ -24,6 +24,8 @@ class CompanyRequest extends FormRequest
             ],
             'address' => ['required', 'string', 'max:1000'],
             'phone' => ['required', 'string', 'max:50'],
+            // อีเมลบริษัทไม่บังคับกรอก (18 ธ.ค. 2569) · กรอกแล้วต้องเป็นรูปแบบอีเมล
+            'email' => ['nullable', 'email', 'max:255'],
         ];
     }
 
@@ -35,6 +37,7 @@ class CompanyRequest extends FormRequest
             'branch.unique' => 'บริษัทนี้มีสาขาชื่อนี้อยู่แล้ว',
             'address.required' => 'กรุณาระบุที่อยู่บริษัทหรือสาขา',
             'phone.required' => 'กรุณาระบุเบอร์ติดต่อที่ทำงาน',
+            'email.email' => 'รูปแบบอีเมลบริษัทไม่ถูกต้อง',
             '*.max' => 'ข้อความยาวเกินกำหนด',
         ];
     }

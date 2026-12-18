@@ -44,6 +44,45 @@
   grid-column: 1 / -1;
 }
 
+/* Pop up ฟอร์มเพิ่ม / แก้ไขของหน้าองค์กร (OrgFormDialog · 18 ธ.ค. 2569)
+   ใช้ 2 คลาสเพื่อชนะ max-width ของ .dialog-panel ทั้งจอใหญ่และจอมือถือ */
+.dialog-panel.org-dialog--md {
+  max-width: 640px;
+}
+
+.dialog-panel.org-dialog--xl {
+  max-width: 1120px;
+}
+
+/* pop up จุด Check-in: ฟอร์มซ้าย แผนที่ปักหมุดขวา · จอแคบเรียงบนลงล่าง */
+.loc-dialog-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.loc-dialog-map {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.loc-dialog-map__hint {
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 1023px) {
+  .loc-dialog-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.loc-item__actions {
+  flex-shrink: 0;
+}
+
 .org-form-actions {
   display: flex;
   justify-content: flex-end;
@@ -133,17 +172,24 @@
 }
 
 /* แผนที่ Google Maps ปักหมุด GPS และวงกลมรัศมี (ORG-04) */
-/* แท็บจุด Check-in (จัดเรียงใหม่ 17 ธ.ค. 2569): ฟอร์มกับแผนที่แบ่งครึ่งเฉพาะจอกว้าง · จอแคบกว่านี้เรียงบนลงล่าง
-   เพื่อให้ช่องในฟอร์มยังวางคู่กันได้โดยป้ายไม่ตกบรรทัด */
-@media (max-width: 1279px) {
-  /* ใช้ 2 คลาสเพื่อชนะ .grid-2 ใน users.css ที่โหลดทีหลัง */
-  .grid-2.loc-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* แท็บจุด Check-in (ปรับ 18 ธ.ค. 2569): รายการจุดเต็มแถวด้านบน
+   ด้านล่างเป็นการ์ดเดียวเต็มความกว้าง: แผนที่ ระยะ Haversine แล้วตามด้วยเครื่องมือทดสอบและหมายเหตุ */
+.loc-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.loc-grid .org-form-actions {
-  margin-top: 12px;
+/* .sub-card เว้นระยะด้วย gap อยู่แล้ว ไม่ต้องมี margin-top ของ panel ซ้ำ */
+.loc-map-card .ctp {
+  margin-top: 0;
+}
+
+/* แผนที่กว้างเต็มแถวจึงเพิ่มความสูงไม่ให้ดูแบน (เฉพาะแผนที่หน้าแท็บ ไม่รวมแผนที่ใน pop up) */
+@media (min-width: 1024px) {
+  .loc-map-card .gmap-frame {
+    height: 400px;
+  }
 }
 
 .org-coords-hint {
@@ -152,6 +198,8 @@
 
 .gmap-frame {
   position: relative;
+  /* แยก stacking context: ชั้นของ Leaflet (z-index 400–1000) ต้องไม่ลอยทับ pop up (--z-modal) ที่เปิดอยู่ด้านบน */
+  isolation: isolate;
   width: 100%;
   height: 320px;
   border-radius: var(--radius-md);

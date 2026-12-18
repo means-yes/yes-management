@@ -15,6 +15,7 @@ let mockCompanies = [
     branch: 'สำนักงานใหญ่ (สุขุมวิท)',
     address: '99 อาคารตัวอย่าง ชั้น 12 ถ.สุขุมวิท เขตวัฒนา กรุงเทพฯ 10110',
     phone: '02-000-1100',
+    email: 'contact@company-one.example',
     employees_count: 28,
   },
   {
@@ -23,6 +24,7 @@ let mockCompanies = [
     branch: 'สาขารัชดา',
     address: '55 อาคารรัชดาตัวอย่าง ชั้น 5 เขตห้วยขวาง กรุงเทพฯ 10310',
     phone: '02-000-1150',
+    email: null,
     employees_count: 4,
   },
   {
@@ -31,6 +33,7 @@ let mockCompanies = [
     branch: 'สำนักงานใหญ่ (อโศก)',
     address: '88 อาคารอโศกตัวอย่าง ชั้น 8 เขตวัฒนา กรุงเทพฯ 10110',
     phone: '02-000-2200',
+    email: 'contact@company-two.example',
     employees_count: 18,
   },
 ]
@@ -124,6 +127,9 @@ function isValidIp(ip) {
 
 // ================= Companies / Branches (COMPANY) =================
 
+// อีเมลบริษัทไม่บังคับกรอก (18 ธ.ค. 2569) · Backend ตรวจด้วยกฎ email ของ Laravel ส่วนนี้ใช้เฉพาะโหมดข้อมูลจำลอง
+const MOCK_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 export async function listCompanies() {
   if (isDevMockEnabled) {
     await delay()
@@ -140,6 +146,7 @@ export async function createCompany(payload) {
     if (!payload.branch?.trim()) errors.branch = ['กรุณาระบุชื่อสาขา']
     if (!payload.phone?.trim()) errors.phone = ['กรุณาระบุเบอร์ติดต่อที่ทำงาน']
     if (!payload.address?.trim()) errors.address = ['กรุณาระบุที่อยู่บริษัทหรือสาขา']
+    if (payload.email && !MOCK_EMAIL_PATTERN.test(payload.email.trim())) errors.email = ['รูปแบบอีเมลบริษัทไม่ถูกต้อง']
     if (Object.keys(errors).length > 0) {
       throw new ApiError({
         status: 422,
@@ -155,6 +162,7 @@ export async function createCompany(payload) {
       branch: payload.branch.trim(),
       address: payload.address.trim(),
       phone: payload.phone.trim(),
+      email: payload.email?.trim() || null,
       employees_count: 0,
     }
     mockCompanies = [...mockCompanies, created]
@@ -171,6 +179,7 @@ export async function updateCompany(id, payload) {
     if (!payload.branch?.trim()) errors.branch = ['กรุณาระบุชื่อสาขา']
     if (!payload.phone?.trim()) errors.phone = ['กรุณาระบุเบอร์ติดต่อที่ทำงาน']
     if (!payload.address?.trim()) errors.address = ['กรุณาระบุที่อยู่บริษัทหรือสาขา']
+    if (payload.email && !MOCK_EMAIL_PATTERN.test(payload.email.trim())) errors.email = ['รูปแบบอีเมลบริษัทไม่ถูกต้อง']
     if (Object.keys(errors).length > 0) {
       throw new ApiError({
         status: 422,
@@ -190,6 +199,7 @@ export async function updateCompany(id, payload) {
       branch: payload.branch.trim(),
       address: payload.address.trim(),
       phone: payload.phone.trim(),
+      email: payload.email?.trim() || null,
     }
     mockCompanies = mockCompanies.map((c) => (c.id === Number(id) ? updated : c))
     return { data: { ...updated }, message: 'แก้ไขข้อมูลบริษัทและสาขาเรียบร้อยแล้ว' }

@@ -61,6 +61,37 @@ class CompanyTest extends OrganizationTestCase
         $this->assertSame($this->companyB->id, $log->company_id);
     }
 
+    public function test_ce1_company_email_is_optional_and_can_be_added_and_edited(): void
+    {
+        // ไม่ส่งหรือส่งค่าว่าง = บันทึกได้ และเก็บเป็น NULL
+        $this->as('sa')->postJson('/api/v1/companies', $this->payload())
+            ->assertCreated()->assertJsonPath('data.email', null);
+        $this->as('sa')->postJson('/api/v1/companies', $this->payload(['branch' => 'สาขาบางนา', 'email' => '']))
+            ->assertCreated()->assertJsonPath('data.email', null);
+
+        $created = $this->as('sa')->postJson('/api/v1/companies', $this->payload(['branch' => 'สาขาสีลม', 'email' => 'hr@company.example']))
+            ->assertCreated()->assertJsonPath('data.email', 'hr@company.example');
+
+        // แก้อีเมลบริษัทเดิมได้ และบันทึกค่าเก่า/ใหม่ใน AUDIT_LOG
+        $this->as('sa')->putJson("/api/v1/companies/{$this->companyB->id}", $this->payload([
+            'name' => $this->companyB->name, 'branch' => $this->companyB->branch, 'email' => 'contact@b.example',
+        ]))->assertOk()->assertJsonPath('data.email', 'contact@b.example');
+        $this->assertDatabaseHas('companies', ['id' => $this->companyB->id, 'email' => 'contact@b.example']);
+        $log = AuditLog::where('target_table', 'COMPANY')->where('action', 'update')->sole();
+        $this->assertSame('contact@b.example', $log->new_values['email']);
+
+        $this->as('sa')->getJson('/api/v1/companies/'.$created->json('data.id'))
+            ->assertOk()->assertJsonPath('data.email', 'hr@company.example');
+    }
+
+    public function test_ce2_invalid_company_email_is_rejected(): void
+    {
+        $this->as('sa')->postJson('/api/v1/companies', $this->payload(['email' => 'not-an-email']))
+            ->assertStatus(422)->assertJsonValidationErrors(['email'])
+            ->assertJsonPath('errors.email.0', 'รูปแบบอีเมลบริษัทไม่ถูกต้อง');
+        $this->assertDatabaseMissing('companies', ['branch' => 'สาขารัชดา']);
+    }
+
     public function test_company_with_employees_or_org_data_cannot_be_deleted(): void
     {
         $this->as('sa')->deleteJson("/api/v1/companies/{$this->companyA->id}")

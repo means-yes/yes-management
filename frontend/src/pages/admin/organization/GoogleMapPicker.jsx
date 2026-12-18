@@ -67,6 +67,8 @@ export default function GoogleMapPicker({
   employee,
   employeePass,
   officeLabel,
+  // false = แผนที่สำหรับดูและทดสอบ ลากหมุดจุด Check-in ไม่ได้ (หน้าแท็บจุด Check-in · 18 ธ.ค. 2569)
+  officeDraggable = true,
   mode,
   onPick,
 }) {
@@ -185,13 +187,14 @@ export default function GoogleMapPicker({
     const position = { lat: officeLat, lng: officeLng }
     marker.setPosition(position)
     marker.setTitle(officeLabel)
+    marker.setDraggable(officeDraggable)
     marker.setMap(map)
     circle.setCenter(position)
     circle.setRadius(Math.max(0, Number(radius) || 0))
     circle.setMap(Number(radius) > 0 ? map : null)
     const bounds = map.getBounds()
     if (!bounds || !bounds.contains(position)) map.panTo(position)
-  }, [status, officeLat, officeLng, radius, officeLabel])
+  }, [status, officeLat, officeLng, radius, officeLabel, officeDraggable])
 
   // อัปเดตหมุดมือถือทดสอบ (สีเขียว = อยู่ในรัศมี, สีแดง = นอกรัศมี)
   useEffect(() => {
@@ -237,6 +240,7 @@ export default function GoogleMapPicker({
           employee={empPoint}
           employeePass={employeePass}
           officeLabel={officeLabel}
+          officeDraggable={officeDraggable}
           mode={mode}
           onPick={onPick}
         />

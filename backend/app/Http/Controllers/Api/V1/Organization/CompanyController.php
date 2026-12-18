@@ -105,6 +105,6 @@ class CompanyController extends OrganizationController
 
     protected function auditFields(): array
     {
-        return ['name', 'branch', 'address', 'phone'];
+        return ['name', 'branch', 'address', 'phone', 'email'];
     }
 }

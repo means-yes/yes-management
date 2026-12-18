@@ -167,6 +167,7 @@
 | branch | varchar | ชื่อสาขา บริษัทเดียวมีได้หลาย branch | สำนักงานใหญ่ |
 | address | text | ที่อยู่บริษัท ใช้กรอกอัตโนมัติ | 99 ถ.สุขุมวิท กรุงเทพฯ 10110 |
 | phone | varchar | เบอร์บริษัท ใช้กรอกข้อมูลติดต่อที่ทำงาน | 02-123-4567 |
+| email | varchar | อีเมลบริษัท · ไม่บังคับกรอก NULL ได้ · กรอกแล้วต้องเป็นรูปแบบอีเมล **(เพิ่ม 18 ธ.ค.)** | contact@company.example |
 
 #### SYSTEM\_SETTING · หมวด A
 
@@ -744,6 +745,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - เพิ่ม (16 ธ.ค.): ผู้ดูแลโครงการตัดสินให้มีคำขอออกก่อนเวลา เพิ่มตาราง EARLY_LEAVE_REQUEST (รวมเป็น 33 ตาราง) และ APPROVAL_LOG.`request_type` เพิ่มค่า `early_leave` · ผู้อนุมัติคือ HR, Admin และ Super admin · ผลคือป้าย "ออกก่อนเวลา (อนุมัติแล้ว)" เท่านั้น · migration `2026_12_16_110000_create_early_leave_requests_table`
 - ปรับ (16 ธ.ค.): ผู้ดูแลโครงการสั่งให้ Super admin ลบพนักงานถาวรได้ APPROVAL_LOG.`actor_id` จึงเป็น NULL ได้และเป็น NULL เมื่อบัญชีถูกลบ (FK nullOnDelete) · รหัสของพนักงานที่ถูกลบถาวรนำไปใช้ใหม่ได้ · migration `2026_12_16_130000_make_approval_logs_actor_nullable`
 - เพิ่ม (17 ธ.ค.): ผู้ใช้สั่งทำ Feature 15 กระดานข้อเสนอแนะ (Feedback Board) เพิ่มหมวด F ตาราง FEEDBACK_POST และ FEEDBACK_REPLY (รวมเป็น 35 ตาราง) · กระดานใช้ร่วมกัน 2 บริษัท · ผู้ดูแลคือ Super admin, Admin และ HR · ลบจริงพร้อมคำตอบและบันทึก AUDIT_LOG (`target_table` = FEEDBACK_POST / FEEDBACK_REPLY) · migration `2026_12_17_100000_create_feedback_posts_table`, `2026_12_17_100100_create_feedback_replies_table`
+- เพิ่ม (18 ธ.ค.): ผู้ใช้สั่งเพิ่มอีเมลบริษัท COMPANY.`email` (varchar NULL ได้ · ไม่บังคับกรอก บริษัทเดิมเป็น NULL) · migration `2026_12_18_100000_add_email_to_companies_table`
 
 ภาพรายหมวด A–E ในเอกสารต้นฉบับอัปเดตเป็น 32 ตารางแล้ว (3 ธ.ค.) เหลือภาพรวมทั้งระบบที่ยังเป็นฉบับ 29 ตาราง
 

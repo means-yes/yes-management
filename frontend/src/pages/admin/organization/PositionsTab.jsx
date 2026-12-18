@@ -6,6 +6,7 @@ import { ConfirmDialog,
   ErrorMessage,
   FormField,
   StatusBadge, SelectDropdown } from '../../../components/common/index.js'
+import OrgFormDialog from './OrgFormDialog.jsx'
 import TabFilterBar from './TabFilterBar.jsx'
 import '../organization.css'
 import '../users.css'
@@ -31,17 +32,19 @@ export default function PositionsTab({
   const [companyId, setCompanyId] = useState(defaultCompanyId)
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
+  // error ของการลบแสดงในหน้า · error ของฟอร์มแสดงใน pop up
   const [error, setError] = useState(null)
+  const [formError, setFormError] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
-  const fieldErrors = error?.errors || {}
+  const fieldErrors = formError?.errors || {}
   const activeCompanyId = companyId || defaultCompanyId
 
   function openCreate() {
     setEditingId(null)
     setCompanyId(defaultCompanyId)
     setName('')
-    setError(null)
+    setFormError(null)
     setFormOpen(true)
   }
 
@@ -49,7 +52,7 @@ export default function PositionsTab({
     setEditingId(pos.id)
     setCompanyId(String(pos.company_id))
     setName(pos.name || '')
-    setError(null)
+    setFormError(null)
     setFormOpen(true)
   }
 
@@ -57,13 +60,13 @@ export default function PositionsTab({
     setFormOpen(false)
     setEditingId(null)
     setName('')
-    setError(null)
+    setFormError(null)
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
     setSaving(true)
-    setError(null)
+    setFormError(null)
     try {
       const payload = {
         company_id: activeCompanyId ? Number(activeCompanyId) : null,
@@ -75,7 +78,7 @@ export default function PositionsTab({
       closeForm()
       onChanged(response?.message || t('organization.positionSaveSuccess'))
     } catch (err) {
-      setError(err)
+      setFormError(err)
     } finally {
       setSaving(false)
     }
@@ -179,11 +182,14 @@ export default function PositionsTab({
 
       {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
 
-      {formOpen && (
-        <form className="inline-form-box" onSubmit={handleSubmit} noValidate>
-          <div className="inline-form-box__title">
-            {editingId ? t('organization.editPositionTitle') : t('organization.addPositionTitle')}
-          </div>
+      <OrgFormDialog
+        open={formOpen}
+        title={editingId ? t('organization.editPositionTitle') : t('organization.addPositionTitle')}
+        busy={saving}
+        onClose={closeForm}
+      >
+        <form onSubmit={handleSubmit} noValidate>
+          {formError && <ErrorMessage error={formError} showCode onDismiss={() => setFormError(null)} />}
 
           <div className="org-form-grid">
             <FormField
@@ -221,21 +227,16 @@ export default function PositionsTab({
             </FormField>
           </div>
 
-          <div className="org-form-actions">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={closeForm}
-              disabled={saving}
-            >
+          <div className="dialog-panel__actions">
+            <button type="button" className="btn btn-secondary" onClick={closeForm} disabled={saving}>
               {t('organization.cancelBtn')}
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? t('organization.savingBtn') : t('organization.savePositionBtn')}
             </button>
           </div>
         </form>
-      )}
+      </OrgFormDialog>
 
       <DataTable
         columns={columns}
