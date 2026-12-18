@@ -601,6 +601,7 @@ export default {
     checkInSuccess: 'Checked in successfully.',
     checkOutSuccess: 'Checked out successfully.',
     saving: 'Saving...',
+    locating: 'Locating...',
     checkInBtn: 'Check In',
     checkedInAt: 'Checked In ({time})',
     checkOutBtn: 'Check Out',

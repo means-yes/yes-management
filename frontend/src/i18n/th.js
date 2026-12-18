@@ -608,6 +608,7 @@ export default {
     checkInSuccess: 'บันทึกเวลาเข้างานเรียบร้อยแล้ว',
     checkOutSuccess: 'บันทึกเวลาออกงานเรียบร้อยแล้ว',
     saving: 'กำลังบันทึก...',
+    locating: 'กำลังค้นหาตำแหน่ง...',
     checkInBtn: 'เช็คอินเข้างาน',
     checkedInAt: 'เช็คอินแล้ว ({time} น.)',
     checkOutBtn: 'เช็คเอาต์ออกงาน',

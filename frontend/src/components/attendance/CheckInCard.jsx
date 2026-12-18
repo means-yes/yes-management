@@ -18,6 +18,9 @@ import { ConfirmDialog, DateInput, FormField, StatusBadge, Toast } from '../comm
 
 // พิกัดสดที่อ่านมาไม่เกินเวลานี้ใช้ส่ง check in ได้ทันทีโดยไม่ต้องอ่านใหม่ (ผู้ใช้เดินเข้ารัศมีแล้วกดได้เลย)
 const LIVE_POSITION_MAX_AGE_MS = 30000
+// ระหว่างที่ยังติดตามตำแหน่งอยู่ พิกัดที่คลาดไม่เกินค่านี้ใช้ได้แม้อายุเกิน LIVE_POSITION_MAX_AGE_MS
+// เพราะเครื่องที่วางนิ่ง (โดยเฉพาะ iPhone) ไม่ส่งพิกัดใหม่เมื่อตำแหน่งไม่เปลี่ยน เดิมจึงต้องอ่านพิกัดใหม่ทุกครั้งที่กด (แก้ความหน่วง 18 ธ.ค. 2569)
+const LIVE_POSITION_MAX_ACCURACY_M = 50
 
 /** 'HH:MM' หรือ 'HH:MM:SS' → วินาทีนับจากเที่ยงคืน · ใช้เทียบกับนาฬิกาเซิร์ฟเวอร์เพื่อเปิดปิดปุ่มตามกติกาบริษัท */
 function toSeconds(time) {
@@ -120,6 +123,8 @@ export default function CheckInCard({
   const [showConditionsModal, setShowConditionsModal] = useState(false)
   const [showCheckOutConfirm, setShowCheckOutConfirm] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
+  // กำลังอ่านพิกัดใหม่ตอนกด check in (ปุ่มแสดงข้อความค้นหาตำแหน่ง ผู้ใช้จะได้ไม่คิดว่าระบบค้างแล้วกดซ้ำ)
+  const [locating, setLocating] = useState(false)
   // เพิ่มค่าเพื่อเริ่มติดตามตำแหน่งใหม่ (เช่น หลังผู้ใช้เปิดสิทธิ์ตำแหน่งแล้วกดตรวจอีกครั้ง)
   const [watchKey, setWatchKey] = useState(0)
   // พิกัดล่าสุดสำหรับ handleCheckIn (อ่านจาก ref เพื่อไม่ต้องสร้าง callback ใหม่ทุกครั้งที่ตำแหน่งเปลี่ยน)
@@ -289,12 +294,20 @@ export default function CheckInCard({
       let pos = {}
       if (!isWfh) {
         const latest = latestPosRef.current
-        const fresh = latest?.at && Date.now() - latest.at <= LIVE_POSITION_MAX_AGE_MS
+        const fresh =
+          latest?.at &&
+          (Date.now() - latest.at <= LIVE_POSITION_MAX_AGE_MS ||
+            (needsGpsCheck && latest.accuracy_m <= LIVE_POSITION_MAX_ACCURACY_M))
         if (fresh) {
           // ใช้พิกัดสดล่าสุดทันที ไม่ต้องรออ่านใหม่
           pos = latest
         } else if (gpsRequired) {
-          pos = await getCurrentGpsPosition()
+          setLocating(true)
+          try {
+            pos = await getCurrentGpsPosition()
+          } finally {
+            setLocating(false)
+          }
           setGpsState({ status: 'ready', pos: { ...pos, at: Date.now() }, errorMessage: null })
         }
       }
@@ -309,7 +322,7 @@ export default function CheckInCard({
     } finally {
       setSubmitting(false)
     }
-  }, [onAttendanceUpdated, isWfh, gpsRequired, t])
+  }, [onAttendanceUpdated, isWfh, gpsRequired, needsGpsCheck, t])
 
   // check out ไม่ตรวจ Wi-Fi และ GPS (ยืนยัน 10 ธ.ค. 2569) จึงไม่ขอตำแหน่ง
   // กดได้ทุกเวลาหลัง check in และไม่ถามเหตุผล (16 ธ.ค. 2569) · ก่อนเวลาเลิกงาน Backend ติดป้ายออกก่อนเวลาเอง
@@ -507,7 +520,11 @@ export default function CheckInCard({
                   disabled={submitting}
                   onClick={handleCheckIn}
                 >
-                  {submitting ? t('checkInCard.saving') : t('checkInCard.checkInBtn')}
+                  {locating
+                    ? t('checkInCard.locating')
+                    : submitting
+                      ? t('checkInCard.saving')
+                      : t('checkInCard.checkInBtn')}
                 </button>
                 <button type="button" className="att-btn att-btn--secondary" disabled>
                   {t('checkInCard.checkOutBtn')}

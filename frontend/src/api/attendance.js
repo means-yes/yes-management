@@ -115,7 +115,9 @@ export function getCurrentGpsPosition() {
       return
     }
 
-    watchBestPosition()
+    // check in ใช้เกณฑ์ที่หยุดรอเร็วกว่าค่าเริ่มต้น (แก้ความหน่วง 18 ธ.ค. 2569): ในอาคารแทบไม่ได้ค่าคลาดไม่เกิน 10 เมตร
+    // จึงรอครบ 20 วินาทีทุกครั้ง · คลาดไม่เกิน 30 เมตรพอสำหรับรัศมี (ค่าเริ่มต้น 100 เมตร) · หน้าตั้งจุด check in ยังใช้ค่าเริ่มต้นที่แม่นกว่า
+    watchBestPosition({ targetAccuracyM: 30, stableSamples: 2, maxWaitMs: 10000 })
       .then((best) => {
         resolve({
           latitude: best.latitude,
