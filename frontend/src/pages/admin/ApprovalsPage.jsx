@@ -981,41 +981,61 @@ export default function ApprovalsPage() {
                 </div>
 
                 {detail.type === 'leave' ? (
-                  <div className="att-punch__times">
-                    <div className="att-punch__slot">
-                      <span className="att-punch__slot-label">
+                  <>
+                    {/* ประเภทลาเป็นข้อมูลหลักที่ผู้อนุมัติต้องเห็นก่อน จึงแสดงเป็นแถบหัวตัวใหญ่ */}
+                    <div className="apr-leave-hero">
+                      <span className="apr-leave-hero__label">{t('approvals.leaveTypeLabel')}</span>
+                      <span className="apr-leave-hero__type">
                         {getLeaveTypeDisplayName(
-                      { name: d.leave_type_name, name_en: d.leave_type_name_en },
-                      lang,
-                      t,
-                    )}{' '}
-                    · {leavePeriodLabel(d)}
-                      </span>
-                      <span className="att-punch__slot-value">
-                        {leaveDaysLabel(d)}
-                      </span>
-                      <span className="att-cell__sub">
-                        {formatDate(d.start_date)} – {formatDate(d.end_date)}
+                          { name: d.leave_type_name, name_en: d.leave_type_name_en },
+                          lang,
+                          t,
+                        )}
                       </span>
                     </div>
-                    <div className="att-punch__slot">
-                      <span className="att-punch__slot-label">{t('approvals.attachments')}</span>
-                      {d.attachments.length === 0 && (
+
+                    <dl className="apr-leave-facts">
+                      <div className="apr-leave-facts__row">
+                        <dt>{t('approvals.leaveDatesLabel')}</dt>
+                        <dd>
+                          {d.start_date === d.end_date
+                            ? formatDate(d.start_date)
+                            : `${formatDate(d.start_date)} – ${formatDate(d.end_date)}`}
+                        </dd>
+                      </div>
+                      <div className="apr-leave-facts__row">
+                        <dt>{t('approvals.leavePeriodLabel')}</dt>
+                        <dd>{leavePeriodLabel(d)}</dd>
+                      </div>
+                      <div className="apr-leave-facts__row">
+                        <dt>{t('approvals.leaveDaysLabel')}</dt>
+                        <dd>
+                          <strong>{leaveDaysLabel(d)}</strong>
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <section className="apr-leave-section">
+                      <h3 className="apr-leave-section__title">{t('approvals.attachments')}</h3>
+                      {d.attachments.length === 0 ? (
                         <span className="att-cell__sub">{t('approvals.noAttachments')}</span>
+                      ) : (
+                        <div className="apr-leave-section__files">
+                          {d.attachments.map((a) => (
+                            <button
+                              key={a.id}
+                              type="button"
+                              className="btn btn-ghost btn-sm att-attachment apr-touch-btn"
+                              title={a.name}
+                              onClick={() => openAttachment(a.id).catch((e) => setDetailError(e))}
+                            >
+                              <span className="att-attachment__name">{a.name}</span>
+                            </button>
+                          ))}
+                        </div>
                       )}
-                      {d.attachments.map((a) => (
-                        <button
-                          key={a.id}
-                          type="button"
-                          className="btn btn-ghost btn-sm att-attachment apr-touch-btn"
-                          title={a.name}
-                          onClick={() => openAttachment(a.id).catch((e) => setDetailError(e))}
-                        >
-                          <span className="att-attachment__name">{a.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                    </section>
+                  </>
                 ) : (
                   <div className="att-punch__times">
                     <div className="att-punch__slot">
@@ -1049,13 +1069,13 @@ export default function ApprovalsPage() {
                   </div>
                 )}
 
-                <div className="att-cell">
-                  <span className="att-punch__slot-label">{t('approvals.empReason')}</span>
-                  <span>{d.reason || '-'}</span>
-                </div>
+                <section className="apr-leave-section">
+                  <h3 className="apr-leave-section__title">{t('approvals.empReason')}</h3>
+                  <p className="apr-leave-section__text">{d.reason || '-'}</p>
+                </section>
 
-                <div className="att-cell">
-                  <span className="att-punch__slot-label">{t('approvals.historyTitle')}</span>
+                <section className="apr-leave-section">
+                  <h3 className="apr-leave-section__title">{t('approvals.historyTitle')}</h3>
                   {detail.history.length === 0 && (
                     <span className="att-cell__sub">{t('approvals.noHistory')}</span>
                   )}
@@ -1078,7 +1098,7 @@ export default function ApprovalsPage() {
                       })}
                     </div>
                   )}
-                </div>
+                </section>
 
                 {isOwn && detail.is_open && (
                   <div className="att-toast att-toast--warning" role="note">

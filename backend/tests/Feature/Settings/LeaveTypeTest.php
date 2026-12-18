@@ -3,6 +3,8 @@
 namespace Tests\Feature\Settings;
 
 use App\Models\AuditLog;
+use App\Models\LeaveQuota;
+use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use Tests\Feature\Organization\OrganizationTestCase;
 
@@ -62,11 +64,35 @@ class LeaveTypeTest extends OrganizationTestCase
             ->assertStatus(422)->assertJsonValidationErrors(['default_days', 'team_overlap_ok', 'probation_exempt', 'counts_holidays']);
     }
 
-    public function test_leave_types_cannot_be_deleted(): void
+    public function test_super_admin_deletes_unused_leave_type_with_its_quotas(): void
+    {
+        $type = LeaveType::create($this->maternity(['name' => 'ลาบวช', 'default_days' => 15]));
+        $quota = LeaveQuota::create(['employee_id' => $this->employeeId('emp'), 'leave_type_id' => $type->id, 'year' => 2027, 'entitled_days' => 15, 'source' => LeaveQuota::AUTO]);
+
+        // ลบได้เฉพาะ Super admin
+        $this->as('hr')->deleteJson("/api/v1/leave-types/{$type->id}")->assertForbidden();
+
+        $this->as('sa')->deleteJson("/api/v1/leave-types/{$type->id}")->assertOk();
+        $this->assertDatabaseMissing('leave_types', ['id' => $type->id]);
+        $this->assertDatabaseMissing('leave_quotas', ['id' => $quota->id]);
+        $this->assertSame(['ลาบวช', null], [
+            AuditLog::where('target_table', 'LEAVE_TYPE')->where('action', 'delete')->sole()->old_values['name'],
+            AuditLog::where('target_table', 'LEAVE_TYPE')->where('action', 'delete')->sole()->new_values,
+        ]);
+        $this->as('sa')->deleteJson("/api/v1/leave-types/{$type->id}")->assertNotFound();
+    }
+
+    public function test_leave_type_with_leave_requests_cannot_be_deleted(): void
     {
         $type = LeaveType::create($this->maternity());
+        LeaveRequest::create([
+            'employee_id' => $this->employeeId('emp'), 'leave_type_id' => $type->id,
+            'start_date' => '2027-03-15', 'end_date' => '2027-03-15', 'period' => 'full',
+            'reason' => 'ทดสอบ', 'status' => LeaveRequest::PENDING,
+        ]);
 
-        $this->as('sa')->deleteJson("/api/v1/leave-types/{$type->id}")->assertStatus(405);
+        $this->as('sa')->deleteJson("/api/v1/leave-types/{$type->id}")
+            ->assertStatus(409)->assertJsonPath('code', 'LEAVE_TYPE_IN_USE');
         $this->assertDatabaseHas('leave_types', ['id' => $type->id]);
     }
 }

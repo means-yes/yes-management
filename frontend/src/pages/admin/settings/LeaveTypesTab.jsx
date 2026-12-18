@@ -46,8 +46,10 @@ function validateLeaveForm(values, t) {
 
   let paidDays = 0
   if (values.is_paid) {
+    // Backend บังคับ default_days (ไม่มีค่า "ไม่จำกัด" สำหรับวันรับค่าจ้าง) ปล่อยว่างจึงบันทึกไม่ได้
     if (values.default_days === '' || values.default_days === null || values.default_days === undefined) {
       paidDays = null
+      errors.default_days = t('settings.leaveErrDefaultDays')
     } else {
       const days = Number(values.default_days)
       if (!isHalfStepNumber(days) || days < 0 || days > 365) {

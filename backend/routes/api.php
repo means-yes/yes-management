@@ -301,7 +301,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/system-settings', [SystemSettingController::class, 'index'])->name('system-settings.index');
         Route::put('/system-settings/{company}', [SystemSettingController::class, 'update'])
             ->whereNumber('company')->name('system-settings.update');
-        Route::apiResource('leave-types', LeaveTypeController::class)->only(['store', 'update'])
+        Route::apiResource('leave-types', LeaveTypeController::class)->only(['store', 'update', 'destroy'])
             ->parameters(['leave-types' => 'leave_type'])->whereNumber('leave_type');
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     });

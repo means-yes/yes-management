@@ -701,12 +701,8 @@ export async function deleteLeaveType(id) {
     return { message: 'ลบประเภทการลาเรียบร้อยแล้ว' }
   }
 
-  // Backend ไม่มีการลบประเภทลา (feature-summary.md Feature 14: เพิ่มและแก้เท่านั้น เพราะใบลาจะอ้างถึง)
-  throw new ApiError({
-    status: 405,
-    code: 'LEAVE_TYPE_DELETE_NOT_SUPPORTED',
-    message: 'ระบบไม่รองรับการลบประเภทลา เพราะใบลาจะอ้างถึงประเภทลา กรุณาแก้ไขแทน',
-  })
+  // ลบได้เฉพาะประเภทที่ยังไม่มีใบลาอ้างถึง · มีใบลาแล้ว Backend ตอบ 409 LEAVE_TYPE_IN_USE
+  return api.delete(`/v1/leave-types/${id}`)
 }
 
 // ================= API Functions: Audit Logs (Verified Backend: GET /api/v1/audit-logs) =================

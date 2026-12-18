@@ -58,22 +58,23 @@ class LeaveQuotaTest extends EmployeeTestCase
             ->assertJsonPath('data.quotas.0.remaining_days', 0);
     }
 
-    public function test_p5_q2_passing_probation_grants_quota_but_no_vacation_before_one_year(): void
+    public function test_p5_q2_passing_probation_grants_full_quota_including_vacation(): void
     {
         $employee = $this->createEmployee();
         $probation = Probation::where('employee_id', $employee->id)->sole();
+        $this->assertSame(0.0, $this->entitled($employee)['พักร้อน']);
 
         $this->as('hr')->postJson("/api/v1/probations/{$probation->id}/result", ['status' => 'passed'])->assertOk();
 
-        // listener สร้างโควตาทันทีหลังผ่านทดลองงาน
+        // listener สร้างโควตาทันทีหลังผ่านทดลองงาน · พักร้อนได้เต็มจำนวนทันที ไม่ต้องรอครบ 1 ปี (กติกา 18 ธ.ค. 2569)
         $this->assertSame(3.0, LeaveQuota::find($this->quotaId($employee, 'ลากิจ'))->entitled_days);
-        $this->assertSame(['พักร้อน' => 0.0, 'ลากิจ' => 3.0, 'ลาป่วย' => 30.0, 'ลาคลอด' => 120.0], $this->entitled($employee));
+        $this->assertSame(['พักร้อน' => 6.0, 'ลากิจ' => 3.0, 'ลาป่วย' => 30.0, 'ลาคลอด' => 120.0], $this->entitled($employee));
     }
 
-    public function test_q3_vacation_after_one_full_year(): void
+    public function test_q3_permanent_employee_gets_vacation_from_first_year(): void
     {
         $employee = $this->createEmployee(overrides: ['employment' => ['employee_type' => 'permanent', 'start_date' => '2026-03-02']]);
-        $this->assertSame(0.0, $this->entitled($employee)['พักร้อน']);
+        $this->assertSame(6.0, $this->entitled($employee)['พักร้อน']);
 
         $this->travelTo(Carbon::parse('2027-03-02 08:00:00', 'Asia/Bangkok'));
         $this->assertSame(6.0, $this->entitled($employee)['พักร้อน']);
@@ -115,10 +116,10 @@ class LeaveQuotaTest extends EmployeeTestCase
 
     public function test_a12_next_year_quota_is_available_in_advance(): void
     {
-        // เริ่มงาน 2026-03-02 · ปีหน้า (2028) ตัดสินจาก 1 ม.ค. 2028 ซึ่งครบ 1 ปีแล้ว จึงได้พักร้อน
+        // ปีหน้า (2028) เปิดให้ดูโควตาและยื่นลาล่วงหน้าได้ ได้สิทธิ์เท่าปีปัจจุบัน
         $employee = $this->createEmployee(overrides: ['employment' => ['employee_type' => 'permanent', 'start_date' => '2026-03-02']]);
 
-        $this->assertSame(0.0, $this->entitled($employee)['พักร้อน']);
+        $this->assertSame(6.0, $this->entitled($employee)['พักร้อน']);
         $this->assertSame(6.0, $this->entitled($employee, query: '?year=2028')['พักร้อน']);
         $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas?year=2028")->assertJsonPath('data.year', 2028);
     }

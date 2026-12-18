@@ -14552,6 +14552,42 @@
           ]
         },
         {
+          "name": "ประเภทลา: ลบ",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/leave-types/5",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "leave-types", "5"]
+            },
+            "description": "Super admin เท่านั้น (role อื่นได้ 403) · เพิ่ม 18 ธ.ค. 2569 · ลบได้เฉพาะประเภทที่ยังไม่มีใบลาอ้างถึง (ใบลาสถานะใดก็นับ) มีแล้วได้ 409 LEAVE_TYPE_IN_USE ให้แก้ไขแทน · ลบโควตาของประเภทนั้นไปด้วย และบันทึก AUDIT_LOG action = delete · ไม่พบได้ 404 (test-plan LT1, LT2)"
+          },
+          "response": [
+            {
+              "name": "409 มีใบลาอ้างถึง",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/leave-types/1",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "v1", "leave-types", "1"]
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"message\": \"ไม่สามารถลบประเภทลานี้ได้ เนื่องจากมีใบลาอ้างอิงอยู่ กรุณาแก้ไขข้อมูลแทน\",\n  \"code\": \"LEAVE_TYPE_IN_USE\"\n}"
+            }
+          ]
+        },
+        {
           "name": "ประวัติระบบ (Audit Log)",
           "request": {
             "method": "GET",

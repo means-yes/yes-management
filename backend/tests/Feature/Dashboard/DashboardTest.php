@@ -364,8 +364,8 @@ class DashboardTest extends EmployeeTestCase
         // entitled / used / remaining = วันรับค่าจ้าง · max / max_remaining รวมลาไม่รับค่าจ้าง (null = ไม่จำกัด)
         $this->assertEquals(['entitled' => 3, 'used' => 0, 'remaining' => 3, 'max' => null, 'unpaid_used' => 0, 'max_remaining' => null, 'allows_unpaid' => true], $row['personal']);
         $this->assertEquals([60, 120, true], [$row['maternity']['entitled'], $row['maternity']['max'], $row['maternity']['allows_unpaid']]);
-        // ยังไม่ครบ 1 ปี: พักร้อนยังไม่มีสิทธิ์ จึงลาไม่ได้เลย
-        $this->assertEquals([0, false], [$row['annual']['max'], $row['annual']['allows_unpaid']]);
+        // ไม่ได้อยู่ระหว่างทดลองงาน: พักร้อนได้เต็มจำนวนทันที (กติกา 18 ธ.ค. 2569) · max_days = default_days จึงไม่มีลาไม่รับค่าจ้าง
+        $this->assertEquals([6, 6, false], [$row['annual']['entitled'], $row['annual']['max'], $row['annual']['allows_unpaid']]);
         $this->assertCount(4, $row['quotas']);
         // เรียงตามสิทธิ์ role จากสูงไปต่ำ
         $this->assertSame('SA', $response->json('data.leave_quotas.0.role'));

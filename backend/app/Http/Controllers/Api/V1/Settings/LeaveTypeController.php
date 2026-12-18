@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1\Settings;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\LeaveTypeRequest;
 use App\Http\Resources\Settings\LeaveTypeResource;
+use App\Models\LeaveQuota;
+use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Models\Role;
 use App\Support\AuditTrail;
@@ -15,8 +18,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * ประเภทลา (Feature 14) · Super admin เพิ่มและแก้ได้ (ตรวจที่ route)
- * ไม่มีการลบ เพราะ feature-summary.md กำหนดเพียงเพิ่มและแก้ และใบลา (Feature 5) จะอ้างถึงประเภทลา
+ * ประเภทลา (Feature 14) · Super admin เพิ่ม แก้ และลบได้ (ตรวจที่ route)
+ * ลบได้เฉพาะประเภทที่ยังไม่มีใบลา (Feature 5) อ้างถึง (ผู้ดูแลโครงการเพิ่มการลบ 18 ธ.ค. 2569)
  */
 class LeaveTypeController extends Controller
 {
@@ -68,5 +71,29 @@ class LeaveTypeController extends Controller
         }
 
         return (new LeaveTypeResource($target))->additional(['message' => 'แก้ไขประเภทลาเรียบร้อยแล้ว']);
+    }
+
+    /**
+     * ลบได้เฉพาะประเภทที่ยังไม่มีใบลาอ้างถึง เพื่อไม่ให้ประวัติใบลาเสีย (มีใบลาแล้ว = 409 ให้แก้ไขแทน)
+     * โควตาของประเภทนี้ (ระบบสร้างให้ทุกคนอัตโนมัติ และยังไม่มีการใช้เพราะไม่มีใบลา) ถูกลบไปพร้อมกัน
+     */
+    public function destroy(Request $request, int $leaveType): JsonResponse
+    {
+        $target = LeaveType::findOrFail($leaveType);
+
+        DB::transaction(function () use ($request, $target) {
+            LeaveType::whereKey($target->id)->lockForUpdate()->first();
+            if (LeaveRequest::where('leave_type_id', $target->id)->exists()) {
+                throw new ApiException(409, 'LEAVE_TYPE_IN_USE',
+                    'ไม่สามารถลบประเภทลานี้ได้ เนื่องจากมีใบลาอ้างอิงอยู่ กรุณาแก้ไขข้อมูลแทน');
+            }
+
+            LeaveQuota::where('leave_type_id', $target->id)->delete();
+            AuditTrail::record($request->user(), AuditTrail::DELETE, 'LEAVE_TYPE', $target->id,
+                $target->only(LeaveType::FIELDS), null);
+            $target->delete();
+        });
+
+        return response()->json(['message' => 'ลบประเภทลาเรียบร้อยแล้ว']);
     }
 }

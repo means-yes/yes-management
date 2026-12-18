@@ -41,7 +41,7 @@ class DashboardData
     public const TODAY_STATUSES = [Attendance::ON_TIME, Attendance::LATE, Attendance::ABSENT_HALF_MORNING, self::ON_LEAVE, self::NOT_CHECKED_IN];
 
     /**
-     * คอลัมน์ของตารางโควตาใน Dashboard ระบุประเภทลาด้วยชื่อ แบบเดียวกับ QuotaRule::VACATION_NAME
+     * คอลัมน์ของตารางโควตาใน Dashboard ระบุประเภทลาด้วยชื่อ แบบเดียวกับ QuotaRule::MATERNITY_NAME
      * (LEAVE_TYPE ยังไม่มีรหัสประเภท) ประเภทอื่นหรือที่เปลี่ยนชื่อยังอยู่ครบใน quotas ของแต่ละแถว
      */
     public const QUOTA_COLUMNS = ['พักร้อน' => 'annual', 'ลากิจ' => 'personal', 'ลาป่วย' => 'sick', 'ลาคลอด' => 'maternity'];
