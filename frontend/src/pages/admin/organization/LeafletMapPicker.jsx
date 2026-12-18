@@ -40,6 +40,8 @@ export default function LeafletMapPicker({
   employee,
   employeePass,
   officeLabel,
+  // false = แผนที่สำหรับดูและทดสอบ ลากหมุดจุด Check-in ไม่ได้ (หน้าแท็บจุด Check-in · 18 ธ.ค. 2569)
+  officeDraggable = true,
   mode,
   onPick,
 }) {
@@ -127,6 +129,9 @@ export default function LeafletMapPicker({
     }
     const position = [officeLat, officeLng]
     marker.setLatLng(position).addTo(map)
+    // dragging ของ marker มีหลังเพิ่มลงแผนที่แล้วเท่านั้น
+    if (officeDraggable) marker.dragging?.enable()
+    else marker.dragging?.disable()
     marker.bindTooltip(officeLabel, { permanent: true, direction: 'top', offset: [0, -26] })
     circle.setLatLng(position).setRadius(radiusMeters)
     if (radiusMeters > 0) {
@@ -137,7 +142,7 @@ export default function LeafletMapPicker({
       circle.remove()
       if (!map.getBounds().contains(position)) map.panTo(position)
     }
-  }, [officeLat, officeLng, radiusMeters, officeLabel])
+  }, [officeLat, officeLng, radiusMeters, officeLabel, officeDraggable])
 
   // หมุดมือถือทดสอบ (เขียว = อยู่ในรัศมี, แดง = นอกรัศมี)
   useEffect(() => {

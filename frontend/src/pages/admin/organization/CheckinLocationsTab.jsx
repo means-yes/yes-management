@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import {
   createOfficeLocation,
   deleteOfficeLocation,
@@ -13,6 +13,7 @@ import { ConfirmDialog,
 import AddressPinSearch from './AddressPinSearch.jsx'
 import CheckinTestPanel from './CheckinTestPanel.jsx'
 import GoogleMapPicker from './GoogleMapPicker.jsx'
+import OrgFormDialog from './OrgFormDialog.jsx'
 import '../organization.css'
 import '../users.css'
 
@@ -55,93 +56,119 @@ function buildFormFromLocation(location, fallbackCompanyId) {
   }
 }
 
+/** พิกัดที่ใช้ได้ของจุด (ข้อมูลที่บันทึกแล้วหรือค่าในฟอร์ม) · ไม่มีหรือไม่ใช่ตัวเลข = null */
+function toPoint(lat, lng) {
+  if (lat === '' || lat === null || lat === undefined || lng === '' || lng === null || lng === undefined) return null
+  const point = { lat: Number(lat), lng: Number(lng) }
+  return Number.isNaN(point.lat) || Number.isNaN(point.lng) ? null : point
+}
+
 /**
  * แท็บ 2: จุด Check-in — Wi-Fi IP + GPS Map Pin + รัศมี (OFFICE_LOCATION — ORG-04)
  * อิงจาก organization.html และ er-diagram.md (เพิ่มฟิลด์ wifi_name เป็นป้ายกำกับ)
+ * เพิ่มและแก้ไขจุดผ่าน pop up ที่มีแผนที่ปักหมุดในตัว (18 ธ.ค. 2569)
+ * หน้าแท็บแสดงรายการจุด และแผนที่ของจุดที่เลือกพร้อมเครื่องมือทดสอบระยะและ check in (ไม่แก้ค่าจุดจากหน้านี้)
  */
 export default function CheckinLocationsTab({ companies, locations, onChanged }) {
   const { t } = useLang()
+  const formId = useId()
   const defaultCompanyId = companies[0]?.id || ''
+
+  // จุดที่แสดงบนแผนที่หน้าแท็บ · ยังไม่เลือกหรือจุดถูกลบ = จุดแรก
   const [selectedId, setSelectedId] = useState(locations[0]?.id ?? null)
-  const [form, setForm] = useState(() => buildFormFromLocation(locations[0], defaultCompanyId))
-  const [simPinMode, setSimPinMode] = useState(false)
+  const viewed = locations.find((loc) => loc.id === selectedId) || locations[0] || null
+
   // ตำแหน่งมือถือพนักงานทดสอบ (ไม่บันทึกลงฐานข้อมูล) ได้จากคลิก/ลากบนแผนที่ หรือ GPS ของเครื่องนี้
   const [empPinCoords, setEmpPinCoords] = useState(null)
   const [empAccuracy, setEmpAccuracy] = useState(null)
-  const [saving, setSaving] = useState(false)
   const [geoLoading, setGeoLoading] = useState(null)
   const [error, setError] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
-  const fieldErrors = error?.errors || {}
-  const radiusValue = Number(form.radius_m) || 0
-  const officeLat = Number(form.latitude)
-  const officeLng = Number(form.longitude)
-  const hasOfficeCoords =
-    form.latitude !== '' && form.longitude !== '' && !Number.isNaN(officeLat) && !Number.isNaN(officeLng)
+  // pop up เพิ่ม / แก้ไขจุด
+  const [formOpen, setFormOpen] = useState(false)
+  const [editingId, setEditingId] = useState(null)
+  const [form, setForm] = useState(() => buildFormFromLocation(null, defaultCompanyId))
+  const [formError, setFormError] = useState(null)
+  const [saving, setSaving] = useState(false)
 
+  const fieldErrors = formError?.errors || {}
+
+  // ค่าของจุดที่แสดงในหน้าแท็บ
+  const viewedOffice = viewed ? toPoint(viewed.latitude, viewed.longitude) : null
+  const viewedRadius = Number(viewed?.radius_m) || 0
   const distanceMeters =
-    hasOfficeCoords && empPinCoords
-      ? calcHaversineMeters(officeLat, officeLng, empPinCoords.lat, empPinCoords.lng)
+    viewedOffice && empPinCoords
+      ? calcHaversineMeters(viewedOffice.lat, viewedOffice.lng, empPinCoords.lat, empPinCoords.lng)
       : null
+  const isWithinRadius = distanceMeters !== null && viewedRadius > 0 && distanceMeters <= viewedRadius
 
-  const isWithinRadius = distanceMeters !== null && radiusValue > 0 && distanceMeters <= radiusValue
+  // ค่าในฟอร์มของ pop up
+  const formRadius = Number(form.radius_m) || 0
+  const formOffice = toPoint(form.latitude, form.longitude)
 
-  function selectLocation(loc) {
-    setSelectedId(loc.id)
-    setForm(buildFormFromLocation(loc, defaultCompanyId))
-    setError(null)
-  }
-
-  function handleResetNew() {
-    setSelectedId(null)
+  function openCreate() {
+    setEditingId(null)
     setForm(buildFormFromLocation(null, defaultCompanyId))
-    setError(null)
+    setFormError(null)
+    setFormOpen(true)
   }
 
-  // target: 'office' = หมุดจุด Check-in (เติม Lat/Lng ในฟอร์ม), 'employee' = หมุดมือถือทดสอบ
-  function applyPin(target, lat, lng, accuracy = null) {
-    const nextLat = Number(lat.toFixed(6))
-    const nextLng = Number(lng.toFixed(6))
-    if (target === 'employee') {
-      setEmpPinCoords({ lat: nextLat, lng: nextLng })
-      setEmpAccuracy(accuracy)
-    } else {
-      setForm((prev) => ({
-        ...prev,
-        latitude: String(nextLat),
-        longitude: String(nextLng),
-      }))
-    }
+  function openEdit(loc) {
+    setSelectedId(loc.id)
+    setEditingId(loc.id)
+    setForm(buildFormFromLocation(loc, defaultCompanyId))
+    setFormError(null)
+    setFormOpen(true)
   }
 
-  // ปักหมุดจุด Check-in จากปุ่มหมุดสำนักงานหรือผลค้นหาที่อยู่ (ยังไม่บันทึก ต้องกดบันทึกในฟอร์ม)
+  function closeForm() {
+    setFormOpen(false)
+    setEditingId(null)
+    setFormError(null)
+  }
+
+  function setFormCoords(lat, lng) {
+    setForm((prev) => ({
+      ...prev,
+      latitude: String(Number(lat.toFixed(6))),
+      longitude: String(Number(lng.toFixed(6))),
+    }))
+  }
+
+  // ปักหมุดจุด Check-in ใน pop up จากปุ่มหมุดสำนักงานหรือผลค้นหาที่อยู่ (ยังไม่บันทึก ต้องกดบันทึกในฟอร์ม)
   function handleAddressSelect({ lat, lng, name }) {
-    setSimPinMode(false)
-    applyPin('office', lat, lng)
+    setFormCoords(lat, lng)
     if (name) {
       setForm((prev) => (prev.name.trim() ? prev : { ...prev, name }))
     }
   }
 
+  // target: 'office' = เติมพิกัดในฟอร์มของ pop up · 'employee' = หมุดมือถือทดสอบในหน้าแท็บ
   function handleUseCurrentGps(target) {
+    const showError = target === 'office' ? setFormError : setError
     if (!navigator.geolocation) {
-      setError({
+      showError({
         code: 'GEOLOCATION_UNSUPPORTED',
         message: t('organization.geoUnsupportedMsg'),
       })
       return
     }
     setGeoLoading(target)
-    setError(null)
+    showError(null)
     // เก็บพิกัดต่อเนื่องแล้วเลือกค่าที่แม่นที่สุด ไม่ใช้ค่าแรกซึ่งมักคลาดเคลื่อนมาก (ดู watchBestPosition)
     watchBestPosition()
       .then((best) => {
-        applyPin(target, best.latitude, best.longitude, Math.round(best.accuracy))
+        if (target === 'office') {
+          setFormCoords(best.latitude, best.longitude)
+        } else {
+          setEmpPinCoords({ lat: Number(best.latitude.toFixed(6)), lng: Number(best.longitude.toFixed(6)) })
+          setEmpAccuracy(Math.round(best.accuracy))
+        }
       })
       .catch((geoError) => {
         const isTimeout = geoError?.code === 3
-        setError({
+        showError({
           code: isTimeout ? 'GEOLOCATION_TIMEOUT' : 'GEOLOCATION_DENIED',
           message: isTimeout ? t('organization.geoTimeoutMsg') : t('organization.geoDeniedMsg'),
         })
@@ -152,7 +179,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
   async function handleSubmit(event) {
     event.preventDefault()
     setSaving(true)
-    setError(null)
+    setFormError(null)
     try {
       const payload = {
         company_id: form.company_id ? Number(form.company_id) : null,
@@ -165,15 +192,18 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
         require_gps: form.require_gps,
         radius_m: form.radius_m ? Number(form.radius_m) : null,
       }
-      const response = selectedId
-        ? await updateOfficeLocation(selectedId, payload)
+      const response = editingId
+        ? await updateOfficeLocation(editingId, payload)
         : await createOfficeLocation(payload)
+      // บันทึกแล้วแสดงจุดนั้นบนแผนที่หน้าแท็บ
       if (response?.data?.id) {
         setSelectedId(response.data.id)
       }
+      setFormOpen(false)
+      setEditingId(null)
       onChanged(response?.message || t('organization.locSaveSuccess'))
     } catch (err) {
-      setError(err)
+      setFormError(err)
     } finally {
       setSaving(false)
     }
@@ -186,7 +216,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
     try {
       const response = await deleteOfficeLocation(deleteTarget.id)
       if (selectedId === deleteTarget.id) {
-        handleResetNew()
+        setSelectedId(null)
       }
       setDeleteTarget(null)
       onChanged(response?.message || t('organization.locDeleteSuccess'))
@@ -199,8 +229,8 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
   }
 
   return (
-    <div className="grid-2 loc-grid">
-      {/* Left: Check-in Form & Locations List */}
+    <div className="loc-layout">
+      {/* แถวบน: รายการจุด Check-in เต็มความกว้าง */}
       <div className="sub-card">
         <div className="card-head">
           <div>
@@ -209,240 +239,29 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
               {t('organization.locFormSubtitle')}
             </div>
           </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={handleResetNew}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>
             {t('organization.newLocBtn')}
           </button>
         </div>
 
         {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="org-form-grid">
-            <FormField
-              label={t('organization.locNameLabel')}
-              htmlFor="loc-name"
-              required
-              error={fieldErrors.name}
-            >
-              <input
-                id="loc-name"
-                type="text"
-                className="input-control"
-                value={form.name}
-                onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
-                placeholder={t('organization.locNamePlaceholder')}
-                disabled={saving}
-                aria-invalid={Boolean(fieldErrors.name)}
-              />
-            </FormField>
-
-            <FormField
-              label={t('organization.companyBranchLabel')}
-              htmlFor="loc-company"
-              required
-              error={fieldErrors.company_id}
-            >
-              <SelectDropdown
-                id="loc-company"
-                className="input-control"
-                value={form.company_id}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, company_id: event.target.value }))
-                }
-                disabled={saving}
-                aria-invalid={Boolean(fieldErrors.company_id)}
-              >
-                <option value="">{t('organization.selectCompanyOption')}</option>
-                {companies.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    {c.name} — {c.branch}
-                  </option>
-                ))}
-              </SelectDropdown>
-            </FormField>
-
-            {/* สวิตช์ตรวจรายจุด: ปิดข้อใด ช่องของข้อนั้นไม่บังคับ · ปิดทั้งคู่ = check in ได้จากทุกที่
-                วางก่อนช่อง Wi-Fi / IP / พิกัด เพราะเป็นตัวกำหนดว่าช่องใดต้องกรอก (จัดเรียงใหม่ 17 ธ.ค. 2569) */}
-            <div className="org-field--full org-check-switches" role="group" aria-label={t('organization.checkSwitchesLabel')}>
-              <span className="org-check-switches__title">{t('organization.checkSwitchesLabel')}</span>
-              <label className="org-check-switch">
-                <input
-                  type="checkbox"
-                  checked={form.require_ip}
-                  onChange={(event) => setForm((prev) => ({ ...prev, require_ip: event.target.checked }))}
-                  disabled={saving}
-                />
-                <span>{t('organization.requireIpLabel')}</span>
-              </label>
-              <label className="org-check-switch">
-                <input
-                  type="checkbox"
-                  checked={form.require_gps}
-                  onChange={(event) => setForm((prev) => ({ ...prev, require_gps: event.target.checked }))}
-                  disabled={saving}
-                />
-                <span>{t('organization.requireGpsLabel')}</span>
-              </label>
-              {!form.require_ip && !form.require_gps && (
-                <p className="org-check-switches__warn" role="note">{t('organization.bothChecksOffWarn')}</p>
-              )}
-            </div>
-
-            {/* ชื่อ Wi-Fi คู่กับ IP ในแถวเดียวกัน · ปิดตรวจ IP แล้วช่องชื่อ Wi-Fi ขยายเต็มแถว ไม่เหลือที่ว่างครึ่งแถว */}
-            <div className={form.require_ip ? undefined : 'org-field--full'}>
-              <FormField
-                label={t('organization.wifiNameLabel')}
-                htmlFor="loc-wifi-name"
-                helperText={t('organization.wifiNameHelper')}
-                error={fieldErrors.wifi_name}
-              >
-                <input
-                  id="loc-wifi-name"
-                  type="text"
-                  className="input-control"
-                  value={form.wifi_name}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, wifi_name: event.target.value }))
-                  }
-                  placeholder={t('organization.wifiNamePlaceholder')}
-                  disabled={saving}
-                />
-              </FormField>
-            </div>
-
-            {/* ช่อง IP แสดงเฉพาะเมื่อเปิดตรวจ IP สาธารณะ · ปิดแล้วไม่ส่ง IP (ค่าที่พิมพ์ไว้ยังอยู่ในฟอร์ม ติ๊กกลับได้) */}
-            {form.require_ip && (
-              <FormField
-                label={t('organization.wifiIpLabel')}
-                htmlFor="loc-wifi-ip"
-                required
-                error={fieldErrors.wifi_ip}
-              >
-                <input
-                  id="loc-wifi-ip"
-                  type="text"
-                  className="input-control"
-                  value={form.wifi_ip}
-                  onChange={(event) => setForm((prev) => ({ ...prev, wifi_ip: event.target.value }))}
-                  placeholder={t('organization.wifiIpPlaceholder')}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.wifi_ip)}
-                />
-              </FormField>
-            )}
-
-            <div className="org-field--full">
-              <FormField
-                label={t('organization.radiusLabel')}
-                htmlFor="loc-radius"
-                required
-                error={fieldErrors.radius_m}
-              >
-                <div className="org-range-row">
-                  <input
-                    aria-label={t('organization.radiusSliderAria')}
-                    type="range"
-                    min="30"
-                    max="500"
-                    step="10"
-                    value={Math.min(500, Math.max(30, radiusValue || 30))}
-                    onChange={(event) =>
-                      setForm((prev) => ({ ...prev, radius_m: event.target.value }))
-                    }
-                    disabled={saving}
-                  />
-                  <input
-                    id="loc-radius"
-                    type="number"
-                    min="10"
-                    max="5000"
-                    className="input-control org-range-num"
-                    value={form.radius_m}
-                    onChange={(event) =>
-                      setForm((prev) => ({ ...prev, radius_m: event.target.value }))
-                    }
-                    placeholder={t('organization.metersUnit')}
-                    disabled={saving}
-                    aria-invalid={Boolean(fieldErrors.radius_m)}
-                  />
-                </div>
-              </FormField>
-            </div>
-
-            <FormField
-              label={t('organization.latLabel')}
-              htmlFor="loc-lat"
-              required={form.require_gps}
-              error={fieldErrors.latitude}
-            >
-              <input
-                id="loc-lat"
-                type="text"
-                className="input-control"
-                value={form.latitude}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, latitude: event.target.value }))
-                }
-                placeholder={t('organization.latPlaceholder')}
-                disabled={saving}
-                aria-invalid={Boolean(fieldErrors.latitude)}
-              />
-            </FormField>
-
-            <FormField
-              label={t('organization.lngLabel')}
-              htmlFor="loc-lng"
-              required={form.require_gps}
-              error={fieldErrors.longitude}
-            >
-              <input
-                id="loc-lng"
-                type="text"
-                className="input-control"
-                value={form.longitude}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, longitude: event.target.value }))
-                }
-                placeholder={t('organization.lngPlaceholder')}
-                disabled={saving}
-                aria-invalid={Boolean(fieldErrors.longitude)}
-              />
-            </FormField>
-
-            {/* คำแนะนำเดียวใต้แถว Lat / Lng (เดิมอยู่ใต้ Latitude ช่องเดียว ทำให้สองช่องสูงไม่เท่ากัน) */}
-            <p className="org-field--full form-field__helper org-coords-hint">
-              {form.require_gps ? t('organization.coordsHint') : t('organization.gpsOffHelper')}
-            </p>
-          </div>
-
-          <div className="org-form-actions">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => handleUseCurrentGps('office')}
-              disabled={saving || Boolean(geoLoading)}
-            >
-              {geoLoading === 'office' ? t('organization.fetchingGps') : t('organization.useCurrentGpsBtn')}
-            </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-              {saving ? t('organization.savingBtn') : selectedId ? t('organization.saveEditLocBtn') : t('organization.saveNewLocBtn')}
-            </button>
-          </div>
-        </form>
-
         <div className="loc-list-wrap">
           <div className="loc-list-heading">{t('organization.locListHeading', { count: locations.length })}</div>
+          {locations.length === 0 && <div className="mut">{t('organization.locEmpty')}</div>}
           {locations.map((loc) => (
             <div
               key={loc.id}
-              className={`loc-item ${selectedId === loc.id ? 'loc-item--selected' : ''}`}
+              className={`loc-item ${viewed?.id === loc.id ? 'loc-item--selected' : ''}`}
               role="button"
               tabIndex={0}
-              onClick={() => selectLocation(loc)}
+              aria-pressed={viewed?.id === loc.id}
+              onClick={() => setSelectedId(loc.id)}
               onKeyDown={(event) => {
+                if (event.target !== event.currentTarget) return
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault()
-                  selectLocation(loc)
+                  setSelectedId(loc.id)
                 }
               }}
             >
@@ -455,69 +274,65 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                   {loc.require_gps !== false ? t('organization.radiusMetersShort', { radius: loc.radius_m }) : t('organization.checkOff')}
                 </div>
               </div>
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  setDeleteTarget(loc)
-                }}
-              >
-                {t('organization.deleteBtn')}
-              </button>
+              <div className="row-actions loc-item__actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    openEdit(loc)
+                  }}
+                >
+                  {t('organization.editBtn')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setDeleteTarget(loc)
+                  }}
+                >
+                  {t('organization.deleteBtn')}
+                </button>
+              </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Right: Interactive GPS Pin & Geofence Range Map */}
-      <div className="sub-card">
+      {/* แถวล่าง การ์ดเดียวเต็มความกว้าง: แผนที่ + ระยะ Haversine แล้วตามด้วยเครื่องมือทดสอบ (ดูและทดสอบเท่านั้น) */}
+      <div className="sub-card loc-map-card">
         <div className="card-head">
           <div>
             <h3 className="h3">{t('organization.mapTitle')}</h3>
             <div className="mut">
-              {simPinMode
-                ? t('organization.mapSimSubtitle')
-                : t('organization.mapPinSubtitle')}
+              {viewed ? t('organization.mapViewSubtitle', { name: viewed.name }) : t('organization.locEmpty')}
             </div>
           </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => handleUseCurrentGps('employee')}
+            disabled={Boolean(geoLoading)}
+          >
+            {geoLoading === 'employee' ? t('organization.fetchingGps') : t('organization.useDeviceGpsTestBtn')}
+          </button>
         </div>
 
-        {/* ปุ่มโหมดทดสอบอยู่แถวเดียวกับปุ่มปักหมุดสำนักงาน (เดิมอยู่หัวการ์ดและตกบรรทัดแยก เหลือที่ว่างมาก) */}
-        <AddressPinSearch
-          onSelect={handleAddressSelect}
-          disabled={saving}
-          actions={
-            <>
-              <button
-                type="button"
-                className={`btn btn-sm ${simPinMode ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => setSimPinMode((prev) => !prev)}
-              >
-                {simPinMode ? t('organization.backToOfficePinBtn') : t('organization.testEmpPinBtn')}
-              </button>
-              {simPinMode && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => handleUseCurrentGps('employee')}
-                  disabled={Boolean(geoLoading)}
-                >
-                  {geoLoading === 'employee' ? t('organization.fetchingGps') : t('organization.useDeviceGpsTestBtn')}
-                </button>
-              )}
-            </>
-          }
-        />
-
         <GoogleMapPicker
-          office={hasOfficeCoords ? { lat: officeLat, lng: officeLng } : null}
-          radius={radiusValue}
+          office={viewedOffice}
+          radius={viewedRadius}
           employee={empPinCoords}
           employeePass={isWithinRadius}
-          officeLabel={`${form.name || t('organization.defaultPinName')} (${radiusValue || 0} m)`}
-          mode={simPinMode ? 'employee' : 'office'}
-          onPick={applyPin}
+          officeLabel={`${viewed?.name || t('organization.defaultPinName')} (${viewedRadius} m)`}
+          officeDraggable={false}
+          mode="employee"
+          onPick={(target, lat, lng) => {
+            if (target !== 'employee') return
+            setEmpPinCoords({ lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) })
+            setEmpAccuracy(null)
+          }}
         />
 
         <div className="haversine-bar">
@@ -528,13 +343,13 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
               {empAccuracy !== null && ` · ${t('organization.gpsAccuracy', { meters: empAccuracy })}`}
             </div>
           </div>
-          {distanceMeters !== null && radiusValue > 0 ? (
+          {distanceMeters !== null && viewedRadius > 0 ? (
             <StatusBadge
               variant={isWithinRadius ? 'success' : 'danger'}
               label={t('organization.haversineBadge', {
                 status: isWithinRadius ? t('organization.haversinePass') : t('organization.haversineOutOfRange'),
                 distance: distanceMeters,
-                radius: radiusValue,
+                radius: viewedRadius,
               })}
               showDot={false}
             />
@@ -542,7 +357,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
             <StatusBadge
               variant="neutral"
               label={
-                hasOfficeCoords && radiusValue > 0
+                viewedOffice && viewedRadius > 0
                   ? t('organization.empPinNotSet')
                   : t('organization.specifyCoordsRadius')
               }
@@ -551,15 +366,262 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
           )}
         </div>
 
+        {/* เครื่องมือทดสอบ check in / check out แบบไม่บันทึก ใช้หมุดจำลองบนแผนที่ด้านบนหรือ GPS ของเครื่องนี้ */}
+        <CheckinTestPanel companyId={viewed?.company_id || defaultCompanyId} simulatedPin={empPinCoords} />
+
         <div className="map-footnote">
           {t('organization.mapFootnotePrefix')} <strong>{t('organization.mapFootnoteWifiIp')}</strong>{' '}
           {t('organization.mapFootnoteMid')} <strong>{t('organization.mapFootnoteHaversine')}</strong>{' '}
           {t('organization.mapFootnoteSuffix')}
         </div>
-
-        {/* เครื่องมือทดสอบ check in / check out แบบไม่บันทึก ใช้หมุดจำลองด้านบนหรือ GPS ของเครื่องนี้ */}
-        <CheckinTestPanel companyId={form.company_id || defaultCompanyId} simulatedPin={empPinCoords} />
       </div>
+
+      {/* pop up เพิ่ม / แก้ไขจุด: ฟอร์มซ้าย แผนที่ปักหมุดขวา */}
+      <OrgFormDialog
+        open={formOpen}
+        title={editingId ? t('organization.editLocTitle') : t('organization.addLocTitle')}
+        size="xl"
+        busy={saving}
+        onClose={closeForm}
+      >
+        {formError && <ErrorMessage error={formError} showCode onDismiss={() => setFormError(null)} />}
+
+        <div className="loc-dialog-grid">
+          <form id={formId} onSubmit={handleSubmit} noValidate>
+            <div className="org-form-grid">
+              <FormField
+                label={t('organization.locNameLabel')}
+                htmlFor="loc-name"
+                required
+                error={fieldErrors.name}
+              >
+                <input
+                  id="loc-name"
+                  type="text"
+                  className="input-control"
+                  value={form.name}
+                  onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
+                  placeholder={t('organization.locNamePlaceholder')}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.name)}
+                />
+              </FormField>
+
+              <FormField
+                label={t('organization.companyBranchLabel')}
+                htmlFor="loc-company"
+                required
+                error={fieldErrors.company_id}
+              >
+                <SelectDropdown
+                  id="loc-company"
+                  className="input-control"
+                  value={form.company_id}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, company_id: event.target.value }))
+                  }
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.company_id)}
+                >
+                  <option value="">{t('organization.selectCompanyOption')}</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      {c.name} — {c.branch}
+                    </option>
+                  ))}
+                </SelectDropdown>
+              </FormField>
+
+              {/* สวิตช์ตรวจรายจุด: ปิดข้อใด ช่องของข้อนั้นไม่บังคับ · ปิดทั้งคู่ = check in ได้จากทุกที่
+                  วางก่อนช่อง Wi-Fi / IP / พิกัด เพราะเป็นตัวกำหนดว่าช่องใดต้องกรอก (จัดเรียงใหม่ 17 ธ.ค. 2569) */}
+              <div className="org-field--full org-check-switches" role="group" aria-label={t('organization.checkSwitchesLabel')}>
+                <span className="org-check-switches__title">{t('organization.checkSwitchesLabel')}</span>
+                <label className="org-check-switch">
+                  <input
+                    type="checkbox"
+                    checked={form.require_ip}
+                    onChange={(event) => setForm((prev) => ({ ...prev, require_ip: event.target.checked }))}
+                    disabled={saving}
+                  />
+                  <span>{t('organization.requireIpLabel')}</span>
+                </label>
+                <label className="org-check-switch">
+                  <input
+                    type="checkbox"
+                    checked={form.require_gps}
+                    onChange={(event) => setForm((prev) => ({ ...prev, require_gps: event.target.checked }))}
+                    disabled={saving}
+                  />
+                  <span>{t('organization.requireGpsLabel')}</span>
+                </label>
+                {!form.require_ip && !form.require_gps && (
+                  <p className="org-check-switches__warn" role="note">{t('organization.bothChecksOffWarn')}</p>
+                )}
+              </div>
+
+              {/* ชื่อ Wi-Fi คู่กับ IP ในแถวเดียวกัน · ปิดตรวจ IP แล้วช่องชื่อ Wi-Fi ขยายเต็มแถว ไม่เหลือที่ว่างครึ่งแถว */}
+              <div className={form.require_ip ? undefined : 'org-field--full'}>
+                <FormField
+                  label={t('organization.wifiNameLabel')}
+                  htmlFor="loc-wifi-name"
+                  helperText={t('organization.wifiNameHelper')}
+                  error={fieldErrors.wifi_name}
+                >
+                  <input
+                    id="loc-wifi-name"
+                    type="text"
+                    className="input-control"
+                    value={form.wifi_name}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, wifi_name: event.target.value }))
+                    }
+                    placeholder={t('organization.wifiNamePlaceholder')}
+                    disabled={saving}
+                  />
+                </FormField>
+              </div>
+
+              {/* ช่อง IP แสดงเฉพาะเมื่อเปิดตรวจ IP สาธารณะ · ปิดแล้วไม่ส่ง IP (ค่าที่พิมพ์ไว้ยังอยู่ในฟอร์ม ติ๊กกลับได้) */}
+              {form.require_ip && (
+                <FormField
+                  label={t('organization.wifiIpLabel')}
+                  htmlFor="loc-wifi-ip"
+                  required
+                  error={fieldErrors.wifi_ip}
+                >
+                  <input
+                    id="loc-wifi-ip"
+                    type="text"
+                    className="input-control"
+                    value={form.wifi_ip}
+                    onChange={(event) => setForm((prev) => ({ ...prev, wifi_ip: event.target.value }))}
+                    placeholder={t('organization.wifiIpPlaceholder')}
+                    disabled={saving}
+                    aria-invalid={Boolean(fieldErrors.wifi_ip)}
+                  />
+                </FormField>
+              )}
+
+              <div className="org-field--full">
+                <FormField
+                  label={t('organization.radiusLabel')}
+                  htmlFor="loc-radius"
+                  required
+                  error={fieldErrors.radius_m}
+                >
+                  <div className="org-range-row">
+                    <input
+                      aria-label={t('organization.radiusSliderAria')}
+                      type="range"
+                      min="30"
+                      max="500"
+                      step="10"
+                      value={Math.min(500, Math.max(30, formRadius || 30))}
+                      onChange={(event) =>
+                        setForm((prev) => ({ ...prev, radius_m: event.target.value }))
+                      }
+                      disabled={saving}
+                    />
+                    <input
+                      id="loc-radius"
+                      type="number"
+                      min="10"
+                      max="5000"
+                      className="input-control org-range-num"
+                      value={form.radius_m}
+                      onChange={(event) =>
+                        setForm((prev) => ({ ...prev, radius_m: event.target.value }))
+                      }
+                      placeholder={t('organization.metersUnit')}
+                      disabled={saving}
+                      aria-invalid={Boolean(fieldErrors.radius_m)}
+                    />
+                  </div>
+                </FormField>
+              </div>
+
+              <FormField
+                label={t('organization.latLabel')}
+                htmlFor="loc-lat"
+                required={form.require_gps}
+                error={fieldErrors.latitude}
+              >
+                <input
+                  id="loc-lat"
+                  type="text"
+                  className="input-control"
+                  value={form.latitude}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, latitude: event.target.value }))
+                  }
+                  placeholder={t('organization.latPlaceholder')}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.latitude)}
+                />
+              </FormField>
+
+              <FormField
+                label={t('organization.lngLabel')}
+                htmlFor="loc-lng"
+                required={form.require_gps}
+                error={fieldErrors.longitude}
+              >
+                <input
+                  id="loc-lng"
+                  type="text"
+                  className="input-control"
+                  value={form.longitude}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, longitude: event.target.value }))
+                  }
+                  placeholder={t('organization.lngPlaceholder')}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.longitude)}
+                />
+              </FormField>
+
+              {/* คำแนะนำเดียวใต้แถว Lat / Lng (เดิมอยู่ใต้ Latitude ช่องเดียว ทำให้สองช่องสูงไม่เท่ากัน) */}
+              <p className="org-field--full form-field__helper org-coords-hint">
+                {form.require_gps ? t('organization.coordsHint') : t('organization.gpsOffHelper')}
+              </p>
+            </div>
+          </form>
+
+          {/* แผนที่ปักหมุดของ pop up · ช่องค้นหาที่อยู่เป็น form ของตัวเอง จึงวางนอกฟอร์มจุด Check-in */}
+          <div className="loc-dialog-map">
+            <div className="mut loc-dialog-map__hint">{t('organization.mapPinSubtitle')}</div>
+            <AddressPinSearch onSelect={handleAddressSelect} disabled={saving} />
+            <GoogleMapPicker
+              office={formOffice}
+              radius={formRadius}
+              employee={null}
+              employeePass={false}
+              officeLabel={`${form.name || t('organization.defaultPinName')} (${formRadius} m)`}
+              mode="office"
+              onPick={(target, lat, lng) => {
+                if (target === 'office') setFormCoords(lat, lng)
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="dialog-panel__actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => handleUseCurrentGps('office')}
+            disabled={saving || Boolean(geoLoading)}
+          >
+            {geoLoading === 'office' ? t('organization.fetchingGps') : t('organization.useCurrentGpsBtn')}
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={closeForm} disabled={saving}>
+            {t('organization.cancelBtn')}
+          </button>
+          <button type="submit" form={formId} className="btn btn-primary" disabled={saving}>
+            {saving ? t('organization.savingBtn') : editingId ? t('organization.saveEditLocBtn') : t('organization.saveNewLocBtn')}
+          </button>
+        </div>
+      </OrgFormDialog>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

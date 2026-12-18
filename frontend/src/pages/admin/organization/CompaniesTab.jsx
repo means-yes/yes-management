@@ -10,10 +10,11 @@ import {
   FormField,
   StatusBadge,
 } from '../../../components/common/index.js'
+import OrgFormDialog from './OrgFormDialog.jsx'
 import '../organization.css'
 import '../users.css'
 
-const EMPTY_FORM = { name: '', branch: '', phone: '', address: '' }
+const EMPTY_FORM = { name: '', branch: '', phone: '', email: '', address: '' }
 
 /**
  * แท็บ 1: บริษัทและสาขา (COMPANY — ORG-01) อิงจาก organization.html
@@ -28,17 +29,19 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
+  // error ของการลบแสดงในหน้า · error ของฟอร์มแสดงใน pop up
   const [error, setError] = useState(null)
+  const [formError, setFormError] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   const datalistId = useId()
   const uniqueCompanyNames = [...new Set(companies.map((c) => c.name))]
-  const fieldErrors = error?.errors || {}
+  const fieldErrors = formError?.errors || {}
 
   function openCreate() {
     setEditingId(null)
     setForm(EMPTY_FORM)
-    setError(null)
+    setFormError(null)
     setFormOpen(true)
   }
 
@@ -48,9 +51,10 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
       name: company.name || '',
       branch: company.branch || '',
       phone: company.phone || '',
+      email: company.email || '',
       address: company.address || '',
     })
-    setError(null)
+    setFormError(null)
     setFormOpen(true)
   }
 
@@ -58,21 +62,22 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
     setFormOpen(false)
     setEditingId(null)
     setForm(EMPTY_FORM)
-    setError(null)
+    setFormError(null)
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
     setSaving(true)
-    setError(null)
+    setFormError(null)
     try {
+      const payload = { ...form, email: form.email.trim() || null }
       const response = editingId
-        ? await updateCompany(editingId, form)
-        : await createCompany(form)
+        ? await updateCompany(editingId, payload)
+        : await createCompany(payload)
       closeForm()
       onChanged(response?.message || t('organization.companySaveSuccess'))
     } catch (err) {
-      setError(err)
+      setFormError(err)
     } finally {
       setSaving(false)
     }
@@ -107,6 +112,11 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
     },
     { key: 'address', label: t('organization.colAddress') },
     { key: 'phone', label: t('organization.colPhone') },
+    {
+      key: 'email',
+      label: t('organization.colEmail'),
+      render: (row) => row.email || '-',
+    },
     {
       key: 'employees_count',
       label: t('organization.colRefEmployees'),
@@ -164,13 +174,16 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
 
       {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
 
-      {formOpen && (
-        <form className="inline-form-box" onSubmit={handleSubmit} noValidate>
-          <div className="inline-form-box__title">
-            {editingId ? t('organization.editCompanyTitle') : t('organization.addCompanyTitle')}
-          </div>
+      <OrgFormDialog
+        open={formOpen}
+        title={editingId ? t('organization.editCompanyTitle') : t('organization.addCompanyTitle')}
+        busy={saving}
+        onClose={closeForm}
+      >
+        <form onSubmit={handleSubmit} noValidate>
+          {formError && <ErrorMessage error={formError} showCode onDismiss={() => setFormError(null)} />}
 
-          <div className="org-form-grid org-form-grid--3">
+          <div className="org-form-grid">
             <FormField
               label={t('organization.companyNameLabel')}
               htmlFor="cf-company-name"
@@ -227,6 +240,24 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
               />
             </FormField>
 
+            <FormField
+              label={t('organization.companyEmailLabel')}
+              htmlFor="cf-email"
+              helperText={t('organization.companyEmailHelper')}
+              error={fieldErrors.email}
+            >
+              <input
+                id="cf-email"
+                type="email"
+                className="input-control"
+                value={form.email}
+                onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value }))}
+                placeholder={t('organization.companyEmailPlaceholder')}
+                disabled={saving}
+                aria-invalid={Boolean(fieldErrors.email)}
+              />
+            </FormField>
+
             <div className="org-field--full">
               <FormField
                 label={t('organization.companyAddressLabel')}
@@ -250,21 +281,16 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
             </div>
           </div>
 
-          <div className="org-form-actions">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={closeForm}
-              disabled={saving}
-            >
+          <div className="dialog-panel__actions">
+            <button type="button" className="btn btn-secondary" onClick={closeForm} disabled={saving}>
               {t('organization.cancelBtn')}
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? t('organization.savingBtn') : t('organization.saveBranchBtn')}
             </button>
           </div>
         </form>
-      )}
+      </OrgFormDialog>
 
       <DataTable
         columns={columns}
