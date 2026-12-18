@@ -34,16 +34,24 @@ class AccountController extends Controller
             'email_verified' => ['nullable', 'in:verified,pending'],
             'active' => ['nullable', 'in:active,inactive'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
+            'company_id' => ['nullable', 'integer'],
         ]);
 
         $accounts = User::query()
             ->visibleTo($request->user())
-            ->with(['role', 'employee.org.company'])
+            ->with(['role', 'employee.org.company', 'employee.profile'])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $term = '%'.str_replace(['%', '_'], ['\%', '\_'], $request->string('q')->trim()->value()).'%';
+                // ค้นจากอีเมล รหัสพนักงาน และชื่อ-นามสกุล / ชื่อเล่น ทั้งไทยและอังกฤษ (18 ธ.ค. 2569 · test-plan UL1)
                 $query->where(fn ($q) => $q->where('email', 'like', $term)
-                    ->orWhereHas('employee', fn ($e) => $e->where('employee_code', 'like', $term)));
+                    ->orWhereHas('employee', fn ($e) => $e->where('employee_code', 'like', $term)
+                        ->orWhereHas('profile', fn ($p) => $p->where(fn ($n) => $n
+                            ->where('first_name_th', 'like', $term)->orWhere('last_name_th', 'like', $term)
+                            ->orWhere('first_name_en', 'like', $term)->orWhere('last_name_en', 'like', $term)
+                            ->orWhere('nickname_th', 'like', $term)->orWhere('nickname_en', 'like', $term)))));
             })
+            // ตัวกรองบริษัท (test-plan UL3) ใช้ได้ทุก role แต่ visibleTo จำกัดบริษัทของผู้ใช้ไว้แล้ว HR/Admin จึงเห็นบริษัทอื่นไม่ได้
+            ->when($request->filled('company_id'), fn ($query) => $query->whereHas('employee.org', fn ($org) => $org->where('company_id', $request->integer('company_id'))))
             ->when($request->filled('role'), fn ($query) => $query->whereHas('role', fn ($r) => $r->where('code', $request->string('role')->value())))
             ->when($request->input('status') === 'disabled', fn ($query) => $query->where('is_active', false))
             ->when($request->input('status') === 'pending_setup', fn ($query) => $query->where('is_active', true)->whereNull('password'))
@@ -53,6 +61,8 @@ class AccountController extends Controller
             ->when($request->input('email_verified') === 'pending', fn ($query) => $query->whereNull('email_verified_at'))
             // ตัวกรอง "เปิดใช้งาน / ปิดใช้งาน" ของหน้าจอ ดูเฉพาะ is_active (ต่างจาก status=active ที่ไม่รวมบัญชีที่ยังไม่ตั้งรหัสผ่าน)
             ->when($request->filled('active'), fn ($query) => $query->where('is_active', $request->input('active') === 'active'))
+            // เรียงตามระดับ role สูงไปต่ำ (SA → Admin → HR → Lead → Employee) แล้วตามอีเมล (18 ธ.ค. 2569 · test-plan UL2)
+            ->orderByRaw(Role::rankSql('users.role_id'))
             ->orderBy('email')
             ->paginate($request->integer('per_page', 20))
             ->withQueryString();
@@ -115,7 +125,7 @@ class AccountController extends Controller
             });
         }
 
-        return (new AccountResource($target->load(['role', 'employee.org.company'])))
+        return (new AccountResource($target->load(['role', 'employee.org.company', 'employee.profile'])))
             ->additional(['message' => 'อัปเดตบทบาทผู้ใช้งานเรียบร้อยแล้ว'.$note]);
     }
 
@@ -189,7 +199,7 @@ class AccountController extends Controller
     {
         return User::query()
             ->visibleTo($request->user())
-            ->with(['role', 'employee.org.company'])
+            ->with(['role', 'employee.org.company', 'employee.profile'])
             ->findOrFail($id);
     }
 }

@@ -460,6 +460,12 @@ export async function listUsers({
       filtered = filtered.filter((u) => !u.is_active)
     }
 
+    // เรียงตาม role สูงไปต่ำ แล้วตามอีเมล ให้ตรงกับ Backend (test-plan UL2)
+    const roleRank = { SA: 1, ADMIN: 2, HR: 3, LEAD: 4, EMP: 5 }
+    filtered = [...filtered].sort(
+      (a, b) => (roleRank[a.role] ?? 9) - (roleRank[b.role] ?? 9) || a.email.localeCompare(b.email),
+    )
+
     const total = filtered.length
     const totalPages = Math.max(1, Math.ceil(total / per_page))
     const safePage = Math.min(Math.max(1, page), totalPages)

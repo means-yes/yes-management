@@ -26,6 +26,24 @@ class EmployeeManageTest extends EmployeeTestCase
         $this->as('sa')->getJson('/api/v1/employees?per_page=100')->assertJsonPath('meta.total', 3 + 7);
     }
 
+    /** EO1 รายชื่อพนักงานเรียงตาม role ของบัญชีสูงไปต่ำ คนไม่มีบัญชีอยู่ท้าย แล้วตามรหัสพนักงาน */
+    public function test_eo1_list_is_ordered_by_account_role_then_employee_code(): void
+    {
+        $lead = $this->createEmployee('hr', null, ['employment' => ['role_code' => 'LEAD']]);
+        $noAccount = $this->createEmployee('hr', null, ['contact' => ['email' => null]]);
+        $this->assertNull($noAccount->user, 'พนักงานที่ไม่กรอกอีเมลยังไม่มีบัญชี');
+
+        $codes = collect($this->as('hr')->getJson('/api/v1/employees?per_page=100')->assertOk()->json('data'))
+            ->pluck('employee_code')->all();
+
+        $code = fn (string $key) => $this->users[$key]->employee->employee_code;
+        $leads = collect([$code('lead'), $lead->employee_code])->sort()->values()->all();
+        $this->assertSame(
+            [$code('sa'), $code('admin'), $code('hr'), ...$leads, $code('emp'), $noAccount->employee_code],
+            $codes,
+        );
+    }
+
     public function test_r2_other_company_is_not_found_and_r4_employee_sees_only_own_profile(): void
     {
         $other = $this->createEmployee('hrB', $this->companyB);

@@ -30,6 +30,8 @@ class AccountResource extends JsonResource
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'role' => ['code' => $this->role?->code, 'name' => $this->role?->name],
             'employee' => ['id' => $this->employee?->id, 'employee_code' => $this->employee?->employee_code],
+            // ชื่อ-นามสกุลภาษาไทย (ไม่มีคำนำหน้า) ให้หน้าจอแสดงและค้นหาคนได้ · ยังไม่มีข้อมูลหน้า 1 = null หน้าจอใช้อีเมลแทน
+            'full_name' => $this->fullName(),
             'company' => [
                 'id' => $this->employee?->org?->company?->id,
                 'name' => $this->employee?->org?->company?->name,
@@ -41,5 +43,13 @@ class AccountResource extends JsonResource
             ],
             'assignable_roles' => $canManage ? RoleCatalog::assignableBy($actor->roleCode()) : [],
         ];
+    }
+
+    private function fullName(): ?string
+    {
+        $profile = $this->employee?->profile;
+        $name = trim(($profile->first_name_th ?? '').' '.($profile->last_name_th ?? ''));
+
+        return $name === '' ? null : $name;
     }
 }
