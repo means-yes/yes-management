@@ -26,8 +26,29 @@ function formatLeaveTypeName(name, t) {
  * วงแหวนและตัวเลขหลักคือวันรับค่าจ้าง · บรรทัดล่างแสดงวันลาสูงสุดรวมไม่รับค่าจ้าง (11 ธ.ค. 2569)
  */
 
-export default function LeaveQuotaCards({ quotas = [], myLeaves = [], loading = false }) {
-  const { t } = useLang()
+export default function LeaveQuotaCards({ quotas = [], leaveTypes = [], myLeaves = [], loading = false }) {
+  const { t, lang } = useLang()
+
+  const mergedQuotas = useMemo(() => {
+    const existingIds = new Set(quotas.map((q) => Number(q.leave_type_id)))
+    const extras = (leaveTypes || [])
+      .filter((lt) => lt && lt.is_active !== false && !existingIds.has(Number(lt.id)))
+      .map((lt) => {
+        const paidDays = lt.paid_days_per_year ?? null
+        return {
+          id: `lt-${lt.id}`,
+          leave_type_id: lt.id,
+          leave_type_name: lt.name,
+          leave_type_name_en: lt.name_en || null,
+          entitled_days: paidDays,
+          carried_days: 0,
+          remaining_days: paidDays,
+          max_days_per_year: lt.max_days_per_year ?? null,
+          is_paid: lt.is_paid,
+        }
+      })
+    return [...quotas, ...extras]
+  }, [quotas, leaveTypes])
 
   const pendingByType = useMemo(() => {
     const map = new Map()
@@ -40,7 +61,7 @@ export default function LeaveQuotaCards({ quotas = [], myLeaves = [], loading = 
     return map
   }, [myLeaves])
 
-  if (loading && quotas.length === 0) {
+  if (loading && mergedQuotas.length === 0) {
     return (
       <div className="lq-kpi-grid" aria-busy="true" aria-label={t('leaveQuota.cardsLoadingAria')}>
         {[1, 2, 3, 4].map((idx) => (
@@ -55,33 +76,49 @@ export default function LeaveQuotaCards({ quotas = [], myLeaves = [], loading = 
     )
   }
 
-  if (quotas.length === 0) {
+  if (mergedQuotas.length === 0) {
     return null
   }
 
   return (
     <div className="lq-kpi-grid" aria-label={t('leaveQuota.cardsAria')}>
-      {quotas.map((item, idx) => {
-        const total = roundHalfDay(Number(item.entitled_days || 0) + Number(item.carried_days || 0))
-        const remaining = roundHalfDay(item.remaining_days || 0)
+      {mergedQuotas.map((item, idx) => {
+        const isUnlimited = item.entitled_days === null || item.entitled_days === undefined
+        const total = isUnlimited
+          ? null
+          : roundHalfDay(Number(item.entitled_days || 0) + Number(item.carried_days || 0))
+        const remaining = isUnlimited ? null : roundHalfDay(item.remaining_days || 0)
         const pending = pendingByType.get(Number(item.leave_type_id)) || 0
-        const pct = total > 0 ? Math.max(0, Math.min(100, Math.round((remaining / total) * 100))) : 0
+        const pct = isUnlimited
+          ? 100
+          : total > 0
+            ? Math.max(0, Math.min(100, Math.round((remaining / total) * 100)))
+            : 0
         const dashOffset = RING_CIRCUMFERENCE * (1 - pct / 100)
         const toneClass = RING_TONES[idx % RING_TONES.length]
+        const displayName =
+          lang === 'en' && item.leave_type_name_en
+            ? item.leave_type_name_en
+            : formatLeaveTypeName(item.leave_type_name, t)
+        const unlimitedLabel = lang === 'en' ? 'Unlimited' : 'ไม่จำกัด'
 
         return (
           <article key={item.id ?? item.leave_type_id} className={`lq-kpi-card ${toneClass}`}>
             <div className="lq-kpi-card__body">
               <span className="lq-kpi-card__label">
-                {formatLeaveTypeName(item.leave_type_name, t)}
+                {displayName}
               </span>
               <div className="lq-kpi-card__val-row">
-                <span className="lq-kpi-card__val">{formatDays(remaining)}</span>
-                <span className="lq-kpi-card__unit">{t('leaveQuota.daysLeft')}</span>
+                <span className="lq-kpi-card__val">
+                  {isUnlimited ? unlimitedLabel : formatDays(remaining)}
+                </span>
+                {!isUnlimited && <span className="lq-kpi-card__unit">{t('leaveQuota.daysLeft')}</span>}
               </div>
               <div className="lq-kpi-card__meta">
                 <span>
-                  {t('leaveQuota.entitledShort', { days: formatDays(item.entitled_days) })}
+                  {isUnlimited
+                    ? unlimitedLabel
+                    : t('leaveQuota.entitledShort', { days: formatDays(item.entitled_days) })}
                 </span>
                 {item.carried_days > 0 && (
                   <span>

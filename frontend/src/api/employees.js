@@ -1535,6 +1535,7 @@ export async function listEmployees({
   search = '',
   company_id = '',
   team_id = '',
+  position_id = '',
   employee_type = '',
   include_resigned = false,
   page = 1,
@@ -1583,6 +1584,10 @@ export async function listEmployees({
       const targetTeamId = Number(team_id)
       filtered = filtered.filter((emp) => emp.org.team_id === targetTeamId)
     }
+    if (position_id) {
+      const targetPositionId = Number(position_id)
+      filtered = filtered.filter((emp) => emp.org.position_id === targetPositionId)
+    }
     if (employee_type) {
       filtered = filtered.filter((emp) => emp.employment.employee_type === employee_type)
     }
@@ -1627,6 +1632,7 @@ export async function listEmployees({
   if (search.trim()) params.set('q', search.trim())
   if (company_id) params.set('company_id', String(company_id))
   if (team_id) params.set('team_id', String(team_id))
+  if (position_id) params.set('position_id', String(position_id))
   if (employee_type) {
     await loadEmployeeOptions()
     params.set('employee_type', codeOf(EMPLOYEE_TYPE_CODES, employee_type) || employee_type)
