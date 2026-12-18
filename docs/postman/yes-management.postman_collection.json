@@ -1655,7 +1655,7 @@
                 "role"
               ]
             },
-            "description": "HR และ Admin กำหนดได้เฉพาะ EMP และ LEAD ให้บัญชี EMP หรือ LEAD ในบริษัทตน · SA กำหนดได้ทุก role · ห้ามเปลี่ยน role ของตนเอง · reason บังคับเมื่อแต่งตั้งหรือถอด Admin / Super admin และบันทึกลง AUDIT_LOG",
+            "description": "HR และ Admin กำหนดได้เฉพาะ EMP และ LEAD ให้บัญชี EMP หรือ LEAD ในบริษัทตน · SA กำหนดได้ทุก role · ห้ามเปลี่ยน role ของตนเอง · reason บังคับเมื่อแต่งตั้งหรือถอด Admin / Super admin และบันทึกลง AUDIT_LOG · เปลี่ยนเป็น LEAD แล้วทีมที่สังกัดยังไม่มีหัวหน้า = ตั้งเป็นหัวหน้าทีม (ทีมมีหัวหน้าแล้วไม่แทนที่) · LEAD เป็น EMP = ปลดจากหัวหน้าทุกทีม · message แจ้งผลต่อทีม (TeamLeadSync · test-plan TL1, TL2)",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"role_code\": \"LEAD\",\n  \"reason\": \"ปรับเป็นหัวหน้าทีม\"\n}",
@@ -4522,7 +4522,7 @@
                 "teams"
               ]
             },
-            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน · lead_employee_id ไม่บังคับ ต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกับทีม",
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน · lead_employee_id ไม่บังคับ ต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกับทีม · หัวหน้าทีมที่บัญชีเป็น Employee ถูกเปลี่ยน role เป็น Lead ให้ และ message แจ้งอีเมลบัญชีนั้น (TeamLeadSync · test-plan TL4)",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ทีม Dev\",\n  \"lead_employee_id\": 4\n}",
@@ -4567,7 +4567,7 @@
                     "teams"
                   ]
                 },
-                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน · lead_employee_id ไม่บังคับ ต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกับทีม",
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน · lead_employee_id ไม่บังคับ ต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกับทีม · หัวหน้าทีมที่บัญชีเป็น Employee ถูกเปลี่ยน role เป็น Lead ให้ และ message แจ้งอีเมลบัญชีนั้น (TeamLeadSync · test-plan TL4)",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ทีม Dev\",\n  \"lead_employee_id\": 4\n}",
@@ -4622,7 +4622,7 @@
                     "teams"
                   ]
                 },
-                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน · lead_employee_id ไม่บังคับ ต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกับทีม",
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน · lead_employee_id ไม่บังคับ ต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกับทีม · หัวหน้าทีมที่บัญชีเป็น Employee ถูกเปลี่ยน role เป็น Lead ให้ และ message แจ้งอีเมลบัญชีนั้น (TeamLeadSync · test-plan TL4)",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ทีม Dev\",\n  \"lead_employee_id\": 4\n}",
@@ -4677,7 +4677,7 @@
                     "teams"
                   ]
                 },
-                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน · lead_employee_id ไม่บังคับ ต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกับทีม",
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ชื่อห้ามซ้ำในบริษัทเดียวกัน · lead_employee_id ไม่บังคับ ต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกับทีม · หัวหน้าทีมที่บัญชีเป็น Employee ถูกเปลี่ยน role เป็น Lead ให้ และ message แจ้งอีเมลบัญชีนั้น (TeamLeadSync · test-plan TL4)",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ทีม Dev\",\n  \"lead_employee_id\": 4\n}",
@@ -4735,7 +4735,7 @@
                 "1"
               ]
             },
-            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งเฉพาะช่องที่ต้องการเปลี่ยนได้ เช่น {\"lead_employee_id\": null} เพื่อเอา Lead ออก · ย้ายบริษัทไม่ได้ถ้ายังมีสมาชิก",
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งเฉพาะช่องที่ต้องการเปลี่ยนได้ เช่น {\"lead_employee_id\": null} เพื่อเอา Lead ออก · ย้ายบริษัทไม่ได้ถ้ายังมีสมาชิก · เปลี่ยนหัวหน้าทีมเป็นคนที่บัญชีเป็น Employee แล้ว role เปลี่ยนเป็น Lead ให้ (TeamLeadSync · test-plan TL4)",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"lead_employee_id\": 4\n}",
@@ -4781,7 +4781,7 @@
                     "1"
                   ]
                 },
-                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งเฉพาะช่องที่ต้องการเปลี่ยนได้ เช่น {\"lead_employee_id\": null} เพื่อเอา Lead ออก · ย้ายบริษัทไม่ได้ถ้ายังมีสมาชิก",
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งเฉพาะช่องที่ต้องการเปลี่ยนได้ เช่น {\"lead_employee_id\": null} เพื่อเอา Lead ออก · ย้ายบริษัทไม่ได้ถ้ายังมีสมาชิก · เปลี่ยนหัวหน้าทีมเป็นคนที่บัญชีเป็น Employee แล้ว role เปลี่ยนเป็น Lead ให้ (TeamLeadSync · test-plan TL4)",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"lead_employee_id\": 4\n}",
@@ -4837,7 +4837,7 @@
                     "1"
                   ]
                 },
-                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งเฉพาะช่องที่ต้องการเปลี่ยนได้ เช่น {\"lead_employee_id\": null} เพื่อเอา Lead ออก · ย้ายบริษัทไม่ได้ถ้ายังมีสมาชิก",
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งเฉพาะช่องที่ต้องการเปลี่ยนได้ เช่น {\"lead_employee_id\": null} เพื่อเอา Lead ออก · ย้ายบริษัทไม่ได้ถ้ายังมีสมาชิก · เปลี่ยนหัวหน้าทีมเป็นคนที่บัญชีเป็น Employee แล้ว role เปลี่ยนเป็น Lead ให้ (TeamLeadSync · test-plan TL4)",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"lead_employee_id\": 4\n}",
@@ -4893,7 +4893,7 @@
                     "1"
                   ]
                 },
-                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งเฉพาะช่องที่ต้องการเปลี่ยนได้ เช่น {\"lead_employee_id\": null} เพื่อเอา Lead ออก · ย้ายบริษัทไม่ได้ถ้ายังมีสมาชิก",
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · ส่งเฉพาะช่องที่ต้องการเปลี่ยนได้ เช่น {\"lead_employee_id\": null} เพื่อเอา Lead ออก · ย้ายบริษัทไม่ได้ถ้ายังมีสมาชิก · เปลี่ยนหัวหน้าทีมเป็นคนที่บัญชีเป็น Employee แล้ว role เปลี่ยนเป็น Lead ให้ (TeamLeadSync · test-plan TL4)",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"lead_employee_id\": 4\n}",

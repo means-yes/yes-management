@@ -26,6 +26,7 @@ use App\Models\User;
 use App\Notifications\AccountSetupNotification;
 use App\Support\AccountSessions;
 use App\Support\AuditTrail;
+use App\Support\Organization\TeamLeadSync;
 use App\Support\Probation\ProbationManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -66,6 +67,8 @@ class EmployeeWriter
                     'is_active' => true,
                 ]);
                 $user->notify((new AccountSetupNotification)->afterCommit());
+                // เพิ่มพนักงานเป็น Lead ในทีมที่ยังไม่มีหัวหน้า = ตั้งเป็นหัวหน้าทีม (test-plan TL3)
+                TeamLeadSync::afterRoleChange($user, null, $data['employment']['role_code'], $actor);
             }
 
             AuditTrail::record($actor, AuditTrail::CREATE, 'EMPLOYEE', $employee->id, null, [
@@ -203,10 +206,16 @@ class EmployeeWriter
             // Feature 8: ทดลองงานรอบใหม่ผูกกับรอบการจ้างใหม่ ไม่รวมกับรอบก่อน (test-plan E5)
             ProbationManager::startFor($employee, $period, $actor);
             $employee->update(['status' => Employee::STATUS_ACTIVE]);
-            $employee->user?->update([
+            $user = $employee->user;
+            $oldRole = $user?->roleCode();
+            $user?->update([
                 'is_active' => true,
                 'role_id' => Role::where('code', $employment['role_code'])->value('id'),
             ]);
+            if ($user !== null) {
+                // รับกลับเป็น Lead ในทีมที่ยังไม่มีหัวหน้า หรือรับกลับจาก Lead เป็น Employee (test-plan TL3)
+                TeamLeadSync::afterRoleChange($user, $oldRole, $employment['role_code'], $actor);
+            }
 
             AuditTrail::record($actor, AuditTrail::UPDATE, 'EMPLOYEE', $employee->id,
                 ['employee_code' => $employee->employee_code, 'status' => Employee::STATUS_RESIGNED, 'account_active' => false],
