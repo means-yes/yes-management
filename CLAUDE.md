@@ -72,3 +72,7 @@ Super admin (CEO) ⊇ Admin (Director) ⊇ HR และมี Lead กับ Emp
 - `main` ห้าม push ตรง ใช้ pull request เท่านั้น (บังคับด้วย Branch protection บน GitHub)
 - ชื่อ branch: `feature/f<เลข Feature>-<ชื่อสั้น>` เช่น `feature/f4-attendance`
 - ผู้ใช้เป็นผู้ commit เอง ห้าม commit หรือ push แทนโดยไม่ได้รับคำสั่ง
+- ก่อน merge `mean-dev` เข้า `main` (repo yes-attendence) ต้องเขียนอัปเดตระบบ (Feature 16) จากโค้ดที่เพิ่งเข้ามาใน `mean-dev` รอบนั้นก่อนทุกครั้ง
+  - ดูการเปลี่ยนแปลงจาก `git diff <main> <mean-dev>` ทีละเรื่องที่ผู้ใช้เห็นได้ ไม่เขียนจากชื่อ commit อย่างเดียว
+  - เพิ่มรายการต่อท้าย `ENTRIES` ใน `backend/database/seeders/PatchNoteSeeder.php` บน `mean-dev` (slug รูปแบบ `YYYY-MM-DD-ชื่อสั้น` ห้ามซ้ำ · เลือก `audience` `type` `menu` ให้ตรงงาน · `published_at` เวลาที่ merge) ข้ามเรื่องที่มีรายการอยู่แล้ว และไม่เขียนเรื่องภายในที่ผู้ใช้มองไม่เห็น (เทสต์ เอกสาร refactor)
+  - รัน `php artisan test --filter=PatchNoteTest` ให้ผ่าน แล้วจึง merge เข้า `main` · หาก `ENTRIES` ชนกันตอน sync ให้เก็บรายการของทั้งสองฝั่งโดยไม่ให้ slug ซ้ำ
