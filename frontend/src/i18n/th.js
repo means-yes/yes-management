@@ -57,7 +57,7 @@ export default {
       myAssets: 'ทรัพย์สินของฉัน',
       feedback: 'ข้อเสนอแนะ',
       patchNotes: 'อัปเดตระบบ',
-      profile: 'ข้อมูลของฉัน',
+      profile: 'โปรไฟล์',
       dashboard: 'Dashboard',
       approvals: 'รออนุมัติ',
       employees: 'รายชื่อพนักงาน',
@@ -121,7 +121,7 @@ export default {
       subtitle: 'สิ่งที่แก้ไขหรือเพิ่มในระบบ พร้อมวันและเวลาที่อัปเดต',
     },
     '/profile': {
-      title: 'ข้อมูลของฉัน',
+      title: 'โปรไฟล์',
       subtitle: 'ข้อมูลการทำงาน ประวัติลงเวลา โควตาวันลา และความปลอดภัยบัญชี',
     },
     '/admin/dashboard': {
