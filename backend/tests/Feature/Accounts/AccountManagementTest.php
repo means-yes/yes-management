@@ -208,7 +208,7 @@ class AccountManagementTest extends AuthTestCase
         $list = collect($this->as('hr')->getJson('/api/v1/accounts')->json('data'))->keyBy('email');
 
         $this->assertTrue($list['emp@example.com']['can']['change_role']);
-        $this->assertSame(['EMP', 'LEAD'], $list['emp@example.com']['assignable_roles']);
+        $this->assertSame(['EMP', 'LEAD', 'INTERN'], $list['emp@example.com']['assignable_roles']);
         $this->assertFalse($list['admin@example.com']['can']['toggle_active']);
         $this->assertFalse($list['hr@example.com']['can']['change_role']);
     }
@@ -291,9 +291,10 @@ class AccountManagementTest extends AuthTestCase
     {
         $this->as('hr')->getJson('/api/v1/roles')
             ->assertOk()
-            ->assertJsonCount(5, 'data')
+            // 6 role (INTERN เพิ่ม 21 ธ.ค. 2569 · test-plan IN1)
+            ->assertJsonCount(6, 'data')
             ->assertJsonPath('data.0.code', 'SA')
-            ->assertJsonPath('assignable_roles', ['EMP', 'LEAD']);
+            ->assertJsonPath('assignable_roles', ['EMP', 'LEAD', 'INTERN']);
     }
 
     /** R4: Employee ขอดูข้อมูลบัญชีพนักงานคนอื่นได้ 403 */

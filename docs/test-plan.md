@@ -322,6 +322,23 @@
 | UL2 | SA เปิดรายการที่มี SA 2 คน Admin, HR 2 คน, Lead และ Employee 3 คน | เรียง SA → Admin → HR → Lead → Employee และภายใน role เดียวกันเรียงตามอีเมล |
 | UL3 | SA ส่ง `company_id` ของบริษัท B · HR บริษัท A ส่ง `company_id` ของบริษัท B | SA เห็นเฉพาะบัญชีของบริษัท B (กรองที่ Backend ไม่ใช่เฉพาะหน้าที่โหลด) · HR ได้รายการว่าง |
 
+### นักศึกษาฝึกงาน (Feature 1, 3, 5, 7 · เพิ่ม 21 ธ.ค. 2569 ผู้ใช้สั่ง · `tests/Feature/Interns/InternTest.php`)
+
+ระยะฝึกงานขั้นต่ำอ่านจาก SYSTEM_SETTING.`internship_months` (ในเทสต์ 4 เดือน) · intern อยู่ทีมเดียวกับ lead ซึ่งเป็นหัวหน้าทีม
+
+| # | เงื่อนไข | ผลที่คาด |
+|---|---|---|
+| IN1 | ตารางสิทธิ์และ role ที่ HR / SA กำหนดได้ · HR เปลี่ยน Employee เป็น INTERN และ SA เปลี่ยน Intern เป็น EMP ที่หน้าบัญชีผู้ใช้ | มี INTERN ทั้งสองรายการ · 422 `ROLE_INTERN_CHANGE_NOT_ALLOWED` ทั้งคู่ role ไม่เปลี่ยน |
+| IN2 | HR เพิ่มพนักงานด้วย `role_code` = INTERN เริ่ม 2027-01-05 ไม่กรอกประเภทการจ้างและวันสิ้นสุด และส่งช่องที่ซ่อนมาด้วย (ระดับตำแหน่ง อัตรากำลัง ประเภทพนักงานทดลองงาน วันสิ้นสุดสัญญา) | บัญชี role INTERN · `employee_type` = intern · `employment_type` = unpaid · ช่องที่ซ่อนเป็น NULL · `internship_end_date` = 2027-05-04 · ไม่มีรอบทดลองงาน · หน้ารายละเอียดได้ `internship_duration.label` = "4 เดือน" และ "ไม่ได้รับค่าจ้าง" |
+| IN3 | วันสิ้นสุด 2027-03-31 (ไม่ถึง 4 เดือน) · ประเภทการจ้าง monthly · วันสิ้นสุด 2027-08-31 แบบ paid · ตั้ง `internship_months` = 6 แล้วส่ง 2027-05-04 | 422 `employment.internship_end_date` · 422 `employment.employment_type` · บันทึกได้ "7 เดือน 27 วัน" "ได้รับค่าจ้าง" · 422 (อ่านค่าใหม่ทันที) |
+| IN4 | ระยะเวลา 2027-01-05 ถึง 2027-03-31 · ครบ 4 เดือนจาก 2027-01-05 และ 2027-10-31 · วันสิ้นสุดก่อนวันเริ่ม · `GET /employees/internship-period` | 86 วัน "2 เดือน 27 วัน" · 2027-05-04 และ 2028-02-28 (ไม่ล้นเดือน) แสดง "4 เดือน" ทั้งคู่ · null · `default_end_date` 2027-05-04 และ `meets_minimum` = false เมื่อส่ง 2027-03-31 |
+| IN5 | Intern และ Employee เปิดรายการประเภทลา · Intern ดูโควตา · Intern ยื่นลากิจ · Employee ยื่นลาไม่รับค่าจ้าง · Intern ยื่นลาไม่รับค่าจ้าง 3 วัน | Intern เห็นเฉพาะลาไม่รับค่าจ้าง Employee ไม่เห็น · โควตามีแถวเดียว · 422 `LEAVE_TYPE_NOT_ALLOWED` ทั้งคู่ · รับค่าจ้าง 0 ไม่รับค่าจ้าง 3 |
+| IN6 | ใบลา Intern ขั้น lead: HR และ SA กดอนุมัติ · Lead อนุมัติ · Lead อนุมัติซ้ำ · HR บริษัท B อนุมัติ · HR บริษัท A อนุมัติ | `approval_step` = lead · 403 `NOT_CURRENT_APPROVER` · ยัง pending ขั้น hr (Intern เห็นขั้น hr) · 403 · 404 · approved แยกรับ 0 / ไม่รับ 3 · เก็บผู้อนุมัติทั้ง 2 ขั้นและ APPROVAL_LOG 2 แถว |
+| IN7 | ทีมไม่มีหัวหน้าตอนยื่น · ตั้งหัวหน้าแล้วยื่นใหม่ จากนั้นปลดหัวหน้าระหว่างรอ | เริ่มขั้น hr Lead มองไม่เห็นใบ (404) Admin อนุมัติได้ · เริ่มขั้น lead แล้ว HR อนุมัติต่อได้ (ไม่ค้าง) |
+| IN8 | Lead ขอเหตุผลเพิ่ม แล้ว Intern แก้เหตุผล · Lead ปฏิเสธ แล้ว HR อนุมัติ | need_reason → pending ที่ขั้น lead เดิม · rejected · 409 · Intern เห็นความเห็นที่ `ceo_comment` |
+| IN9 | HR เปิดและอนุมัติใบลาของ Employee ผ่าน `/approvals/intern-leaves` · Employee และ Intern เปิดกล่องนี้ · SA เปิดกล่อง `/approvals` ขณะใบ Intern รอขั้น lead | 404 ทั้งคู่ (ใบลาทั่วไปยังเป็นของ SA) · 403 · เห็นใบ Intern `approval_step` = lead และ `can_decide` = false |
+| IN10 | Lead เปิดกล่อง `/approvals` · ตั้งคนอื่นเป็นหัวหน้าทีมที่ Lead สังกัด แล้ว Lead เปิดรายการ `status=all` เปิดดูและอนุมัติใบ · ย้าย Intern ไปทีมอื่นที่ Lead เป็นหัวหน้า (Lead ไม่ได้สังกัด) | 403 · `total` = 0 `awaiting_me_count` = 0 และ 404 ทั้งเปิดดูและอนุมัติ (เห็นเฉพาะทีมที่ตนเป็นหัวหน้า ไม่ใช่ทีมที่สังกัด) · เห็นใบ `awaiting_me_count` = 1 และอนุมัติขั้น lead ได้ |
+
 สถานะ (8 ธ.ค. 2569): R1–R5, R10–R22 มีเทสต์อัตโนมัติแล้วใน `backend/tests/Feature/Auth/` และ `backend/tests/Feature/Accounts/` (R1–R4 และ R10 ทดสอบกับ endpoint ของหน้าบัญชีผู้ใช้ ต้องเพิ่มกรณีเดียวกันให้ endpoint ของ Feature อื่นเมื่อสร้าง) ส่วน R8–R9 เป็นข้อมูลของ Feature 10 และ 12 จะเขียนเมื่อทำ Feature เหล่านั้น
 
 สถานะ (10 ธ.ค. 2569): Feature 4 มีเทสต์อัตโนมัติแล้ว L1–L16 และ C1–C6 ใน `backend/tests/Unit/LateRuleTest.php` และ `backend/tests/Feature/Attendance/AttendanceTest.php` รวม R1, R2, R6, R7 และ R10 ของ endpoint ลงเวลา (L12 ทดสอบเวลาแจ้งเตือนที่คำนวณได้ ส่วนการส่งจริงทดสอบใน Feature 11 · L17 อยู่ในการตรวจฟอร์มพนักงานของ Feature 3)

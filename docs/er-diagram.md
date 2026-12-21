@@ -12,17 +12,18 @@
 
 ### Feature 1 · บัญชีผู้ใช้และ role (User Accounts & Roles) · AUTH
 
-- **ความหมาย:** ประตูเข้าระบบของทุกคน ใช้อีเมล yesweb เป็นชื่อผู้ใช้ พนักงานใหม่ได้อีเมลยืนยัน ยืนยันอีเมลแล้วตั้งรหัสผ่านด้วยตนเอง และเข้าระบบได้ตั้งแต่ก่อนวันเริ่มงาน แต่ละบัญชีมี role เดียวจาก 5 แบบ (Super admin, Admin, HR, Lead, Employee) แต่ละ role เทียบกับตำแหน่งในบริษัทตามตารางด้านล่าง ซึ่งเป็นตัวตัดสินว่าเห็นเมนูใด ดูข้อมูลของผู้ใดได้ และอนุมัติรายการใดได้ บัญชีปิดได้เมื่อพนักงานลาออก โดยไม่จำเป็นต้องลบข้อมูลเก่า
+- **ความหมาย:** ประตูเข้าระบบของทุกคน ใช้อีเมล yesweb เป็นชื่อผู้ใช้ พนักงานใหม่ได้อีเมลยืนยัน ยืนยันอีเมลแล้วตั้งรหัสผ่านด้วยตนเอง และเข้าระบบได้ตั้งแต่ก่อนวันเริ่มงาน แต่ละบัญชีมี role เดียวจาก 6 แบบ (Super admin, Admin, HR, Lead, Employee, Intern · Intern เพิ่ม 21 ธ.ค. 2569) แต่ละ role เทียบกับตำแหน่งในบริษัทตามตารางด้านล่าง ซึ่งเป็นตัวตัดสินว่าเห็นเมนูใด ดูข้อมูลของผู้ใดได้ และอนุมัติรายการใดได้ บัญชีปิดได้เมื่อพนักงานลาออก โดยไม่จำเป็นต้องลบข้อมูลเก่า
 - **ผู้ใช้งาน:** ทุกคนใช้เข้าระบบ · HR, Admin และ Super admin (CEO) กำหนด role Employee / Lead และเปิด/ปิดบัญชี · role Admin และ Super admin กำหนดได้เฉพาะ Super admin จากหน้าต่างพิเศษ · การสร้างบัญชีย้ายไปทำพร้อมการเพิ่มพนักงานใน Feature 3
 - **ตารางใน ER:** USER\_ACCOUNT, ROLE (หมวด B)
 
 | Role | code | เทียบตำแหน่ง | สิทธิ์หลัก |
 | --- | --- | --- | --- |
-| Super admin | SA | ผู้บังคับบัญชา / CEO | ครอบคลุมทุกอย่างบนแอป รวมสิทธิ์ของ Admin และ HR · อนุมัติคำขอลาและแก้เวลา (เพียงผู้เดียว) · จัดการบัญชีและ role · ตั้งค่าระบบ · ดูได้ทั้งหมดรวมถึงส่วนลึกข้อมูลของทุกคน |
+| Super admin | SA | ผู้บังคับบัญชา / CEO | ครอบคลุมทุกอย่างบนแอป รวมสิทธิ์ของ Admin และ HR · อนุมัติคำขอลาและแก้เวลา (เพียงผู้เดียว ยกเว้นใบลาของ Intern ที่อนุมัติ 2 ขั้น · 21 ธ.ค.) · จัดการบัญชีและ role · ตั้งค่าระบบ · ดูได้ทั้งหมดรวมถึงส่วนลึกข้อมูลของทุกคน |
 | Admin | ADMIN | ผู้อำนวยการ / Director | สิทธิ์สูงกว่า HR ทำได้ทุกอย่างที่ HR ทำได้ (จัดการพนักงาน บัญชีและ role Employee / Lead อนุมัติคำขอทรัพย์สิน) · ดู Dashboard และรายงานทั้งบริษัทของตน · ดูข้อมูลส่วนลึกของพนักงาน · ไม่มีสิทธิ์หน้า "องค์กร" และ "ตั้งค่าระบบองค์กร" |
-| HR | HR | ผู้จัดการ / Manager | จัดการพนักงาน โควตา ทดลองงาน วันหยุด ทรัพย์สิน และการแจ้งเตือน · สร้างบัญชี เปลี่ยน role และเปิด/ปิดบัญชี เฉพาะ role Employee และ Lead (เพราะเป็นฝ่ายจัดหาบุคคล) · เห็นเฉพาะบริษัทของตน · ดูรายงานและ Dashboard · อนุมัติคำขอทรัพย์สิน |
-| Lead | LEAD | หัวหน้าทีม / Team Lead | ทุกอย่างของ Employee + ดูการลงเวลา การลา และ Dashboard ของทีมตัวเอง · อนุมัติคำขอใด ๆ ไม่ได้ |
+| HR | HR | ผู้จัดการ / Manager | จัดการพนักงาน โควตา ทดลองงาน วันหยุด ทรัพย์สิน และการแจ้งเตือน · สร้างบัญชี เปลี่ยน role และเปิด/ปิดบัญชี เฉพาะ role Employee, Lead และ Intern (เพราะเป็นฝ่ายจัดหาบุคคล) · อนุมัติใบลาของ Intern ขั้นที่ 2 (21 ธ.ค.) · เห็นเฉพาะบริษัทของตน · ดูรายงานและ Dashboard · อนุมัติคำขอทรัพย์สิน |
+| Lead | LEAD | หัวหน้าทีม / Team Lead | ทุกอย่างของ Employee + ดูการลงเวลา การลา และ Dashboard ของทีมตัวเอง · อนุมัติใบลาของ Intern ในทีมที่ตนเป็นหัวหน้า (ขั้นที่ 1 · 21 ธ.ค.) · คำขออื่นอนุมัติไม่ได้ |
 | Employee | EMP | พนักงาน | ลงเวลา ยื่นลา ยื่นคำขอแก้เวลาและทรัพย์สิน ดูข้อมูลของตัวเอง |
+| Intern | INTERN | นักศึกษาฝึกงาน **(เพิ่ม 21 ธ.ค.)** | ทุกอย่างของ Employee ยกเว้นการลา · ยื่นลาได้เฉพาะประเภท `intern_only` · ใบลาอนุมัติ 2 ขั้น Lead ของทีม → HR / Admin / Super admin · HR และ Admin จัดการบัญชีได้ |
 
 ### Feature 2 · องค์กร (Organization) · ORG
 
@@ -198,6 +199,7 @@
 | probation\_days | int | จำนวนวันทดลองงาน · 1–365 **(เพิ่ม 9 ธ.ค.)** | 119 |
 | probation\_alert\_days | int | แจ้ง HR ก่อนครบทดลองงานกี่วัน · ต้องน้อยกว่า probation\_days **(เพิ่ม 9 ธ.ค.)** | 20 |
 | upcoming\_alert\_days | int | แจ้งเตือนวันหยุด วันเกิด และวันลาที่ใกล้ถึงบนหน้าที่มีปฏิทินล่วงหน้ากี่วัน (Feature 9 ปฏิทินรวม) · 0–60 · 0 = เฉพาะวันนี้ · seed 7 **(เพิ่ม 14 ธ.ค. ทีมตกลง)** | 7 |
+| internship\_months | tinyint | ระยะฝึกงานขั้นต่ำและค่าเริ่มต้นของวันสิ้นสุดการฝึกงาน (เดือน) · 1–24 · seed 4 · NULL = ยังไม่ตั้ง เพิ่มนักศึกษาฝึกงานไม่ได้ **(เพิ่ม 21 ธ.ค. ผู้ใช้สั่ง)** | 4 |
 
 ค่าทดลองงานมีผลกับรอบที่เริ่มหลังบันทึก รอบที่เริ่มไปแล้วใช้จำนวนวันที่เก็บไว้ใน PROBATION.days
 
@@ -318,12 +320,12 @@
 
 #### ROLE · หมวด B
 
-*สิทธิ์ 5 แบบ ค่าคงที่ตั้งไว้ตอนติดตั้งระบบ*
+*สิทธิ์ 6 แบบ ค่าคงที่ตั้งไว้ตอนติดตั้งระบบ (INTERN เพิ่มด้วย migration 21 ธ.ค.)*
 
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
 | role\_id | int | PRIMARY KEY | 3 |
-| code | varchar | UNIQUE · SA / ADMIN / HR / LEAD / EMP | HR |
+| code | varchar | UNIQUE · SA / ADMIN / HR / LEAD / EMP / INTERN | HR |
 | name | varchar | ชื่อที่แสดง | HR (Manager) |
 
 #### EMPLOYEE\_CONTACT · หมวด B
@@ -417,8 +419,9 @@
 | calendar\_id | int | FK → HOLIDAY\_CALENDAR · ปฏิทินวันหยุดที่ใช้ | 1 |
 | employee\_type | varchar | ประเภทพนักงาน (พนักงานประจำ/พนักงานพาร์ตไทม์/พนักงานทดลองงาน/นักศึกษาฝึกงาน/พนักงานสัญญาจ้าง) · พนักงานทดลองงานใช้คู่กับตาราง PROBATION เพื่อเก็บช่วงทดลองงานและแจ้งเตือน | พนักงานประจำ |
 | employment\_type | varchar | ประเภทการจ้าง (รายชั่วโมง/รายวัน/รายเดือน) | รายเดือน |
-| manpower\_type | varchar | ประเภทกำลังคน (ใหม่/ทดแทน) | ใหม่ |
+| manpower\_type | varchar | ประเภทกำลังคน (ใหม่/ทดแทน) · NULL ได้สำหรับนักศึกษาฝึกงาน **(21 ธ.ค.)** | ใหม่ |
 | contract\_end\_date | date | วันสิ้นสุดสัญญาจ้าง · NULL = ไม่มีกำหนด | 2027-12-31 |
+| internship\_end\_date | date | วันสิ้นสุดการฝึกงาน (วันเริ่ม = EMPLOYEE\_ORG.start\_date) · ไม่น้อยกว่า SYSTEM\_SETTING.internship\_months เดือน · NULL = ไม่ใช่นักศึกษาฝึกงาน **(เพิ่ม 21 ธ.ค.)** | 2027-05-04 |
 | license\_no | varchar | เลขที่ใบขับขี่ · เข้ารหัส · NULL ได้ | 12345678 |
 | work\_in\_time | time | บันทึกเวลาเข้างานของพนักงานคนนี้ ใช้คิดสาย (สายเริ่มที่ work\_in\_time + 1 วินาที) · DEFAULT 09:30 เท่าเวลางานบริษัท · กำหนดได้ระหว่าง SYSTEM\_SETTING.checkin\_open\_time (08:30) ถึง work\_start (09:30) · เป็นที่เดียวที่เก็บเวลางานรายคน (ตัด shift\_start / shift\_end ออกจาก EMPLOYEE\_ORG แล้ว) **(แก้ 3 ธ.ค.)** | 09:30 |
 | work\_out\_time | time | บันทึกเวลาออกงานของพนักงานคนนี้ · DEFAULT 18:30 เท่าเวลางานบริษัท | 18:30 |
@@ -506,8 +509,9 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | max\_days | numeric(5,1) | วันลาสูงสุดต่อปีรวมลาไม่รับค่าจ้าง ต้องไม่น้อยกว่า default\_days · NULL = ไม่จำกัด · เท่ากับ default\_days = ไม่มีลาไม่รับค่าจ้าง · ส่วนที่เกิน default\_days เป็นลาไม่รับค่าจ้าง **(เพิ่ม 11 ธ.ค. ทีมตกลง)** | 120 (ลาคลอด) |
 | probation\_exempt | boolean | true = ใช้ได้ระหว่างทดลองงานโดยไม่ต้องรอผ่านโปร · DEFAULT false **(เพิ่ม 3 ธ.ค.)** | true (ลาคลอด) |
 | counts\_holidays | boolean | true = วันหยุดในช่วงลานับเป็นวันลาด้วย (ลาคลอดตามกฎหมายแรงงาน) · DEFAULT false **(เพิ่ม 3 ธ.ค.)** | true (ลาคลอด) |
+| intern\_only | boolean | true = ประเภทสำหรับนักศึกษาฝึกงาน: Intern ยื่นได้เฉพาะประเภทนี้ และพนักงานอื่นยื่นไม่ได้ · DEFAULT false **(เพิ่ม 21 ธ.ค. ผู้ใช้สั่ง)** | true (ลาไม่รับค่าจ้าง) |
 
-ข้อมูลตั้งต้น (seed): พักร้อน, ลากิจ, ลาป่วย และลาคลอด **(เพิ่ม 3 ธ.ค.)** · ลาคลอด `probation_exempt` = true, `counts_holidays` = true และ `team_overlap_ok` = true (ยืนยัน 3 ธ.ค. 2569) · ตั้งแต่ 11 ธ.ค. 2569 (ทีมตกลง แทนการตัด `is_paid` เดิม): ลาคลอดรับค่าจ้าง `default_days` = 60 ลาได้สูงสุด `max_days` = 120 · ลากิจรับค่าจ้าง 3 วัน `max_days` = NULL (ลาไม่รับค่าจ้างได้ไม่จำกัด) · พักร้อน 6/6 และลาป่วย 30/30 ไม่มีลาไม่รับค่าจ้าง · ประเภทที่ยังไม่มีสิทธิ์ (ทดลองงาน หรืออายุงานไม่ถึง) ลาไม่รับค่าจ้างก็ไม่ได้
+ข้อมูลตั้งต้น (seed): พักร้อน, ลากิจ, ลาป่วย และลาคลอด **(เพิ่ม 3 ธ.ค.)** · ลาไม่รับค่าจ้าง `default_days` = 0, `max_days` = NULL, `team_overlap_ok` = true, `intern_only` = true **(เพิ่ม 21 ธ.ค.)** · ลาคลอด `probation_exempt` = true, `counts_holidays` = true และ `team_overlap_ok` = true (ยืนยัน 3 ธ.ค. 2569) · ตั้งแต่ 11 ธ.ค. 2569 (ทีมตกลง แทนการตัด `is_paid` เดิม): ลาคลอดรับค่าจ้าง `default_days` = 60 ลาได้สูงสุด `max_days` = 120 · ลากิจรับค่าจ้าง 3 วัน `max_days` = NULL (ลาไม่รับค่าจ้างได้ไม่จำกัด) · พักร้อน 6/6 และลาป่วย 30/30 ไม่มีลาไม่รับค่าจ้าง · ประเภทที่ยังไม่มีสิทธิ์ (ทดลองงาน หรืออายุงานไม่ถึง) ลาไม่รับค่าจ้างก็ไม่ได้
 
 #### LEAVE\_QUOTA · หมวด D
 
@@ -543,6 +547,9 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | reason | text | เหตุผลการลา | ไปธุระส่วนตัว |
 | reason\_edit\_count | int | แก้เหตุผลได้สูงสุด 1 ครั้ง · DEFAULT 0 | 0 |
 | status | varchar | pending / need\_reason / approved / rejected / cancelled · cancelled = พนักงานยกเลิกก่อนพิจารณา หรือระบบยกเลิกเมื่อยื่นเต็มวันแทน **(เพิ่ม 10 ธ.ค. จาก A3)** | pending |
+| approval\_step | varchar(10) | ขั้นอนุมัติของใบลา Intern: lead (รอหัวหน้าทีม) / hr (รอ HR, Admin หรือ Super admin) · NULL = ใบลาทั่วไปที่ Super admin อนุมัติขั้นเดียว · status ยังเป็น pending ระหว่างขั้น **(เพิ่ม 21 ธ.ค.)** | lead |
+| lead\_approver\_id | int | FK → USER\_ACCOUNT nullOnDelete · ผู้อนุมัติขั้น lead · NULL = ยังไม่ผ่านหรือไม่มีขั้นนี้ **(เพิ่ม 21 ธ.ค.)** | 7 |
+| lead\_approved\_at | timestamp | เวลาที่อนุมัติขั้น lead **(เพิ่ม 21 ธ.ค.)** | 2027-03-01 11:00 |
 | days | numeric(7,3) | จำนวนวันที่หักตอนยื่น (ไม่นับเสาร์-อาทิตย์และวันหยุด ยกเว้น counts\_holidays · รายชั่วโมง = hours ÷ leave\_hours\_per\_day) · NULL = ใบที่ยื่นก่อนมีคอลัมน์นี้ ระบบคำนวณจากปฏิทินแทน **(เพิ่ม 10 ธ.ค. จาก A3 · ทศนิยม 3 ตำแหน่ง 11 ธ.ค.)** | 1.5 |
 | paid\_days | numeric(7,3) | วันที่ได้รับค่าจ้าง (หัก LEAVE\_QUOTA.used\_days) · แยกตอนยื่นและคำนวณใหม่ตอนอนุมัติ · NULL = ใบก่อน 11 ธ.ค. นับรับค่าจ้างทั้งใบ **(เพิ่ม 11 ธ.ค.)** | 3 |
 | unpaid\_days | numeric(7,3) | วันที่ไม่ได้รับค่าจ้าง = days − paid\_days ไม่เกิน LEAVE\_TYPE.max\_days **(เพิ่ม 11 ธ.ค.)** | 2 |
@@ -787,6 +794,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - เพิ่ม (18 ธ.ค.): ผู้ใช้สั่งเพิ่มอีเมลบริษัท COMPANY.`email` (varchar NULL ได้ · ไม่บังคับกรอก บริษัทเดิมเป็น NULL) · migration `2026_12_18_100000_add_email_to_companies_table`
 - เพิ่ม (18 ธ.ค.): ผู้ใช้สั่งทำ Feature 16 อัปเดตระบบ (Patch Notes) เพิ่มหมวด G ตาราง PATCH_NOTE และ PATCH_NOTE_READ (รวมเป็น 37 ตาราง) · ใช้ร่วมกัน 2 บริษัท · อัปเดตกลุ่มผู้ดูแลเห็นเฉพาะ Super admin, Admin และ HR · Super admin เพิ่ม แก้ ลบ และบันทึก AUDIT_LOG (`target_table` = PATCH_NOTE) · การอ่านเก็บรายบัญชีในฐานข้อมูล · migration `2026_12_18_110000_create_patch_notes_table`, `2026_12_18_110100_create_patch_note_reads_table`
 - เพิ่ม (18 ธ.ค.): ผู้ใช้ยืนยันกติกาให้การลาออกต้องผ่าน CEO อนุมัติ เพิ่มตาราง RESIGNATION\_REQUEST (`resignation_requests` · รวมเป็น 38 ตาราง) field: `employee_id` (FK EMPLOYEE cascade), `end_date` (วันที่มีผลลาออก), `end_reason`, `note` (NULL ได้), `status` (`pending` / `approved` / `rejected`), `requested_by` และ `approver_id` (FK USER_ACCOUNT nullOnDelete), `completed_at` (เวลาที่ระบบบันทึกลาออกจริง NULL = ยังไม่ถึงวันที่มีผล) · APPROVAL_LOG.`request_type` เพิ่มค่า `resignation` · อนุมัติแล้วระบบปิดรอบการจ้างใน EMPLOYMENT_PERIOD และปิดบัญชีเมื่อพ้นวันที่มีผล 23:59:59 · migration `2026_12_18_140000_create_resignation_requests_table`
+- เพิ่ม (21 ธ.ค.): ผู้ใช้สั่งเพิ่ม role นักศึกษาฝึกงาน ROLE เพิ่มแถว `INTERN` · LEAVE_TYPE เพิ่ม `intern_only` (seed ลาไม่รับค่าจ้าง) · LEAVE_REQUEST เพิ่ม `approval_step`, `lead_approver_id`, `lead_approved_at` สำหรับอนุมัติ 2 ขั้น Lead → HR · EMPLOYMENT เพิ่ม `internship_end_date` และ `manpower_type` เป็น NULL ได้ · SYSTEM_SETTING เพิ่ม `internship_months` (seed 4) · รายละเอียดใน feature-summary.md หัวข้อนักศึกษาฝึกงาน · migration `2026_12_21_110000_add_intern_role_and_internship`
 
 ภาพรายหมวด A–E ในเอกสารต้นฉบับอัปเดตเป็น 32 ตารางแล้ว (3 ธ.ค.) เหลือภาพรวมทั้งระบบที่ยังเป็นฉบับ 29 ตาราง
 
@@ -816,7 +824,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 
 migration ที่สร้างแล้ว (8 ธ.ค. 2569): `roles`, `employees` (เฉพาะ `employee_code` และ `status`), `users`, `companies`, `audit_logs`, `positions`, `teams`, `office_locations` (Feature 2), `system_settings` (ยังไม่มี `carry_over_until` ตามหัวข้อ ก.), `leave_types` (ยังไม่มี `is_active` ตาม จ.1 ข้อ A4) (Feature 14), `employee_profiles`, `employee_contacts`, `employee_addresses`, `emergency_contacts`, `employments` (ยังไม่มี `calendar_id` จนกว่าจะมี HOLIDAY_CALENDAR ใน Feature 9), `employment_periods` (Feature 3), `holiday_calendars`, `holidays` และ `employments.calendar_id` (Feature 9), `attendances` และ `time_corrections` (Feature 4 · 10 ธ.ค. ตาม ER โดยยังไม่มีคอลัมน์ของ จ.1 ข้อ A1, A2 · `attendances.status` เป็น NULL ได้เฉพาะแถวว่างที่สร้างให้คำขอแก้เวลาของวันที่ยังไม่ check in), `leave_quotas` (Feature 6 · 10 ธ.ค. ตาม ER · `carried_days` ยังไม่ใช้จนกว่าหัวข้อ ก. จะตัดสินใจ), `leave_requests` และ `attachments` (Feature 5 · 10 ธ.ค. ตาม ER และเพิ่ม `days`, `original_period`, `period_change_reason` กับสถานะ cancelled ตามข้อ A3 ที่ทีมตกลง 10 ธ.ค. · `attachments` เพิ่ม `original_name` สำหรับแสดงชื่อไฟล์ และ `file_url` เก็บที่อยู่ใน storage ส่วนตัวแบบเข้ารหัส), `approval_logs` (Feature 7 · 10 ธ.ค. ตาม ER · ตอนนี้ใช้ `request_type` = leave และ time_correction) และ `employee_orgs` (`employee_id`, `company_id`, `team_id`, `position_id`, `location_id`, `work_place`, `job_level`, `start_date` · คอลัมน์หลัง `company_id` เป็น NULL ได้ เพราะบัญชีที่สร้างก่อน Feature 3 ยังไม่มีข้อมูลเหล่านี้ ส่วนพนักงานที่เพิ่มผ่านฟอร์มต้องกรอกครบยกเว้น `team_id` · ตั้งแต่ 11 ธ.ค. 2569 ไม่ผูกจุด check in รายคน ฟอร์มไม่ส่ง `location_id` และระบบเก็บเป็น NULL เพราะ check in ได้ทุกจุดของบริษัท · `work_place` เพิ่ม 11 ธ.ค. 2569 ค่าเริ่มต้น office)
 
-ค่าที่เก็บในคอลัมน์ตัวเลือกของ Feature 3 ใช้รหัสภาษาอังกฤษแทนข้อความภาษาไทยในตัวอย่างของ ER เพื่อไม่ให้การแก้คำบนหน้าจอกระทบข้อมูลเดิม รายการเต็มอยู่ที่ `GET /api/v1/employees/options`: `job_level` = ceo / director / manager / team_lead / staff · `employee_type` = permanent / part_time / probationary / intern / contract · `employment_type` = hourly / daily / monthly · `manpower_type` = new / replacement
+ค่าที่เก็บในคอลัมน์ตัวเลือกของ Feature 3 ใช้รหัสภาษาอังกฤษแทนข้อความภาษาไทยในตัวอย่างของ ER เพื่อไม่ให้การแก้คำบนหน้าจอกระทบข้อมูลเดิม รายการเต็มอยู่ที่ `GET /api/v1/employees/options`: `job_level` = ceo / director / manager / team_lead / staff · `employee_type` = permanent / part_time / probationary / intern / contract · `employment_type` = hourly / daily / monthly (นักศึกษาฝึกงาน = paid / unpaid · 21 ธ.ค.) · `manpower_type` = new / replacement
 
 USER_ACCOUNT ใช้ตาราง `users` ของ Laravel โดยเพิ่มคอลัมน์ตาม ER (ดู ADR-0003) ส่วนตารางต่อไปนี้มาจาก Laravel และไม่ต้องออกแบบเพิ่ม: `password_reset_tokens`, `sessions`, `cache`, `jobs`, `failed_jobs` (ใช้กับ queue ของอีเมลแจ้งเตือน) และ `personal_access_tokens` (หากใช้ Sanctum แบบ token)
 

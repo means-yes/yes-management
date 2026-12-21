@@ -5,6 +5,7 @@ namespace App\Http\Resources\Employees;
 use App\Models\Employee;
 use App\Models\EmployeeAddress;
 use App\Support\Employees\EmployeeOptions;
+use App\Support\Employees\InternshipPeriod;
 use App\Support\Employees\SensitiveNumber;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -112,10 +113,16 @@ class EmployeeDetailResource extends JsonResource
                 'employee_type' => $employment?->employee_type,
                 'employee_type_label' => EmployeeOptions::label(EmployeeOptions::EMPLOYEE_TYPES, $employment?->employee_type),
                 'employment_type' => $employment?->employment_type,
-                'employment_type_label' => EmployeeOptions::label(EmployeeOptions::EMPLOYMENT_TYPES, $employment?->employment_type),
+                'employment_type_label' => EmployeeOptions::employmentTypeLabel($employment?->employment_type),
                 'manpower_type' => $employment?->manpower_type,
                 'manpower_type_label' => EmployeeOptions::label(EmployeeOptions::MANPOWER_TYPES, $employment?->manpower_type),
                 'contract_end_date' => $employment?->contract_end_date?->format('Y-m-d'),
+                // นักศึกษาฝึกงาน (21 ธ.ค. 2569) · is_intern ใช้เลือกฟอร์มตอนแก้ · วันเริ่มฝึกงาน = start_date
+                // internship_duration = {total_days, months, days, label} คำนวณจากวันเริ่มถึงวันสิ้นสุด นับรวมทั้งสองวัน
+                'is_intern' => $this->isIntern(),
+                'internship_start_date' => $this->isIntern() ? $org?->start_date?->format('Y-m-d') : null,
+                'internship_end_date' => $employment?->internship_end_date?->format('Y-m-d'),
+                'internship_duration' => $this->isIntern() ? InternshipPeriod::duration($org?->start_date, $employment?->internship_end_date) : null,
                 'license_no_masked' => SensitiveNumber::mask($employment?->license_no),
                 'work_in_time' => $employment ? substr($employment->work_in_time, 0, 5) : null,
                 'work_out_time' => $employment ? substr($employment->work_out_time, 0, 5) : null,

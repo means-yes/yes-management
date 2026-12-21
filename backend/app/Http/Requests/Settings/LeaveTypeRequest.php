@@ -25,6 +25,8 @@ class LeaveTypeRequest extends FormRequest
             'team_overlap_ok' => ['required', 'boolean'],
             'probation_exempt' => ['required', 'boolean'],
             'counts_holidays' => ['required', 'boolean'],
+            // ประเภทสำหรับนักศึกษาฝึกงาน (21 ธ.ค. 2569) · ไม่ส่งมา = คงค่าเดิม (ประเภทใหม่เป็น false) เพื่อให้หน้าจอรุ่นที่ยังไม่มีช่องนี้บันทึกได้
+            'intern_only' => ['sometimes', 'boolean'],
         ];
     }
 

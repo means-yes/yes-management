@@ -13,6 +13,7 @@ use App\Models\SystemSetting;
 use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\Approvals\ApprovalService;
+use App\Support\Approvals\InternLeaveFlow;
 use App\Support\Leave\LeaveService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -31,10 +32,13 @@ class ApprovalController extends Controller
 {
     private const TYPES = [ApprovalLog::TYPE_LEAVE, ApprovalLog::TYPE_TIME_CORRECTION];
 
-    private const EMPLOYEE_RELATIONS = ['profile', 'user', 'org.team', 'org.company', 'employment'];
+    protected const EMPLOYEE_RELATIONS = ['profile', 'user', 'org.team', 'org.company', 'employment'];
 
     /** พนักงานของผู้ที่เปิดดู ใช้ตั้ง is_own เพื่อให้หน้าจอซ่อนปุ่มของคำขอตนเอง (ห้ามตัดสินคำขอของตนเอง) */
-    private ?int $viewerEmployeeId = null;
+    protected ?int $viewerEmployeeId = null;
+
+    /** ผู้ที่เปิดดู ใช้ตั้ง can_decide ของใบลา Intern ที่อนุมัติ 2 ขั้น */
+    protected ?User $viewer = null;
 
     public function index(Request $request): array
     {
@@ -52,6 +56,7 @@ class ApprovalController extends Controller
         $actor = $request->user();
 
         $this->viewerEmployeeId = $actor->employee_id;
+        $this->viewer = $actor;
         $items = collect();
         if (($data['type'] ?? ApprovalLog::TYPE_LEAVE) === ApprovalLog::TYPE_LEAVE) {
             $items = $items->merge($this->leaves($actor, $status, $data)->map(fn (LeaveRequest $l) => $this->leaveItem($l)));
@@ -84,6 +89,7 @@ class ApprovalController extends Controller
     public function show(Request $request, string $type, int $id): array
     {
         $this->viewerEmployeeId = $request->user()->employee_id;
+        $this->viewer = $request->user();
         $record = $this->find($request->user(), $type, $id);
         $item = $record instanceof LeaveRequest ? $this->leaveItem($record) : $this->correctionItem($record);
 
@@ -130,7 +136,7 @@ class ApprovalController extends Controller
         ]);
     }
 
-    private function decide(Request $request, string $type, int $id, string $action, string $message): array
+    protected function decide(Request $request, string $type, int $id, string $action, string $message): array
     {
         $data = $request->validate([
             'comment' => [$action === ApprovalLog::APPROVE ? 'nullable' : 'required', 'string', 'max:1000'],
@@ -150,7 +156,7 @@ class ApprovalController extends Controller
         return $this->show($request, $type, $record->id) + ['message' => $message];
     }
 
-    private function find(User $actor, string $type, int $id): LeaveRequest|TimeCorrection
+    protected function find(User $actor, string $type, int $id): LeaveRequest|TimeCorrection
     {
         $visible = fn (Builder $q) => $q->visibleTo($actor);
         $record = match ($type) {
@@ -253,7 +259,7 @@ class ApprovalController extends Controller
             ]);
     }
 
-    private function employee(Employee $employee): array
+    protected function employee(Employee $employee): array
     {
         return [
             'id' => $employee->id,
@@ -265,9 +271,10 @@ class ApprovalController extends Controller
         ];
     }
 
-    private function leaveItem(LeaveRequest $leave): array
+    protected function leaveItem(LeaveRequest $leave): array
     {
         $open = in_array($leave->status, [LeaveRequest::PENDING, LeaveRequest::NEED_REASON], true);
+        $step = $open ? InternLeaveFlow::currentStep($leave) : $leave->approval_step;
 
         return [
             'type' => ApprovalLog::TYPE_LEAVE,
@@ -275,6 +282,14 @@ class ApprovalController extends Controller
             'employee' => $this->employee($leave->employee),
             'status' => $leave->status,
             'is_open' => $open,
+            // ใบลา Intern อนุมัติ 2 ขั้น (21 ธ.ค. 2569) · approval_step = lead / hr (null = ใบลาทั่วไปที่ Super admin อนุมัติขั้นเดียว)
+            // can_decide = ผู้เปิดดูกดอนุมัติ ปฏิเสธ หรือขอเหตุผลได้ตอนนี้ · ใบลาทั่วไปเป็น true เมื่อยังเปิดอยู่ (route จำกัดเฉพาะ Super admin)
+            'is_intern_flow' => $leave->approval_step !== null,
+            'approval_step' => $step,
+            'lead_approved_at' => $leave->lead_approved_at?->toIso8601String(),
+            'lead_approver' => $leave->leadApprover?->employee?->displayName() ?? $leave->leadApprover?->email,
+            'can_decide' => $open && ! ($leave->employee_id === $this->viewerEmployeeId)
+                && ($leave->approval_step === null || ($this->viewer !== null && InternLeaveFlow::canDecide($leave, $this->viewer))),
             'submitted_at' => $leave->created_at?->toIso8601String(),
             'deadline' => ApprovalService::deadline($leave->start_date, $leave->employee->org?->company_id),
             'detail' => [

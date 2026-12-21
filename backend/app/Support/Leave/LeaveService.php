@@ -11,6 +11,7 @@ use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Models\SystemSetting;
 use App\Models\Team;
+use App\Support\Approvals\InternLeaveFlow;
 use App\Support\LeaveQuota\QuotaManager;
 use App\Support\LeaveQuota\QuotaRule;
 use Carbon\CarbonInterface;
@@ -130,9 +131,15 @@ class LeaveService
     public static function submit(Employee $employee, array $data, ?UploadedFile $certificate): LeaveRequest
     {
         $type = LeaveType::findOrFail($data['leave_type_id']);
-        if (! QuotaRule::allowsGender($type->name, $employee->profile?->gender)) {
+        if (! QuotaRule::allows($type, $employee)) {
+            $isIntern = $employee->isIntern();
+            $detail = match (true) {
+                $isIntern => 'นักศึกษาฝึกงานยื่นได้เฉพาะประเภทการลาสำหรับนักศึกษาฝึกงาน',
+                (bool) $type->intern_only => 'ประเภทการลานี้ใช้ได้เฉพาะนักศึกษาฝึกงาน',
+                default => 'ลาคลอดใช้ได้เฉพาะพนักงานหญิง',
+            };
             throw new ApiException(422, 'LEAVE_TYPE_NOT_ALLOWED', 'ประเภทการลานี้ไม่สามารถใช้กับบัญชีของท่านได้', [
-                'leave_type_id' => ['ลาคลอดใช้ได้เฉพาะพนักงานหญิง'],
+                'leave_type_id' => [$detail],
             ]);
         }
         $start = Carbon::parse($data['start_date'])->startOfDay();
@@ -221,6 +228,8 @@ class LeaveService
                 'period_change_reason' => $replaced !== null ? trim((string) ($data['period_change_reason'] ?? '')) : null,
                 'reason' => trim($data['reason']),
                 'status' => LeaveRequest::PENDING,
+                // ใบลาของ Intern อนุมัติ 2 ขั้น (Lead ของทีม → HR) · ใบลาทั่วไปเป็น NULL (Super admin อนุมัติขั้นเดียว)
+                'approval_step' => $employee->isIntern() ? InternLeaveFlow::initialStep($employee) : null,
             ]);
 
             if ($certificate !== null) {

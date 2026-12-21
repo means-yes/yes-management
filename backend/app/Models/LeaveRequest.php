@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * ER: LEAVE_REQUEST (Feature 5) · ยื่นแล้วส่งไปอนุมัติที่ Feature 7 (เฉพาะ Super admin)
+ * ER: LEAVE_REQUEST (Feature 5) · ยื่นแล้วส่งไปอนุมัติที่ Feature 7 (เฉพาะ Super admin · ใบลาของ Intern อนุมัติ 2 ขั้นตาม approval_step)
  * period: full (1 วันขึ้นไป) / am (เข้างาน–half_day_split) / pm (half_day_split–เลิกงาน) / hourly (start_time–end_time ทีละชั่วโมง) · status: pending / need_reason / approved / rejected
  */
 class LeaveRequest extends Model
@@ -45,9 +45,15 @@ class LeaveRequest extends Model
      */
     public const REASON_EDIT_LIMIT = 1;
 
+    /** ขั้นอนุมัติใบลาของ Intern (21 ธ.ค. 2569) · ขั้น 1 = Lead ของทีม · ขั้น 2 = HR, Admin หรือ Super admin ของบริษัท */
+    public const STEP_LEAD = 'lead';
+
+    public const STEP_HR = 'hr';
+
     protected $fillable = [
         'employee_id', 'leave_type_id', 'approver_id', 'start_date', 'end_date', 'period', 'start_time', 'end_time', 'hours', 'days', 'paid_days', 'unpaid_days',
         'original_period', 'period_change_reason', 'reason', 'reason_edit_count', 'status',
+        'approval_step', 'lead_approver_id', 'lead_approved_at',
     ];
 
     protected function casts(): array
@@ -60,7 +66,14 @@ class LeaveRequest extends Model
             'unpaid_days' => 'float',
             'hours' => 'float',
             'reason_edit_count' => 'integer',
+            'lead_approved_at' => 'datetime',
         ];
+    }
+
+    /** ผู้อนุมัติขั้น Lead ของใบลา Intern */
+    public function leadApprover(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'lead_approver_id');
     }
 
     public function employee(): BelongsTo

@@ -25,7 +25,7 @@ class LeaveTypeController extends Controller
 {
     /**
      * scope=all (HR ขึ้นไป ใช้ในหน้าตั้งค่าและภาพรวม) ได้ทุกประเภท
-     * ค่าเริ่มต้นได้เฉพาะประเภทที่ผู้ใช้ยื่นได้ ลาคลอดแสดงเฉพาะพนักงานหญิง
+     * ค่าเริ่มต้นได้เฉพาะประเภทที่ผู้ใช้ยื่นได้ ลาคลอดแสดงเฉพาะพนักงานหญิง และประเภทสำหรับ Intern แสดงเฉพาะ Intern (21 ธ.ค. 2569)
      */
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -33,8 +33,9 @@ class LeaveTypeController extends Controller
         $types = LeaveType::query()->orderBy('id')->get();
         $seeAll = $request->query('scope') === 'all' && $user->hasRole(Role::SUPER_ADMIN, Role::ADMIN, Role::HR);
         if (! $seeAll) {
-            $gender = $user->employee?->profile?->gender;
-            $types = $types->filter(fn (LeaveType $t) => QuotaRule::allowsGender($t->name, $gender))->values();
+            $employee = $user->employee;
+            $employee?->setRelation('user', $user);
+            $types = $types->filter(fn (LeaveType $t) => QuotaRule::allows($t, $employee))->values();
         }
 
         return LeaveTypeResource::collection($types);

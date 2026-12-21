@@ -20,8 +20,11 @@ class Role extends Model
 
     public const EMPLOYEE = 'EMP';
 
+    /** นักศึกษาฝึกงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569) · สิทธิ์เหมือน Employee ยกเว้นการลา (ยื่นได้เฉพาะประเภท intern_only และอนุมัติ 2 ขั้น Lead → HR) */
+    public const INTERN = 'INTERN';
+
     /** ลำดับ role จากสูงไปต่ำ ใช้เรียงหน้าบัญชีผู้ใช้และหน้ารายชื่อพนักงาน (ผู้ใช้สั่ง 18 ธ.ค. 2569 · test-plan UL2, EO1) */
-    public const RANK = [self::SUPER_ADMIN, self::ADMIN, self::HR, self::LEAD, self::EMPLOYEE];
+    public const RANK = [self::SUPER_ADMIN, self::ADMIN, self::HR, self::LEAD, self::EMPLOYEE, self::INTERN];
 
     protected $fillable = ['code', 'name'];
 

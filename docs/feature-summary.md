@@ -15,13 +15,13 @@ Feature 15 เพิ่ม 17 ธ.ค. 2569 และ Feature 16 เพิ่ม
 
 | Feature | หน้าที่หลัก | ผู้ใช้งานหลัก |
 | --- | --- | --- |
-| 1. บัญชีผู้ใช้และ role (User Accounts & Roles) | เข้าระบบ กำหนดสิทธิ์ 5 role | HR จัดการ role Employee/Lead · role Admin/Super admin กำหนดในหน้าต่างพิเศษ · ทุกคนใช้เข้าระบบ |
+| 1. บัญชีผู้ใช้และ role (User Accounts & Roles) | เข้าระบบ กำหนดสิทธิ์ 6 role (Intern เพิ่ม 21 ธ.ค. 2569) | HR จัดการ role Employee/Lead/Intern · role Admin/Super admin กำหนดในหน้าต่างพิเศษ · ทุกคนใช้เข้าระบบ |
 | 2. องค์กร (Organization) | บริษัท/branch ตำแหน่ง ทีม Lead จุด check in | SA, Admin, HR |
 | 3. ข้อมูลพนักงาน (Employee Information) | ทะเบียนพนักงาน ฟอร์มเพิ่มพนักงาน 3 หน้า และสร้างบัญชีพร้อมกัน | HR, Admin, SA · พนักงานดูของตนเอง |
 | 4. ลงเวลาและแก้เวลา (Attendance & Time Correction) | check in/out คำนวณสาย ขอแก้เวลา | ทุกคน · HR, Admin ดูทั้งหมด |
 | 5. การลา (Leave) | ยื่นใบลา ตรวจโควตาและการลาซ้อน (เพิ่มลาคลอด) | ทุกคน |
 | 6. โควตาวันลา (Leave Quota) | ยอดคงเหลือเป็นตารางใน Dashboard และหน้ากติกาวันลา แสดงรายบุคคลและภาพรวม | ทุกคนดูได้ · HR, Admin, SA แก้ยอด |
-| 7. การอนุมัติ (Approvals) | กล่องรวมคำขอ ประวัติและกำหนดอนุมัติ | SA อนุมัติลาและแก้เวลา · HR, Admin, SA อนุมัติทรัพย์สิน |
+| 7. การอนุมัติ (Approvals) | กล่องรวมคำขอ ประวัติและกำหนดอนุมัติ | SA อนุมัติลาและแก้เวลา · ใบลาของ Intern อนุมัติ 2 ขั้น Lead → HR/Admin/SA · HR, Admin, SA อนุมัติทรัพย์สิน |
 | 8. ทดลองงาน (Probation) | ติดตามช่วงทดลองงาน (ต่างชาติ 15 วันก่อน แล้ว 119 วัน) | HR, Admin, SA |
 | 9. วันหยุดและปฏิทิน (Holidays & Calendar) | ปฏิทินรายปีจาก template ที่เตรียมไว้ และขึ้นปีใหม่อัตโนมัติ | HR, Admin จัดการ · ทุกคนดู |
 | 10. ทรัพย์สิน (Assets) | ทะเบียนทรัพย์สิน QR คำขอยืม/คืน/เปลี่ยน | ทุกคนยื่น · HR, Admin, SA อนุมัติ |
@@ -51,7 +51,19 @@ Feature 15 เพิ่ม 17 ธ.ค. 2569 และ Feature 16 เพิ่ม
 | Feedback ของผู้ดูแล (`/admin/feedback` · เพิ่ม 17 ธ.ค.) | ✓ | ✓ (ทั้ง 2 บริษัท) | ✓ (ทั้ง 2 บริษัท) |
 | อัปเดตระบบของผู้ดูแล (`/admin/patch-notes` · เพิ่ม 18 ธ.ค.) | ✓ (ดูทั้งหมด เพิ่ม แก้ ลบ) | ✓ (ดูทั้งหมด) | ✓ (ดูทั้งหมด) |
 
-Lead ดูภาพรวมได้เฉพาะเรื่องที่เกี่ยวกับทีมของตนเอง (ยืนยัน 3 ธ.ค. 2569) ข้อมูลที่ได้รับยังไม่ครอบคลุมรายการเมนูของ Lead และ Employee และเนื้อหาภายในเมนู เช่น รออนุมัติของ HR และ Admin แสดงเฉพาะคำขอทรัพย์สิน ส่วนคำขอลาและแก้เวลาอนุมัติได้เฉพาะ Super admin
+Lead ดูภาพรวมได้เฉพาะเรื่องที่เกี่ยวกับทีมของตนเอง (ยืนยัน 3 ธ.ค. 2569) ข้อมูลที่ได้รับยังไม่ครอบคลุมรายการเมนูของ Lead และ Employee และเนื้อหาภายในเมนู เช่น รออนุมัติของ HR และ Admin แสดงเฉพาะคำขอทรัพย์สิน ส่วนคำขอลาและแก้เวลาอนุมัติได้เฉพาะ Super admin (ยกเว้นใบลาของ Intern ตามหัวข้อด้านล่าง)
+
+## นักศึกษาฝึกงาน (Intern) · 21 ธ.ค. 2569
+
+ผู้ใช้สั่งเพิ่ม role นักศึกษาฝึกงาน (Backend ครบ · หน้าจอเชื่อมแล้วเฉพาะกล่องอนุมัติใบลา Intern · ฟอร์มพนักงานรอเชื่อม API) · เทสต์ test-plan IN1–IN10
+
+- **Role:** `INTERN` (role ที่ 6 อยู่ท้ายลำดับ) · สิทธิ์เหมือน Employee ทุกอย่างยกเว้นการลา · HR, Admin (บริษัทตน) และ Super admin กำหนดได้ · หน้าบัญชีผู้ใช้เปลี่ยน role เข้าหรือออกจาก Intern ไม่ได้ (422 `ROLE_INTERN_CHANGE_NOT_ALLOWED`) เพราะฟอร์มการจ้างคนละแบบ ให้บันทึกสิ้นสุดการจ้างแล้วรับกลับเข้าทำงานด้วยฟอร์มที่ตรงกับ role ใหม่ · Lead ที่รับกลับเข้าทำงานเป็น Intern ถูกปลดจากหัวหน้าทีมเหมือนเปลี่ยนเป็น Employee
+- **การลา:** ประเภทลามี `intern_only` · Intern ยื่นและเห็นได้เฉพาะประเภท `intern_only` และพนักงานอื่นยื่นและเห็นประเภทนี้ไม่ได้ (422 `LEAVE_TYPE_NOT_ALLOWED` · ซ่อนใน `GET /leave-types`, โควตา และ Dashboard) · seed ประเภท "ลาไม่รับค่าจ้าง" รับค่าจ้าง 0 วัน ลาได้ไม่จำกัด (`max_days` ว่าง) ลาซ้อนในทีมได้ · Intern ไม่มีรอบทดลองงาน
+- **อนุมัติ 2 ขั้น:** ใบลาของ Intern บันทึก `approval_step` ตอนยื่น · ขั้น `lead` = หัวหน้าของทีมที่ Intern สังกัด (`TEAM.lead_employee_id` ไม่ว่าหัวหน้ามี role ใด) · ขั้น `hr` = HR, Admin ของบริษัทเดียวกัน หรือ Super admin · ไม่มีทีมหรือทีมไม่มีหัวหน้าที่ยังทำงาน = เริ่มที่ขั้น `hr` · ใบที่รอขั้น `lead` แล้วทีมไม่มีหัวหน้าภายหลังถือเป็นขั้น `hr` (ไม่ค้าง) · อนุมัติขั้น `lead` = ส่งต่อขั้น `hr` สถานะยังเป็น `pending` และยังไม่หักโควตา · อนุมัติขั้น `hr` = อนุมัติจริงและแยกวันรับ/ไม่รับค่าจ้าง · ปฏิเสธขั้นใดจบที่ `rejected` · ขอเหตุผลเพิ่มได้ทุกขั้น และแก้เหตุผลแล้วกลับมาที่ขั้นเดิม · ผู้ที่ไม่ใช่ผู้อนุมัติของขั้นได้ 403 `NOT_CURRENT_APPROVER` (ตรวจใน ApprovalService ไม่พึ่ง route) · ทุกขั้นบันทึก APPROVAL_LOG
+- **API อนุมัติ:** `GET /api/v1/approvals/intern-leaves` (SA, Admin, HR, Lead · `status` ค่าเริ่มต้น pending · `awaiting_me` ค่าเริ่มต้น true เมื่อ pending · meta `awaiting_me_count`) · `GET /approvals/intern-leaves/{id}` · `POST .../{id}/approve|reject|ask-reason` · `GET .../attachments/{attachment}` · เห็นเฉพาะใบลา Intern ตาม `Employee::visibleTo` (ใบลาทั่วไปได้ 404) และ Lead เห็นเฉพาะ Intern ในทีมที่ตนเป็นหัวหน้า (`TEAM.lead_employee_id` · ไม่รวมทีมที่ตนเพียงสังกัด · นอกขอบเขตได้ 404) · Lead ยังเปิดกล่อง `/approvals` ไม่ได้ (403) · กล่อง `/approvals` ของ Super admin ยังแสดงใบลา Intern และนับในเงื่อนไขออกรายงาน · รายการใบลาทั้งสองกล่องและ `GET /me/leaves` เพิ่ม `approval_step` (`lead` / `hr` / null = ใบลาทั่วไป), `lead_approved_at` และกล่องอนุมัติเพิ่ม `is_intern_flow`, `lead_approver`, `can_decide`
+- **ฟอร์มเพิ่มนักศึกษาฝึกงาน:** ส่ง `employment.role_code = INTERN` (ตอนแก้ดูจากพนักงานเดิม) · ไม่มีช่องประเภทพนักงาน ระดับตำแหน่ง อัตรากำลัง วันสิ้นสุดสัญญาจ้าง (ระบบตั้ง `employee_type = intern` และล้างช่องอื่นเป็น NULL แม้หน้าจอส่งมา) · ประเภทการจ้างงานเลือก `paid` ได้รับค่าจ้าง / `unpaid` ไม่ได้รับค่าจ้าง (ว่าง = `unpaid` · รายการอยู่ที่ `intern_employment_types` ใน `GET /employees/options`) · วันเริ่มฝึกงาน = `employment.start_date` · วันสิ้นสุดการฝึกงาน = `employment.internship_end_date` ต้องไม่น้อยกว่า `SYSTEM_SETTING.internship_months` เดือน (seed 4 · Super admin แก้ได้ · ว่าง = ครบจำนวนเดือนพอดี เช่น เริ่ม 2027-01-05 สิ้นสุด 2027-05-04) · บัญชีที่สร้างภายหลังของพนักงาน `employee_type = intern` ได้ role Intern
+- **หน้ารออนุมัติ (`/admin/approvals`):** เมนูและ route guard เปิดให้ Lead, HR, Admin, Super admin · Lead เห็นเฉพาะแผง "ใบลานักศึกษาฝึกงาน" · HR และ Admin เห็นแผงนี้เพิ่มจากคำขอออกก่อนเวลาและคำขอทรัพย์สิน · Super admin ใช้กล่องรวมเดิม · แผงกรองสถานะ (ค่าเริ่มต้น "รอท่านอนุมัติ") แสดงขั้นอนุมัติและผู้อนุมัติขั้น lead และแสดงปุ่มตาม `can_decide` · ตัวเลขบนเมนู: Lead = `awaiting_me_count` · HR/Admin = คำขอออกก่อนเวลา + คำขอทรัพย์สิน + `awaiting_me_count` (โหลดตอนเปิดแอปและอัปเดตทุกครั้งที่แผงโหลดรายการ)
+- **ระยะเวลาฝึกงาน:** นับรวมวันแรกและวันสุดท้าย เช่น 2027-01-05 ถึง 2027-03-31 = 86 วัน "2 เดือน 27 วัน" · วันเริ่มปลายเดือนไม่ล้นเดือน (เริ่ม 2027-10-31 ครบ 4 เดือน = 2028-02-28) · `GET /api/v1/employees/{id}` ส่ง `is_intern`, `internship_start_date`, `internship_end_date`, `internship_duration` {`total_days`, `months`, `days`, `label`} · `GET /api/v1/employees/internship-period?start_date=&end_date=&company_id=` (SA, Admin, HR) คืน `default_end_date`, `min_end_date`, `min_months`, `meets_minimum`, `duration` ให้หน้าจอคำนวณอัตโนมัติระหว่างกรอก
 
 ## หน้าจอของแอป (App Pages)
 
@@ -796,8 +808,8 @@ Lead และ Employee อนุมัติคำขอไม่ได้
 - **กำหนด role Admin และ Super admin (Assign Admin/Super Admin Roles):** ผู้เดียวที่ใช้หน้าต่างพิเศษนี้ได้
 - **กำหนด role Employee และ Lead (Assign Employee/Lead Roles), เปิด/ปิดบัญชี (Activate/Deactivate Account), ตารางสิทธิ์ของ role (Role Permission Table):** จัดการบัญชีทุก role
 - **ฟอร์มหน้า 1–3, สร้างบัญชีผู้ใช้พร้อมเพิ่มพนักงาน (Create User Account with New Employee), รายชื่อพนักงาน (Employee List), แก้ไขข้อมูลและบันทึกการลาออก (Edit Information & Record Resignation):** จัดการข้อมูลพนักงานครบวงจร
-- **อนุมัติ ปฏิเสธ หรือขอเหตุผลเพิ่ม (Approve / Reject / Request More Reason), ประวัติการอนุมัติ (Approval History):** เป็นผู้เดียวที่อนุมัติใบลาและคำขอแก้เวลา
-- **อนุมัติคำขอ (Approve Request):** อนุมัติคำขอทรัพย์สิน
+- **อนุมัติ ปฏิเสธ หรือขอเหตุผลเพิ่ม (Approve / Reject / Request More Reason), ประวัติการอนุมัติ (Approval History):** เป็นผู้เดียวที่อนุมัติใบลาและคำขอแก้เวลา (ใบลาของ Intern อนุมัติได้เฉพาะขั้น HR · 21 ธ.ค. 2569)
+- **อนุมัติคำขอ (Approve Request):** อนุมัติคำขอทรัพย์สิน และใบลาของ Intern ขั้น HR (21 ธ.ค. 2569)
 - **แก้ไขยอดและเพิ่มวันลา (Adjust Balance & Add Leave Days):** ปรับโควตาวันลาโดยตรง
 - **รายการทดลองงาน (Probation List), บันทึกผลการทดลองงาน (Record Probation Result):** ติดตามและบันทึกผลทดลองงาน
 - **เตรียม template ปีหน้า (Prepare Next-year Template), แก้ไขวันหยุด (Edit Holidays):** จัดการปฏิทินวันหยุด
@@ -810,7 +822,7 @@ Lead และ Employee อนุมัติคำขอไม่ได้
 - **รายชื่อพนักงาน (Employee List), ฟอร์มหน้า 1–3, สร้างบัญชีผู้ใช้พร้อมเพิ่มพนักงาน (Create User Account with New Employee):** เพิ่มและดูพนักงานของบริษัทตน
 - **เปิด/ปิดบัญชี (Activate/Deactivate Account), กำหนด role Employee และ Lead (Assign Employee/Lead Roles):** จัดการบัญชีทั่วไป (กำหนด role Admin และ Super admin ไม่ได้)
 - **ดูการลงเวลาของทุกคน (View All Attendance Records):** ดูการลงเวลาของพนักงานในบริษัท
-- **อนุมัติคำขอ (Approve Request):** อนุมัติคำขอทรัพย์สิน (อนุมัติใบลาและแก้เวลาไม่ได้)
+- **อนุมัติคำขอ (Approve Request):** อนุมัติคำขอทรัพย์สิน และใบลาของ Intern ขั้น HR (อนุมัติใบลาทั่วไปและแก้เวลาไม่ได้)
 - **แก้ไขยอดและเพิ่มวันลา (Adjust Balance & Add Leave Days):** ปรับโควตาวันลา
 - **รายการทดลองงาน (Probation List), บันทึกผลการทดลองงาน (Record Probation Result):** ติดตามทดลองงาน
 - **เตรียม template ปีหน้า (Prepare Next-year Template), แก้ไขวันหยุด (Edit Holidays):** จัดการปฏิทินวันหยุด
@@ -827,14 +839,16 @@ Lead และ Employee อนุมัติคำขอไม่ได้
 - **คนไทย (Thai Employees), คนต่างชาติ (Foreign Employees), บันทึกผลการทดลองงาน (Record Probation Result):** รับแจ้งเตือนก่อนครบทดลองงานและบันทึกผล
 - **เตรียม template ปีหน้า (Prepare Next-year Template), นำเข้าปฏิทิน (Import Calendar), แก้ไขวันหยุด (Edit Holidays), หลายปฏิทิน (Multiple Calendars):** จัดการปฏิทินวันหยุด
 - **เพิ่มทรัพย์สิน (Add Asset), สแกน QR (Scan QR Code), อนุมัติคำขอ (Approve Request), ภาพรวมทรัพย์สิน (Asset Overview):** ดูแลทะเบียน ดูภาพรวม และอนุมัติคำขอทรัพย์สิน
+- **อนุมัติใบลาของ Intern ขั้นที่ 2 (21 ธ.ค. 2569):** หลังหัวหน้าทีมของ Intern อนุมัติ หรือทันทีเมื่อทีมไม่มีหัวหน้า
 - **แก้ไขยอดและเพิ่มวันลา (Adjust Balance & Add Leave Days):** ปรับโควตาวันลา และเห็นโควตารายบุคคลของทุกคน
 - **Sheet สรุปการลา (Leave Summary Sheet), รายงานเวลาทำงาน (Attendance Report), Export:** ออกรายงานรายเดือน
 - **ประวัติการแจ้งเตือน (Notification History), แจ้งวันเกิด (Birthday Alert):** ดูประวัติและรับแจ้งวันเกิด
 - **องค์กร (Organization):** แก้ข้อมูลบริษัท ตำแหน่งงาน ทีมและ Lead และจุด check in ของบริษัทตน (เพิ่มและลบบริษัทไม่ได้)
-- **ไม่มีสิทธิ์:** หน้า "ตั้งค่าระบบองค์กร" และอนุมัติใบลาหรือแก้เวลา
+- **ไม่มีสิทธิ์:** หน้า "ตั้งค่าระบบองค์กร" และอนุมัติใบลาทั่วไปหรือแก้เวลา
 
 ### Lead
 
+- **อนุมัติใบลาของ Intern ขั้นที่ 1 (21 ธ.ค. 2569):** เฉพาะ Intern ในทีมที่ตนเป็นหัวหน้า ที่ `/approvals/intern-leaves` และเมนู "รออนุมัติ" (`/admin/approvals`) ซึ่งแสดงเฉพาะใบลาเหล่านี้
 - **ยื่นใบลา (Submit Leave Request), ดูยอดและติดตามสถานะ (View Balance & Track Status):** ยื่นลาและดูโควตาของตนเอง
 - **check in (Check-in), check out (Check-out), ขอแก้เวลา (Time Correction Request):** ลงเวลาและขอแก้เวลาของตนเอง
 - **สังกัด (ทีม) และ Lead (Teams & Lead Assignment):** เป็น Lead ของทีมที่กำหนด ใช้ตรวจลาซ้อนของทีม

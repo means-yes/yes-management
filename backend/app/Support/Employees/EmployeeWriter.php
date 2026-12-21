@@ -109,10 +109,11 @@ class EmployeeWriter
                 $new['emergency_contacts'] = 'แก้ไขเป็น '.count($data['emergency_contacts']).' คน';
             }
             // พนักงานที่เพิ่มโดยยังไม่มีอีเมลบริษัท: เติมอีเมลแล้วสร้างบัญชี Employee และส่งลิงก์ตั้งรหัสผ่าน (role แก้ได้ที่หน้าบัญชีผู้ใช้)
+            // นักศึกษาฝึกงาน (employee_type = intern) ได้บัญชี Intern เพื่อให้กติกาการลาตรงกับฟอร์มที่บันทึกไว้ (21 ธ.ค. 2569)
             if (isset($data['contact']['email']) && $employee->user === null) {
                 $user = User::create([
                     'employee_id' => $employee->id,
-                    'role_id' => Role::where('code', Role::EMPLOYEE)->value('id'),
+                    'role_id' => Role::where('code', $employee->isIntern() ? Role::INTERN : Role::EMPLOYEE)->value('id'),
                     'email' => $data['contact']['email'],
                     'is_active' => $employee->status === Employee::STATUS_ACTIVE,
                 ]);
@@ -429,8 +430,10 @@ class EmployeeWriter
             'calendar_id' => $employment['calendar_id'] ?? null,
             'employee_type' => $employment['employee_type'],
             'employment_type' => $employment['employment_type'],
-            'manpower_type' => $employment['manpower_type'],
+            // ฟอร์มนักศึกษาฝึกงานไม่มีอัตรากำลังและวันสิ้นสุดสัญญาจ้าง (NULL) แต่มีวันสิ้นสุดการฝึกงาน (21 ธ.ค. 2569)
+            'manpower_type' => $employment['manpower_type'] ?? null,
             'contract_end_date' => $employment['contract_end_date'] ?? null,
+            'internship_end_date' => $employment['internship_end_date'] ?? null,
             'work_in_time' => $employment['work_in_time'].':00',
             'work_out_time' => $employment['work_out_time'].':00',
         ]);

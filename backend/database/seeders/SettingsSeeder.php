@@ -30,7 +30,8 @@ class SettingsSeeder extends Seeder
             $setting = SystemSetting::forCompany($company->id);
             // Feature 5 · ลารายชั่วโมง: 8 ชั่วโมงต่อวัน (ตกลง 11 ธ.ค. 2569)
             // Feature 9 · ปฏิทินรวม: แจ้งเตือนวันหยุดและวันเกิดล่วงหน้า 7 วัน (ตกลง 14 ธ.ค. 2569)
-            foreach (['pre_probation_days' => 15, 'pre_probation_alert_days' => 5, 'probation_days' => 119, 'probation_alert_days' => 20, 'leave_hours_per_day' => 8, 'upcoming_alert_days' => 7] as $field => $value) {
+            // นักศึกษาฝึกงาน · ระยะฝึกงานขั้นต่ำและค่าเริ่มต้น 4 เดือน (ผู้ใช้สั่ง 21 ธ.ค. 2569)
+            foreach (['pre_probation_days' => 15, 'pre_probation_alert_days' => 5, 'probation_days' => 119, 'probation_alert_days' => 20, 'leave_hours_per_day' => 8, 'upcoming_alert_days' => 7, 'internship_months' => 4] as $field => $value) {
                 $setting->{$field} ??= $value;
             }
             $setting->save();
@@ -45,6 +46,9 @@ class SettingsSeeder extends Seeder
             ['name' => 'ลาป่วย', 'default_days' => 30, 'max_days' => 30, 'team_overlap_ok' => true, 'cert_required_days' => 3],
             ['name' => 'ลาคลอด', 'default_days' => 60, 'max_days' => 120, 'team_overlap_ok' => true, 'cert_required_days' => null,
                 'probation_exempt' => true, 'counts_holidays' => true],
+            // เฉพาะนักศึกษาฝึกงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569): รับค่าจ้าง 0 วัน ลาได้ไม่จำกัด · ลาซ้อนในทีมได้ เพื่อไม่ให้การลาของ Intern กันวันลาของพนักงานในทีม
+            ['name' => 'ลาไม่รับค่าจ้าง', 'name_en' => 'Unpaid Leave', 'default_days' => 0, 'max_days' => null, 'team_overlap_ok' => true,
+                'cert_required_days' => null, 'intern_only' => true],
         ];
         foreach ($leaveTypes as $type) {
             LeaveType::firstOrCreate(['name' => $type['name']], $type);

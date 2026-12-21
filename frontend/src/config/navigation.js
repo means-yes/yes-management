@@ -105,7 +105,8 @@ export const ADMIN_NAV_GROUPS = [
         labelKey: 'nav.items.approvals',
         badgeLabelKey: 'nav.badges.approvals',
         icon: 'check',
-        roles: HR_UP,
+        // Lead เห็นเมนูนี้เพื่ออนุมัติใบลานักศึกษาฝึกงานขั้นที่ 1 ของทีมที่ตนเป็นหัวหน้า (21 ธ.ค. 2569)
+        roles: LEAD_UP,
       },
       {
         path: '/admin/employees',

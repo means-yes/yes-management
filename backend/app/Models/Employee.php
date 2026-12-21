@@ -100,6 +100,20 @@ class Employee extends Model
         return $query;
     }
 
+    /**
+     * เป็นนักศึกษาฝึกงานหรือไม่ (21 ธ.ค. 2569) · ใช้ทุกที่ที่กติกาของ Intern ต่างจากพนักงานอื่น (ประเภทลา ขั้นอนุมัติ ฟอร์มการจ้าง)
+     * ยึด role ของบัญชีเป็นหลัก · พนักงานที่ยังไม่มีบัญชีดูจาก employee_type เพราะฟอร์มนักศึกษาฝึกงานตั้งทั้งสองค่าคู่กันเสมอ
+     */
+    public function isIntern(): bool
+    {
+        $role = $this->user?->roleCode();
+        if ($role !== null) {
+            return $role === Role::INTERN;
+        }
+
+        return $this->employment?->employee_type === Employment::INTERN;
+    }
+
     /** ชื่อที่แสดงในตารางอื่น (Lead ของทีม ผู้บังคับบัญชา) ใช้อีเมลแทนจนกว่าจะมีข้อมูลหน้า 1 */
     public function displayName(): string
     {

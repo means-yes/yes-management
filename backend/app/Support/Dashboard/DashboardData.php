@@ -20,6 +20,7 @@ use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\Attendance\LateRule;
 use App\Support\LeaveQuota\QuotaManager;
+use App\Support\LeaveQuota\QuotaRule;
 use App\Support\LeaveQuota\QuotaView;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,7 +48,7 @@ class DashboardData
     public const QUOTA_COLUMNS = ['พักร้อน' => 'annual', 'ลากิจ' => 'personal', 'ลาป่วย' => 'sick', 'ลาคลอด' => 'maternity'];
 
     /** ลำดับสิทธิ์ของ role (Super admin ⊇ Admin ⊇ HR) ใช้เรียงตารางโควตา */
-    public const ROLE_RANK = [Role::SUPER_ADMIN => 5, Role::ADMIN => 4, Role::HR => 3, Role::LEAD => 2, Role::EMPLOYEE => 1];
+    public const ROLE_RANK = [Role::SUPER_ADMIN => 5, Role::ADMIN => 4, Role::HR => 3, Role::LEAD => 2, Role::EMPLOYEE => 1, Role::INTERN => 0];
 
     /** จำนวนอันดับที่แสดงต่อรายการในสรุปอันดับการเข้างาน (ขนาดการแสดงผล ไม่ใช่กติกาธุรกิจ · ผู้ใช้กำหนด 18 ธ.ค. 2569) */
     public const RANKING_LIMIT = 5;
@@ -374,18 +375,20 @@ class DashboardData
                     $row[$key] = ['entitled' => 0.0, 'used' => 0.0, 'remaining' => 0.0, 'max' => 0.0, 'unpaid_used' => 0.0, 'max_remaining' => 0.0, 'allows_unpaid' => false];
                 }
 
-                $row['quotas'] = QuotaManager::forYear($e, $year)->map(function (LeaveQuota $q) use (&$row, $unpaid) {
-                    // entitled / used / remaining = วันรับค่าจ้าง · max / unpaid_used / max_remaining รวมลาไม่รับค่าจ้าง (null = ไม่จำกัด)
-                    $view = QuotaView::fields($q, $unpaid);
-                    $cell = ['entitled' => $q->entitled_days + $q->carried_days, 'used' => $q->used_days, 'remaining' => $q->remaining(),
-                        'max' => $view['max_days'], 'unpaid_used' => $view['unpaid_used_days'], 'max_remaining' => $view['max_remaining_days'],
-                        'allows_unpaid' => $view['allows_unpaid']];
-                    if (($key = self::QUOTA_COLUMNS[$q->leaveType?->name] ?? null) !== null) {
-                        $row[$key] = $cell;
-                    }
+                // ประเภทสำหรับ Intern แสดงเฉพาะ Intern และ Intern เห็นเฉพาะประเภทนี้ (21 ธ.ค. 2569)
+                $row['quotas'] = QuotaManager::forYear($e, $year)->filter(fn (LeaveQuota $q) => QuotaRule::allowsIntern((bool) $q->leaveType?->intern_only, $e->isIntern()))
+                    ->map(function (LeaveQuota $q) use (&$row, $unpaid) {
+                        // entitled / used / remaining = วันรับค่าจ้าง · max / unpaid_used / max_remaining รวมลาไม่รับค่าจ้าง (null = ไม่จำกัด)
+                        $view = QuotaView::fields($q, $unpaid);
+                        $cell = ['entitled' => $q->entitled_days + $q->carried_days, 'used' => $q->used_days, 'remaining' => $q->remaining(),
+                            'max' => $view['max_days'], 'unpaid_used' => $view['unpaid_used_days'], 'max_remaining' => $view['max_remaining_days'],
+                            'allows_unpaid' => $view['allows_unpaid']];
+                        if (($key = self::QUOTA_COLUMNS[$q->leaveType?->name] ?? null) !== null) {
+                            $row[$key] = $cell;
+                        }
 
-                    return ['leave_type_id' => $q->leave_type_id, 'leave_type_name' => $q->leaveType?->name, 'carried' => $q->carried_days, ...$cell];
-                })->values()->all();
+                        return ['leave_type_id' => $q->leave_type_id, 'leave_type_name' => $q->leaveType?->name, 'carried' => $q->carried_days, ...$cell];
+                    })->values()->all();
 
                 return $row;
             })
