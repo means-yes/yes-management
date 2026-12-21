@@ -19,8 +19,8 @@ import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import './users.css'
 
-const GENERAL_ROLE_OPTIONS = [ROLES.EMP, ROLES.LEAD]
-const ALL_ROLE_OPTIONS = [ROLES.SA, ROLES.ADMIN, ROLES.HR, ROLES.LEAD, ROLES.EMP]
+const GENERAL_ROLE_OPTIONS = [ROLES.INTERN, ROLES.EMP, ROLES.LEAD]
+const ALL_ROLE_OPTIONS = [ROLES.SA, ROLES.ADMIN, ROLES.HR, ROLES.LEAD, ROLES.EMP, ROLES.INTERN]
 
 // ลำดับ role จากสูงไปต่ำ ใช้เรียงรายชื่อในหน้าต่างกำหนด Role ระดับสูง (ตรงกับลำดับของตารางที่ Backend เรียงให้)
 const ROLE_RANK = { SA: 1, ADMIN: 2, HR: 3, LEAD: 4, EMP: 5, INTERN: 6 }

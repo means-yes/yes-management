@@ -9,7 +9,7 @@ import {
   listPositions,
   listTeams,
 } from '../../api/organization.js'
-import { DataTable, ErrorMessage, StatusBadge, Toast, ConfirmDialog, SelectDropdown } from '../../components/common/index.js'
+import { DataTable, ErrorMessage, FormModal, StatusBadge, Toast, ConfirmDialog, SelectDropdown } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -637,49 +637,59 @@ export default function EmployeesPage() {
         </div>
       </section>
 
-      {showCreatePicker && canManage && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setShowCreatePicker(false)}>
-          <div
-            className="modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('employees.addEmployeeBtn')}
-            style={{ maxWidth: 420, padding: '24px' }}
-            onClick={(e) => e.stopPropagation()}
+      <FormModal
+        open={showCreatePicker && canManage}
+        title={t('employees.addEmployeeBtn')}
+        description={t('employees.chooseCreateTypeDesc')}
+        size="sm"
+        onClose={() => setShowCreatePicker(false)}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '12px' }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setCreateMode('permanent')
+              setShowCreatePicker(false)
+              setShowCreateWizard(true)
+            }}
           >
-            <h3 style={{ margin: '0 0 8px' }}>{t('employees.addEmployeeBtn')}</h3>
-            <p className="emp-cell-sub" style={{ margin: '0 0 18px' }}>
-              {t('employees.chooseCreateTypeDesc')}
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  setCreateMode('permanent')
-                  setShowCreatePicker(false)
-                  setShowCreateWizard(true)
-                }}
-              >
-                {t('employees.createPermanentBtn')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => {
-                  setCreateMode('intern')
-                  setShowCreatePicker(false)
-                  setShowCreateWizard(true)
-                }}
-              >
-                {t('employees.createInternBtn')}
-              </button>
-            </div>
-          </div>
+            {t('employees.createPermanentBtn')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setCreateMode('intern')
+              setShowCreatePicker(false)
+              setShowCreateWizard(true)
+            }}
+          >
+            {t('employees.createInternBtn')}
+          </button>
         </div>
-      )}
+        <div className="dialog-panel__actions" style={{ marginTop: '16px' }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setShowCreatePicker(false)}
+          >
+            {t('common.cancel')}
+          </button>
+        </div>
+      </FormModal>
 
-      {showCreateWizard && canManage && (
+      <FormModal
+        open={showCreateWizard && canManage}
+        size="lg"
+        onClose={() => {
+          if (createFormDirty) {
+            setShowDiscardConfirm(true)
+          } else {
+            setShowCreateWizard(false)
+          }
+        }}
+      >
         <EmployeeCreateForm
           mode={createMode}
           isSuperAdmin={isSuperAdmin}
@@ -700,7 +710,7 @@ export default function EmployeesPage() {
             handleEmployeeCreated(payload)
           }}
         />
-      )}
+      </FormModal>
 
       <section className="card card-stack">
         <div className="card-head">

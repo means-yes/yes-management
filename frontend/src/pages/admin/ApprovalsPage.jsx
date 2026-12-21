@@ -1185,15 +1185,15 @@ export default function ApprovalsPage() {
 
                 <section className="apr-leave-section">
                   <h3 className="apr-leave-section__title">{t('approvals.empReason')}</h3>
-                  <p className="apr-leave-section__text">{d.reason || '-'}</p>
+                  <p className="apr-leave-section__text">{d?.reason || '-'}</p>
                 </section>
 
                 <section className="apr-leave-section">
                   <h3 className="apr-leave-section__title">{t('approvals.historyTitle')}</h3>
-                  {detail.history.length === 0 && (
+                  {(!detail.history || detail.history.length === 0) && (
                     <span className="att-cell__sub">{t('approvals.noHistory')}</span>
                   )}
-                  {detail.history.length > 0 && (
+                  {detail.history?.length > 0 && (
                     <div className="apr-timeline">
                       {detail.history.map((h) => {
                         const hKey = `approvals.historyAction.${h.action}`
