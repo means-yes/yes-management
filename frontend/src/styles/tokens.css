@@ -83,6 +83,9 @@
   --color-brown-bg: #F6EDE3;
   --color-pink: #D1307A;
   --color-pink-bg: #FCE8F1;
+  /* ส้ม: ขาดครึ่งเช้า (ไล่ระดับ เหลือง = สาย → ส้ม = ขาดครึ่งเช้า → แดง = ขาดงาน · 21 ธ.ค. 2569) */
+  --color-orange: #C2410C;
+  --color-orange-bg: #FFEDD5;
 
   /* ปฏิทินสถานะการลงเวลา (Heatmap) และมาตรวัดสายสะสม (Gauge) */
   --hm-grid-bg: #F7F9FE;
@@ -100,10 +103,16 @@
   --hm-late-end: #FFF6E0;
   --hm-late-border: #FFE09E;
   --hm-late-text: #B87200;
-  --hm-bad-start: #FFF9F9;
-  --hm-bad-end: #FFEFEE;
-  --hm-bad-border: #FAC5C1;
-  --hm-bad-text: #C82F24;
+  /* ขาดงาน: แดง #F11712 ตามที่ผู้ดูแลเลือก แยกจากส้มของขาดครึ่งเช้า (21 ธ.ค. 2569) · ตัวเลขวันที่ใช้โทนเดียวกันที่เข้มขึ้นให้อ่านง่ายบนพื้นอ่อน */
+  --hm-bad-start: #FFF5F5;
+  --hm-bad-end: #FEE4E3;
+  --hm-bad-border: #F8A3A1;
+  --hm-bad-text: #B3110D;
+  /* ขาดครึ่งเช้า: ส้ม แยกจากแดงของขาดงาน (21 ธ.ค. 2569) */
+  --hm-half-start: #FFFAF5;
+  --hm-half-end: #FFEEDD;
+  --hm-half-border: #FDC79A;
+  --hm-half-text: #C2410C;
   --hm-leave-start: #F7F9FF;
   --hm-leave-end: #EDF2FF;
   --hm-leave-border: #CEDBFF;
@@ -117,9 +126,13 @@
   /* check out: เทาเข้ม แยกจากเขียวของ check in (เดิม #0D9668 ใกล้กันจนดูเหมือนกัน · แก้ 17 ธ.ค. 2569) */
   --hm-tag-out: #475467;
   --hm-tag-late: #FFB020;
-  --hm-tag-bad: #F04438;
+  /* ออกก่อนเวลา: เขียวอมฟ้า (teal) สีเดียวกับคำขอออกก่อนเวลาในหน้ารออนุมัติ แยกจากเหลืองของสาย (เดิมใช้สีเดียวกับสาย · แก้ 21 ธ.ค. 2569) */
+  --hm-tag-early: #0E8F9A;
+  /* ขาดครึ่งเช้า: ส้มเข้ม (ไอคอนวงกลมครึ่งดวง) · ขาดงานใช้แดง --hm-tag-bad (ไอคอนกากบาท) */
+  --hm-tag-half: #EA580C;
+  --hm-tag-bad: #F11712;
   --hm-tag-leave: #4C74FF;
-  /* วันหยุด: โทนม่วง แยกจากแดง (ขาดครึ่งเช้า) เหลือง (สาย) เขียว (ตรงเวลา) และน้ำเงิน (ลา) */
+  /* วันหยุด: โทนม่วง แยกจากแดง (ขาดงาน) ส้ม (ขาดครึ่งเช้า) เหลือง (สาย) เขียว (ตรงเวลา) และน้ำเงิน (ลา) */
   --hm-tag-hol: #7C3AED;
   --hm-hol-soft: #F3EEFF;
   --hm-tag-shadow: 0 2px 6px rgba(22, 30, 49, 0.1);
@@ -254,6 +267,8 @@
   --color-brown-bg: rgba(154, 97, 39, 0.24);
   --color-pink: #F27DB2;
   --color-pink-bg: rgba(209, 48, 122, 0.22);
+  --color-orange: #FB923C;
+  --color-orange-bg: rgba(234, 88, 12, 0.22);
 
   --hm-grid-bg: #131B2E;
   --hm-cell-border: #25324E;
@@ -270,10 +285,15 @@
   --hm-late-end: rgba(255, 176, 32, 0.2);
   --hm-late-border: rgba(255, 176, 32, 0.38);
   --hm-late-text: #FFD07A;
-  --hm-bad-start: rgba(240, 68, 56, 0.12);
-  --hm-bad-end: rgba(240, 68, 56, 0.2);
-  --hm-bad-border: rgba(240, 68, 56, 0.38);
-  --hm-bad-text: #FF8F87;
+  --hm-bad-start: rgba(241, 23, 18, 0.16);
+  --hm-bad-end: rgba(241, 23, 18, 0.26);
+  --hm-bad-border: rgba(241, 23, 18, 0.55);
+  --hm-bad-text: #FF9A97;
+  --hm-tag-bad: #F11712;
+  --hm-half-start: rgba(234, 88, 12, 0.12);
+  --hm-half-end: rgba(234, 88, 12, 0.2);
+  --hm-half-border: rgba(234, 88, 12, 0.38);
+  --hm-half-text: #FDBA74;
   --hm-leave-start: rgba(76, 116, 255, 0.14);
   --hm-leave-end: rgba(76, 116, 255, 0.22);
   --hm-leave-border: rgba(76, 116, 255, 0.4);

@@ -312,8 +312,9 @@ export default function AppLayout({ title, subtitle, children }) {
     if (isAdminFeedbackRole) {
       listFeedback({ page: 1, per_page: 1 })
         .then((res) => {
-          if (active && res?.meta?.counts?.open !== undefined) {
-            updateNavBadge('/admin/feedback', res.meta.counts.open)
+          // กระทู้ open ที่ผู้ใช้ยังไม่เคยเปิดอ่าน (21 ธ.ค. 2569) · เปิดอ่านแล้วไม่นับอีกแม้มีคำตอบใหม่
+          if (active && res?.meta?.counts?.unread !== undefined) {
+            updateNavBadge('/admin/feedback', res.meta.counts.unread)
           }
         })
         .catch(() => {})

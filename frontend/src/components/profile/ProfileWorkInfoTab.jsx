@@ -1,5 +1,6 @@
 import { SelectDropdown } from '../common/index.js'
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   getTodayAttendance,
   listMyAttendance,
@@ -16,7 +17,7 @@ import { useLang } from '../../contexts/languageContextValue.js'
 const STATUS_VARIANTS = {
   on_time: 'success',
   late: 'warning',
-  absent_half_morning: 'danger',
+  absent_half_morning: 'orange',
   absent: 'danger',
   exempted: 'info',
   on_leave: 'info',
@@ -75,6 +76,16 @@ export default function ProfileWorkInfoTab() {
   const [quotaYear, setQuotaYear] = useState(null)
   const [loadingQuotas, setLoadingQuotas] = useState(true)
   const [quotaError, setQuotaError] = useState(null)
+  // ลิงก์ /profile#attendance-history จากหน้าลงเวลา: เลื่อนไปการ์ดประวัติครั้งเดียวหลังการ์ดด้านบนโหลดเสร็จ (ความสูงคงที่แล้ว)
+  const { hash } = useLocation()
+  const historyRef = useRef(null)
+  const scrolledToHistory = useRef(false)
+  useEffect(() => {
+    if (hash !== '#attendance-history' || scrolledToHistory.current) return
+    if (loadingSummary || loadingQuotas || loadingHistory) return
+    scrolledToHistory.current = true
+    historyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [hash, loadingSummary, loadingQuotas, loadingHistory])
 
   const loadQuotas = useCallback(async () => {
     setLoadingQuotas(true)
@@ -350,7 +361,7 @@ export default function ProfileWorkInfoTab() {
       </div>
 
       {/* Attendance History */}
-      <div className="sub-card">
+      <div className="sub-card att-history-anchor" id="attendance-history" ref={historyRef}>
         <div className="card-head">
           <div>
             <h3 className="h3">{t('attendance.historyCardTitle')}</h3>

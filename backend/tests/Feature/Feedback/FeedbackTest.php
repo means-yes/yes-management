@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 use Tests\Feature\Organization\OrganizationTestCase;
 
 /**
- * Feature 15 · กระดานข้อเสนอแนะ (test-plan FB1–FB8 · ผู้ดูแลโครงการตัดสิน 17 ธ.ค. 2569)
+ * Feature 15 · กระดานข้อเสนอแนะ (test-plan FB1–FB9 · ผู้ดูแลโครงการตัดสิน 17 ธ.ค. 2569 · FB9 ตัวเลขยังไม่อ่าน 21 ธ.ค. 2569)
  * กระดานเดียวทั้ง 2 บริษัท · ผู้ดูแล = Super admin, Admin, HR · ลบจริงพร้อมคำตอบและบันทึก AUDIT_LOG
  */
 class FeedbackTest extends OrganizationTestCase
@@ -57,13 +57,13 @@ class FeedbackTest extends OrganizationTestCase
             ->assertJsonPath('data.1.author.company_name', $this->companyB->name)
             ->assertJsonPath('data.2.id', $old->id)
             ->assertJsonPath('data.2.is_owner', false)
-            ->assertJsonPath('meta.counts', ['all' => 3, 'open' => 2, 'in_progress' => 0, 'resolved' => 1, 'closed' => 0]);
+            ->assertJsonPath('meta.counts', ['all' => 3, 'open' => 2, 'in_progress' => 0, 'resolved' => 1, 'closed' => 0, 'unread' => 2]);
 
-        // ตัวนับไม่กรองสถานะ แต่กรองหมวดหมู่
+        // ตัวนับไม่กรองสถานะ แต่กรองหมวดหมู่ · unread (FB9) ไม่กรองหมวดหมู่
         $this->as('emp')->getJson('/api/v1/feedback?status=resolved')->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('meta.counts.all', 3);
         $this->as('emp')->getJson('/api/v1/feedback?category=general')->assertOk()
-            ->assertJsonCount(1, 'data')->assertJsonPath('meta.counts', ['all' => 1, 'open' => 1, 'in_progress' => 0, 'resolved' => 0, 'closed' => 0]);
+            ->assertJsonCount(1, 'data')->assertJsonPath('meta.counts', ['all' => 1, 'open' => 1, 'in_progress' => 0, 'resolved' => 0, 'closed' => 0, 'unread' => 2]);
         $this->as('emp')->getJson('/api/v1/feedback?status=archived')->assertStatus(422)->assertJsonPath('code', 'VALIDATION_FAILED');
     }
 
@@ -275,5 +275,39 @@ class FeedbackTest extends OrganizationTestCase
         // ไม่มีเจ้าของแล้ว ผู้ดูแลจึงลบได้คนเดียว
         $this->as('emp')->deleteJson("/api/v1/feedback/{$post->id}")->assertForbidden();
         $this->as('hr')->deleteJson("/api/v1/feedback/{$post->id}")->assertOk();
+    }
+
+    // ---------- FB9 ตัวเลขบนเมนู: กระทู้ open ที่ยังไม่อ่าน (ผู้ใช้สั่ง 21 ธ.ค. 2569) ----------
+
+    public function test_fb9_unread_counts_open_posts_not_yet_opened_and_stays_read_after_new_replies(): void
+    {
+        $post = $this->makePost('emp');
+        $this->makePost('emp', ['status' => FeedbackPost::RESOLVED]);
+        $this->as('hr')->getJson('/api/v1/feedback')->assertOk()
+            ->assertJsonPath('meta.counts.unread', 1)
+            ->assertJsonPath('data.0.is_read', false);
+
+        // เปิดอ่านแล้วไม่นับอีก แม้มีคำตอบใหม่ · เปิดซ้ำไม่เพิ่มแถว · บัญชีอื่นยังนับของตน
+        $this->as('hr')->getJson("/api/v1/feedback/{$post->id}")->assertOk();
+        $this->reply('emp', $post, 'ขอติดตามด้วย');
+        $this->as('hr')->getJson("/api/v1/feedback/{$post->id}")->assertOk();
+        $this->as('hr')->getJson('/api/v1/feedback')->assertJsonPath('meta.counts.unread', 0)
+            ->assertJsonPath('data.1.is_read', true);
+        $this->assertSame(1, $post->reads()->where('user_id', $this->users['hr']->id)->count());
+        $this->as('admin')->getJson('/api/v1/feedback')->assertJsonPath('meta.counts.unread', 1);
+
+        // ผู้ตั้งกระทู้ถือว่าอ่านแล้ว · บัญชีอื่นเห็นเป็นกระทู้ใหม่ที่ยังไม่อ่าน
+        $this->as('lead')->postJson('/api/v1/feedback', ['category' => 'ui', 'title' => 'ขอโหมดมืด', 'body' => 'ใช้กลางคืนแล้วแสบตา'])->assertCreated();
+        $this->as('lead')->getJson('/api/v1/feedback')->assertJsonPath('meta.counts.unread', 1);
+        $this->as('hr')->getJson('/api/v1/feedback')->assertJsonPath('meta.counts.unread', 1);
+
+        // เปิดหน้าข้อเสนอแนะ (POST /feedback/read) = อ่านทุกกระทู้ ไม่ต้องเปิดทีละกระทู้ · เรียกซ้ำได้ · ไม่กระทบบัญชีอื่น
+        $this->as('admin')->postJson('/api/v1/feedback/read')->assertOk()->assertJsonPath('data.unread', 0);
+        $this->as('admin')->postJson('/api/v1/feedback/read')->assertOk();
+        $this->as('admin')->getJson('/api/v1/feedback')->assertJsonPath('meta.counts.unread', 0);
+        $this->as('hr')->getJson('/api/v1/feedback')->assertJsonPath('meta.counts.unread', 1);
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->postJson('/api/v1/feedback/read')->assertUnauthorized();
     }
 }

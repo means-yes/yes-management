@@ -5,7 +5,7 @@ import { formatDate } from '../../pages/attendanceFormat.js'
 import { ErrorMessage, FormField, StatusBadge } from '../common/index.js'
 
 // ชื่อสถานะอ่านจาก i18n attendance.status.<status>
-const STATUS_VARIANTS = { late: 'warning', absent_half_morning: 'danger' }
+const STATUS_VARIANTS = { late: 'warning', absent_half_morning: 'orange' }
 
 export default function LateExemptionModal({ open, record, onClose, onExempted }) {
   const { t } = useLang()

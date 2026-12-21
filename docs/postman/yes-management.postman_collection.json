@@ -14923,6 +14923,40 @@
           "response": []
         },
         {
+          "name": "ทำเครื่องหมายอ่านทุกกระทู้ (เปิดหน้าข้อเสนอแนะ)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/feedback/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "feedback",
+                "read"
+              ]
+            },
+            "description": "ทุก role · หน้าข้อเสนอแนะเรียกตอนเปิดหน้า · บันทึกว่าบัญชีนี้อ่านทุกกระทู้ที่ยังไม่อ่านแล้ว ตัวเลขบนเมนู (meta.counts.unread) เป็น 0 · เรียกซ้ำได้ · ตอบ data.unread = 0 (21 ธ.ค. 2569 · test-plan FB9)"
+          },
+          "response": []
+        },
+        {
           "name": "รายละเอียดกระทู้และคำตอบ",
           "request": {
             "method": "GET",

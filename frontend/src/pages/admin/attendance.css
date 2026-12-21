@@ -933,6 +933,29 @@
   align-items: center;
   gap: 4px;
 }
+/* การ์ดประวัติการลงเวลาในโปรไฟล์ (ปลายทางลิงก์ #attendance-history จากหน้าลงเวลา) เผื่อระยะไม่ให้ชิดขอบจอ */
+.att-history-anchor {
+  scroll-margin-top: 16px;
+}
+/* ไอคอนในคำอธิบายสี: รูปเดียวกับป้ายในปฏิทิน (สีมาจาก .att-hm-tag--t-*) ขนาดเล็กลง (21 ธ.ค. 2569) */
+.att-hm-legend-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.att-hm-legend-icon svg {
+  width: 10px;
+  height: 10px;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .att-hm-dot {
   width: 8px;
   height: 8px;
@@ -946,7 +969,7 @@
   background: var(--hm-tag-out);
 }
 .att-hm-dot--out-early {
-  background: var(--hm-tag-late);
+  background: var(--hm-tag-early);
 }
 .att-hm-dot--late {
   background: var(--hm-tag-late);
@@ -1016,6 +1039,12 @@
   background: linear-gradient(180deg, var(--hm-bad-start) 0%, var(--hm-bad-end) 100%);
   border-color: var(--hm-bad-border);
   color: var(--hm-bad-text);
+}
+/* ขาดครึ่งเช้า (เข้างานแล้ว): ส้ม แยกจากแดงของขาดงาน */
+.att-hm-cell--half {
+  background: linear-gradient(180deg, var(--hm-half-start) 0%, var(--hm-half-end) 100%);
+  border-color: var(--hm-half-border);
+  color: var(--hm-half-text);
 }
 .att-hm-cell--leave {
   background: linear-gradient(180deg, var(--hm-leave-start) 0%, var(--hm-leave-end) 100%);
@@ -1087,7 +1116,7 @@
   color: var(--text-inverse);
 }
 .att-hm-tag--t-out-early {
-  background: var(--hm-tag-late);
+  background: var(--hm-tag-early);
   color: var(--text-inverse);
 }
 .att-hm-tag--t-late {
@@ -1096,6 +1125,11 @@
 }
 .att-hm-tag--t-bad {
   background: var(--hm-tag-bad);
+  color: var(--text-inverse);
+}
+/* ขาดครึ่งเช้า: วงกลมครึ่งดวงสีส้ม · ขาดงานใช้ t-bad กากบาทสีแดง */
+.att-hm-tag--t-half {
+  background: var(--hm-tag-half);
   color: var(--text-inverse);
 }
 .att-hm-tag--t-leave {

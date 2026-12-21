@@ -1,6 +1,6 @@
 /**
  * icon ของช่องปฏิทินแบบหน้าลงเวลา (att-hm-*) ใช้ร่วมกันระหว่างหน้าลงเวลาและหน้าจัดการวันหยุด (Feature 4, 9)
- * type: ok, out, late, bad, leave, holiday, team (วันหยุดของสมาชิกทีม), birthday, today (ค่าอื่น = จุด)
+ * type: ok, out, outEarly, late, half (ขาดครึ่งเช้า), bad (ขาดงาน), leave, holiday, team (วันหยุดของสมาชิกทีม), birthday, today (ค่าอื่น = จุด)
  */
 export default function CalendarIcon({ type }) {
   if (type === 'ok' || type === 'out') {
@@ -25,6 +25,15 @@ export default function CalendarIcon({ type }) {
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="9" />
         <polyline points="12 7 12 12 15 14" />
+      </svg>
+    )
+  }
+  // ขาดครึ่งเช้า: วงกลมครึ่งดวง = มาทำงานแล้วแต่ถูกนับขาดครึ่งวันเช้า · กากบาท (bad) ใช้กับขาดงานทั้งวันเท่านั้น (21 ธ.ค. 2569)
+  if (type === 'half') {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" />
       </svg>
     )
   }

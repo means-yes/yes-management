@@ -135,7 +135,11 @@ export async function listFeedback({ q = '', category = '', status = '', page = 
           (p.author?.full_name || p.author?.name || '').toLowerCase().includes(query),
       )
     }
-    const counts = computeMockCounts(base)
+    // unread: กระทู้ open ที่ยังไม่เปิดอ่าน ไม่ขึ้นกับตัวกรอง (ตรงกับ Backend · 21 ธ.ค. 2569)
+    const counts = {
+      ...computeMockCounts(base),
+      unread: mockPosts.filter((p) => p.status === 'open' && p.is_read === false).length,
+    }
     const filtered = status ? base.filter((p) => p.status === status) : base
     const sorted = sortMockPosts(filtered)
     const perPage = Math.min(Math.max(Number(per_page) || 10, 1), 50)
@@ -162,6 +166,15 @@ export async function listFeedback({ q = '', category = '', status = '', page = 
   params.set('page', String(page))
   params.set('per_page', String(per_page))
   return api.get(`/v1/feedback?${params.toString()}`)
+}
+
+/** เปิดหน้าข้อเสนอแนะ = อ่านทุกกระทู้แล้ว ตัวเลขบนเมนูเป็น 0 (21 ธ.ค. 2569) */
+export async function markFeedbackRead() {
+  if (USE_MOCK) {
+    mockPosts = mockPosts.map((p) => ({ ...p, is_read: true }))
+    return { data: { unread: 0 } }
+  }
+  return api.post('/v1/feedback/read')
 }
 
 export async function createFeedback({ category, title, body }, currentUser = null) {
