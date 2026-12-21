@@ -1229,20 +1229,6 @@ async function validateWorkTimeAgainstSettings(companyId, workInTime, workOutTim
   }
   if (Object.keys(errors).length > 0) return { errors, code: 'VALIDATION_ERROR' }
 
-  const settingsRes = await getSystemSettings(companyId)
-  const settings = settingsRes?.data
-  if (settings?.checkin_open_time && settings?.work_start) {
-    if (inTime < settings.checkin_open_time || inTime > settings.work_start) {
-      return {
-        code: 'INVALID_WORK_TIME_RANGE',
-        errors: {
-          work_in_time: [
-            `เวลาเข้างานรายบุคคลต้องอยู่ระหว่าง ${settings.checkin_open_time} ถึง ${settings.work_start} ตามที่บริษัทกำหนด`,
-          ],
-        },
-      }
-    }
-  }
   if (outTime <= inTime) {
     return {
       code: 'VALIDATION_ERROR',

@@ -12,6 +12,7 @@ function buildPermissionRows(t) {
       HR: { variant: 'info', label: t('settings.permLabelOwnCompany') },
       LEAD: { variant: 'info', label: t('settings.permLabelSelfAndTeam') },
       EMP: { variant: 'neutral', label: t('settings.permLabelSelf') },
+      INTERN: { variant: 'neutral', label: t('settings.permLabelSelf') },
     },
     {
       id: 'self_service',
@@ -22,6 +23,7 @@ function buildPermissionRows(t) {
       HR: { variant: 'success', label: t('settings.permLabelAllowed') },
       LEAD: { variant: 'success', label: t('settings.permLabelAllowed') },
       EMP: { variant: 'success', label: t('settings.permLabelAllowed') },
+      INTERN: { variant: 'success', label: t('settings.permLabelAllowed') },
     },
     {
       id: 'dashboard_team',
@@ -32,6 +34,7 @@ function buildPermissionRows(t) {
       HR: { variant: 'info', label: t('settings.permLabelOwnCompany') },
       LEAD: { variant: 'info', label: t('settings.permLabelOwnTeamOnly') },
       EMP: { variant: 'neutral', label: t('settings.permLabelDenied') },
+      INTERN: { variant: 'neutral', label: t('settings.permLabelDenied') },
     },
     {
       id: 'hr_ops',
@@ -42,6 +45,7 @@ function buildPermissionRows(t) {
       HR: { variant: 'success', label: t('settings.permLabelAllowed') },
       LEAD: { variant: 'neutral', label: t('settings.permLabelDenied') },
       EMP: { variant: 'neutral', label: t('settings.permLabelDenied') },
+      INTERN: { variant: 'neutral', label: t('settings.permLabelDenied') },
     },
     {
       id: 'approve_leave',
@@ -52,6 +56,7 @@ function buildPermissionRows(t) {
       HR: { variant: 'neutral', label: t('settings.permLabelDenied') },
       LEAD: { variant: 'neutral', label: t('settings.permLabelDenied') },
       EMP: { variant: 'neutral', label: t('settings.permLabelDenied') },
+      INTERN: { variant: 'neutral', label: t('settings.permLabelDenied') },
     },
     {
       id: 'approve_asset',
@@ -62,6 +67,7 @@ function buildPermissionRows(t) {
       HR: { variant: 'success', label: t('settings.permLabelAllowed') },
       LEAD: { variant: 'neutral', label: t('settings.permLabelDenied') },
       EMP: { variant: 'neutral', label: t('settings.permLabelDenied') },
+      INTERN: { variant: 'neutral', label: t('settings.permLabelDenied') },
     },
     {
       id: 'accounts_roles',
@@ -72,6 +78,7 @@ function buildPermissionRows(t) {
       HR: { variant: 'info', label: t('settings.permLabelEmpLead') },
       LEAD: { variant: 'neutral', label: t('settings.permLabelDenied') },
       EMP: { variant: 'neutral', label: t('settings.permLabelDenied') },
+      INTERN: { variant: 'neutral', label: t('settings.permLabelDenied') },
     },
     {
       id: 'org_settings_audit',
@@ -82,6 +89,7 @@ function buildPermissionRows(t) {
       HR: { variant: 'neutral', label: t('settings.permLabelDenied') },
       LEAD: { variant: 'neutral', label: t('settings.permLabelDenied') },
       EMP: { variant: 'neutral', label: t('settings.permLabelDenied') },
+      INTERN: { variant: 'neutral', label: t('settings.permLabelDenied') },
     },
   ]
 }
@@ -115,6 +123,7 @@ export default function PermissionMatrixTab() {
               <th scope="col">{t('settings.permColHR')}</th>
               <th scope="col">{t('settings.permColLead')}</th>
               <th scope="col">{t('settings.permColEmp')}</th>
+              <th scope="col">{t('settings.permColIntern')}</th>
             </tr>
           </thead>
           <tbody>
@@ -138,6 +147,9 @@ export default function PermissionMatrixTab() {
                 </td>
                 <td>
                   <StatusBadge variant={row.EMP.variant} label={row.EMP.label} />
+                </td>
+                <td>
+                  <StatusBadge variant={row.INTERN.variant} label={row.INTERN.label} />
                 </td>
               </tr>
             ))}

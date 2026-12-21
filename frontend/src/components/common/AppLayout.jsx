@@ -230,6 +230,17 @@ export default function AppLayout({ title, subtitle, children }) {
       })
       .catch(() => {})
 
+    if (role === ROLES.LEAD) {
+      approvalsApi
+        .list({ type: 'leave', status: 'pending_lead' })
+        .then((res) => {
+          if (!active) return
+          const list = Array.isArray(res?.data) ? res.data : []
+          updateNavBadge('/admin/approvals', list.filter((r) => r.is_open !== false).length)
+        })
+        .catch(() => {})
+    }
+
     if (isMgmtRole) {
       // 1. ทดลองงานใกล้ครบกำหนด + คำขอทรัพย์สิน จาก Dashboard (ขอบเขตเต็ม ไม่ติด Filter)
       getAdminDashboard({
@@ -283,13 +294,18 @@ export default function AppLayout({ title, subtitle, children }) {
         Promise.all([
           listEarlyLeaveApprovals({ status: 'pending' }).catch(() => null),
           listAllAssetRequests({ status: 'pending' }).catch(() => null),
-        ]).then(([elRes, assetRes]) => {
+          role === ROLES.HR
+            ? approvalsApi.list({ type: 'leave', status: 'pending_hr' }).catch(() => null)
+            : Promise.resolve(null),
+        ]).then(([elRes, assetRes, internHrRes]) => {
           if (!active) return
           const earlyPending = elRes?.meta?.pending_count ?? (Array.isArray(elRes?.data) ? elRes.data.length : 0)
           const assetItems = assetRes?.data ?? []
           const assetPending = Array.isArray(assetItems) ? assetItems.length : 0
-          if (elRes || assetRes) {
-            updateNavBadge('/admin/approvals', earlyPending + assetPending)
+          const internHrItems = Array.isArray(internHrRes?.data) ? internHrRes.data : []
+          const internHrPending = internHrItems.filter((r) => r.is_open !== false).length
+          if (elRes || assetRes || internHrRes) {
+            updateNavBadge('/admin/approvals', earlyPending + assetPending + internHrPending)
             updateNavBadge('/admin/assets', assetPending)
           }
         })

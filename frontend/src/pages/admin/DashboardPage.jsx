@@ -548,6 +548,7 @@ export default function DashboardPage() {
 
   const [selectedCompanies, setSelectedCompanies] = useState([])
   const [selectedDate, setSelectedDate] = useState('')
+  const [employeeGroup, setEmployeeGroup] = useState('all')
   const [periodMonths, setPeriodMonths] = useState(6)
   const [chartScope, setChartScope] = useState('all')
   const [includeResigned, setIncludeResigned] = useState(false)
@@ -575,6 +576,7 @@ export default function DashboardPage() {
         const res = await getAdminDashboard({
           company_ids: isSA ? selectedCompanies : [],
           date: selectedDate,
+          employee_group: employeeGroup,
           period_months: periodMonths,
           chart_scope: chartScope,
           include_resigned: includeResigned,
@@ -593,6 +595,7 @@ export default function DashboardPage() {
       isSA,
       selectedCompanies,
       selectedDate,
+      employeeGroup,
       periodMonths,
       chartScope,
       includeResigned,
@@ -973,6 +976,16 @@ export default function DashboardPage() {
                   {t('dashboard.backToToday')}
                 </button>
               )}
+              <SelectDropdown
+                className="dash-select"
+                value={employeeGroup}
+                aria-label={t('dashboard.employeeGroupAria')}
+                onChange={(e) => setEmployeeGroup(e.target.value)}
+              >
+                <option value="all">{t('dashboard.employeeGroupAll')}</option>
+                <option value="permanent">{t('dashboard.employeeGroupPermanent')}</option>
+                <option value="intern">{t('dashboard.employeeGroupIntern')}</option>
+              </SelectDropdown>
             </div>
           </div>
           {isSA && companies.length > 0 && (

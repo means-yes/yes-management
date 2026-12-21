@@ -87,8 +87,8 @@ function RequireRole({ allowedRoles, children }) {
 function HomeEntryRoute() {
   const { role, canSwitchView, viewMode } = useAuth()
   const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
-  // บน Mobile ทุก Role (และ Employee บนทุกอุปกรณ์) เข้าหน้าเช็คอินก่อนเสมอ
-  if (isMobile || role === ROLES.EMP) {
+  // บน Mobile ทุก Role (และ Employee/Intern บนทุกอุปกรณ์) เข้าหน้าเช็คอินก่อนเสมอ
+  if (isMobile || role === ROLES.EMP || role === ROLES.INTERN) {
     return <Navigate to="/attendance" replace />
   }
   if (canSwitchView && viewMode === 'admin') {
@@ -97,7 +97,7 @@ function HomeEntryRoute() {
   return <HomePage />
 }
 
-const ALL_ROLES = [ROLES.EMP, ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
+const ALL_ROLES = [ROLES.INTERN, ROLES.EMP, ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const LEAD_UP = [ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const HR_UP = [ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const ADMIN_UP = [ROLES.ADMIN, ROLES.SA]
@@ -210,7 +210,7 @@ export default function App() {
               <Route
                 path="/admin/approvals"
                 element={
-                  <RequireRole allowedRoles={HR_UP}>
+                  <RequireRole allowedRoles={LEAD_UP}>
                     <ApprovalsPage />
                   </RequireRole>
                 }

@@ -79,6 +79,8 @@ export default function EmployeesPage() {
   const [positions, setPositions] = useState([])
 
   const [showCreateWizard, setShowCreateWizard] = useState(false)
+  const [createMode, setCreateMode] = useState('permanent')
+  const [showCreatePicker, setShowCreatePicker] = useState(false)
   const [createFormDirty, setCreateFormDirty] = useState(false)
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false)
   // ลิงก์ที่ผู้ใช้กดระหว่างกรอกฟอร์ม (เช่น เมนูด้านข้าง) รอไปต่อหลังยืนยันออกจากแบบฟอร์ม
@@ -99,7 +101,7 @@ export default function EmployeesPage() {
           className="btn btn-primary"
           onClick={() => {
             setFeedback(null)
-            setShowCreateWizard(true)
+            setShowCreatePicker(true)
           }}
         >
           {t('employees.addEmployeeBtn')}
@@ -635,8 +637,51 @@ export default function EmployeesPage() {
         </div>
       </section>
 
+      {showCreatePicker && canManage && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setShowCreatePicker(false)}>
+          <div
+            className="modal-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('employees.addEmployeeBtn')}
+            style={{ maxWidth: 420, padding: '24px' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ margin: '0 0 8px' }}>{t('employees.addEmployeeBtn')}</h3>
+            <p className="emp-cell-sub" style={{ margin: '0 0 18px' }}>
+              {t('employees.chooseCreateTypeDesc')}
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setCreateMode('permanent')
+                  setShowCreatePicker(false)
+                  setShowCreateWizard(true)
+                }}
+              >
+                {t('employees.createPermanentBtn')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setCreateMode('intern')
+                  setShowCreatePicker(false)
+                  setShowCreateWizard(true)
+                }}
+              >
+                {t('employees.createInternBtn')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showCreateWizard && canManage && (
         <EmployeeCreateForm
+          mode={createMode}
           isSuperAdmin={isSuperAdmin}
           userCompanyId={user?.company_id}
           companies={companies}

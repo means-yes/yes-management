@@ -21,6 +21,8 @@ import './approvals.css'
 
 const STATUS_VARIANTS = {
   pending: 'info',
+  pending_lead: 'warning',
+  pending_hr: 'info',
   need_reason: 'warning',
   approved: 'success',
   rejected: 'danger',
@@ -124,6 +126,7 @@ export default function ApprovalsPage() {
   const updateNavBadge = outletCtx?.updateNavBadge
   const isSuperAdmin = role === 'SA'
   const isAssetApprover = role === 'HR' || role === 'ADMIN'
+  const isLeadApprover = role === 'LEAD'
 
   const searchInputId = useId()
   const statusSelectId = useId()
@@ -261,16 +264,26 @@ export default function ApprovalsPage() {
   }
 
   useEffect(() => {
-    if (!isSuperAdmin || activeTab === 'asset' || activeTab === 'early_leave' || activeTab === 'resignation') return undefined
+    const isHrRole = role === 'HR'
+    if ((!isSuperAdmin && !isLeadApprover && !isHrRole) || activeTab === 'asset' || activeTab === 'early_leave' || activeTab === 'resignation') return undefined
     let cancelled = false
     async function fetchRows() {
       setLoading(true)
       setError(null)
       try {
-        const res = await approvalsApi.list(filters)
+        const query = isLeadApprover
+          ? { type: 'leave', status: 'pending_lead' }
+          : isHrRole
+            ? { type: 'leave', status: 'pending_hr' }
+            : filters
+        const res = await approvalsApi.list(query)
         if (!cancelled) {
-          setRows(res.data ?? [])
+          const list = res.data ?? []
+          setRows(list)
           setMeta(res.meta ?? null)
+          if (isLeadApprover && updateNavBadge) {
+            updateNavBadge('/admin/approvals', list.filter((r) => r.is_open !== false).length)
+          }
         }
       } catch (e) {
         if (!cancelled) setError(e)
@@ -415,10 +428,13 @@ export default function ApprovalsPage() {
         leaveCnt + timeCnt + earlyLeavePendingCount + assetPendingCount + resignationPendingCount,
       )
     } else if (isAssetApprover) {
-      if (!assetLoaded || !earlyLeaveLoaded) return
-      updateNavBadge('/admin/approvals', earlyLeavePendingCount + assetPendingCount)
+      if (!assetLoaded || !earlyLeaveLoaded || (role === 'HR' && loading)) return
+      const internHrPending = role === 'HR' ? rows.filter((r) => r.is_open !== false).length : 0
+      updateNavBadge('/admin/approvals', earlyLeavePendingCount + assetPendingCount + internHrPending)
     }
   }, [
+    role,
+    loading,
     isSuperAdmin,
     isAssetApprover,
     meta,
@@ -539,7 +555,7 @@ export default function ApprovalsPage() {
 
   const setFilter = (key) => (e) => setFilters((prev) => ({ ...prev, [key]: e.target.value }))
 
-  if (!isSuperAdmin && !isAssetApprover) {
+  if (!isSuperAdmin && !isAssetApprover && !isLeadApprover) {
     return (
       <div className="att-page">
         <section className="att-card apr-denied-card">
@@ -551,21 +567,42 @@ export default function ApprovalsPage() {
     )
   }
 
-  if (!isSuperAdmin) {
-    return (
-      <div className="att-page">
-        <div className="apr-scope-banner" role="status">
-          <div>
-            <strong>{t('approvals.hrScopeTitle')}</strong>
-          </div>
-          <StatusBadge variant="info" label={user?.company_name || t('approvals.assignedCompany')} />
-        </div>
-        {/* HR และ Admin อนุมัติได้เฉพาะคำขอทรัพย์สิน (Feature 10) และคำขอออกก่อนเวลา (16 ธ.ค. 2569) */}
-        <EarlyLeaveApprovalsPanel onChanged={() => setRefreshKey((k) => k + 1)} />
-        <AssetApprovalsPanel />
-      </div>
-    )
-  }
+  const internLeaveColumns = [
+    {
+      key: 'employee',
+      label: t('approvals.colEmployee'),
+      render: (r) => r.employee?.name || '-',
+    },
+    {
+      key: 'summary',
+      label: t('approvals.colSummary'),
+      render: (r) => summaryOf(r),
+    },
+    {
+      key: 'status',
+      label: t('approvals.colStatus'),
+      render: (r) => (
+        <StatusBadge
+          variant={STATUS_VARIANTS[r.status] || 'neutral'}
+          label={t(`approvals.status.${r.status}`)}
+        />
+      ),
+    },
+    {
+      key: 'actions',
+      label: t('approvals.colAction'),
+      align: 'right',
+      render: (r) => (
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => openDetail(r)}
+        >
+          {t('approvals.viewDetails')}
+        </button>
+      ),
+    },
+  ]
 
   // ตัวเลขบน Tab อ่านจาก meta.gate เสมอ (นับรวมใบลา pending+need_reason + แก้เวลา + ออกก่อนเวลา + คำขออุปกรณ์)
   const tabLeaveCount = meta?.gate?.leave ?? rows.filter((r) => r.type === 'leave' && r.is_open !== false).length
@@ -688,9 +725,9 @@ export default function ApprovalsPage() {
 
   const d = detail?.detail
   const isOwn = Boolean(detail?.employee?.is_own)
-  const canDecide = !isOwn && detail?.status === 'pending'
+  const canDecide = !isOwn && ['pending', 'pending_lead', 'pending_hr'].includes(detail?.status)
   const canReject =
-    !isOwn && Boolean(detail) && ['pending', 'need_reason'].includes(detail.status)
+    !isOwn && Boolean(detail) && ['pending', 'pending_lead', 'pending_hr', 'need_reason'].includes(detail.status)
 
   return (
     <div className="att-page">
@@ -699,6 +736,53 @@ export default function ApprovalsPage() {
       {error && (
         <ErrorMessage error={error} showCode onRetry={() => setRefreshKey((k) => k + 1)} />
       )}
+
+      {isLeadApprover ? (
+        <>
+          <div className="apr-scope-banner" role="status">
+            <div>
+              <strong>{t('approvals.leadScopeTitle')}</strong>
+            </div>
+            <StatusBadge variant="warning" label={t('approvals.status.pending_lead')} />
+          </div>
+          <section className="att-card apr-full-card">
+            <DataTable
+              columns={internLeaveColumns}
+              rows={rows}
+              rowKey={(r) => `${r.type}-${r.id}`}
+              loading={loading}
+              emptyMessage={t('approvals.emptyList')}
+            />
+          </section>
+        </>
+      ) : !isSuperAdmin ? (
+        <>
+          <div className="apr-scope-banner" role="status">
+            <div>
+              <strong>{t('approvals.hrScopeTitle')}</strong>
+            </div>
+            <StatusBadge variant="info" label={user?.company_name || t('approvals.assignedCompany')} />
+          </div>
+          {role === 'HR' && (
+            <section className="att-card apr-full-card">
+              <div className="att-card__head" style={{ marginBottom: '12px' }}>
+                <h2 className="att-card__title">{t('approvals.status.pending_hr')}</h2>
+                <StatusBadge variant="info" label={String(rows.length)} showDot={false} />
+              </div>
+              <DataTable
+                columns={internLeaveColumns}
+                rows={rows}
+                rowKey={(r) => `${r.type}-${r.id}`}
+                loading={loading}
+                emptyMessage={t('approvals.emptyList')}
+              />
+            </section>
+          )}
+          <EarlyLeaveApprovalsPanel onChanged={() => setRefreshKey((k) => k + 1)} />
+          <AssetApprovalsPanel />
+        </>
+      ) : (
+        <>
 
       {meta && (
         <div
@@ -930,6 +1014,8 @@ export default function ApprovalsPage() {
           />
         )}
       </section>
+      </>
+      )}
 
       {selected && (
         <div
@@ -979,6 +1065,30 @@ export default function ApprovalsPage() {
                   </span>
                   {renderStatusBadge(detail.status)}
                 </div>
+                {(detail.status === 'pending_lead' || detail.status === 'pending_hr') && (
+                  <div
+                    className="apr-modal__meta"
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--bg-subtle)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <StatusBadge
+                      variant={detail.status === 'pending_lead' ? 'warning' : 'success'}
+                      label={`1. ${t('approvals.status.pending_lead')}`}
+                    />
+                    <span aria-hidden="true">→</span>
+                    <StatusBadge
+                      variant={detail.status === 'pending_hr' ? 'info' : 'neutral'}
+                      label={`2. ${t('approvals.status.pending_hr')}`}
+                    />
+                  </div>
+                )}
 
                 {detail.type === 'leave' ? (
                   <>

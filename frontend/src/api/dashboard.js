@@ -235,6 +235,7 @@ export async function getAdminDashboard({
   period_months = 6,
   chart_scope = 'all',
   include_resigned = false,
+  employee_group = 'all',
   team_id = '',
   status_filter = '',
   actorRole = 'HR',
@@ -249,6 +250,7 @@ export async function getAdminDashboard({
     if (period_months) params.set('period_months', String(period_months))
     if (chart_scope) params.set('chart_scope', chart_scope)
     if (include_resigned) params.set('include_resigned', '1')
+    if (employee_group && employee_group !== 'all') params.set('employee_group', employee_group)
     if (team_id) params.set('team_id', String(team_id))
     if (status_filter) params.set('status_filter', status_filter)
     const qs = params.toString()
