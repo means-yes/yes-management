@@ -19,9 +19,10 @@ import AssetApprovalsPanel from '../../components/assets/AssetApprovalsPanel.jsx
 import EarlyLeaveApprovalsPanel from '../../components/attendance/EarlyLeaveApprovalsPanel.jsx'
 import './approvals.css'
 
+// สีสถานะแยกจากสีประเภทคำขอ (ใบลา ส้ม · แก้เวลา น้ำเงิน · ออกก่อนเวลา เขียวอมฟ้า · ทรัพย์สิน น้ำตาล · ลาออก ชมพู)
 const STATUS_VARIANTS = {
-  pending: 'info',
-  need_reason: 'warning',
+  pending: 'neutral',
+  need_reason: 'purple',
   approved: 'success',
   rejected: 'danger',
 }
@@ -701,45 +702,120 @@ export default function ApprovalsPage() {
       )}
 
       {meta && (
-        <div
-          className={`apr-gate-banner ${gatePassed ? 'apr-gate-banner--clear' : ''}`}
+        // การ์ดสถานะออกรายงานแบบเดียวกับแจ้งเตือนหน้า Dashboard (หัวการ์ดมีไอคอน + รายการแยกประเภท)
+        // แต่ใช้สีและกรอบของหน้าอนุมัติ: พื้นการ์ดปกติ กรอบเส้นบาง สีตามประเภทคำขอ
+        <section
+          className={`apr-gate apr-gate--${gatePassed ? 'ready' : gateOverdue > 0 ? 'overdue' : 'pending'}`}
           role="status"
+          aria-label={gatePassed ? t('approvals.gateReadyTitle') : t('approvals.gatePendingTitle')}
         >
-          <div>
-            <strong>
-              {gatePassed ? t('approvals.gateReadyTitle') : t('approvals.gatePendingTitle')}
-            </strong>
-            <div className="apr-gate-banner__sub">
-              {gatePassed
-                ? t('approvals.gateReadySub')
-                : t('approvals.gatePendingSub', {
-                    deadline: deadlineText,
-                    overduePart:
-                      gateOverdue > 0
-                        ? t('approvals.gateOverduePart', { count: gateOverdue })
-                        : '',
-                  })}
+          <div className="apr-gate__head">
+            <div className="apr-gate__head-left">
+              <span className="apr-gate__icon" aria-hidden="true">
+                {gatePassed ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                    <polyline points="22 4 12 14.01 9 11.01" />
+                  </svg>
+                ) : (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                    <line x1="12" y1="9" x2="12" y2="13" />
+                    <line x1="12" y1="17" x2="12.01" y2="17" />
+                  </svg>
+                )}
+              </span>
+              <div className="apr-gate__text">
+                <h2 className="apr-gate__title">
+                  {gatePassed ? t('approvals.gateReadyTitle') : t('approvals.gatePendingTitle')}
+                </h2>
+                <p className="apr-gate__sub">
+                  {gatePassed
+                    ? t('approvals.gateReadySub')
+                    : t('approvals.gatePendingSub', {
+                        deadline: deadlineText,
+                        overduePart:
+                          gateOverdue > 0
+                            ? t('approvals.gateOverduePart', { count: gateOverdue })
+                            : '',
+                      })}
+                </p>
+              </div>
             </div>
+            <StatusBadge
+              variant={gatePassed ? 'success' : gateOverdue > 0 ? 'danger' : 'neutral'}
+              label={
+                gatePassed
+                  ? t('approvals.gateReadyBadge')
+                  : gateOverdue > 0
+                    ? t('approvals.gateOverdueBadge', { count: gateOverdue })
+                    : t('approvals.gatePendingBadge', { count: gateTotal })
+              }
+            />
           </div>
-          <StatusBadge
-            variant={gatePassed ? 'success' : gateOverdue > 0 ? 'danger' : 'warning'}
-            label={
-              gatePassed
-                ? t('approvals.gateReadyBadge')
-                : gateOverdue > 0
-                  ? t('approvals.gateOverdueBadge', { count: gateOverdue })
-                  : t('approvals.gatePendingBadge', { count: gateTotal })
-            }
-          />
-        </div>
+
+          {/* แสดงเฉพาะรายการที่มีคำขอค้างจริง (ซ่อนรายการที่เป็น 0) */}
+          {!gatePassed && (tabLeaveCount > 0 || tabTimeCount > 0 || gateOverdue > 0) && (
+            <div className="apr-gate__grid">
+              {tabLeaveCount > 0 && (
+              <button
+                type="button"
+                className="apr-gate__item apr-gate__item--leave"
+                onClick={() => handleTabChange('leave')}
+              >
+                <span className="apr-gate__item-label">
+                  <span className="apr-dot apr-dot--leave" aria-hidden="true" />
+                  {t('approvals.kpiLeave')}
+                </span>
+                <span className="apr-gate__item-count">
+                  {t('approvals.gatePendingBadge', { count: tabLeaveCount })}
+                </span>
+              </button>
+              )}
+              {tabTimeCount > 0 && (
+              <button
+                type="button"
+                className="apr-gate__item apr-gate__item--time"
+                onClick={() => handleTabChange('time_correction')}
+              >
+                <span className="apr-gate__item-label">
+                  <span className="apr-dot apr-dot--time" aria-hidden="true" />
+                  {t('approvals.kpiTime')}
+                </span>
+                <span className="apr-gate__item-count">
+                  {t('approvals.gatePendingBadge', { count: tabTimeCount })}
+                </span>
+              </button>
+              )}
+              {gateOverdue > 0 && (
+                <div className="apr-gate__item apr-gate__item--overdue">
+                  <span className="apr-gate__item-label">
+                    <span className="apr-dot apr-dot--overdue" aria-hidden="true" />
+                    {t('approvals.kpiOverdue')}
+                  </span>
+                  <span className="apr-gate__item-count">
+                    {t('approvals.gateOverdueBadge', { count: gateOverdue })}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
       )}
 
       {meta && (
-        <section className="att-kpis apr-kpis" aria-label={t('approvals.kpiAria')}>
-          <Kpi label={t('approvals.kpiTotal')} value={filterTotal} tone="info" />
+        <section className={`att-kpis apr-kpis${isSuperAdmin ? ' apr-kpis--six' : ''}`} aria-label={t('approvals.kpiAria')}>
+          <Kpi label={t('approvals.kpiTotal')} value={filterTotal} tone="neutral" />
           <Kpi label={t('approvals.kpiLeave')} value={leaveCount} tone="warning" />
-          <Kpi label={t('approvals.kpiTime')} value={timeCount} tone="success" />
-          <Kpi label={t('approvals.tabEarlyLeave')} value={tabEarlyLeaveCount} tone="warning" />
+          <Kpi label={t('approvals.kpiTime')} value={timeCount} tone="info" />
+          <Kpi label={t('approvals.tabEarlyLeave')} value={tabEarlyLeaveCount} tone="teal" />
+          {isSuperAdmin && (
+            <Kpi
+              label={t('approvals.tabResignation')}
+              value={resignationLoaded ? resignationPendingCount : '…'}
+              tone="pink"
+            />
+          )}
           <Kpi
             label={t('approvals.kpiOverdue')}
             value={overdueCount}
@@ -948,8 +1024,9 @@ export default function ApprovalsPage() {
                   {t('approvals.detailTitle')}
                 </h2>
                 {detail && (
-                  <p className="att-cell__sub">
-                    {typeLabel(detail.type)} · {detail.employee.name} ({detail.employee.employee_code})
+                  <p className="apr-person">
+                    <span className="apr-person__name">{detail.employee.name}</span>
+                    <span className="apr-person__code">{detail.employee.employee_code}</span>
                   </p>
                 )}
               </div>
@@ -983,7 +1060,7 @@ export default function ApprovalsPage() {
                 {detail.type === 'leave' ? (
                   <>
                     {/* ประเภทลาเป็นข้อมูลหลักที่ผู้อนุมัติต้องเห็นก่อน จึงแสดงเป็นแถบหัวตัวใหญ่ */}
-                    <div className="apr-leave-hero">
+                    <div className="apr-leave-hero apr-leave-hero--leave">
                       <span className="apr-leave-hero__label">{t('approvals.leaveTypeLabel')}</span>
                       <span className="apr-leave-hero__type">
                         {getLeaveTypeDisplayName(
@@ -1037,36 +1114,41 @@ export default function ApprovalsPage() {
                     </section>
                   </>
                 ) : (
-                  <div className="att-punch__times">
-                    <div className="att-punch__slot">
-                      <span className="att-punch__slot-label">
-                        {t('approvals.origTime', { date: formatDate(d.work_date) })}
-                      </span>
-                      <span className="att-punch__slot-value">
-                        {formatTime(d.current_check_in)} – {formatTime(d.current_check_out)}
-                      </span>
-                      <span className="att-punch__slot-value">
-                        {displayTime(d.current_check_in)} – {displayTime(d.current_check_out)}
-                      </span>
-                      <span className="att-cell__sub">
-                        {d.current_status
-                          ? t(`attendance.status.${d.current_status}`)
-                          : t('approvals.noCheckIn')}
-                      </span>
+                  <>
+                    {/* แสดงแบบเดียวกับใบลา: กล่องประเภทคำขอตัวใหญ่ แล้วตามด้วยตารางข้อมูล */}
+                    <div className="apr-leave-hero apr-leave-hero--time">
+                      <span className="apr-leave-hero__label">{t('approvals.requestTypeLabel')}</span>
+                      <span className="apr-leave-hero__type">{typeLabel(detail.type)}</span>
                     </div>
-                    <div className="att-punch__slot">
-                      <span className="att-punch__slot-label">{t('approvals.requestedTime')}</span>
-                      <span className="att-punch__slot-value">
-                        {d.new_check_in ? formatTime(d.new_check_in) : t('approvals.unchanged')} –{' '}
-                        {d.new_check_out ? formatTime(d.new_check_out) : t('approvals.unchanged')}
-                      </span>
-                      <span className="att-punch__slot-value">
-                        {d.new_check_in ? displayTime(d.new_check_in) : t('approvals.unchanged')} –{' '}
-                        {d.new_check_out ? displayTime(d.new_check_out) : t('approvals.unchanged')}
-                      </span>
-                      <span className="att-cell__sub">{t('approvals.recalcNote')}</span>
-                    </div>
-                  </div>
+
+                    <dl className="apr-leave-facts">
+                      <div className="apr-leave-facts__row">
+                        <dt>{t('approvals.workDateLabel')}</dt>
+                        <dd>{formatDate(d.work_date)}</dd>
+                      </div>
+                      <div className="apr-leave-facts__row">
+                        <dt>{t('approvals.origTimeLabel')}</dt>
+                        <dd>
+                          {displayTime(d.current_check_in)} – {displayTime(d.current_check_out)}
+                          <span className="att-cell__sub apr-leave-facts__note">
+                            {d.current_status
+                              ? t(`attendance.status.${d.current_status}`)
+                              : t('approvals.noCheckIn')}
+                          </span>
+                        </dd>
+                      </div>
+                      <div className="apr-leave-facts__row">
+                        <dt>{t('approvals.requestedTime')}</dt>
+                        <dd>
+                          <strong>
+                            {d.new_check_in ? displayTime(d.new_check_in) : t('approvals.unchanged')} –{' '}
+                            {d.new_check_out ? displayTime(d.new_check_out) : t('approvals.unchanged')}
+                          </strong>
+                          <span className="att-cell__sub apr-leave-facts__note">{t('approvals.recalcNote')}</span>
+                        </dd>
+                      </div>
+                    </dl>
+                  </>
                 )}
 
                 <section className="apr-leave-section">

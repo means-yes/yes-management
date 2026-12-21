@@ -5,7 +5,7 @@ import { ConfirmDialog, DataTable, ErrorMessage, StatusBadge, Toast } from '../.
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../attendanceFormat.js'
 
-const STATUS_VARIANTS = { pending: 'warning', approved: 'success', rejected: 'danger' }
+const STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'danger' }
 
 /**
  * แผงอนุมัติคำขอลาออก (Feature 3 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569) · เฉพาะ Super admin (Backend ตรวจ role ซ้ำ)
@@ -111,7 +111,7 @@ export default function ResignationApprovalsPanel({ onChanged } = {}) {
         label: t('attendance.statusLabel'),
         render: (row) => (
           <div className="att-cell-stack">
-            <StatusBadge variant={STATUS_VARIANTS[row.status] || 'warning'} label={statusLabel(row)} />
+            <StatusBadge variant={STATUS_VARIANTS[row.status] || 'neutral'} label={statusLabel(row)} />
             {row.approver_comment && <span className="att-cell-sub">{row.approver_comment}</span>}
           </div>
         ),

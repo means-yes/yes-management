@@ -13,9 +13,11 @@ import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { Toast } from '../../pages/attendanceShared.jsx'
 import '../../pages/admin/assets.css'
+// รูปแบบหน้ารายละเอียดคำขอ (กล่องประเภทคำขอ ตารางข้อมูล ชื่อผู้ยื่น) ใช้ร่วมกับหน้าอนุมัติใบลา
+import '../../pages/admin/approvals.css'
 
 // ชื่อสถานะอ่านจาก i18n assets.reqStatus.<status>
-const REQ_STATUS_VARIANTS = { pending: 'warning', approved: 'success', rejected: 'danger' }
+const REQ_STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'danger' }
 
 /** onChanged: เรียกหลังอนุมัติหรือปฏิเสธสำเร็จ ให้หน้าที่ใช้แผงนี้อัปเดตจำนวนคำขอค้าง */
 export default function AssetApprovalsPanel({ onChanged } = {}) {
@@ -263,39 +265,48 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
             <div className="ast-modal__head">
               <div>
                 <h2 className="ast-card__title">
-                  {t('assets.approvals.detailTitle', { code: selected.request_code, type: requestTypeLabel(selected.type) })}
+                  {t('assets.approvals.detailTitle', { code: selected.request_code })}
                 </h2>
-                <p className="ast-muted">
-                  {t('assets.approvals.submittedBy', { name: selected.employee_name, code: selected.employee_code, company: selected.company_name })}
+                {/* ผู้ยื่นคำขอแสดงชื่อตัวใหญ่แบบเดียวกับหน้ารายละเอียดใบลา (approvals.css) */}
+                <p className="apr-person">
+                  <span className="apr-person__name">{selected.employee_name}</span>
+                  <span className="apr-person__code">
+                    {selected.employee_code}
+                    {selected.company_name ? ` · ${selected.company_name}` : ''}
+                  </span>
                 </p>
               </div>
             </div>
 
             {actionError && <ErrorMessage error={actionError} showCode />}
 
-            <div className="ast-scan-result">
-              <div className="ast-kv-grid">
-                <div>
-                  <div className="ast-kv-label">{t('assets.approvals.originalAsset')}</div>
-                  <div className="ast-kv-val">
-                    <span className="ast-mono">{selected.asset_code}</span> · {selected.asset_name}
-                  </div>
-                </div>
-                <div>
-                  <div className="ast-kv-label">{t('assets.approvals.requestStatus')}</div>
-                  <div className="ast-kv-val">
-                    <StatusBadge
-                      variant={reqStatus(selected.status).variant}
-                      label={reqStatus(selected.status).label}
-                    />
-                  </div>
-                </div>
-                <div className="ast-field--full">
-                  <div className="ast-kv-label">{t('assets.approvals.employeeReason')}</div>
-                  <div className="ast-kv-val">{selected.reason}</div>
-                </div>
-              </div>
+            <div className="apr-leave-hero apr-leave-hero--asset">
+              <span className="apr-leave-hero__label">{t('assets.approvals.colType')}</span>
+              <span className="apr-leave-hero__type">{requestTypeLabel(selected.type)}</span>
             </div>
+
+            <dl className="apr-leave-facts">
+              <div className="apr-leave-facts__row">
+                <dt>{t('assets.approvals.originalAsset')}</dt>
+                <dd>
+                  <span className="ast-mono">{selected.asset_code}</span> · {selected.asset_name}
+                </dd>
+              </div>
+              <div className="apr-leave-facts__row">
+                <dt>{t('assets.approvals.requestStatus')}</dt>
+                <dd>
+                  <StatusBadge
+                    variant={reqStatus(selected.status).variant}
+                    label={reqStatus(selected.status).label}
+                  />
+                </dd>
+              </div>
+            </dl>
+
+            <section className="apr-leave-section">
+              <h3 className="apr-leave-section__title">{t('assets.approvals.employeeReason')}</h3>
+              <p className="apr-leave-section__text">{selected.reason || '-'}</p>
+            </section>
 
             {selected.status === 'pending' && (selected.type === 'return' || selected.type === 'replace') && (
               <div className="ast-form-grid ast-form-grid--2">

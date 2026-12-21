@@ -46,6 +46,26 @@
   background-color: var(--color-neutral-bg);
 }
 
+.status-badge--purple {
+  color: var(--color-purple);
+  background-color: var(--color-purple-bg);
+}
+
+.status-badge--teal {
+  color: var(--color-teal);
+  background-color: var(--color-teal-bg);
+}
+
+.status-badge--brown {
+  color: var(--color-brown);
+  background-color: var(--color-brown-bg);
+}
+
+.status-badge--pink {
+  color: var(--color-pink);
+  background-color: var(--color-pink-bg);
+}
+
 /* ================= ErrorMessage ================= */
 .error-banner {
   display: flex;
