@@ -829,15 +829,6 @@ export default function AuditLogPage() {
                   {translateAuditText(selectedLog.reason || selectedLog.summary, lang) || t('auditLog.noReasonFallback')}
                 </p>
               </div>
-              <button
-                ref={closeModalBtnRef}
-                type="button"
-                className="btn btn-secondary"
-                onClick={handleCloseDiff}
-                aria-label={t('auditLog.closeModalAria')}
-              >
-                {t('common.close')}
-              </button>
             </div>
 
             <div className="diff-modal__body">
@@ -909,8 +900,13 @@ export default function AuditLogPage() {
             </div>
 
             <div className="diff-modal__foot">
-              <button type="button" className="btn btn-primary" onClick={handleCloseDiff}>
-                {t('auditLog.closeWindowBtn')}
+              <button
+                ref={closeModalBtnRef}
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleCloseDiff}
+              >
+                {t('common.cancel')}
               </button>
             </div>
           </div>

@@ -12,11 +12,15 @@ import {
 } from "../../api/assets.js";
 import { listEmployees } from "../../api/employees.js";
 import { listCompanies } from "../../api/organization.js";
-import { ConfirmDialog,
+import {
+  ConfirmDialog,
   DataTable,
   DateInput,
   ErrorMessage,
-  StatusBadge, SelectDropdown } from "../../components/common/index.js";
+  FormModal,
+  StatusBadge,
+  SelectDropdown,
+} from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
 import { formatDate } from "../attendanceFormat.js";
@@ -839,30 +843,17 @@ export default function AdminAssetsPage() {
         ))}
       </section>
 
-      {/* Inline Add Asset Form */}
-      {isAddOpen ? (
-        <section className="ast-card" aria-label={t('assets.admin.addAria')}>
-          <div className="ast-card__head">
-            <div>
-              <h2 className="ast-card__title">
-                {t('assets.admin.addTitle')}
-              </h2>
-              <p className="ast-muted">
-                {t('assets.admin.addSub')}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="ast-btn ast-btn--secondary"
-              onClick={() => setIsAddOpen(false)}
-            >
-              {t('assets.admin.backToTable')}
-            </button>
-          </div>
+      <FormModal
+        open={isAddOpen}
+        title={t('assets.admin.addTitle')}
+        description={t('assets.admin.addSub')}
+        size="md"
+        busy={addSaving}
+        onClose={() => setIsAddOpen(false)}
+      >
+        {addError && <ErrorMessage error={addError} showCode />}
 
-          {addError && <ErrorMessage error={addError} showCode />}
-
-          <form onSubmit={handleAddSubmit} className="ast-page">
+        <form onSubmit={handleAddSubmit} className="ast-page">
             <div className="ast-form-grid">
               <div className="ast-field">
                 <label htmlFor="ast-add-code">
@@ -1032,9 +1023,8 @@ export default function AdminAssetsPage() {
               </button>
             </div>
           </form>
-        </section>
-      ) : (
-        <>
+      </FormModal>
+
           {/* Status Donut + Category Breakdown */}
           {summary && (
             <section
@@ -1213,8 +1203,6 @@ export default function AdminAssetsPage() {
               </div>
             )}
           </section>
-        </>
-      )}
 
       {/* Modal: Edit Asset */}
       {editAsset && editForm && (

@@ -1524,3 +1524,25 @@ select.audit-filter-select:disabled {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+.form-modal {
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.form-modal--sm {
+  max-width: 480px;
+}
+
+.form-modal--md {
+  max-width: 640px;
+}
+
+.form-modal--lg {
+  max-width: 880px;
+}
+
+.form-modal--xl {
+  max-width: 1040px;
+}

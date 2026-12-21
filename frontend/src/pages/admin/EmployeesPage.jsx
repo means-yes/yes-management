@@ -9,7 +9,7 @@ import {
   listPositions,
   listTeams,
 } from '../../api/organization.js'
-import { DataTable, ErrorMessage, StatusBadge, Toast, ConfirmDialog, SelectDropdown } from '../../components/common/index.js'
+import { DataTable, ErrorMessage, FormModal, StatusBadge, Toast, ConfirmDialog, SelectDropdown } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -635,7 +635,17 @@ export default function EmployeesPage() {
         </div>
       </section>
 
-      {showCreateWizard && canManage && (
+      <FormModal
+        open={showCreateWizard && canManage}
+        size="lg"
+        onClose={() => {
+          if (createFormDirty) {
+            setShowDiscardConfirm(true)
+          } else {
+            setShowCreateWizard(false)
+          }
+        }}
+      >
         <EmployeeCreateForm
           isSuperAdmin={isSuperAdmin}
           userCompanyId={user?.company_id}
@@ -655,7 +665,7 @@ export default function EmployeesPage() {
             handleEmployeeCreated(payload)
           }}
         />
-      )}
+      </FormModal>
 
       <section className="card card-stack">
         <div className="card-head">
