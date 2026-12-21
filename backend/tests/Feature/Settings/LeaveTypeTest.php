@@ -72,6 +72,19 @@ class LeaveTypeTest extends OrganizationTestCase
             ->assertStatus(422)->assertJsonValidationErrors(['max_days']);
     }
 
+    /** LT4 · วันลารับค่าจ้างและวันลาสูงสุดไม่มีเพดาน 365/366 (ผู้ใช้สั่ง 21 ธ.ค. 2569) เพดานเหลือเฉพาะขนาดคอลัมน์ */
+    public function test_lt4_paid_and_max_days_accept_values_above_a_year(): void
+    {
+        $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['name' => 'ลาพิเศษ', 'default_days' => 500, 'max_days' => 1200.5]))
+            ->assertCreated()->assertJsonPath('data.default_days', 500)->assertJsonPath('data.max_days', 1200.5);
+        $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['name' => 'ลายาวมาก', 'default_days' => 9999.5, 'max_days' => 9999.5]))
+            ->assertCreated();
+        $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['name' => 'ลาเกินคอลัมน์', 'default_days' => 10000]))
+            ->assertStatus(422)->assertJsonValidationErrors(['default_days']);
+        $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['name' => 'ลาติดลบ', 'default_days' => -1]))
+            ->assertStatus(422)->assertJsonValidationErrors(['default_days']);
+    }
+
     public function test_name_is_unique_and_values_are_validated(): void
     {
         LeaveType::create($this->maternity());
