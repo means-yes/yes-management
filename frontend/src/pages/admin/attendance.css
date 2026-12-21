@@ -933,6 +933,10 @@
   align-items: center;
   gap: 4px;
 }
+/* การ์ดประวัติการลงเวลาในโปรไฟล์ (ปลายทางลิงก์ #attendance-history จากหน้าลงเวลา) เผื่อระยะไม่ให้ชิดขอบจอ */
+.att-history-anchor {
+  scroll-margin-top: 16px;
+}
 /* ไอคอนในคำอธิบายสี: รูปเดียวกับป้ายในปฏิทิน (สีมาจาก .att-hm-tag--t-*) ขนาดเล็กลง (21 ธ.ค. 2569) */
 .att-hm-legend-icon {
   width: 16px;

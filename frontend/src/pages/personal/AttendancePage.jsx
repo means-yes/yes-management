@@ -329,10 +329,11 @@ export default function AttendancePage() {
     }
 
     return {
-      label: `${monthsShort[month - 1]} ${year}`,
+      // ปีตามภาษา: ไทย = พ.ศ. · อังกฤษ = ค.ศ. ให้ตรงกับวันที่ในการ์ดลงเวลา (formatDate ตาม locale)
+      label: `${monthsShort[month - 1]} ${lang === 'th' ? year + 543 : year}`,
       cells,
     }
-  }, [activeCalendarMonth, calendarRows, calendarEvents.events, today, todayIsoDate, monthsShort, t])
+  }, [activeCalendarMonth, calendarRows, calendarEvents.events, today, todayIsoDate, monthsShort, lang, t])
 
   // ค่ากติกาอ่านจาก Backend เท่านั้น ไม่มีค่าสำรองแบบ hard-code
   const lateThreshold = rules?.late_threshold_count ?? '-'
@@ -514,7 +515,7 @@ export default function AttendancePage() {
             </h2>
             <p className="att-card__desc">
               {t('attendance.historyMovedPrefix')}
-              <Link to="/profile">{t('attendance.historyMovedLink')}</Link>
+              <Link to="/profile#attendance-history">{t('attendance.historyMovedLink')}</Link>
             </p>
           </div>
           <button

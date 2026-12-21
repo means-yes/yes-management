@@ -370,7 +370,7 @@ export default {
     todayTag: 'Today',
     calendarRuleNote: 'Lates accumulate all year without limit (every {count} lates = 1 half-day absence) · ≥ {cutoff} = half-day absent · Exempted lates do not count',
     historyMovedPrefix: 'View your full attendance history and accumulated late count in ',
-    historyMovedLink: 'Profile → Work Info',
+    historyMovedLink: 'Profile',
   },
   profile: {
     changePassword: 'Change Password',
