@@ -16,7 +16,7 @@ import { useLang } from '../../contexts/languageContextValue.js'
 const STATUS_VARIANTS = {
   on_time: 'success',
   late: 'warning',
-  absent_half_morning: 'danger',
+  absent_half_morning: 'orange',
   absent: 'danger',
   exempted: 'info',
   on_leave: 'info',

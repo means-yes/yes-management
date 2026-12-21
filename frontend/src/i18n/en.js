@@ -317,6 +317,7 @@ export default {
     legendOnTime: 'On Time',
     legendCheckedOut: 'Checked Out',
     legendLate: 'Late',
+    legendHalfMorning: 'Absent half morning (checked in)',
     legendAbsent: 'Absent',
     legendLeave: 'Leave',
     rulesTitle: 'My Attendance Rules',

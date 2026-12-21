@@ -261,13 +261,16 @@ export default function AttendancePage() {
           tip = `${dateStr} · ${t('attendance.status.on_leave')}`
           tags = [{ cls: 't-leave', icon: 'leave', tip: t('attendance.status.on_leave') }]
         } else if (rec.status === 'absent' || rec.status === 'absent_half_morning') {
-          cls = 'bad'
+          const isHalf = rec.status === 'absent_half_morning'
+          // ขาดครึ่งเช้า = ส้ม (half) · ขาดงาน = แดง (bad) ไล่ระดับต่อจากเหลืองของสาย (21 ธ.ค. 2569)
+          cls = isHalf ? 'half' : 'bad'
           const label = t(`attendance.status.${rec.status}`)
           // ขาดครึ่งเช้ายังมีเวลาเข้าออกจริง จึงแสดงเวลาใน tooltip เหมือนสถานะอื่น
           tip = rec.check_in_at
             ? `${dateStr} · ${label} (${rec.check_in_at}${hasOut ? ` – ${rec.check_out_at}` : ''})`
             : `${dateStr} · ${label}`
-          tags = [{ cls: 't-bad', icon: 'bad', tip: rec.check_in_at ? `${label} ${rec.check_in_at}` : label }]
+          // ขาดครึ่งเช้า = มาทำงานแล้ว (การ์ดด้านบนแสดงเข้างานแล้ว) จึงใช้วงกลมครึ่งดวง ไม่ใช้กากบาทซึ่งหมายถึงขาดงานทั้งวัน (21 ธ.ค. 2569)
+          tags = [{ cls: isHalf ? 't-half' : 't-bad', icon: isHalf ? 'half' : 'bad', tip: rec.check_in_at ? `${label} ${rec.check_in_at}` : label }]
         } else if (rec.status === 'late') {
           cls = 'late'
           tip = `${dateStr} · ${t('attendance.status.late')} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
@@ -426,41 +429,26 @@ export default function AttendancePage() {
           <div className="att-hm-section" style={{ marginTop: 0 }}>
             <div className="att-hm-head">
               <strong>{t('attendance.dailyCalendar', { label: calendarData.label })}</strong>
+              {/* คำอธิบายใช้ไอคอนและสีเดียวกับป้ายในปฏิทิน (21 ธ.ค. 2569) · ขาดครึ่งเช้า (วงกลมครึ่งดวง) แยกจากขาดงาน (กากบาท) ได้แม้สีแดงเหมือนกัน */}
               <div className="att-hm-legend">
-                <span>
-                  <i className="att-hm-dot att-hm-dot--ok" />
-                  {t('attendance.legendOnTime')}
-                </span>
-                <span>
-                  <i className="att-hm-dot att-hm-dot--out" />
-                  {t('attendance.legendCheckedOut')}
-                </span>
-                <span>
-                  <i className="att-hm-dot att-hm-dot--out-early" />
-                  {t('attendance.earlyLeave')}
-                </span>
-                <span>
-                  <i className="att-hm-dot att-hm-dot--late" />
-                  {t('attendance.legendLate')}
-                </span>
-                <span>
-                  <i className="att-hm-dot att-hm-dot--bad" />
-                  {t('attendance.legendAbsent')}
-                </span>
-                <span>
-                  <i className="att-hm-dot att-hm-dot--leave" />
-                  {t('attendance.legendLeave')}
-                </span>
-                <span>
-                  <i className="att-hm-dot att-hm-dot--hol" />
-                  {t('calendarEvents.holiday')}
-                </span>
-                {calendarEvents.isTeamLead && (
-                  <span>
-                    <i className="att-hm-dot att-hm-dot--team" />
-                    {t('calendarEvents.teamHoliday')}
+                {[
+                  { cls: 't-ok', icon: 'ok', label: t('attendance.legendOnTime') },
+                  { cls: 't-out', icon: 'out', label: t('attendance.legendCheckedOut') },
+                  { cls: 't-out-early', icon: 'outEarly', label: t('attendance.earlyLeave') },
+                  { cls: 't-late', icon: 'late', label: t('attendance.legendLate') },
+                  { cls: 't-half', icon: 'half', label: t('attendance.legendHalfMorning') },
+                  { cls: 't-bad', icon: 'bad', label: t('attendance.legendAbsent') },
+                  { cls: 't-leave', icon: 'leave', label: t('attendance.legendLeave') },
+                  { cls: 't-hol', icon: 'holiday', label: t('calendarEvents.holiday') },
+                  ...(calendarEvents.isTeamLead ? [{ cls: 't-team', icon: 'team', label: t('calendarEvents.teamHoliday') }] : []),
+                ].map((item) => (
+                  <span key={item.label}>
+                    <i className={`att-hm-legend-icon att-hm-tag--${item.cls}`}>
+                      <CalendarIcon type={item.icon} />
+                    </i>
+                    {item.label}
                   </span>
-                )}
+                ))}
               </div>
             </div>
 
