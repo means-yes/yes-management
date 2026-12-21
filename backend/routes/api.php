@@ -325,6 +325,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::middleware(['auth:sanctum', 'account.active'])->prefix('feedback')->name('feedback.')->group(function () {
         Route::get('/', [FeedbackController::class, 'index'])->name('index');
         Route::post('/', [FeedbackController::class, 'store'])->middleware('throttle:20,1')->name('store');
+        Route::post('/read', [FeedbackController::class, 'markRead'])->name('read');
         Route::delete('/replies/{reply}', [FeedbackController::class, 'destroyReply'])->whereNumber('reply')->name('replies.destroy');
         Route::get('/{feedback}', [FeedbackController::class, 'show'])->whereNumber('feedback')->name('show');
         Route::patch('/{feedback}', [FeedbackController::class, 'update'])->whereNumber('feedback')->name('update');

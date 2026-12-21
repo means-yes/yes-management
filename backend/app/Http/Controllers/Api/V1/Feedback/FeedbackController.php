@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
- * กระดานข้อเสนอแนะ (Feature 15 · ผู้ดูแลโครงการตัดสิน 17 ธ.ค. 2569 · test-plan FB1–FB8)
+ * กระดานข้อเสนอแนะ (Feature 15 · ผู้ดูแลโครงการตัดสิน 17 ธ.ค. 2569 · test-plan FB1–FB9)
  * - กระดานเดียวใช้ร่วมกันทั้ง 2 บริษัท ทุก role อ่าน ตั้งกระทู้ และตอบได้ (ข้อยกเว้นของ ADR-0006 ชั้นที่ 2)
  * - Super admin, Admin และ HR (FeedbackPost::MODERATOR_ROLES) เปลี่ยนสถานะ ปักหมุด ลบของผู้อื่น และตอบในกระทู้ที่ปิดแล้ว
  * - เจ้าของลบกระทู้หรือคำตอบของตนเองได้ · ลบจริงพร้อมคำตอบ และบันทึกเนื้อหาที่ถูกลบใน AUDIT_LOG
@@ -54,10 +54,13 @@ class FeedbackController extends Controller
         foreach (FeedbackPost::STATUSES as $status) {
             $counts[$status] = (int) ($byStatus[$status] ?? 0);
         }
+        // ตัวเลขบนเมนู: กระทู้ open ที่ผู้เปิดดูยังไม่เคยเปิดอ่าน · ไม่ขึ้นกับคำค้นและหมวดหมู่ (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan FB9)
+        $counts['unread'] = FeedbackPost::query()->where('status', FeedbackPost::OPEN)->unreadBy($actor)->count();
 
         $page = (clone $base)
             ->when(isset($data['status']), fn (Builder $q) => $q->where('status', $data['status']))
             ->with(self::AUTHOR_RELATIONS)->withCount('replies')
+            ->withExists(['reads as is_read' => fn (Builder $q) => $q->where('user_id', $actor->id)])
             ->orderByDesc('is_pinned')->orderByDesc('created_at')->orderByDesc('id')
             ->paginate((int) ($data['per_page'] ?? 10), ['*'], 'page', (int) ($data['page'] ?? 1));
 
@@ -87,11 +90,32 @@ class FeedbackController extends Controller
             'title' => $data['title'],
             'body' => $data['body'],
         ]);
+        // ผู้ตั้งกระทู้ถือว่าอ่านแล้ว ไม่นับในตัวเลขบนเมนูของตนเอง
+        $post->markReadBy($actor);
 
         return response()->json([
             'data' => $this->presentPost($post->load(self::AUTHOR_RELATIONS)->loadCount('replies'), $actor),
             'message' => 'สร้างกระทู้ข้อเสนอแนะเรียบร้อยแล้ว',
         ], 201);
+    }
+
+    /**
+     * เปิดหน้าข้อเสนอแนะ = อ่านทุกกระทู้แล้ว ตัวเลขบนเมนูหายทันทีโดยไม่ต้องเปิดทีละกระทู้ (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan FB9)
+     * insertOrIgnore: เปิดหน้าพร้อมกันหลายแท็บแล้วไม่ชน unique (user_id, feedback_post_id)
+     */
+    public function markRead(Request $request): array
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $ids = FeedbackPost::query()->unreadBy($actor)->pluck('id');
+        if ($ids->isNotEmpty()) {
+            $now = now();
+            DB::table('feedback_post_reads')->insertOrIgnore($ids->map(fn (int $id) => [
+                'feedback_post_id' => $id, 'user_id' => $actor->id, 'read_at' => $now,
+            ])->all());
+        }
+
+        return ['data' => ['unread' => 0]];
     }
 
     public function show(Request $request, int $feedback): array
@@ -103,6 +127,8 @@ class FeedbackController extends Controller
         /** @var User $actor */
         $actor = $request->user();
         $post = $this->findPost($feedback)->load(self::AUTHOR_RELATIONS)->loadCount('replies');
+        // เปิดกระทู้ = อ่านแล้ว · ไม่นับในตัวเลขบนเมนูอีกแม้มีคำตอบใหม่ (ผู้ใช้สั่ง 21 ธ.ค. 2569)
+        $post->markReadBy($actor);
 
         // คำตอบเรียงจากเก่าไปใหม่ตามลำดับการสนทนา
         $replies = $post->replies()->with(self::AUTHOR_RELATIONS)->orderBy('id')
@@ -338,6 +364,8 @@ class FeedbackController extends Controller
             'author' => $this->presentAuthor($post->author),
             'is_owner' => $post->author_id !== null && $post->author_id === $actor->id,
             'replies_count' => (int) ($post->replies_count ?? 0),
+            // รายการกระทู้ส่งว่าผู้เปิดดูอ่านแล้วหรือยัง · หน้าอื่นที่ไม่ได้โหลดค่านี้ถือว่าอ่านแล้ว (เปิดดูหรือเพิ่งสร้าง)
+            'is_read' => (bool) ($post->is_read ?? true),
             'created_at' => $post->created_at?->toIso8601String(),
             'updated_at' => $post->updated_at?->toIso8601String(),
         ];

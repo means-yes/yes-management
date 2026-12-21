@@ -9,6 +9,7 @@ import {
   FEEDBACK_STATUSES,
   getFeedbackDetail,
   listFeedback,
+  markFeedbackRead,
   toFeedbackError,
   updateFeedback,
 } from '../../api/feedback.js'
@@ -130,6 +131,20 @@ export default function FeedbackPage() {
     setRefreshTick((n) => n + 1)
   }, [])
 
+  // เปิดหน้าข้อเสนอแนะ = อ่านทุกกระทู้แล้ว ตัวเลขบนเมนูหายทันทีโดยไม่ต้องเปิดทีละกระทู้ (ผู้ใช้สั่ง 21 ธ.ค. 2569)
+  // ตั้งตัวเลขที่นี่ที่เดียว ไม่ตั้งจากผลโหลดรายการ เพื่อไม่ให้ผลรายการที่มาช้ากว่าเขียนทับเป็นตัวเลขเดิม
+  useEffect(() => {
+    let active = true
+    markFeedbackRead()
+      .then(() => {
+        if (active && isAdmin) updateNavBadge?.('/admin/feedback', 0)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [isAdmin, updateNavBadge])
+
   useEffect(() => {
     let active = true
     const run = async () => {
@@ -151,10 +166,6 @@ export default function FeedbackPage() {
             ...res.meta,
             counts: res.meta.counts || prev.counts,
           }))
-          const isUnfiltered = !searchQuery.trim() && !categoryFilter
-          if (isAdmin && isUnfiltered && res.meta.counts?.open !== undefined) {
-            updateNavBadge?.('/admin/feedback', res.meta.counts.open)
-          }
         }
       } catch (err) {
         if (active) setError(toFeedbackError(err, t))
@@ -166,7 +177,7 @@ export default function FeedbackPage() {
     return () => {
       active = false
     }
-  }, [searchQuery, categoryFilter, statusFilter, page, refreshTick, isAdmin, updateNavBadge, t])
+  }, [searchQuery, categoryFilter, statusFilter, page, refreshTick, t])
 
   const loadDetail = useCallback(
     async (id, repliesPage = 1, append = false) => {
