@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1\Approvals;
 use App\Exceptions\ApiException;
 use App\Models\ApprovalLog;
 use App\Models\LeaveRequest;
+use App\Models\Role;
+use App\Models\Team;
 use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\Approvals\InternLeaveFlow;
@@ -15,7 +17,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * กล่องอนุมัติใบลาของนักศึกษาฝึกงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN6–IN9)
- * Lead (ทีมตน), HR และ Admin (บริษัทตน) และ Super admin เปิดได้ (ตรวจ role ที่ route)
+ * Lead (เฉพาะทีมที่ตนเป็นหัวหน้า), HR และ Admin (บริษัทตน) และ Super admin เปิดได้ (ตรวจ role ที่ route)
  * เห็นเฉพาะใบลาที่มี approval_step ของพนักงานที่มองเห็นตาม Employee::visibleTo · ผู้ตัดสินแต่ละขั้นตรวจใน ApprovalService
  * รูปแบบรายการเหมือนกล่องรออนุมัติ Feature 7 (ApprovalController::leaveItem) และเพิ่ม approval_step, can_decide
  */
@@ -97,10 +99,17 @@ class InternLeaveApprovalController extends ApprovalController
         return $record;
     }
 
+    /**
+     * Lead เห็นเฉพาะใบลา Intern ของทีมที่ตนเป็นหัวหน้า (TEAM.lead_employee_id) ไม่รวมทีมที่ตนเพียงสังกัด
+     * เพราะเป็นขอบเขตที่ Lead รับผิดชอบอนุมัติขั้น 1 (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN10)
+     */
     private function query(User $actor): Builder
     {
         return LeaveRequest::with(['employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS), 'leaveType', 'attachments', 'leadApprover.employee.profile'])
             ->whereNotNull('approval_step')
-            ->whereHas('employee', fn (Builder $q) => $q->visibleTo($actor));
+            ->whereHas('employee', fn (Builder $q) => $q->visibleTo($actor))
+            ->when($actor->hasRole(Role::LEAD), fn (Builder $q) => $q->whereHas('employee.org', fn (Builder $o) => $o->whereIn(
+                'team_id', Team::where('lead_employee_id', $actor->employee_id ?? 0)->select('id'),
+            )));
     }
 }

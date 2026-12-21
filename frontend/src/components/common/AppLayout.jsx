@@ -6,7 +6,7 @@ import {
   getPageMetaByPath,
   ROLES,
 } from '../../config/navigation.js'
-import { approvalsApi } from '../../api/approvals.js'
+import { approvalsApi, internLeavesApi } from '../../api/approvals.js'
 import { listAllAssetRequests } from '../../api/assets.js'
 import { listUsers } from '../../api/auth.js'
 import { getAdminDashboard } from '../../api/dashboard.js'
@@ -280,20 +280,33 @@ export default function AppLayout({ title, subtitle, children }) {
           }
         })
       } else {
+        // HR/Admin นับใบลานักศึกษาฝึกงานที่รอตนอนุมัติขั้นที่ 2 รวมด้วย (21 ธ.ค. 2569 · ตรงกับหน้ารออนุมัติ)
         Promise.all([
           listEarlyLeaveApprovals({ status: 'pending' }).catch(() => null),
           listAllAssetRequests({ status: 'pending' }).catch(() => null),
-        ]).then(([elRes, assetRes]) => {
+          internLeavesApi.list({ status: 'pending' }).catch(() => null),
+        ]).then(([elRes, assetRes, internRes]) => {
           if (!active) return
           const earlyPending = elRes?.meta?.pending_count ?? (Array.isArray(elRes?.data) ? elRes.data.length : 0)
           const assetItems = assetRes?.data ?? []
           const assetPending = Array.isArray(assetItems) ? assetItems.length : 0
-          if (elRes || assetRes) {
-            updateNavBadge('/admin/approvals', earlyPending + assetPending)
+          const internPending = internRes?.meta?.awaiting_me_count ?? 0
+          if (elRes || assetRes || internRes) {
+            updateNavBadge('/admin/approvals', earlyPending + assetPending + internPending)
             updateNavBadge('/admin/assets', assetPending)
           }
         })
       }
+    }
+
+    // Lead: รออนุมัติ = ใบลานักศึกษาฝึกงานในทีมที่ตนเป็นหัวหน้าซึ่งรอตนอนุมัติขั้นที่ 1 (21 ธ.ค. 2569)
+    if (role === ROLES.LEAD) {
+      internLeavesApi
+        .list({ status: 'pending' })
+        .then((res) => {
+          if (active) updateNavBadge('/admin/approvals', res?.meta?.awaiting_me_count ?? 0)
+        })
+        .catch(() => {})
     }
 
     if (isAdminFeedbackRole) {

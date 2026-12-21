@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { approvalsApi, openAttachment } from '../../api/approvals.js'
 import { listAllAssetRequests } from '../../api/assets.js'
@@ -17,6 +17,7 @@ import { formatDate, formatTime } from '../attendanceFormat.js'
 import { Kpi, Toast } from '../attendanceShared.jsx'
 import AssetApprovalsPanel from '../../components/assets/AssetApprovalsPanel.jsx'
 import EarlyLeaveApprovalsPanel from '../../components/attendance/EarlyLeaveApprovalsPanel.jsx'
+import InternLeaveApprovalsPanel from '../../components/leave/InternLeaveApprovalsPanel.jsx'
 import './approvals.css'
 
 // สีสถานะแยกจากสีประเภทคำขอ (ใบลา ส้ม · แก้เวลา น้ำเงิน · ออกก่อนเวลา เขียวอมฟ้า · ทรัพย์สิน น้ำตาล · ลาออก ชมพู)
@@ -125,6 +126,8 @@ export default function ApprovalsPage() {
   const updateNavBadge = outletCtx?.updateNavBadge
   const isSuperAdmin = role === 'SA'
   const isAssetApprover = role === 'HR' || role === 'ADMIN'
+  // Lead เปิดหน้านี้ได้เฉพาะใบลานักศึกษาฝึกงานในทีมที่ตนเป็นหัวหน้า (21 ธ.ค. 2569)
+  const isLead = role === 'LEAD'
 
   const searchInputId = useId()
   const statusSelectId = useId()
@@ -149,6 +152,8 @@ export default function ApprovalsPage() {
   const [resignationRows, setResignationRows] = useState([])
   const [resignationPendingCount, setResignationPendingCount] = useState(0)
   const [resignationLoaded, setResignationLoaded] = useState(false)
+  const [internAwaitingCount, setInternAwaitingCount] = useState(0)
+  const [internLoaded, setInternLoaded] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -401,9 +406,18 @@ export default function ApprovalsPage() {
     return leaveN + timeN + earlyN + assetPendingCount
   }, [meta, rows, earlyLeavePendingCount, assetPendingCount])
 
+  // แผงใบลา Intern ส่งจำนวนใบที่รอผู้ใช้คนนี้ตัดสิน (meta.awaiting_me_count) กลับมาทุกครั้งที่โหลด
+  const handleInternChanged = useCallback((count) => {
+    setInternAwaitingCount(Number(count) || 0)
+    setInternLoaded(true)
+  }, [])
+
   useEffect(() => {
     if (!updateNavBadge) return
-    if (isSuperAdmin) {
+    if (isLead) {
+      if (!internLoaded) return
+      updateNavBadge('/admin/approvals', internAwaitingCount)
+    } else if (isSuperAdmin) {
       if (loading || !assetLoaded || !earlyLeaveLoaded || !resignationLoaded) return
       if (filters.company_id || filters.month) return
       const leaveCnt =
@@ -416,12 +430,15 @@ export default function ApprovalsPage() {
         leaveCnt + timeCnt + earlyLeavePendingCount + assetPendingCount + resignationPendingCount,
       )
     } else if (isAssetApprover) {
-      if (!assetLoaded || !earlyLeaveLoaded) return
-      updateNavBadge('/admin/approvals', earlyLeavePendingCount + assetPendingCount)
+      if (!assetLoaded || !earlyLeaveLoaded || !internLoaded) return
+      updateNavBadge('/admin/approvals', earlyLeavePendingCount + assetPendingCount + internAwaitingCount)
     }
   }, [
+    isLead,
     isSuperAdmin,
     isAssetApprover,
+    internLoaded,
+    internAwaitingCount,
     meta,
     rows,
     filters.company_id,
@@ -540,6 +557,20 @@ export default function ApprovalsPage() {
 
   const setFilter = (key) => (e) => setFilters((prev) => ({ ...prev, [key]: e.target.value }))
 
+  if (isLead) {
+    return (
+      <div className="att-page">
+        <div className="apr-scope-banner" role="status">
+          <div>
+            <strong>{t('approvals.intern.leadScopeTitle')}</strong>
+          </div>
+          <StatusBadge variant="info" label={t('approvals.intern.leadScopeBadge')} />
+        </div>
+        <InternLeaveApprovalsPanel onChanged={handleInternChanged} />
+      </div>
+    )
+  }
+
   if (!isSuperAdmin && !isAssetApprover) {
     return (
       <div className="att-page">
@@ -561,7 +592,8 @@ export default function ApprovalsPage() {
           </div>
           <StatusBadge variant="info" label={user?.company_name || t('approvals.assignedCompany')} />
         </div>
-        {/* HR และ Admin อนุมัติได้เฉพาะคำขอทรัพย์สิน (Feature 10) และคำขอออกก่อนเวลา (16 ธ.ค. 2569) */}
+        {/* HR และ Admin อนุมัติได้เฉพาะคำขอทรัพย์สิน (Feature 10) คำขอออกก่อนเวลา (16 ธ.ค. 2569) และใบลานักศึกษาฝึกงานขั้นที่ 2 (21 ธ.ค. 2569) */}
+        <InternLeaveApprovalsPanel onChanged={handleInternChanged} />
         <EarlyLeaveApprovalsPanel onChanged={() => setRefreshKey((k) => k + 1)} />
         <AssetApprovalsPanel />
       </div>

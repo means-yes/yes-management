@@ -210,7 +210,8 @@ export default function App() {
               <Route
                 path="/admin/approvals"
                 element={
-                  <RequireRole allowedRoles={HR_UP}>
+                  // Lead เปิดได้เฉพาะใบลานักศึกษาฝึกงานในทีมที่ตนเป็นหัวหน้า (21 ธ.ค. 2569 · Backend จำกัดข้อมูล)
+                  <RequireRole allowedRoles={LEAD_UP}>
                     <ApprovalsPage />
                   </RequireRole>
                 }

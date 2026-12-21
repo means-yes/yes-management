@@ -37,7 +37,7 @@
 | ยื่นลา ลงเวลา ขอแก้เวลา ยื่นคำขอทรัพย์สิน | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ (ลาได้เฉพาะประเภท `intern_only`) |
 | ดูภาพรวมการลงเวลา การลา และโควตาของทีม | ✓ | ✓ | ✓ | เฉพาะทีมตนเอง | | |
 
-Role Intern (ผู้ใช้สั่ง 21 ธ.ค. 2569 · feature-summary.md หัวข้อนักศึกษาฝึกงาน): ชั้นที่ 1 เหมือน Employee ทุก route · route `/approvals/intern-leaves` เปิดให้ SA, ADMIN, HR, LEAD แต่ผู้ตัดสินของแต่ละขั้นตรวจใน `ApprovalService` ผ่าน `InternLeaveFlow::canDecide` (ชั้นที่ 3) ไม่พึ่ง route อย่างเดียว · การเปลี่ยน role เข้าหรือออกจาก Intern ที่หน้าบัญชีผู้ใช้ถูกปฏิเสธ เพราะฟอร์มการจ้างคนละแบบ
+Role Intern (ผู้ใช้สั่ง 21 ธ.ค. 2569 · feature-summary.md หัวข้อนักศึกษาฝึกงาน): ชั้นที่ 1 เหมือน Employee ทุก route · route `/approvals/intern-leaves` เปิดให้ SA, ADMIN, HR, LEAD แต่ผู้ตัดสินของแต่ละขั้นตรวจใน `ApprovalService` ผ่าน `InternLeaveFlow::canDecide` (ชั้นที่ 3) ไม่พึ่ง route อย่างเดียว · ชั้นที่ 2 ของกล่องนี้แคบกว่า `visibleTo`: Lead เห็นเฉพาะ Intern ในทีมที่ตนเป็นหัวหน้า ไม่รวมทีมที่ตนเพียงสังกัด · หน้าจอ `/admin/approvals` เปิดเมนูและ route guard ให้ Lead โดยแสดงเฉพาะใบลา Intern · การเปลี่ยน role เข้าหรือออกจาก Intern ที่หน้าบัญชีผู้ใช้ถูกปฏิเสธ เพราะฟอร์มการจ้างคนละแบบ
 
 Lead ดูภาพรวมได้เฉพาะเรื่องที่เกี่ยวกับทีมของตนเอง (ยืนยัน 3 ธ.ค. 2569) ตรวจด้วย query scope ชั้นที่ 2 โดยกรองตาม `team_id` ที่ Lead เป็น `lead_employee_id`
 

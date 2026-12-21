@@ -198,7 +198,8 @@ class InternTest extends EmployeeTestCase
         $this->setLead(null);
         $first = $this->internLeave();
         $this->assertSame(LeaveRequest::STEP_HR, LeaveRequest::find($first)->approval_step);
-        $this->as('lead')->postJson("/api/v1/approvals/intern-leaves/{$first}/approve")->assertForbidden();
+        // ทีมไม่มีหัวหน้า: Lead ที่เพียงสังกัดทีมมองไม่เห็นใบนี้ (IN10)
+        $this->as('lead')->postJson("/api/v1/approvals/intern-leaves/{$first}/approve")->assertNotFound();
         // Admin ของบริษัทเดียวกันอนุมัติขั้น HR ได้
         $this->as('admin')->postJson("/api/v1/approvals/intern-leaves/{$first}/approve")->assertOk()->assertJsonPath('data.status', 'approved');
 
@@ -243,5 +244,27 @@ class InternTest extends EmployeeTestCase
         $id = $this->internLeave(['start_date' => '2027-03-09', 'end_date' => '2027-03-09']);
         $item = collect($this->as('sa')->getJson('/api/v1/approvals?type=leave')->json('data'))->firstWhere('id', $id);
         $this->assertSame(['lead', false], [$item['approval_step'], $item['can_decide']]);
+    }
+
+    public function test_in10_lead_sees_only_intern_leaves_of_teams_they_lead(): void
+    {
+        $id = $this->internLeave();
+        // กล่องรวม /approvals ยังเป็นของ Super admin · Lead ใช้ /approvals/intern-leaves
+        $this->as('lead')->getJson('/api/v1/approvals')->assertForbidden();
+        $this->as('lead')->getJson('/api/v1/approvals/intern-leaves?status=all')->assertOk()->assertJsonPath('meta.total', 1);
+
+        // Lead เพียงสังกัดทีม แต่ไม่ได้เป็นหัวหน้า: ไม่เห็นใบลา และเปิดหรือตัดสินไม่ได้
+        $this->setLead($this->employeeId('emp'));
+        $this->as('lead')->getJson('/api/v1/approvals/intern-leaves?status=all')->assertOk()
+            ->assertJsonPath('meta.total', 0)->assertJsonPath('meta.awaiting_me_count', 0);
+        $this->as('lead')->getJson("/api/v1/approvals/intern-leaves/{$id}")->assertNotFound();
+        $this->as('lead')->postJson("/api/v1/approvals/intern-leaves/{$id}/approve")->assertNotFound();
+
+        // ทีมอื่นที่ Lead เป็นหัวหน้า (Lead ไม่ได้สังกัด): เห็นและตัดสินขั้น 1 ได้
+        $otherTeam = Team::factory()->create(['company_id' => $this->companyA->id, 'lead_employee_id' => $this->employeeId('lead')])->id;
+        $this->assignOrg('intern', ['team_id' => $otherTeam]);
+        $this->as('lead')->getJson('/api/v1/approvals/intern-leaves')->assertOk()
+            ->assertJsonPath('meta.awaiting_me_count', 1)->assertJsonPath('data.0.id', $id);
+        $this->as('lead')->postJson("/api/v1/approvals/intern-leaves/{$id}/approve")->assertOk()->assertJsonPath('data.approval_step', 'hr');
     }
 }

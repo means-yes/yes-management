@@ -158,15 +158,33 @@ export const approvalsApi = {
 }
 
 /**
+ * ใบลาของนักศึกษาฝึกงาน อนุมัติ 2 ขั้น Lead ของทีม → HR / Admin / Super admin (21 ธ.ค. 2569)
+ * Lead เห็นเฉพาะทีมที่ตนเป็นหัวหน้า · HR และ Admin เห็นบริษัทตน (Backend ตรวจสิทธิ์เสมอ)
+ * list: status = pending (ค่าเริ่มต้น · กรองเฉพาะใบที่ผู้เปิดตัดสินได้) / need_reason / approved / rejected / all
+ * meta.awaiting_me_count = จำนวนใบที่รอผู้เปิดดูตัดสิน ใช้เป็นตัวเลขบนเมนูรออนุมัติ
+ */
+export const internLeavesApi = {
+  list: async (params = {}) => {
+    if (isDevMockEnabled) return { data: [], meta: { total: 0, awaiting_me_count: 0 } }
+    return api.get(`/v1/approvals/intern-leaves${qs(params)}`)
+  },
+  show: (id) => api.get(`/v1/approvals/intern-leaves/${id}`),
+  approve: (id, comment) => api.post(`/v1/approvals/intern-leaves/${id}/approve`, { comment: comment || null }),
+  reject: (id, comment) => api.post(`/v1/approvals/intern-leaves/${id}/reject`, { comment }),
+  askReason: (id, comment) => api.post(`/v1/approvals/intern-leaves/${id}/ask-reason`, { comment }),
+}
+
+/**
  * เปิดไฟล์แนบในแท็บใหม่
+ * basePath: กล่องรวมของ Super admin ใช้ค่าเริ่มต้น · ใบลา Intern ใช้ '/v1/approvals/intern-leaves' เพื่อให้ Lead, HR และ Admin เปิดได้
  * ดึงไฟล์ด้วย fetch (ส่ง cookie และ Referer ให้ Sanctum ใช้ session เดิม) แล้วเปิดเป็น blob URL
  * ไม่ใช้ลิงก์ตรง เพราะการเปิดแท็บใหม่แบบ noreferrer ไม่ส่ง Referer ทำให้ Sanctum ไม่ใช้ session และตอบว่ายังไม่เข้าสู่ระบบ
  * เปิดแท็บไว้ก่อนเรียก API เพื่อไม่ให้เบราว์เซอร์บล็อก pop-up ที่เปิดหลัง await
  */
-export async function openAttachment(id) {
+export async function openAttachment(id, basePath = '/v1/approvals') {
   const tab = window.open('', '_blank')
   try {
-    const response = await fetch(`${import.meta.env.VITE_API_URL || '/api'}/v1/approvals/attachments/${id}`, {
+    const response = await fetch(`${import.meta.env.VITE_API_URL || '/api'}${basePath}/attachments/${id}`, {
       credentials: 'include',
       headers: { Accept: '*/*' },
     })
