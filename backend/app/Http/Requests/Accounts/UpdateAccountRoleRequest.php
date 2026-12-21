@@ -11,7 +11,7 @@ class UpdateAccountRoleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'role_code' => ['required', 'string', Rule::in([Role::SUPER_ADMIN, Role::ADMIN, Role::HR, Role::LEAD, Role::EMPLOYEE])],
+            'role_code' => ['required', 'string', Rule::in(Role::RANK)],
             // บังคับเมื่อแต่งตั้งหรือถอด Admin / Super admin (ตรวจใน AccountController เพราะต้องรู้ role เดิม)
             'reason' => ['nullable', 'string', 'max:500'],
         ];

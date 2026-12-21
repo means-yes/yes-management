@@ -13,9 +13,12 @@ class Employment extends Model
 {
     public const PROBATIONARY = 'probationary';
 
+    /** นักศึกษาฝึกงาน · ฟอร์มนักศึกษาฝึกงานตั้งค่านี้ให้เองคู่กับ role INTERN (21 ธ.ค. 2569) */
+    public const INTERN = 'intern';
+
     protected $fillable = [
         'employee_id', 'supervisor_id', 'calendar_id', 'employee_type', 'employment_type', 'manpower_type',
-        'contract_end_date', 'license_no', 'work_in_time', 'work_out_time',
+        'contract_end_date', 'internship_end_date', 'license_no', 'work_in_time', 'work_out_time',
     ];
 
     protected $hidden = ['license_no'];
@@ -24,6 +27,7 @@ class Employment extends Model
     {
         return [
             'contract_end_date' => 'date:Y-m-d',
+            'internship_end_date' => 'date:Y-m-d',
             'license_no' => 'encrypted',
         ];
     }

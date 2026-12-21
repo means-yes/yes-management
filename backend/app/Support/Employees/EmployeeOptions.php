@@ -33,6 +33,9 @@ class EmployeeOptions
 
     public const EMPLOYMENT_TYPES = ['hourly' => 'รายชั่วโมง', 'daily' => 'รายวัน', 'monthly' => 'รายเดือน'];
 
+    /** ประเภทการจ้างงานของฟอร์มนักศึกษาฝึกงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569) เก็บในคอลัมน์ EMPLOYMENT.employment_type เดียวกัน */
+    public const INTERN_EMPLOYMENT_TYPES = ['paid' => 'ได้รับค่าจ้าง', 'unpaid' => 'ไม่ได้รับค่าจ้าง'];
+
     public const MANPOWER_TYPES = ['new' => 'ใหม่', 'replacement' => 'ทดแทน'];
 
     /** สถานที่ทำงาน (EMPLOYEE_ORG.work_place) · office แสดงเป็นชื่อบริษัทที่สังกัดบนหน้าจอ */
@@ -55,6 +58,7 @@ class EmployeeOptions
             'job_levels' => self::JOB_LEVELS,
             'employee_types' => self::EMPLOYEE_TYPES,
             'employment_types' => self::EMPLOYMENT_TYPES,
+            'intern_employment_types' => self::INTERN_EMPLOYMENT_TYPES,
             'manpower_types' => self::MANPOWER_TYPES,
             'end_reasons' => self::END_REASONS,
             'work_places' => self::WORK_PLACES,
@@ -69,5 +73,11 @@ class EmployeeOptions
     public static function label(array $list, ?string $value): ?string
     {
         return $value === null ? null : ($list[$value] ?? $value);
+    }
+
+    /** ชื่อประเภทการจ้างงาน ทั้งแบบพนักงานทั่วไปและแบบนักศึกษาฝึกงาน */
+    public static function employmentTypeLabel(?string $value): ?string
+    {
+        return self::label(self::EMPLOYMENT_TYPES + self::INTERN_EMPLOYMENT_TYPES, $value);
     }
 }

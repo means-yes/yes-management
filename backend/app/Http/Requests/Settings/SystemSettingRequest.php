@@ -30,6 +30,8 @@ class SystemSettingRequest extends FormRequest
             'probation_alert_days' => ['required', 'integer', 'min:0', 'lt:probation_days'],
             // Feature 9 · 0 = แจ้งเฉพาะเหตุการณ์ของวันนี้
             'upcoming_alert_days' => ['required', 'integer', 'between:0,60'],
+            // นักศึกษาฝึกงาน (21 ธ.ค. 2569) · ไม่ส่งมา = คงค่าเดิม เพื่อให้หน้าจอรุ่นที่ยังไม่มีช่องนี้บันทึกได้
+            'internship_months' => ['sometimes', 'required', 'integer', 'between:1,24'],
         ];
     }
 
@@ -52,6 +54,7 @@ class SystemSettingRequest extends FormRequest
             'pre_probation_alert_days.*' => 'วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวันทดลองช่วงแรก',
             'probation_alert_days.*' => 'วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวันทดลองงาน',
             'upcoming_alert_days.*' => 'กรุณาระบุจำนวนวันแจ้งเตือนเหตุการณ์ใกล้ถึงเป็นจำนวนเต็มระหว่าง 0 ถึง 60',
+            'internship_months.*' => 'กรุณาระบุระยะเวลาฝึกงานขั้นต่ำเป็นจำนวนเต็มระหว่าง 1 ถึง 24 เดือน',
         ];
     }
 }

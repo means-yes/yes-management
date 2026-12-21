@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Support\Employees\EmployeeOptions;
 use App\Support\Employees\EmployeeValidator;
 use App\Support\Employees\EmployeeWriter;
+use App\Support\Employees\InternshipPeriod;
 use App\Support\Employees\ResignationService;
 use App\Support\RoleCatalog;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,6 +42,43 @@ class EmployeeController extends Controller
     public function options(): JsonResponse
     {
         return response()->json(['data' => EmployeeOptions::all()]);
+    }
+
+    /**
+     * ช่วยกรอกฟอร์มนักศึกษาฝึกงาน (21 ธ.ค. 2569): วันสิ้นสุดค่าเริ่มต้น / เร็วที่สุด และระยะเวลาฝึกงาน
+     * company_id ว่าง = บริษัทของผู้ใช้ · end_date ว่าง = คำนวณจากวันสิ้นสุดค่าเริ่มต้น · จำนวนเดือนอ่านจาก SYSTEM_SETTING ทุกครั้ง
+     */
+    public function internshipPeriod(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'company_id' => ['nullable', 'integer'],
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => ['nullable', 'date_format:Y-m-d'],
+        ], [
+            'start_date.required' => 'กรุณาระบุวันเริ่มฝึกงาน',
+            'start_date.date_format' => 'วันเริ่มฝึกงานต้องเป็นรูปแบบ YYYY-MM-DD',
+            'end_date.date_format' => 'วันสิ้นสุดการฝึกงานต้องเป็นรูปแบบ YYYY-MM-DD',
+        ]);
+        $actor = $request->user();
+        // ADR-0006 ชั้นที่ 2: HR และ Admin ดูกติกาได้เฉพาะบริษัทตน
+        $companyId = $actor->isSuperAdmin() && isset($data['company_id']) ? (int) $data['company_id'] : $actor->companyId();
+        $months = $companyId !== null ? SystemSetting::forCompany($companyId)?->internship_months : null;
+        if ($months === null) {
+            throw new ApiException(409, 'INTERNSHIP_RULES_MISSING', 'บริษัทนี้ยังไม่ได้ตั้งระยะเวลาฝึกงานขั้นต่ำ กรุณาให้ Super admin ตั้งค่าที่หน้าตั้งค่าระบบก่อน');
+        }
+
+        $defaultEnd = InternshipPeriod::endAfter($data['start_date'], $months)->toDateString();
+        $end = $data['end_date'] ?? $defaultEnd;
+
+        return response()->json(['data' => [
+            'min_months' => $months,
+            'start_date' => $data['start_date'],
+            'default_end_date' => $defaultEnd,
+            'min_end_date' => $defaultEnd,
+            'end_date' => $end,
+            'meets_minimum' => $end >= $defaultEnd,
+            'duration' => InternshipPeriod::duration($data['start_date'], $end),
+        ]]);
     }
 
     public function index(Request $request): AnonymousResourceCollection

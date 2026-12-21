@@ -5,13 +5,13 @@ namespace App\Support;
 use App\Models\Role;
 
 /**
- * ข้อมูลของ role 5 แบบตาม docs/er-diagram.md ตาราง Role และ ADR-0006
+ * ข้อมูลของ role 6 แบบตาม docs/er-diagram.md ตาราง Role และ ADR-0006 (INTERN เพิ่ม 21 ธ.ค. 2569)
  * ใช้ทั้งในตารางสิทธิ์ของ role (หน้าจอ) และในการตรวจว่าใครกำหนด role ใดให้ใครได้ (Policy) เพื่อให้ 2 ที่ไม่ขัดกัน
  */
 class RoleCatalog
 {
     /** role ที่ HR และ Admin จัดการได้ (บัญชี, role, เปิด/ปิดบัญชี) */
-    public const GENERAL_ROLES = [Role::EMPLOYEE, Role::LEAD];
+    public const GENERAL_ROLES = [Role::EMPLOYEE, Role::LEAD, Role::INTERN];
 
     /** ผู้ที่เข้าหน้าบัญชีผู้ใช้และ Role ได้ */
     public const ACCOUNT_MANAGERS = [Role::SUPER_ADMIN, Role::ADMIN, Role::HR];
@@ -20,7 +20,7 @@ class RoleCatalog
     public static function assignableBy(?string $actorRole): array
     {
         return match ($actorRole) {
-            Role::SUPER_ADMIN => [Role::SUPER_ADMIN, Role::ADMIN, Role::HR, Role::LEAD, Role::EMPLOYEE],
+            Role::SUPER_ADMIN => [Role::SUPER_ADMIN, Role::ADMIN, Role::HR, Role::LEAD, Role::EMPLOYEE, Role::INTERN],
             Role::ADMIN, Role::HR => self::GENERAL_ROLES,
             default => [],
         };
@@ -36,7 +36,7 @@ class RoleCatalog
                 'scope' => 'ทั้ง 2 บริษัท',
                 'rights' => [
                     'ทำได้ทุกอย่างของ Admin และ HR',
-                    'อนุมัติใบลาและคำขอแก้เวลา (เพียงผู้เดียว)',
+                    'อนุมัติใบลาและคำขอแก้เวลา (เพียงผู้เดียว ยกเว้นใบลาของ Intern ที่อนุมัติ 2 ขั้น)',
                     'กำหนด role Admin และ Super admin',
                     'จัดการองค์กรและตั้งค่าระบบ',
                 ],
@@ -57,8 +57,9 @@ class RoleCatalog
                 'scope' => 'บริษัทของตน',
                 'rights' => [
                     'จัดการพนักงาน โควตา ทดลองงาน วันหยุด ทรัพย์สิน และการแจ้งเตือน',
-                    'สร้างบัญชี เปลี่ยน role และเปิด/ปิดบัญชี เฉพาะ Employee และ Lead',
+                    'สร้างบัญชี เปลี่ยน role และเปิด/ปิดบัญชี เฉพาะ Employee, Lead และ Intern',
                     'อนุมัติคำขอทรัพย์สิน',
+                    'อนุมัติใบลาของ Intern ขั้นที่ 2 (หลัง Lead ของทีม)',
                 ],
             ],
             [
@@ -68,7 +69,7 @@ class RoleCatalog
                 'rights' => [
                     'ทำได้ทุกอย่างของ Employee',
                     'ดูการลงเวลา การลา และ Dashboard ของทีมตนเอง',
-                    'อนุมัติคำขอไม่ได้',
+                    'อนุมัติใบลาของ Intern ในทีมที่ตนเป็นหัวหน้า (ขั้นที่ 1) · คำขออื่นอนุมัติไม่ได้',
                 ],
             ],
             [
@@ -78,6 +79,15 @@ class RoleCatalog
                 'rights' => [
                     'ลงเวลา ยื่นลา ยื่นคำขอแก้เวลาและคำขอทรัพย์สิน',
                     'ดูข้อมูลของตนเอง',
+                ],
+            ],
+            [
+                'code' => Role::INTERN,
+                'position' => 'นักศึกษาฝึกงาน',
+                'scope' => 'ข้อมูลของตนเองและภาพรวมบริษัท',
+                'rights' => [
+                    'ทำได้ทุกอย่างของ Employee ยกเว้นการลา',
+                    'ยื่นลาได้เฉพาะประเภทลาสำหรับ Intern (ลาไม่รับค่าจ้าง) · อนุมัติ 2 ขั้น: Lead ของทีม แล้ว HR',
                 ],
             ],
         ];

@@ -22,6 +22,8 @@ class LeaveTypeResource extends JsonResource
             'team_overlap_ok' => $this->team_overlap_ok,
             'probation_exempt' => $this->probation_exempt,
             'counts_holidays' => $this->counts_holidays,
+            // ประเภทสำหรับนักศึกษาฝึกงาน: Intern ยื่นได้เฉพาะประเภทนี้ พนักงานอื่นยื่นไม่ได้
+            'intern_only' => (bool) $this->intern_only,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

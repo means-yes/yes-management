@@ -122,7 +122,7 @@ class LeaveQuotaController extends Controller
                 'full_name_th' => $e->displayName(),
                 'is_probation' => QuotaManager::inProbation($e, now()),
                 'quotas' => QuotaManager::forYear($e, $year)
-                    ->filter(fn (LeaveQuota $q) => QuotaRule::allowsGender($q->leaveType?->name, $e->profile?->gender) && $this->isUsable($q, $unpaid))
+                    ->filter(fn (LeaveQuota $q) => QuotaRule::allows($q->leaveType, $e) && $this->isUsable($q, $unpaid))
                     ->map(fn (LeaveQuota $q) => $this->item($q, $unpaid))->values()->all(),
             ])->values()->all(),
         ]];
@@ -149,12 +149,12 @@ class LeaveQuotaController extends Controller
     private function envelope(Employee $employee, int $year, bool $byGender): array
     {
         $unpaid = QuotaView::unpaidUsed([$employee->id], $year);
-        $gender = $employee->profile?->gender;
         $inProbation = QuotaManager::inProbation($employee, now());
-        // ลาคลอดเห็นเฉพาะพนักงานหญิงทุกมุมมอง · มุมมองที่ไม่ใช่ HR ขึ้นไป (พนักงานดูของตนเองหรือ Lead ดูทีม) ซ่อนแถวที่ใช้ไม่ได้
+        // ลาคลอดเห็นเฉพาะพนักงานหญิงทุกมุมมอง และประเภทสำหรับ Intern เห็นเฉพาะ Intern (Intern เห็นเฉพาะประเภทนี้ · 21 ธ.ค. 2569)
+        // มุมมองที่ไม่ใช่ HR ขึ้นไป (พนักงานดูของตนเองหรือ Lead ดูทีม) ซ่อนแถวที่ใช้ไม่ได้
         // (สิทธิ์ ยกมา ใช้ไปเป็น 0 และลาไม่รับค่าจ้างไม่ได้ เช่น ประเภทที่ยังไม่ได้สิทธิ์ช่วงทดลองงาน) · HR ขึ้นไปเห็นแถว 0 เพื่อใช้ปรับยอด
         $quotas = QuotaManager::forYear($employee, $year)
-            ->filter(fn (LeaveQuota $q) => QuotaRule::allowsGender($q->leaveType?->name, $gender))
+            ->filter(fn (LeaveQuota $q) => QuotaRule::allows($q->leaveType, $employee))
             ->filter(fn (LeaveQuota $q) => ! $byGender || $this->isUsable($q, $unpaid));
 
         return [

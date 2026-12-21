@@ -20,6 +20,8 @@ class SystemSetting extends Model
         'pre_probation_days', 'pre_probation_alert_days', 'probation_days', 'probation_alert_days',
         // Feature 9 · ปฏิทินรวม: แจ้งเตือนวันหยุดและวันเกิดที่ใกล้ถึงล่วงหน้ากี่วัน (ตกลง 14 ธ.ค. 2569)
         'upcoming_alert_days',
+        // นักศึกษาฝึกงาน · ระยะฝึกงานขั้นต่ำและค่าเริ่มต้น (เดือน · ผู้ใช้สั่ง 21 ธ.ค. 2569)
+        'internship_months',
     ];
 
     protected $fillable = ['company_id', ...self::RULE_FIELDS];
@@ -36,6 +38,7 @@ class SystemSetting extends Model
             'probation_days' => 'integer',
             'probation_alert_days' => 'integer',
             'upcoming_alert_days' => 'integer',
+            'internship_months' => 'integer',
             'leave_hours_per_day' => 'float',
         ];
     }

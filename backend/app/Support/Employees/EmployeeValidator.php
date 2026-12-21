@@ -4,9 +4,11 @@ namespace App\Support\Employees;
 
 use App\Models\Employee;
 use App\Models\EmployeeProfile;
+use App\Models\Employment;
 use App\Models\Role;
 use App\Models\SystemSetting;
 use App\Models\User;
+use App\Support\Dashboard\ThaiDate;
 use App\Support\RoleCatalog;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -39,8 +41,12 @@ class EmployeeValidator
     public static function validate(array $input, User $actor, array $steps, string $mode, ?Employee $existing = null): array
     {
         $input = self::normalize($input);
+        $intern = self::isInternForm($input, $mode, $existing);
         if ($mode === self::MODE_CREATE) {
-            $input = self::applyCreateDefaults($input, $actor);
+            $input = self::applyCreateDefaults($input, $actor, $intern);
+        }
+        if (in_array(3, $steps, true)) {
+            $input = $intern ? self::applyInternFields($input) : self::dropInternFields($input);
         }
         if ($mode !== self::MODE_REHIRE && in_array(2, $steps, true)) {
             $input = self::dropBlankRows($input);
@@ -50,14 +56,60 @@ class EmployeeValidator
             $rules += match ($step) {
                 1 => self::profileRules(),
                 2 => self::contactRules($existing),
-                3 => self::employmentRules($input, $actor, $mode),
+                3 => self::employmentRules($input, $actor, $mode, $intern),
             };
         }
 
         $validator = Validator::make($input, $rules, self::messages(), self::attributes());
-        $validator->after(fn (ValidatorInstance $v) => self::crossChecks($v, $input, $steps, $mode, $existing));
+        $validator->after(fn (ValidatorInstance $v) => self::crossChecks($v, $input, $steps, $mode, $existing, $intern));
 
         return $validator->validate();
+    }
+
+    /**
+     * ฟอร์มนักศึกษาฝึกงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569): เพิ่มและรับกลับเข้าทำงานดูจาก role_code = INTERN ที่หน้าจอส่งมา
+     * ตอนแก้ (ส่ง role_code ไม่ได้) ดูจากพนักงานเดิม (Employee::isIntern)
+     */
+    public static function isInternForm(array $input, string $mode, ?Employee $existing): bool
+    {
+        return $mode === self::MODE_UPDATE
+            ? (bool) $existing?->isIntern()
+            : data_get($input, 'employment.role_code') === Role::INTERN;
+    }
+
+    /**
+     * ฟอร์มนักศึกษาฝึกงานไม่มีช่องประเภทพนักงาน ระดับตำแหน่ง อัตรากำลัง และวันสิ้นสุดสัญญาจ้าง
+     * ระบบตั้งประเภทพนักงานเป็น intern (จึงไม่เปิดรอบทดลองงาน) และล้างช่องที่ซ่อน แม้หน้าจอจะส่งค่ามา
+     * ประเภทการจ้างงานว่าง = ไม่ได้รับค่าจ้าง · วันสิ้นสุดการฝึกงานว่าง = ครบ internship_months เดือนจากวันเริ่มฝึกงาน
+     */
+    private static function applyInternFields(array $input): array
+    {
+        data_set($input, 'employment.employee_type', Employment::INTERN);
+        foreach (['job_level', 'manpower_type', 'contract_end_date'] as $field) {
+            data_set($input, "employment.{$field}", null);
+        }
+        if (blank(data_get($input, 'employment.employment_type'))) {
+            data_set($input, 'employment.employment_type', 'unpaid');
+        }
+
+        $start = data_get($input, 'employment.start_date');
+        $months = SystemSetting::forCompany((int) data_get($input, 'employment.company_id'))?->internship_months;
+        if (blank(data_get($input, 'employment.internship_end_date')) && $months !== null
+            && is_string($start) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) === 1 && strtotime($start) !== false) {
+            data_set($input, 'employment.internship_end_date', InternshipPeriod::endAfter($start, $months)->toDateString());
+        }
+
+        return $input;
+    }
+
+    /** ฟอร์มพนักงานทั่วไปไม่มีวันสิ้นสุดการฝึกงาน */
+    private static function dropInternFields(array $input): array
+    {
+        if (is_array(data_get($input, 'employment'))) {
+            data_set($input, 'employment.internship_end_date', null);
+        }
+
+        return $input;
     }
 
     private static function normalize(array $input): array
@@ -78,7 +130,7 @@ class EmployeeValidator
      * ฟอร์มเพิ่มพนักงานไม่บังคับกรอกทุกช่อง (ตกลง 16 ธ.ค. 2569) จึงเติมค่าตั้งต้นให้ช่องที่ระบบต้องใช้คำนวณ
      * ค่าเวลาอ่านจาก SYSTEM_SETTING ของบริษัทตอนบันทึกทุกครั้ง ไม่ใส่ค่าตายตัว (CLAUDE.md กติกาค่ากติกา)
      */
-    private static function applyCreateDefaults(array $input, User $actor): array
+    private static function applyCreateDefaults(array $input, User $actor, bool $intern = false): array
     {
         $fill = function (string $key, mixed $value) use (&$input) {
             if (blank(data_get($input, $key))) {
@@ -93,9 +145,12 @@ class EmployeeValidator
         // บริษัทว่าง = บริษัทของผู้บันทึก (HR และ Admin เพิ่มได้เฉพาะบริษัทตนอยู่แล้ว)
         $fill('employment.company_id', $actor->companyId());
         $fill('employment.role_code', Role::EMPLOYEE);
-        $fill('employment.employee_type', 'probationary');
-        $fill('employment.employment_type', 'monthly');
-        $fill('employment.manpower_type', 'new');
+        // นักศึกษาฝึกงานได้ค่าของตนเองใน applyInternFields (ไม่ใช่พนักงานทดลองงาน)
+        if (! $intern) {
+            $fill('employment.employee_type', 'probationary');
+            $fill('employment.employment_type', 'monthly');
+            $fill('employment.manpower_type', 'new');
+        }
         $fill('employment.start_date', now('Asia/Bangkok')->toDateString());
 
         $setting = SystemSetting::forCompany((int) data_get($input, 'employment.company_id'));
@@ -192,7 +247,7 @@ class EmployeeValidator
         return $rules;
     }
 
-    private static function employmentRules(array $input, User $actor, string $mode): array
+    private static function employmentRules(array $input, User $actor, string $mode, bool $intern = false): array
     {
         $companyId = (int) data_get($input, 'employment.company_id');
         $inCompany = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $companyId);
@@ -200,6 +255,23 @@ class EmployeeValidator
         $companyRule = $actor->isSuperAdmin() ? Rule::exists('companies', 'id') : Rule::in([$actor->companyId()]);
         // ตอนเพิ่มและตอนแก้ไม่บังคับ (ตกลง 16 ธ.ค. 2569) · รับกลับเข้าทำงานเป็นรอบการจ้างใหม่จึงยังต้องระบุ
         $orgPresence = $mode === self::MODE_REHIRE ? 'required' : 'nullable';
+        // ฟอร์มนักศึกษาฝึกงาน (21 ธ.ค. 2569): ไม่มีระดับตำแหน่ง ประเภทพนักงาน อัตรากำลัง วันสิ้นสุดสัญญาจ้าง (ล้างใน applyInternFields)
+        // ประเภทการจ้างงานเป็น ได้รับ / ไม่ได้รับค่าจ้าง · ต้องมีวันสิ้นสุดการฝึกงาน (ระบบเติมค่าเริ่มต้นให้เมื่อว่าง)
+        $typeRules = $intern ? [
+            'employment.job_level' => ['nullable'],
+            'employment.employee_type' => ['required', Rule::in([Employment::INTERN])],
+            'employment.employment_type' => ['required', Rule::in(array_keys(EmployeeOptions::INTERN_EMPLOYMENT_TYPES))],
+            'employment.manpower_type' => ['nullable'],
+            'employment.contract_end_date' => ['nullable'],
+            'employment.internship_end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:employment.start_date'],
+        ] : [
+            'employment.job_level' => [$orgPresence, Rule::in(array_keys(EmployeeOptions::JOB_LEVELS))],
+            'employment.employee_type' => ['required', Rule::in(array_keys(EmployeeOptions::EMPLOYEE_TYPES))],
+            'employment.employment_type' => ['required', Rule::in(array_keys(EmployeeOptions::EMPLOYMENT_TYPES))],
+            'employment.manpower_type' => ['required', Rule::in(array_keys(EmployeeOptions::MANPOWER_TYPES))],
+            'employment.contract_end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:employment.start_date'],
+            'employment.internship_end_date' => ['nullable'],
+        ];
 
         return [
             'employment' => ['required', 'array'],
@@ -211,14 +283,10 @@ class EmployeeValidator
             'employment.work_place' => ['nullable', Rule::in(array_keys(EmployeeOptions::WORK_PLACES))],
             // ต้องลงเวลาหรือไม่ (17 ธ.ค. 2569) ไม่ส่งมา = คงค่าเดิม หรือต้องลงเวลาสำหรับพนักงานใหม่ · Work From Home ไม่ต้องลงเวลาเสมอ
             'employment.require_attendance' => ['sometimes', 'nullable', 'boolean'],
-            'employment.job_level' => [$orgPresence, Rule::in(array_keys(EmployeeOptions::JOB_LEVELS))],
             'employment.start_date' => ['required', 'date_format:Y-m-d'],
             'employment.supervisor_id' => ['nullable', 'integer'],
             'employment.calendar_id' => ['nullable', 'integer', $inCompany('holiday_calendars')],
-            'employment.employee_type' => ['required', Rule::in(array_keys(EmployeeOptions::EMPLOYEE_TYPES))],
-            'employment.employment_type' => ['required', Rule::in(array_keys(EmployeeOptions::EMPLOYMENT_TYPES))],
-            'employment.manpower_type' => ['required', Rule::in(array_keys(EmployeeOptions::MANPOWER_TYPES))],
-            'employment.contract_end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:employment.start_date'],
+            ...$typeRules,
             'employment.license_no' => ['nullable', 'regex:/^[A-Z0-9]{5,20}$/'],
             'employment.work_in_time' => ['required', 'date_format:H:i'],
             'employment.work_out_time' => ['required', 'date_format:H:i', 'after:employment.work_in_time'],
@@ -230,7 +298,7 @@ class EmployeeValidator
     }
 
     /** @param list<int> $steps */
-    private static function crossChecks(ValidatorInstance $v, array $input, array $steps, string $mode, ?Employee $existing): void
+    private static function crossChecks(ValidatorInstance $v, array $input, array $steps, string $mode, ?Employee $existing, bool $intern = false): void
     {
         if (in_array(1, $steps, true) && ! $v->errors()->has('profile.national_id')) {
             $nationalId = data_get($input, 'profile.national_id');
@@ -249,6 +317,28 @@ class EmployeeValidator
 
         if (in_array(3, $steps, true) && ! $v->errors()->has('employment.company_id')) {
             self::employmentChecks($v, $input, $mode, $existing);
+            if ($intern) {
+                self::internshipChecks($v, $input);
+            }
+        }
+    }
+
+    /** ระยะฝึกงานต้องไม่น้อยกว่า internship_months เดือนของบริษัท (อ่านจาก SYSTEM_SETTING ทุกครั้ง · 21 ธ.ค. 2569) */
+    private static function internshipChecks(ValidatorInstance $v, array $input): void
+    {
+        if ($v->errors()->hasAny(['employment.start_date', 'employment.internship_end_date'])) {
+            return;
+        }
+        $months = SystemSetting::forCompany((int) data_get($input, 'employment.company_id'))?->internship_months;
+        if ($months === null) {
+            $v->errors()->add('employment.internship_end_date', 'บริษัทนี้ยังไม่ได้ตั้งระยะเวลาฝึกงานขั้นต่ำ กรุณาให้ Super admin ตั้งค่าที่หน้าตั้งค่าระบบก่อน');
+
+            return;
+        }
+        $min = InternshipPeriod::endAfter(data_get($input, 'employment.start_date'), $months);
+        if (data_get($input, 'employment.internship_end_date') < $min->toDateString()) {
+            $v->errors()->add('employment.internship_end_date',
+                "ระยะเวลาฝึกงานต้องไม่น้อยกว่า {$months} เดือน วันสิ้นสุดการฝึกงานต้องตั้งแต่วันที่ ".ThaiDate::short($min).' เป็นต้นไป');
         }
     }
 
@@ -311,8 +401,9 @@ class EmployeeValidator
             'emergency_contacts.max' => 'ระบุผู้ติดต่อกรณีฉุกเฉินได้ไม่เกิน 3 คน',
             'employment.company_id.in' => 'เพิ่มพนักงานได้เฉพาะบริษัทของท่าน',
             'employment.company_id.required' => 'กรุณาเลือกบริษัท เพราะบัญชีของท่านไม่ได้สังกัดบริษัทใด',
-            'employment.role_code.in' => 'role ของพนักงานใหม่เลือกได้เฉพาะ Employee หรือ Lead',
+            'employment.role_code.in' => 'role ของพนักงานใหม่เลือกได้เฉพาะ Employee, Lead หรือ Intern',
             'employment.contract_end_date.after_or_equal' => 'วันสิ้นสุดสัญญาต้องไม่ก่อนวันเริ่มงาน',
+            'employment.internship_end_date.after_or_equal' => 'วันสิ้นสุดการฝึกงานต้องไม่ก่อนวันเริ่มฝึกงาน',
             'employment.work_out_time.after' => 'เวลาออกงานต้องหลังเวลาเข้างาน',
         ];
     }
@@ -340,6 +431,7 @@ class EmployeeValidator
             'employment.manpower_type' => 'ประเภทกำลังคน', 'employment.contract_end_date' => 'วันสิ้นสุดสัญญาจ้าง',
             'employment.license_no' => 'เลขที่ใบขับขี่', 'employment.work_in_time' => 'เวลาเข้างาน',
             'employment.work_out_time' => 'เวลาออกงาน', 'employment.role_code' => 'role ของบัญชี',
+            'employment.internship_end_date' => 'วันสิ้นสุดการฝึกงาน',
         ];
     }
 }

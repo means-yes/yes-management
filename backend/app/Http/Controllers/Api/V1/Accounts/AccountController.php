@@ -113,6 +113,13 @@ class AccountController extends Controller
             ]);
         }
 
+        // Intern ใช้ฟอร์มการจ้างคนละแบบ (ประเภทการจ้าง ได้รับ / ไม่ได้รับค่าจ้าง และวันสิ้นสุดการฝึกงาน · 21 ธ.ค. 2569)
+        // จึงเปลี่ยนเข้าหรือออกจาก Intern ที่หน้านี้ไม่ได้ ให้บันทึกสิ้นสุดการจ้างแล้วรับกลับเข้าทำงานด้วยฟอร์มที่ตรงกับ role ใหม่
+        if ($oldRole !== $newRole && in_array(Role::INTERN, [$oldRole, $newRole], true)) {
+            throw new ApiException(422, 'ROLE_INTERN_CHANGE_NOT_ALLOWED',
+                'เปลี่ยน role เข้าหรือออกจาก Intern ที่หน้านี้ไม่ได้ กรุณาบันทึกสิ้นสุดการจ้างแล้วรับกลับเข้าทำงานด้วยฟอร์มที่ตรงกับ role ใหม่');
+        }
+
         $note = '';
         if ($oldRole !== $newRole) {
             // ซิงก์หัวหน้าทีมใน transaction เดียวกับการเปลี่ยน role (ผู้ใช้ยืนยัน 18 ธ.ค. 2569 · test-plan TL1, TL2)

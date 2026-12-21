@@ -20,11 +20,12 @@
 
 ## บทบาทและสิทธิ์
 
-Super admin (CEO) ⊇ Admin (Director) ⊇ HR และมี Lead กับ Employee
+Super admin (CEO) ⊇ Admin (Director) ⊇ HR และมี Lead, Employee กับ Intern (นักศึกษาฝึกงาน · เพิ่ม 21 ธ.ค. 2569)
 
 - Super admin ดูแลทั้ง 2 บริษัทและเพิ่มบริษัทได้ Admin และ HR เห็นเฉพาะบริษัทของตน
 - เฉพาะ Super admin อนุมัติใบลา คำขอแก้เวลา และคำขอลาออก (การลาออกมีผลเมื่ออนุมัติและพ้นวันที่มีผล 23:59:59) ส่วนคำขอทรัพย์สิน HR, Admin และ Super admin อนุมัติได้
-- Admin และ Super admin กำหนดได้โดย Super admin เท่านั้น HR จัดการได้เฉพาะ Employee และ Lead
+- ยกเว้นใบลาของ Intern: อนุมัติ 2 ขั้น หัวหน้าทีมของ Intern → HR / Admin ของบริษัท หรือ Super admin และ Intern ยื่นได้เฉพาะประเภทลา `intern_only` (ลาไม่รับค่าจ้าง) รายละเอียดใน feature-summary.md หัวข้อนักศึกษาฝึกงาน
+- Admin และ Super admin กำหนดได้โดย Super admin เท่านั้น HR จัดการได้เฉพาะ Employee, Lead และ Intern
 - Lead เห็นข้อมูลของตนเองและภาพรวมเฉพาะทีมของตนเอง Employee เห็นข้อมูลของตนเองและภาพรวมบริษัทเท่านั้น
 - **ตรวจสิทธิ์ที่ Backend เสมอ** ห้ามพึ่งการซ่อนเมนูฝั่ง Frontend อย่างเดียว
 

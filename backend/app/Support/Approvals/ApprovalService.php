@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * อนุมัติ ปฏิเสธ และขอเหตุผลเพิ่ม (Feature 7) · ทุกการดำเนินการบันทึกลง APPROVAL_LOG (test-plan A3)
  * ใบลาและคำขอแก้เวลาอนุมัติได้เฉพาะ Super admin (ตรวจที่ route · test-plan A1) และห้ามตัดสินคำขอของตนเอง
+ * ยกเว้นใบลาของ Intern ที่อนุมัติ 2 ขั้น Lead → HR (InternLeaveFlow · ตรวจผู้อนุมัติของขั้นที่นี่ ไม่พึ่ง route อย่างเดียว)
  */
 class ApprovalService
 {
@@ -34,12 +35,31 @@ class ApprovalService
     public static function decideLeave(LeaveRequest $leave, string $action, ?string $comment, User $actor): LeaveRequest
     {
         return DB::transaction(function () use ($leave, $action, $comment, $actor) {
-            $leave = LeaveRequest::with(['employee.employment', 'employee.currentPeriod', 'leaveType'])->lockForUpdate()->findOrFail($leave->id);
+            $leave = LeaveRequest::with(['employee.employment', 'employee.currentPeriod', 'employee.org', 'leaveType'])->lockForUpdate()->findOrFail($leave->id);
             self::ensureNotSelf($leave->employee_id, $actor);
 
             $allowed = $action === ApprovalLog::REJECT ? [LeaveRequest::PENDING, LeaveRequest::NEED_REASON] : [LeaveRequest::PENDING];
             if (! in_array($leave->status, $allowed, true)) {
                 throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'คำขอนี้ไม่อยู่ในสถานะที่ดำเนินการได้แล้ว');
+            }
+
+            // ใบลาของ Intern (21 ธ.ค. 2569): ตัดสินได้เฉพาะผู้อนุมัติของขั้นปัจจุบัน · อนุมัติขั้น Lead = ส่งต่อขั้น HR โดยยังไม่หักโควตา
+            $step = InternLeaveFlow::currentStep($leave);
+            if ($step !== null) {
+                if (! InternLeaveFlow::canDecide($leave, $actor)) {
+                    throw new ApiException(403, 'NOT_CURRENT_APPROVER', $step === LeaveRequest::STEP_LEAD
+                        ? 'ใบลานี้รอหัวหน้าทีมของนักศึกษาฝึกงานอนุมัติก่อน ท่านจึงยังดำเนินการไม่ได้'
+                        : 'ใบลานี้รอฝ่ายบุคคลของบริษัทอนุมัติ ท่านจึงดำเนินการไม่ได้');
+                }
+                if ($step !== $leave->approval_step) {
+                    $leave->update(['approval_step' => $step]);
+                }
+                if ($step === LeaveRequest::STEP_LEAD && $action === ApprovalLog::APPROVE) {
+                    $leave->update(['approval_step' => LeaveRequest::STEP_HR, 'lead_approver_id' => $actor->id, 'lead_approved_at' => now()]);
+                    self::log($actor, ApprovalLog::TYPE_LEAVE, $leave->id, $action, $comment);
+
+                    return $leave;
+                }
             }
 
             match ($action) {

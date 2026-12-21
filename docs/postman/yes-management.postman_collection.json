@@ -5995,6 +5995,29 @@
           ]
         },
         {
+          "name": "ระยะเวลาฝึกงาน (ฟอร์มนักศึกษาฝึกงาน)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/internship-period?start_date=2027-01-05&end_date=&company_id=",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "employees", "internship-period"],
+              "query": [
+                { "key": "start_date", "value": "2027-01-05" },
+                { "key": "end_date", "value": "" },
+                { "key": "company_id", "value": "" }
+              ]
+            },
+            "description": "SA, Admin, HR (Lead และ Employee 403) · company_id ใช้ได้เฉพาะ SA (คนอื่นใช้บริษัทตน) · data = { min_months, start_date, default_end_date, min_end_date, end_date, meets_minimum, duration: { total_days, months, days, label } } · end_date ว่าง = ใช้วันสิ้นสุดค่าเริ่มต้น · นับรวมวันแรกและวันสุดท้าย เช่น 2027-01-05 ถึง 2027-03-31 = 86 วัน \"2 เดือน 27 วัน\" · บริษัทยังไม่ตั้ง internship_months 409 INTERNSHIP_RULES_MISSING (21 ธ.ค. 2569) · ฟอร์มนักศึกษาฝึกงานใช้ POST /employees เดิมโดยส่ง employment.role_code = INTERN, employment_type = paid / unpaid, internship_end_date (ไม่ส่งช่องประเภทพนักงาน ระดับตำแหน่ง อัตรากำลัง วันสิ้นสุดสัญญาจ้าง)"
+          },
+          "response": []
+        },
+        {
           "name": "รายชื่อพนักงาน",
           "request": {
             "method": "GET",
@@ -9862,6 +9885,120 @@
                   "language": "json"
                 }
               }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ใบลานักศึกษาฝึกงาน (ผู้อนุมัติ)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/intern-leaves?status=pending&awaiting_me=1&company_id=&month=2027-03",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "intern-leaves"],
+              "query": [
+                { "key": "status", "value": "pending" },
+                { "key": "awaiting_me", "value": "1" },
+                { "key": "company_id", "value": "" },
+                { "key": "month", "value": "2027-03" }
+              ]
+            },
+            "description": "SA, Admin, HR, Lead (Employee และ Intern 403) · เห็นเฉพาะใบลาของ Intern ตาม Employee::visibleTo · status = pending (ค่าเริ่มต้น) / need_reason / approved / rejected / all · awaiting_me ค่าเริ่มต้น true เมื่อ status = pending (เฉพาะใบที่ผู้เปิดตัดสินได้ในขั้นปัจจุบัน) · meta = { total, awaiting_me_count, server_date } · แต่ละแถวรูปแบบเดียวกับกล่อง /approvals และมี approval_step (lead / hr), is_intern_flow, lead_approver, lead_approved_at, can_decide (21 ธ.ค. 2569)"
+          },
+          "response": []
+        },
+        {
+          "name": "ดูใบลานักศึกษาฝึกงาน",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/intern-leaves/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "intern-leaves", "1"]
+            },
+            "description": "SA, Admin, HR, Lead · ใบลาทั่วไป (ไม่ใช่ของ Intern) หรือบริษัทอื่น 404 REQUEST_NOT_FOUND · มี history จาก APPROVAL_LOG ทุกขั้น (21 ธ.ค. 2569)"
+          },
+          "response": []
+        },
+        {
+          "name": "อนุมัติใบลานักศึกษาฝึกงาน",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/intern-leaves/1/approve",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "intern-leaves", "1", "approve"]
+            },
+            "description": "ขั้น lead: หัวหน้าทีมของ Intern เท่านั้น → ส่งต่อขั้น hr (status ยัง pending ยังไม่หักโควตา) · ขั้น hr: HR / Admin บริษัทเดียวกัน หรือ Super admin → approved และแยกวันรับ/ไม่รับค่าจ้าง · ไม่ใช่ผู้อนุมัติของขั้น 403 NOT_CURRENT_APPROVER · ทีมไม่มีหัวหน้าแล้วถือเป็นขั้น hr · comment ไม่บังคับ · ตัดสินแล้ว 409 REQUEST_ALREADY_DECIDED · ใบของตนเอง 403 CANNOT_DECIDE_SELF (21 ธ.ค. 2569)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ปฏิเสธใบลานักศึกษาฝึกงาน",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/intern-leaves/1/reject",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "intern-leaves", "1", "reject"]
+            },
+            "description": "ผู้อนุมัติของขั้นปัจจุบัน · comment บังคับ (422) · ปฏิเสธขั้นใดจบที่ rejected · ความเห็นแสดงที่ ceo_comment ใน GET /me/leaves (21 ธ.ค. 2569)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"ช่วงนี้มีงานส่งลูกค้า\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ขอเหตุผลเพิ่มใบลานักศึกษาฝึกงาน",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/intern-leaves/1/ask-reason",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "intern-leaves", "1", "ask-reason"]
+            },
+            "description": "ผู้อนุมัติของขั้นปัจจุบัน · comment บังคับ · status = need_reason · Intern แก้เหตุผลแล้วกลับเป็น pending ที่ขั้นเดิม (21 ธ.ค. 2569)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"ขอเอกสารจากมหาวิทยาลัย\"\n}",
+              "options": { "raw": { "language": "json" } }
             }
           },
           "response": []

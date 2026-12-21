@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Accounts\AccountController;
 use App\Http\Controllers\Api\V1\Accounts\RoleController;
 use App\Http\Controllers\Api\V1\Approvals\ApprovalController;
+use App\Http\Controllers\Api\V1\Approvals\InternLeaveApprovalController;
 use App\Http\Controllers\Api\V1\Assets\AssetController;
 use App\Http\Controllers\Api\V1\Assets\AssetRequestController;
 use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
@@ -116,6 +117,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Feature 3 · ข้อมูลพนักงาน: SA, ADMIN, HR จัดการ (Admin และ HR เฉพาะบริษัทตน ตรวจใน Employee::visibleTo)
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->prefix('employees')->name('employees.')->group(function () {
         Route::get('/options', [EmployeeController::class, 'options'])->name('options');
+        // ฟอร์มนักศึกษาฝึกงาน: วันสิ้นสุดค่าเริ่มต้นและระยะเวลาฝึกงาน (21 ธ.ค. 2569)
+        Route::get('/internship-period', [EmployeeController::class, 'internshipPeriod'])->name('internship-period');
         Route::post('/validate-step', [EmployeeController::class, 'validateStep'])->name('validate-step');
         Route::post('/', [EmployeeController::class, 'store'])->name('store');
         Route::put('/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->name('update');
@@ -226,6 +229,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/{type}/{id}/approve', [ApprovalController::class, 'approve'])->where(['type' => $type])->whereNumber('id')->name('approve');
         Route::post('/{type}/{id}/reject', [ApprovalController::class, 'reject'])->where(['type' => $type])->whereNumber('id')->name('reject');
         Route::post('/{type}/{id}/ask-reason', [ApprovalController::class, 'askReason'])->where(['type' => $type])->whereNumber('id')->name('ask-reason');
+    });
+
+    // Feature 7 · ใบลาของนักศึกษาฝึกงาน อนุมัติ 2 ขั้น Lead ของทีม → HR / Admin / Super admin (ผู้ใช้สั่ง 21 ธ.ค. 2569)
+    // route เปิดให้ 4 role · ผู้ตัดสินของแต่ละขั้นตรวจใน ApprovalService (InternLeaveFlow) · เห็นเฉพาะใบลา Intern ตาม Employee::visibleTo
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD'])->prefix('approvals/intern-leaves')->name('approvals.intern-leaves.')->group(function () {
+        Route::get('/', [InternLeaveApprovalController::class, 'index'])->name('index');
+        Route::get('/attachments/{attachment}', [InternLeaveApprovalController::class, 'attachment'])->whereNumber('attachment')->name('attachment');
+        Route::get('/{id}', [InternLeaveApprovalController::class, 'showIntern'])->whereNumber('id')->name('show');
+        Route::post('/{id}/approve', [InternLeaveApprovalController::class, 'approveIntern'])->whereNumber('id')->name('approve');
+        Route::post('/{id}/reject', [InternLeaveApprovalController::class, 'rejectIntern'])->whereNumber('id')->name('reject');
+        Route::post('/{id}/ask-reason', [InternLeaveApprovalController::class, 'askReasonIntern'])->whereNumber('id')->name('ask-reason');
     });
 
     // Feature 8 · ทดลองงาน: SA, ADMIN, HR ดูรายการและบันทึกผล (Admin และ HR เฉพาะบริษัทตน ตรวจใน Probation::visibleTo)

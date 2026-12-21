@@ -55,9 +55,11 @@ class TeamLeadSync
             return $result;
         }
 
-        if ($oldRole === Role::LEAD && $newRole === Role::EMPLOYEE) {
+        // Intern ไม่มีสิทธิ์เห็นภาพรวมทีมเช่นเดียวกับ Employee (รับกลับเข้าทำงานจาก Lead เป็น Intern · 21 ธ.ค. 2569)
+        if ($oldRole === Role::LEAD && in_array($newRole, [Role::EMPLOYEE, Role::INTERN], true)) {
+            $label = $newRole === Role::INTERN ? 'Intern' : 'Employee';
             foreach (Team::where('lead_employee_id', $employee->id)->orderBy('id')->get() as $team) {
-                self::setLead($team, null, $actor, 'ปลดหัวหน้าทีมอัตโนมัติ เนื่องจากบัญชี '.$account->email.' เปลี่ยนจาก Lead เป็น Employee');
+                self::setLead($team, null, $actor, 'ปลดหัวหน้าทีมอัตโนมัติ เนื่องจากบัญชี '.$account->email.' เปลี่ยนจาก Lead เป็น '.$label);
                 $result['released_teams'][] = $team->name;
             }
         }
