@@ -12,6 +12,8 @@ class LeaveTypeRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100', Rule::unique('leave_types', 'name')->ignore($this->route('leave_type'))],
+            // ชื่อภาษาอังกฤษ (ไม่บังคับ) ใช้แสดงในโหมด EN · เว้นว่าง = ใช้ชื่อมาตรฐานหรือชื่อไทย
+            'name_en' => ['nullable', 'string', 'max:100'],
             'default_days' => ['required', 'numeric', 'between:0,365', 'multiple_of:0.5'],
             // วันลาสูงสุดรวมลาไม่รับค่าจ้าง · เว้นว่าง = ไม่จำกัด · ต้องไม่น้อยกว่าวันรับค่าจ้าง
             'max_days' => ['nullable', 'numeric', 'between:0,366', 'multiple_of:0.5', 'gte:default_days'],
@@ -28,6 +30,7 @@ class LeaveTypeRequest extends FormRequest
             'name.required' => 'กรุณาระบุชื่อประเภทลา',
             'name.unique' => 'ชื่อประเภทลานี้มีอยู่แล้ว',
             'name.max' => 'ชื่อประเภทลายาวได้ไม่เกิน 100 ตัวอักษร',
+            'name_en.max' => 'ชื่อภาษาอังกฤษยาวได้ไม่เกิน 100 ตัวอักษร',
             'default_days.*' => 'กรุณาระบุวันลาที่ได้รับค่าจ้างต่อปีระหว่าง 0 ถึง 365 วัน ทีละครึ่งวัน',
             'max_days.gte' => 'วันลาสูงสุดต่อปีต้องไม่น้อยกว่าวันลาที่ได้รับค่าจ้าง',
             'max_days.*' => 'กรุณาระบุวันลาสูงสุดต่อปีระหว่าง 0 ถึง 366 วัน ทีละครึ่งวัน หรือเว้นว่างหากไม่จำกัด',

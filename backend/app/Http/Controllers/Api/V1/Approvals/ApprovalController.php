@@ -279,6 +279,7 @@ class ApprovalController extends Controller
             'deadline' => ApprovalService::deadline($leave->start_date, $leave->employee->org?->company_id),
             'detail' => [
                 'leave_type_name' => $leave->leaveType?->name,
+                'leave_type_name_en' => $leave->leaveType?->name_en,
                 'period' => $leave->period,
                 'start_date' => $leave->start_date->format('Y-m-d'),
                 'end_date' => $leave->end_date->format('Y-m-d'),
