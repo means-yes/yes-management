@@ -47,7 +47,11 @@ class LeaveQuotaTest extends EmployeeTestCase
 
     public function test_q1_probation_has_only_maternity(): void
     {
-        $employee = $this->createEmployee();
+        // ลาคลอดแสดงเฉพาะพนักงานหญิงทุกมุมมอง (ผู้ใช้สั่ง 21 ธ.ค. 2569) จึงใช้พนักงานหญิง · พนักงานชายต้องไม่เห็นลาคลอด
+        $male = $this->createEmployee();
+        $this->assertSame(['พักร้อน' => 0.0, 'ลากิจ' => 0.0, 'ลาป่วย' => 0.0], $this->entitled($male));
+
+        $employee = $this->createEmployee(overrides: ['profile' => ['gender' => 'female']]);
 
         $this->assertSame(['พักร้อน' => 0.0, 'ลากิจ' => 0.0, 'ลาป่วย' => 0.0, 'ลาคลอด' => 120.0], $this->entitled($employee));
         $this->as('hr')->getJson("/api/v1/employees/{$employee->id}/leave-quotas")
@@ -60,7 +64,7 @@ class LeaveQuotaTest extends EmployeeTestCase
 
     public function test_p5_q2_passing_probation_grants_full_quota_including_vacation(): void
     {
-        $employee = $this->createEmployee();
+        $employee = $this->createEmployee(overrides: ['profile' => ['gender' => 'female']]);
         $probation = Probation::where('employee_id', $employee->id)->sole();
         $this->assertSame(0.0, $this->entitled($employee)['พักร้อน']);
 
@@ -130,6 +134,31 @@ class LeaveQuotaTest extends EmployeeTestCase
         $this->as('emp')->getJson('/api/v1/me/leave-quotas')->assertOk()
             ->assertJsonPath('data.employee_id', $this->employeeId('emp'))
             ->assertJsonCount(4, 'data.quotas');
+    }
+
+    /** Q20 · มุมมองของพนักงานเอง ช่วงทดลองงานเห็นเฉพาะประเภทที่ใช้ได้หรือที่ถูกตั้งสิทธิ์ไว้ · HR เห็นครบเพื่อปรับยอด */
+    public function test_q20_probation_employee_sees_only_usable_or_granted_quotas(): void
+    {
+        $employeeId = $this->employeeId('emp');
+        $this->setGender('emp', 'female');
+        $period = EmploymentPeriod::updateOrCreate(['employee_id' => $employeeId], ['company_id' => $this->companyA->id, 'start_date' => '2027-01-04']);
+        Probation::create(['employee_id' => $employeeId, 'period_id' => $period->id, 'stage' => Probation::STAGE_MAIN,
+            'status' => Probation::STATUS_IN, 'days' => 119, 'start_date' => '2027-01-04', 'end_date' => '2027-05-02', 'alert_date' => '2027-04-12']);
+
+        $names = fn () => collect($this->as('emp')->getJson('/api/v1/me/leave-quotas')->assertOk()->json('data.quotas'))->pluck('leave_type_name')->all();
+        $this->assertSame(['ลาคลอด'], $names());
+        $this->as('hr')->getJson("/api/v1/employees/{$employeeId}/leave-quotas")->assertOk()->assertJsonCount(4, 'data.quotas');
+
+        // HR ตั้งสิทธิ์ลากิจให้พนักงานคนนี้เอง → แสดงเพิ่ม (ตามที่ตั้งรายคน)
+        $this->as('hr')->postJson("/api/v1/employees/{$employeeId}/leave-quotas/{$this->quotaIdOf($employeeId, 'ลากิจ')}/adjust", [
+            'mode' => 'set', 'new_entitled_days' => 2, 'reason' => 'ทดสอบ',
+        ])->assertOk();
+        $this->assertSame(['ลากิจ', 'ลาคลอด'], collect($names())->sort()->values()->all());
+    }
+
+    private function quotaIdOf(int $employeeId, string $type): int
+    {
+        return LeaveQuota::where('employee_id', $employeeId)->whereHas('leaveType', fn ($q) => $q->where('name', $type))->where('year', 2027)->value('id');
     }
 
     public function test_quota_shows_max_days_and_unpaid_usage_on_every_endpoint(): void

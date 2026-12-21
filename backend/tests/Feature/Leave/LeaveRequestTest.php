@@ -94,7 +94,8 @@ class LeaveRequestTest extends EmployeeTestCase
         $this->assertNotContains('ลาคลอด', $this->as('emp')->getJson('/api/v1/me/leave-quotas')->json('data.quotas.*.leave_type_name'));
         $this->assertContains('ลาคลอด', $names('lead'));
         $this->assertContains('ลาคลอด', $names('hr', '?scope=all'));
-        $this->assertContains('ลาคลอด', $this->as('hr')->getJson('/api/v1/employees/'.$this->employeeId('emp').'/leave-quotas')->json('data.quotas.*.leave_type_name'));
+        // แถวโควตาของพนักงานชายไม่มีลาคลอดแม้ HR เปิดดู (ผู้ใช้สั่ง 21 ธ.ค. 2569)
+        $this->assertNotContains('ลาคลอด', $this->as('hr')->getJson('/api/v1/employees/'.$this->employeeId('emp').'/leave-quotas')->json('data.quotas.*.leave_type_name'));
 
         $this->submit('emp', ['leave_type_id' => $this->types['ลาคลอด'], 'start_date' => '2027-03-02', 'end_date' => '2027-03-03'])
             ->assertStatus(422)->assertJsonPath('code', 'LEAVE_TYPE_NOT_ALLOWED');

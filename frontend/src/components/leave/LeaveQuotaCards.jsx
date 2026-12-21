@@ -26,29 +26,12 @@ function formatLeaveTypeName(name, t) {
  * วงแหวนและตัวเลขหลักคือวันรับค่าจ้าง · บรรทัดล่างแสดงวันลาสูงสุดรวมไม่รับค่าจ้าง (11 ธ.ค. 2569)
  */
 
-export default function LeaveQuotaCards({ quotas = [], leaveTypes = [], myLeaves = [], loading = false }) {
+export default function LeaveQuotaCards({ quotas = [], myLeaves = [], loading = false }) {
   const { t, lang } = useLang()
 
-  const mergedQuotas = useMemo(() => {
-    const existingIds = new Set(quotas.map((q) => Number(q.leave_type_id)))
-    const extras = (leaveTypes || [])
-      .filter((lt) => lt && lt.is_active !== false && !existingIds.has(Number(lt.id)))
-      .map((lt) => {
-        const paidDays = lt.paid_days_per_year ?? null
-        return {
-          id: `lt-${lt.id}`,
-          leave_type_id: lt.id,
-          leave_type_name: lt.name,
-          leave_type_name_en: lt.name_en || null,
-          entitled_days: paidDays,
-          carried_days: 0,
-          remaining_days: paidDays,
-          max_days_per_year: lt.max_days_per_year ?? null,
-          is_paid: lt.is_paid,
-        }
-      })
-    return [...quotas, ...extras]
-  }, [quotas, leaveTypes])
+  // แสดงเฉพาะโควตาที่ Backend ส่งมาให้พนักงานคนนี้ (ตั้งไว้รายคน · ช่วงทดลองงานมีเฉพาะประเภทที่ใช้ได้)
+  // ไม่ต่อประเภทลาทั้งระบบเพิ่ม (ผู้ใช้สั่ง 21 ธ.ค. 2569)
+  const mergedQuotas = quotas
 
   const pendingByType = useMemo(() => {
     const map = new Map()
