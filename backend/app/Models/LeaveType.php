@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class LeaveType extends Model
 {
-    public const FIELDS = ['name', 'team_overlap_ok', 'cert_required_days', 'default_days', 'max_days', 'probation_exempt', 'counts_holidays'];
+    public const FIELDS = ['name', 'name_en', 'team_overlap_ok', 'cert_required_days', 'default_days', 'max_days', 'probation_exempt', 'counts_holidays'];
 
     protected $fillable = self::FIELDS;
 

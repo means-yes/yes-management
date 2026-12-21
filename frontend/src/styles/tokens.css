@@ -74,6 +74,16 @@
   --color-neutral: #2B3550;
   --color-neutral-bg: #E6E9F0;
 
+  /* สีแยกประเภทคำขอและสถานะเพิ่มเติม (หน้าอนุมัติคำขอ) — ไม่ซ้ำกับสีสถานะหลักด้านบน */
+  --color-purple: #7A4CD9;
+  --color-purple-bg: #F1EBFD;
+  --color-teal: #0E8F9A;
+  --color-teal-bg: #E1F5F6;
+  --color-brown: #9A6127;
+  --color-brown-bg: #F6EDE3;
+  --color-pink: #D1307A;
+  --color-pink-bg: #FCE8F1;
+
   /* ปฏิทินสถานะการลงเวลา (Heatmap) และมาตรวัดสายสะสม (Gauge) */
   --hm-grid-bg: #F7F9FE;
   --hm-cell-border: #EAEFF8;
@@ -236,6 +246,14 @@
   --color-danger-hover-border: rgba(240, 68, 56, 0.5);
   --color-neutral: #CBD5E1;
   --color-neutral-bg: #253049;
+  --color-purple: #B394F5;
+  --color-purple-bg: rgba(122, 76, 217, 0.22);
+  --color-teal: #4FC9D3;
+  --color-teal-bg: rgba(14, 143, 154, 0.22);
+  --color-brown: #D9A46E;
+  --color-brown-bg: rgba(154, 97, 39, 0.24);
+  --color-pink: #F27DB2;
+  --color-pink-bg: rgba(209, 48, 122, 0.22);
 
   --hm-grid-bg: #131B2E;
   --hm-cell-border: #25324E;

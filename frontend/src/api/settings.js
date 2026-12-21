@@ -389,8 +389,8 @@ function validateLeaveTypePayload(payload, excludeId = null) {
 
   if (payload.default_days !== null && payload.default_days !== undefined && payload.default_days !== '') {
     const defaultDays = Number(payload.default_days)
-    if (!Number.isFinite(defaultDays) || defaultDays < 0 || defaultDays > 365) {
-      errors.default_days = ['กรุณาระบุวันลาที่ได้รับค่าจ้างตั้งแต่ 0 ถึง 365 วัน หรือเว้นว่างหากไม่จำกัด']
+    if (!Number.isFinite(defaultDays) || defaultDays < 0 || defaultDays > 9999.5) {
+      errors.default_days = ['กรุณาระบุวันลาที่ได้รับค่าจ้างตั้งแต่ 0 ขึ้นไป (ไม่เกิน 9,999.5 วัน) หรือเว้นว่างหากไม่จำกัด']
     }
   }
 

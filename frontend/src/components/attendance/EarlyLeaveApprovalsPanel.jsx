@@ -6,7 +6,7 @@ import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
 import { ConfirmDialog, DataTable, ErrorMessage, StatusBadge, Toast } from '../common/index.js'
 
-const STATUS_VARIANTS = { pending: 'warning', approved: 'success', rejected: 'danger' }
+const STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'danger' }
 
 // HR และ Admin ตัดสินได้เฉพาะ Employee และ Lead · Super admin ได้ทุก role (Backend ตรวจซ้ำเสมอ)
 const GENERAL_ROLES = ['EMP', 'LEAD']

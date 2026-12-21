@@ -24,30 +24,129 @@
   gap: 10px;
 }
 
-.apr-gate-banner {
-  background: var(--color-warning-bg);
-  border: 1px solid var(--color-warning-border);
-  color: var(--text-primary);
+/* สถานะการออกรายงานประจำเดือน: โครงแบบการ์ดแจ้งเตือนหน้า Dashboard (หัวการ์ด + ไอคอน + รายการแยกประเภท)
+   แต่ใช้พื้นการ์ดและกรอบเส้นบางแบบหน้าอนุมัติ ไม่ใส่พื้นสีทั้งการ์ด (ผู้ใช้สั่ง 21 ธ.ค. 2569)
+   ไอคอนแจ้งเตือนสีแดงเดียวกับหน้า Dashboard (--color-primary) ทั้งตอนค้างและเลยกำหนด · พร้อมออกรายงานเป็นไอคอนถูกสีเขียว */
+.apr-gate {
+  --apr-gate-color: var(--color-primary);
+  background: var(--color-secondary-1);
+  border: 1px solid color-mix(in srgb, var(--text-muted) 22%, transparent);
   border-radius: 12px;
-  padding: 15px 18px;
-  font-size: 13px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-sm);
+}
+
+.apr-gate--ready { --apr-gate-color: var(--color-success); }
+.apr-gate--ready .apr-gate__head { background: var(--color-success-soft); border-bottom: none; }
+
+/* หัวการ์ดพื้นแดงอ่อนเหมือนหัวการ์ดแจ้งเตือนหน้า Dashboard (.dash-action-banner__head) ผู้ใช้สั่ง 21 ธ.ค. 2569
+   ตอนพร้อมออกรายงานใช้พื้นเขียวอ่อนให้ตรงกับไอคอน */
+.apr-gate__head {
+  background: var(--color-primary-soft);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 12px 16px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.apr-gate__head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.apr-gate__icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--apr-gate-color) 14%, transparent);
+  color: var(--apr-gate-color);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.apr-gate__text {
+  min-width: 0;
+}
+
+.apr-gate__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.apr-gate__sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.apr-gate__grid {
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.apr-gate__item {
+  --apr-gate-item-color: var(--color-neutral);
+  background: var(--color-secondary-1);
+  border: 1px solid color-mix(in srgb, var(--text-muted) 22%, transparent);
+  border-radius: 10px;
+  padding: 10px 14px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font: inherit;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.apr-gate__item--leave { --apr-gate-item-color: var(--color-warning); }
+.apr-gate__item--time { --apr-gate-item-color: var(--color-info); }
+.apr-gate__item--overdue { --apr-gate-item-color: var(--color-danger); }
+
+button.apr-gate__item {
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+button.apr-gate__item:hover,
+button.apr-gate__item:focus-visible {
+  border-color: var(--apr-gate-item-color);
   box-shadow: var(--shadow-sm);
 }
 
-.apr-gate-banner--clear {
-  background: var(--color-success-bg);
-  border-color: var(--color-success-border);
+.apr-gate__item-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
 }
 
-.apr-gate-banner__sub {
-  margin-top: 2px;
-  color: var(--text-muted);
+.apr-gate__item-count {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--apr-gate-item-color);
+  white-space: nowrap;
 }
+
+/* ตัวเลขสีส้มอ่านยากบนพื้นขาว จึงใช้ส้มเข้มสำหรับข้อความของใบลา */
+.apr-gate__item--leave .apr-gate__item-count { color: var(--color-warning-dark); }
+
+.apr-dot--overdue { background: var(--color-danger); }
 
 /* Proportion Bar */
 .apr-prop-card {
@@ -108,7 +207,7 @@
 }
 
 .apr-dot--leave { background: var(--color-warning); }
-.apr-dot--time { background: var(--color-danger); }
+.apr-dot--time { background: var(--color-info); }
 
 .apr-bar {
   display: flex;
@@ -127,7 +226,7 @@
 }
 
 .apr-seg--leave { background: var(--color-warning); }
-.apr-seg--time { background: var(--color-danger); }
+.apr-seg--time { background: var(--color-info); }
 .apr-seg--clear { background: var(--border-color); cursor: default; }
 
 /* Tabs */
@@ -244,6 +343,15 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
+/* Super admin มี card คำขอลาออกเพิ่มเป็น 6 ใบ */
+.apr-kpis--six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+/* สีกรอบ card ตามสีประเภทคำขอที่ไม่มีใน .att-kpi กลาง */
+.apr-kpis .att-kpi--teal { border-color: var(--color-teal); }
+.apr-kpis .att-kpi--pink { border-color: var(--color-pink); }
+
 @media (min-width: 768px) and (max-width: 1024px) {
   .apr-kpis {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -308,16 +416,45 @@
   padding-top: 14px;
 }
 
-/* รายละเอียดใบลา: แถบประเภทลา · ตารางข้อมูล · หัวข้อย่อย (ไฟล์แนบ เหตุผล ประวัติ) */
+/* ผู้ยื่นคำขอบนหัว popup: ชื่อตัวใหญ่สีเข้ม รหัสพนักงานเป็นข้อความรอง */
+.apr-person {
+  margin: 4px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.apr-person__name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.apr-person__code {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+/* รายละเอียดคำขอทุกประเภท: กล่องประเภทคำขอ · ตารางข้อมูล · หัวข้อย่อย (ไฟล์แนบ เหตุผล ประวัติ)
+   กรอบ 2px รอบด้านสีตามประเภทคำขอ ไม่ใช้เส้นหนาด้านหน้าและพื้นสี (ผู้ใช้สั่ง 21 ธ.ค. 2569)
+   ใช้ร่วมกับหน้ารายละเอียดคำขอทรัพย์สิน (AssetApprovalsPanel) */
 .apr-leave-hero {
+  --apr-hero-color: var(--color-neutral);
+  --apr-hero-text: var(--text-primary);
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
+  gap: 4px;
+  padding: 14px 16px;
   border-radius: 10px;
-  border-left: 4px solid var(--color-info);
-  background: var(--color-info-bg);
+  border: 2px solid var(--apr-hero-color);
 }
+
+/* ใบลา ส้ม (ตัวอักษรส้มเข้มให้อ่านชัดบนพื้นขาว) · แก้เวลา น้ำเงิน · ทรัพย์สิน น้ำตาล */
+.apr-leave-hero--leave { --apr-hero-color: var(--color-warning); --apr-hero-text: var(--color-warning-dark); }
+.apr-leave-hero--time { --apr-hero-color: var(--color-info); --apr-hero-text: var(--color-info); }
+.apr-leave-hero--asset { --apr-hero-color: var(--color-brown); --apr-hero-text: var(--color-brown); }
 
 .apr-leave-hero__label {
   font-size: 0.78rem;
@@ -325,10 +462,10 @@
 }
 
 .apr-leave-hero__type {
-  font-size: 1.25rem;
+  font-size: 1.4rem;
   font-weight: 700;
   line-height: 1.3;
-  color: var(--color-secondary-2-dark);
+  color: var(--apr-hero-text);
   overflow-wrap: anywhere;
 }
 
@@ -357,6 +494,11 @@
 .apr-leave-facts__row dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.apr-leave-facts__note {
+  display: block;
+  margin-top: 2px;
 }
 
 .apr-leave-section {

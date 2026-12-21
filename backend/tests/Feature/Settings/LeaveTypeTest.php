@@ -42,6 +42,24 @@ class LeaveTypeTest extends OrganizationTestCase
         $this->assertSame(['name' => 'ลาคลอด', 'default_days' => 98.5], $update->new_values);
     }
 
+    /** LT3 · ชื่อภาษาอังกฤษของประเภทลาต้องถูกเก็บและส่งกลับ (แก้บั๊กบันทึกแล้วค่าหาย 21 ธ.ค. 2569) */
+    public function test_lt3_name_en_is_saved_returned_and_clearable(): void
+    {
+        $id = $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['name_en' => 'Maternity Leave']))
+            ->assertCreated()->assertJsonPath('data.name_en', 'Maternity Leave')->json('data.id');
+
+        $this->as('sa')->putJson("/api/v1/leave-types/{$id}", $this->maternity(['name_en' => 'Maternity Leave (Paid)']))
+            ->assertOk()->assertJsonPath('data.name_en', 'Maternity Leave (Paid)');
+        $this->assertSame('Maternity Leave (Paid)', LeaveType::findOrFail($id)->name_en);
+        $this->as('sa')->getJson('/api/v1/leave-types?scope=all')->assertJsonPath('data.0.name_en', 'Maternity Leave (Paid)');
+
+        // เว้นว่าง = ล้างค่า · ยาวเกิน 100 ตัวอักษรปฏิเสธ
+        $this->as('sa')->putJson("/api/v1/leave-types/{$id}", $this->maternity(['name_en' => '']))
+            ->assertOk()->assertJsonPath('data.name_en', null);
+        $this->as('sa')->putJson("/api/v1/leave-types/{$id}", $this->maternity(['name_en' => str_repeat('a', 101)]))
+            ->assertStatus(422)->assertJsonValidationErrors(['name_en']);
+    }
+
     public function test_max_days_sets_unpaid_limit_or_unlimited(): void
     {
         // ลาคลอดรับค่าจ้าง 60 วัน ลาได้สูงสุด 120 วัน · ลากิจเว้นว่าง = ไม่จำกัด (ทีมตกลง 11 ธ.ค. 2569)
@@ -52,6 +70,19 @@ class LeaveTypeTest extends OrganizationTestCase
         // วันสูงสุดต้องไม่น้อยกว่าวันรับค่าจ้าง
         $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['name' => 'ลาบวช', 'default_days' => 15, 'max_days' => 10]))
             ->assertStatus(422)->assertJsonValidationErrors(['max_days']);
+    }
+
+    /** LT4 · วันลารับค่าจ้างและวันลาสูงสุดไม่มีเพดาน 365/366 (ผู้ใช้สั่ง 21 ธ.ค. 2569) เพดานเหลือเฉพาะขนาดคอลัมน์ */
+    public function test_lt4_paid_and_max_days_accept_values_above_a_year(): void
+    {
+        $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['name' => 'ลาพิเศษ', 'default_days' => 500, 'max_days' => 1200.5]))
+            ->assertCreated()->assertJsonPath('data.default_days', 500)->assertJsonPath('data.max_days', 1200.5);
+        $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['name' => 'ลายาวมาก', 'default_days' => 9999.5, 'max_days' => 9999.5]))
+            ->assertCreated();
+        $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['name' => 'ลาเกินคอลัมน์', 'default_days' => 10000]))
+            ->assertStatus(422)->assertJsonValidationErrors(['default_days']);
+        $this->as('sa')->postJson('/api/v1/leave-types', $this->maternity(['name' => 'ลาติดลบ', 'default_days' => -1]))
+            ->assertStatus(422)->assertJsonValidationErrors(['default_days']);
     }
 
     public function test_name_is_unique_and_values_are_validated(): void

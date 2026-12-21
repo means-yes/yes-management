@@ -14374,10 +14374,10 @@
                 "4"
               ]
             },
-            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งทุกช่อง",
+            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งทุกช่อง · name_en = ชื่อภาษาอังกฤษ (ไม่บังคับ ไม่เกิน 100 ตัวอักษร ส่งค่าว่างหรือ null = ล้างค่า)",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"ลาคลอด\",\n  \"default_days\": 120,\n  \"cert_required_days\": null,\n  \"team_overlap_ok\": true,\n  \"probation_exempt\": true,\n  \"counts_holidays\": true\n}",
+              "raw": "{\n  \"name\": \"ลาคลอด\",\n  \"name_en\": \"Maternity Leave\",\n  \"default_days\": 120,\n  \"cert_required_days\": null,\n  \"team_overlap_ok\": true,\n  \"probation_exempt\": true,\n  \"counts_holidays\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"

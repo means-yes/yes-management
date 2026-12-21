@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useLang } from '../../../contexts/languageContextValue.js'
 import {
   createLeaveType,
@@ -34,6 +34,9 @@ const EMPTY_LEAVE_FORM = {
   counts_holidays: 'false',
 }
 
+// ไม่มีเพดานรายปี เพดานนี้มาจากขนาดคอลัมน์ decimal(5,1) ใน Backend เท่านั้น (ผู้ใช้สั่ง 21 ธ.ค. 2569)
+const MAX_LEAVE_DAYS = 9999.5
+
 function isHalfStepNumber(n) {
   return Number.isFinite(n) && Math.round(n * 2) === n * 2
 }
@@ -52,7 +55,7 @@ function validateLeaveForm(values, t) {
       errors.default_days = t('settings.leaveErrDefaultDays')
     } else {
       const days = Number(values.default_days)
-      if (!isHalfStepNumber(days) || days < 0 || days > 365) {
+      if (!isHalfStepNumber(days) || days < 0 || days > MAX_LEAVE_DAYS) {
         errors.default_days = t('settings.leaveErrDefaultDays')
       } else {
         paidDays = days
@@ -62,7 +65,7 @@ function validateLeaveForm(values, t) {
 
   if (values.max_days !== '' && values.max_days !== null && values.max_days !== undefined) {
     const max = Number(values.max_days)
-    if (!isHalfStepNumber(max) || max < 0 || max > 366 || (paidDays !== null && max < paidDays)) {
+    if (!isHalfStepNumber(max) || max < 0 || max > MAX_LEAVE_DAYS || (paidDays !== null && max < paidDays)) {
       errors.max_days = t('settings.leaveErrMaxDays')
     }
   }
@@ -91,6 +94,24 @@ export default function LeaveTypesTab({ onSuccess }) {
   const [reloadKey, setReloadKey] = useState(0)
 
   const idPrefix = useId()
+  const modalTitleId = useId()
+  const nameInputRef = useRef(null)
+
+  // popup เพิ่ม/แก้ไข: โฟกัสช่องชื่อตอนเปิด และปิดด้วย Esc (ไม่ปิดระหว่างบันทึก) เหมือน popup หน้าอื่น
+  useEffect(() => {
+    if (!formOpen) return undefined
+    nameInputRef.current?.focus()
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && !saving) {
+        setFormOpen(false)
+        setEditingItem(null)
+        setForm(EMPTY_LEAVE_FORM)
+        setFieldErrors({})
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [formOpen, saving])
 
   useEffect(() => {
     let cancelled = false
@@ -126,11 +147,6 @@ export default function LeaveTypesTab({ onSuccess }) {
   }, [])
 
   function handleOpenCreate() {
-    if (formOpen && !editingItem) {
-      setFormOpen(false)
-      setFieldErrors({})
-      return
-    }
     setEditingItem(null)
     setForm(EMPTY_LEAVE_FORM)
     setFieldErrors({})
@@ -382,12 +398,13 @@ export default function LeaveTypesTab({ onSuccess }) {
             onClick={handleOpenCreate}
             disabled={saving || deleting}
           >
-            {formOpen && !editingItem ? t('settings.leaveCloseFormBtn') : t('settings.leaveAddBtn')}
+            {t('settings.leaveAddBtn')}
           </button>
         </div>
       </div>
 
-      {error && (
+      {/* ขณะเปิด popup ข้อผิดพลาดของการบันทึกแสดงใน popup แทน (ไม่ให้ซ้อนอยู่หลัง backdrop) */}
+      {error && !formOpen && (
         <ErrorMessage
           error={error}
           title={t('settings.leaveErrorTitle')}
@@ -398,16 +415,41 @@ export default function LeaveTypesTab({ onSuccess }) {
       )}
 
       {formOpen && (
-        <form className="settings-inline-box" onSubmit={handleSubmitForm} noValidate>
-          <h3 className="settings-sub-title">
-            {editingItem
-              ? t('settings.leaveFormEditTitle', {
-                  name: getLeaveTypeDisplayName(editingItem, lang, t),
-                })
-              : t('settings.leaveFormAddTitle')}
-          </h3>
+        <div
+          className="settings-modal-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !saving) handleCancelForm()
+          }}
+        >
+          <div
+            className="settings-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={modalTitleId}
+          >
+            <form onSubmit={handleSubmitForm} noValidate className="settings-modal__form">
+              <div className="settings-modal__header">
+                <h2 id={modalTitleId} className="settings-modal__title">
+                  {editingItem
+                    ? t('settings.leaveFormEditTitle', {
+                        name: getLeaveTypeDisplayName(editingItem, lang, t),
+                      })
+                    : t('settings.leaveFormAddTitle')}
+                </h2>
+              </div>
 
-          <div className="settings-form-grid settings-form-grid--3">
+              <div className="settings-modal__body">
+                {error && (
+                  <ErrorMessage
+                    error={error}
+                    title={t('settings.leaveErrorTitle')}
+                    onDismiss={() => setError(null)}
+                    showCode
+                  />
+                )}
+
+          <div className="settings-form-grid">
             <FormField
               label={t('settings.leaveFieldName')}
               htmlFor={`${idPrefix}-name`}
@@ -416,6 +458,7 @@ export default function LeaveTypesTab({ onSuccess }) {
             >
               <input
                 id={`${idPrefix}-name`}
+                ref={nameInputRef}
                 type="text"
                 className="input-control"
                 placeholder={t('settings.leaveFieldNamePlaceholder')}
@@ -475,7 +518,7 @@ export default function LeaveTypesTab({ onSuccess }) {
                 id={`${idPrefix}-days`}
                 type="number"
                 min="0"
-                max="365"
+                max={MAX_LEAVE_DAYS}
                 step="0.5"
                 className="input-control"
                 placeholder={form.is_paid ? t('settings.leaveFieldMaxDaysPlaceholder') : '0'}
@@ -496,7 +539,7 @@ export default function LeaveTypesTab({ onSuccess }) {
                 id={`${idPrefix}-max`}
                 type="number"
                 min="0"
-                max="366"
+                max={MAX_LEAVE_DAYS}
                 step="0.5"
                 className="input-control"
                 placeholder={t('settings.leaveFieldMaxDaysPlaceholder')}
@@ -565,21 +608,24 @@ export default function LeaveTypesTab({ onSuccess }) {
               </SelectDropdown>
             </FormField>
           </div>
+              </div>
 
-          <div className="settings-inline-actions">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={handleCancelForm}
-              disabled={saving}
-            >
-              {t('settings.leaveCancelBtn')}
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? t('settings.leaveSaving') : t('settings.leaveSaveBtn')}
-            </button>
+              <div className="settings-modal__footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={handleCancelForm}
+                  disabled={saving}
+                >
+                  {t('settings.leaveCancelBtn')}
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={saving}>
+                  {saving ? t('settings.leaveSaving') : t('settings.leaveSaveBtn')}
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
 
       <DataTable

@@ -13,6 +13,7 @@ class LeaveTypeResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'name_en' => $this->name_en,
             // วันลาที่ได้รับค่าจ้างต่อปี
             'default_days' => $this->default_days,
             // วันลาสูงสุดต่อปีรวมไม่รับค่าจ้าง · null = ไม่จำกัด

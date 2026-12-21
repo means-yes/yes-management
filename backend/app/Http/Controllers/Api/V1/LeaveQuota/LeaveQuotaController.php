@@ -121,7 +121,9 @@ class LeaveQuotaController extends Controller
                 'employee_code' => $e->employee_code,
                 'full_name_th' => $e->displayName(),
                 'is_probation' => QuotaManager::inProbation($e, now()),
-                'quotas' => QuotaManager::forYear($e, $year)->map(fn (LeaveQuota $q) => $this->item($q, $unpaid))->all(),
+                'quotas' => QuotaManager::forYear($e, $year)
+                    ->filter(fn (LeaveQuota $q) => QuotaRule::allowsGender($q->leaveType?->name, $e->profile?->gender) && $this->isUsable($q, $unpaid))
+                    ->map(fn (LeaveQuota $q) => $this->item($q, $unpaid))->values()->all(),
             ])->values()->all(),
         ]];
     }
@@ -148,19 +150,34 @@ class LeaveQuotaController extends Controller
     {
         $unpaid = QuotaView::unpaidUsed([$employee->id], $year);
         $gender = $employee->profile?->gender;
+        $inProbation = QuotaManager::inProbation($employee, now());
+        // ลาคลอดเห็นเฉพาะพนักงานหญิงทุกมุมมอง · มุมมองที่ไม่ใช่ HR ขึ้นไป (พนักงานดูของตนเองหรือ Lead ดูทีม) ซ่อนแถวที่ใช้ไม่ได้
+        // (สิทธิ์ ยกมา ใช้ไปเป็น 0 และลาไม่รับค่าจ้างไม่ได้ เช่น ประเภทที่ยังไม่ได้สิทธิ์ช่วงทดลองงาน) · HR ขึ้นไปเห็นแถว 0 เพื่อใช้ปรับยอด
         $quotas = QuotaManager::forYear($employee, $year)
-            ->filter(fn (LeaveQuota $q) => ! $byGender || QuotaRule::allowsGender($q->leaveType?->name, $gender));
+            ->filter(fn (LeaveQuota $q) => QuotaRule::allowsGender($q->leaveType?->name, $gender))
+            ->filter(fn (LeaveQuota $q) => ! $byGender || $this->isUsable($q, $unpaid));
 
         return [
             'employee_id' => $employee->id,
             'year' => $year,
             'current_year' => now()->year,
             'available_years' => QuotaManager::availableYears($employee),
-            'is_probation' => QuotaManager::inProbation($employee, now()),
+            'is_probation' => $inProbation,
             // วันหมดอายุของวันยกมายังไม่เปิดใช้ (er-diagram.md หัวข้อ ง.)
             'carry_over_until' => null,
             'quotas' => $quotas->map(fn (LeaveQuota $q) => $this->item($q, $unpaid))->values()->all(),
         ];
+    }
+
+    /**
+     * แถวโควตานี้ใช้งานได้จริงหรือมีประวัติ: มีสิทธิ์ ยกมา หรือใช้ไปแล้ว หรือลาแบบไม่รับค่าจ้างได้
+     *
+     * @param  array<int, array<int, float>>  $unpaid  ผลจาก QuotaView::unpaidUsed()
+     */
+    private function isUsable(LeaveQuota $q, array $unpaid): bool
+    {
+        return (float) $q->entitled_days > 0 || (float) $q->carried_days > 0 || (float) $q->used_days > 0
+            || QuotaView::fields($q, $unpaid)['allows_unpaid'];
     }
 
     /** @param  array<int, array<int, float>>  $unpaid  ผลจาก QuotaView::unpaidUsed() */
