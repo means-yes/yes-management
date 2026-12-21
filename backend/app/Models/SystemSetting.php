@@ -20,9 +20,16 @@ class SystemSetting extends Model
         'pre_probation_days', 'pre_probation_alert_days', 'probation_days', 'probation_alert_days',
         // Feature 9 · ปฏิทินรวม: แจ้งเตือนวันหยุดและวันเกิดที่ใกล้ถึงล่วงหน้ากี่วัน (ตกลง 14 ธ.ค. 2569)
         'upcoming_alert_days',
-        // นักศึกษาฝึกงาน · ระยะฝึกงานขั้นต่ำและค่าเริ่มต้น (เดือน · ผู้ใช้สั่ง 21 ธ.ค. 2569)
-        'internship_months',
+        // นักศึกษาฝึกงาน · จำนวนวันฝึกงานและแจ้งเตือนก่อนครบ นับแบบเดียวกับทดลองงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 แทนจำนวนเดือนเดิม)
+        'internship_days', 'internship_alert_days',
     ];
+
+    /**
+     * เวลาเปิดรับ check in ไม่ต้องกรอก ระบบคำนวณเองจากเวลาเข้างาน = work_start ก่อนหน้านี้ 60 นาที (ผู้ใช้สั่ง 21 ธ.ค. 2569)
+     * เช่น เข้างาน 09:30 → 08:30 · ไม่ล็อกการ check in แล้ว (16 ธ.ค.) ใช้เป็นขอบล่างของช่องเวลาเข้างานรายคนเท่านั้น
+     * ค่าที่คำนวณถูกบันทึกลงฐานข้อมูลทุกครั้งที่บันทึกกติกา จึงอ่านจากฐานข้อมูลตอนใช้งานเหมือนค่าอื่น
+     */
+    public const CHECKIN_OPEN_LEAD_MINUTES = 60;
 
     protected $fillable = ['company_id', ...self::RULE_FIELDS];
 
@@ -38,7 +45,8 @@ class SystemSetting extends Model
             'probation_days' => 'integer',
             'probation_alert_days' => 'integer',
             'upcoming_alert_days' => 'integer',
-            'internship_months' => 'integer',
+            'internship_days' => 'integer',
+            'internship_alert_days' => 'integer',
             'leave_hours_per_day' => 'float',
         ];
     }

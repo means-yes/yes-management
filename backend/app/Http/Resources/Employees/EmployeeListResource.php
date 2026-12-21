@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Employees;
 
 use App\Models\Employee;
+use App\Models\Employment;
 use App\Support\Employees\EmployeeOptions;
 use App\Support\Employees\SensitiveNumber;
 use Illuminate\Http\Request;
@@ -44,6 +45,8 @@ class EmployeeListResource extends JsonResource
             'position_name' => $this->org?->position?->name,
             'team_name' => $this->org?->team?->name,
             'employee_type' => $type,
+            // ใช้แสดง "นักศึกษาฝึกงาน (Intern)" ใต้ชื่อในรายชื่อพนักงาน (21 ธ.ค. 2569)
+            'is_intern' => $type === Employment::INTERN || $this->isIntern(),
             'employee_type_label' => EmployeeOptions::label(EmployeeOptions::EMPLOYEE_TYPES, $type),
             'start_date' => $this->org?->start_date?->format('Y-m-d'),
             'status' => $this->status,

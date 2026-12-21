@@ -22,6 +22,8 @@ const EMPTY_FORM = {
   pre_probation_alert_days: '',
   probation_days: '',
   probation_alert_days: '',
+  internship_days: '',
+  internship_alert_days: '',
   upcoming_alert_days: '',
   carry_over_until: '',
 }
@@ -87,6 +89,8 @@ function validateForm(values, t) {
   for (const [daysField, alertField, labelKey] of [
     ['pre_probation_days', 'pre_probation_alert_days', 'settings.rulesLabelPreProbation'],
     ['probation_days', 'probation_alert_days', 'settings.rulesLabelProbation'],
+    // นักศึกษาฝึกงานนับเป็นจำนวนวันแบบเดียวกับทดลองงาน (21 ธ.ค. 2569)
+    ['internship_days', 'internship_alert_days', 'settings.rulesLabelInternship'],
   ]) {
     const label = t(labelKey)
     const days = Number(values[daysField])
@@ -185,6 +189,8 @@ export default function CompanyRulesTab({ onSuccess }) {
           pre_probation_alert_days: data.pre_probation_alert_days != null ? String(data.pre_probation_alert_days) : '',
           probation_days: data.probation_days != null ? String(data.probation_days) : '',
           probation_alert_days: data.probation_alert_days != null ? String(data.probation_alert_days) : '',
+          internship_days: data.internship_days != null ? String(data.internship_days) : '',
+          internship_alert_days: data.internship_alert_days != null ? String(data.internship_alert_days) : '',
           upcoming_alert_days: data.upcoming_alert_days != null ? String(data.upcoming_alert_days) : '',
           carry_over_until: data.carry_over_until ?? '',
         })
@@ -272,6 +278,8 @@ export default function CompanyRulesTab({ onSuccess }) {
         pre_probation_alert_days: Number(form.pre_probation_alert_days),
         probation_days: Number(form.probation_days),
         probation_alert_days: Number(form.probation_alert_days),
+        internship_days: Number(form.internship_days),
+        internship_alert_days: Number(form.internship_alert_days),
         upcoming_alert_days: Number(form.upcoming_alert_days),
         carry_over_until: form.carry_over_until.trim() || null,
       })
@@ -601,6 +609,45 @@ export default function CompanyRulesTab({ onSuccess }) {
                   onChange={(event) => handleFieldChange('probation_alert_days', event.target.value)}
                   disabled={saving}
                   aria-invalid={Boolean(fieldErrors.probation_alert_days)}
+                />
+              </FormField>
+
+              <FormField
+                label={t('settings.rulesInternshipDays')}
+                htmlFor={`${idPrefix}-internship-days`}
+                helperText={t('settings.rulesInternshipDaysHelper')}
+                required
+                error={fieldErrors.internship_days}
+              >
+                <input
+                  id={`${idPrefix}-internship-days`}
+                  type="number"
+                  min="1"
+                  step="1"
+                  className="input-control"
+                  value={form.internship_days}
+                  onChange={(event) => handleFieldChange('internship_days', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.internship_days)}
+                />
+              </FormField>
+
+              <FormField
+                label={t('settings.rulesInternshipAlert')}
+                htmlFor={`${idPrefix}-internship-alert-days`}
+                required
+                error={fieldErrors.internship_alert_days}
+              >
+                <input
+                  id={`${idPrefix}-internship-alert-days`}
+                  type="number"
+                  min="0"
+                  step="1"
+                  className="input-control"
+                  value={form.internship_alert_days}
+                  onChange={(event) => handleFieldChange('internship_alert_days', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.internship_alert_days)}
                 />
               </FormField>
 

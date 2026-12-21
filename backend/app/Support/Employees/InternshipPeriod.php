@@ -2,26 +2,46 @@
 
 namespace App\Support\Employees;
 
+use App\Support\Probation\ProbationSchedule;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
 /**
  * คำนวณช่วงฝึกงานของนักศึกษาฝึกงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN3, IN4)
- * จำนวนเดือนขั้นต่ำและค่าเริ่มต้นส่งเข้ามาจาก SYSTEM_SETTING.internship_months (ห้าม hard-code)
- * นับรวมวันแรกและวันสุดท้าย: เริ่ม 2027-01-05 ครบ 4 เดือนคือสิ้นสุด 2027-05-04
- * วันเริ่มปลายเดือนใช้ addMonthsNoOverflow: เริ่ม 2027-10-31 ครบ 4 เดือนคือ 2028-02-28 (ไม่ล้นไปเดือนมีนาคม)
+ * นับเป็นจำนวนวันด้วยสูตรเดียวกับทดลองงาน (ProbationSchedule) จึงนับวันเริ่มเป็นวันที่ 1:
+ * วันสิ้นสุด = วันเริ่ม + (จำนวนวัน − 1) และวันแจ้งเตือน = วันสิ้นสุด − จำนวนวันแจ้งเตือน
+ * เช่น เริ่ม 2027-01-05 ฝึกงาน 120 วัน สิ้นสุด 2027-05-04 แจ้งเตือนก่อนครบ 20 วัน = 2027-04-14
+ * จำนวนวันส่งเข้ามาจาก SYSTEM_SETTING.internship_days / internship_alert_days (ห้าม hard-code)
  */
 class InternshipPeriod
 {
-    /** วันสิ้นสุดที่ครบจำนวนเดือนพอดี ใช้เป็นทั้งค่าเริ่มต้นและวันสิ้นสุดที่เร็วที่สุดที่บันทึกได้ */
-    public static function endAfter(CarbonInterface|string $start, int $months): Carbon
+    /** @return array{end_date: string, alert_date: string} */
+    public static function window(CarbonInterface|string $start, int $days, int $alertDays): array
     {
-        return Carbon::parse($start)->startOfDay()->addMonthsNoOverflow($months)->subDay();
+        $startDate = $start instanceof CarbonInterface ? $start->format('Y-m-d') : Carbon::parse($start)->format('Y-m-d');
+
+        return ProbationSchedule::compute($startDate, $days, $alertDays);
     }
 
     /**
-     * ระยะเวลาฝึกงาน · total_days นับรวมวันแรกและวันสุดท้าย · months / days นับเดือนเต็มจากวันเริ่มด้วยกติกาเดียวกับ endAfter
-     * จึงได้ "4 เดือน" พอดีเมื่อใช้วันสิ้นสุดค่าเริ่มต้น · วันสิ้นสุดก่อนวันเริ่ม = null
+     * วันสิ้นสุดที่ใช้งานจริง (ผู้ใช้สั่ง 21 ธ.ค. 2569): ค่าที่เก็บไว้ · ไม่มี (นักศึกษาฝึกงานที่เพิ่มก่อนมีระบบคำนวณ)
+     * ให้ระบบคำนวณจากวันเริ่ม + จำนวนวันฝึกงานของบริษัท · ไม่รู้วันเริ่มหรือบริษัทยังไม่ตั้งจำนวนวัน = null
+     */
+    public static function effectiveEnd(CarbonInterface|string|null $stored, CarbonInterface|string|null $start, ?int $days): ?Carbon
+    {
+        if ($stored !== null) {
+            return Carbon::parse($stored)->startOfDay();
+        }
+        if ($start === null || $days === null) {
+            return null;
+        }
+
+        return Carbon::parse(self::window($start, $days, 0)['end_date'])->startOfDay();
+    }
+
+    /**
+     * ระยะเวลาฝึกงาน · total_days นับรวมวันแรกและวันสุดท้าย · months / days นับเดือนเต็มจากวันเริ่ม
+     * วันสิ้นสุดก่อนวันเริ่ม = null
      *
      * @return array{total_days: int, months: int, days: int, label: string}|null
      */

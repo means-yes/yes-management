@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\V1\Organization\OfficeLocationController;
 use App\Http\Controllers\Api\V1\Organization\PositionController;
 use App\Http\Controllers\Api\V1\Organization\TeamController;
 use App\Http\Controllers\Api\V1\PatchNotes\PatchNoteController;
+use App\Http\Controllers\Api\V1\Probation\InternshipController;
 use App\Http\Controllers\Api\V1\Probation\ProbationController;
 use App\Http\Controllers\Api\V1\Settings\LeaveTypeController;
 use App\Http\Controllers\Api\V1\Settings\SystemSettingController;
@@ -117,13 +118,15 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Feature 3 · ข้อมูลพนักงาน: SA, ADMIN, HR จัดการ (Admin และ HR เฉพาะบริษัทตน ตรวจใน Employee::visibleTo)
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->prefix('employees')->name('employees.')->group(function () {
         Route::get('/options', [EmployeeController::class, 'options'])->name('options');
-        // ฟอร์มนักศึกษาฝึกงาน: วันสิ้นสุดค่าเริ่มต้นและระยะเวลาฝึกงาน (21 ธ.ค. 2569)
+        // ฟอร์มนักศึกษาฝึกงาน: วันสิ้นสุด วันแจ้งเตือน และระยะเวลาฝึกงานที่คำนวณจากจำนวนวันในตั้งค่าระบบ (21 ธ.ค. 2569)
         Route::get('/internship-period', [EmployeeController::class, 'internshipPeriod'])->name('internship-period');
         Route::post('/validate-step', [EmployeeController::class, 'validateStep'])->name('validate-step');
         Route::post('/', [EmployeeController::class, 'store'])->name('store');
         Route::put('/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee')->name('update');
         Route::post('/{employee}/resign', [EmployeeController::class, 'resign'])->whereNumber('employee')->name('resign');
         Route::post('/{employee}/rehire', [EmployeeController::class, 'rehire'])->whereNumber('employee')->name('rehire');
+        // แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน และแปลงกลับ (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN11–IN18)
+        Route::post('/{employee}/convert-type', [EmployeeController::class, 'convertType'])->whereNumber('employee')->name('convert-type');
         // ย้ายบริษัท นับอายุงานต่อเนื่อง (17 ธ.ค. 2569) · รายชื่อบริษัทปลายทางส่งเฉพาะ id ชื่อ สาขา
         Route::get('/transfer-companies', [EmployeeController::class, 'transferCompanies'])->name('transfer-companies');
         Route::post('/{employee}/transfer', [EmployeeController::class, 'transfer'])->whereNumber('employee')->name('transfer');
@@ -245,6 +248,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Feature 8 · ทดลองงาน: SA, ADMIN, HR ดูรายการและบันทึกผล (Admin และ HR เฉพาะบริษัทตน ตรวจใน Probation::visibleTo)
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->prefix('probations')->name('probations.')->group(function () {
         Route::get('/', [ProbationController::class, 'index'])->name('index');
+        // นักศึกษาฝึกงานในหน้าทดลองงาน แยกจากพนักงานทดลองงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN19)
+        Route::get('/internships', [InternshipController::class, 'index'])->name('internships');
         Route::get('/{probation}', [ProbationController::class, 'show'])->whereNumber('probation')->name('show');
         Route::post('/{probation}/result', [ProbationController::class, 'recordResult'])->whereNumber('probation')->name('result');
     });

@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Support\Employees;
+
+use App\Models\Employee;
+use App\Models\Employment;
+use App\Models\Role;
+use App\Models\SystemSetting;
+use App\Models\User;
+use App\Notifications\InternshipDueNotification;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Notification;
+
+/**
+ * แจ้ง HR เมื่อนักศึกษาฝึกงานใกล้ครบกำหนดฝึกงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN17)
+ * ใช้กลไกเดียวกับทดลองงาน (ProbationAlerts): ถึงวันแจ้งเตือน = วันสิ้นสุด − internship_alert_days ของบริษัท
+ * ใช้ "วันแจ้งเตือน <= วันนี้" เพื่อให้วันที่ระบบหยุดทำงานยังถูกส่งในวันถัดไป และ internship_alerted_at กันส่งซ้ำ
+ * จำนวนวันแจ้งเตือนอ่านจาก SYSTEM_SETTING ทุกครั้ง (ห้ามเก็บวันแจ้งเตือนไว้ในแถว) จึงตามค่าที่ Super admin แก้ได้ทันที
+ * ไม่เก็บเป็นแถวในตาราง PROBATION เพื่อไม่ให้ไปโผล่ในหน้าทดลองงานหรือส่ง ProbationPassed (ที่จะสร้างโควตาลา)
+ */
+final class InternshipAlerts
+{
+    /**
+     * นักศึกษาฝึกงานที่ยังทำงานอยู่และถึงวันแจ้งเตือนแล้ว
+     *
+     * @param  iterable<int>|null  $employeeIds  null = ทุกคน (ใช้กับคำสั่ง artisan) · ไม่ null = จำกัดตามขอบเขตที่ผู้ใช้เห็น (Dashboard)
+     * @return Collection<int, Employment>
+     */
+    public static function due(CarbonInterface $today, ?iterable $employeeIds = null, bool $onlyNotAlerted = false): Collection
+    {
+        $settings = SystemSetting::query()->get(['company_id', 'internship_days', 'internship_alert_days'])->keyBy('company_id');
+
+        return Employment::query()
+            ->with(['employee.profile', 'employee.user', 'employee.org', 'employee.currentPeriod'])
+            ->where('employee_type', Employment::INTERN)
+            ->when($onlyNotAlerted, fn (Builder $q) => $q->whereNull('internship_alerted_at'))
+            ->when($employeeIds !== null, fn (Builder $q) => $q->whereIn('employee_id', $employeeIds))
+            ->whereHas('employee', fn (Builder $e) => $e->where('status', Employee::STATUS_ACTIVE))
+            ->get()
+            ->filter(function (Employment $employment) use ($settings, $today) {
+                $companyId = $employment->employee->org?->company_id;
+                $setting = $companyId !== null ? $settings->get($companyId) : null;
+                $days = $setting?->internship_alert_days;
+                // นักศึกษาฝึกงานที่ยังไม่มีวันสิ้นสุด (เพิ่มก่อนมีระบบคำนวณ) ให้ระบบคำนวณให้ เหมือนหน้าทดลองงาน (21 ธ.ค. 2569)
+                $end = InternshipPeriod::effectiveEnd(
+                    $employment->internship_end_date,
+                    $employment->internship_start_date ?? $employment->employee->org?->start_date,
+                    $setting?->internship_days,
+                );
+                if ($days === null || $end === null || $employment->employee->currentPeriod?->end_date !== null) {
+                    return false;
+                }
+                // อีเมลแจ้งเตือนอ่านวันสิ้นสุดจากแถว จึงใส่ค่าที่คำนวณไว้ (บันทึกลงฐานข้อมูลเมื่ออัปเดต internship_alerted_at)
+                $employment->internship_end_date = $end;
+
+                return $end->copy()->subDays((int) $days)->toDateString() <= $today->toDateString();
+            })
+            ->values();
+    }
+
+    /** @return list<string> บรรทัดสรุปสำหรับแสดงในคำสั่ง artisan */
+    public static function send(CarbonInterface $today): array
+    {
+        $lines = [];
+
+        foreach (self::due($today, null, true) as $employment) {
+            $employee = $employment->employee;
+            $companyId = $employee->org->company_id;
+            $recipients = User::query()
+                ->where('is_active', true)
+                ->whereNotNull('password')
+                ->whereHas('role', fn (Builder $r) => $r->where('code', Role::HR))
+                ->whereHas('employee.org', fn (Builder $o) => $o->where('company_id', $companyId))
+                ->get();
+
+            // ไม่มี HR ที่ใช้งานได้: ยังไม่ตั้ง internship_alerted_at เพื่อให้ส่งอีกครั้งเมื่อมี HR
+            if ($recipients->isEmpty()) {
+                $lines[] = "ข้าม {$employee->employee_code}: บริษัทยังไม่มี HR ที่ใช้งานได้";
+
+                continue;
+            }
+
+            Notification::send($recipients, new InternshipDueNotification($employment));
+            $employment->update(['internship_alerted_at' => now()]);
+            $lines[] = "แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code} ถึง HR {$recipients->count()} คน";
+        }
+
+        return $lines === [] ? ['ไม่มีนักศึกษาฝึกงานที่ถึงวันแจ้งเตือน'] : $lines;
+    }
+}

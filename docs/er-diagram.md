@@ -199,7 +199,8 @@
 | probation\_days | int | จำนวนวันทดลองงาน · 1–365 **(เพิ่ม 9 ธ.ค.)** | 119 |
 | probation\_alert\_days | int | แจ้ง HR ก่อนครบทดลองงานกี่วัน · ต้องน้อยกว่า probation\_days **(เพิ่ม 9 ธ.ค.)** | 20 |
 | upcoming\_alert\_days | int | แจ้งเตือนวันหยุด วันเกิด และวันลาที่ใกล้ถึงบนหน้าที่มีปฏิทินล่วงหน้ากี่วัน (Feature 9 ปฏิทินรวม) · 0–60 · 0 = เฉพาะวันนี้ · seed 7 **(เพิ่ม 14 ธ.ค. ทีมตกลง)** | 7 |
-| internship\_months | tinyint | ระยะฝึกงานขั้นต่ำและค่าเริ่มต้นของวันสิ้นสุดการฝึกงาน (เดือน) · 1–24 · seed 4 · NULL = ยังไม่ตั้ง เพิ่มนักศึกษาฝึกงานไม่ได้ **(เพิ่ม 21 ธ.ค. ผู้ใช้สั่ง)** | 4 |
+| internship\_days | smallint | จำนวนวันฝึกงานของนักศึกษาฝึกงาน นับเป็นจำนวนวันแบบเดียวกับทดลองงาน (วันเริ่มเป็นวันที่ 1) · 1–365 · seed 120 · NULL = ยังไม่ตั้ง เพิ่มหรือแปลงเป็นนักศึกษาฝึกงานไม่ได้ **(เพิ่ม 21 ธ.ค. ผู้ใช้สั่ง แทน internship\_months เดิม)** | 120 |
+| internship\_alert\_days | smallint | แจ้งเตือน HR ก่อนครบฝึกงานกี่วัน · น้อยกว่า internship\_days · seed 20 **(เพิ่ม 21 ธ.ค.)** | 20 |
 
 ค่าทดลองงานมีผลกับรอบที่เริ่มหลังบันทึก รอบที่เริ่มไปแล้วใช้จำนวนวันที่เก็บไว้ใน PROBATION.days
 
@@ -421,7 +422,9 @@
 | employment\_type | varchar | ประเภทการจ้าง (รายชั่วโมง/รายวัน/รายเดือน) | รายเดือน |
 | manpower\_type | varchar | ประเภทกำลังคน (ใหม่/ทดแทน) · NULL ได้สำหรับนักศึกษาฝึกงาน **(21 ธ.ค.)** | ใหม่ |
 | contract\_end\_date | date | วันสิ้นสุดสัญญาจ้าง · NULL = ไม่มีกำหนด | 2027-12-31 |
-| internship\_end\_date | date | วันสิ้นสุดการฝึกงาน (วันเริ่ม = EMPLOYEE\_ORG.start\_date) · ไม่น้อยกว่า SYSTEM\_SETTING.internship\_months เดือน · NULL = ไม่ใช่นักศึกษาฝึกงาน **(เพิ่ม 21 ธ.ค.)** | 2027-05-04 |
+| internship\_start\_date | date | วันเริ่มนับระยะฝึกงาน · นักศึกษาฝึกงานที่เพิ่มจากฟอร์ม = EMPLOYEE\_ORG.start\_date · พนักงานที่แปลงมานับจากวันที่แปลง (ไม่ใช่วันเริ่มงานเดิม) · NULL = ไม่ใช่นักศึกษาฝึกงาน **(เพิ่ม 21 ธ.ค.)** | 2027-01-05 |
+| internship\_end\_date | date | วันสิ้นสุดการฝึกงาน คำนวณอัตโนมัติ = internship\_start\_date + (SYSTEM\_SETTING.internship\_days − 1) ด้วยสูตรเดียวกับทดลองงาน (ProbationSchedule) แก้เองไม่ได้ · NULL = ไม่ใช่นักศึกษาฝึกงาน **(เพิ่ม 21 ธ.ค.)** | 2027-05-04 |
+| internship\_alerted\_at | timestamp | ส่งอีเมลแจ้ง HR ก่อนครบฝึกงานแล้วเมื่อใด (กันส่งซ้ำ แบบเดียวกับ PROBATION.alerted\_at) · วันแจ้งเตือน = internship\_end\_date − SYSTEM\_SETTING.internship\_alert\_days อ่านตอนใช้งาน ไม่เก็บในแถว **(เพิ่ม 21 ธ.ค.)** | NULL |
 | license\_no | varchar | เลขที่ใบขับขี่ · เข้ารหัส · NULL ได้ | 12345678 |
 | work\_in\_time | time | บันทึกเวลาเข้างานของพนักงานคนนี้ ใช้คิดสาย (สายเริ่มที่ work\_in\_time + 1 วินาที) · DEFAULT 09:30 เท่าเวลางานบริษัท · กำหนดได้ระหว่าง SYSTEM\_SETTING.checkin\_open\_time (08:30) ถึง work\_start (09:30) · เป็นที่เดียวที่เก็บเวลางานรายคน (ตัด shift\_start / shift\_end ออกจาก EMPLOYEE\_ORG แล้ว) **(แก้ 3 ธ.ค.)** | 09:30 |
 | work\_out\_time | time | บันทึกเวลาออกงานของพนักงานคนนี้ · DEFAULT 18:30 เท่าเวลางานบริษัท | 18:30 |
@@ -805,6 +808,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - เพิ่ม (18 ธ.ค.): ผู้ใช้สั่งเพิ่มอีเมลบริษัท COMPANY.`email` (varchar NULL ได้ · ไม่บังคับกรอก บริษัทเดิมเป็น NULL) · migration `2026_12_18_100000_add_email_to_companies_table`
 - เพิ่ม (18 ธ.ค.): ผู้ใช้สั่งทำ Feature 16 อัปเดตระบบ (Patch Notes) เพิ่มหมวด G ตาราง PATCH_NOTE และ PATCH_NOTE_READ (รวมเป็น 37 ตาราง) · ใช้ร่วมกัน 2 บริษัท · อัปเดตกลุ่มผู้ดูแลเห็นเฉพาะ Super admin, Admin และ HR · Super admin เพิ่ม แก้ ลบ และบันทึก AUDIT_LOG (`target_table` = PATCH_NOTE) · การอ่านเก็บรายบัญชีในฐานข้อมูล · migration `2026_12_18_110000_create_patch_notes_table`, `2026_12_18_110100_create_patch_note_reads_table`
 - เพิ่ม (18 ธ.ค.): ผู้ใช้ยืนยันกติกาให้การลาออกต้องผ่าน CEO อนุมัติ เพิ่มตาราง RESIGNATION\_REQUEST (`resignation_requests` · รวมเป็น 38 ตาราง) field: `employee_id` (FK EMPLOYEE cascade), `end_date` (วันที่มีผลลาออก), `end_reason`, `note` (NULL ได้), `status` (`pending` / `approved` / `rejected`), `requested_by` และ `approver_id` (FK USER_ACCOUNT nullOnDelete), `completed_at` (เวลาที่ระบบบันทึกลาออกจริง NULL = ยังไม่ถึงวันที่มีผล) · APPROVAL_LOG.`request_type` เพิ่มค่า `resignation` · อนุมัติแล้วระบบปิดรอบการจ้างใน EMPLOYMENT_PERIOD และปิดบัญชีเมื่อพ้นวันที่มีผล 23:59:59 · migration `2026_12_18_140000_create_resignation_requests_table`
+- แก้ (21 ธ.ค.): ผู้ใช้สั่งให้ระยะฝึกงานนับเป็นจำนวนวันแบบเดียวกับทดลองงาน และแปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน (และแปลงกลับ) ได้ · SYSTEM_SETTING เปลี่ยน `internship_months` เป็น `internship_days` (seed 120) และ `internship_alert_days` (seed 20) · EMPLOYMENT เพิ่ม `internship_start_date` (แถวนักศึกษาฝึกงานเดิมเติมจาก EMPLOYEE_ORG.start_date) และ `internship_alerted_at` · ไม่เก็บการฝึกงานเป็นแถวใน PROBATION เพื่อไม่ให้ปนกับหน้าทดลองงานและ event ProbationPassed (สร้างโควตาลา) · migration `2026_12_21_140000_internship_days_and_conversion` (ไม่แก้ migration เดิม 2026_12_21_110000)
 - เพิ่ม (21 ธ.ค.): ผู้ใช้สั่งเพิ่ม role นักศึกษาฝึกงาน ROLE เพิ่มแถว `INTERN` · LEAVE_TYPE เพิ่ม `intern_only` (seed ลาไม่รับค่าจ้าง) · LEAVE_REQUEST เพิ่ม `approval_step`, `lead_approver_id`, `lead_approved_at` สำหรับอนุมัติ 2 ขั้น Lead → HR · EMPLOYMENT เพิ่ม `internship_end_date` และ `manpower_type` เป็น NULL ได้ · SYSTEM_SETTING เพิ่ม `internship_months` (seed 4) · รายละเอียดใน feature-summary.md หัวข้อนักศึกษาฝึกงาน · migration `2026_12_21_110000_add_intern_role_and_internship`
 - เพิ่ม (21 ธ.ค.): ผู้ใช้สั่งให้ตัวเลขบนเมนูข้อเสนอแนะหายเมื่อเปิดอ่าน เพิ่มตาราง FEEDBACK_POST_READ ในหมวด F (รวมเป็น 39 ตาราง) · นับเฉพาะกระทู้ open ที่บัญชีนั้นยังไม่เคยเปิด อ่านแล้วไม่นับอีกแม้มีคำตอบใหม่ · ผู้ตั้งกระทู้ถือว่าอ่านแล้ว · กระทู้เดิมทั้งหมดถือว่าทุกบัญชีอ่านแล้ว · migration `2026_12_21_120000_create_feedback_post_reads_table`
 

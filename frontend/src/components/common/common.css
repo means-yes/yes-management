@@ -72,6 +72,84 @@
   background-color: var(--color-orange-bg);
 }
 
+/* ป้าย "นักศึกษาฝึกงาน (Intern)" ใต้ชื่อพนักงาน (รายชื่อพนักงาน หน้าทดลองงาน หน้ารายละเอียด · 21 ธ.ค. 2569) */
+.intern-tag {
+  display: block;
+  font-size: var(--text-xs, 12px);
+  font-weight: 600;
+  color: var(--color-info, var(--text-muted));
+}
+
+/* ================= MenuButton (ปุ่มพร้อมเมนู dropdown) ================= */
+.menu-btn {
+  position: relative;
+  display: inline-flex;
+}
+
+.menu-btn__chevron {
+  width: 14px;
+  height: 14px;
+  margin-left: 8px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s ease;
+}
+
+.menu-btn > button[aria-expanded='true'] .menu-btn__chevron {
+  transform: rotate(180deg);
+}
+
+.menu-btn__list {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: var(--z-drawer);
+  min-width: 100%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.menu-btn__list--right {
+  right: 0;
+}
+
+.menu-btn__list--left {
+  left: 0;
+}
+
+.menu-btn__item {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-btn__item:hover,
+.menu-btn__item:focus-visible {
+  background: var(--bg-subtle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-btn__chevron {
+    transition: none;
+  }
+}
+
 /* ================= ErrorMessage ================= */
 .error-banner {
   display: flex;

@@ -12,6 +12,7 @@ import { DataTable,
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
 import { formatEmployeeDisplayName } from "../../utils/employeeName.js";
+import InternshipsPanel from "./InternshipsPanel.jsx";
 import ProbationHistoryModal from "./ProbationHistoryModal.jsx";
 import ProbationResultModal from "./ProbationResultModal.jsx";
 import "./probation.css";
@@ -102,7 +103,40 @@ function formatDateDDMMYYYY(ymd) {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : ymd
 }
 
+/**
+ * หน้าทดลองงาน: สลับดู "พนักงานทดลองงาน" กับ "นักศึกษาฝึกงาน (Intern)" แยกกัน (ผู้ใช้สั่ง 21 ธ.ค. 2569)
+ * นักศึกษาฝึกงานไม่มีรอบทดลองงาน จึงไม่ปนกับรายการ PROBATION และไม่มีปุ่มบันทึกผลผ่าน / ไม่ผ่าน
+ */
 export default function ProbationPage() {
+  const { t } = useLang();
+  const [view, setView] = useState("probation");
+  const views = [
+    { id: "probation", label: t("probation.viewProbation") },
+    { id: "internship", label: t("probation.viewInternship") },
+  ];
+
+  return (
+    <div className="prb-shell">
+      <div className="prb-view-switch" role="tablist" aria-label={t("probation.viewAria")}>
+        {views.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={view === item.id}
+            className={`prb-tab ${view === item.id ? "prb-tab--active" : ""}`}
+            onClick={() => setView(item.id)}
+          >
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </div>
+      {view === "internship" ? <InternshipsPanel /> : <ProbationTab />}
+    </div>
+  );
+}
+
+function ProbationTab() {
   const { user, role } = useAuth();
   const { t, lang } = useLang();
   const outletCtx = useOutletContext();

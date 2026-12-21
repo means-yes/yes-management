@@ -117,12 +117,17 @@ class EmployeeDetailResource extends JsonResource
                 'manpower_type' => $employment?->manpower_type,
                 'manpower_type_label' => EmployeeOptions::label(EmployeeOptions::MANPOWER_TYPES, $employment?->manpower_type),
                 'contract_end_date' => $employment?->contract_end_date?->format('Y-m-d'),
-                // นักศึกษาฝึกงาน (21 ธ.ค. 2569) · is_intern ใช้เลือกฟอร์มตอนแก้ · วันเริ่มฝึกงาน = start_date
+                // นักศึกษาฝึกงาน (21 ธ.ค. 2569) · is_intern ใช้เลือกฟอร์มตอนแก้
+                // วันเริ่มฝึกงาน = internship_start_date (พนักงานที่แปลงมานับจากวันที่แปลง) · ไม่มีค่าใช้วันเริ่มงาน
                 // internship_duration = {total_days, months, days, label} คำนวณจากวันเริ่มถึงวันสิ้นสุด นับรวมทั้งสองวัน
                 'is_intern' => $this->isIntern(),
-                'internship_start_date' => $this->isIntern() ? $org?->start_date?->format('Y-m-d') : null,
+                'internship_start_date' => $this->isIntern()
+                    ? ($employment?->internship_start_date ?? $org?->start_date)?->format('Y-m-d')
+                    : null,
                 'internship_end_date' => $employment?->internship_end_date?->format('Y-m-d'),
-                'internship_duration' => $this->isIntern() ? InternshipPeriod::duration($org?->start_date, $employment?->internship_end_date) : null,
+                'internship_duration' => $this->isIntern()
+                    ? InternshipPeriod::duration($employment?->internship_start_date ?? $org?->start_date, $employment?->internship_end_date)
+                    : null,
                 'license_no_masked' => SensitiveNumber::mask($employment?->license_no),
                 'work_in_time' => $employment ? substr($employment->work_in_time, 0, 5) : null,
                 'work_out_time' => $employment ? substr($employment->work_out_time, 0, 5) : null,

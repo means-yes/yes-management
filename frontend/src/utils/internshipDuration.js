@@ -1,4 +1,16 @@
 /**
+ * วันสิ้นสุดการฝึกงาน = วันเริ่ม + (จำนวนวัน − 1) นับวันเริ่มเป็นวันที่ 1 สูตรเดียวกับทดลองงานและ Backend (InternshipPeriod::window)
+ * ใช้แสดงตัวอย่างบนหน้าจอก่อนบันทึกเท่านั้น · ค่าจริงคำนวณที่ Backend จาก SYSTEM_SETTING.internship_days ทุกครั้ง
+ * คืนค่าว่างเมื่อยังไม่มีวันเริ่มหรือยังไม่ได้ตั้งจำนวนวัน
+ */
+export function internshipEndDate(startYmd, days) {
+  const count = Number(days)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startYmd || '') || !Number.isInteger(count) || count < 1) return ''
+  const [year, month, day] = startYmd.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day + count - 1)).toISOString().slice(0, 10)
+}
+
+/**
  * คำนวณระยะเวลาฝึกงานจากวันเริ่มและวันสิ้นสุด (YYYY-MM-DD)
  * ใช้ซ้ำได้ทั้งในฟอร์มเพิ่ม นศ.ฝึกงาน ตาราง และหน้ารายละเอียด
  */

@@ -704,6 +704,21 @@ export async function listProbations({
   return queryRecords(records, query, rules)
 }
 
+/**
+ * นักศึกษาฝึกงานในหน้าทดลองงาน แยกจากพนักงานทดลองงาน (GET /v1/probations/internships · ผู้ใช้สั่ง 21 ธ.ค. 2569)
+ * Backend คำนวณสถานะ (in_progress / due_soon / overdue) ตามวันนี้และจำนวนวันแจ้งเตือนของบริษัท
+ * คืน { data: [...], meta: { counts: { all, in_progress, due_soon, overdue }, rules: { internship_days, internship_alert_days } | null } }
+ */
+export async function listInternships({ company_id = '' } = {}) {
+  if (isDevMockEnabled) {
+    await delay()
+    return { data: [], meta: { counts: { all: 0, in_progress: 0, due_soon: 0, overdue: 0 }, rules: null } }
+  }
+  const params = new URLSearchParams({ status: 'all' })
+  if (company_id) params.set('company_id', String(company_id))
+  return api.get(`/v1/probations/internships?${params.toString()}`)
+}
+
 export async function getProbationDetail(id) {
   if (isDevMockEnabled) {
     await delay(120)

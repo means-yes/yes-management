@@ -6004,16 +6004,60 @@
               { "key": "Referer", "value": "{{base_url}}/" }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/employees/internship-period?start_date=2027-01-05&end_date=&company_id=",
+              "raw": "{{base_url}}/api/v1/employees/internship-period?start_date=2027-01-05&company_id=",
               "host": ["{{base_url}}"],
               "path": ["api", "v1", "employees", "internship-period"],
               "query": [
                 { "key": "start_date", "value": "2027-01-05" },
-                { "key": "end_date", "value": "" },
                 { "key": "company_id", "value": "" }
               ]
             },
-            "description": "SA, Admin, HR (Lead และ Employee 403) · company_id ใช้ได้เฉพาะ SA (คนอื่นใช้บริษัทตน) · data = { min_months, start_date, default_end_date, min_end_date, end_date, meets_minimum, duration: { total_days, months, days, label } } · end_date ว่าง = ใช้วันสิ้นสุดค่าเริ่มต้น · นับรวมวันแรกและวันสุดท้าย เช่น 2027-01-05 ถึง 2027-03-31 = 86 วัน \"2 เดือน 27 วัน\" · บริษัทยังไม่ตั้ง internship_months 409 INTERNSHIP_RULES_MISSING (21 ธ.ค. 2569) · ฟอร์มนักศึกษาฝึกงานใช้ POST /employees เดิมโดยส่ง employment.role_code = INTERN, employment_type = paid / unpaid, internship_end_date (ไม่ส่งช่องประเภทพนักงาน ระดับตำแหน่ง อัตรากำลัง วันสิ้นสุดสัญญาจ้าง)"
+            "description": "SA, Admin, HR (Lead และ Employee 403) · company_id ใช้ได้เฉพาะ SA (คนอื่นใช้บริษัทตน) · data = { days, alert_days, start_date, end_date, alert_date, duration: { total_days, months, days, label } } · นับเป็นจำนวนวันแบบเดียวกับทดลองงาน วันเริ่มเป็นวันที่ 1: end_date = start_date + (internship_days − 1) เช่น เริ่ม 2027-01-05 ฝึกงาน 120 วัน สิ้นสุด 2027-05-04 แจ้งเตือนก่อนครบ 20 วัน = 2027-04-14 · บริษัทยังไม่ตั้ง internship_days 409 INTERNSHIP_RULES_MISSING (แก้ 21 ธ.ค. 2569 เดิมเป็นจำนวนเดือน) · ฟอร์มนักศึกษาฝึกงานใช้ POST /employees เดิมโดยส่ง employment.role_code = INTERN, employment_type = paid / unpaid (ไม่ส่งช่องประเภทพนักงาน ระดับตำแหน่ง อัตรากำลัง วันสิ้นสุดสัญญาจ้าง เวลาเข้า-ออกงาน · วันสิ้นสุดการฝึกงานระบบคำนวณเอง ค่าที่ส่งมาไม่ถูกใช้)"
+          },
+          "response": []
+        },
+        {
+          "name": "แปลงเป็นนักศึกษาฝึกงาน / แปลงกลับเป็นพนักงานประจำ",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/10/convert-type",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "employees", "10", "convert-type"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to\": \"intern\",\n  \"internship_start_date\": \"2027-03-01\",\n  \"employment_type\": \"unpaid\",\n  \"reason\": \"รับเข้าฝึกงาน\"\n}"
+            },
+            "description": "SA, Admin, HR (HR และ Admin เฉพาะพนักงานบริษัทตน · Lead, Employee, Intern 403) · แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน (to = intern) หรือแปลงกลับเป็นพนักงานประจำ (to = regular + employee_type เช่น permanent, probationary, contract) เปลี่ยน employee_type และ role ของบัญชี (Employee ↔ Intern) ในครั้งเดียว บันทึก Audit Log (21 ธ.ค. 2569 · test-plan IN11–IN15) · to = intern: internship_start_date ว่าง = วันนี้ (ไม่ก่อนวันเริ่มงานเดิม · นับวันสิ้นสุดจากวันที่แปลง) employment_type ว่าง = unpaid · วันสิ้นสุดคำนวณจาก internship_days · ลบรอบทดลองงานที่ยังไม่บันทึกผล (ไม่สร้างโควตาลา) · to = regular: employee_type ห้ามเป็น intern · response = รายละเอียดพนักงานเหมือน GET /employees/{id} (employment.is_intern, internship_start_date, internship_end_date, internship_duration) · error: 422 CONVERT_ROLE_NOT_ALLOWED (บัญชีไม่ใช่ Employee / Intern), 422 CONVERT_TEAM_LEAD, 422 CONVERT_ALREADY_INTERN, 422 CONVERT_NOT_INTERN, 422 VALIDATION_FAILED (internship_start_date, employee_type), 409 CONVERT_PENDING_LEAVE, 409 EMPLOYEE_RESIGNED, 409 INTERNSHIP_RULES_MISSING"
+          },
+          "response": []
+        },
+        {
+          "name": "นักศึกษาฝึกงานในหน้าทดลองงาน",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/probations/internships?status=all&company_id=",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "probations", "internships"],
+              "query": [
+                { "key": "status", "value": "all" },
+                { "key": "company_id", "value": "" }
+              ]
+            },
+            "description": "SA, Admin, HR (Lead, Employee, Intern 403 · Admin และ HR เห็นเฉพาะบริษัทตน) · รายชื่อนักศึกษาฝึกงานที่ยังทำงานอยู่ แยกจาก GET /probations (21 ธ.ค. 2569 · test-plan IN19) · status = all | in_progress | due_soon | overdue · data[] = { id, employee_code, full_name_th, full_name_en, company_label, team_name, position_name, employment_type_label, start_date, end_date, end_date_calculated, alert_date, alert_days, total_days, days_elapsed, days_left, days_overdue, state, alerted_at } เรียงตามวันสิ้นสุด · ทุกแถวมีวันสิ้นสุด: แถวที่ยังไม่มีค่าที่เก็บไว้ระบบคำนวณให้ = วันเริ่ม + (internship_days − 1) และ end_date_calculated = true · days_elapsed นับวันเริ่มเป็นวันที่ 1 ไม่เกิน total_days (ใช้วาดแถบความคืบหน้าเหมือนทดลองงาน) · meta = { counts: { all, in_progress, due_soon, overdue } (ไม่ขึ้นกับ status), rules: { internship_days, internship_alert_days } | null, server_date } · state คำนวณตอนเรียกจากวันนี้ (Asia/Bangkok) และ internship_alert_days ของบริษัท · เป็น due_soon เมื่อวันนี้ ≥ วันสิ้นสุด − internship_alert_days และ overdue เมื่อเลยวันสิ้นสุด"
           },
           "response": []
         },
