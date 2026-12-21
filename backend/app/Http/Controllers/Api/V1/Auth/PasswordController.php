@@ -8,7 +8,7 @@ use App\Notifications\PasswordChangedNotification;
 use App\Support\AccountSessions;
 use Illuminate\Http\JsonResponse;
 
-/** เปลี่ยนรหัสผ่านเองที่หน้าข้อมูลของฉัน (Feature 1) */
+/** เปลี่ยนรหัสผ่านเองที่หน้าโปรไฟล์ (Feature 1) */
 class PasswordController extends Controller
 {
     public function update(ChangePasswordRequest $request): JsonResponse

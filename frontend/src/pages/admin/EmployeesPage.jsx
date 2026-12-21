@@ -79,6 +79,8 @@ export default function EmployeesPage() {
   const [positions, setPositions] = useState([])
 
   const [showCreateWizard, setShowCreateWizard] = useState(false)
+  const [createMode, setCreateMode] = useState('permanent')
+  const [showCreatePicker, setShowCreatePicker] = useState(false)
   const [createFormDirty, setCreateFormDirty] = useState(false)
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false)
   // ลิงก์ที่ผู้ใช้กดระหว่างกรอกฟอร์ม (เช่น เมนูด้านข้าง) รอไปต่อหลังยืนยันออกจากแบบฟอร์ม
@@ -99,7 +101,7 @@ export default function EmployeesPage() {
           className="btn btn-primary"
           onClick={() => {
             setFeedback(null)
-            setShowCreateWizard(true)
+            setShowCreatePicker(true)
           }}
         >
           {t('employees.addEmployeeBtn')}
@@ -636,6 +638,48 @@ export default function EmployeesPage() {
       </section>
 
       <FormModal
+        open={showCreatePicker && canManage}
+        title={t('employees.addEmployeeBtn')}
+        description={t('employees.chooseCreateTypeDesc')}
+        size="sm"
+        onClose={() => setShowCreatePicker(false)}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '12px' }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setCreateMode('permanent')
+              setShowCreatePicker(false)
+              setShowCreateWizard(true)
+            }}
+          >
+            {t('employees.createPermanentBtn')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setCreateMode('intern')
+              setShowCreatePicker(false)
+              setShowCreateWizard(true)
+            }}
+          >
+            {t('employees.createInternBtn')}
+          </button>
+        </div>
+        <div className="dialog-panel__actions" style={{ marginTop: '16px' }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setShowCreatePicker(false)}
+          >
+            {t('common.cancel')}
+          </button>
+        </div>
+      </FormModal>
+
+      <FormModal
         open={showCreateWizard && canManage}
         size="lg"
         onClose={() => {
@@ -647,6 +691,7 @@ export default function EmployeesPage() {
         }}
       >
         <EmployeeCreateForm
+          mode={createMode}
           isSuperAdmin={isSuperAdmin}
           userCompanyId={user?.company_id}
           companies={companies}

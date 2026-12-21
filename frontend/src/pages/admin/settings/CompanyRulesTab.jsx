@@ -12,7 +12,6 @@ import { ConfirmDialog, ErrorMessage, FormField, SelectDropdown } from '../../..
 const EMPTY_FORM = {
   work_start: '',
   work_end: '',
-  checkin_open_time: '',
   half_day_split: '',
   late_threshold: '',
   late_count_limit: '',
@@ -33,9 +32,6 @@ const CARRY_OVER_PATTERN = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
 function validateForm(values, t) {
   const errors = {}
 
-  if (!TIME_PATTERN.test(values.checkin_open_time)) {
-    errors.checkin_open_time = t('settings.rulesErrCheckinOpen')
-  }
   if (!TIME_PATTERN.test(values.work_start)) {
     errors.work_start = t('settings.rulesErrWorkStart')
   }
@@ -50,9 +46,6 @@ function validateForm(values, t) {
   }
 
   if (Object.keys(errors).length === 0) {
-    if (values.checkin_open_time > values.work_start) {
-      errors.checkin_open_time = t('settings.rulesErrCheckinAfterStart')
-    }
     if (values.late_threshold < values.work_start) {
       errors.late_threshold = t('settings.rulesErrLateBeforeStart')
     }
@@ -181,7 +174,6 @@ export default function CompanyRulesTab({ onSuccess }) {
         setForm({
           work_start: data.work_start ?? '',
           work_end: data.work_end ?? '',
-          checkin_open_time: data.checkin_open_time ?? '',
           half_day_split: data.half_day_split ?? '',
           late_threshold: data.late_threshold ?? '',
           late_count_limit: data.late_count_limit != null ? String(data.late_count_limit) : '',
@@ -270,7 +262,6 @@ export default function CompanyRulesTab({ onSuccess }) {
         company_id: Number(selectedCompanyId),
         work_start: form.work_start,
         work_end: form.work_end,
-        checkin_open_time: form.checkin_open_time,
         half_day_split: form.half_day_split,
         late_threshold: form.late_threshold,
         late_count_limit: Number(form.late_count_limit),
@@ -401,23 +392,6 @@ export default function CompanyRulesTab({ onSuccess }) {
               </FormField>
 
               <FormField
-                label={t('settings.rulesCheckinOpen')}
-                htmlFor={`${idPrefix}-checkin-open`}
-                required
-                error={fieldErrors.checkin_open_time}
-              >
-                <input
-                  id={`${idPrefix}-checkin-open`}
-                  type="time"
-                  className="input-control"
-                  value={form.checkin_open_time}
-                  onChange={(event) => handleFieldChange('checkin_open_time', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.checkin_open_time)}
-                />
-              </FormField>
-
-              <FormField
                 label={t('settings.rulesHalfDaySplit')}
                 htmlFor={`${idPrefix}-half-day`}
                 required
@@ -475,7 +449,6 @@ export default function CompanyRulesTab({ onSuccess }) {
               <div className="settings-info-note">
                 <strong>{t('settings.rulesSummaryPrefix', { company: selectedCompanyLabel })}</strong>{' '}
                 {t('settings.rulesSummaryBody', {
-                  checkinOpen: form.checkin_open_time || '-',
                   workStart: form.work_start,
                   workEnd: form.work_end,
                   lateThreshold: form.late_threshold || '-',

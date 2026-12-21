@@ -66,6 +66,12 @@
   background-color: var(--color-pink-bg);
 }
 
+/* ส้ม: ขาดครึ่งเช้า แยกจากแดง (danger) ของขาดงาน */
+.status-badge--orange {
+  color: var(--color-orange);
+  background-color: var(--color-orange-bg);
+}
+
 /* ================= ErrorMessage ================= */
 .error-banner {
   display: flex;

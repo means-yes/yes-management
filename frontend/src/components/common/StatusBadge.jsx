@@ -1,10 +1,10 @@
 import './common.css'
 
-const VALID_VARIANTS = ['success', 'warning', 'danger', 'info', 'neutral', 'purple', 'teal', 'brown', 'pink']
+const VALID_VARIANTS = ['success', 'warning', 'danger', 'info', 'neutral', 'purple', 'teal', 'brown', 'pink', 'orange']
 
 /**
- * ป้ายสถานะมาตรฐาน 5 ระดับสี (ADR-0005) และสีแยกประเภทคำขอเพิ่มเติม (purple, teal, brown, pink)
- * @param {{ variant?: 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'purple' | 'teal' | 'brown' | 'pink', label?: string, children?: React.ReactNode, showDot?: boolean }} props
+ * ป้ายสถานะมาตรฐาน 5 ระดับสี (ADR-0005) และสีแยกประเภทคำขอเพิ่มเติม (purple, teal, brown, pink) และ orange สำหรับขาดครึ่งเช้า
+ * @param {{ variant?: 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'purple' | 'teal' | 'brown' | 'pink' | 'orange', label?: string, children?: React.ReactNode, showDot?: boolean }} props
  */
 export default function StatusBadge({
   variant = 'neutral',

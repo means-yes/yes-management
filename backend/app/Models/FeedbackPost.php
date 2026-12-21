@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * ER: FEEDBACK_POST · กระทู้ในกระดานข้อเสนอแนะ (Feature 15 · ผู้ดูแลโครงการตัดสิน 17 ธ.ค. 2569)
@@ -42,6 +44,26 @@ class FeedbackPost extends Model
     public function replies(): HasMany
     {
         return $this->hasMany(FeedbackReply::class);
+    }
+
+    /** บัญชีที่เปิดอ่านกระทู้นี้แล้ว (ER: FEEDBACK_POST_READ · 21 ธ.ค. 2569) */
+    public function reads(): HasMany
+    {
+        return $this->hasMany(FeedbackPostRead::class);
+    }
+
+    /** กระทู้ที่บัญชีนี้ยังไม่เคยเปิดอ่าน */
+    public function scopeUnreadBy(Builder $query, User $user): Builder
+    {
+        return $query->whereDoesntHave('reads', fn (Builder $q) => $q->where('user_id', $user->id));
+    }
+
+    /** บันทึกว่าบัญชีนี้อ่านกระทู้แล้ว · อ่านซ้ำไม่เปลี่ยนเวลาที่อ่านครั้งแรก */
+    public function markReadBy(User $user): void
+    {
+        DB::table('feedback_post_reads')->insertOrIgnore([
+            'feedback_post_id' => $this->id, 'user_id' => $user->id, 'read_at' => now(),
+        ]);
     }
 
     public static function isModerator(User $user): bool

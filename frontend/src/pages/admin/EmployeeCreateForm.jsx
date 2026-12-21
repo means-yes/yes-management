@@ -17,6 +17,7 @@ import {
   StepForm,
 } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import { calculateInternshipDuration } from '../../utils/internshipDuration.js'
 import EmployeeQuickFillDialog from './EmployeeQuickFillDialog.jsx'
 import { digitsOnly, parseEmployeeText } from './employeeQuickFill.js'
 
@@ -86,6 +87,7 @@ function createInitialForm(defaultCompanyId) {
     // Step 1
     nationality_type: 'thai',
     nationality: '',
+    university_name: '',
     national_id: '',
     passport_no: '',
     title_prefix: 'นาย',
@@ -123,6 +125,7 @@ function createInitialForm(defaultCompanyId) {
     employment_type: 'รายเดือน',
     manpower_type: 'ใหม่',
     start_date: '',
+    internship_end_date: '',
     contract_end_date: '',
     calendar_id: '',
     work_in_time: '',
@@ -131,6 +134,7 @@ function createInitialForm(defaultCompanyId) {
 }
 
 export default function EmployeeCreateForm({
+  mode = 'permanent',
   isSuperAdmin,
   userCompanyId,
   companies = [],
@@ -140,7 +144,8 @@ export default function EmployeeCreateForm({
   onCreated,
   onDirtyChange,
 }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
+  const isInternMode = mode === 'intern'
   const baseId = useId()
   // ตัวเลือกของฟอร์มมาจาก Backend (GET /v1/employees/options) ไม่ hard-code ในหน้าจอ
   const { options: empOptions, error: optionsError, retry: retryOptions } = useEmployeeOptions()
@@ -437,17 +442,8 @@ export default function EmployeeCreateForm({
 
   function collectStep3Errors() {
     const errors = {}
-    if (
-      form.work_in_time &&
-      companySettings?.checkin_open_time &&
-      companySettings?.work_start &&
-      (form.work_in_time < companySettings.checkin_open_time ||
-        form.work_in_time > companySettings.work_start)
-    ) {
-      errors.work_in_time = t('employees.createForm.errWorkInRange', {
-        open: companySettings.checkin_open_time,
-        start: companySettings.work_start,
-      })
+    if (isInternMode && form.start_date && form.internship_end_date && form.internship_end_date < form.start_date) {
+      errors.internship_end_date = t('employees.createForm.errInternshipEndBeforeStart')
     }
     if (form.work_in_time && form.work_out_time && form.work_out_time <= form.work_in_time) {
       errors.work_out_time = t('employees.createForm.errWorkOutAfterIn')
@@ -484,6 +480,7 @@ export default function EmployeeCreateForm({
         profile: {
           nationality_type: form.nationality_type,
           nationality: isForeign ? (form.nationality.trim() || null) : null,
+          university_name: isInternMode ? (form.university_name.trim() || null) : null,
           title_prefix: form.title_prefix,
           first_name_th: form.first_name_th.trim(),
           last_name_th: form.last_name_th.trim(),
@@ -525,15 +522,17 @@ export default function EmployeeCreateForm({
           location_id: null,
           work_place: form.work_place,
           require_attendance: form.work_place === 'wfh' ? false : Boolean(form.require_attendance),
-          job_level: form.job_level.trim(),
+          job_level: isInternMode ? null : form.job_level.trim(),
           start_date: form.start_date,
         },
         employment: {
           calendar_id: form.calendar_id ? Number(form.calendar_id) : null,
-          employee_type: form.employee_type,
-          employment_type: form.employment_type,
-          manpower_type: form.manpower_type,
-          contract_end_date: form.contract_end_date || null,
+          role: isInternMode ? 'INTERN' : undefined,
+          employee_type: isInternMode ? 'intern' : form.employee_type,
+          employment_type: isInternMode ? (form.employment_type === 'unpaid' ? 'unpaid' : 'paid') : form.employment_type,
+          manpower_type: isInternMode ? null : form.manpower_type,
+          contract_end_date: isInternMode ? null : (form.contract_end_date || null),
+          internship_end_date: isInternMode ? (form.internship_end_date || null) : null,
           license_no: form.license_no.trim() || null,
           work_in_time: form.work_in_time,
           work_out_time: form.work_out_time,
@@ -782,6 +781,23 @@ export default function EmployeeCreateForm({
                 placeholder={t('employees.createForm.licenseNoPlaceholder')}
               />
             </FormField>
+
+            {isInternMode && (
+              <FormField
+                label={t('employees.createForm.universityName')}
+                htmlFor={`${baseId}-univ`}
+                error={fieldErrors.university_name}
+              >
+                <input
+                  id={`${baseId}-univ`}
+                  type="text"
+                  className="input-control"
+                  value={form.university_name}
+                  onChange={(e) => updateField('university_name', e.target.value)}
+                  placeholder={t('employees.createForm.universityNamePlaceholder')}
+                />
+              </FormField>
+            )}
           </div>
         </div>
       ),
@@ -1176,20 +1192,22 @@ export default function EmployeeCreateForm({
               </SelectDropdown>
             </FormField>
 
-            <FormField label={t('employees.createForm.employeeType')} htmlFor={`${baseId}-emptype`} error={fieldErrors.employee_type}>
-              <SelectDropdown
-                id={`${baseId}-emptype`}
-                className="input-control"
-                value={form.employee_type}
-                onChange={(e) => updateField('employee_type', e.target.value)}
-              >
-                {EMPLOYEE_TYPE_OPTIONS.map((type) => (
-                  <option key={type} value={type}>
-                    {optionText('employee_types', type)}
-                  </option>
-                ))}
-              </SelectDropdown>
-            </FormField>
+            {!isInternMode && (
+              <FormField label={t('employees.createForm.employeeType')} htmlFor={`${baseId}-emptype`} error={fieldErrors.employee_type}>
+                <SelectDropdown
+                  id={`${baseId}-emptype`}
+                  className="input-control"
+                  value={form.employee_type}
+                  onChange={(e) => updateField('employee_type', e.target.value)}
+                >
+                  {EMPLOYEE_TYPE_OPTIONS.map((type) => (
+                    <option key={type} value={type}>
+                      {optionText('employee_types', type)}
+                    </option>
+                  ))}
+                </SelectDropdown>
+              </FormField>
+            )}
 
             <FormField label={t('employees.createForm.startDate')} htmlFor={`${baseId}-start`} error={fieldErrors.start_date}>
               <DateInput
@@ -1200,50 +1218,88 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label={t('employees.createForm.jobLevel')} htmlFor={`${baseId}-level`}>
-              <SelectDropdown
-                id={`${baseId}-level`}
-                className="input-control"
-                value={form.job_level}
-                onChange={(e) => updateField('job_level', e.target.value)}
+            {isInternMode && (
+              <FormField
+                label={t('employees.createForm.internshipEndDate')}
+                htmlFor={`${baseId}-intern-end`}
+                error={fieldErrors.internship_end_date}
+                helperText={
+                  calculateInternshipDuration(form.start_date, form.internship_end_date, lang)?.label
+                    ? `${t('employees.createForm.internshipDurationPreview')}: ${calculateInternshipDuration(form.start_date, form.internship_end_date, lang).label}`
+                    : undefined
+                }
               >
-                {JOB_LEVEL_OPTIONS.map((level) => (
-                  <option key={level} value={level}>
-                    {optionText('job_levels', level)}
-                  </option>
-                ))}
-              </SelectDropdown>
-            </FormField>
+                <DateInput
+                  id={`${baseId}-intern-end`}
+                  className="input-control"
+                  value={form.internship_end_date}
+                  onChange={(e) => updateField('internship_end_date', e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.internship_end_date)}
+                />
+              </FormField>
+            )}
 
-            <FormField label={t('employees.createForm.employmentAndManpower')} htmlFor={`${baseId}-empmode`}>
-              <div className="emp-address-grid">
+            {!isInternMode && (
+              <FormField label={t('employees.createForm.jobLevel')} htmlFor={`${baseId}-level`}>
+                <SelectDropdown
+                  id={`${baseId}-level`}
+                  className="input-control"
+                  value={form.job_level}
+                  onChange={(e) => updateField('job_level', e.target.value)}
+                >
+                  {JOB_LEVEL_OPTIONS.map((level) => (
+                    <option key={level} value={level}>
+                      {optionText('job_levels', level)}
+                    </option>
+                  ))}
+                </SelectDropdown>
+              </FormField>
+            )}
+
+            {isInternMode ? (
+              <FormField label={t('employees.createForm.employmentTypeAria')} htmlFor={`${baseId}-empmode`}>
                 <SelectDropdown
                   id={`${baseId}-empmode`}
                   className="input-control"
-                  value={form.employment_type}
+                  value={form.employment_type === 'unpaid' ? 'unpaid' : 'paid'}
                   onChange={(e) => updateField('employment_type', e.target.value)}
                   aria-label={t('employees.createForm.employmentTypeAria')}
                 >
-                  {EMPLOYMENT_TYPE_OPTIONS.map((type) => (
-                    <option key={type} value={type}>
-                      {optionText('employment_types', type)}
-                    </option>
-                  ))}
+                  <option value="paid">{t('employees.createForm.internPaid')}</option>
+                  <option value="unpaid">{t('employees.createForm.internUnpaid')}</option>
                 </SelectDropdown>
-                <SelectDropdown
-                  className="input-control"
-                  value={form.manpower_type}
-                  onChange={(e) => updateField('manpower_type', e.target.value)}
-                  aria-label={t('employees.createForm.manpowerTypeAria')}
-                >
-                  {MANPOWER_TYPE_OPTIONS.map((m) => (
-                    <option key={m} value={m}>
-                      {optionText('manpower_types', m)}
-                    </option>
-                  ))}
-                </SelectDropdown>
-              </div>
-            </FormField>
+              </FormField>
+            ) : (
+              <FormField label={t('employees.createForm.employmentAndManpower')} htmlFor={`${baseId}-empmode`}>
+                <div className="emp-address-grid">
+                  <SelectDropdown
+                    id={`${baseId}-empmode`}
+                    className="input-control"
+                    value={form.employment_type}
+                    onChange={(e) => updateField('employment_type', e.target.value)}
+                    aria-label={t('employees.createForm.employmentTypeAria')}
+                  >
+                    {EMPLOYMENT_TYPE_OPTIONS.map((type) => (
+                      <option key={type} value={type}>
+                        {optionText('employment_types', type)}
+                      </option>
+                    ))}
+                  </SelectDropdown>
+                  <SelectDropdown
+                    className="input-control"
+                    value={form.manpower_type}
+                    onChange={(e) => updateField('manpower_type', e.target.value)}
+                    aria-label={t('employees.createForm.manpowerTypeAria')}
+                  >
+                    {MANPOWER_TYPE_OPTIONS.map((m) => (
+                      <option key={m} value={m}>
+                        {optionText('manpower_types', m)}
+                      </option>
+                    ))}
+                  </SelectDropdown>
+                </div>
+              </FormField>
+            )}
 
             <FormField
               label={t('employees.createForm.location')}
@@ -1361,13 +1417,15 @@ export default function EmployeeCreateForm({
               />
             </FormField>
 
-            <FormField label={t('employees.createForm.contractEndDate')} htmlFor={`${baseId}-cend`}>
-              <DateInput
-                id={`${baseId}-cend`}
-                value={form.contract_end_date}
-                onChange={(e) => updateField('contract_end_date', e.target.value)}
-              />
-            </FormField>
+            {!isInternMode && (
+              <FormField label={t('employees.createForm.contractEndDate')} htmlFor={`${baseId}-cend`}>
+                <DateInput
+                  id={`${baseId}-cend`}
+                  value={form.contract_end_date}
+                  onChange={(e) => updateField('contract_end_date', e.target.value)}
+                />
+              </FormField>
+            )}
           </div>
 
           {companySettings && (

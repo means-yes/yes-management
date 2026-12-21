@@ -63,8 +63,9 @@ export default function LeaveRequestForm({
   // กติกาเวลาของบริษัทจาก GET /me/leaves meta.leave_time_rules { work_start, work_end, half_day_split, hours_per_day }
   timeRules = null,
 }) {
-  const { user } = useAuth()
+  const { user, role } = useAuth()
   const { t, lang } = useLang()
+  const isInternRole = role === 'INTERN'
   const rawGender = user?.gender ?? user?.employee?.gender ?? user?.profile?.gender ?? ''
   const normalizedGender = String(rawGender).trim().toLowerCase()
   const isExplicitlyNonFemale =
@@ -73,10 +74,25 @@ export default function LeaveRequestForm({
     normalizedGender !== 'f' &&
     normalizedGender !== 'หญิง'
 
-  const availableLeaveTypes = useMemo(
-    () => (isExplicitlyNonFemale ? leaveTypes.filter((lt) => !isMaternityLeaveType(lt)) : leaveTypes),
-    [leaveTypes, isExplicitlyNonFemale],
-  )
+  const availableLeaveTypes = useMemo(() => {
+    let list = isExplicitlyNonFemale ? leaveTypes.filter((lt) => !isMaternityLeaveType(lt)) : leaveTypes
+    if (isInternRole) {
+      const unpaid = list.filter((lt) => {
+        const name = String(lt?.name || '').toLowerCase()
+        const code = String(lt?.code || '').toLowerCase()
+        return (
+          lt?.is_paid === false ||
+          Number(lt?.paid_days_per_year) === 0 ||
+          name.includes('ไม่รับค่าจ้าง') ||
+          name.includes('unpaid') ||
+          name.includes('without pay') ||
+          code.includes('unpaid')
+        )
+      })
+      if (unpaid.length > 0) list = unpaid
+    }
+    return list
+  }, [leaveTypes, isExplicitlyNonFemale, isInternRole])
   // ลาครึ่งวันกลับไม่ทัน: ฟอร์มนี้ยื่นเต็มวันแทนใบครึ่งวันเดิม (initialValues.replaces_leave_id)
   const replacesLeaveId = initialValues?.replaces_leave_id ?? null
   const replaceCredit = Number(initialValues?.replace_credit || 0)
