@@ -329,7 +329,6 @@ function validateSystemSettingsPayload(payload) {
   if (!payload.company_id) errors.company_id = ['กรุณาเลือกบริษัท']
 
   const timeFields = [
-    ['checkin_open_time', 'กรุณาระบุเวลาเปิดรับการลงเวลาเข้างานรูปแบบ HH:mm'],
     ['work_start', 'กรุณาระบุเวลาเข้างานรูปแบบ HH:mm'],
     ['late_threshold', 'กรุณาระบุเกณฑ์เวลาขาดครึ่งเช้ารูปแบบ HH:mm'],
     ['half_day_split', 'กรุณาระบุเวลาแบ่งครึ่งวันรูปแบบ HH:mm'],
@@ -343,9 +342,6 @@ function validateSystemSettingsPayload(payload) {
   }
 
   if (Object.keys(errors).length === 0) {
-    if (payload.checkin_open_time > payload.work_start) {
-      errors.checkin_open_time = ['เวลาเปิดรับการลงเวลาต้องไม่ช้ากว่าเวลาเข้างาน']
-    }
     if (payload.late_threshold < payload.work_start) {
       errors.late_threshold = ['เกณฑ์ขาดครึ่งเช้าต้องไม่ก่อนเวลาเข้างาน']
     }

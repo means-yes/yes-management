@@ -23,7 +23,7 @@ const GENERAL_ROLE_OPTIONS = [ROLES.EMP, ROLES.LEAD]
 const ALL_ROLE_OPTIONS = [ROLES.SA, ROLES.ADMIN, ROLES.HR, ROLES.LEAD, ROLES.EMP]
 
 // ลำดับ role จากสูงไปต่ำ ใช้เรียงรายชื่อในหน้าต่างกำหนด Role ระดับสูง (ตรงกับลำดับของตารางที่ Backend เรียงให้)
-const ROLE_RANK = { SA: 1, ADMIN: 2, HR: 3, LEAD: 4, EMP: 5 }
+const ROLE_RANK = { SA: 1, ADMIN: 2, HR: 3, LEAD: 4, EMP: 5, INTERN: 6 }
 
 /** ข้อความค้นหา: ชื่อ รหัสพนักงาน อีเมล และบริษัท ไม่สนตัวพิมพ์เล็กใหญ่ */
 function matchesAccount(account, query) {
@@ -678,7 +678,7 @@ export default function UsersPage() {
       position_equivalent: 'Team Lead',
       scope: 'Own Data and Own Team',
       permissions_summary:
-        'Everything an Employee can do · View own team attendance, leave and Dashboard · Cannot approve requests',
+        'Everything an Employee can do · View own team attendance, leave and Dashboard · Approve intern leave requests (Step 1)',
     },
     // ชื่อ role ในฐานข้อมูลเป็น "Employee (พนักงาน)" จึงใช้ชื่อภาษาอังกฤษแทนเมื่ออยู่หน้าภาษาอังกฤษ
     EMP: {
@@ -686,6 +686,12 @@ export default function UsersPage() {
       position_equivalent: 'Employee',
       scope: 'Own Data and Company Overview',
       permissions_summary: 'Check-in/out, submit leave & time correction requests, view own profile and assets',
+    },
+    INTERN: {
+      name: 'Intern',
+      position_equivalent: 'Intern',
+      scope: 'Own Data Only',
+      permissions_summary: 'Check-in/out, submit leave without pay requests (2-step Lead -> HR approval), view own profile and assets',
     },
   }
 

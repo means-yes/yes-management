@@ -256,7 +256,6 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
               htmlFor={`${baseId}-in`}
               required
               error={firstError(fieldErrors.work_in_time)}
-              helperText={settings?.checkin_open_time && settings?.work_start ? t('employees.rehire.workInHelper', { open: settings.checkin_open_time, start: settings.work_start }) : undefined}
             >
               <input
                 id={`${baseId}-in`}

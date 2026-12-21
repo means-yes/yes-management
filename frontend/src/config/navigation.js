@@ -7,6 +7,7 @@ export const ROLES = {
   HR: 'HR',
   LEAD: 'LEAD',
   EMP: 'EMP',
+  INTERN: 'INTERN',
 }
 
 export const ROLE_LABELS = {
@@ -15,11 +16,12 @@ export const ROLE_LABELS = {
   HR: 'HR · Manager',
   LEAD: 'Lead · Team Lead',
   EMP: 'Employee',
+  INTERN: 'Intern',
 }
 
 export const ADMIN_VIEW_ROLES = [ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 
-const ALL_ROLES = [ROLES.EMP, ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
+const ALL_ROLES = [ROLES.INTERN, ROLES.EMP, ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const LEAD_UP = [ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const HR_UP = [ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const ADMIN_UP = [ROLES.ADMIN, ROLES.SA]

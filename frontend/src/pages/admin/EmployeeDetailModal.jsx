@@ -484,18 +484,6 @@ function EmployeeDetailModalContent({
 
     // ไม่บังคับกรอกเหมือนฟอร์มเพิ่มพนักงาน (16 ธ.ค. 2569) ตรวจเฉพาะเวลาเข้า-ออกงานที่ระบบใช้คำนวณ
     const errors = {}
-    if (
-      companySettings?.checkin_open_time &&
-      companySettings?.work_start &&
-      form.work_in_time &&
-      (form.work_in_time < companySettings.checkin_open_time ||
-        form.work_in_time > companySettings.work_start)
-    ) {
-      errors.work_in_time = t('employees.detailModal.errWorkInRange', {
-        open: companySettings.checkin_open_time,
-        start: companySettings.work_start,
-      })
-    }
     if (form.work_in_time && form.work_out_time && form.work_out_time <= form.work_in_time) {
       errors.work_out_time = t('employees.createForm.errWorkOutAfterIn')
     }
