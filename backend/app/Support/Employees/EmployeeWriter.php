@@ -433,10 +433,15 @@ class EmployeeWriter
             // ฟอร์มนักศึกษาฝึกงานไม่มีอัตรากำลังและวันสิ้นสุดสัญญาจ้าง (NULL) แต่มีวันสิ้นสุดการฝึกงาน (21 ธ.ค. 2569)
             'manpower_type' => $employment['manpower_type'] ?? null,
             'contract_end_date' => $employment['contract_end_date'] ?? null,
+            'internship_start_date' => $employment['internship_start_date'] ?? null,
             'internship_end_date' => $employment['internship_end_date'] ?? null,
             'work_in_time' => $employment['work_in_time'].':00',
             'work_out_time' => $employment['work_out_time'].':00',
         ]);
+        // วันสิ้นสุดการฝึกงานเปลี่ยน (แก้วันเริ่มงานของ Intern) ให้แจ้งเตือน HR ได้อีกครั้ง แบบเดียวกับ ProbationManager::reschedule
+        if ($model->isDirty('internship_end_date')) {
+            $model->internship_alerted_at = null;
+        }
         if (array_key_exists('license_no', $employment) && $employment['license_no'] !== null) {
             $model->license_no = $employment['license_no'];
         }

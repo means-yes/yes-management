@@ -18,7 +18,8 @@ class Employment extends Model
 
     protected $fillable = [
         'employee_id', 'supervisor_id', 'calendar_id', 'employee_type', 'employment_type', 'manpower_type',
-        'contract_end_date', 'internship_end_date', 'license_no', 'work_in_time', 'work_out_time',
+        'contract_end_date', 'internship_start_date', 'internship_end_date', 'internship_alerted_at',
+        'license_no', 'work_in_time', 'work_out_time',
     ];
 
     protected $hidden = ['license_no'];
@@ -27,7 +28,9 @@ class Employment extends Model
     {
         return [
             'contract_end_date' => 'date:Y-m-d',
+            'internship_start_date' => 'date:Y-m-d',
             'internship_end_date' => 'date:Y-m-d',
+            'internship_alerted_at' => 'datetime',
             'license_no' => 'encrypted',
         ];
     }

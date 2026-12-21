@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Employees\InternshipAlerts;
 use App\Support\Employees\ResignationService;
 use App\Support\Holidays\CalendarRollover;
 use App\Support\Probation\ProbationAlerts;
@@ -35,6 +36,15 @@ Artisan::command('probation:send-alerts', function () {
 })->purpose('ส่งอีเมลแจ้ง HR ก่อนครบทดลองงาน (คนไทย 20 วัน คนต่างชาติช่วงแรก 5 วัน ตามค่าในตั้งค่าระบบ)');
 
 Schedule::command('probation:send-alerts')->dailyAt('08:00');
+
+// นักศึกษาฝึกงาน: แจ้ง HR เมื่อใกล้ครบกำหนดฝึกงาน กลไกเดียวกับทดลองงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 · อีเมลส่งผ่าน queue ต้องรัน queue:listen)
+Artisan::command('internships:send-alerts', function () {
+    foreach (InternshipAlerts::send(now()) as $line) {
+        $this->info($line);
+    }
+})->purpose('ส่งอีเมลแจ้ง HR ก่อนนักศึกษาฝึกงานครบกำหนด (ตามจำนวนวันแจ้งเตือนในตั้งค่าระบบ)');
+
+Schedule::command('internships:send-alerts')->dailyAt('08:05');
 
 // Feature 3 · คำขอลาออกที่ CEO อนุมัติแล้ว: บัญชีใช้ได้ถึงวันที่มีผล 23:59:59 แล้วบันทึกลาออกจริง (18 ธ.ค. 2569)
 // รันทุกนาทีเพื่อให้ปิดบัญชีทันทีหลังเที่ยงคืน และตามเก็บรอบที่ scheduler หยุดไป

@@ -112,6 +112,19 @@
   cursor: pointer;
 }
 
+/* สลับมุมมองหน้าทดลองงาน: พนักงานทดลองงาน / นักศึกษาฝึกงาน (21 ธ.ค. 2569) */
+.prb-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.prb-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* ================= Due-Soon Alert Banner ================= */
 .prb-alert-banner {
   background: var(--color-warning-bg);

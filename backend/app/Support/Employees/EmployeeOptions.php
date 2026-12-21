@@ -70,6 +70,17 @@ class EmployeeOptions
         );
     }
 
+    /**
+     * ประเภทพนักงานที่เลือกได้จากช่องประเภทพนักงาน (ไม่รวมนักศึกษาฝึกงาน · 21 ธ.ค. 2569)
+     * นักศึกษาฝึกงานมาจากฟอร์มเพิ่มนักศึกษาฝึกงาน หรือการแปลงประเภทเท่านั้น เพราะต้องเปลี่ยน role และคำนวณวันฝึกงานพร้อมกัน
+     *
+     * @return list<string>
+     */
+    public static function regularEmployeeTypes(): array
+    {
+        return array_values(array_diff(array_keys(self::EMPLOYEE_TYPES), ['intern']));
+    }
+
     public static function label(array $list, ?string $value): ?string
     {
         return $value === null ? null : ($list[$value] ?? $value);

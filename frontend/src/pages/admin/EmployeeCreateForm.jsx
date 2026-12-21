@@ -17,7 +17,7 @@ import {
   StepForm,
 } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
-import { calculateInternshipDuration } from '../../utils/internshipDuration.js'
+import { calculateInternshipDuration, internshipEndDate } from '../../utils/internshipDuration.js'
 import EmployeeQuickFillDialog from './EmployeeQuickFillDialog.jsx'
 import { digitsOnly, parseEmployeeText } from './employeeQuickFill.js'
 
@@ -117,19 +117,14 @@ function createInitialForm(defaultCompanyId) {
     company_id: defaultCompanyId ? String(defaultCompanyId) : '',
     team_id: '',
     position_id: '',
-    job_level: 'พนักงาน',
     // สถานที่ทำงานเริ่มต้นที่บริษัทที่สังกัดเสมอ
     work_place: 'office',
     require_attendance: true,
     employee_type: 'พนักงานทดลองงาน',
     employment_type: 'รายเดือน',
-    manpower_type: 'ใหม่',
     start_date: '',
-    internship_end_date: '',
     contract_end_date: '',
     calendar_id: '',
-    work_in_time: '',
-    work_out_time: '',
   }
 }
 
@@ -152,10 +147,8 @@ export default function EmployeeCreateForm({
   const NATIONALITY_OPTIONS = empOptions.nationality_types
   const TITLE_PREFIX_OPTIONS = empOptions.title_prefixes.map((o) => o.value)
   const GENDER_OPTIONS = empOptions.genders
-  const JOB_LEVEL_OPTIONS = empOptions.job_levels.map((o) => o.label)
-  const EMPLOYEE_TYPE_OPTIONS = empOptions.employee_types.map((o) => o.label)
-  const EMPLOYMENT_TYPE_OPTIONS = empOptions.employment_types.map((o) => o.label)
-  const MANPOWER_TYPE_OPTIONS = empOptions.manpower_types.map((o) => o.label)
+  // นักศึกษาฝึกงานเพิ่มจากฟอร์มนักศึกษาฝึกงาน หรือแปลงประเภทที่หน้าแก้ไข จึงไม่อยู่ในช่องประเภทพนักงาน (21 ธ.ค. 2569)
+  const EMPLOYEE_TYPE_OPTIONS = empOptions.employee_types.filter((o) => o.value !== 'intern').map((o) => o.label)
   // ค่าในฟอร์มเป็นชื่อไทย (label) ที่แปลงเป็นรหัสตอนส่ง · แสดงผลเป็น text ตามภาษาที่เลือก
   const optionText = (list, label) => empOptions[list].find((o) => o.label === label)?.text || label
   const defaultCompanyId = isSuperAdmin
@@ -178,6 +171,9 @@ export default function EmployeeCreateForm({
   const [companySettings, setCompanySettings] = useState(null)
   const [calendars, setCalendars] = useState([])
   const [loadingCompanyConfig, setLoadingCompanyConfig] = useState(() => Boolean(defaultCompanyId))
+  // วันสิ้นสุดการฝึกงานตัวอย่างของนักศึกษาฝึกงาน: วันเริ่ม + จำนวนวันฝึกงานของบริษัท (Backend คำนวณค่าจริงตอนบันทึก)
+  const internshipEnd = isInternMode ? internshipEndDate(form.start_date, companySettings?.internship_days) : ''
+  const internshipPreview = internshipEnd ? calculateInternshipDuration(form.start_date, internshipEnd, lang) : null
 
   const selectedCompany = useMemo(
     () => companies.find((c) => String(c.id) === String(form.company_id)) || null,
@@ -214,8 +210,6 @@ export default function EmployeeCreateForm({
         setForm((prev) => ({
           ...prev,
           calendar_id: defaultCal ? String(defaultCal.id) : '',
-          work_in_time: settings?.work_start || prev.work_in_time,
-          work_out_time: settings?.work_end || prev.work_out_time,
         }))
       })
       .catch(() => {
@@ -442,12 +436,7 @@ export default function EmployeeCreateForm({
 
   function collectStep3Errors() {
     const errors = {}
-    if (isInternMode && form.start_date && form.internship_end_date && form.internship_end_date < form.start_date) {
-      errors.internship_end_date = t('employees.createForm.errInternshipEndBeforeStart')
-    }
-    if (form.work_in_time && form.work_out_time && form.work_out_time <= form.work_in_time) {
-      errors.work_out_time = t('employees.createForm.errWorkOutAfterIn')
-    }
+    // วันสิ้นสุดการฝึกงานคำนวณจากวันเริ่ม จึงไม่มีกรณีสิ้นสุดก่อนเริ่ม · บริษัทที่ยังไม่ตั้งจำนวนวันฝึกงานให้ Backend แจ้งตอนบันทึก
 
     return errors
   }
@@ -495,7 +484,8 @@ export default function EmployeeCreateForm({
         },
         account: {
           email: form.email.trim(),
-          role_code: form.role_code,
+          // ฟอร์มนักศึกษาฝึกงานได้บัญชี role Intern เสมอ (แก้ 21 ธ.ค. 2569 เดิมส่ง EMP จึงเกิด Intern ที่ role เป็น Employee)
+          role_code: isInternMode ? 'INTERN' : form.role_code,
         },
         contact: {
           work_phone: selectedCompany?.phone || '',
@@ -522,20 +512,20 @@ export default function EmployeeCreateForm({
           location_id: null,
           work_place: form.work_place,
           require_attendance: form.work_place === 'wfh' ? false : Boolean(form.require_attendance),
-          job_level: isInternMode ? null : form.job_level.trim(),
+          // ไม่มีช่องระดับตำแหน่งในฟอร์มเพิ่มพนักงานแล้ว (21 ธ.ค. 2569) ไม่ส่งค่า (ชั้น API จะไม่แปลงเป็น staff) Backend รับค่าว่างได้
+          job_level: undefined,
           start_date: form.start_date,
         },
         employment: {
           calendar_id: form.calendar_id ? Number(form.calendar_id) : null,
           role: isInternMode ? 'INTERN' : undefined,
           employee_type: isInternMode ? 'intern' : form.employee_type,
-          employment_type: isInternMode ? (form.employment_type === 'unpaid' ? 'unpaid' : 'paid') : form.employment_type,
-          manpower_type: isInternMode ? null : form.manpower_type,
+          // พนักงานประจำไม่ส่งประเภทการจ้างงานและอัตรากำลัง: Backend เติมค่าตั้งต้น (รายเดือน / ใหม่) ตอนบันทึก
+          employment_type: isInternMode ? (form.employment_type === 'unpaid' ? 'unpaid' : 'paid') : undefined,
+          manpower_type: isInternMode ? null : undefined,
           contract_end_date: isInternMode ? null : (form.contract_end_date || null),
-          internship_end_date: isInternMode ? (form.internship_end_date || null) : null,
           license_no: form.license_no.trim() || null,
-          work_in_time: form.work_in_time,
-          work_out_time: form.work_out_time,
+          // ไม่ส่งเวลาเข้า-ออกงาน: Backend เติมจากตั้งค่าระบบของบริษัท (work_start / work_end ที่ CEO กำหนด) ตอนบันทึก
         },
       }
 
@@ -840,11 +830,12 @@ export default function EmployeeCreateForm({
                 <SelectDropdown
                   id={`${baseId}-role`}
                   className="input-control"
-                  value={form.role_code}
+                  value={isInternMode ? 'INTERN' : form.role_code}
+                  disabled={isInternMode}
                   onChange={(e) => updateField('role_code', e.target.value)}
                   aria-invalid={Boolean(fieldErrors.role_code)}
                 >
-                  {CREATE_ACCOUNT_ROLE_OPTIONS.map((opt) => (
+                  {(isInternMode ? [{ value: 'INTERN' }] : CREATE_ACCOUNT_ROLE_OPTIONS).map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {t(`roles.${opt.value}`)}
                     </option>
@@ -1192,6 +1183,53 @@ export default function EmployeeCreateForm({
               </SelectDropdown>
             </FormField>
 
+            <FormField label={t('employees.createForm.startDate')} htmlFor={`${baseId}-start`} error={fieldErrors.start_date}>
+              <DateInput
+                id={`${baseId}-start`}
+                value={form.start_date}
+                onChange={(e) => updateField('start_date', e.target.value)}
+                aria-invalid={Boolean(fieldErrors.start_date)}
+              />
+            </FormField>
+
+            {/* วันเริ่มงานกับวันสิ้นสุดสัญญาจ้างอยู่คู่กัน (21 ธ.ค. 2569) */}
+            {!isInternMode && (
+              <FormField label={t('employees.createForm.contractEndDate')} htmlFor={`${baseId}-cend`}>
+                <DateInput
+                  id={`${baseId}-cend`}
+                  value={form.contract_end_date}
+                  onChange={(e) => updateField('contract_end_date', e.target.value)}
+                />
+              </FormField>
+            )}
+
+            {/* วันสิ้นสุดการฝึกงานคำนวณอัตโนมัติ เหมือนทดลองงาน (21 ธ.ค. 2569): วันเริ่ม + จำนวนวันฝึกงานของบริษัท · แก้เองไม่ได้ */}
+            {isInternMode && (
+              <FormField
+                label={t('employees.createForm.internshipEndDate')}
+                htmlFor={`${baseId}-intern-end`}
+                error={fieldErrors.internship_end_date}
+                helperText={
+                  companySettings && companySettings.internship_days == null
+                    ? t('employees.createForm.internshipDaysMissing')
+                    : internshipPreview
+                      ? `${t('employees.createForm.internshipEndAutoHelper', { days: companySettings.internship_days })} · ${internshipPreview.label}`
+                      : companySettings
+                        ? t('employees.createForm.internshipEndAutoHelper', { days: companySettings.internship_days })
+                        : undefined
+                }
+              >
+                <DateInput
+                  id={`${baseId}-intern-end`}
+                  value={internshipEnd}
+                  disabled
+                  onChange={() => {}}
+                  aria-invalid={Boolean(fieldErrors.internship_end_date)}
+                />
+              </FormField>
+            )}
+
+            {/* ประเภทพนักงานอยู่ตำแหน่งเดิมของระดับตำแหน่ง (ช่องระดับตำแหน่งถูกนำออก · 21 ธ.ค. 2569) */}
             {!isInternMode && (
               <FormField label={t('employees.createForm.employeeType')} htmlFor={`${baseId}-emptype`} error={fieldErrors.employee_type}>
                 <SelectDropdown
@@ -1209,54 +1247,8 @@ export default function EmployeeCreateForm({
               </FormField>
             )}
 
-            <FormField label={t('employees.createForm.startDate')} htmlFor={`${baseId}-start`} error={fieldErrors.start_date}>
-              <DateInput
-                id={`${baseId}-start`}
-                value={form.start_date}
-                onChange={(e) => updateField('start_date', e.target.value)}
-                aria-invalid={Boolean(fieldErrors.start_date)}
-              />
-            </FormField>
-
+            {/* พนักงานประจำไม่มีช่องประเภทการจ้างงาน / อัตรากำลัง (21 ธ.ค. 2569) Backend เติม รายเดือน / ใหม่ ให้ · นักศึกษาฝึกงานยังเลือกได้รับ / ไม่ได้รับค่าจ้าง */}
             {isInternMode && (
-              <FormField
-                label={t('employees.createForm.internshipEndDate')}
-                htmlFor={`${baseId}-intern-end`}
-                error={fieldErrors.internship_end_date}
-                helperText={
-                  calculateInternshipDuration(form.start_date, form.internship_end_date, lang)?.label
-                    ? `${t('employees.createForm.internshipDurationPreview')}: ${calculateInternshipDuration(form.start_date, form.internship_end_date, lang).label}`
-                    : undefined
-                }
-              >
-                <DateInput
-                  id={`${baseId}-intern-end`}
-                  className="input-control"
-                  value={form.internship_end_date}
-                  onChange={(e) => updateField('internship_end_date', e.target.value)}
-                  aria-invalid={Boolean(fieldErrors.internship_end_date)}
-                />
-              </FormField>
-            )}
-
-            {!isInternMode && (
-              <FormField label={t('employees.createForm.jobLevel')} htmlFor={`${baseId}-level`}>
-                <SelectDropdown
-                  id={`${baseId}-level`}
-                  className="input-control"
-                  value={form.job_level}
-                  onChange={(e) => updateField('job_level', e.target.value)}
-                >
-                  {JOB_LEVEL_OPTIONS.map((level) => (
-                    <option key={level} value={level}>
-                      {optionText('job_levels', level)}
-                    </option>
-                  ))}
-                </SelectDropdown>
-              </FormField>
-            )}
-
-            {isInternMode ? (
               <FormField label={t('employees.createForm.employmentTypeAria')} htmlFor={`${baseId}-empmode`}>
                 <SelectDropdown
                   id={`${baseId}-empmode`}
@@ -1268,36 +1260,6 @@ export default function EmployeeCreateForm({
                   <option value="paid">{t('employees.createForm.internPaid')}</option>
                   <option value="unpaid">{t('employees.createForm.internUnpaid')}</option>
                 </SelectDropdown>
-              </FormField>
-            ) : (
-              <FormField label={t('employees.createForm.employmentAndManpower')} htmlFor={`${baseId}-empmode`}>
-                <div className="emp-address-grid">
-                  <SelectDropdown
-                    id={`${baseId}-empmode`}
-                    className="input-control"
-                    value={form.employment_type}
-                    onChange={(e) => updateField('employment_type', e.target.value)}
-                    aria-label={t('employees.createForm.employmentTypeAria')}
-                  >
-                    {EMPLOYMENT_TYPE_OPTIONS.map((type) => (
-                      <option key={type} value={type}>
-                        {optionText('employment_types', type)}
-                      </option>
-                    ))}
-                  </SelectDropdown>
-                  <SelectDropdown
-                    className="input-control"
-                    value={form.manpower_type}
-                    onChange={(e) => updateField('manpower_type', e.target.value)}
-                    aria-label={t('employees.createForm.manpowerTypeAria')}
-                  >
-                    {MANPOWER_TYPE_OPTIONS.map((m) => (
-                      <option key={m} value={m}>
-                        {optionText('manpower_types', m)}
-                      </option>
-                    ))}
-                  </SelectDropdown>
-                </div>
               </FormField>
             )}
 
@@ -1374,58 +1336,7 @@ export default function EmployeeCreateForm({
               </SelectDropdown>
             </FormField>
 
-            <FormField
-              label={t('employees.createForm.workInTime')}
-              htmlFor={`${baseId}-win`}
-              error={fieldErrors.work_in_time}
-              helperText={
-                companySettings
-                  ? t('employees.createForm.workInHelper', {
-                      open: companySettings.checkin_open_time,
-                      start: companySettings.work_start,
-                    })
-                  : t('employees.createForm.loadingSettings')
-              }
-            >
-              <input
-                id={`${baseId}-win`}
-                type="time"
-                className="input-control"
-                value={form.work_in_time}
-                onChange={(e) => updateField('work_in_time', e.target.value)}
-                aria-invalid={Boolean(fieldErrors.work_in_time)}
-              />
-            </FormField>
-
-            <FormField
-              label={t('employees.createForm.workOutTime')}
-              htmlFor={`${baseId}-wout`}
-              error={fieldErrors.work_out_time}
-              helperText={
-                companySettings
-                  ? t('employees.createForm.workOutHelper', { end: companySettings.work_end })
-                  : undefined
-              }
-            >
-              <input
-                id={`${baseId}-wout`}
-                type="time"
-                className="input-control"
-                value={form.work_out_time}
-                onChange={(e) => updateField('work_out_time', e.target.value)}
-                aria-invalid={Boolean(fieldErrors.work_out_time)}
-              />
-            </FormField>
-
-            {!isInternMode && (
-              <FormField label={t('employees.createForm.contractEndDate')} htmlFor={`${baseId}-cend`}>
-                <DateInput
-                  id={`${baseId}-cend`}
-                  value={form.contract_end_date}
-                  onChange={(e) => updateField('contract_end_date', e.target.value)}
-                />
-              </FormField>
-            )}
+            {/* ไม่มีช่องเวลาเข้า-ออกงานทั้งฟอร์มพนักงานประจำและนักศึกษาฝึกงาน: Backend เติมจากตั้งค่าระบบของบริษัท (CEO) ตอนบันทึก (21 ธ.ค. 2569) */}
           </div>
 
           {companySettings && (

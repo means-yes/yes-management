@@ -19,6 +19,7 @@ use App\Models\SystemSetting;
 use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\Attendance\LateRule;
+use App\Support\Employees\InternshipAlerts;
 use App\Support\LeaveQuota\QuotaManager;
 use App\Support\LeaveQuota\QuotaRule;
 use App\Support\LeaveQuota\QuotaView;
@@ -497,6 +498,21 @@ class DashboardData
                     ->map(fn (Collection $g, int $days) => ['days' => $days, 'count' => $g->count()])->values()->all()],
                 'variant' => 'warning',
                 'to' => '/admin/probation',
+            ];
+        }
+
+        // นักศึกษาฝึกงานใกล้ครบกำหนดฝึกงาน (21 ธ.ค. 2569 · test-plan IN17) กลไกเดียวกับทดลองงาน แต่ไม่ได้เก็บในตาราง PROBATION
+        $internDue = InternshipAlerts::due($today, $employeeIds);
+        if ($internDue->isNotEmpty()) {
+            $items[] = [
+                'id' => 'internship-due',
+                'title' => 'นักศึกษาฝึกงานใกล้ครบกำหนด',
+                'subtitle' => "นักศึกษาฝึกงาน {$internDue->count()} คน ถึงวันแจ้งเตือนครบกำหนดฝึกงานแล้ว",
+                'count' => $internDue->count(),
+                'count_label' => $internDue->count().' คน',
+                'params' => ['count' => $internDue->count()],
+                'variant' => 'warning',
+                'to' => '/admin/employees',
             ];
         }
 

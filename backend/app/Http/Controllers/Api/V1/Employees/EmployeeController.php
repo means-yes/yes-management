@@ -14,6 +14,7 @@ use App\Models\Role;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Employees\EmployeeOptions;
+use App\Support\Employees\EmployeeTypeConverter;
 use App\Support\Employees\EmployeeValidator;
 use App\Support\Employees\EmployeeWriter;
 use App\Support\Employees\InternshipPeriod;
@@ -45,39 +46,35 @@ class EmployeeController extends Controller
     }
 
     /**
-     * ช่วยกรอกฟอร์มนักศึกษาฝึกงาน (21 ธ.ค. 2569): วันสิ้นสุดค่าเริ่มต้น / เร็วที่สุด และระยะเวลาฝึกงาน
-     * company_id ว่าง = บริษัทของผู้ใช้ · end_date ว่าง = คำนวณจากวันสิ้นสุดค่าเริ่มต้น · จำนวนเดือนอ่านจาก SYSTEM_SETTING ทุกครั้ง
+     * ช่วยกรอกฟอร์มนักศึกษาฝึกงานและหน้าต่างแปลงประเภท (21 ธ.ค. 2569): วันสิ้นสุด วันแจ้งเตือน และระยะเวลาฝึกงาน
+     * นับเป็นจำนวนวันเหมือนทดลองงาน (วันเริ่มเป็นวันที่ 1) · company_id ว่าง = บริษัทของผู้ใช้ · อ่านจาก SYSTEM_SETTING ทุกครั้ง
      */
     public function internshipPeriod(Request $request): JsonResponse
     {
         $data = $request->validate([
             'company_id' => ['nullable', 'integer'],
             'start_date' => ['required', 'date_format:Y-m-d'],
-            'end_date' => ['nullable', 'date_format:Y-m-d'],
         ], [
             'start_date.required' => 'กรุณาระบุวันเริ่มฝึกงาน',
             'start_date.date_format' => 'วันเริ่มฝึกงานต้องเป็นรูปแบบ YYYY-MM-DD',
-            'end_date.date_format' => 'วันสิ้นสุดการฝึกงานต้องเป็นรูปแบบ YYYY-MM-DD',
         ]);
         $actor = $request->user();
         // ADR-0006 ชั้นที่ 2: HR และ Admin ดูกติกาได้เฉพาะบริษัทตน
         $companyId = $actor->isSuperAdmin() && isset($data['company_id']) ? (int) $data['company_id'] : $actor->companyId();
-        $months = $companyId !== null ? SystemSetting::forCompany($companyId)?->internship_months : null;
-        if ($months === null) {
-            throw new ApiException(409, 'INTERNSHIP_RULES_MISSING', 'บริษัทนี้ยังไม่ได้ตั้งระยะเวลาฝึกงานขั้นต่ำ กรุณาให้ Super admin ตั้งค่าที่หน้าตั้งค่าระบบก่อน');
+        $setting = $companyId !== null ? SystemSetting::forCompany($companyId) : null;
+        if ($setting?->internship_days === null) {
+            throw new ApiException(409, 'INTERNSHIP_RULES_MISSING', 'บริษัทนี้ยังไม่ได้ตั้งจำนวนวันฝึกงาน กรุณาให้ Super admin ตั้งค่าที่หน้าตั้งค่าระบบก่อน');
         }
 
-        $defaultEnd = InternshipPeriod::endAfter($data['start_date'], $months)->toDateString();
-        $end = $data['end_date'] ?? $defaultEnd;
+        $window = InternshipPeriod::window($data['start_date'], $setting->internship_days, (int) $setting->internship_alert_days);
 
         return response()->json(['data' => [
-            'min_months' => $months,
+            'days' => $setting->internship_days,
+            'alert_days' => (int) $setting->internship_alert_days,
             'start_date' => $data['start_date'],
-            'default_end_date' => $defaultEnd,
-            'min_end_date' => $defaultEnd,
-            'end_date' => $end,
-            'meets_minimum' => $end >= $defaultEnd,
-            'duration' => InternshipPeriod::duration($data['start_date'], $end),
+            'end_date' => $window['end_date'],
+            'alert_date' => $window['alert_date'],
+            'duration' => InternshipPeriod::duration($data['start_date'], $window['end_date']),
         ]]);
     }
 
@@ -244,6 +241,36 @@ class EmployeeController extends Controller
 
         return (new EmployeeDetailResource($target->fresh(self::DETAIL_RELATIONS)))
             ->additional(['message' => "รับ {$target->employee_code} กลับเข้าทำงานเรียบร้อยแล้ว (รหัสเดิม รอบการจ้างใหม่)"]);
+    }
+
+    /**
+     * แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน หรือแปลงกลับเป็นพนักงานประจำ (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN11–IN18)
+     * เปลี่ยนประเภทพนักงานและ role ของบัญชี (Employee ↔ Intern) ในครั้งเดียว · วันสิ้นสุดการฝึกงานคำนวณจากวันที่แปลง
+     */
+    public function convertType(Request $request, int $employee): EmployeeDetailResource
+    {
+        $target = $this->findManageable($request, $employee);
+        $data = $request->validate([
+            'to' => ['required', Rule::in([EmployeeTypeConverter::TO_INTERN, EmployeeTypeConverter::TO_REGULAR])],
+            'internship_start_date' => ['nullable', 'date_format:Y-m-d'],
+            'employment_type' => ['nullable', Rule::in(array_keys(EmployeeOptions::INTERN_EMPLOYMENT_TYPES))],
+            'employee_type' => ['required_if:to,'.EmployeeTypeConverter::TO_REGULAR, 'nullable', Rule::in(EmployeeOptions::regularEmployeeTypes())],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ], [
+            'to.*' => 'กรุณาเลือกประเภทที่ต้องการแปลง (นักศึกษาฝึกงาน หรือพนักงานประจำ)',
+            'internship_start_date.date_format' => 'วันเริ่มฝึกงานต้องเป็นรูปแบบ YYYY-MM-DD',
+            'employment_type.in' => 'ประเภทการจ้างงานของนักศึกษาฝึกงานเลือกได้เฉพาะ ได้รับค่าจ้าง หรือ ไม่ได้รับค่าจ้าง',
+            'employee_type.required_if' => 'กรุณาเลือกประเภทพนักงานที่ต้องการแปลงกลับ',
+            'employee_type.in' => 'ประเภทพนักงานไม่ถูกต้อง',
+            'reason.max' => 'เหตุผลยาวได้ไม่เกิน 500 ตัวอักษร',
+        ]);
+        EmployeeTypeConverter::convert($target, $data, $request->user());
+
+        $message = $data['to'] === EmployeeTypeConverter::TO_INTERN
+            ? "แปลง {$target->employee_code} เป็นนักศึกษาฝึกงานเรียบร้อยแล้ว ระบบเปลี่ยน role ของบัญชีเป็น Intern"
+            : "แปลง {$target->employee_code} กลับเป็นพนักงานประจำเรียบร้อยแล้ว ระบบเปลี่ยน role ของบัญชีเป็น Employee";
+
+        return (new EmployeeDetailResource($target->fresh(self::DETAIL_RELATIONS)))->additional(['message' => $message]);
     }
 
     /**

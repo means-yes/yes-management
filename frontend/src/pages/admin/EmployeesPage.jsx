@@ -9,7 +9,7 @@ import {
   listPositions,
   listTeams,
 } from '../../api/organization.js'
-import { DataTable, ErrorMessage, StatusBadge, Toast, ConfirmDialog, SelectDropdown } from '../../components/common/index.js'
+import { DataTable, ErrorMessage, StatusBadge, Toast, ConfirmDialog, SelectDropdown, MenuButton } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -80,7 +80,6 @@ export default function EmployeesPage() {
 
   const [showCreateWizard, setShowCreateWizard] = useState(false)
   const [createMode, setCreateMode] = useState('permanent')
-  const [showCreatePicker, setShowCreatePicker] = useState(false)
   const [createFormDirty, setCreateFormDirty] = useState(false)
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false)
   // ลิงก์ที่ผู้ใช้กดระหว่างกรอกฟอร์ม (เช่น เมนูด้านข้าง) รอไปต่อหลังยืนยันออกจากแบบฟอร์ม
@@ -95,17 +94,20 @@ export default function EmployeesPage() {
   useEffect(() => {
     if (!setHeaderActions) return undefined
     if (canManage && !showCreateWizard) {
+      // กดปุ่มแล้วเลือกประเภทจากเมนูที่ห้อยใต้ปุ่ม แล้วเปิดฟอร์มเพิ่มพนักงานทันที (21 ธ.ค. 2569 เดิมเป็นกล่องเลือกที่โผล่ขึ้นมา)
+      const openCreate = (mode) => {
+        setFeedback(null)
+        setCreateMode(mode)
+        setShowCreateWizard(true)
+      }
       setHeaderActions(
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => {
-            setFeedback(null)
-            setShowCreatePicker(true)
-          }}
-        >
-          {t('employees.addEmployeeBtn')}
-        </button>,
+        <MenuButton
+          label={t('employees.addEmployeeBtn')}
+          items={[
+            { key: 'permanent', label: t('employees.createPermanentBtn'), onSelect: () => openCreate('permanent') },
+            { key: 'intern', label: t('employees.createInternBtn'), onSelect: () => openCreate('intern') },
+          ]}
+        />,
       )
     } else {
       setHeaderActions(null)
@@ -357,6 +359,7 @@ export default function EmployeesPage() {
               <span className="emp-cell-title">{primaryName}</span>
             </div>
             {secondaryName && <span className="emp-cell-sub">{secondaryName}</span>}
+            {row.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
           </div>
         )
       },
@@ -636,48 +639,6 @@ export default function EmployeesPage() {
           <div className="emp-kpi__sub">{t('employees.kpiPendingVerifySub')}</div>
         </div>
       </section>
-
-      {showCreatePicker && canManage && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setShowCreatePicker(false)}>
-          <div
-            className="modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('employees.addEmployeeBtn')}
-            style={{ maxWidth: 420, padding: '24px' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 style={{ margin: '0 0 8px' }}>{t('employees.addEmployeeBtn')}</h3>
-            <p className="emp-cell-sub" style={{ margin: '0 0 18px' }}>
-              {t('employees.chooseCreateTypeDesc')}
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  setCreateMode('permanent')
-                  setShowCreatePicker(false)
-                  setShowCreateWizard(true)
-                }}
-              >
-                {t('employees.createPermanentBtn')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => {
-                  setCreateMode('intern')
-                  setShowCreatePicker(false)
-                  setShowCreateWizard(true)
-                }}
-              >
-                {t('employees.createInternBtn')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {showCreateWizard && canManage && (
         <EmployeeCreateForm

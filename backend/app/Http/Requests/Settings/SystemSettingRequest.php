@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Settings;
 
+use App\Models\SystemSetting;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -11,6 +12,19 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class SystemSettingRequest extends FormRequest
 {
+    /**
+     * ไม่ส่งเวลาเปิดรับ check in มา = คำนวณเอง (ผู้ใช้สั่ง 21 ธ.ค. 2569 · หน้าจอไม่มีช่องนี้แล้ว)
+     * work_start ก่อน 01:00 คำนวณได้ 00:00 และไม่ผ่านกฎ before:work_start ตามปกติ จึงแจ้งผู้ใช้ให้แก้เวลาเข้างาน
+     */
+    protected function prepareForValidation(): void
+    {
+        $start = $this->input('work_start');
+        if (blank($this->input('checkin_open_time')) && is_string($start) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $start) === 1) {
+            $minutes = max(0, ((int) substr($start, 0, 2)) * 60 + (int) substr($start, 3, 2) - SystemSetting::CHECKIN_OPEN_LEAD_MINUTES);
+            $this->merge(['checkin_open_time' => sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60)]);
+        }
+    }
+
     public function rules(): array
     {
         return [
@@ -30,8 +44,10 @@ class SystemSettingRequest extends FormRequest
             'probation_alert_days' => ['required', 'integer', 'min:0', 'lt:probation_days'],
             // Feature 9 · 0 = แจ้งเฉพาะเหตุการณ์ของวันนี้
             'upcoming_alert_days' => ['required', 'integer', 'between:0,60'],
-            // นักศึกษาฝึกงาน (21 ธ.ค. 2569) · ไม่ส่งมา = คงค่าเดิม เพื่อให้หน้าจอรุ่นที่ยังไม่มีช่องนี้บันทึกได้
-            'internship_months' => ['sometimes', 'required', 'integer', 'between:1,24'],
+            // นักศึกษาฝึกงาน (21 ธ.ค. 2569) นับเป็นจำนวนวันเหมือนทดลองงาน · ไม่ส่งมา = คงค่าเดิม เพื่อให้หน้าจอรุ่นที่ยังไม่มีช่องนี้บันทึกได้
+            // วันแจ้งเตือนต้องน้อยกว่าจำนวนวันฝึกงาน มิฉะนั้นวันแจ้งเตือนจะอยู่ก่อนวันเริ่มฝึกงาน
+            'internship_days' => ['sometimes', 'required', 'integer', 'between:1,365'],
+            'internship_alert_days' => ['sometimes', 'required', 'integer', 'min:0', 'lt:internship_days'],
         ];
     }
 
@@ -54,7 +70,8 @@ class SystemSettingRequest extends FormRequest
             'pre_probation_alert_days.*' => 'วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวันทดลองช่วงแรก',
             'probation_alert_days.*' => 'วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวันทดลองงาน',
             'upcoming_alert_days.*' => 'กรุณาระบุจำนวนวันแจ้งเตือนเหตุการณ์ใกล้ถึงเป็นจำนวนเต็มระหว่าง 0 ถึง 60',
-            'internship_months.*' => 'กรุณาระบุระยะเวลาฝึกงานขั้นต่ำเป็นจำนวนเต็มระหว่าง 1 ถึง 24 เดือน',
+            'internship_days.*' => 'กรุณาระบุจำนวนวันฝึกงานเป็นจำนวนเต็มระหว่าง 1 ถึง 365',
+            'internship_alert_days.*' => 'วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวันฝึกงาน',
         ];
     }
 }

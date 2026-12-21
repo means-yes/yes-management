@@ -30,8 +30,8 @@ class SettingsSeeder extends Seeder
             $setting = SystemSetting::forCompany($company->id);
             // Feature 5 · ลารายชั่วโมง: 8 ชั่วโมงต่อวัน (ตกลง 11 ธ.ค. 2569)
             // Feature 9 · ปฏิทินรวม: แจ้งเตือนวันหยุดและวันเกิดล่วงหน้า 7 วัน (ตกลง 14 ธ.ค. 2569)
-            // นักศึกษาฝึกงาน · ระยะฝึกงานขั้นต่ำและค่าเริ่มต้น 4 เดือน (ผู้ใช้สั่ง 21 ธ.ค. 2569)
-            foreach (['pre_probation_days' => 15, 'pre_probation_alert_days' => 5, 'probation_days' => 119, 'probation_alert_days' => 20, 'leave_hours_per_day' => 8, 'upcoming_alert_days' => 7, 'internship_months' => 4] as $field => $value) {
+            // นักศึกษาฝึกงาน · ระยะฝึกงาน 120 วัน แจ้งเตือนก่อนครบ 20 วัน นับแบบเดียวกับทดลองงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 แทนจำนวนเดือนเดิม)
+            foreach (['pre_probation_days' => 15, 'pre_probation_alert_days' => 5, 'probation_days' => 119, 'probation_alert_days' => 20, 'leave_hours_per_day' => 8, 'upcoming_alert_days' => 7, 'internship_days' => 120, 'internship_alert_days' => 20] as $field => $value) {
                 $setting->{$field} ??= $value;
             }
             $setting->save();

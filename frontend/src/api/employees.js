@@ -1337,6 +1337,8 @@ function toUiListRow(row) {
     team: { id: row.team_id, name: row.team_name },
     position: { id: row.position_id, name: row.position_name },
     employee_type: EMPLOYEE_TYPE_LABELS[row.employee_type] || row.employee_type_label || '',
+    // ใช้แสดง "นักศึกษาฝึกงาน (Intern)" ใต้ชื่อ (21 ธ.ค. 2569)
+    is_intern: Boolean(row.is_intern),
     probation_status: row.employee_type === 'probationary' ? 'อยู่ระหว่างทดลองงาน' : null,
     account: toUiAccount({ id: row.user_id, email: row.email, role_code: row.role_code, status: row.account_status }),
     held_assets_count: 0,
@@ -1407,6 +1409,11 @@ function toUiDetail(d) {
       contract_end_date: e.contract_end_date,
       work_in_time: e.work_in_time,
       work_out_time: e.work_out_time,
+      // นักศึกษาฝึกงาน (21 ธ.ค. 2569): หน้าแก้ไขใช้ is_intern เลือกว่าแปลงเป็นนักศึกษาฝึกงานหรือแปลงกลับ
+      is_intern: Boolean(e.is_intern),
+      internship_start_date: e.internship_start_date ?? null,
+      internship_end_date: e.internship_end_date ?? null,
+      internship_duration: e.internship_duration ?? null,
     },
     // รายละเอียดรอบทดลองงานอยู่ใน Feature 8 ตอนนี้ดูจากประเภทพนักงานเท่านั้น
     probation: {
@@ -1452,7 +1459,8 @@ function toBackendPayload(payload, current = null) {
     location_id: null,
     work_place: org.work_place || cur.work_place || 'office',
     require_attendance: org.require_attendance ?? cur.require_attendance ?? true,
-    job_level: org.job_level !== undefined ? toJobLevelCode(org.job_level) : cur.job_level,
+    // ระดับตำแหน่งที่ว่างต้องคงเป็นว่าง (ฟอร์มเพิ่มพนักงานไม่มีช่องนี้แล้ว · 21 ธ.ค. 2569) ไม่แปลงเป็น staff เหมือนข้อมูลเดิมที่เป็นข้อความอิสระ
+    job_level: org.job_level !== undefined ? (blankToNull(org.job_level) ? toJobLevelCode(org.job_level) : null) : cur.job_level,
     start_date: org.start_date ?? cur.start_date,
     supervisor_id: idOrNull(emp.supervisor_id ?? cur.supervisor_id),
     calendar_id: idOrNull(emp.calendar_id ?? cur.calendar_id),
@@ -1712,7 +1720,7 @@ export async function createEmployee(payload) {
     const employment = payload?.employment || {}
 
     const roleCode = account.role_code || 'EMP'
-    if (!['EMP', 'LEAD'].includes(roleCode)) {
+    if (!['EMP', 'LEAD', 'INTERN'].includes(roleCode)) {
       throw new ApiError({
         status: 422,
         code: 'INVALID_ROLE_ASSIGNMENT',
@@ -2313,6 +2321,44 @@ export async function rehireEmployee(id, form) {
   }
   if (blankToNull(form.license_no)) employment.license_no = form.license_no
   return withUiDetail(await callBackend(() => api.post(`/v1/employees/${id}/rehire`, { employment })))
+}
+
+/**
+ * แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน หรือแปลงกลับเป็นพนักงานประจำ (POST /v1/employees/{id}/convert-type · 21 ธ.ค. 2569)
+ * to = 'intern' | 'regular' · เป็น Intern: internship_start_date (ว่าง = วันนี้) กับ employment_type (paid / unpaid)
+ * แปลงกลับ: employee_type เป็นชื่อตัวเลือกภาษาไทยเหมือนฟอร์มเพิ่มพนักงาน · Backend เปลี่ยน role ของบัญชี (Employee ↔ Intern) พร้อมกัน
+ */
+export async function convertEmployeeType(id, { to, internship_start_date, employment_type, employee_type, reason } = {}) {
+  if (isDevMockEnabled) {
+    await delay(180)
+    const target = mockEmployees.find((e) => e.id === Number(id))
+    if (!target) {
+      throw new ApiError({ status: 404, code: 'EMPLOYEE_NOT_FOUND', message: 'ไม่พบข้อมูลพนักงานที่ต้องการ' })
+    }
+    const toIntern = to === 'intern'
+    const updated = {
+      ...target,
+      employment: { ...target.employment, employee_type: toIntern ? 'นักศึกษาฝึกงาน' : employee_type || 'พนักงานประจำ' },
+    }
+    mockEmployees = mockEmployees.map((e) => (e.id === target.id ? updated : e))
+    return {
+      data: toEmployeeDetail(updated, true),
+      message: toIntern
+        ? `แปลง ${updated.employee_code} เป็นนักศึกษาฝึกงานเรียบร้อยแล้ว`
+        : `แปลง ${updated.employee_code} กลับเป็นพนักงานประจำเรียบร้อยแล้ว`,
+    }
+  }
+
+  await loadEmployeeOptions()
+  const body = { to }
+  if (to === 'intern') {
+    if (blankToNull(internship_start_date)) body.internship_start_date = internship_start_date
+    if (employment_type) body.employment_type = employment_type
+  } else {
+    body.employee_type = codeOf(EMPLOYEE_TYPE_CODES, employee_type) || employee_type
+  }
+  if (blankToNull(reason)) body.reason = reason.trim()
+  return withUiDetail(await callBackend(() => api.post(`/v1/employees/${Number(id)}/convert-type`, body)))
 }
 
 export async function getMyProfile() {

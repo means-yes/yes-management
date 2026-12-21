@@ -261,6 +261,13 @@ function adminActionText(item, t) {
         subtitle: (p.rounds || []).map((r) => t('dashboard.actions.probationRound', r)).join(' · '),
         countLabel: t('dashboard.actions.peopleCount', { count: item.count }),
       }
+    case 'internship-due':
+      // นักศึกษาฝึกงานใกล้ครบกำหนดฝึกงาน (21 ธ.ค. 2569) กลไกเดียวกับทดลองงานใกล้ครบ
+      return {
+        title: t('dashboard.actions.internshipDueTitle'),
+        subtitle: t('dashboard.actions.internshipDueSub', { count: p.count }),
+        countLabel: t('dashboard.actions.peopleCount', { count: item.count }),
+      }
     case 'pending-asset-requests':
       return {
         title: t('dashboard.actions.assetRequestsTitle'),

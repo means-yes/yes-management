@@ -19,8 +19,10 @@ import { DateInput, ErrorMessage, FormField, StatusBadge, SelectDropdown } from 
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import ConvertEmployeeTypeDialog from './ConvertEmployeeTypeDialog.jsx'
 import EmployeeQuickFillDialog from './EmployeeQuickFillDialog.jsx'
 import { parseEmployeeText } from './employeeQuickFill.js'
+import { formatDate } from '../attendanceFormat.js'
 
 const BASE_DETAIL_TABS = [
   { id: 'personal', labelKey: 'employees.detailModal.tabPersonal' },
@@ -168,7 +170,15 @@ function EmployeeDetailModalContent({
   const [saveError, setSaveError] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
   const [showQuickFill, setShowQuickFill] = useState(false)
+  const [showConvert, setShowConvert] = useState(false)
   const [fillSummary, setFillSummary] = useState(null)
+
+  // นักศึกษาฝึกงาน (21 ธ.ค. 2569): เลือกจากช่องประเภทพนักงานไม่ได้ ต้องใช้ปุ่มแปลงประเภท (เปลี่ยน role ของบัญชีพร้อมกัน)
+  // ช่องของ Intern แสดงประเภทเดิมและแก้ไม่ได้ · ฟังก์ชันที่ประกาศภายหลังใช้ detail จึงอ่านผ่านตัวแปรนี้
+  const isIntern = Boolean(detail?.employment?.is_intern)
+  const internTypeLabel = empOptions.employee_types.find((o) => o.value === 'intern')?.label
+  const regularTypeOptions = EMPLOYEE_TYPE_OPTIONS.filter((label) => label !== internTypeLabel)
+  const typeOptions = isIntern ? EMPLOYEE_TYPE_OPTIONS : regularTypeOptions
 
   // State สำหรับแท็บที่ 4: โควตาวันลา (เฉพาะ canManage === true)
   const [adjustTarget, setAdjustTarget] = useState(null)
@@ -195,13 +205,13 @@ function EmployeeDetailModalContent({
   useEffect(() => {
     closeBtnRef.current?.focus()
     function handleKeyDown(event) {
-      if (event.key === 'Escape' && !isBusy && !showQuickFill) {
+      if (event.key === 'Escape' && !isBusy && !showQuickFill && !showConvert) {
         onClose?.()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isBusy, showQuickFill, onClose])
+  }, [isBusy, showQuickFill, showConvert, onClose])
 
   useEffect(() => {
     let cancelled = false
@@ -656,6 +666,7 @@ function EmployeeDetailModalContent({
                   .join(' · ')}
               </p>
             )}
+            {isIntern && <span className="intern-tag">{t('common.internLabel')}</span>}
           </div>
           {!loading && !loadError && detail && (
             <div className="emp-actions">
@@ -1305,10 +1316,10 @@ function EmployeeDetailModalContent({
                       id={`${baseId}-o-etype`}
                       className="input-control"
                       value={form.employee_type}
-                      disabled={!canManage}
+                      disabled={!canManage || isIntern}
                       onChange={(e) => updateField('employee_type', e.target.value)}
                     >
-                      {EMPLOYEE_TYPE_OPTIONS.map((type) => (
+                      {typeOptions.map((type) => (
                         <option key={type} value={type}>
                           {optionText('employee_types', type)}
                         </option>
@@ -1316,17 +1327,43 @@ function EmployeeDetailModalContent({
                     </SelectDropdown>
                   </FormField>
 
+                  {/* แปลงเป็นนักศึกษาฝึกงาน / แปลงกลับเป็นพนักงานประจำ (ผู้ใช้สั่ง 21 ธ.ค. 2569) · Intern แสดงช่วงฝึกงานที่คำนวณไว้ */}
+                  <FormField
+                    label={isIntern ? t('employees.detailModal.internshipPeriod') : t('employees.convert.sectionLabel')}
+                    helperText={isIntern ? t('employees.convert.internHelper') : t('employees.convert.regularHelper')}
+                  >
+                    {isIntern && (
+                      <p className="emp-detail-text">
+                        {detail.employment.internship_start_date
+                          ? `${formatDate(detail.employment.internship_start_date)} – ${formatDate(detail.employment.internship_end_date)}`
+                          : '-'}
+                        {detail.employment.internship_duration?.label ? ` (${detail.employment.internship_duration.label})` : ''}
+                      </p>
+                    )}
+                    {canManage && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={isBusy}
+                        onClick={() => setShowConvert(true)}
+                      >
+                        {isIntern ? t('employees.convert.toRegularBtn') : t('employees.convert.toInternBtn')}
+                      </button>
+                    )}
+                  </FormField>
+
                   <FormField label={t('employees.detailModal.employmentType')} htmlFor={`${baseId}-o-empmode`}>
                     <SelectDropdown
                       id={`${baseId}-o-empmode`}
                       className="input-control"
                       value={form.employment_type}
-                      disabled={!canManage}
+                      disabled={!canManage || isIntern}
                       onChange={(e) => updateField('employment_type', e.target.value)}
                     >
-                      {EMPLOYMENT_TYPE_OPTIONS.map((type) => (
+                      {/* Intern ใช้ ได้รับ / ไม่ได้รับค่าจ้าง ไม่ใช่รายชั่วโมง / รายวัน / รายเดือน จึงแสดงค่าเดิมอย่างเดียว (กำหนดตอนเพิ่มหรือแปลงประเภท) */}
+                      {(isIntern ? [form.employment_type] : EMPLOYMENT_TYPE_OPTIONS).map((type) => (
                         <option key={type} value={type}>
-                          {optionText('employment_types', type)}
+                          {isIntern ? type : optionText('employment_types', type)}
                         </option>
                       ))}
                     </SelectDropdown>
@@ -1765,6 +1802,23 @@ function EmployeeDetailModalContent({
         open={showQuickFill}
         onApply={handleApplyQuickFill}
         onClose={() => setShowQuickFill(false)}
+      />
+
+      <ConvertEmployeeTypeDialog
+        open={showConvert}
+        employee={detail}
+        companySettings={companySettings}
+        regularTypeOptions={regularTypeOptions}
+        optionText={optionText}
+        onCancel={() => setShowConvert(false)}
+        onConverted={(response) => {
+          if (response?.data) {
+            setDetail(response.data)
+            setForm(buildFormFromDetail(response.data))
+          }
+          setShowConvert(false)
+          onSaved?.(response)
+        }}
       />
     </div>
   )

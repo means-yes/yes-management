@@ -8,7 +8,6 @@ use App\Models\Employment;
 use App\Models\Role;
 use App\Models\SystemSetting;
 use App\Models\User;
-use App\Support\Dashboard\ThaiDate;
 use App\Support\RoleCatalog;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -46,7 +45,7 @@ class EmployeeValidator
             $input = self::applyCreateDefaults($input, $actor, $intern);
         }
         if (in_array(3, $steps, true)) {
-            $input = $intern ? self::applyInternFields($input) : self::dropInternFields($input);
+            $input = $intern ? self::applyInternFields($input, $mode, $existing) : self::dropInternFields($input);
         }
         if ($mode !== self::MODE_REHIRE && in_array(2, $steps, true)) {
             $input = self::dropBlankRows($input);
@@ -72,40 +71,69 @@ class EmployeeValidator
      */
     public static function isInternForm(array $input, string $mode, ?Employee $existing): bool
     {
+        // ประเภทพนักงาน intern ที่ส่งมาตอนเพิ่ม / รับกลับ ถือเป็นฟอร์มนักศึกษาฝึกงานด้วย (21 ธ.ค. 2569) · เดิมหน้าจอส่ง role EMP มา
+        // ทำให้เกิด Intern ที่บัญชีเป็น Employee จึงบังคับ role INTERN ให้ใน applyInternFields
         return $mode === self::MODE_UPDATE
             ? (bool) $existing?->isIntern()
-            : data_get($input, 'employment.role_code') === Role::INTERN;
+            : data_get($input, 'employment.role_code') === Role::INTERN
+                || data_get($input, 'employment.employee_type') === Employment::INTERN;
     }
 
     /**
      * ฟอร์มนักศึกษาฝึกงานไม่มีช่องประเภทพนักงาน ระดับตำแหน่ง อัตรากำลัง และวันสิ้นสุดสัญญาจ้าง
      * ระบบตั้งประเภทพนักงานเป็น intern (จึงไม่เปิดรอบทดลองงาน) และล้างช่องที่ซ่อน แม้หน้าจอจะส่งค่ามา
-     * ประเภทการจ้างงานว่าง = ไม่ได้รับค่าจ้าง · วันสิ้นสุดการฝึกงานว่าง = ครบ internship_months เดือนจากวันเริ่มฝึกงาน
+     * ประเภทการจ้างงานว่าง = ไม่ได้รับค่าจ้าง
+     *
+     * วันสิ้นสุดการฝึกงานคำนวณเองเสมอ (ผู้ใช้สั่ง 21 ธ.ค. 2569) ค่าที่หน้าจอส่งมาไม่ถูกใช้:
+     * วันเริ่มฝึกงาน + (internship_days − 1) ด้วยสูตรเดียวกับทดลองงาน (InternshipPeriod → ProbationSchedule)
+     * ตอนแก้ข้อมูล Intern เดิมคงวันเริ่มและวันสิ้นสุดที่บันทึกไว้ ยกเว้นแก้วันเริ่มงานของ Intern ที่ไม่เคยถูกแปลงมา
+     * (วันเริ่มฝึกงาน = วันเริ่มงาน) ให้ช่วงฝึกงานเลื่อนตามวันเริ่มงานใหม่ · พนักงานที่แปลงมานับจากวันที่แปลงจึงไม่ถูกเลื่อน
      */
-    private static function applyInternFields(array $input): array
+    private static function applyInternFields(array $input, string $mode = self::MODE_CREATE, ?Employee $existing = null): array
     {
         data_set($input, 'employment.employee_type', Employment::INTERN);
+        if ($mode !== self::MODE_UPDATE) {
+            data_set($input, 'employment.role_code', Role::INTERN);
+        }
         foreach (['job_level', 'manpower_type', 'contract_end_date'] as $field) {
             data_set($input, "employment.{$field}", null);
         }
         if (blank(data_get($input, 'employment.employment_type'))) {
-            data_set($input, 'employment.employment_type', 'unpaid');
+            $current = $mode === self::MODE_UPDATE ? $existing?->employment?->employment_type : null;
+            data_set($input, 'employment.employment_type',
+                in_array($current, array_keys(EmployeeOptions::INTERN_EMPLOYMENT_TYPES), true) ? $current : 'unpaid');
         }
 
         $start = data_get($input, 'employment.start_date');
-        $months = SystemSetting::forCompany((int) data_get($input, 'employment.company_id'))?->internship_months;
-        if (blank(data_get($input, 'employment.internship_end_date')) && $months !== null
-            && is_string($start) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) === 1 && strtotime($start) !== false) {
-            data_set($input, 'employment.internship_end_date', InternshipPeriod::endAfter($start, $months)->toDateString());
+        $companyId = (int) (data_get($input, 'employment.company_id') ?? $existing?->org?->company_id);
+
+        if ($mode === self::MODE_UPDATE && $existing !== null) {
+            $orgStart = $existing->org?->start_date?->format('Y-m-d');
+            $internStart = $existing->employment?->internship_start_date?->format('Y-m-d') ?? $orgStart;
+            $moved = is_string($start) && $start !== $orgStart && $internStart === $orgStart;
+            if (! $moved) {
+                data_set($input, 'employment.internship_start_date', $internStart);
+                data_set($input, 'employment.internship_end_date', $existing->employment?->internship_end_date?->format('Y-m-d'));
+
+                return $input;
+            }
         }
+
+        $days = SystemSetting::forCompany($companyId)?->internship_days;
+        data_set($input, 'employment.internship_start_date', is_string($start) ? $start : null);
+        data_set($input, 'employment.internship_end_date',
+            $days !== null && is_string($start) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) === 1 && strtotime($start) !== false
+                ? InternshipPeriod::window($start, $days, 0)['end_date']
+                : null);
 
         return $input;
     }
 
-    /** ฟอร์มพนักงานทั่วไปไม่มีวันสิ้นสุดการฝึกงาน */
+    /** ฟอร์มพนักงานทั่วไปไม่มีวันเริ่มและวันสิ้นสุดการฝึกงาน */
     private static function dropInternFields(array $input): array
     {
         if (is_array(data_get($input, 'employment'))) {
+            data_set($input, 'employment.internship_start_date', null);
             data_set($input, 'employment.internship_end_date', null);
         }
 
@@ -263,10 +291,13 @@ class EmployeeValidator
             'employment.employment_type' => ['required', Rule::in(array_keys(EmployeeOptions::INTERN_EMPLOYMENT_TYPES))],
             'employment.manpower_type' => ['nullable'],
             'employment.contract_end_date' => ['nullable'],
-            'employment.internship_end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:employment.start_date'],
+            // คำนวณเองใน applyInternFields (ค่าที่หน้าจอส่งมาไม่ถูกใช้) · ว่าง = บริษัทยังไม่ได้ตั้งจำนวนวันฝึกงาน (ตรวจใน internshipChecks)
+            'employment.internship_start_date' => ['nullable', 'date_format:Y-m-d'],
+            'employment.internship_end_date' => ['nullable', 'date_format:Y-m-d'],
         ] : [
             'employment.job_level' => [$orgPresence, Rule::in(array_keys(EmployeeOptions::JOB_LEVELS))],
-            'employment.employee_type' => ['required', Rule::in(array_keys(EmployeeOptions::EMPLOYEE_TYPES))],
+            // นักศึกษาฝึกงานเลือกจากช่องนี้ไม่ได้ ต้องใช้การแปลงประเภทที่ POST /employees/{id}/convert-type เพื่อเปลี่ยน role และวันฝึกงานพร้อมกัน
+            'employment.employee_type' => ['required', Rule::in(EmployeeOptions::regularEmployeeTypes())],
             'employment.employment_type' => ['required', Rule::in(array_keys(EmployeeOptions::EMPLOYMENT_TYPES))],
             'employment.manpower_type' => ['required', Rule::in(array_keys(EmployeeOptions::MANPOWER_TYPES))],
             'employment.contract_end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:employment.start_date'],
@@ -323,23 +354,16 @@ class EmployeeValidator
         }
     }
 
-    /** ระยะฝึกงานต้องไม่น้อยกว่า internship_months เดือนของบริษัท (อ่านจาก SYSTEM_SETTING ทุกครั้ง · 21 ธ.ค. 2569) */
+    /**
+     * วันสิ้นสุดการฝึกงานคำนวณจาก internship_days ของบริษัท (อ่านจาก SYSTEM_SETTING ทุกครั้ง · 21 ธ.ค. 2569)
+     * ว่างเพราะบริษัทยังไม่ได้ตั้งจำนวนวัน → แจ้งให้ Super admin ตั้งค่าก่อน
+     */
     private static function internshipChecks(ValidatorInstance $v, array $input): void
     {
-        if ($v->errors()->hasAny(['employment.start_date', 'employment.internship_end_date'])) {
+        if ($v->errors()->hasAny(['employment.start_date', 'employment.internship_end_date']) || filled(data_get($input, 'employment.internship_end_date'))) {
             return;
         }
-        $months = SystemSetting::forCompany((int) data_get($input, 'employment.company_id'))?->internship_months;
-        if ($months === null) {
-            $v->errors()->add('employment.internship_end_date', 'บริษัทนี้ยังไม่ได้ตั้งระยะเวลาฝึกงานขั้นต่ำ กรุณาให้ Super admin ตั้งค่าที่หน้าตั้งค่าระบบก่อน');
-
-            return;
-        }
-        $min = InternshipPeriod::endAfter(data_get($input, 'employment.start_date'), $months);
-        if (data_get($input, 'employment.internship_end_date') < $min->toDateString()) {
-            $v->errors()->add('employment.internship_end_date',
-                "ระยะเวลาฝึกงานต้องไม่น้อยกว่า {$months} เดือน วันสิ้นสุดการฝึกงานต้องตั้งแต่วันที่ ".ThaiDate::short($min).' เป็นต้นไป');
-        }
+        $v->errors()->add('employment.internship_end_date', 'บริษัทนี้ยังไม่ได้ตั้งจำนวนวันฝึกงาน กรุณาให้ Super admin ตั้งค่าที่หน้าตั้งค่าระบบก่อน');
     }
 
     private static function employmentChecks(ValidatorInstance $v, array $input, string $mode, ?Employee $existing): void
@@ -400,6 +424,7 @@ class EmployeeValidator
             'regex' => 'รูปแบบ:attributeไม่ถูกต้อง',
             'emergency_contacts.max' => 'ระบุผู้ติดต่อกรณีฉุกเฉินได้ไม่เกิน 3 คน',
             'employment.company_id.in' => 'เพิ่มพนักงานได้เฉพาะบริษัทของท่าน',
+            'employment.employee_type.in' => 'ประเภทพนักงานไม่ถูกต้อง · การเปลี่ยนเป็นนักศึกษาฝึกงานให้ใช้ปุ่มแปลงประเภทพนักงาน',
             'employment.company_id.required' => 'กรุณาเลือกบริษัท เพราะบัญชีของท่านไม่ได้สังกัดบริษัทใด',
             'employment.role_code.in' => 'role ของพนักงานใหม่เลือกได้เฉพาะ Employee, Lead หรือ Intern',
             'employment.contract_end_date.after_or_equal' => 'วันสิ้นสุดสัญญาต้องไม่ก่อนวันเริ่มงาน',
