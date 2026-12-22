@@ -11,8 +11,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * เครื่องมือทดสอบเวลา Feature 4: ตั้งเวลาเซิร์ฟเวอร์ของคำขอนี้จาก header X-Dev-Now (รูปแบบ Y-m-d H:i:s เช่น 2027-03-01 09:35:00)
- * ใช้ได้ตาม TestClock::allowedFor: APP_ENV=local ทุกคน · เซิร์ฟเวอร์อื่นเฉพาะ Super admin (แก้ 16 ธ.ค. 2569 เดิม local เท่านั้น)
- * role อื่นนอก local ไม่สนใจ header นี้ เพราะ test-plan L9 บังคับให้ใช้เวลาเซิร์ฟเวอร์จริง มิฉะนั้นพนักงานจะกำหนดเวลาเข้างานเองได้
+ * ใช้ได้ตาม TestClock::allowedFor: เฉพาะ Super admin ทุก environment รวม local (แก้ 22 ธ.ค. 2569)
+ * role อื่นไม่สนใจ header นี้ เพราะ test-plan L9 บังคับให้ใช้เวลาเซิร์ฟเวอร์จริง มิฉะนั้นพนักงานจะกำหนดเวลาเข้างานเองได้
  * ต้องวางหลัง auth:sanctum เพื่อให้อ่านผู้ใช้ได้
  */
 class DevTimeTravel

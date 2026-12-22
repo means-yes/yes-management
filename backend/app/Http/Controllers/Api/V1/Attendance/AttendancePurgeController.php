@@ -5,34 +5,51 @@ namespace App\Http\Controllers\Api\V1\Attendance;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\ApprovalLog;
+use App\Models\Attachment;
 use App\Models\Attendance;
+use App\Models\AttendancePurgeRange;
 use App\Models\Company;
 use App\Models\EarlyLeaveRequest;
+use App\Models\LeaveQuota;
+use App\Models\LeaveRequest;
 use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\AuditTrail;
+use App\Support\Leave\LeaveService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 /**
  * ล้างข้อมูลการลงเวลา (Feature 4 · Super admin เท่านั้น · ผู้ใช้สั่ง 17 ธ.ค. 2569 · ตัวกรองเพิ่ม 22 ธ.ค. 2569 test-plan AP5–AP7)
  * ลบจริงตามตัวกรอง ใช้ได้ทุกเซิร์ฟเวอร์:
  * - ช่วงวันที่ หรือ all_dates = true (ทุกช่วงเวลา) · บริษัท (ว่าง = ทุกบริษัท) · พนักงาน employee_ids (ว่าง = ทุกคน)
- * - สถานะ statuses ของแถวการลงเวลา (ว่าง = ทุกสถานะ) · คำขอแก้เวลาและคำขอออกก่อนเวลาที่ถูกลบต้องเป็นของวันที่ตรงสถานะนั้น
- * - ประเภทข้อมูล types (ว่าง = ทั้งหมด): attendances · time_corrections · early_leave_requests
+ * - สถานะ statuses (ว่าง = ทุกสถานะ): on_time · late · absent_half_morning ของแถวการลงเวลา · absent ขาดงานทั้งวัน · leave วันลา (เพิ่ม 22 ธ.ค. AP11)
+ *   คำขอแก้เวลาและคำขอออกก่อนเวลาที่ถูกลบต้องเป็นของวันที่แถวการลงเวลาตรงสถานะนั้น
+ * - ประเภทข้อมูล types (ว่าง = ทั้งหมด): attendances · time_corrections · early_leave_requests · leave_requests (เพิ่ม 22 ธ.ค. AP11)
  *   ลบแถวการลงเวลาแล้วคำขอแก้เวลาของแถวนั้นถูกลบตามเสมอ (cascade) จึงนับ time_corrections รวมไปด้วยอัตโนมัติ
+ * - ใบลา (ผู้ใช้สั่ง 22 ธ.ค. 2569 · AP11): ลบทั้งใบทุกสถานะเมื่อมีวันลาอยู่ในช่วง · ใบที่อนุมัติแล้วคืนวันรับค่าจ้างให้ LEAVE_QUOTA.used_days
+ *   ลบไฟล์แนบและประวัติการอนุมัติด้วย · ย้อนกลับไม่ได้
+ * ลบการลงเวลาโดยไม่กรองสถานะ (หรือเลือกสถานะขาดงาน) บันทึก ATTENDANCE_PURGE_RANGE ให้ช่วงนั้นไม่นับขาดงาน (absenceRange · test-plan AP8–AP10)
  * ลบประวัติการอนุมัติของคำขอที่ถูกลบไปด้วย · ยอดสายสะสมและขาดครึ่งเช้าคำนวณจากแถวการลงเวลา จึงลดลงตามโดยไม่ต้องแก้ที่อื่น
  * dry_run = true นับจำนวนโดยไม่ลบ · การลบจริงต้องส่ง confirm = true และบันทึก AUDIT_LOG 1 รายการ (target_id 0 = ลบหลายแถว)
  */
 class AttendancePurgeController extends Controller
 {
-    public const TYPES = ['attendances', 'time_corrections', 'early_leave_requests'];
+    public const TYPES = ['attendances', 'time_corrections', 'early_leave_requests', 'leave_requests'];
 
-    public const STATUSES = [Attendance::ON_TIME, Attendance::LATE, Attendance::ABSENT_HALF_MORNING];
+    /** สถานะที่เป็นแถวการลงเวลาจริง */
+    public const ATTENDANCE_STATUSES = [Attendance::ON_TIME, Attendance::LATE, Attendance::ABSENT_HALF_MORNING];
+
+    public const STATUS_ABSENT = 'absent';
+
+    public const STATUS_LEAVE = 'leave';
+
+    public const STATUSES = [...self::ATTENDANCE_STATUSES, self::STATUS_ABSENT, self::STATUS_LEAVE];
 
     public function __invoke(Request $request): array
     {
@@ -85,20 +102,28 @@ class AttendancePurgeController extends Controller
             $filters['types'] = array_values(array_intersect(self::TYPES, [...$filters['types'], 'time_corrections']));
         }
 
+        $absenceRange = $this->absenceRange($filters);
+
         if ($request->boolean('dry_run')) {
             $ids = $this->targetIds($filters, lock: false);
 
-            return ['data' => $this->summary($filters, $this->counts($ids))];
+            return ['data' => $this->summary($filters, $this->counts($ids), $absenceRange)];
         }
 
-        $counts = DB::transaction(function () use ($filters, $actor) {
+        $files = [];
+        $counts = DB::transaction(function () use ($filters, $actor, $absenceRange, &$files) {
             $ids = $this->targetIds($filters, lock: true);
 
-            foreach ([ApprovalLog::TYPE_TIME_CORRECTION => $ids['time_corrections'], ApprovalLog::TYPE_EARLY_LEAVE => $ids['early_leave_requests']] as $type => $list) {
+            foreach ([
+                ApprovalLog::TYPE_TIME_CORRECTION => $ids['time_corrections'],
+                ApprovalLog::TYPE_EARLY_LEAVE => $ids['early_leave_requests'],
+                ApprovalLog::TYPE_LEAVE => $ids['leave_requests'],
+            ] as $type => $list) {
                 foreach ($list->chunk(500) as $chunk) {
                     ApprovalLog::where('request_type', $type)->whereIn('request_id', $chunk)->delete();
                 }
             }
+            $files = $this->deleteLeaves($ids['leave_requests']);
             foreach ($ids['early_leave_requests']->chunk(500) as $chunk) {
                 EarlyLeaveRequest::whereIn('id', $chunk)->delete();
             }
@@ -109,24 +134,68 @@ class AttendancePurgeController extends Controller
                 Attendance::whereIn('id', $chunk)->delete();
             }
 
+            if ($absenceRange !== null) {
+                AttendancePurgeRange::create([
+                    'company_id' => $filters['company_id'],
+                    'employee_ids' => $filters['employee_ids'] === [] ? null : $filters['employee_ids'],
+                    'date_from' => $absenceRange['from'],
+                    'date_to' => $absenceRange['to'],
+                    'purged_by' => $actor->id,
+                    'purged_at' => now(),
+                ]);
+            }
+
             $counts = $this->counts($ids);
-            AuditTrail::record($actor, AuditTrail::DELETE, 'ATTENDANCE', 0, $filters + $counts,
+            AuditTrail::record($actor, AuditTrail::DELETE, 'ATTENDANCE', 0, $filters + $counts + ['absence_range' => $absenceRange],
                 null, $filters['company_id'], 'ล้างข้อมูลการลงเวลาตามตัวกรองที่เลือก');
 
             return $counts;
         });
 
+        // ลบไฟล์แนบหลัง commit เพื่อไม่ให้ไฟล์หายเมื่อ transaction ถูกย้อนกลับ
+        Storage::disk('local')->delete($files['files'] ?? []);
+        foreach ($files['folders'] ?? [] as $folder) {
+            Storage::disk('local')->deleteDirectory($folder);
+        }
+
         $message = in_array('attendances', $filters['types'], true)
             ? "ล้างข้อมูลการลงเวลาแล้ว {$counts['attendances']} รายการ"
             : "ล้างข้อมูลแล้ว คำขอแก้เวลา {$counts['time_corrections']} รายการ · คำขอออกก่อนเวลา {$counts['early_leave_requests']} รายการ";
+        if ($counts['leave_requests'] > 0) {
+            $message .= " · ใบลา {$counts['leave_requests']} รายการ";
+        }
 
-        return ['message' => $message, 'data' => $this->summary($filters, $counts)];
+        return ['message' => $message, 'data' => $this->summary($filters, $counts, $absenceRange)];
+    }
+
+    /**
+     * ช่วงที่ไม่นับขาดงานหลังล้าง (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan AP8–AP10)
+     * บันทึกเมื่อลบการลงเวลาโดยไม่กรองสถานะ หรือเลือกสถานะขาดงาน (กรองสถานะอื่น = ลบบางแถว วันที่ขาดจริงยังต้องนับขาดงาน)
+     * วันสิ้นสุดไม่เกินวันที่ล้าง วันหลังจากนั้นจึงยังนับขาดงานตามปกติ · ทุกช่วงเวลา = ตั้งแต่แรกถึงวันที่ล้าง
+     *
+     * @return array{from: ?string, to: string}|null
+     */
+    private function absenceRange(array $filters): ?array
+    {
+        if (! in_array('attendances', $filters['types'], true)
+            || ($filters['statuses'] !== [] && ! in_array(self::STATUS_ABSENT, $filters['statuses'], true))) {
+            return null;
+        }
+        $today = now()->toDateString();
+        if ($filters['all_dates']) {
+            return ['from' => null, 'to' => $today];
+        }
+        if ($filters['date_from'] > $today) {
+            return null;
+        }
+
+        return ['from' => $filters['date_from'], 'to' => min($filters['date_to'], $today)];
     }
 
     /**
      * id ที่จะถูกลบของแต่ละประเภทตามตัวกรอง
      *
-     * @return array{attendances: Collection<int, int>, time_corrections: Collection<int, int>, early_leave_requests: Collection<int, int>}
+     * @return array{attendances: Collection<int, int>, time_corrections: Collection<int, int>, early_leave_requests: Collection<int, int>, leave_requests: Collection<int, int>}
      */
     private function targetIds(array $filters, bool $lock): array
     {
@@ -137,20 +206,34 @@ class AttendancePurgeController extends Controller
             ->when($filters['company_id'] !== null, fn (Builder $w) => $w->whereHas('employee.org', fn (Builder $o) => $o->where('company_id', $filters['company_id'])))
             ->when($filters['employee_ids'] !== [], fn (Builder $w) => $w->whereIn('employee_id', $filters['employee_ids']));
 
+        // null = ไม่กรองสถานะ · เลือกเฉพาะขาดงานหรือลา = ไม่มีแถวการลงเวลาที่ตรง (whereIn ค่าว่างไม่คืนแถว)
+        $attendanceStatuses = $filters['statuses'] === [] ? null : array_values(array_intersect(self::ATTENDANCE_STATUSES, $filters['statuses']));
+
         $attendanceQuery = $scope(Attendance::query())
-            ->when($filters['statuses'] !== [], fn (Builder $w) => $w->whereIn('status', $filters['statuses']));
+            ->when($attendanceStatuses !== null, fn (Builder $w) => $w->whereIn('status', $attendanceStatuses));
         $matchedAttendanceIds = ($lock ? $attendanceQuery->lockForUpdate() : $attendanceQuery)->pluck('id');
 
         $earlyLeaveIds = collect();
         if (in_array('early_leave_requests', $types, true)) {
             $earlyQuery = $scope(EarlyLeaveRequest::query())
                 // เลือกสถานะแล้ว ลบเฉพาะคำขอออกก่อนเวลาของวันที่แถวการลงเวลาตรงสถานะนั้น
-                ->when($filters['statuses'] !== [], fn (Builder $w) => $w->whereExists(fn (QueryBuilder $s) => $s
+                ->when($attendanceStatuses !== null, fn (Builder $w) => $w->whereExists(fn (QueryBuilder $s) => $s
                     ->select(DB::raw(1))->from('attendances')
                     ->whereColumn('attendances.employee_id', 'early_leave_requests.employee_id')
                     ->whereColumn('attendances.work_date', 'early_leave_requests.work_date')
-                    ->whereIn('attendances.status', $filters['statuses'])));
+                    ->whereIn('attendances.status', $attendanceStatuses)));
             $earlyLeaveIds = ($lock ? $earlyQuery->lockForUpdate() : $earlyQuery)->pluck('id');
+        }
+
+        // ใบลาทุกสถานะที่มีวันลาอยู่ในช่วง (ลบทั้งใบ) เมื่อไม่กรองสถานะหรือเลือกสถานะลา
+        $leaveIds = collect();
+        if (in_array('leave_requests', $types, true) && ($filters['statuses'] === [] || in_array(self::STATUS_LEAVE, $filters['statuses'], true))) {
+            $leaveQuery = LeaveRequest::query()
+                ->when(! $filters['all_dates'], fn (Builder $w) => $w
+                    ->whereDate('start_date', '<=', $filters['date_to'])->whereDate('end_date', '>=', $filters['date_from']))
+                ->when($filters['company_id'] !== null, fn (Builder $w) => $w->whereHas('employee.org', fn (Builder $o) => $o->where('company_id', $filters['company_id'])))
+                ->when($filters['employee_ids'] !== [], fn (Builder $w) => $w->whereIn('employee_id', $filters['employee_ids']));
+            $leaveIds = ($lock ? $leaveQuery->lockForUpdate() : $leaveQuery)->pluck('id');
         }
 
         return [
@@ -159,20 +242,52 @@ class AttendancePurgeController extends Controller
                 ? TimeCorrection::whereIn('attendance_id', $matchedAttendanceIds)->pluck('id')
                 : collect(),
             'early_leave_requests' => $earlyLeaveIds,
+            'leave_requests' => $leaveIds,
         ];
     }
 
-    /** @return array{attendances: int, time_corrections: int, early_leave_requests: int} */
+    /**
+     * ลบใบลา: ใบที่อนุมัติแล้วคืนวันรับค่าจ้างให้ LEAVE_QUOTA ของปีที่ใบลาเริ่ม (วิธีเดียวกับ LeaveService::replaceHalfDay)
+     * แถว ATTACHMENT ถูกลบตาม FK cascade · คืน path ไฟล์ให้ลบหลัง commit (แบบ EmployeeWriter::forceDelete)
+     *
+     * @param  Collection<int, int>  $leaveIds
+     * @return array{files: list<string>, folders: list<string>}
+     */
+    private function deleteLeaves(Collection $leaveIds): array
+    {
+        if ($leaveIds->isEmpty()) {
+            return ['files' => [], 'folders' => []];
+        }
+        $files = Attachment::whereIn('leave_request_id', $leaveIds)->pluck('file_url')->all();
+        $folders = $leaveIds->map(fn ($id) => 'leave-certificates/'.$id)->all();
+
+        LeaveRequest::with(['employee.employment', 'leaveType'])->whereIn('id', $leaveIds)
+            ->where('status', LeaveRequest::APPROVED)->get()
+            ->each(function (LeaveRequest $leave) {
+                $quota = LeaveQuota::where('employee_id', $leave->employee_id)->where('leave_type_id', $leave->leave_type_id)
+                    ->where('year', $leave->start_date->year)->lockForUpdate()->first();
+                $quota?->update(['used_days' => max(0, $quota->used_days - LeaveService::paidDaysOf($leave))]);
+            });
+        foreach ($leaveIds->chunk(500) as $chunk) {
+            LeaveRequest::whereIn('id', $chunk)->delete();
+        }
+
+        return ['files' => $files, 'folders' => $folders];
+    }
+
+    /** @return array{attendances: int, time_corrections: int, early_leave_requests: int, leave_requests: int} */
     private function counts(array $ids): array
     {
         return array_map(fn (Collection $list) => $list->count(), $ids);
     }
 
     /** @return array<string, mixed> */
-    private function summary(array $filters, array $counts): array
+    private function summary(array $filters, array $counts, ?array $absenceRange): array
     {
         return $filters + [
             'company_name' => $filters['company_id'] !== null ? Company::find($filters['company_id'])?->name : null,
+            // ช่วงที่จะไม่นับขาดงานหลังล้าง (null = ไม่มี) · หน้าจอกดล้างได้แม้ไม่มีแถวให้ลบเมื่อมีค่านี้
+            'absence_range' => $absenceRange,
         ] + $counts;
     }
 }

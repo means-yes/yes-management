@@ -6,6 +6,9 @@ use App\Models\ApprovalLog;
 use App\Models\Attendance;
 use App\Models\AuditLog;
 use App\Models\EarlyLeaveRequest;
+use App\Models\LeaveQuota;
+use App\Models\LeaveRequest;
+use App\Models\LeaveType;
 use App\Models\TimeCorrection;
 use Illuminate\Support\Carbon;
 use Tests\Feature\Organization\OrganizationTestCase;
@@ -97,8 +100,9 @@ class AttendancePurgeTest extends OrganizationTestCase
         $this->assertNull($log->company_id);
         // MySQL เรียง key ของ json ใหม่ จึงเทียบโดยไม่สนลำดับ
         $this->assertEquals(['all_dates' => false, 'date_from' => '2027-03-01', 'date_to' => '2027-03-05', 'company_id' => null,
-            'employee_ids' => [], 'statuses' => [], 'types' => ['attendances', 'time_corrections', 'early_leave_requests'],
-            'attendances' => 3, 'time_corrections' => 1, 'early_leave_requests' => 1], $log->old_values);
+            'employee_ids' => [], 'statuses' => [], 'types' => ['attendances', 'time_corrections', 'early_leave_requests', 'leave_requests'],
+            'attendances' => 3, 'time_corrections' => 1, 'early_leave_requests' => 1, 'leave_requests' => 0,
+            'absence_range' => ['from' => '2027-03-01', 'to' => '2027-03-05']], $log->old_values);
 
         // ยอดสายสะสมนับจากแถวการลงเวลา จึงเหลือเฉพาะวันนอกช่วง
         $this->as('sa')->getJson('/api/v1/attendances?date_from=2027-02-28&date_to=2027-02-28')->assertOk()
@@ -172,7 +176,7 @@ class AttendancePurgeTest extends OrganizationTestCase
         $this->assertDatabaseHas('attendances', ['id' => $attendance->id]);
 
         // ตัวกรองที่ไม่ถูกต้อง
-        $this->as('sa')->postJson('/api/v1/attendances/purge', ['all_dates' => true, 'statuses' => ['absent'], 'types' => ['leaves'],
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['all_dates' => true, 'statuses' => ['unknown'], 'types' => ['leaves'],
             'employee_ids' => [99999], 'confirm' => true])
             ->assertStatus(422)->assertJsonValidationErrors(['statuses.0', 'types.0', 'employee_ids.0']);
         $this->assertDatabaseHas('attendances', ['id' => $attendance->id]);
@@ -252,5 +256,120 @@ class AttendancePurgeTest extends OrganizationTestCase
         $this->assertSame(0, Attendance::count());
         $this->assertSame(0, TimeCorrection::count());
         $this->assertSame([$early->id], EarlyLeaveRequest::pluck('id')->all());
+    }
+
+    // ---------- AP8–AP10 ช่วงที่ล้างไม่นับขาดงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569) ----------
+
+    /** วันขาดงานทั้งวันของพนักงานในหน้าการลงเวลาพนักงาน */
+    private function absentDates(string $key, string $from, string $to): array
+    {
+        $url = '/api/v1/attendances?all=1&employee_id='.$this->employeeId($key)."&date_from={$from}&date_to={$to}";
+
+        return array_column($this->as('sa')->getJson($url)->assertOk()->json('meta.absences'), 'work_date');
+    }
+
+    public function test_ap8_purged_range_no_longer_counts_absent_and_can_be_purged_again(): void
+    {
+        $this->attend('emp', '2027-03-02');
+        // ก่อนล้าง: วันทำงานที่ไม่มีการลงเวลานับขาดงาน (6–7 มี.ค. เสาร์-อาทิตย์ · 10 มี.ค. วันนี้ก่อนเลิกงาน)
+        $this->assertSame(['2027-03-09', '2027-03-08', '2027-03-05', '2027-03-04', '2027-03-03', '2027-03-01'], $this->absentDates('emp', '2027-03-01', '2027-03-10'));
+
+        $body = ['date_from' => '2027-03-01', 'date_to' => '2027-03-05', 'company_id' => $this->companyA->id];
+        // dry_run ส่งช่วงที่จะไม่นับขาดงาน แต่ไม่บันทึก
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $body + ['dry_run' => true])->assertOk()
+            ->assertJsonPath('data.absence_range', ['from' => '2027-03-01', 'to' => '2027-03-05']);
+        $this->assertDatabaseCount('attendance_purge_ranges', 0);
+
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $body + ['confirm' => true])->assertOk()->assertJsonPath('data.attendances', 1);
+        $this->assertDatabaseHas('attendance_purge_ranges', ['company_id' => $this->companyA->id, 'purged_by' => $this->users['sa']->id]);
+        // ช่วงที่ล้างไม่นับขาดงาน · วันหลังช่วงยังนับ · บริษัทอื่นไม่ได้รับผล
+        $this->assertSame(['2027-03-09', '2027-03-08'], $this->absentDates('emp', '2027-03-01', '2027-03-10'));
+        $this->assertContains('2027-03-03', $this->absentDates('empB', '2027-03-01', '2027-03-10'));
+
+        // ล้างซ้ำในช่วงที่ไม่มีแถวแล้ว: นับได้ 0 แต่ยังมีช่วงที่ไม่นับขาดงาน จึงล้างได้
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-08', 'date_to' => '2027-03-09', 'dry_run' => true])->assertOk()
+            ->assertJsonPath('data.attendances', 0)->assertJsonPath('data.absence_range', ['from' => '2027-03-08', 'to' => '2027-03-09']);
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-08', 'date_to' => '2027-03-09', 'confirm' => true])->assertOk();
+        $this->assertSame([], $this->absentDates('emp', '2027-03-01', '2027-03-10'));
+        $this->assertSame([], $this->absentDates('empB', '2027-03-08', '2027-03-09'));
+    }
+
+    public function test_ap9_status_filter_or_requests_only_keep_absences(): void
+    {
+        $this->attend('emp', '2027-03-02', Attendance::LATE);
+        $range = ['date_from' => '2027-03-01', 'date_to' => '2027-03-05'];
+
+        // กรองสถานะ = ลบบางแถว · เฉพาะคำขอแก้เวลา = ไม่ลบการลงเวลา → ไม่บันทึกช่วง วันที่ขาดจริงยังนับขาดงาน
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $range + ['types' => ['time_corrections'], 'confirm' => true])->assertOk()
+            ->assertJsonPath('data.absence_range', null);
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $range + ['statuses' => [Attendance::LATE], 'confirm' => true])->assertOk()
+            ->assertJsonPath('data.attendances', 1)->assertJsonPath('data.absence_range', null);
+
+        $this->assertDatabaseCount('attendance_purge_ranges', 0);
+        $this->assertContains('2027-03-01', $this->absentDates('emp', '2027-03-01', '2027-03-05'));
+    }
+
+    public function test_ap10_range_stops_at_purge_date_so_later_days_still_count_absent(): void
+    {
+        // วันที่สิ้นสุดในอนาคตถูกตัดที่วันที่ล้าง (10 มี.ค.) · ทุกช่วงเวลา = ตั้งแต่แรกถึงวันที่ล้าง
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-08', 'date_to' => '2027-03-20', 'dry_run' => true])->assertOk()
+            ->assertJsonPath('data.absence_range', ['from' => '2027-03-08', 'to' => '2027-03-10']);
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-15', 'date_to' => '2027-03-20', 'dry_run' => true])->assertOk()
+            ->assertJsonPath('data.absence_range', null);
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['all_dates' => true, 'confirm' => true])->assertOk()
+            ->assertJsonPath('data.absence_range', ['from' => null, 'to' => '2027-03-10']);
+
+        // จ. 15 มี.ค.: 11–12 มี.ค. ที่ไม่ได้ลงเวลายังนับขาดงาน วันก่อนหน้าไม่นับ (13–14 เสาร์-อาทิตย์ · 15 วันนี้ก่อนเลิกงาน)
+        $this->travelTo(Carbon::parse('2027-03-15 10:00:00', 'Asia/Bangkok'));
+        $this->assertSame(['2027-03-12', '2027-03-11'], $this->absentDates('emp', '2027-03-01', '2027-03-15'));
+    }
+
+    // ---------- AP11 ล้างใบลาและตัวกรองสถานะขาดงาน / ลา (ผู้ใช้สั่ง 22 ธ.ค. 2569) ----------
+
+    public function test_ap11_leave_filter_deletes_leave_requests_and_returns_quota(): void
+    {
+        $type = LeaveType::create(['name' => 'ลาทดสอบ', 'name_en' => 'Test leave', 'default_days' => 6, 'max_days' => 6, 'counts_holidays' => false,
+            'team_overlap_ok' => true, 'probation_exempt' => true, 'intern_only' => false]);
+        $quota = LeaveQuota::create(['employee_id' => $this->employeeId('emp'), 'leave_type_id' => $type->id, 'year' => 2027,
+            'entitled_days' => 6, 'used_days' => 2, 'carried_days' => 0, 'source' => 'test']);
+        $leave = fn (string $key, string $from, string $to, string $status, ?float $paid = null) => LeaveRequest::forceCreate([
+            'employee_id' => $this->employeeId($key), 'leave_type_id' => $type->id, 'start_date' => $from, 'end_date' => $to,
+            'period' => 'full', 'days' => 2, 'paid_days' => $paid, 'reason' => 'ทดสอบ', 'status' => $status,
+        ]);
+        $approved = $leave('emp', '2027-03-03', '2027-03-04', LeaveRequest::APPROVED, 2);
+        ApprovalLog::create(['actor_id' => $this->users['sa']->id, 'request_type' => ApprovalLog::TYPE_LEAVE,
+            'request_id' => $approved->id, 'action' => ApprovalLog::APPROVE, 'acted_at' => now()]);
+        $pending = $leave('emp', '2027-03-05', '2027-03-08', LeaveRequest::PENDING); // มีบางวันในช่วง = ลบทั้งใบ
+        $outside = $leave('emp', '2027-03-20', '2027-03-20', LeaveRequest::APPROVED, 1);
+        $otherCompany = $leave('empB', '2027-03-03', '2027-03-03', LeaveRequest::APPROVED, 1);
+        $late = $this->attend('emp', '2027-03-02', Attendance::LATE);
+        $range = ['date_from' => '2027-03-01', 'date_to' => '2027-03-05', 'company_id' => $this->companyA->id];
+
+        // กรองสถานะสายอย่างเดียว ไม่แตะใบลา
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $range + ['statuses' => [Attendance::LATE], 'dry_run' => true])->assertOk()
+            ->assertJsonPath('data.attendances', 1)->assertJsonPath('data.leave_requests', 0);
+
+        // สถานะลาอย่างเดียว: ลบเฉพาะใบลา ไม่ลบการลงเวลา และไม่บันทึกช่วงขาดงาน
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $range + ['statuses' => ['leave'], 'dry_run' => true])->assertOk()
+            ->assertJsonPath('data.attendances', 0)->assertJsonPath('data.leave_requests', 2)->assertJsonPath('data.absence_range', null);
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $range + ['statuses' => ['leave'], 'confirm' => true])->assertOk()
+            ->assertJsonPath('message', 'ล้างข้อมูลการลงเวลาแล้ว 0 รายการ · ใบลา 2 รายการ');
+
+        $this->assertEqualsCanonicalizing([$outside->id, $otherCompany->id], LeaveRequest::pluck('id')->all());
+        $this->assertDatabaseMissing('leave_requests', ['id' => $pending->id]);
+        $this->assertSame(0, ApprovalLog::where('request_type', ApprovalLog::TYPE_LEAVE)->count());
+        // ใบที่อนุมัติแล้วคืนวันรับค่าจ้าง 2 วัน · ใบรออนุมัติยังไม่หักจึงไม่คืน
+        $this->assertSame(0.0, $quota->fresh()->used_days);
+        $this->assertDatabaseHas('attendances', ['id' => $late->id]);
+
+        // สถานะขาดงานอย่างเดียว: ไม่ลบแถวการลงเวลา แต่บันทึกช่วงที่ไม่นับขาดงาน
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $range + ['statuses' => ['absent'], 'confirm' => true])->assertOk()
+            ->assertJsonPath('data.attendances', 0)->assertJsonPath('data.absence_range', ['from' => '2027-03-01', 'to' => '2027-03-05']);
+        $this->assertDatabaseHas('attendances', ['id' => $late->id]);
+        $this->assertSame([], $this->absentDates('emp', '2027-03-01', '2027-03-05'));
+
+        // ไม่กรองสถานะ = ลบใบลาด้วย (ทุกประเภท)
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-03-20', 'date_to' => '2027-03-20', 'dry_run' => true])->assertOk()
+            ->assertJsonPath('data.leave_requests', 1);
     }
 }
