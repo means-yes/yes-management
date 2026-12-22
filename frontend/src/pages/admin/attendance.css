@@ -581,7 +581,8 @@
 
 .att-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* 5 การ์ด: ตรงเวลา สาย ขาดครึ่งเช้า ขาดงาน ลา/ยกเว้น (แยกขาดงาน 22 ธ.ค. 2569) */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-4);
 }
 

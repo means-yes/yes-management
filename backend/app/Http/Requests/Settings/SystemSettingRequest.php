@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Settings;
 
 use App\Models\SystemSetting;
+use App\Support\Attendance\LateRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -48,7 +49,25 @@ class SystemSettingRequest extends FormRequest
             // วันแจ้งเตือนต้องน้อยกว่าจำนวนวันฝึกงาน มิฉะนั้นวันแจ้งเตือนจะอยู่ก่อนวันเริ่มฝึกงาน
             'internship_days' => ['sometimes', 'required', 'integer', 'between:1,365'],
             'internship_alert_days' => ['sometimes', 'required', 'integer', 'min:0', 'lt:internship_days'],
+            // ช่วงผ่อนผันก่อนนับสาย (22 ธ.ค. 2569 · test-plan S4) 0–600 วินาที · ไม่ส่งมา = คงค่าเดิม
+            'late_grace_seconds' => ['sometimes', 'required', 'integer', 'between:0,600'],
         ];
+    }
+
+    /** work_start + ช่วงผ่อนผัน ต้องก่อน late_threshold มิฉะนั้นจะไม่มีช่วงเวลาที่นับเป็นสาย */
+    public function after(): array
+    {
+        return [function ($validator) {
+            $start = $this->input('work_start');
+            $threshold = $this->input('late_threshold');
+            $grace = $this->input('late_grace_seconds');
+            if ($validator->errors()->hasAny(['work_start', 'late_threshold', 'late_grace_seconds']) || ! is_numeric($grace)) {
+                return;
+            }
+            if (LateRule::seconds($start) + (int) $grace >= LateRule::seconds($threshold)) {
+                $validator->errors()->add('late_grace_seconds', 'ช่วงผ่อนผันต้องน้อยกว่าระยะห่างระหว่างเวลาเข้างานกับเวลานับขาดครึ่งเช้า');
+            }
+        }];
     }
 
     public function messages(): array
@@ -72,6 +91,7 @@ class SystemSettingRequest extends FormRequest
             'upcoming_alert_days.*' => 'กรุณาระบุจำนวนวันแจ้งเตือนเหตุการณ์ใกล้ถึงเป็นจำนวนเต็มระหว่าง 0 ถึง 60',
             'internship_days.*' => 'กรุณาระบุจำนวนวันฝึกงานเป็นจำนวนเต็มระหว่าง 1 ถึง 365',
             'internship_alert_days.*' => 'วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวันฝึกงาน',
+            'late_grace_seconds.*' => 'กรุณาระบุช่วงผ่อนผันเป็นจำนวนเต็มระหว่าง 0 ถึง 600 วินาที',
         ];
     }
 }

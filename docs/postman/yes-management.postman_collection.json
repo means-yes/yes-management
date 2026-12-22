@@ -13613,7 +13613,7 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/dashboard/admin?company_id=&date=&team_id=&period_months=6&chart_scope=all&employee_id=&include_resigned=0&status_filter=",
+              "raw": "{{base_url}}/api/v1/dashboard/admin?company_id=&date=&team_id=&period_months=6&chart_scope=all&employee_id=&include_resigned=0&status_filter=&employee_group=all",
               "host": [
                 "{{base_url}}"
               ],
@@ -13664,6 +13664,11 @@
                   "key": "include_resigned",
                   "value": "0",
                   "description": "ไม่บังคับ · รวมผู้ลาออกในกราฟย้อนหลัง"
+                },
+                {
+                  "key": "employee_group",
+                  "value": "all",
+                  "description": "ไม่บังคับ (22 ธ.ค. 2569 · test-plan EG1, EG2) · all | permanent | intern · กรอง KPI สถานะวันนี้ ตารางรายทีมและรายชื่อ กราฟย้อนหลัง อันดับ เฝ้าระวังสาย โควตา เหตุการณ์ใกล้ถึง งานค้าง และภาพรวมบุคลากร (ยกเว้นทรัพย์สิน) · permanent = ไม่ใช่นักศึกษาฝึกงาน · ค่าอื่น 422"
                 },
                 {
                   "key": "status_filter",
@@ -13941,10 +13946,10 @@
                 "1"
               ]
             },
-            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน",
+            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน · late_grace_seconds (22 ธ.ค. 2569 · test-plan S4) ช่วงผ่อนผันก่อนนับสาย 0–600 วินาที ไม่ส่ง = คงค่าเดิม · เข้างาน + ผ่อนผัน ต้องก่อนเกณฑ์ขาดครึ่งเช้า",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20,\n  \"upcoming_alert_days\": 7\n}",
+              "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"late_grace_seconds\": 59,\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20,\n  \"upcoming_alert_days\": 7\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -14,6 +14,7 @@ const EMPTY_FORM = {
   work_end: '',
   half_day_split: '',
   late_threshold: '',
+  late_grace_seconds: '',
   late_count_limit: '',
   reminder_minutes: '',
   approval_deadline_days: '',
@@ -29,6 +30,15 @@ const EMPTY_FORM = {
 }
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** เวลา HH:mm + ช่วงผ่อนผัน + extra วินาที เป็น HH:mm:ss สำหรับตัวอย่างใต้ช่อง (เช่น 09:30 + 59 = 09:30:59) */
+function graceExample(time, grace, extra) {
+  if (!TIME_PATTERN.test(time || '')) return '-'
+  const g = Number(grace)
+  const total = Number(time.slice(0, 2)) * 3600 + Number(time.slice(3, 5)) * 60 + (Number.isInteger(g) && g >= 0 ? g : 0) + extra
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${pad(Math.floor(total / 3600) % 24)}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`
+}
 const CARRY_OVER_PATTERN = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
 
 function validateForm(values, t) {
@@ -56,6 +66,17 @@ function validateForm(values, t) {
     }
     if (values.half_day_split >= values.work_end) {
       errors.work_end = t('settings.rulesErrWorkEndBeforeHalfDay')
+    }
+  }
+
+  // ช่วงผ่อนผันก่อนนับสาย (22 ธ.ค. 2569) ตรงกับ SystemSettingRequest: 0–600 วินาที และเข้างาน + ผ่อนผัน ต้องก่อนเวลานับขาดครึ่งเช้า
+  if (values.late_grace_seconds !== '') {
+    const grace = Number(values.late_grace_seconds)
+    const toSeconds = (time) => Number(time.slice(0, 2)) * 3600 + Number(time.slice(3, 5)) * 60
+    if (!Number.isInteger(grace) || grace < 0 || grace > 600) {
+      errors.late_grace_seconds = t('settings.rulesErrLateGrace')
+    } else if (!errors.work_start && !errors.late_threshold && toSeconds(values.work_start) + grace >= toSeconds(values.late_threshold)) {
+      errors.late_grace_seconds = t('settings.rulesErrLateGraceWindow')
     }
   }
 
@@ -180,6 +201,7 @@ export default function CompanyRulesTab({ onSuccess }) {
           work_end: data.work_end ?? '',
           half_day_split: data.half_day_split ?? '',
           late_threshold: data.late_threshold ?? '',
+          late_grace_seconds: data.late_grace_seconds != null ? String(data.late_grace_seconds) : '',
           late_count_limit: data.late_count_limit != null ? String(data.late_count_limit) : '',
           reminder_minutes: data.reminder_minutes != null ? String(data.reminder_minutes) : '',
           approval_deadline_days:
@@ -270,6 +292,7 @@ export default function CompanyRulesTab({ onSuccess }) {
         work_end: form.work_end,
         half_day_split: form.half_day_split,
         late_threshold: form.late_threshold,
+        late_grace_seconds: form.late_grace_seconds,
         late_count_limit: Number(form.late_count_limit),
         reminder_minutes: Number(form.reminder_minutes),
         approval_deadline_days: Number(form.approval_deadline_days),
@@ -364,7 +387,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               {t('settings.rulesWorkHeading')}
             </h3>
 
-            <div className="settings-form-grid">
+            <div className="settings-form-grid settings-form-grid--aligned">
               <FormField
                 label={t('settings.rulesWorkStart')}
                 htmlFor={`${idPrefix}-work-start`}
@@ -433,6 +456,30 @@ export default function CompanyRulesTab({ onSuccess }) {
                 />
               </FormField>
 
+              {/* ช่วงผ่อนผันก่อนนับสาย (ผู้ใช้กำหนด 22 ธ.ค. 2569) ใช้กับทั้งเวลาเข้างานและเกณฑ์ขาดครึ่งเช้า */}
+              <FormField
+                label={t('settings.rulesLateGrace')}
+                htmlFor={`${idPrefix}-late-grace`}
+                error={fieldErrors.late_grace_seconds}
+                helperText={t('settings.rulesLateGraceHelp', {
+                  onTime: graceExample(form.work_start, form.late_grace_seconds, 0),
+                  half: graceExample(form.late_threshold, form.late_grace_seconds, 1),
+                })}
+              >
+                <input
+                  id={`${idPrefix}-late-grace`}
+                  type="number"
+                  min="0"
+                  max="600"
+                  step="1"
+                  className="input-control"
+                  value={form.late_grace_seconds}
+                  onChange={(event) => handleFieldChange('late_grace_seconds', event.target.value)}
+                  disabled={saving}
+                  aria-invalid={Boolean(fieldErrors.late_grace_seconds)}
+                />
+              </FormField>
+
               <FormField
                 label={t('settings.rulesLateCountLimit')}
                 htmlFor={`${idPrefix}-late-limit`}
@@ -472,7 +519,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               {t('settings.rulesPolicyHeading')}
             </h3>
 
-            <div className="settings-form-grid">
+            <div className="settings-form-grid settings-form-grid--aligned">
               <FormField
                 label={t('settings.rulesReminderMinutes')}
                 htmlFor={`${idPrefix}-reminder`}

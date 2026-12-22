@@ -43,7 +43,7 @@ class AttendanceRecorder
     {
         return self::isHoliday($employee, $checkIn)
             ? Attendance::ON_TIME
-            : LateRule::classify($checkIn, $setting->work_start, $setting->late_threshold);
+            : LateRule::classify($checkIn, $setting->work_start, $setting->late_threshold, (int) $setting->late_grace_seconds);
     }
 
     /** วันหยุดตามปฏิทินของพนักงาน (test-plan L8) */

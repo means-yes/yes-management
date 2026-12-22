@@ -4,10 +4,13 @@ namespace App\Http\Resources\Employees;
 
 use App\Models\Employee;
 use App\Models\Employment;
+use App\Models\SystemSetting;
 use App\Support\Employees\EmployeeOptions;
+use App\Support\Employees\InternshipPeriod;
 use App\Support\Employees\SensitiveNumber;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Carbon;
 
 /**
  * แถวในหน้ารายชื่อพนักงาน (Feature 3)
@@ -46,12 +49,47 @@ class EmployeeListResource extends JsonResource
             'team_name' => $this->org?->team?->name,
             'employee_type' => $type,
             // ใช้แสดง "นักศึกษาฝึกงาน (Intern)" ใต้ชื่อในรายชื่อพนักงาน (21 ธ.ค. 2569)
-            'is_intern' => $type === Employment::INTERN || $this->isIntern(),
+            'is_intern' => $this->hasInternLabel(),
+            ...self::internshipRemaining($this->resource, $request),
             'employee_type_label' => EmployeeOptions::label(EmployeeOptions::EMPLOYEE_TYPES, $type),
             'start_date' => $this->org?->start_date?->format('Y-m-d'),
             'status' => $this->status,
             'account_status' => self::accountStatus($this->resource),
             'resignation' => self::resignation($this->resource, $request),
+        ];
+    }
+
+    /**
+     * วันสิ้นสุดและจำนวนวันที่เหลือของนักศึกษาฝึกงาน ใช้แสดง "นักศึกษาฝึกงาน (เหลือ N วัน)" ใต้ชื่อ (ผู้ใช้สั่ง 21 ธ.ค. 2569)
+     * วันสิ้นสุดที่เก็บไว้ ถ้าไม่มี (ข้อมูลเก่า) ระบบคำนวณจากวันเริ่ม + internship_days ของบริษัท · เหลือ = วันสิ้นสุด − วันนี้ (Asia/Bangkok)
+     * ติดลบ = เลยวันสิ้นสุดแล้ว · ไม่ใช่นักศึกษาฝึกงานหรือคำนวณไม่ได้ = null
+     * ตัวควบคุมรายการใส่ค่าตั้งค่าทุกบริษัทไว้ใน attribute ของคำขอ เพื่อไม่ต้อง query ซ้ำทุกแถว
+     *
+     * @return array{internship_end_date: ?string, internship_days_left: ?int}
+     */
+    private static function internshipRemaining(Employee $employee, Request $request): array
+    {
+        $none = ['internship_end_date' => null, 'internship_days_left' => null];
+        $employment = $employee->employment;
+        if ($employment === null || $employment->employee_type !== Employment::INTERN) {
+            return $none;
+        }
+
+        $settings = $request->attributes->get('internship_settings')
+            ?? SystemSetting::query()->get(['company_id', 'internship_days'])->keyBy('company_id');
+        $companyId = $employee->org?->company_id;
+        $end = InternshipPeriod::effectiveEnd(
+            $employment->internship_end_date,
+            $employment->internship_start_date ?? $employee->org?->start_date,
+            $companyId !== null ? $settings->get($companyId)?->internship_days : null,
+        );
+        if ($end === null) {
+            return $none;
+        }
+
+        return [
+            'internship_end_date' => $end->format('Y-m-d'),
+            'internship_days_left' => (int) Carbon::now('Asia/Bangkok')->startOfDay()->diffInDays($end, false),
         ];
     }
 

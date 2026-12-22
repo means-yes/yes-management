@@ -6,12 +6,16 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Attendance\AttendanceResource;
 use App\Models\Attendance;
+use App\Models\Employee;
+use App\Models\LeaveRequest;
 use App\Models\OfficeLocation;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Attendance\AttendanceRecorder;
 use App\Support\Attendance\LateRule;
 use App\Support\Attendance\TestClock;
+use App\Support\Leave\LeaveDays;
+use App\Support\Leave\LeaveService;
 use App\Support\RoleCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -27,7 +31,8 @@ use Illuminate\Validation\Rule;
  */
 class AttendanceController extends Controller
 {
-    private const RELATIONS = ['employee.profile', 'employee.user', 'employee.org.team', 'location'];
+    // employee.employment และ employee.user.role ใช้ตัดสินป้าย "นักศึกษาฝึกงาน" (Employee::hasInternLabel) โดยไม่ query ทีละแถว
+    private const RELATIONS = ['employee.profile', 'employee.user.role', 'employee.employment', 'employee.org.team', 'location'];
 
     /** สถานะวันนี้และกติกาที่หน้า check in ใช้แสดง (อ่านจากฐานข้อมูลทุกครั้ง) */
     public function today(Request $request): array
@@ -54,6 +59,9 @@ class AttendanceController extends Controller
             'work_out_time' => substr($setting->work_end, 0, 5),
             'checkin_open_time' => substr($setting->checkin_open_time, 0, 5),
             'late_threshold' => substr($setting->late_threshold, 0, 5),
+            // ช่วงผ่อนผัน (22 ธ.ค. 2569) และเวลาแรกที่นับขาดครึ่งเช้าจริง ให้หน้าจอแสดงกติกาตรงกับการคำนวณ (เช่น 09:41)
+            'late_grace_seconds' => (int) $setting->late_grace_seconds,
+            'half_day_from' => LateRule::halfDayFrom($setting->late_threshold, $setting->late_grace_seconds),
             // check out กดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569) ก่อน work_out_time ต้องกรอกเหตุผลออกก่อนเวลา
             // test-plan L12: แจ้งเตือนก่อนเวลาเข้างานของบริษัทตาม reminder_minutes (ช่องทางส่งอยู่ใน Feature 11)
             'reminder_at' => LateRule::reminderTime($setting->work_start, $setting->reminder_minutes),
@@ -200,6 +208,8 @@ class AttendanceController extends Controller
             'team_id' => ['nullable', 'integer'],
             'q' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'between:1,100'],
+            // ส่งทุกแถวในช่วงวันที่ในหน้าเดียว (หน้าลงเวลาพนักงานไม่แบ่งหน้า · ผู้ใช้สั่ง 22 ธ.ค. 2569)
+            'all' => ['nullable', 'boolean'],
         ], [
             'date_from.*' => 'วันที่เริ่มต้องเป็นรูปแบบ YYYY-MM-DD',
             'date_to.*' => 'วันที่สิ้นสุดต้องเป็นรูปแบบ YYYY-MM-DD และไม่ก่อนวันที่เริ่ม',
@@ -210,7 +220,7 @@ class AttendanceController extends Controller
         $from = $data['date_from'] ?? $data['date_to'] ?? now()->toDateString();
         $to = $data['date_to'] ?? $from;
 
-        $records = Attendance::query()
+        $query = Attendance::query()
             ->visibleTo($request->user())
             ->with(self::RELATIONS)
             ->whereNotNull('check_in')
@@ -227,8 +237,10 @@ class AttendanceController extends Controller
                 ->where('employee_code', 'like', '%'.$data['q'].'%')
                 ->orWhereHas('profile', fn (Builder $p) => $p->where(fn (Builder $n) => $n
                     ->where('first_name_th', 'like', '%'.$data['q'].'%')->orWhere('last_name_th', 'like', '%'.$data['q'].'%'))))))
-            ->orderByDesc('work_date')->orderBy('check_in')
-            ->paginate($request->integer('per_page', 20));
+            ->orderByDesc('work_date')->orderBy('check_in');
+        // all=1: หน้าเดียวขนาดเท่าจำนวนแถวทั้งหมด จึงคงรูปแบบ response (meta การแบ่งหน้า) เดิมไว้ให้ผู้เรียกอื่น
+        $perPage = $request->boolean('all') ? max(1, (clone $query)->count()) : $request->integer('per_page', 20);
+        $records = $query->paginate($perPage);
 
         // สายสะสมและขาดครึ่งเช้า (เข้าตั้งแต่ late_threshold) รายปี ไม่รวมที่ยกเว้น ของพนักงานในหน้านี้
         // ปีตามวันที่สิ้นสุดที่ดู · ใช้ query เดียวแบบ group ตามพนักงานและสถานะ
@@ -256,7 +268,187 @@ class AttendanceController extends Controller
             'late_count_ytd' => (object) $lateCounts->all(),
             'absent_half_morning_ytd' => (object) $absentCounts->all(),
             'late_count_limit' => $setting?->late_count_limit,
+            // วันลาที่อนุมัติแล้ว (ไม่อยู่ในตาราง ATTENDANCE) ส่งเมื่อไม่ได้กรองสถานะ ให้หน้าลงเวลาพนักงานแสดงและนับสถานะ "ลา"
+            'leaves' => isset($data['status']) || isset($data['exempt']) ? [] : self::leaveRows($request->user(), $data, $from, $to),
+            // วันขาดงาน (ไม่มีการลงเวลาเลยทั้งวัน) คำนวณจากข้อมูล ไม่ได้เก็บในตาราง ATTENDANCE (er-diagram.md จ.1 ข้อ A1 ยังเป็นข้อเสนอ)
+            'absences' => isset($data['status']) || isset($data['exempt']) ? [] : self::absentRows($request->user(), $data, $from, $to),
         ]]);
+    }
+
+    /** ขอบเขตบริษัทตาม role และตัวกรองพนักงาน (บริษัท ทีม พนักงาน คำค้น) ที่แถวลาและแถวขาดงานใช้ร่วมกัน */
+    private static function scopeEmployees(Builder $employees, User $actor, array $data): Builder
+    {
+        return $employees->visibleTo($actor)
+            ->when(isset($data['employee_id']), fn (Builder $q) => $q->whereKey($data['employee_id']))
+            ->when(isset($data['company_id']), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('company_id', $data['company_id'])))
+            ->when(isset($data['team_id']), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('team_id', $data['team_id'])))
+            ->when(isset($data['q']), fn (Builder $q) => $q->where(fn (Builder $w) => $w
+                ->where('employee_code', 'like', '%'.$data['q'].'%')
+                ->orWhereHas('profile', fn (Builder $p) => $p->where(fn (Builder $n) => $n
+                    ->where('first_name_th', 'like', '%'.$data['q'].'%')->orWhere('last_name_th', 'like', '%'.$data['q'].'%')))));
+    }
+
+    /**
+     * แถวขาดงานรายวัน (ผู้ใช้กำหนด 22 ธ.ค. 2569 · test-plan AB1): วันทำงานที่พนักงานไม่มีการลงเวลาเลย
+     * แยกจากขาดครึ่งเช้า (check in หลัง late_threshold) · ไม่นับเมื่อ:
+     * - เสาร์-อาทิตย์ หรือวันหยุดในปฏิทินของพนักงาน
+     * - ไม่ต้องลงเวลา (Work From Home หรือยกเว้นการลงเวลา) · อยู่นอกรอบการจ้าง (ก่อนเริ่มงาน หลังลาออก)
+     * - มีใบลาที่อนุมัติแล้วครอบวันนั้น (รวมลาครึ่งวันหรือรายชั่วโมง · ใบลารออนุมัติยังนับขาดงาน)
+     * - วันในอนาคต และวันนี้ก่อนเวลาเลิกงานของบริษัท (SYSTEM_SETTING.work_end) เพราะยังมา check in ได้
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function absentRows(User $actor, array $data, string $from, string $to): array
+    {
+        $now = now();
+        $todayIso = $now->toDateString();
+        $rangeStart = Carbon::parse($from)->startOfDay();
+        $rangeEnd = Carbon::parse(min($to, $todayIso))->startOfDay();
+        if ($rangeEnd->lt($rangeStart)) {
+            return [];
+        }
+        $endIso = $rangeEnd->toDateString();
+
+        $employees = self::scopeEmployees(Employee::query(), $actor, $data)
+            ->where(fn (Builder $q) => $q
+                ->whereHas('periods', fn (Builder $p) => $p->whereDate('start_date', '<=', $endIso)
+                    ->where(fn (Builder $end) => $end->whereNull('end_date')->orWhereDate('end_date', '>=', $from)))
+                ->orWhere(fn (Builder $none) => $none->doesntHave('periods')->where('status', Employee::STATUS_ACTIVE)))
+            ->with(['profile', 'user.role', 'employment', 'org.team', 'periods'])
+            ->get()
+            ->filter(fn (Employee $e) => $e->org?->requiresAttendance() ?? true);
+        if ($employees->isEmpty()) {
+            return [];
+        }
+        $ids = $employees->pluck('id')->all();
+
+        // แถวที่มีเวลาเข้าหรือออกอย่างใดอย่างหนึ่งถือว่าลงเวลาแล้ว (แถวว่างของคำขอแก้เวลาที่ยังไม่อนุมัติยังนับขาดงาน)
+        $attended = Attendance::whereIn('employee_id', $ids)
+            ->where(fn (Builder $w) => $w->whereNotNull('check_in')->orWhereNotNull('check_out'))
+            ->whereDate('work_date', '>=', $from)->whereDate('work_date', '<=', $endIso)
+            ->get(['employee_id', 'work_date'])
+            ->mapWithKeys(fn (Attendance $a) => [$a->employee_id.'|'.$a->work_date->format('Y-m-d') => true]);
+        $leaves = LeaveRequest::whereIn('employee_id', $ids)->where('status', LeaveRequest::APPROVED)
+            ->whereDate('start_date', '<=', $endIso)->whereDate('end_date', '>=', $from)
+            ->get(['employee_id', 'start_date', 'end_date'])
+            ->groupBy('employee_id');
+
+        // วันนี้นับขาดงานเมื่อพ้นเวลาเลิกงานของบริษัทแล้ว · บริษัทที่ยังไม่ตั้งกติกาไม่นับวันนี้
+        $pastWorkEnd = [];
+        $todayCounts = function (Employee $e) use (&$pastWorkEnd, $now): bool {
+            $companyId = $e->org?->company_id;
+            if ($companyId === null) {
+                return false;
+            }
+            if (! array_key_exists($companyId, $pastWorkEnd)) {
+                $setting = SystemSetting::forCompany($companyId);
+                $pastWorkEnd[$companyId] = $setting !== null && ! LateRule::beforeOpen($now, $setting->work_end);
+            }
+
+            return $pastWorkEnd[$companyId];
+        };
+
+        $rows = [];
+        foreach ($employees as $employee) {
+            $holidays = LeaveService::holidays($employee, $rangeStart, $rangeEnd);
+            $employeeLeaves = $leaves->get($employee->id, collect());
+            for ($day = $rangeStart->copy(); $day->lte($rangeEnd); $day->addDay()) {
+                $iso = $day->toDateString();
+                if ($day->isWeekend() || isset($holidays[$iso]) || isset($attended[$employee->id.'|'.$iso])) {
+                    continue;
+                }
+                if ($iso === $todayIso && ! $todayCounts($employee)) {
+                    continue;
+                }
+                if ($employee->periods->isNotEmpty() && ! $employee->periods->contains(fn ($p) => $p->start_date->format('Y-m-d') <= $iso
+                    && ($p->end_date === null || $p->end_date->format('Y-m-d') >= $iso))) {
+                    continue;
+                }
+                if ($employeeLeaves->contains(fn (LeaveRequest $l) => $l->start_date->format('Y-m-d') <= $iso && $l->end_date->format('Y-m-d') >= $iso)) {
+                    continue;
+                }
+                $rows[] = [
+                    'id' => 'absent-'.$employee->id.'-'.$iso,
+                    'employee' => [
+                        'id' => $employee->id,
+                        'employee_code' => $employee->employee_code,
+                        'name' => $employee->displayName(),
+                        'team' => $employee->org?->team?->name,
+                        'is_intern' => $employee->hasInternLabel(),
+                    ],
+                    'work_date' => $iso,
+                ];
+            }
+        }
+
+        usort($rows, fn (array $a, array $b) => [$b['work_date'], $a['employee']['employee_code']] <=> [$a['work_date'], $b['employee']['employee_code']]);
+
+        return $rows;
+    }
+
+    /**
+     * แถวลารายวันของใบลาที่อนุมัติแล้วในช่วงวันที่ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan AL1)
+     * ขอบเขตและตัวกรอง (บริษัท ทีม พนักงาน คำค้น) เหมือนแถวการลงเวลา · วันที่นับเป็นวันลาใช้ LeaveDays::chargeableDates
+     * กับปฏิทินวันหยุดของพนักงาน (ข้ามเสาร์-อาทิตย์และวันหยุด ยกเว้นประเภทลาที่นับวันหยุด) จึงตรงกับวันที่ถูกหักโควตา
+     * วันที่พนักงานลงเวลาแล้ว (เช่น ลาครึ่งวันแล้วมาทำงาน) ไม่ส่งซ้ำ เพราะมีแถวการลงเวลาแสดงอยู่แล้ว
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function leaveRows(User $actor, array $data, string $from, string $to): array
+    {
+        $leaves = LeaveRequest::query()
+            ->with(['leaveType', 'employee.profile', 'employee.user.role', 'employee.employment', 'employee.org.team'])
+            ->where('status', LeaveRequest::APPROVED)
+            ->whereDate('start_date', '<=', $to)->whereDate('end_date', '>=', $from)
+            ->whereHas('employee', fn (Builder $e) => self::scopeEmployees($e, $actor, $data))
+            ->orderBy('start_date')
+            ->get();
+        if ($leaves->isEmpty()) {
+            return [];
+        }
+
+        $attended = Attendance::whereIn('employee_id', $leaves->pluck('employee_id')->unique()->all())
+            ->whereNotNull('check_in')
+            ->whereDate('work_date', '>=', $from)->whereDate('work_date', '<=', $to)
+            ->get(['employee_id', 'work_date'])
+            ->mapWithKeys(fn (Attendance $a) => [$a->employee_id.'|'.$a->work_date->format('Y-m-d') => true]);
+
+        $rangeStart = Carbon::parse($from);
+        $rangeEnd = Carbon::parse($to);
+        $rows = [];
+        foreach ($leaves as $leave) {
+            $employee = $leave->employee;
+            $start = $leave->start_date->max($rangeStart);
+            $end = $leave->end_date->min($rangeEnd);
+            $holidays = LeaveService::holidays($employee, $start, $end);
+            foreach (LeaveDays::chargeableDates($start, $end, $holidays, (bool) $leave->leaveType?->counts_holidays) as $date) {
+                if (isset($attended[$employee->id.'|'.$date])) {
+                    continue;
+                }
+                $rows[] = [
+                    'id' => 'leave-'.$leave->id.'-'.$date,
+                    'leave_request_id' => $leave->id,
+                    'employee' => [
+                        'id' => $employee->id,
+                        'employee_code' => $employee->employee_code,
+                        'name' => $employee->displayName(),
+                        'team' => $employee->org?->team?->name,
+                        'is_intern' => $employee->hasInternLabel(),
+                    ],
+                    'work_date' => $date,
+                    'leave_type' => $leave->leaveType?->name,
+                    'leave_type_en' => $leave->leaveType?->name_en,
+                    'period' => $leave->period,
+                    'start_time' => $leave->start_time ? substr((string) $leave->start_time, 0, 5) : null,
+                    'end_time' => $leave->end_time ? substr((string) $leave->end_time, 0, 5) : null,
+                ];
+            }
+        }
+
+        // ล่าสุดก่อนเหมือนแถวการลงเวลา แล้วตามรหัสพนักงาน
+        usort($rows, fn (array $a, array $b) => [$b['work_date'], $a['employee']['employee_code']] <=> [$a['work_date'], $b['employee']['employee_code']]);
+
+        return $rows;
     }
 
     public function show(Request $request, int $attendance): AttendanceResource

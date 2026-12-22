@@ -114,9 +114,36 @@ class Employee extends Model
         return $this->employment?->employee_type === Employment::INTERN;
     }
 
+    /**
+     * แสดงคำว่า "นักศึกษาฝึกงาน" กำกับชื่อหรือไม่ (รายชื่อพนักงาน หน้าลงเวลาพนักงาน Dashboard · ผู้ใช้สั่ง 22 ธ.ค. 2569)
+     * นับทั้งประเภทพนักงาน intern และบัญชี role Intern เพื่อให้แถวเก่าที่ข้อมูลไม่สอดคล้องยังมีป้ายกำกับ
+     * ต้องโหลด employment และ user.role มาก่อนเพื่อไม่ให้ query ทีละแถว
+     */
+    public function hasInternLabel(): bool
+    {
+        return $this->employment?->employee_type === Employment::INTERN || $this->isIntern();
+    }
+
+    /**
+     * กรองกลุ่มพนักงานใน Dashboard (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan EG1, EG2) ใช้เกณฑ์เดียวกับ hasInternLabel
+     * intern = ประเภทพนักงาน intern หรือบัญชี role Intern · permanent = ทุกคนที่ไม่ใช่ (รวมทดลองงานและสัญญาจ้าง) · all = ไม่กรอง
+     */
+    public function scopeInEmployeeGroup(Builder $query, string $group): Builder
+    {
+        $isIntern = fn (Builder $q) => $q->whereHas('employment', fn (Builder $e) => $e->where('employee_type', Employment::INTERN))
+            ->orWhereHas('user.role', fn (Builder $r) => $r->where('code', Role::INTERN));
+
+        return match ($group) {
+            'intern' => $query->where($isIntern),
+            'permanent' => $query->whereNot($isIntern),
+            default => $query,
+        };
+    }
+
     /** ชื่อที่แสดงในตารางอื่น (Lead ของทีม ผู้บังคับบัญชา) ใช้อีเมลแทนจนกว่าจะมีข้อมูลหน้า 1 */
     public function displayName(): string
     {
-        return $this->profile?->fullNameTh() ?? (string) $this->user?->email;
+        // ยังไม่มีชื่อ (ค่าว่าง) ใช้อีเมลแทน
+        return $this->profile?->fullNameTh() ?: (string) $this->user?->email;
     }
 }

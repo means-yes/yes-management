@@ -147,6 +147,21 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/*
+ * แท็บกติกาบริษัท: ช่องกรอกในแถวเดียวกันอยู่ระดับเดียวกัน แม้ชื่อช่องยาวไม่เท่ากัน (ผู้ใช้สั่ง 22 ธ.ค. 2569)
+ * แต่ละ FormField ใช้แถวย่อยร่วมกับช่องข้างเคียง 3 แถว (ชื่อช่อง · ช่องกรอก · คำอธิบายหรือ error) และชื่อช่องชิดล่าง
+ */
+.settings-form-grid--aligned > .form-field {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 5px;
+}
+
+.settings-form-grid--aligned > .form-field > .form-field__label {
+  align-self: end;
+}
+
 .settings-field-full {
   grid-column: 1 / -1;
 }

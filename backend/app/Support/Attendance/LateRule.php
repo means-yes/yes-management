@@ -13,20 +13,44 @@ use Illuminate\Support\Carbon;
 class LateRule
 {
     /**
-     * เทียบระดับวินาที: ไม่เกิน work_in_time = ตรงเวลา · ตั้งแต่ late_threshold (เท่ากันทุกคน) = ขาดครึ่งเช้า · ระหว่างนั้น = สาย
+     * เทียบระดับวินาทีพร้อมช่วงผ่อนผัน g วินาที (SYSTEM_SETTING.late_grace_seconds · ผู้ใช้กำหนด 22 ธ.ค. 2569 · test-plan L21):
+     * ไม่เกิน work_start + g = ตรงเวลา · เกิน late_threshold + g = ขาดครึ่งเช้า · ระหว่างนั้น = สาย
+     * เช่น g = 59: 09:30:59 ตรงเวลา · 09:31:00 สาย · 09:40:59 สาย · 09:41:00 ขาดครึ่งเช้า
+     * g = 0: 09:30:00 ตรงเวลา · 09:30:01 สาย · 09:40:00 สาย · 09:40:01 ขาดครึ่งเช้า
      *
-     * @param  string  $workInTime  เวลาเข้างานรายคน รูปแบบ H:i หรือ H:i:s
+     * @param  string  $workInTime  เวลาเข้างาน รูปแบบ H:i หรือ H:i:s
      * @param  string  $lateThreshold  SYSTEM_SETTING.late_threshold รูปแบบ H:i หรือ H:i:s
      */
-    public static function classify(CarbonInterface $checkIn, string $workInTime, string $lateThreshold): string
+    public static function classify(CarbonInterface $checkIn, string $workInTime, string $lateThreshold, int $graceSeconds = 0): string
     {
-        $at = $checkIn->format('H:i:s');
+        $at = $checkIn->hour * 3600 + $checkIn->minute * 60 + $checkIn->second;
+        $grace = max(0, $graceSeconds);
 
         return match (true) {
-            $at <= self::normalize($workInTime) => Attendance::ON_TIME,
-            $at >= self::normalize($lateThreshold) => Attendance::ABSENT_HALF_MORNING,
+            $at <= self::seconds($workInTime) + $grace => Attendance::ON_TIME,
+            $at > self::seconds($lateThreshold) + $grace => Attendance::ABSENT_HALF_MORNING,
             default => Attendance::LATE,
         };
+    }
+
+    /**
+     * เวลาแรกที่นับขาดครึ่งเช้า = late_threshold + ช่วงผ่อนผัน + 1 วินาที สำหรับแสดงบนหน้าจอ
+     * ลงตัวนาทีแสดง H:i (เช่น ผ่อนผัน 59 → 09:41) ไม่ลงตัวแสดง H:i:s (เช่น ผ่อนผัน 0 → 09:40:01)
+     */
+    public static function halfDayFrom(string $lateThreshold, ?int $graceSeconds): string
+    {
+        $total = self::seconds($lateThreshold) + max(0, (int) $graceSeconds) + 1;
+        $time = sprintf('%02d:%02d', intdiv($total, 3600) % 24, intdiv($total % 3600, 60));
+
+        return $total % 60 === 0 ? $time : $time.sprintf(':%02d', $total % 60);
+    }
+
+    /** วินาทีนับจากเที่ยงคืนของเวลารูปแบบ H:i หรือ H:i:s */
+    public static function seconds(string $time): int
+    {
+        [$h, $m, $s] = array_map('intval', explode(':', self::normalize($time)));
+
+        return $h * 3600 + $m * 60 + $s;
     }
 
     /**

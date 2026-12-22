@@ -45,7 +45,10 @@ class EmployeeValidator
             $input = self::applyCreateDefaults($input, $actor, $intern);
         }
         if (in_array(3, $steps, true)) {
-            $input = $intern ? self::applyInternFields($input, $mode, $existing) : self::dropInternFields($input);
+            $input = $intern ? self::applyInternFields($input, $mode, $existing) : self::dropInternFields($input, $mode, $existing);
+            if ($mode === self::MODE_UPDATE) {
+                $input = self::lockWorkTimes($input, $existing);
+            }
         }
         if ($mode !== self::MODE_REHIRE && in_array(2, $steps, true)) {
             $input = self::dropBlankRows($input);
@@ -55,7 +58,7 @@ class EmployeeValidator
             $rules += match ($step) {
                 1 => self::profileRules(),
                 2 => self::contactRules($existing),
-                3 => self::employmentRules($input, $actor, $mode, $intern),
+                3 => self::employmentRules($input, $actor, $mode, $intern, $existing),
             };
         }
 
@@ -129,12 +132,39 @@ class EmployeeValidator
         return $input;
     }
 
-    /** ฟอร์มพนักงานทั่วไปไม่มีวันเริ่มและวันสิ้นสุดการฝึกงาน */
-    private static function dropInternFields(array $input): array
+    /**
+     * ฟอร์มพนักงานทั่วไปไม่มีวันเริ่มและวันสิ้นสุดการฝึกงาน
+     * ยกเว้นแถวเก่าที่ประเภทพนักงานเป็น intern แต่บัญชีไม่ใช่ role Intern และยังส่ง intern เดิมมา (ไม่ได้แก้ช่องนี้)
+     * คงวันฝึกงานที่เก็บไว้ ไม่ล้างทิ้งตอนแก้ช่องอื่น (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan IN23)
+     */
+    private static function dropInternFields(array $input, string $mode = self::MODE_CREATE, ?Employee $existing = null): array
     {
+        if (self::isUnchanged($input, 'employee_type', $mode, $existing)
+            && $existing->employment->employee_type === Employment::INTERN) {
+            data_set($input, 'employment.internship_start_date', $existing->employment->internship_start_date?->format('Y-m-d'));
+            data_set($input, 'employment.internship_end_date', $existing->employment->internship_end_date?->format('Y-m-d'));
+
+            return $input;
+        }
         if (is_array(data_get($input, 'employment'))) {
             data_set($input, 'employment.internship_start_date', null);
             data_set($input, 'employment.internship_end_date', null);
+        }
+
+        return $input;
+    }
+
+    /**
+     * แก้ข้อมูลพนักงานแล้วเวลาเข้า-ออกงานล็อกตามเวลาของบริษัทเท่านั้น (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan E12)
+     * ค่าที่หน้าจอส่งมาไม่ถูกใช้ อ่าน SYSTEM_SETTING.work_start / work_end ตอนบันทึกทุกครั้ง · บริษัทยังไม่ตั้งกติกาให้ crossChecks แจ้ง error
+     */
+    private static function lockWorkTimes(array $input, ?Employee $existing): array
+    {
+        $companyId = $existing?->org?->company_id;
+        $setting = $companyId !== null ? SystemSetting::forCompany($companyId) : null;
+        if ($setting !== null && is_array(data_get($input, 'employment'))) {
+            data_set($input, 'employment.work_in_time', substr((string) $setting->work_start, 0, 5));
+            data_set($input, 'employment.work_out_time', substr((string) $setting->work_end, 0, 5));
         }
 
         return $input;
@@ -222,6 +252,8 @@ class EmployeeValidator
             'profile' => ['nullable', 'array'],
             // สัญชาติใช้คำนวณทดลองงาน ตอนเพิ่มเติมค่าตั้งต้นให้ ตอนแก้หน้าจอส่งค่าเดิมมา
             'profile.nationality_type' => ['required', Rule::in(array_keys(EmployeeOptions::NATIONALITY_TYPES))],
+            // ระบุสัญชาติของพนักงานต่างชาติ เช่น เมียนมา (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan E13) · คนไทยไม่เก็บ (EmployeeWriter::saveProfile)
+            'profile.nationality' => ['nullable', 'string', 'max:100'],
             'profile.title_prefix' => ['nullable', Rule::in(array_keys(EmployeeOptions::TITLE_PREFIXES))],
             'profile.first_name_th' => ['nullable', 'string', 'max:100'],
             'profile.last_name_th' => ['nullable', 'string', 'max:100'],
@@ -275,8 +307,33 @@ class EmployeeValidator
         return $rules;
     }
 
-    private static function employmentRules(array $input, User $actor, string $mode, bool $intern = false): array
+    /**
+     * ตอนแก้ข้อมูล ช่องที่ส่งค่าเดิมกลับมา (ไม่ได้แก้) ถือว่าผ่าน แม้ค่าเดิมจะไม่อยู่ในตัวเลือกของฟอร์มตอนนี้
+     * เช่น แถวเก่าที่ประเภทพนักงานเป็น intern แต่บัญชีเป็น Lead ยังแก้ชื่อหรือช่องอื่นได้ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan IN23)
+     * เปลี่ยนเป็นค่าใหม่ที่ไม่อยู่ในตัวเลือกยังได้ 422 ตามเดิม
+     *
+     * @param  list<string>  $allowed
+     * @return list<string>
+     */
+    private static function allowUnchanged(array $allowed, array $input, string $field, string $mode, ?Employee $existing): array
     {
+        return self::isUnchanged($input, $field, $mode, $existing)
+            ? [...$allowed, (string) $existing->employment->{$field}]
+            : $allowed;
+    }
+
+    /** ค่าที่ส่งมาเท่ากับค่าที่เก็บไว้ในรอบการจ้างปัจจุบัน (ตอนแก้ข้อมูลเท่านั้น) */
+    private static function isUnchanged(array $input, string $field, string $mode, ?Employee $existing): bool
+    {
+        $stored = $existing?->employment?->{$field};
+        $sent = data_get($input, "employment.{$field}");
+
+        return $mode === self::MODE_UPDATE && filled($stored) && is_string($sent) && $sent === (string) $stored;
+    }
+
+    private static function employmentRules(array $input, User $actor, string $mode, bool $intern = false, ?Employee $existing = null): array
+    {
+        $in = fn (array $allowed, string $field) => Rule::in(self::allowUnchanged($allowed, $input, $field, $mode, $existing));
         $companyId = (int) data_get($input, 'employment.company_id');
         $inCompany = fn (string $table) => Rule::exists($table, 'id')->where('company_id', $companyId);
         // ADR-0006 ชั้นที่ 2: HR และ Admin เพิ่มพนักงานได้เฉพาะบริษัทตน
@@ -288,19 +345,22 @@ class EmployeeValidator
         $typeRules = $intern ? [
             'employment.job_level' => ['nullable'],
             'employment.employee_type' => ['required', Rule::in([Employment::INTERN])],
-            'employment.employment_type' => ['required', Rule::in(array_keys(EmployeeOptions::INTERN_EMPLOYMENT_TYPES))],
+            'employment.employment_type' => ['required', $in(array_keys(EmployeeOptions::INTERN_EMPLOYMENT_TYPES), 'employment_type')],
             'employment.manpower_type' => ['nullable'],
             'employment.contract_end_date' => ['nullable'],
             // คำนวณเองใน applyInternFields (ค่าที่หน้าจอส่งมาไม่ถูกใช้) · ว่าง = บริษัทยังไม่ได้ตั้งจำนวนวันฝึกงาน (ตรวจใน internshipChecks)
             'employment.internship_start_date' => ['nullable', 'date_format:Y-m-d'],
             'employment.internship_end_date' => ['nullable', 'date_format:Y-m-d'],
         ] : [
-            'employment.job_level' => [$orgPresence, Rule::in(array_keys(EmployeeOptions::JOB_LEVELS))],
+            'employment.job_level' => [$orgPresence, $in(array_keys(EmployeeOptions::JOB_LEVELS), 'job_level')],
             // นักศึกษาฝึกงานเลือกจากช่องนี้ไม่ได้ ต้องใช้การแปลงประเภทที่ POST /employees/{id}/convert-type เพื่อเปลี่ยน role และวันฝึกงานพร้อมกัน
-            'employment.employee_type' => ['required', Rule::in(EmployeeOptions::regularEmployeeTypes())],
-            'employment.employment_type' => ['required', Rule::in(array_keys(EmployeeOptions::EMPLOYMENT_TYPES))],
-            'employment.manpower_type' => ['required', Rule::in(array_keys(EmployeeOptions::MANPOWER_TYPES))],
+            // ยกเว้นส่งค่าเดิมกลับมา (แถวเก่าที่เป็น intern แต่บัญชีไม่ใช่ Intern · allowUnchanged)
+            'employment.employee_type' => ['required', $in(EmployeeOptions::regularEmployeeTypes(), 'employee_type')],
+            'employment.employment_type' => ['required', $in(array_keys(EmployeeOptions::EMPLOYMENT_TYPES), 'employment_type')],
+            'employment.manpower_type' => ['required', $in(array_keys(EmployeeOptions::MANPOWER_TYPES), 'manpower_type')],
             'employment.contract_end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:employment.start_date'],
+            // ค่ามาจาก dropInternFields เท่านั้น (ล้างเป็น null หรือคงค่าเดิมของแถวเก่า) ต้องมีกฎเพื่อให้ผ่านไปถึง EmployeeWriter
+            'employment.internship_start_date' => ['nullable'],
             'employment.internship_end_date' => ['nullable'],
         ];
 
@@ -436,7 +496,7 @@ class EmployeeValidator
     private static function attributes(): array
     {
         return [
-            'profile' => 'ข้อมูลพนักงาน', 'profile.nationality_type' => 'สัญชาติ', 'profile.title_prefix' => 'คำนำหน้า',
+            'profile' => 'ข้อมูลพนักงาน', 'profile.nationality_type' => 'สัญชาติ', 'profile.nationality' => 'ระบุสัญชาติ', 'profile.title_prefix' => 'คำนำหน้า',
             'profile.first_name_th' => 'ชื่อภาษาไทย', 'profile.last_name_th' => 'นามสกุลภาษาไทย',
             'profile.first_name_en' => 'ชื่อภาษาอังกฤษ', 'profile.last_name_en' => 'นามสกุลภาษาอังกฤษ',
             'profile.nickname_th' => 'ชื่อเล่นภาษาไทย', 'profile.nickname_en' => 'ชื่อเล่นภาษาอังกฤษ',

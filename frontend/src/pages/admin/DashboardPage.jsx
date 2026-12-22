@@ -50,6 +50,7 @@ function RankingList({ items, variant, isDaily, t }) {
               </span>
               <div className="dash-ranking-row__meta">
                 <span className="dash-ranking-row__name">{item.full_name}</span>
+                {item.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
                 <span className="dash-ranking-row__sub">
                   {[item.employee_code, item.team_name].filter(Boolean).join(' · ')}
                 </span>
@@ -751,6 +752,8 @@ export default function DashboardPage() {
             ) : (
               <strong>{row.full_name}</strong>
             )}
+            {/* คำว่า "นักศึกษาฝึกงาน" กำกับชื่อทุกรายการรายคนของ Dashboard (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
+            {row.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
             <span className="dash-cell-sub">{row.employee_code}</span>
           </div>
         ),
@@ -1303,6 +1306,7 @@ export default function DashboardPage() {
                       <tr key={w.employee_id}>
                         <td>
                           <strong>{w.full_name}</strong>
+                          {w.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
                         </td>
                         <td className="dash-muted">{w.team_name}</td>
                         <td>
@@ -1359,6 +1363,7 @@ export default function DashboardPage() {
                     <div className="dash-watch-card__top">
                       <div className="dash-watch-card__info">
                         <strong className="dash-watch-card__name">{w.full_name}</strong>
+                        {w.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
                         {w.team_name && (
                           <span className="dash-watch-card__team">{w.team_name}</span>
                         )}
@@ -1768,6 +1773,7 @@ export default function DashboardPage() {
                       ) : (
                         <strong>{member.full_name}</strong>
                       )}
+                      {member.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
                       <span className="dash-cell-sub">{member.employee_code}</span>
                     </div>
                     <div className="dash-team-members__right">

@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** Feature 4 · กฎคำนวณการสาย (test-plan L1–L6, L10–L12, L15, L16) ค่ากติกาส่งเข้ามาเหมือนอ่านจาก SYSTEM_SETTING */
+/** Feature 4 · กฎคำนวณการสาย (test-plan L1–L6, L10–L12, L15, L16, L21) ค่ากติกาส่งเข้ามาเหมือนอ่านจาก SYSTEM_SETTING */
 class LateRuleTest extends TestCase
 {
     private const THRESHOLD = '09:40:00';
@@ -19,25 +19,36 @@ class LateRuleTest extends TestCase
         return Carbon::parse("2027-03-01 {$time}", 'Asia/Bangkok');
     }
 
-    /** @return array<string, array{string, string, string}> */
+    /**
+     * [เวลาเข้างาน, เวลา check in, ช่วงผ่อนผัน (วินาที), ผลที่คาด]
+     * ช่วงผ่อนผัน 59 = ค่า seed ตามที่ผู้ใช้ยืนยัน 22 ธ.ค. 2569 (test-plan L21) · 0 = ไม่ผ่อนผัน
+     *
+     * @return array<string, array{string, string, int, string}>
+     */
     public static function checkIns(): array
     {
         return [
-            'L1 09:30:00 ตรงเวลา' => ['09:30:00', '09:30:00', Attendance::ON_TIME],
-            'L2 09:30:01 สาย' => ['09:30:00', '09:30:01', Attendance::LATE],
-            'L3 09:39:59 สาย' => ['09:30:00', '09:39:59', Attendance::LATE],
-            'L4 09:40:00 ขาดครึ่งเช้า' => ['09:30:00', '09:40:00', Attendance::ABSENT_HALF_MORNING],
-            'L6 เข้างาน 08:30 มา 08:45 สาย' => ['08:30:00', '08:45:00', Attendance::LATE],
-            'L15 เข้างาน 08:30 มา 09:40:00 ขาดครึ่งเช้า' => ['08:30:00', '09:40:00', Attendance::ABSENT_HALF_MORNING],
-            'เข้างาน 08:30 มาก่อนเวลา' => ['08:30:00', '08:30:00', Attendance::ON_TIME],
-            'รูปแบบ H:i ของ work_in_time' => ['09:30', '09:30:59', Attendance::LATE],
+            'L1 09:30:00 ตรงเวลา' => ['09:30:00', '09:30:00', 0, Attendance::ON_TIME],
+            'L2 ไม่ผ่อนผัน 09:30:01 สาย' => ['09:30:00', '09:30:01', 0, Attendance::LATE],
+            'L3 09:39:59 สาย' => ['09:30:00', '09:39:59', 0, Attendance::LATE],
+            'L4 ไม่ผ่อนผัน 09:40:00 สาย' => ['09:30:00', '09:40:00', 0, Attendance::LATE],
+            'L4 ไม่ผ่อนผัน 09:40:01 ขาดครึ่งเช้า' => ['09:30:00', '09:40:01', 0, Attendance::ABSENT_HALF_MORNING],
+            'L6 เข้างาน 08:30 มา 08:45 สาย' => ['08:30:00', '08:45:00', 0, Attendance::LATE],
+            'L15 เข้างาน 08:30 มา 09:41:00 ขาดครึ่งเช้า' => ['08:30:00', '09:41:00', 59, Attendance::ABSENT_HALF_MORNING],
+            'เข้างาน 08:30 มาก่อนเวลา' => ['08:30:00', '08:30:00', 0, Attendance::ON_TIME],
+            'รูปแบบ H:i ของ work_in_time' => ['09:30', '09:30:59', 0, Attendance::LATE],
+            'L21 ผ่อนผัน 59 · 09:30:59 ตรงเวลา' => ['09:30', '09:30:59', 59, Attendance::ON_TIME],
+            'L21 ผ่อนผัน 59 · 09:31:00 สาย' => ['09:30', '09:31:00', 59, Attendance::LATE],
+            'L21 ผ่อนผัน 59 · 09:40:00 สาย' => ['09:30', '09:40:00', 59, Attendance::LATE],
+            'L21 ผ่อนผัน 59 · 09:40:59 สาย' => ['09:30', '09:40:59', 59, Attendance::LATE],
+            'L21 ผ่อนผัน 59 · 09:41:00 ขาดครึ่งเช้า' => ['09:30', '09:41:00', 59, Attendance::ABSENT_HALF_MORNING],
         ];
     }
 
     #[DataProvider('checkIns')]
-    public function test_classify(string $workIn, string $checkIn, string $expected): void
+    public function test_classify(string $workIn, string $checkIn, int $grace, string $expected): void
     {
-        $this->assertSame($expected, LateRule::classify(self::at($checkIn), $workIn, self::THRESHOLD));
+        $this->assertSame($expected, LateRule::classify(self::at($checkIn), $workIn, self::THRESHOLD, $grace));
     }
 
     public function test_l5_every_third_late_converts_to_one_half_morning_absence(): void

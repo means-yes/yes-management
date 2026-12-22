@@ -12,6 +12,7 @@ use App\Models\SystemSetting;
 use App\Models\Team;
 use App\Models\TimeCorrection;
 use App\Models\User;
+use App\Support\Attendance\LateRule;
 use App\Support\Dashboard\DashboardData;
 use App\Support\Dashboard\ThaiDate;
 use App\Support\Leave\LeaveService;
@@ -30,6 +31,9 @@ class DashboardController extends Controller
     private const CHART_SCOPES = ['all', 'team', 'person'];
 
     private const PERIODS = [3, 6, 9, 12];
+
+    /** all = ทุกคน · permanent = ไม่ใช่นักศึกษาฝึกงาน · intern = นักศึกษาฝึกงาน (Employee::scopeInEmployeeGroup) */
+    private const EMPLOYEE_GROUPS = ['all', 'permanent', 'intern'];
 
     /** หน้าแรกของทุก role: แจ้งเตือนส่วนตัว ภาพรวมบริษัท (Lead: ภาพรวมทีม) และวันหยุดถัดไป */
     public function personal(Request $request): array
@@ -88,7 +92,10 @@ class DashboardController extends Controller
             'chart_scope' => ['nullable', Rule::in(self::CHART_SCOPES)],
             'include_resigned' => ['nullable', 'boolean'],
             'status_filter' => ['nullable', Rule::in(['ALL', ...DashboardData::TODAY_STATUSES])],
+            // กลุ่มพนักงาน (22 ธ.ค. 2569 · test-plan EG1, EG2) กรอง KPI กราฟ ตารางรายชื่อ อันดับ เฝ้าระวังสาย โควตา และภาพรวมบุคลากร
+            'employee_group' => ['nullable', Rule::in(self::EMPLOYEE_GROUPS)],
         ], [
+            'employee_group.in' => 'กลุ่มพนักงานต้องเป็น all, permanent หรือ intern',
             'period_months.in' => 'ช่วงย้อนหลังต้องเป็น 3, 6, 9 หรือ 12 เดือน',
             'chart_scope.in' => 'รูปแบบกราฟต้องเป็น all, team หรือ person',
             'status_filter.in' => 'สถานะต้องเป็น on_time, late, absent_half_morning, on_leave หรือ not_checked_in',
@@ -108,9 +115,11 @@ class DashboardController extends Controller
         $selected = $this->resolveCompanies($actor, array_values(array_unique($requested)));
         $teamId = $this->resolveTeam($actor, $selected, isset($data['team_id']) ? (int) $data['team_id'] : null);
 
+        $group = $data['employee_group'] ?? 'all';
         $scope = fn () => Employee::query()->visibleTo($actor)
             ->when($selected !== null, fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->whereIn('company_id', $selected)))
-            ->when($teamId !== null, fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('team_id', $teamId)));
+            ->when($teamId !== null, fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('team_id', $teamId)))
+            ->inEmployeeGroup($group);
 
         // สถานะของวันที่เลือก (ค่าเริ่มต้นวันนี้) · ดูย้อนหลังได้ไม่เกินวันนี้
         $asOf = isset($data['date']) ? Carbon::parse($data['date'])->setTimeFrom($now) : $now;
@@ -149,10 +158,12 @@ class DashboardController extends Controller
                 'team_id' => $teamId,
                 'chart_scope' => $chartScope,
                 'period_months' => $months,
+                'employee_group' => $group,
             ],
             'rules' => [
                 'work_in_time' => $ruleSetting ? substr($ruleSetting->work_start, 0, 5) : null,
-                'late_cutoff_time' => $ruleSetting ? substr($ruleSetting->late_threshold, 0, 5) : null,
+                // เวลาแรกที่นับขาดครึ่งเช้าจริงหลังรวมช่วงผ่อนผัน (22 ธ.ค. 2569 · เช่น ผ่อนผัน 59 วินาที → 09:41)
+                'late_cutoff_time' => $ruleSetting ? LateRule::halfDayFrom($ruleSetting->late_threshold, $ruleSetting->late_grace_seconds) : null,
                 'late_threshold_count' => $ruleSetting?->late_count_limit,
             ],
             'companies' => $actor->isSuperAdmin()
@@ -177,7 +188,8 @@ class DashboardController extends Controller
             'leave_quotas' => DashboardData::leaveQuotas($employees, $now->year),
             // ภาพรวมบุคลากรเฉพาะ HR, Admin, Super admin และไม่กรองตามทีม
             'workforce' => $isLead ? null : DashboardData::workforce(Employee::query()->visibleTo($actor)
-                ->when($selected !== null, fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->whereIn('company_id', $selected))), $actor, $selected),
+                ->when($selected !== null, fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->whereIn('company_id', $selected)))
+                ->inEmployeeGroup($group), $actor, $selected),
         ]];
     }
 

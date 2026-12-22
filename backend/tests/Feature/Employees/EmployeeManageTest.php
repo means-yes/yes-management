@@ -8,7 +8,7 @@ use App\Models\EmploymentPeriod;
 use App\Notifications\AccountSetupNotification;
 use Illuminate\Support\Facades\Notification;
 
-/** Feature 3 · รายชื่อ ดู แก้ ลาออก และรับกลับเข้าทำงาน (test-plan E3, E4, R2, R4, R11) */
+/** Feature 3 · รายชื่อ ดู แก้ ลาออก และรับกลับเข้าทำงาน (test-plan E3, E4, E12, E13, E14, R2, R4, R11) */
 class EmployeeManageTest extends EmployeeTestCase
 {
     public function test_list_is_scoped_by_company_filtered_and_searchable(): void
@@ -83,6 +83,68 @@ class EmployeeManageTest extends EmployeeTestCase
 
         $this->as('sa')->putJson("/api/v1/employees/{$employee->id}", ['employment' => $this->payload($this->companyB)['employment']])
             ->assertStatus(422)->assertJsonValidationErrors(['employment.company_id']);
+    }
+
+    /** E12 แก้ข้อมูลพนักงานแล้วเวลาเข้า-ออกงานล็อกตามเวลาของบริษัท ค่าที่ส่งมาไม่ถูกใช้ และอ่านค่าใหม่ตอนบันทึก */
+    public function test_e12_update_locks_work_times_to_company_settings(): void
+    {
+        $employee = $this->createEmployee();
+        $employment = $this->payload()['employment'];
+        unset($employment['role_code']);
+        $employment['work_in_time'] = '08:45';
+        $employment['work_out_time'] = '17:00';
+
+        $this->as('hr')->putJson("/api/v1/employees/{$employee->id}", ['employment' => $employment])->assertOk()
+            ->assertJsonPath('data.employment.work_in_time', '09:30')
+            ->assertJsonPath('data.employment.work_out_time', '18:30');
+
+        // ค่าเกินช่วงที่อนุญาตก็ไม่ error เพราะไม่ถูกใช้ · บริษัทเปลี่ยนเวลาแล้วบันทึกครั้งถัดไปได้เวลาใหม่
+        $this->configure($this->companyA, ['work_start' => '09:00:00', 'work_end' => '18:00:00']);
+        $employment['work_in_time'] = '07:00';
+        $this->as('hr')->putJson("/api/v1/employees/{$employee->id}", ['employment' => $employment])->assertOk()
+            ->assertJsonPath('data.employment.work_in_time', '09:00')
+            ->assertJsonPath('data.employment.work_out_time', '18:00');
+    }
+
+    /** E13 แก้สัญชาติไทย ↔ ต่างชาติได้ พร้อมระบุสัญชาติ (ไม่เกิน 100 ตัวอักษร) และเปลี่ยนกลับเป็นไทยแล้วล้างค่า */
+    public function test_e13_nationality_type_and_detail_are_editable(): void
+    {
+        $employee = $this->createEmployee();
+        $profile = $this->payload()['profile'];
+        unset($profile['national_id']);
+        $foreign = ['nationality_type' => 'foreign', 'nationality' => 'เมียนมา', 'passport_no' => 'MM1234567'] + $profile;
+
+        $this->as('hr')->putJson("/api/v1/employees/{$employee->id}", ['profile' => $foreign])->assertOk()
+            ->assertJsonPath('data.profile.nationality_type', 'foreign')
+            ->assertJsonPath('data.profile.nationality', 'เมียนมา');
+        $this->assertNull($employee->fresh()->profile->national_id, 'เปลี่ยนเป็นต่างชาติแล้วเลขบัตรประชาชนเดิมถูกล้าง');
+
+        $this->as('hr')->putJson("/api/v1/employees/{$employee->id}", ['profile' => ['nationality' => str_repeat('ก', 101)] + $foreign])
+            ->assertStatus(422)->assertJsonValidationErrors(['profile.nationality']);
+
+        $this->as('hr')->putJson("/api/v1/employees/{$employee->id}", ['profile' => ['nationality_type' => 'thai', 'nationality' => 'เมียนมา'] + $profile])
+            ->assertOk()->assertJsonPath('data.profile.nationality_type', 'thai')
+            ->assertJsonPath('data.profile.nationality', null);
+        $this->assertNull($employee->fresh()->profile->passport_no, 'เปลี่ยนกลับเป็นไทยแล้วเลขหนังสือเดินทางถูกล้าง');
+    }
+
+    /** E14 ชาวต่างชาติที่ไม่มีชื่อไทยแสดงคำนำหน้า + ชื่ออังกฤษ ไม่แสดงแค่ "Mr." · คนไทยแสดงคำนำหน้าติดชื่อไทยเหมือนเดิม */
+    public function test_e14_display_name_falls_back_to_english_name(): void
+    {
+        $foreign = $this->createEmployee('hr', null, ['profile' => [
+            'nationality_type' => 'foreign', 'title_prefix' => 'Mr.', 'first_name_th' => null, 'last_name_th' => null,
+            'first_name_en' => 'Bukkhon', 'last_name_en' => 'Example', 'national_id' => null, 'passport_no' => 'AB1234567',
+        ]]);
+        $thai = $this->createEmployee('hr', null, ['profile' => ['first_name_th' => 'สมชาย', 'last_name_th' => 'ใจดี']]);
+
+        $this->as('hr')->getJson("/api/v1/employees/{$foreign->id}")->assertOk()
+            ->assertJsonPath('data.profile.full_name_th', 'Mr. Bukkhon Example');
+        $this->as('hr')->getJson('/api/v1/employees?q=Bukkhon')->assertOk()
+            ->assertJsonPath('data.0.full_name_th', 'Mr. Bukkhon Example');
+        $this->assertSame('นายสมชาย ใจดี', $thai->profile->fullNameTh());
+
+        $foreign->profile->update(['first_name_en' => null, 'last_name_en' => null]);
+        $this->assertSame('', $foreign->profile->fresh()->fullNameTh(), 'ไม่มีชื่อทั้งสองภาษาไม่คืนคำนำหน้าลำพัง');
     }
 
     public function test_company_email_changes_only_before_password_setup(): void

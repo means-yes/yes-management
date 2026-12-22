@@ -22,6 +22,8 @@ class SystemSetting extends Model
         'upcoming_alert_days',
         // นักศึกษาฝึกงาน · จำนวนวันฝึกงานและแจ้งเตือนก่อนครบ นับแบบเดียวกับทดลองงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 แทนจำนวนเดือนเดิม)
         'internship_days', 'internship_alert_days',
+        // Feature 4 · ช่วงผ่อนผันก่อนนับสายและขาดครึ่งเช้า (วินาที) ใช้กับทั้ง work_start และ late_threshold (ผู้ใช้กำหนด 22 ธ.ค. 2569)
+        'late_grace_seconds',
     ];
 
     /**
@@ -47,6 +49,7 @@ class SystemSetting extends Model
             'upcoming_alert_days' => 'integer',
             'internship_days' => 'integer',
             'internship_alert_days' => 'integer',
+            'late_grace_seconds' => 'integer',
             'leave_hours_per_day' => 'float',
         ];
     }

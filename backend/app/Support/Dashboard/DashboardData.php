@@ -609,6 +609,8 @@ class DashboardData
             'company_name' => $e->org?->company?->name,
             'team_id' => $e->org?->team_id,
             'team_name' => $e->org?->team?->name,
+            // ทุกรายการรายคนของ Dashboard แสดงคำว่า "นักศึกษาฝึกงาน" กำกับชื่อ (ผู้ใช้สั่ง 22 ธ.ค. 2569)
+            'is_intern' => $e->hasInternLabel(),
         ];
     }
 }

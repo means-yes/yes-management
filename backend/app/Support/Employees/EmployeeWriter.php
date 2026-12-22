@@ -346,7 +346,8 @@ class EmployeeWriter
             $model->passport_no = $profile['passport_no'];
         }
         if ($isThai) {
-            $model->passport_no = null;
+            // คนไทยไม่ต้องระบุสัญชาติ (test-plan E13)
+            $model->fill(['passport_no' => null, 'nationality' => null]);
         } else {
             $model->fill(['national_id' => null, 'national_id_hash' => null]);
         }

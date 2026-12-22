@@ -15,7 +15,7 @@ import {
   roundHalfDay,
 } from '../../api/leaveQuota.js'
 import { getSystemSettings } from '../../api/settings.js'
-import { DateInput, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
+import { ConfirmDialog, DateInput, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -23,6 +23,7 @@ import ConvertEmployeeTypeDialog from './ConvertEmployeeTypeDialog.jsx'
 import EmployeeQuickFillDialog from './EmployeeQuickFillDialog.jsx'
 import { parseEmployeeText } from './employeeQuickFill.js'
 import { formatDate } from '../attendanceFormat.js'
+import { applyTitleGenderSync, prefixOptionsForGender } from '../../utils/titleGender.js'
 
 const BASE_DETAIL_TABS = [
   { id: 'personal', labelKey: 'employees.detailModal.tabPersonal' },
@@ -44,6 +45,8 @@ function buildFormFromDetail(detail) {
 function buildFormFields(detail) {
   return {
     // ช่องที่ยังว่างคงว่างไว้ ไม่เติมค่าเอง (หน้าแก้ไขไม่บังคับกรอก 16 ธ.ค. 2569)
+    // สัญชาติไทย / ต่างชาติแก้ได้ พร้อมระบุสัญชาติของคนต่างชาติ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan E13)
+    nationality_type: detail.profile?.nationality_type === 'foreign' ? 'foreign' : 'thai',
     nationality: detail.profile?.nationality || '',
     title_prefix: detail.profile?.title_prefix || '',
     first_name_th: detail.profile?.first_name_th || '',
@@ -202,16 +205,37 @@ function EmployeeDetailModalContent({
 
   const isBusy = saving || adjustSaving
 
+  // เผลอคลิกพื้นหลังหรือกด Esc ขณะมีการแก้ที่ยังไม่บันทึก ให้ถามยืนยันก่อนปิด (ผู้ใช้สั่ง 22 ธ.ค. 2569)
+  // เทียบฟอร์มกับค่าที่สร้างจากข้อมูลล่าสุดของ Backend · รวมช่องปรับโควตาวันลาที่กรอกค้างไว้ · ปุ่มยกเลิกยังปิดได้ทันที
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false)
+  const initialFormJson = useMemo(() => (detail ? JSON.stringify(buildFormFromDetail(detail)) : null), [detail])
+  const isDirty =
+    (form !== null && initialFormJson !== null && JSON.stringify(form) !== initialFormJson) ||
+    (adjustTarget !== null && (String(adjustValue).trim() !== '' || adjustReason.trim() !== ''))
+
+  function requestClose() {
+    if (isDirty) {
+      setShowDiscardConfirm(true)
+    } else {
+      onClose?.()
+    }
+  }
+
+  const requestCloseRef = useRef(requestClose)
+  useEffect(() => {
+    requestCloseRef.current = requestClose
+  })
+
   useEffect(() => {
     closeBtnRef.current?.focus()
     function handleKeyDown(event) {
-      if (event.key === 'Escape' && !isBusy && !showQuickFill && !showConvert) {
-        onClose?.()
+      if (event.key === 'Escape' && !isBusy && !showQuickFill && !showConvert && !showDiscardConfirm) {
+        requestCloseRef.current()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isBusy, showQuickFill, showConvert, onClose])
+  }, [isBusy, showQuickFill, showConvert, showDiscardConfirm])
 
   useEffect(() => {
     let cancelled = false
@@ -453,7 +477,8 @@ function EmployeeDetailModalContent({
   }, [adjustTarget, adjustMode, adjustValue])
 
   function updateField(name, value) {
-    setForm((prev) => (prev ? { ...prev, [name]: value } : prev))
+    // คำนำหน้ากับเพศเลือกให้สอดคล้องกันอัตโนมัติ (utils/titleGender.js) ช่องอื่นเหมือนเดิม
+    setForm((prev) => (prev ? applyTitleGenderSync(prev, name, value) : prev))
     // Backend ส่ง error ของหน้า 3 เป็นชื่อเต็ม เช่น employment.employee_type
     if (fieldErrors[name] || fieldErrors[`employment.${name}`]) {
       setFieldErrors((prev) => {
@@ -492,21 +517,7 @@ function EmployeeDetailModalContent({
     event.preventDefault()
     if (!canManage || !form || !detail) return
 
-    // ไม่บังคับกรอกเหมือนฟอร์มเพิ่มพนักงาน (16 ธ.ค. 2569) ตรวจเฉพาะเวลาเข้า-ออกงานที่ระบบใช้คำนวณ
-    const errors = {}
-    if (form.work_in_time && form.work_out_time && form.work_out_time <= form.work_in_time) {
-      errors.work_out_time = t('employees.createForm.errWorkOutAfterIn')
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors)
-      setSaveError({
-        code: 'VALIDATION_ERROR',
-        message: t('employees.detailModal.errValidation'),
-      })
-      return
-    }
-
+    // ไม่บังคับกรอกเหมือนฟอร์มเพิ่มพนักงาน (16 ธ.ค. 2569) · เวลาเข้า-ออกงานล็อกตามบริษัทจึงไม่ต้องตรวจ (22 ธ.ค. 2569)
     setSaving(true)
     setSaveError(null)
     setFieldErrors({})
@@ -514,7 +525,8 @@ function EmployeeDetailModalContent({
     try {
       const payload = {
         profile: {
-          nationality: isForeign ? (form.nationality.trim() || null) : null,
+          nationality_type: form.nationality_type,
+          nationality: formForeign ? (form.nationality.trim() || null) : null,
           title_prefix: form.title_prefix,
           first_name_th: form.first_name_th.trim(),
           last_name_th: form.last_name_th.trim(),
@@ -558,8 +570,7 @@ function EmployeeDetailModalContent({
           employee_type: form.employee_type,
           employment_type: form.employment_type,
           ...(revealSensitive ? { license_no: form.license_no.trim() || null } : {}),
-          work_in_time: form.work_in_time,
-          work_out_time: form.work_out_time,
+          // ไม่ส่งเวลาเข้า-ออกงาน Backend ล็อกตามเวลาของบริษัทเอง (test-plan E12)
         },
       }
 
@@ -581,7 +592,13 @@ function EmployeeDetailModalContent({
     }
   }
 
+  // ป้ายเลขเอกสารอิงสัญชาติที่บันทึกไว้ · ช่องระบุสัญชาติอิงค่าที่เลือกในฟอร์ม
   const isForeign = detail?.profile?.nationality_type === 'foreign'
+  const formForeign = form?.nationality_type === 'foreign'
+  const nationalityChanged = Boolean(detail && form && form.nationality_type !== (isForeign ? 'foreign' : 'thai'))
+  // เวลาเข้า-ออกงานที่จะใช้หลังบันทึก = เวลาของบริษัท (ยังโหลดไม่ได้ให้แสดงค่าที่บันทึกไว้)
+  const lockedWorkIn = (companySettings?.work_start || form?.work_in_time || '').slice(0, 5)
+  const lockedWorkOut = (companySettings?.work_end || form?.work_out_time || '').slice(0, 5)
   // อีเมลบริษัทแก้ได้เมื่อยังไม่มีบัญชี (กรอกแล้วสร้างบัญชีและส่งลิงก์ตั้งรหัสผ่าน · test-plan E10)
   // หรือบัญชียังไม่ตั้งรหัสผ่าน (ส่งลิงก์ใหม่ไปอีเมลใหม่) · ตั้งรหัสแล้วเปลี่ยนไม่ได้ (Backend ตรวจซ้ำ)
   const canEditWorkEmail = Boolean(canManage && detail && (!detail.account?.id || !detail.account.email_verified))
@@ -616,7 +633,7 @@ function EmployeeDetailModalContent({
         const pressedOnBackdrop = pressedOnBackdropRef.current
         pressedOnBackdropRef.current = false
         if (pressedOnBackdrop && event.target === event.currentTarget && !isBusy) {
-          onClose?.()
+          requestClose()
         }
       }}
     >
@@ -816,17 +833,25 @@ function EmployeeDetailModalContent({
                 </div>
 
                 <div className="emp-form-grid">
-                  <FormField label={t('employees.createForm.nationality')} htmlFor={`${baseId}-d-nat`}>
-                    <input
+                  <FormField
+                    label={t('employees.createForm.nationality')}
+                    htmlFor={`${baseId}-d-nat`}
+                    error={fieldErrors.nationality_type}
+                    helperText={nationalityChanged ? t('employees.detailModal.natChangeWarning') : undefined}
+                  >
+                    <SelectDropdown
                       id={`${baseId}-d-nat`}
-                      type="text"
-                      className="input-control emp-readonly-input"
-                      value={isForeign ? t('employees.detailModal.natForeign') : t('employees.detailModal.natThai')}
-                      readOnly
-                    />
+                      className="input-control"
+                      value={form.nationality_type}
+                      disabled={!canManage}
+                      onChange={(e) => updateField('nationality_type', e.target.value)}
+                    >
+                      <option value="thai">{t('employees.detailModal.natThai')}</option>
+                      <option value="foreign">{t('employees.detailModal.natForeign')}</option>
+                    </SelectDropdown>
                   </FormField>
 
-                  {isForeign && (
+                  {formForeign && (
                     <FormField
                       label={t('employees.createForm.foreignNationality')}
                       htmlFor={`${baseId}-d-nat-custom`}
@@ -837,6 +862,7 @@ function EmployeeDetailModalContent({
                         type="text"
                         className="input-control"
                         value={form.nationality}
+                        maxLength={100}
                         disabled={!canManage}
                         onChange={(e) => updateField('nationality', e.target.value)}
                         placeholder={t('employees.createForm.foreignNationalityPlaceholder')}
@@ -853,7 +879,7 @@ function EmployeeDetailModalContent({
                       onChange={(e) => updateField('title_prefix', e.target.value)}
                     >
                       <option value="">{t('employees.detailModal.notSpecified')}</option>
-                      {TITLE_PREFIX_OPTIONS.map((p) => (
+                      {prefixOptionsForGender(form.gender, TITLE_PREFIX_OPTIONS, form.title_prefix, form.nationality_type).map((p) => (
                         <option key={p} value={p}>
                           {p}
                         </option>
@@ -1433,22 +1459,15 @@ function EmployeeDetailModalContent({
                     label={t('employees.detailModal.workInTime')}
                     htmlFor={`${baseId}-o-win`}
                     error={fieldErrors.work_in_time}
-                    helperText={
-                      companySettings
-                        ? t('employees.detailModal.workInHelper', {
-                            open: companySettings.checkin_open_time,
-                            start: companySettings.work_start,
-                          })
-                        : undefined
-                    }
+                    helperText={canManage ? t('employees.detailModal.workTimeLocked') : undefined}
                   >
+                    {/* ล็อกตามเวลาของบริษัท แก้ไม่ได้ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan E12) */}
                     <input
                       id={`${baseId}-o-win`}
                       type="time"
-                      className="input-control"
-                      value={form.work_in_time}
-                      disabled={!canManage}
-                      onChange={(e) => updateField('work_in_time', e.target.value)}
+                      className="input-control emp-readonly-input"
+                      value={lockedWorkIn}
+                      readOnly
                     />
                   </FormField>
 
@@ -1460,10 +1479,9 @@ function EmployeeDetailModalContent({
                     <input
                       id={`${baseId}-o-wout`}
                       type="time"
-                      className="input-control"
-                      value={form.work_out_time}
-                      disabled={!canManage}
-                      onChange={(e) => updateField('work_out_time', e.target.value)}
+                      className="input-control emp-readonly-input"
+                      value={lockedWorkOut}
+                      readOnly
                     />
                   </FormField>
 
@@ -1819,6 +1837,21 @@ function EmployeeDetailModalContent({
           setShowConvert(false)
           onSaved?.(response)
         }}
+      />
+
+      {/* ยืนยันปิดเมื่อเผลอคลิกพื้นหลังหรือกด Esc ขณะมีการแก้ที่ยังไม่บันทึก: "แก้ไขต่อ" อยู่ในหน้าต่างเดิม · "ดำเนินการต่อ" ทิ้งการแก้แล้วปิด */}
+      <ConfirmDialog
+        open={showDiscardConfirm}
+        title={t('employees.detailModal.unsavedTitle')}
+        description={t('employees.detailModal.unsavedMessage')}
+        confirmLabel={t('employees.unsavedConfirm')}
+        cancelLabel={t('employees.unsavedCancel')}
+        variant="danger"
+        onConfirm={() => {
+          setShowDiscardConfirm(false)
+          onClose?.()
+        }}
+        onCancel={() => setShowDiscardConfirm(false)}
       />
     </div>
   )

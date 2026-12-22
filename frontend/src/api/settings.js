@@ -476,6 +476,7 @@ export async function updateSystemSettings(payload) {
       checkin_open_time: payload.checkin_open_time,
       half_day_split: payload.half_day_split,
       late_threshold: payload.late_threshold,
+      late_grace_seconds: payload.late_grace_seconds === '' || payload.late_grace_seconds == null ? previous?.late_grace_seconds ?? null : Number(payload.late_grace_seconds),
       late_count_limit: Number(payload.late_count_limit),
       reminder_minutes: Number(payload.reminder_minutes),
       approval_deadline_days: Number(payload.approval_deadline_days),
@@ -515,6 +516,8 @@ export async function updateSystemSettings(payload) {
     checkin_open_time: payload.checkin_open_time,
     half_day_split: payload.half_day_split,
     late_threshold: payload.late_threshold,
+    // ช่วงผ่อนผันก่อนนับสาย (22 ธ.ค. 2569) · ไม่ส่งเมื่อว่าง เพื่อให้ Backend คงค่าเดิม
+    ...(payload.late_grace_seconds === '' || payload.late_grace_seconds == null ? {} : { late_grace_seconds: Number(payload.late_grace_seconds) }),
     late_count_limit: Number(payload.late_count_limit),
     reminder_minutes: Number(payload.reminder_minutes),
     approval_deadline_days: Number(payload.approval_deadline_days),

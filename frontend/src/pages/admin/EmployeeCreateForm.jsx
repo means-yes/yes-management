@@ -18,6 +18,7 @@ import {
 } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { calculateInternshipDuration, internshipEndDate } from '../../utils/internshipDuration.js'
+import { applyTitleGenderSync, prefixOptionsForGender } from '../../utils/titleGender.js'
 import EmployeeQuickFillDialog from './EmployeeQuickFillDialog.jsx'
 import { digitsOnly, parseEmployeeText } from './employeeQuickFill.js'
 
@@ -232,7 +233,8 @@ export default function EmployeeCreateForm({
 
   function updateField(name, value) {
     markDirty()
-    setForm((prev) => ({ ...prev, [name]: value }))
+    // คำนำหน้ากับเพศเลือกให้สอดคล้องกันอัตโนมัติ (utils/titleGender.js) ช่องอื่นเหมือนเดิม
+    setForm((prev) => applyTitleGenderSync(prev, name, value))
     if (fieldErrors[name]) {
       setFieldErrors((prev) => {
         const next = { ...prev }
@@ -567,9 +569,9 @@ export default function EmployeeCreateForm({
                 onChange={(e) => {
                   const nextNat = e.target.value
                   markDirty()
+                  // คำนำหน้าแปลงตามสัญชาติ นาย ↔ Mr. · นาง ↔ Mrs. · นางสาว ↔ Ms. (utils/titleGender.js)
                   setForm((prev) => ({
-                    ...prev,
-                    nationality_type: nextNat,
+                    ...applyTitleGenderSync(prev, 'nationality_type', nextNat),
                     nationality: nextNat === 'thai' ? '' : prev.nationality,
                     national_id: nextNat === 'foreign' ? '' : prev.national_id,
                     passport_no: nextNat === 'thai' ? '' : prev.passport_no,
@@ -661,7 +663,9 @@ export default function EmployeeCreateForm({
                 value={form.title_prefix}
                 onChange={(e) => updateField('title_prefix', e.target.value)}
               >
-                {TITLE_PREFIX_OPTIONS.map((prefix) => (
+                {/* เลือกเพศหญิงแล้วล้างคำนำหน้าให้เลือกเอง จึงต้องมีตัวเลือกว่าง ไม่ให้แสดงตัวเลือกแรกแทน */}
+                {!form.title_prefix && <option value="">{t('employees.createForm.titlePrefixPick')}</option>}
+                {prefixOptionsForGender(form.gender, TITLE_PREFIX_OPTIONS, form.title_prefix, form.nationality_type).map((prefix) => (
                   <option key={prefix} value={prefix}>
                     {prefix}
                   </option>
