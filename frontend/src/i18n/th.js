@@ -2327,7 +2327,6 @@ export default {
       colActions: 'จัดการ',
       editBtn: 'แก้ไข',
       editTitle: 'แก้ไขช่วงฝึกงาน',
-      editStartHelper: 'วันเริ่มฝึกงานต้องไม่ก่อนวันเริ่มงานในองค์กร',
       editAlertDays: 'แจ้งเตือนก่อนครบกำหนด (วัน)',
       editAlertHelper: 'เว้นว่างเพื่อใช้ค่าของบริษัท ({days} วัน)',
       editSaved: 'บันทึกช่วงฝึกงานเรียบร้อยแล้ว',

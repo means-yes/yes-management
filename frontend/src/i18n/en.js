@@ -2316,7 +2316,6 @@ export default {
       colActions: 'Actions',
       editBtn: 'Edit',
       editTitle: 'Edit Internship Period',
-      editStartHelper: 'The internship start date cannot be earlier than the hire date',
       editAlertDays: 'Alert Before Due (days)',
       editAlertHelper: 'Leave blank to use the company setting ({days} days)',
       editSaved: 'Internship period saved',

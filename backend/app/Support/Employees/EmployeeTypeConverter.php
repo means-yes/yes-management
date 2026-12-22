@@ -105,11 +105,7 @@ final class EmployeeTypeConverter
                 $start = $data['internship_start_date']
                     ?? self::probationStart($employee, $period->id)
                     ?? now('Asia/Bangkok')->toDateString();
-                $originalStart = $org->start_date?->format('Y-m-d');
-                if ($originalStart !== null && $start < $originalStart) {
-                    throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
-                        ['internship_start_date' => ['วันเริ่มฝึกงานต้องไม่ก่อนวันเริ่มงานเดิมของพนักงาน']]);
-                }
+                // วันเริ่มฝึกงานก่อนวันเริ่มงานเดิมได้ (ผู้ใช้ยกเลิกเงื่อนไข 22 ธ.ค. 2569 · test-plan IN36)
                 if ($customEnd) {
                     $endDate = $data['internship_end_date'] ?? null;
                     if ($endDate !== null && $endDate < $start) {

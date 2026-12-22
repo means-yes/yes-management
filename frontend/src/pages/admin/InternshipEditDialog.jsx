@@ -96,13 +96,11 @@ function InternshipEditDialogContent({ row, internshipDays, onCancel, onSaved })
         <FormField
           label={t('employees.convert.startDate')}
           htmlFor={`${baseId}-start`}
-          helperText={row.employment_start_date ? t('probation.internships.editStartHelper') : undefined}
           error={firstError('internship_start_date')}
         >
           <DateInput
             id={`${baseId}-start`}
             value={startDate}
-            min={row.employment_start_date || undefined}
             onChange={(event) => setStartDate(event.target.value)}
             aria-invalid={Boolean(fieldErrors.internship_start_date)}
           />
