@@ -90,6 +90,9 @@ class EmployeeController extends Controller
             'per_page' => ['nullable', 'integer', 'between:1,100'],
         ], ['status.in' => 'สถานะต้องเป็น active, probation, resigned หรือ all', 'employee_type.in' => 'ประเภทพนักงานไม่ถูกต้อง']);
 
+        // ค่าตั้งค่าฝึกงานของทุกบริษัทครั้งเดียว ให้แถวนักศึกษาฝึกงานคำนวณวันที่เหลือ (EmployeeListResource)
+        $request->attributes->set('internship_settings', SystemSetting::query()->get(['company_id', 'internship_days'])->keyBy('company_id'));
+
         $search = trim((string) $request->input('q'));
         $scoped = Employee::query()
             ->visibleTo($request->user())
@@ -110,6 +113,8 @@ class EmployeeController extends Controller
                     ->where('first_name_th', 'like', "%{$search}%")->orWhere('last_name_th', 'like', "%{$search}%")
                     ->orWhere('first_name_en', 'like', "%{$search}%")->orWhere('last_name_en', 'like', "%{$search}%")
                     ->orWhere('nickname_th', 'like', "%{$search}%")))))
+            // นักศึกษาฝึกงานอยู่ท้ายสุดของรายการ (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN22) เรียงที่ฐานข้อมูลเพื่อให้ถูกต้องข้ามหน้า
+            ->orderByRaw("(SELECT COUNT(*) FROM employments WHERE employments.employee_id = employees.id AND employments.employee_type = 'intern')")
             // เรียงตาม role ของบัญชีสูงไปต่ำเหมือนหน้าบัญชีผู้ใช้ คนที่ยังไม่มีบัญชีอยู่ท้าย แล้วตามรหัสพนักงาน (ผู้ใช้สั่ง 18 ธ.ค. 2569 · test-plan EO1)
             ->orderByRaw(Role::rankSql('(SELECT users.role_id FROM users WHERE users.employee_id = employees.id LIMIT 1)'))
             ->orderBy('employee_code')

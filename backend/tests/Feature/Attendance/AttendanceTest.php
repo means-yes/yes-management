@@ -8,6 +8,8 @@ use App\Models\AuditLog;
 use App\Models\Employment;
 use App\Models\Holiday;
 use App\Models\HolidayCalendar;
+use App\Models\LeaveRequest;
+use App\Models\LeaveType;
 use App\Models\OfficeLocation;
 use App\Models\SystemSetting;
 use App\Models\Team;
@@ -371,6 +373,31 @@ class AttendanceTest extends EmployeeTestCase
         $this->at('2027-03-01 09:20:00');
         $this->checkIn()->assertCreated();
         $this->checkIn()->assertStatus(409)->assertJsonPath('code', 'ALREADY_CHECKED_IN');
+    }
+
+    public function test_al1_admin_list_includes_approved_leave_days_without_check_in(): void
+    {
+        $this->at('2027-03-10 12:00:00');
+        $type = LeaveType::create(['name' => 'ลาทดสอบ', 'name_en' => 'Test leave', 'default_days' => 10, 'max_days' => 10, 'counts_holidays' => false, 'team_overlap_ok' => true, 'probation_exempt' => true, 'intern_only' => false]);
+        $leave = fn (string $key, string $start, string $end, string $status) => LeaveRequest::forceCreate([
+            'employee_id' => $this->employeeId($key), 'leave_type_id' => $type->id, 'start_date' => $start, 'end_date' => $end,
+            'period' => 'full', 'days' => 3, 'reason' => 'ทดสอบ', 'status' => $status,
+        ]);
+        // พฤ. 4 – จ. 8 มี.ค. 2027 อนุมัติแล้ว: วันลา 4, 5, 8 (ข้ามเสาร์-อาทิตย์) · 5 มี.ค. ลงเวลาแล้วจึงไม่ส่งซ้ำ · ใบรออนุมัติไม่แสดง
+        $leave('emp', '2027-03-04', '2027-03-08', LeaveRequest::APPROVED);
+        $leave('lead', '2027-03-04', '2027-03-04', LeaveRequest::PENDING);
+        Attendance::forceCreate(['employee_id' => $this->employeeId('emp'), 'work_date' => '2027-03-05', 'check_in' => '2027-03-05 09:20:00', 'status' => Attendance::ON_TIME]);
+
+        $url = '/api/v1/attendances?all=1&date_from=2027-03-01&date_to=2027-03-10';
+        $leaves = $this->as('hr')->getJson($url)->assertOk()->json('meta.leaves');
+        $this->assertSame(['2027-03-08', '2027-03-04'], array_column($leaves, 'work_date'));
+        $this->assertSame($this->employeeId('emp'), $leaves[0]['employee']['id']);
+        $this->assertSame('ลาทดสอบ', $leaves[0]['leave_type']);
+
+        // กรองสถานะการลงเวลา = ไม่ส่งวันลา · บริษัทอื่นไม่เห็น · ช่วงวันที่ตัดตามที่ดู
+        $this->as('hr')->getJson($url.'&status=on_time')->assertOk()->assertJsonCount(0, 'meta.leaves');
+        $this->as('hrB')->getJson($url)->assertOk()->assertJsonCount(0, 'meta.leaves');
+        $this->assertSame(['2027-03-04'], array_column($this->as('hr')->getJson('/api/v1/attendances?all=1&date_from=2027-03-01&date_to=2027-03-04')->json('meta.leaves'), 'work_date'));
     }
 
     private function holidayOnMarch1(): HolidayCalendar

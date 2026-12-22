@@ -114,6 +114,16 @@ class Employee extends Model
         return $this->employment?->employee_type === Employment::INTERN;
     }
 
+    /**
+     * แสดงคำว่า "นักศึกษาฝึกงาน" กำกับชื่อหรือไม่ (รายชื่อพนักงาน หน้าลงเวลาพนักงาน Dashboard · ผู้ใช้สั่ง 22 ธ.ค. 2569)
+     * นับทั้งประเภทพนักงาน intern และบัญชี role Intern เพื่อให้แถวเก่าที่ข้อมูลไม่สอดคล้องยังมีป้ายกำกับ
+     * ต้องโหลด employment และ user.role มาก่อนเพื่อไม่ให้ query ทีละแถว
+     */
+    public function hasInternLabel(): bool
+    {
+        return $this->employment?->employee_type === Employment::INTERN || $this->isIntern();
+    }
+
     /** ชื่อที่แสดงในตารางอื่น (Lead ของทีม ผู้บังคับบัญชา) ใช้อีเมลแทนจนกว่าจะมีข้อมูลหน้า 1 */
     public function displayName(): string
     {

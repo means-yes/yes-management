@@ -15,7 +15,7 @@ import {
   roundHalfDay,
 } from '../../api/leaveQuota.js'
 import { getSystemSettings } from '../../api/settings.js'
-import { DateInput, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
+import { ConfirmDialog, DateInput, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -202,16 +202,37 @@ function EmployeeDetailModalContent({
 
   const isBusy = saving || adjustSaving
 
+  // เผลอคลิกพื้นหลังหรือกด Esc ขณะมีการแก้ที่ยังไม่บันทึก ให้ถามยืนยันก่อนปิด (ผู้ใช้สั่ง 22 ธ.ค. 2569)
+  // เทียบฟอร์มกับค่าที่สร้างจากข้อมูลล่าสุดของ Backend · รวมช่องปรับโควตาวันลาที่กรอกค้างไว้ · ปุ่มยกเลิกยังปิดได้ทันที
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false)
+  const initialFormJson = useMemo(() => (detail ? JSON.stringify(buildFormFromDetail(detail)) : null), [detail])
+  const isDirty =
+    (form !== null && initialFormJson !== null && JSON.stringify(form) !== initialFormJson) ||
+    (adjustTarget !== null && (String(adjustValue).trim() !== '' || adjustReason.trim() !== ''))
+
+  function requestClose() {
+    if (isDirty) {
+      setShowDiscardConfirm(true)
+    } else {
+      onClose?.()
+    }
+  }
+
+  const requestCloseRef = useRef(requestClose)
+  useEffect(() => {
+    requestCloseRef.current = requestClose
+  })
+
   useEffect(() => {
     closeBtnRef.current?.focus()
     function handleKeyDown(event) {
-      if (event.key === 'Escape' && !isBusy && !showQuickFill && !showConvert) {
-        onClose?.()
+      if (event.key === 'Escape' && !isBusy && !showQuickFill && !showConvert && !showDiscardConfirm) {
+        requestCloseRef.current()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isBusy, showQuickFill, showConvert, onClose])
+  }, [isBusy, showQuickFill, showConvert, showDiscardConfirm])
 
   useEffect(() => {
     let cancelled = false
@@ -616,7 +637,7 @@ function EmployeeDetailModalContent({
         const pressedOnBackdrop = pressedOnBackdropRef.current
         pressedOnBackdropRef.current = false
         if (pressedOnBackdrop && event.target === event.currentTarget && !isBusy) {
-          onClose?.()
+          requestClose()
         }
       }}
     >
@@ -1819,6 +1840,21 @@ function EmployeeDetailModalContent({
           setShowConvert(false)
           onSaved?.(response)
         }}
+      />
+
+      {/* ยืนยันปิดเมื่อเผลอคลิกพื้นหลังหรือกด Esc ขณะมีการแก้ที่ยังไม่บันทึก: "แก้ไขต่อ" อยู่ในหน้าต่างเดิม · "ดำเนินการต่อ" ทิ้งการแก้แล้วปิด */}
+      <ConfirmDialog
+        open={showDiscardConfirm}
+        title={t('employees.detailModal.unsavedTitle')}
+        description={t('employees.detailModal.unsavedMessage')}
+        confirmLabel={t('employees.unsavedConfirm')}
+        cancelLabel={t('employees.unsavedCancel')}
+        variant="danger"
+        onConfirm={() => {
+          setShowDiscardConfirm(false)
+          onClose?.()
+        }}
+        onCancel={() => setShowDiscardConfirm(false)}
       />
     </div>
   )

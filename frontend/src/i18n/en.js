@@ -1488,6 +1488,9 @@ export default {
       errValidation: 'Please check that all required fields are filled out correctly.',
       notSpecified: 'Not specified',
       titleFallback: 'Employee Details',
+      // Confirm when the backdrop is clicked or Esc is pressed with unsaved edits (requested 22 Dec 2026)
+      unsavedTitle: 'Close without saving?',
+      unsavedMessage: 'Your changes have not been saved. If you close this window, all changes will be lost and cannot be recovered.',
       resignedBadge: 'Resigned',
       loading: 'Loading employee details...',
       loadError: 'Unable to load employee details',
@@ -1614,6 +1617,10 @@ export default {
     forceDeleteBtn: 'Delete',
     forceDeletedFallback: 'Employee {code} and all related data have been permanently deleted.',
     optionsLoadError: 'Unable to load employee form options. Please try again.',
+    // Text under an intern's name in the employee list (requested 21 Dec 2026)
+    internRemaining: 'Intern ({days} days left)',
+    internOverdue: 'Intern ({days} days past end date)',
+    internRemainingUnknown: 'Intern (no end date)',
     // Convert an existing employee to an intern and back (requested 21 Dec 2026)
     convert: {
       sectionLabel: 'Intern',
@@ -1810,7 +1817,6 @@ export default {
     dateFrom: 'From Date',
     dateTo: 'To Date',
     colEmployee: 'Code / Employee',
-    internBadge: 'Intern',
     colTeam: 'Team',
     colDate: 'Date',
     colTimes: 'Check-in – Check-out',

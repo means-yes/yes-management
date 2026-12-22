@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { listAdminAttendance, toMappedError } from '../../api/attendance.js'
 import { listCompanies, listTeams } from '../../api/organization.js'
 import AttendancePurgeModal from '../../components/attendance/AttendancePurgeModal.jsx'
@@ -104,9 +104,13 @@ export default function AdminAttendancePage() {
     }
   }, [isSuperAdmin])
 
+  const loadSeqRef = useRef(0)
   const loadAttendance = useCallback(
     async (page = 1, { silent = false } = {}) => {
       // silent: โหลดเบื้องหลัง (useAutoRefresh) ไม่แสดงสถานะกำลังโหลด และไม่ล้าง error เดิม
+      // seq: ทิ้งผลของคำขอเก่าที่กลับมาช้ากว่าคำขอล่าสุด (เช่น เปลี่ยนช่วงวันที่ระหว่างโหลด)
+      const seq = ++loadSeqRef.current
+      const isStale = () => seq !== loadSeqRef.current
       if (!silent) {
         setLoading(true)
         setLoadError(null)
@@ -120,10 +124,12 @@ export default function AdminAttendancePage() {
           date_from: dateFrom,
           date_to: dateTo,
           page,
-          per_page: 20,
+          // แสดงทุกแถวในช่วงวันที่ ไม่แบ่งหน้า (ผู้ใช้สั่ง 22 ธ.ค. 2569)
+          all: true,
           actorRole: role,
           actorCompanyId: user?.company_id ?? null,
         })
+        if (isStale()) return
         setRows(res?.data || [])
         if (res?.meta?.kpi) setKpi(res.meta.kpi)
         if (res?.meta?.rules) setRules(res.meta.rules)
@@ -134,9 +140,10 @@ export default function AdminAttendancePage() {
         })
         if (silent) setLoadError(null)
       } catch (err) {
-        if (!silent) setLoadError(toMappedError(err))
+        if (!silent && !isStale()) setLoadError(toMappedError(err))
       } finally {
-        if (!silent) setLoading(false)
+        // คำขอล่าสุดเป็นผู้ปิดสถานะกำลังโหลด
+        if (!isStale()) setLoading(false)
       }
     },
     [
@@ -202,12 +209,9 @@ export default function AdminAttendancePage() {
         label: t('adminAttendance.colEmployee'),
         render: (row) => (
           <div className="att-cell-stack">
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-              <strong>{formatEmployeeDisplayName(row, lang)}</strong>
-              {isInternEmployee(row) && (
-                <StatusBadge variant="info" label={t('adminAttendance.internBadge')} showDot={false} />
-              )}
-            </div>
+            <strong>{formatEmployeeDisplayName(row, lang)}</strong>
+            {/* คำว่า "นักศึกษาฝึกงาน" กำกับใต้ชื่อแบบเดียวกับ Dashboard และรายชื่อพนักงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
+            {isInternEmployee(row) && <span className="intern-tag">{t('common.internLabel')}</span>}
             <span className="att-cell-sub">
               {row.employee_code}
               {isSuperAdmin && row.company_name ? ` · ${row.company_name}` : ''}
@@ -229,7 +233,16 @@ export default function AdminAttendancePage() {
         key: 'times',
         label: t('adminAttendance.colTimes'),
         // ออกก่อนเวลา (15 ธ.ค. 2569) แสดงป้ายพร้อมเหตุผลเมื่อชี้ · ไม่มีผลต่อสถานะสายหรือขาด
-        render: (row) => (
+        // แถวลา (ผู้ใช้สั่ง 22 ธ.ค. 2569) แสดงประเภทลาและช่วงที่ลาแทนเวลาเข้า-ออก
+        render: (row) => row.is_leave_row ? (
+          <span className="att-cell-sub">
+            {[
+              (lang === 'en' && row.leave_type_en) || row.leave_type,
+              row.leave_period ? t(`leave.period.${row.leave_period}`) : null,
+              row.leave_period === 'hourly' && row.leave_start_time ? `${row.leave_start_time}–${row.leave_end_time || ''}` : null,
+            ].filter(Boolean).join(' · ') || '-'}
+          </span>
+        ) : (
           <>
             {`${row.check_in_at || '-'} – ${row.check_out_at || '-'}`}
             {row.is_early_leave && (
@@ -310,7 +323,7 @@ export default function AdminAttendancePage() {
     }
 
     return base
-  }, [isSuperAdmin, canManageExemption, lateThreshold, openExemptModal, t])
+  }, [isSuperAdmin, canManageExemption, lateThreshold, openExemptModal, t, lang])
 
   return (
     <div className="att-page">
@@ -476,12 +489,6 @@ export default function AdminAttendancePage() {
           rows={rows}
           loading={loading}
           emptyMessage={t('adminAttendance.emptyMessage')}
-          pagination={{
-            page: meta.current_page,
-            totalPages: meta.last_page,
-            total: meta.total,
-            onPageChange: (nextPage) => loadAttendance(nextPage),
-          }}
         />
       </section>
 

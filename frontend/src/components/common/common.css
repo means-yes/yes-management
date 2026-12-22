@@ -72,12 +72,13 @@
   background-color: var(--color-orange-bg);
 }
 
-/* ป้าย "นักศึกษาฝึกงาน (Intern)" ใต้ชื่อพนักงาน (รายชื่อพนักงาน หน้าทดลองงาน หน้ารายละเอียด · 21 ธ.ค. 2569) */
+/* ป้าย "นักศึกษาฝึกงาน (Intern)" ใต้ชื่อพนักงาน (รายชื่อพนักงาน หน้าทดลองงาน หน้ารายละเอียด · 21 ธ.ค. 2569)
+   สีม่วงแยกจากพนักงานทั่วไป ไม่ซ้ำสีฟ้าของรหัสพนักงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569) */
 .intern-tag {
   display: block;
   font-size: var(--text-xs, 12px);
   font-weight: 600;
-  color: var(--color-info, var(--text-muted));
+  color: var(--color-purple, var(--text-muted));
 }
 
 /* ================= MenuButton (ปุ่มพร้อมเมนู dropdown) ================= */

@@ -1339,6 +1339,9 @@ function toUiListRow(row) {
     employee_type: EMPLOYEE_TYPE_LABELS[row.employee_type] || row.employee_type_label || '',
     // ใช้แสดง "นักศึกษาฝึกงาน (Intern)" ใต้ชื่อ (21 ธ.ค. 2569)
     is_intern: Boolean(row.is_intern),
+    // วันที่เหลือของการฝึกงาน (ติดลบ = เลยกำหนด · null = คำนวณไม่ได้) ใช้แสดง "นักศึกษาฝึกงาน (เหลือ N วัน)" ใต้ชื่อ
+    internship_end_date: row.internship_end_date ?? null,
+    internship_days_left: row.internship_days_left ?? null,
     probation_status: row.employee_type === 'probationary' ? 'อยู่ระหว่างทดลองงาน' : null,
     account: toUiAccount({ id: row.user_id, email: row.email, role_code: row.role_code, status: row.account_status }),
     held_assets_count: 0,

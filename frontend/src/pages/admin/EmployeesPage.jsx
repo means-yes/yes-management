@@ -35,7 +35,10 @@ const ROLE_BADGE_VARIANT = {
   ADMIN: 'warning',
   HR: 'info',
   LEAD: 'info',
-  EMP: 'neutral',
+  // Employee สีเขียวน้ำทะเลให้เด่นขึ้นจากสีเทาเดิม ไม่ซ้ำสีของ role อื่นและสถานะ Active (ผู้ใช้สั่ง 22 ธ.ค. 2569)
+  EMP: 'teal',
+  // สีม่วงเข้าชุดกับป้าย "นักศึกษาฝึกงาน" ใต้ชื่อ แยกจาก Employee (ผู้ใช้สั่ง 22 ธ.ค. 2569)
+  INTERN: 'purple',
 }
 
 export default function EmployeesPage() {
@@ -359,7 +362,15 @@ export default function EmployeesPage() {
               <span className="emp-cell-title">{primaryName}</span>
             </div>
             {secondaryName && <span className="emp-cell-sub">{secondaryName}</span>}
-            {row.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
+            {row.is_intern && (
+              <span className="intern-tag">
+                {row.internship_days_left == null
+                  ? t('employees.internRemainingUnknown')
+                  : row.internship_days_left >= 0
+                    ? t('employees.internRemaining', { days: row.internship_days_left })
+                    : t('employees.internOverdue', { days: Math.abs(row.internship_days_left) })}
+              </span>
+            )}
           </div>
         )
       },

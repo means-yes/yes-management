@@ -24,6 +24,8 @@ class AttendanceResource extends JsonResource
                 'employee_code' => $this->employee->employee_code,
                 'name' => $this->employee->displayName(),
                 'team' => $this->employee->org?->team?->name,
+                // ใช้แสดงคำว่า "นักศึกษาฝึกงาน" กำกับชื่อในหน้าลงเวลาพนักงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569)
+                'is_intern' => $this->employee->hasInternLabel(),
             ]),
             'work_date' => $this->work_date?->format('Y-m-d'),
             'check_in' => $this->check_in?->toIso8601String(),
