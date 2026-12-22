@@ -32,7 +32,7 @@ class RoleCatalog
         return [
             [
                 'code' => Role::SUPER_ADMIN,
-                'position' => 'ผู้บังคับบัญชา / CEO',
+                'position' => 'ประธานเจ้าหน้าที่บริหาร / CEO',
                 'scope' => 'ทั้ง 2 บริษัท',
                 'rights' => [
                     'ทำได้ทุกอย่างของ Admin และ HR',

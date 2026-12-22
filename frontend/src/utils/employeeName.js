@@ -31,7 +31,8 @@ export function getEmployeeNickname(emp, lang = 'th') {
   const nickTh = emp.nickname_th ? String(emp.nickname_th).trim() : ''
   const nickEn = emp.nickname_en ? String(emp.nickname_en).trim() : ''
   const nick = emp.nickname ? String(emp.nickname).trim() : ''
-  if (lang === 'en') {
+  // ชาวต่างชาติแสดงชื่อเล่นอังกฤษเสมอ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · เหมือน Employee::labelName ของ Backend)
+  if (lang === 'en' || emp.nationality_type === 'foreign') {
     return nickEn || nick || nickTh
   }
   return nickTh || nick || nickEn
@@ -44,6 +45,25 @@ export function formatEmployeeDisplayName(emp, lang = 'th') {
   if (!nick) return base
   if (base.includes(`(${nick})`)) return base
   return `${base} (${nick})`
+}
+
+/**
+ * ค้นชื่อพนักงานทั้งไทยและอังกฤษ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan NS2) สำหรับช่องค้นหาที่หน้าจอกรองเอง
+ * รวมชื่อเต็ม ชื่อ นามสกุล ชื่อเล่น ทั้งสองภาษา และ search_names ที่ Backend ส่งมา (Employee::searchNames)
+ * extra = ค่าอื่นที่ต้องค้นด้วย เช่น รหัสพนักงาน อีเมล ทีม
+ */
+export function matchesEmployeeSearch(query, emp, extra = []) {
+  const q = String(query || '').trim().toLowerCase()
+  if (!q) return true
+  const e = emp && typeof emp === 'object' ? emp : {}
+  const values = [
+    e.full_name_th, e.full_name_en, e.full_name, e.name,
+    joinName(e.first_name_th, e.last_name_th), joinName(e.first_name_en, e.last_name_en),
+    e.nickname_th, e.nickname_en, e.nickname,
+    ...(Array.isArray(e.search_names) ? e.search_names : []),
+    ...extra,
+  ]
+  return values.some((v) => v != null && v !== '' && String(v).toLowerCase().includes(q))
 }
 
 export function isInternEmployee(emp) {

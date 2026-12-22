@@ -1284,14 +1284,24 @@ export async function exemptLate(attendanceId, { reason = '' } = {}) {
 }
 
 /**
- * ล้างข้อมูลการลงเวลาของทุกคนในช่วงวันที่ (Super admin เท่านั้น · 17 ธ.ค. 2569 · ตรวจสิทธิ์ที่ Backend)
+ * ล้างข้อมูลการลงเวลา (Super admin เท่านั้น · 17 ธ.ค. 2569 · ตรวจสิทธิ์ที่ Backend)
+ * ตัวกรอง (22 ธ.ค. 2569 · test-plan AP5–AP7): all_dates = ทุกช่วงเวลา · statuses · employee_ids · types (ว่าง = ทั้งหมด)
  * dry_run = true นับจำนวนที่จะถูกลบโดยไม่ลบ · การลบจริงส่ง confirm = true
- * คืน { data: { date_from, date_to, company_id, company_name, attendances, time_corrections, early_leave_requests }, message }
+ * คืน { data: { all_dates, date_from, date_to, company_id, company_name, employee_ids, statuses, types, attendances, time_corrections, early_leave_requests }, message }
  */
-export async function purgeAttendance({ date_from, date_to, company_id = '', dry_run = false }) {
+export async function purgeAttendance({
+  date_from,
+  date_to,
+  company_id = '',
+  all_dates = false,
+  statuses = [],
+  employee_ids = [],
+  types = [],
+  dry_run = false,
+}) {
   if (isDevMockEnabled) {
     await delay(160)
-    if (!date_from || !date_to || date_to < date_from) {
+    if (!all_dates && (!date_from || !date_to || date_to < date_from)) {
       throw new ApiError({
         status: 422,
         code: 'VALIDATION_FAILED',
@@ -1299,21 +1309,30 @@ export async function purgeAttendance({ date_from, date_to, company_id = '', dry
         errors: !date_from || !date_to ? { date_from: ['กรุณาเลือกวันที่เริ่ม'] } : { date_to: ['วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม'] },
       })
     }
+    const removesAttendance = types.length === 0 || types.includes('attendances')
     const inScope = (r) =>
-      r.work_date >= date_from && r.work_date <= date_to && (!company_id || Number(r.company_id) === Number(company_id))
+      removesAttendance &&
+      (all_dates || (r.work_date >= date_from && r.work_date <= date_to)) &&
+      (!company_id || Number(r.company_id) === Number(company_id)) &&
+      (statuses.length === 0 || statuses.includes(r.status)) &&
+      (employee_ids.length === 0 || employee_ids.map(Number).includes(Number(r.employee_id)))
     const count = mockAdminRecords.filter(inScope).length
     if (!dry_run) {
       mockAdminRecords = mockAdminRecords.filter((r) => !inScope(r))
       // การลงเวลาวันนี้ของผู้ใช้จำลอง (บริษัท 1) อยู่ในช่วงที่ล้าง: การ์ด check in กลับเป็นยังไม่ check in เหมือน Backend จริงที่ลบแถวแล้ว
-      if (inScope({ work_date: mockToday.work_date, company_id: 1 })) {
+      if (inScope({ work_date: mockToday.work_date, company_id: 1, status: mockToday.status, employee_id: mockToday.employee_id })) {
         mockToday = { ...mockToday, id: null, check_in_at: null, check_out_at: null, status: 'not_checked_in' }
       }
     }
     const data = {
-      date_from,
-      date_to,
+      all_dates,
+      date_from: all_dates ? null : date_from,
+      date_to: all_dates ? null : date_to,
       company_id: company_id ? Number(company_id) : null,
       company_name: null,
+      employee_ids,
+      statuses,
+      types,
       attendances: count,
       time_corrections: 0,
       early_leave_requests: 0,
@@ -1321,8 +1340,11 @@ export async function purgeAttendance({ date_from, date_to, company_id = '', dry
     return dry_run ? { data } : { data, message: `ล้างข้อมูลการลงเวลาแล้ว ${count} รายการ` }
   }
 
-  const body = { date_from, date_to }
+  const body = all_dates ? { all_dates: true } : { date_from, date_to }
   if (company_id) body.company_id = Number(company_id)
+  if (statuses.length) body.statuses = statuses
+  if (employee_ids.length) body.employee_ids = employee_ids.map(Number)
+  if (types.length) body.types = types
   if (dry_run) body.dry_run = true
   else body.confirm = true
   return api.post('/v1/attendances/purge', body)

@@ -293,6 +293,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/assets/scan/{code}', [AssetController::class, 'scan'])->where('code', '[A-Za-z0-9-]+')->name('assets.scan');
         Route::get('/asset-requests/my', [AssetRequestController::class, 'my'])->name('asset-requests.my');
         Route::post('/asset-requests', [AssetRequestController::class, 'store'])->middleware('throttle:20,1')->name('asset-requests.store');
+        // ยกเลิกคำขอของตนเองที่ยังรออนุมัติ (บัค 22 ธ.ค. 2569 · test-plan AC1)
+        Route::post('/asset-requests/{id}/cancel', [AssetRequestController::class, 'cancel'])->whereNumber('id')->name('asset-requests.cancel');
     });
 
     // Feature 10 · ทะเบียนทรัพย์สินและการอนุมัติคำขอ: HR, Admin (บริษัทตน) และ Super admin (test-plan A2, R9)

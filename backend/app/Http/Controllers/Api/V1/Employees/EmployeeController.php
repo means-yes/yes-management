@@ -9,6 +9,7 @@ use App\Http\Resources\Employees\EmployeeListResource;
 use App\Http\Resources\Employees\ResignationRequestResource;
 use App\Models\Company;
 use App\Models\Employee;
+use App\Models\EmployeeProfile;
 use App\Models\Employment;
 use App\Models\Role;
 use App\Models\SystemSetting;
@@ -82,13 +83,14 @@ class EmployeeController extends Controller
     {
         $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', Rule::in(['active', 'probation', 'resigned', 'all'])],
+            // intern / foreign / pending_verification = กดการ์ดสรุปเพื่อกรอง (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan EK1)
+            'status' => ['nullable', Rule::in(['active', 'probation', 'intern', 'foreign', 'pending_verification', 'resigned', 'all'])],
             'company_id' => ['nullable', 'integer'],
             'team_id' => ['nullable', 'integer'],
             'position_id' => ['nullable', 'integer'],
             'employee_type' => ['nullable', Rule::in(array_keys(EmployeeOptions::EMPLOYEE_TYPES))],
             'per_page' => ['nullable', 'integer', 'between:1,100'],
-        ], ['status.in' => 'สถานะต้องเป็น active, probation, resigned หรือ all', 'employee_type.in' => 'ประเภทพนักงานไม่ถูกต้อง']);
+        ], ['status.in' => 'สถานะต้องเป็น active, probation, intern, foreign, pending_verification, resigned หรือ all', 'employee_type.in' => 'ประเภทพนักงานไม่ถูกต้อง']);
 
         // ค่าตั้งค่าฝึกงานของทุกบริษัทครั้งเดียว ให้แถวนักศึกษาฝึกงานคำนวณวันที่เหลือ (EmployeeListResource)
         $request->attributes->set('internship_settings', SystemSetting::query()->get(['company_id', 'internship_days'])->keyBy('company_id'));
@@ -107,12 +109,10 @@ class EmployeeController extends Controller
             ->when($request->filled('employee_type'), fn (Builder $q) => $q->whereHas('employment', fn (Builder $e) => $e->where('employee_type', $request->input('employee_type'))))
             ->tap(fn (Builder $q) => $this->filterStatus($q, (string) $request->input('status', 'active')))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
-                ->where('employee_code', 'like', "%{$search}%")
-                ->orWhereHas('user', fn (Builder $u) => $u->where('email', 'like', "%{$search}%"))
-                ->orWhereHas('profile', fn (Builder $p) => $p->where(fn (Builder $n) => $n
-                    ->where('first_name_th', 'like', "%{$search}%")->orWhere('last_name_th', 'like', "%{$search}%")
-                    ->orWhere('first_name_en', 'like', "%{$search}%")->orWhere('last_name_en', 'like', "%{$search}%")
-                    ->orWhere('nickname_th', 'like', "%{$search}%")))))
+                ->where('employee_code', 'like', EmployeeProfile::likeTerm($search))
+                ->orWhereHas('user', fn (Builder $u) => $u->where('email', 'like', EmployeeProfile::likeTerm($search)))
+                // ชื่อ นามสกุล ชื่อเล่น และชื่อเต็ม ทั้งไทยและอังกฤษ (test-plan NS1)
+                ->orWhereHas('profile', fn (Builder $p) => $p->matchingName($search))))
             // นักศึกษาฝึกงานอยู่ท้ายสุดของรายการ (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN22) เรียงที่ฐานข้อมูลเพื่อให้ถูกต้องข้ามหน้า
             ->orderByRaw("(SELECT COUNT(*) FROM employments WHERE employments.employee_id = employees.id AND employments.employee_type = 'intern')")
             // เรียงตาม role ของบัญชีสูงไปต่ำเหมือนหน้าบัญชีผู้ใช้ คนที่ยังไม่มีบัญชีอยู่ท้าย แล้วตามรหัสพนักงาน (ผู้ใช้สั่ง 18 ธ.ค. 2569 · test-plan EO1)
@@ -146,9 +146,11 @@ class EmployeeController extends Controller
         return [
             'active_count' => $active()->count(),
             'resigned_count' => (clone $scoped)->where('status', Employee::STATUS_RESIGNED)->count(),
-            'probation_count' => $active()->whereHas('employment', fn (Builder $e) => $e->where('employee_type', Employment::PROBATIONARY))->count(),
-            'foreign_count' => $active()->whereHas('profile', fn (Builder $p) => $p->where('nationality_type', 'foreign'))->count(),
-            'pending_verification_count' => $active()->whereHas('user', fn (Builder $u) => $u->whereNull('password')->where('is_active', true))->count(),
+            'probation_count' => $active()->tap(fn (Builder $q) => $this->filterStatus($q, 'probation'))->count(),
+            // นักศึกษาฝึกงานปัจจุบัน: เกณฑ์เดียวกับป้ายใต้ชื่อ (Employee::scopeInEmployeeGroup · test-plan EK1)
+            'intern_count' => $active()->tap(fn (Builder $q) => $this->filterStatus($q, 'intern'))->count(),
+            'foreign_count' => $active()->tap(fn (Builder $q) => $this->filterStatus($q, 'foreign'))->count(),
+            'pending_verification_count' => $active()->tap(fn (Builder $q) => $this->filterStatus($q, 'pending_verification'))->count(),
         ];
     }
 
@@ -326,7 +328,7 @@ class EmployeeController extends Controller
         $timesReset = EmployeeWriter::transfer($target, $company, $setting, $request->user(), $data['note'] ?? null);
 
         $message = "ย้าย {$target->employee_code} ไปบริษัท {$company->name} เรียบร้อยแล้ว อายุงานและทดลองงานนับต่อเนื่อง"
-            .' · กรุณากำหนดทีม ตำแหน่ง ปฏิทินวันหยุด และผู้บังคับบัญชาของบริษัทใหม่ที่หน้าแก้ไขพนักงาน';
+            .' · กรุณากำหนดทีม ตำแหน่ง ปฏิทินวันหยุด และประธานเจ้าหน้าที่บริหารของบริษัทใหม่ที่หน้าแก้ไขพนักงาน';
         if ($timesReset) {
             $message .= ' · เวลาเข้า-ออกงานเดิมอยู่นอกช่วงของบริษัทใหม่ จึงเปลี่ยนเป็นเวลางานของบริษัทใหม่';
         }
@@ -366,13 +368,21 @@ class EmployeeController extends Controller
         return response()->json(['message' => "ลบพนักงาน {$code} และข้อมูลทั้งหมดออกจากระบบถาวรเรียบร้อยแล้ว"]);
     }
 
-    /** ผู้ลาออกซ่อนจากรายชื่อเป็นค่าเริ่มต้น (er-diagram.md EMPLOYEE.status) */
+    /**
+     * ผู้ลาออกซ่อนจากรายชื่อเป็นค่าเริ่มต้น (er-diagram.md EMPLOYEE.status)
+     * probation / intern / foreign / pending_verification = การ์ดสรุป ใช้เกณฑ์เดียวกับตัวเลขบนการ์ด (summary) เพื่อให้จำนวนแถวตรงกับการ์ด
+     */
     private function filterStatus(Builder $query, string $status): void
     {
         match ($status) {
             'active' => $query->where('status', Employee::STATUS_ACTIVE),
             'probation' => $query->where('status', Employee::STATUS_ACTIVE)
                 ->whereHas('employment', fn (Builder $e) => $e->where('employee_type', Employment::PROBATIONARY)),
+            'intern' => $query->where('status', Employee::STATUS_ACTIVE)->inEmployeeGroup('intern'),
+            'foreign' => $query->where('status', Employee::STATUS_ACTIVE)
+                ->whereHas('profile', fn (Builder $p) => $p->where('nationality_type', EmployeeProfile::FOREIGN)),
+            'pending_verification' => $query->where('status', Employee::STATUS_ACTIVE)
+                ->whereHas('user', fn (Builder $u) => $u->whereNull('password')->where('is_active', true)),
             'resigned' => $query->where('status', Employee::STATUS_RESIGNED),
             default => null,
         };

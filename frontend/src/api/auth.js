@@ -12,7 +12,7 @@ const MOCK_ROLES = [
     id: 1,
     code: 'SA',
     name: 'Super Admin (CEO)',
-    position_equivalent: 'ผู้บังคับบัญชา / CEO',
+    position_equivalent: 'ประธานเจ้าหน้าที่บริหาร / CEO',
     scope: 'ทุกบริษัท',
     permissions_summary:
       'จัดการองค์กร ตั้งค่าระบบ กำหนดบทบาท Admin/Super Admin อนุมัติใบลา คำขอแก้เวลา และคำขอทรัพย์สินทั้งหมด',
@@ -188,6 +188,7 @@ export function toUiUser(apiUser) {
     employee_code: apiUser.employee?.employee_code ?? '',
     // ชื่อพนักงานมาจาก EMPLOYEE_PROFILE ของ Feature 3 ระหว่างที่ยังไม่มี ใช้อีเมลแทน
     full_name: apiUser.full_name || apiUser.email,
+    search_names: Array.isArray(apiUser.search_names) ? apiUser.search_names : [],
     email: apiUser.email,
     role: apiUser.role?.code ?? null,
     role_name: apiUser.role?.name ?? '',

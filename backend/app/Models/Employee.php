@@ -140,10 +140,56 @@ class Employee extends Model
         };
     }
 
-    /** ชื่อที่แสดงในตารางอื่น (Lead ของทีม ผู้บังคับบัญชา) ใช้อีเมลแทนจนกว่าจะมีข้อมูลหน้า 1 */
+    /** ชื่อที่แสดงในตารางอื่น (Lead ของทีม ประธานเจ้าหน้าที่บริหาร) ใช้อีเมลแทนจนกว่าจะมีข้อมูลหน้า 1 */
     public function displayName(): string
     {
         // ยังไม่มีชื่อ (ค่าว่าง) ใช้อีเมลแทน
         return $this->profile?->fullNameTh() ?: (string) $this->user?->email;
+    }
+
+    /**
+     * ชื่อที่แสดงบนหน้าจอพร้อมชื่อเล่นในวงเล็บ เช่น "นายมุมิน มุมิน (มีน)" (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan NK1)
+     * คนไทยใช้ชื่อเล่นไทยก่อน · ชาวต่างชาติใช้ชื่อเล่นอังกฤษก่อน (ผู้ใช้สั่ง 22 ธ.ค. 2569) · ไม่มีภาษาหลักใช้อีกภาษา
+     * ไม่มีชื่อเล่น ชื่อเล่นซ้ำกับชื่อจริง หรือยังไม่มีชื่อ (แสดงอีเมล) ไม่ต่อวงเล็บ
+     * ใช้กับข้อมูลที่ API ส่งไปแสดงเท่านั้น อีเมลแจ้งเตือนและ Audit Log ใช้ displayName() ตามเดิม
+     */
+    public function labelName(): string
+    {
+        return self::withNickname($this->displayName(), $this->profile);
+    }
+
+    /** ต่อชื่อเล่นท้ายชื่อที่ส่งมา (ใช้ร่วมกับชื่อแบบอื่น เช่น ชื่อจริงไม่มีคำนำหน้าในปฏิทิน) */
+    public static function withNickname(string $name, ?EmployeeProfile $profile): string
+    {
+        $hasName = $profile !== null && trim("{$profile->first_name_th}{$profile->last_name_th}{$profile->first_name_en}{$profile->last_name_en}") !== '';
+        $nick = trim((string) ($profile?->nationality_type === EmployeeProfile::FOREIGN
+            ? ($profile->nickname_en ?: $profile->nickname_th)
+            : ($profile?->nickname_th ?: $profile?->nickname_en)));
+        if (! $hasName || $nick === '' || $name === '' || in_array($nick, [trim((string) $profile->first_name_th), trim((string) $profile->first_name_en)], true)) {
+            return $name;
+        }
+
+        return "{$name} ({$nick})";
+    }
+
+    /**
+     * ชื่อทุกแบบสำหรับช่องค้นหาที่หน้าจอกรองเอง (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan NS2)
+     * ชื่อเต็มไทย ชื่อเต็มอังกฤษ ชื่อเล่นไทย ชื่อเล่นอังกฤษ ชุดเดียวกับ EmployeeProfile::scopeMatchingName
+     *
+     * @return list<string>
+     */
+    public function searchNames(): array
+    {
+        $p = $this->profile;
+        if ($p === null) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(array_map('trim', [
+            "{$p->first_name_th} {$p->last_name_th}",
+            "{$p->first_name_en} {$p->last_name_en}",
+            (string) $p->nickname_th,
+            (string) $p->nickname_en,
+        ]), fn (string $v) => $v !== '')));
     }
 }

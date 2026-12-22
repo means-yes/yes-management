@@ -498,7 +498,7 @@ class EmployeeValidator
                 ->when($existing, fn ($q) => $q->whereKeyNot($existing->id))
                 ->exists();
             if (! $valid) {
-                $v->errors()->add('employment.supervisor_id', 'ผู้บังคับบัญชาต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกัน และไม่ใช่ตัวพนักงานเอง');
+                $v->errors()->add('employment.supervisor_id', 'ประธานเจ้าหน้าที่บริหารต้องเป็นพนักงานที่ยังทำงานอยู่ในบริษัทเดียวกัน และไม่ใช่ตัวพนักงานเอง');
             }
         }
     }
@@ -551,7 +551,7 @@ class EmployeeValidator
             'emergency_contacts.*.phone' => 'เบอร์โทรผู้ติดต่อกรณีฉุกเฉิน',
             'employment' => 'ข้อมูลการจ้างงาน', 'employment.company_id' => 'บริษัท', 'employment.position_id' => 'ตำแหน่งงาน',
             'employment.team_id' => 'ทีม', 'employment.location_id' => 'จุดลงเวลา', 'employment.work_place' => 'สถานที่ทำงาน', 'employment.require_attendance' => 'เงื่อนไขการลงเวลา', 'employment.job_level' => 'ระดับตำแหน่ง',
-            'employment.start_date' => 'วันเริ่มงาน', 'employment.supervisor_id' => 'ผู้บังคับบัญชา', 'employment.calendar_id' => 'ปฏิทินวันหยุด',
+            'employment.start_date' => 'วันเริ่มงาน', 'employment.supervisor_id' => 'ประธานเจ้าหน้าที่บริหาร', 'employment.calendar_id' => 'ปฏิทินวันหยุด',
             'employment.employee_type' => 'ประเภทพนักงาน', 'employment.employment_type' => 'ประเภทการจ้าง',
             'employment.manpower_type' => 'ประเภทกำลังคน', 'employment.contract_end_date' => 'วันสิ้นสุดสัญญาจ้าง',
             'employment.license_no' => 'เลขที่ใบขับขี่', 'employment.work_in_time' => 'เวลาเข้างาน',

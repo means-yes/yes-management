@@ -18,7 +18,7 @@ class LeadCandidateResource extends JsonResource
             'id' => $this->id,
             'company_id' => $this->org?->company_id,
             'employee_code' => $this->employee_code,
-            'full_name' => $this->displayName() ?: $this->employee_code,
+            'full_name' => $this->labelName() ?: $this->employee_code,
             'email' => $this->user?->email,
             'role_code' => $this->user?->role?->code,
         ];

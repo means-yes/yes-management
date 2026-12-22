@@ -96,7 +96,8 @@ class AttendancePurgeTest extends OrganizationTestCase
         $this->assertSame($this->users['sa']->id, $log->user_id);
         $this->assertNull($log->company_id);
         // MySQL เรียง key ของ json ใหม่ จึงเทียบโดยไม่สนลำดับ
-        $this->assertEquals(['date_from' => '2027-03-01', 'date_to' => '2027-03-05', 'company_id' => null,
+        $this->assertEquals(['all_dates' => false, 'date_from' => '2027-03-01', 'date_to' => '2027-03-05', 'company_id' => null,
+            'employee_ids' => [], 'statuses' => [], 'types' => ['attendances', 'time_corrections', 'early_leave_requests'],
             'attendances' => 3, 'time_corrections' => 1, 'early_leave_requests' => 1], $log->old_values);
 
         // ยอดสายสะสมนับจากแถวการลงเวลา จึงเหลือเฉพาะวันนอกช่วง
@@ -169,5 +170,87 @@ class AttendancePurgeTest extends OrganizationTestCase
         $this->as('sa')->postJson('/api/v1/attendances/purge', ['date_from' => '2027-01-01', 'date_to' => '2027-01-31', 'confirm' => true])
             ->assertOk()->assertJsonPath('data.attendances', 0);
         $this->assertDatabaseHas('attendances', ['id' => $attendance->id]);
+
+        // ตัวกรองที่ไม่ถูกต้อง
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['all_dates' => true, 'statuses' => ['absent'], 'types' => ['leaves'],
+            'employee_ids' => [99999], 'confirm' => true])
+            ->assertStatus(422)->assertJsonValidationErrors(['statuses.0', 'types.0', 'employee_ids.0']);
+        $this->assertDatabaseHas('attendances', ['id' => $attendance->id]);
+    }
+
+    // ---------- AP5 ทุกช่วงเวลา ----------
+
+    public function test_ap5_all_dates_purges_every_date_without_range(): void
+    {
+        $old = $this->attend('emp', '2026-01-05', Attendance::LATE);
+        $this->correction($old);
+        $this->attend('emp', '2027-03-09');
+        $this->earlyLeave('empB', '2025-06-01');
+
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['all_dates' => true, 'dry_run' => true])->assertOk()
+            ->assertJsonPath('data.all_dates', true)->assertJsonPath('data.date_from', null)
+            ->assertJsonPath('data.attendances', 2)->assertJsonPath('data.time_corrections', 1)->assertJsonPath('data.early_leave_requests', 1);
+
+        $this->as('sa')->postJson('/api/v1/attendances/purge', ['all_dates' => true, 'confirm' => true])->assertOk();
+        $this->assertSame(0, Attendance::count());
+        $this->assertSame(0, TimeCorrection::count());
+        $this->assertSame(0, EarlyLeaveRequest::count());
+        $this->assertSame(0, ApprovalLog::count());
+        $this->assertTrue(AuditLog::where('target_table', 'ATTENDANCE')->sole()->old_values['all_dates']);
+    }
+
+    // ---------- AP6 สถานะและพนักงาน ----------
+
+    public function test_ap6_status_and_employee_filters_delete_only_matching_rows(): void
+    {
+        $late = $this->attend('emp', '2027-03-01', Attendance::LATE);
+        $lateCorrection = $this->correction($late);
+        $lateEarly = $this->earlyLeave('emp', '2027-03-01');
+        $onTime = $this->attend('emp', '2027-03-02');
+        $onTimeEarly = $this->earlyLeave('emp', '2027-03-02');
+        $otherLate = $this->attend('lead', '2027-03-01', Attendance::LATE);
+        $half = $this->attend('emp', '2027-03-03', Attendance::ABSENT_HALF_MORNING);
+
+        // สถานะสาย + ขาดครึ่งเช้า ของพนักงาน emp คนเดียว
+        $body = ['date_from' => '2027-03-01', 'date_to' => '2027-03-31', 'statuses' => [Attendance::LATE, Attendance::ABSENT_HALF_MORNING],
+            'employee_ids' => [$this->employeeId('emp')]];
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $body + ['dry_run' => true])->assertOk()
+            ->assertJsonPath('data.attendances', 2)->assertJsonPath('data.time_corrections', 1)->assertJsonPath('data.early_leave_requests', 1);
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $body + ['confirm' => true])->assertOk();
+
+        $this->assertEqualsCanonicalizing([$onTime->id, $otherLate->id], Attendance::pluck('id')->all());
+        $this->assertDatabaseMissing('attendances', ['id' => $half->id]);
+        $this->assertDatabaseMissing('time_corrections', ['id' => $lateCorrection->id]);
+        // คำขอออกก่อนเวลาของวันที่สาย ถูกลบ · ของวันที่ตรงเวลายังอยู่
+        $this->assertSame([$onTimeEarly->id], EarlyLeaveRequest::pluck('id')->all());
+        $this->assertDatabaseMissing('early_leave_requests', ['id' => $lateEarly->id]);
+    }
+
+    // ---------- AP7 ประเภทข้อมูล ----------
+
+    public function test_ap7_type_filter_keeps_other_types_and_attendance_always_takes_its_corrections(): void
+    {
+        $row = $this->attend('emp', '2027-03-01', Attendance::LATE);
+        $correction = $this->correction($row);
+        $early = $this->earlyLeave('emp', '2027-03-01');
+        $range = ['date_from' => '2027-03-01', 'date_to' => '2027-03-01'];
+
+        // เฉพาะคำขอแก้เวลา: แถวการลงเวลาและคำขอออกก่อนเวลายังอยู่
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $range + ['types' => ['time_corrections'], 'confirm' => true])->assertOk()
+            ->assertJsonPath('data.attendances', 0)->assertJsonPath('data.time_corrections', 1)->assertJsonPath('data.early_leave_requests', 0)
+            ->assertJsonPath('message', 'ล้างข้อมูลแล้ว คำขอแก้เวลา 1 รายการ · คำขอออกก่อนเวลา 0 รายการ');
+        $this->assertDatabaseMissing('time_corrections', ['id' => $correction->id]);
+        $this->assertDatabaseHas('attendances', ['id' => $row->id]);
+        $this->assertDatabaseHas('early_leave_requests', ['id' => $early->id]);
+
+        // เลือกเฉพาะการลงเวลา: คำขอแก้เวลาของแถวนั้นนับรวมด้วยเสมอ (cascade) · คำขอออกก่อนเวลายังอยู่
+        $this->correction($row);
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $range + ['types' => ['attendances'], 'dry_run' => true])->assertOk()
+            ->assertJsonPath('data.types', ['attendances', 'time_corrections'])
+            ->assertJsonPath('data.attendances', 1)->assertJsonPath('data.time_corrections', 1)->assertJsonPath('data.early_leave_requests', 0);
+        $this->as('sa')->postJson('/api/v1/attendances/purge', $range + ['types' => ['attendances'], 'confirm' => true])->assertOk();
+        $this->assertSame(0, Attendance::count());
+        $this->assertSame(0, TimeCorrection::count());
+        $this->assertSame([$early->id], EarlyLeaveRequest::pluck('id')->all());
     }
 }

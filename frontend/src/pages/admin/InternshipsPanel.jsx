@@ -4,7 +4,7 @@ import { listCompanies } from '../../api/organization.js'
 import { DataTable, ErrorMessage, SelectDropdown, StatusBadge } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
-import { formatEmployeeDisplayName } from '../../utils/employeeName.js'
+import { formatEmployeeDisplayName, matchesEmployeeSearch } from '../../utils/employeeName.js'
 import { formatDate } from '../attendanceFormat.js'
 import InternshipEditDialog from './InternshipEditDialog.jsx'
 import './employees.css'
@@ -92,9 +92,8 @@ export default function InternshipsPanel() {
     return rows.filter((row) => {
       if (status && row.state !== status) return false
       if (!q) return true
-      return [row.full_name_th, row.full_name_en, row.nickname_th, row.employee_code, row.team_name, row.email]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(q))
+      // ชื่อทั้งไทยและอังกฤษ ชื่อเล่น รหัสพนักงาน ทีม และอีเมล (test-plan NS2)
+      return matchesEmployeeSearch(q, row, [row.employee_code, row.team_name, row.email])
     })
   }, [rows, status, search])
 

@@ -25,10 +25,11 @@ const ALL_ROLE_OPTIONS = [ROLES.SA, ROLES.ADMIN, ROLES.HR, ROLES.LEAD, ROLES.EMP
 // ลำดับ role จากสูงไปต่ำ ใช้เรียงรายชื่อในหน้าต่างกำหนด Role ระดับสูง (ตรงกับลำดับของตารางที่ Backend เรียงให้)
 const ROLE_RANK = { SA: 1, ADMIN: 2, HR: 3, LEAD: 4, EMP: 5, INTERN: 6 }
 
-/** ข้อความค้นหา: ชื่อ รหัสพนักงาน อีเมล และบริษัท ไม่สนตัวพิมพ์เล็กใหญ่ */
+/** ข้อความค้นหา: ชื่อทั้งไทยและอังกฤษ ชื่อเล่น รหัสพนักงาน อีเมล และบริษัท ไม่สนตัวพิมพ์เล็กใหญ่ (test-plan NS2) */
 function matchesAccount(account, query) {
   if (!query) return true
-  const haystack = [account.full_name, account.employee_code, account.email, account.company_name]
+  const names = Array.isArray(account.search_names) ? account.search_names : []
+  const haystack = [account.full_name, ...names, account.employee_code, account.email, account.company_name]
     .filter(Boolean)
     .join(' ')
     .toLowerCase()

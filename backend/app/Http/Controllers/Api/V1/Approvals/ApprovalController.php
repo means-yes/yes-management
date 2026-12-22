@@ -98,7 +98,7 @@ class ApprovalController extends Controller
                 'id' => $log->id,
                 'action' => $log->action,
                 'comment' => $log->comment,
-                'actor' => $log->actor?->employee?->displayName() ?? $log->actor?->email,
+                'actor' => $log->actor?->employee?->labelName() ?? $log->actor?->email,
                 'acted_at' => $log->acted_at?->toIso8601String(),
             ])->all();
 
@@ -265,7 +265,8 @@ class ApprovalController extends Controller
             'id' => $employee->id,
             'is_own' => $employee->id === $this->viewerEmployeeId,
             'employee_code' => $employee->employee_code,
-            'name' => $employee->displayName(),
+            'name' => $employee->labelName(),
+            'search_names' => $employee->searchNames(),
             'team' => $employee->org?->team?->name,
             'company' => $employee->org?->company?->name,
         ];
@@ -287,7 +288,7 @@ class ApprovalController extends Controller
             'is_intern_flow' => $leave->approval_step !== null,
             'approval_step' => $step,
             'lead_approved_at' => $leave->lead_approved_at?->toIso8601String(),
-            'lead_approver' => $leave->leadApprover?->employee?->displayName() ?? $leave->leadApprover?->email,
+            'lead_approver' => $leave->leadApprover?->employee?->labelName() ?? $leave->leadApprover?->email,
             'can_decide' => $open && ! ($leave->employee_id === $this->viewerEmployeeId)
                 && ($leave->approval_step === null || ($this->viewer !== null && InternLeaveFlow::canDecide($leave, $this->viewer))),
             'submitted_at' => $leave->created_at?->toIso8601String(),

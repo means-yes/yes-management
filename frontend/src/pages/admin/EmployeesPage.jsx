@@ -74,6 +74,7 @@ export default function EmployeesPage() {
   const [positionId, setPositionId] = useState('')
   const [employeeType, setEmployeeType] = useState('')
   const [includeResigned, setIncludeResigned] = useState(false)
+  const [cardFilter, setCardFilter] = useState('')
   const [page, setPage] = useState(1)
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -176,6 +177,7 @@ export default function EmployeesPage() {
       position_id: positionId,
       employee_type: employeeType,
       include_resigned: includeResigned,
+      card: cardFilter,
       page,
       per_page: 10,
     })
@@ -207,6 +209,7 @@ export default function EmployeesPage() {
     positionId,
     employeeType,
     includeResigned,
+    cardFilter,
     page,
     reloadKey,
     isSuperAdmin,
@@ -273,6 +276,17 @@ export default function EmployeesPage() {
     setLoading(true)
     setError(null)
     setIncludeResigned(checked)
+    // การ์ดกรองเฉพาะผู้ที่ยังทำงานอยู่ จึงยกเลิกการ์ดเมื่อเลือกแสดงผู้ลาออก
+    if (checked) setCardFilter('')
+    setPage(1)
+  }
+
+  function handleCardFilterChange(nextCard) {
+    if (nextCard === cardFilter) return
+    setLoading(true)
+    setError(null)
+    setCardFilter(nextCard)
+    if (nextCard) setIncludeResigned(false)
     setPage(1)
   }
 
@@ -606,50 +620,61 @@ export default function EmployeesPage() {
         </div>
       )}
 
+      {/* การ์ดสรุปกดเพื่อกรองรายชื่อ กดซ้ำเพื่อยกเลิก (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan EK1) */}
       <section className="emp-kpi-grid" aria-label={t('employees.dirTitle')}>
-        <div className="emp-kpi">
-          <div className="emp-kpi__label">{t('employees.kpiActive')}</div>
-          <div className="emp-kpi__val emp-kpi__val--blue">
-            {summary ? t('employees.peopleCount', { count: summary.active_count }) : '—'}
-          </div>
-          <div className="emp-kpi__sub">
-            {summary
-              ? t('employees.kpiActiveSub', { count: summary.resigned_count })
-              : t('common.loading')}
-          </div>
-        </div>
-
-        <div className="emp-kpi">
-          <div className="emp-kpi__label">{t('employees.kpiProbation')}</div>
-          <div className="emp-kpi__val emp-kpi__val--warning">
-            {summary ? t('employees.peopleCount', { count: summary.probation_count }) : '—'}
-          </div>
-          <div className="emp-kpi__sub">{t('employees.kpiProbationSub')}</div>
-        </div>
-
-        <div className="emp-kpi">
-          <div className="emp-kpi__label">{t('employees.kpiForeign')}</div>
-          <div className="emp-kpi__val emp-kpi__val--navy">
-            {summary ? t('employees.peopleCount', { count: summary.foreign_count }) : '—'}
-          </div>
-          <div className="emp-kpi__sub">{t('employees.kpiForeignSub')}</div>
-        </div>
-
-        <div className="emp-kpi">
-          <div className="emp-kpi__label">{t('employees.kpiPendingVerify')}</div>
-          <div
-            className={`emp-kpi__val ${
-              summary && summary.pending_verification_count > 0
-                ? 'emp-kpi__val--danger'
-                : 'emp-kpi__val--success'
-            }`}
-          >
-            {summary
-              ? t('employees.accountsCount', { count: summary.pending_verification_count })
-              : '—'}
-          </div>
-          <div className="emp-kpi__sub">{t('employees.kpiPendingVerifySub')}</div>
-        </div>
+        {[
+          {
+            key: 'active',
+            label: t('employees.kpiActive'),
+            tone: 'blue',
+            value: summary ? t('employees.peopleCount', { count: summary.active_count }) : '—',
+            sub: summary ? t('employees.kpiActiveSub', { count: summary.resigned_count }) : t('common.loading'),
+          },
+          {
+            key: 'probation',
+            label: t('employees.kpiProbation'),
+            tone: 'warning',
+            value: summary ? t('employees.peopleCount', { count: summary.probation_count }) : '—',
+            sub: t('employees.kpiProbationSub'),
+          },
+          {
+            key: 'intern',
+            label: t('employees.kpiIntern'),
+            tone: 'success',
+            value: summary ? t('employees.peopleCount', { count: summary.intern_count ?? 0 }) : '—',
+            sub: t('employees.kpiInternSub'),
+          },
+          {
+            key: 'foreign',
+            label: t('employees.kpiForeign'),
+            tone: 'navy',
+            value: summary ? t('employees.peopleCount', { count: summary.foreign_count }) : '—',
+            sub: t('employees.kpiForeignSub'),
+          },
+          {
+            key: 'pending_verification',
+            label: t('employees.kpiPendingVerify'),
+            tone: summary && summary.pending_verification_count > 0 ? 'danger' : 'success',
+            value: summary ? t('employees.accountsCount', { count: summary.pending_verification_count }) : '—',
+            sub: t('employees.kpiPendingVerifySub'),
+          },
+        ].map((card) => {
+          const active = cardFilter === card.key
+          return (
+            <button
+              key={card.key}
+              type="button"
+              className={`emp-kpi emp-kpi--filter${active ? ' is-active' : ''}`}
+              aria-pressed={active}
+              title={t(active ? 'employees.kpiFilterOff' : 'employees.kpiFilterOn')}
+              onClick={() => handleCardFilterChange(active ? '' : card.key)}
+            >
+              <span className="emp-kpi__label">{card.label}</span>
+              <span className={`emp-kpi__val emp-kpi__val--${card.tone}`}>{card.value}</span>
+              <span className="emp-kpi__sub">{card.sub}</span>
+            </button>
+          )
+        })}
       </section>
 
       {/* เลือกประเภท (พนักงานประจำ / นักศึกษาฝึกงาน) ทำที่เมนู dropdown ของปุ่ม "เพิ่มพนักงาน" (MenuButton) จึงไม่มีกล่องเลือกประเภทอีก

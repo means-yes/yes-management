@@ -100,6 +100,9 @@ class InternshipController extends Controller
             'full_name_th' => $employee->profile?->fullNameTh() ?: $employee->user?->email,
             'full_name_en' => $employee->profile ? trim("{$employee->profile->first_name_en} {$employee->profile->last_name_en}") : null,
             'nickname_th' => $employee->profile?->nickname_th,
+            'nickname_en' => $employee->profile?->nickname_en,
+            // ชาวต่างชาติแสดงชื่อเล่นอังกฤษท้ายชื่อ (test-plan NK1)
+            'nationality_type' => $employee->profile?->nationality_type,
             'email' => $employee->user?->email,
             'company_id' => $employee->org?->company_id,
             'company_label' => $employee->org?->company?->label(),

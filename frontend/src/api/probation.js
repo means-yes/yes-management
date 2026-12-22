@@ -1,5 +1,6 @@
 import { isDevMockEnabled } from './auth.js'
 import { api, ApiError } from './client.js'
+import { matchesEmployeeSearch } from '../utils/employeeName.js'
 
 // ================= Error Code Mapping (ADR-0004: ตรวจจาก error.code เท่านั้น) =================
 
@@ -545,6 +546,7 @@ function fromApiRecord(p) {
     employee_id: employee.id,
     employee_code: employee.employee_code || '',
     full_name: employee.name || '',
+    search_names: Array.isArray(employee.search_names) ? employee.search_names : [],
     nationality: isForeign ? 'foreign' : 'thai',
     nationality_label: isForeign ? 'ต่างชาติ' : 'ไทย',
     company_id: employee.company_id ?? null,
@@ -647,13 +649,8 @@ function queryRecords(scoped, { status, stage, nationality, search, page, per_pa
   }
 
   if (search.trim()) {
-    const q = search.trim().toLowerCase()
-    filtered = filtered.filter(
-      (r) =>
-        r.full_name.toLowerCase().includes(q) ||
-        r.employee_code.toLowerCase().includes(q) ||
-        r.team_name.toLowerCase().includes(q),
-    )
+    // ชื่อทั้งไทยและอังกฤษ ชื่อเล่น รหัสพนักงาน และทีม (test-plan NS2)
+    filtered = filtered.filter((r) => matchesEmployeeSearch(search, r, [r.employee_code, r.team_name]))
   }
 
   // เรียงรายการที่กำลังทดลองงานจากวันที่เหลือน้อยที่สุดก่อน

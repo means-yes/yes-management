@@ -21,7 +21,7 @@ class TeamResource extends JsonResource
             'company_label' => $this->companyLabel(),
             'name' => $this->name,
             'lead_employee_id' => $this->lead_employee_id,
-            'lead_name' => $lead ? trim($lead->employee_code.' '.$lead->displayName()) : null,
+            'lead_name' => $lead ? trim($lead->employee_code.' '.$lead->labelName()) : null,
             'members_count' => (int) ($this->members_count ?? $this->members()->count()),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
