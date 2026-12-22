@@ -68,7 +68,7 @@ class EmployeeDetailResource extends JsonResource
                 'status' => EmployeeListResource::accountStatus($this->resource),
             ] : null,
             'profile' => $profile ? [
-                ...$profile->only(['nationality_type', 'title_prefix', 'first_name_th', 'last_name_th', 'first_name_en',
+                ...$profile->only(['nationality_type', 'nationality', 'title_prefix', 'first_name_th', 'last_name_th', 'first_name_en',
                     'last_name_en', 'nickname_th', 'nickname_en', 'gender']),
                 // ชื่อเพศสำหรับหน้าโปรไฟล์ของตนเอง (Employee และ Lead เรียก GET /employees/options ไม่ได้)
                 'gender_label' => EmployeeOptions::label(EmployeeOptions::GENDERS, $profile->gender),

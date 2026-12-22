@@ -46,6 +46,9 @@ class EmployeeValidator
         }
         if (in_array(3, $steps, true)) {
             $input = $intern ? self::applyInternFields($input, $mode, $existing) : self::dropInternFields($input, $mode, $existing);
+            if ($mode === self::MODE_UPDATE) {
+                $input = self::lockWorkTimes($input, $existing);
+            }
         }
         if ($mode !== self::MODE_REHIRE && in_array(2, $steps, true)) {
             $input = self::dropBlankRows($input);
@@ -151,6 +154,22 @@ class EmployeeValidator
         return $input;
     }
 
+    /**
+     * แก้ข้อมูลพนักงานแล้วเวลาเข้า-ออกงานล็อกตามเวลาของบริษัทเท่านั้น (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan E12)
+     * ค่าที่หน้าจอส่งมาไม่ถูกใช้ อ่าน SYSTEM_SETTING.work_start / work_end ตอนบันทึกทุกครั้ง · บริษัทยังไม่ตั้งกติกาให้ crossChecks แจ้ง error
+     */
+    private static function lockWorkTimes(array $input, ?Employee $existing): array
+    {
+        $companyId = $existing?->org?->company_id;
+        $setting = $companyId !== null ? SystemSetting::forCompany($companyId) : null;
+        if ($setting !== null && is_array(data_get($input, 'employment'))) {
+            data_set($input, 'employment.work_in_time', substr((string) $setting->work_start, 0, 5));
+            data_set($input, 'employment.work_out_time', substr((string) $setting->work_end, 0, 5));
+        }
+
+        return $input;
+    }
+
     private static function normalize(array $input): array
     {
         foreach (['profile.national_id', 'profile.passport_no', 'employment.license_no'] as $key) {
@@ -233,6 +252,8 @@ class EmployeeValidator
             'profile' => ['nullable', 'array'],
             // สัญชาติใช้คำนวณทดลองงาน ตอนเพิ่มเติมค่าตั้งต้นให้ ตอนแก้หน้าจอส่งค่าเดิมมา
             'profile.nationality_type' => ['required', Rule::in(array_keys(EmployeeOptions::NATIONALITY_TYPES))],
+            // ระบุสัญชาติของพนักงานต่างชาติ เช่น เมียนมา (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan E13) · คนไทยไม่เก็บ (EmployeeWriter::saveProfile)
+            'profile.nationality' => ['nullable', 'string', 'max:100'],
             'profile.title_prefix' => ['nullable', Rule::in(array_keys(EmployeeOptions::TITLE_PREFIXES))],
             'profile.first_name_th' => ['nullable', 'string', 'max:100'],
             'profile.last_name_th' => ['nullable', 'string', 'max:100'],
@@ -475,7 +496,7 @@ class EmployeeValidator
     private static function attributes(): array
     {
         return [
-            'profile' => 'ข้อมูลพนักงาน', 'profile.nationality_type' => 'สัญชาติ', 'profile.title_prefix' => 'คำนำหน้า',
+            'profile' => 'ข้อมูลพนักงาน', 'profile.nationality_type' => 'สัญชาติ', 'profile.nationality' => 'ระบุสัญชาติ', 'profile.title_prefix' => 'คำนำหน้า',
             'profile.first_name_th' => 'ชื่อภาษาไทย', 'profile.last_name_th' => 'นามสกุลภาษาไทย',
             'profile.first_name_en' => 'ชื่อภาษาอังกฤษ', 'profile.last_name_en' => 'นามสกุลภาษาอังกฤษ',
             'profile.nickname_th' => 'ชื่อเล่นภาษาไทย', 'profile.nickname_en' => 'ชื่อเล่นภาษาอังกฤษ',

@@ -16,7 +16,7 @@ class EmployeeProfile extends Model
     public const SENSITIVE = ['national_id', 'passport_no'];
 
     protected $fillable = [
-        'employee_id', 'nationality_type', 'title_prefix', 'first_name_th', 'last_name_th', 'first_name_en', 'last_name_en',
+        'employee_id', 'nationality_type', 'nationality', 'title_prefix', 'first_name_th', 'last_name_th', 'first_name_en', 'last_name_en',
         'nickname_th', 'nickname_en', 'birth_date', 'gender', 'national_id', 'national_id_hash', 'passport_no',
     ];
 
@@ -36,8 +36,18 @@ class EmployeeProfile extends Model
         return $this->belongsTo(Employee::class);
     }
 
+    /**
+     * ชื่อที่แสดงทั้งระบบ: คำนำหน้า + ชื่อไทย · ไม่มีชื่อไทย (ชาวต่างชาติ) ใช้คำนำหน้า + ชื่ออังกฤษ
+     * ไม่มีทั้งสองภาษาคืนค่าว่าง ไม่คืนคำนำหน้าลำพัง (บัค 22 ธ.ค. 2569 แสดงแค่ "Mr." · test-plan E14)
+     */
     public function fullNameTh(): string
     {
-        return trim("{$this->title_prefix}{$this->first_name_th} {$this->last_name_th}");
+        $thai = trim("{$this->first_name_th} {$this->last_name_th}");
+        if ($thai !== '') {
+            return trim("{$this->title_prefix}{$thai}");
+        }
+        $english = trim("{$this->first_name_en} {$this->last_name_en}");
+
+        return $english === '' ? '' : trim("{$this->title_prefix} {$english}");
     }
 }

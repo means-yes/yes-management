@@ -92,7 +92,7 @@ class InternshipController extends Controller
         return [
             'id' => $employee->id,
             'employee_code' => $employee->employee_code,
-            'full_name_th' => $employee->profile?->fullNameTh() ?? $employee->user?->email,
+            'full_name_th' => $employee->profile?->fullNameTh() ?: $employee->user?->email,
             'full_name_en' => $employee->profile ? trim("{$employee->profile->first_name_en} {$employee->profile->last_name_en}") : null,
             'nickname_th' => $employee->profile?->nickname_th,
             'email' => $employee->user?->email,

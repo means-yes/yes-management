@@ -151,10 +151,11 @@ class EmployeeCreateTest extends EmployeeTestCase
         $this->assertNull($employee->user);
         Notification::assertNothingSent();
 
-        // ช่องที่ระบบใช้คำนวณยังบังคับ และรูปแบบที่กรอกผิดยังปฏิเสธ
+        // รูปแบบที่กรอกผิดยังปฏิเสธ · เวลาเข้างานที่ส่งว่างมาไม่ error เพราะตอนแก้ล็อกตามเวลาของบริษัท (E12)
         $this->as('hr')->putJson("/api/v1/employees/{$id}", array_replace_recursive($editPage, [
             'employment' => ['work_in_time' => ''], 'contact' => ['personal_email' => 'not-an-email'],
-        ]))->assertStatus(422)->assertJsonValidationErrors(['employment.work_in_time', 'contact.personal_email']);
+        ]))->assertStatus(422)->assertJsonValidationErrors(['contact.personal_email'])
+            ->assertJsonMissingValidationErrors(['employment.work_in_time']);
 
         // พนักงานที่มีบัญชีแล้ว ลบอีเมลบริษัทออกไม่ได้ · ไม่ส่งเลขบัตร = คงเลขเดิม
         $withAccount = $this->createEmployee('hr');

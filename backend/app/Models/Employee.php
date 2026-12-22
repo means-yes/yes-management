@@ -143,6 +143,7 @@ class Employee extends Model
     /** ชื่อที่แสดงในตารางอื่น (Lead ของทีม ผู้บังคับบัญชา) ใช้อีเมลแทนจนกว่าจะมีข้อมูลหน้า 1 */
     public function displayName(): string
     {
-        return $this->profile?->fullNameTh() ?? (string) $this->user?->email;
+        // ยังไม่มีชื่อ (ค่าว่าง) ใช้อีเมลแทน
+        return $this->profile?->fullNameTh() ?: (string) $this->user?->email;
     }
 }

@@ -290,8 +290,9 @@
 | --- | --- | --- | --- |
 | profile\_id | int | PRIMARY KEY | 23 |
 | employee\_id | int | FK → EMPLOYEE · UNIQUE | 23 |
-| nationality\_type | varchar | thai / foreign · กำหนดทดลองงาน 119 / 15 วัน | thai |
-| title\_prefix | varchar | นาย / นาง / นางสาว / Mr. / Ms. / Mrs. | นาย |
+| nationality\_type | varchar | thai / foreign · กำหนดทดลองงาน 119 / 15 วัน · แก้ได้ที่หน้าแก้ไข (22 ธ.ค. 2569) | thai |
+| nationality | varchar(100) NULL | ระบุสัญชาติของชาวต่างชาติ (ข้อความอิสระ) · คนไทยเป็น NULL เสมอ | เมียนมา |
+| title\_prefix | varchar | นาย / นาง / นางสาว / Mr. / Ms. / Mrs. · หน้าจอให้เลือกตามสัญชาติ (ไทย / อังกฤษ) และเพศ | นาย |
 | first\_name\_th | varchar | ชื่อภาษาไทย | สมชาย |
 | last\_name\_th | varchar | นามสกุลภาษาไทย | ใจดี |
 | first\_name\_en | varchar | ชื่อภาษาอังกฤษ | Somchai |
@@ -812,6 +813,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - แก้ (21 ธ.ค.): ผู้ใช้สั่งให้ระยะฝึกงานนับเป็นจำนวนวันแบบเดียวกับทดลองงาน และแปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน (และแปลงกลับ) ได้ · SYSTEM_SETTING เปลี่ยน `internship_months` เป็น `internship_days` (seed 120) และ `internship_alert_days` (seed 20) · EMPLOYMENT เพิ่ม `internship_start_date` (แถวนักศึกษาฝึกงานเดิมเติมจาก EMPLOYEE_ORG.start_date) และ `internship_alerted_at` · ไม่เก็บการฝึกงานเป็นแถวใน PROBATION เพื่อไม่ให้ปนกับหน้าทดลองงานและ event ProbationPassed (สร้างโควตาลา) · migration `2026_12_21_140000_internship_days_and_conversion` (ไม่แก้ migration เดิม 2026_12_21_110000)
 - เพิ่ม (21 ธ.ค.): ผู้ใช้สั่งเพิ่ม role นักศึกษาฝึกงาน ROLE เพิ่มแถว `INTERN` · LEAVE_TYPE เพิ่ม `intern_only` (seed ลาไม่รับค่าจ้าง) · LEAVE_REQUEST เพิ่ม `approval_step`, `lead_approver_id`, `lead_approved_at` สำหรับอนุมัติ 2 ขั้น Lead → HR · EMPLOYMENT เพิ่ม `internship_end_date` และ `manpower_type` เป็น NULL ได้ · SYSTEM_SETTING เพิ่ม `internship_months` (seed 4) · รายละเอียดใน feature-summary.md หัวข้อนักศึกษาฝึกงาน · migration `2026_12_21_110000_add_intern_role_and_internship`
 - เพิ่ม (22 ธ.ค.): ผู้ใช้กำหนดช่วงผ่อนผันก่อนนับสาย SYSTEM_SETTING เพิ่ม `late_grace_seconds` (smallint NULL · seed 59 = 09:30:59 ตรงเวลา, 09:41:00 ขาดครึ่งเช้า) · ไม่มีค่าเริ่มต้นใน migration · migration `2026_12_22_100000_add_late_grace_seconds_to_system_settings` · ส่วนสถานะขาดงานทั้งวันในหน้าการลงเวลาพนักงานคำนวณตอนเรียกโดยไม่เพิ่มค่า `absent` ใน ATTENDANCE (จ.1 ข้อ A1 ยังเป็นข้อเสนอ)
+- เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้แก้สัญชาติและระบุสัญชาติของชาวต่างชาติได้ EMPLOYEE_PROFILE เพิ่ม `nationality` (varchar 100 NULL · คนไทยเป็น NULL) · migration `2026_12_22_110000_add_nationality_to_employee_profiles` (test-plan E13)
 - เพิ่ม (21 ธ.ค.): ผู้ใช้สั่งให้ตัวเลขบนเมนูข้อเสนอแนะหายเมื่อเปิดอ่าน เพิ่มตาราง FEEDBACK_POST_READ ในหมวด F (รวมเป็น 39 ตาราง) · นับเฉพาะกระทู้ open ที่บัญชีนั้นยังไม่เคยเปิด อ่านแล้วไม่นับอีกแม้มีคำตอบใหม่ · ผู้ตั้งกระทู้ถือว่าอ่านแล้ว · กระทู้เดิมทั้งหมดถือว่าทุกบัญชีอ่านแล้ว · migration `2026_12_21_120000_create_feedback_post_reads_table`
 
 ภาพรายหมวด A–E ในเอกสารต้นฉบับอัปเดตเป็น 32 ตารางแล้ว (3 ธ.ค.) เหลือภาพรวมทั้งระบบที่ยังเป็นฉบับ 29 ตาราง

@@ -2042,7 +2042,9 @@ export async function updateEmployee(id, payload) {
       profile: {
         ...existing.profile,
         ...(payload?.profile || {}),
-        nationality_type: existing.profile.nationality_type,
+        // แก้สัญชาติได้ตั้งแต่ 22 ธ.ค. 2569 (test-plan E13) · คนไทยไม่เก็บช่องระบุสัญชาติ
+        nationality_type: payload?.profile?.nationality_type || existing.profile.nationality_type,
+        ...((payload?.profile?.nationality_type || existing.profile.nationality_type) === 'thai' ? { nationality: null } : {}),
       },
       sensitive_raw: {
         ...existing.sensitive_raw,

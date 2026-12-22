@@ -589,7 +589,8 @@ class InternTest extends EmployeeTestCase
             ->assertOk()
             ->assertJsonPath('data.employment.employee_type', 'intern')
             ->assertJsonPath('data.employment.employment_type', 'monthly')
-            ->assertJsonPath('data.employment.work_in_time', '09:00');
+            // เวลาเข้างานล็อกตามบริษัทตั้งแต่ 22 ธ.ค. 2569 (E12) ค่า 09:00 ที่ส่งมาจึงไม่ถูกใช้
+            ->assertJsonPath('data.employment.work_in_time', '09:30');
         // หน้ารายละเอียดแสดงวันฝึกงานตาม role ของบัญชี จึงตรวจค่าที่เก็บในฐานข้อมูลแทน
         $row = Employment::where('employee_id', $emp)->first();
         $this->assertSame(['2027-01-05', '2027-05-04'], [$row->internship_start_date?->format('Y-m-d'), $row->internship_end_date?->format('Y-m-d')]);
