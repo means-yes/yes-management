@@ -12,6 +12,7 @@ use App\Models\SystemSetting;
 use App\Models\Team;
 use App\Models\TimeCorrection;
 use App\Models\User;
+use App\Support\Attendance\LateRule;
 use App\Support\Dashboard\DashboardData;
 use App\Support\Dashboard\ThaiDate;
 use App\Support\Leave\LeaveService;
@@ -152,7 +153,8 @@ class DashboardController extends Controller
             ],
             'rules' => [
                 'work_in_time' => $ruleSetting ? substr($ruleSetting->work_start, 0, 5) : null,
-                'late_cutoff_time' => $ruleSetting ? substr($ruleSetting->late_threshold, 0, 5) : null,
+                // เวลาแรกที่นับขาดครึ่งเช้าจริงหลังรวมช่วงผ่อนผัน (22 ธ.ค. 2569 · เช่น ผ่อนผัน 59 วินาที → 09:41)
+                'late_cutoff_time' => $ruleSetting ? LateRule::halfDayFrom($ruleSetting->late_threshold, $ruleSetting->late_grace_seconds) : null,
                 'late_threshold_count' => $ruleSetting?->late_count_limit,
             ],
             'companies' => $actor->isSuperAdmin()

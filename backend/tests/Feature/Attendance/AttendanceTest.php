@@ -6,6 +6,7 @@ use App\Http\Middleware\DevTimeTravel;
 use App\Models\Attendance;
 use App\Models\AuditLog;
 use App\Models\Employment;
+use App\Models\EmploymentPeriod;
 use App\Models\Holiday;
 use App\Models\HolidayCalendar;
 use App\Models\LeaveRequest;
@@ -327,8 +328,30 @@ class AttendanceTest extends EmployeeTestCase
         $this->at('2027-03-01 08:45:00');
         $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'on_time');
 
-        $this->at('2027-03-01 09:40:00');
+        // ชุดเทสต์ไม่ตั้งช่วงผ่อนผัน (= 0) จึงเกิน 09:40:00 = ขาดครึ่งเช้า (22 ธ.ค. 2569)
+        $this->at('2027-03-01 09:40:01');
         $this->checkIn('lead')->assertCreated()->assertJsonPath('data.status', 'absent_half_morning'); // L15
+    }
+
+    public function test_l21_grace_seconds_from_settings_shift_both_boundaries(): void
+    {
+        // ผู้ใช้ยืนยัน 22 ธ.ค. 2569: ผ่อนผัน 59 วินาที · 09:30:59 ตรงเวลา · 09:31:00 สาย · 09:40:59 สาย · 09:41:00 ขาดครึ่งเช้า
+        $this->configure($this->companyA, ['late_grace_seconds' => 59]);
+        $this->at('2027-03-01 09:00:00');
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()
+            ->assertJsonPath('meta.late_grace_seconds', 59)
+            ->assertJsonPath('meta.half_day_from', '09:41');
+        $cases = [['emp', '2027-03-01 09:30:59', 'on_time'], ['lead', '2027-03-01 09:31:00', 'late'],
+            ['hr', '2027-03-01 09:40:59', 'late'], ['admin', '2027-03-01 09:41:00', 'absent_half_morning']];
+        foreach ($cases as [$key, $at, $status]) {
+            $this->at($at);
+            $this->checkIn($key)->assertCreated()->assertJsonPath('data.status', $status);
+        }
+
+        // แก้ค่าแล้วมีผลทันที (ไม่ cache): ผ่อนผัน 0 → 09:30:01 สาย
+        $this->configure($this->companyA, ['late_grace_seconds' => 0]);
+        $this->at('2027-03-02 09:30:01');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'late');
     }
 
     public function test_work_start_edited_by_ceo_applies_immediately(): void
@@ -398,6 +421,47 @@ class AttendanceTest extends EmployeeTestCase
         $this->as('hr')->getJson($url.'&status=on_time')->assertOk()->assertJsonCount(0, 'meta.leaves');
         $this->as('hrB')->getJson($url)->assertOk()->assertJsonCount(0, 'meta.leaves');
         $this->assertSame(['2027-03-04'], array_column($this->as('hr')->getJson('/api/v1/attendances?all=1&date_from=2027-03-01&date_to=2027-03-04')->json('meta.leaves'), 'work_date'));
+    }
+
+    public function test_ab1_admin_list_includes_full_day_absences_without_any_attendance(): void
+    {
+        // จ. 1 มี.ค. 2027 วันหยุดในปฏิทินของ emp · พ. 10 มี.ค. 12:00 = วันนี้ก่อนเวลาเลิกงาน 18:30
+        $this->prepare('emp', '09:30:00', $this->holidayOnMarch1()->id);
+        $this->at('2027-03-10 12:00:00');
+        $empId = $this->employeeId('emp');
+        $type = LeaveType::create(['name' => 'ลาทดสอบ', 'name_en' => 'Test leave', 'default_days' => 10, 'max_days' => 10, 'counts_holidays' => false, 'team_overlap_ok' => true, 'probation_exempt' => true, 'intern_only' => false]);
+        $leave = fn (string $date, string $period, string $status) => LeaveRequest::forceCreate([
+            'employee_id' => $empId, 'leave_type_id' => $type->id, 'start_date' => $date, 'end_date' => $date,
+            'period' => $period, 'days' => 0.5, 'reason' => 'ทดสอบ', 'status' => $status,
+        ]);
+        Attendance::forceCreate(['employee_id' => $empId, 'work_date' => '2027-03-02', 'check_in' => '2027-03-02 09:20:00', 'status' => Attendance::ON_TIME]);
+        Attendance::forceCreate(['employee_id' => $empId, 'work_date' => '2027-03-03', 'check_in' => '2027-03-03 09:45:00', 'status' => Attendance::ABSENT_HALF_MORNING]);
+        $leave('2027-03-04', 'am', LeaveRequest::APPROVED); // ลาครึ่งวันอย่างเดียว = ลา ไม่นับขาดงาน
+        $leave('2027-03-05', 'full', LeaveRequest::PENDING); // ใบลารออนุมัติยังนับขาดงาน
+        // 9 มี.ค. มีแถวว่างของคำขอแก้เวลาที่ยังไม่อนุมัติ (ไม่มีเวลาเข้าออก) จึงยังนับขาดงาน
+        Attendance::forceCreate(['employee_id' => $empId, 'work_date' => '2027-03-09', 'check_in' => null, 'status' => null]);
+
+        $url = "/api/v1/attendances?all=1&employee_id={$empId}&date_from=2027-03-01&date_to=2027-03-12";
+        $dates = fn () => array_column($this->as('hr')->getJson($url)->assertOk()->json('meta.absences'), 'work_date');
+        // ไม่นับ: วันหยุด 1 · ลงเวลาแล้ว 2 · ขาดครึ่งเช้า 3 · ลาครึ่งวัน 4 · เสาร์-อาทิตย์ 6–7 · วันนี้ก่อนเลิกงาน 10 · อนาคต 11–12
+        $this->assertSame(['2027-03-09', '2027-03-08', '2027-03-05'], $dates());
+
+        // พ้นเวลาเลิกงานของบริษัท (เทียบระดับวินาที) จึงนับวันนี้
+        $this->at('2027-03-10 18:29:59');
+        $this->assertNotContains('2027-03-10', $dates());
+        $this->at('2027-03-10 18:30:00');
+        $this->assertSame('2027-03-10', $dates()[0]);
+
+        // กรองสถานะหรือบริษัทอื่นไม่ส่ง · ไม่ต้องลงเวลาไม่นับ
+        $this->as('hr')->getJson($url.'&status=on_time')->assertOk()->assertJsonCount(0, 'meta.absences');
+        $this->as('hrB')->getJson($url)->assertOk()->assertJsonCount(0, 'meta.absences');
+        $this->assignOrg('emp', ['require_attendance' => false]);
+        $this->assertSame([], $dates());
+
+        // นอกรอบการจ้าง (เริ่มงาน 8 มี.ค.) ไม่นับวันก่อนเริ่มงาน
+        $this->assignOrg('emp', ['require_attendance' => true]);
+        EmploymentPeriod::create(['employee_id' => $empId, 'company_id' => $this->companyA->id, 'start_date' => '2027-03-08']);
+        $this->assertSame(['2027-03-10', '2027-03-09', '2027-03-08'], $dates());
     }
 
     private function holidayOnMarch1(): HolidayCalendar
@@ -472,7 +536,7 @@ class AttendanceTest extends EmployeeTestCase
             $this->at($at);
             $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'late');
         }
-        $this->at('2027-04-02 09:40:00');
+        $this->at('2027-04-02 09:40:01');
         $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'absent_half_morning');
         $this->as('emp')->getJson('/api/v1/attendances/me?year=2027')
             ->assertJsonPath('meta.year_summary.late_count', 6)

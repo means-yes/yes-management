@@ -31,7 +31,8 @@ class SettingsSeeder extends Seeder
             // Feature 5 · ลารายชั่วโมง: 8 ชั่วโมงต่อวัน (ตกลง 11 ธ.ค. 2569)
             // Feature 9 · ปฏิทินรวม: แจ้งเตือนวันหยุดและวันเกิดล่วงหน้า 7 วัน (ตกลง 14 ธ.ค. 2569)
             // นักศึกษาฝึกงาน · ระยะฝึกงาน 120 วัน แจ้งเตือนก่อนครบ 20 วัน นับแบบเดียวกับทดลองงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 แทนจำนวนเดือนเดิม)
-            foreach (['pre_probation_days' => 15, 'pre_probation_alert_days' => 5, 'probation_days' => 119, 'probation_alert_days' => 20, 'leave_hours_per_day' => 8, 'upcoming_alert_days' => 7, 'internship_days' => 120, 'internship_alert_days' => 20] as $field => $value) {
+            // ช่วงผ่อนผันก่อนนับสาย 59 วินาที: 09:30:59 ตรงเวลา · 09:31:00 สาย · 09:40:59 สาย · 09:41:00 ขาดครึ่งเช้า (ผู้ใช้กำหนด 22 ธ.ค. 2569)
+            foreach (['pre_probation_days' => 15, 'pre_probation_alert_days' => 5, 'probation_days' => 119, 'probation_alert_days' => 20, 'leave_hours_per_day' => 8, 'upcoming_alert_days' => 7, 'internship_days' => 120, 'internship_alert_days' => 20, 'late_grace_seconds' => 59] as $field => $value) {
                 $setting->{$field} ??= $value;
             }
             $setting->save();

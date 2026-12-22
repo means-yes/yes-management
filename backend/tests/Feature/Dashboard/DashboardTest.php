@@ -199,7 +199,8 @@ class DashboardTest extends EmployeeTestCase
 
         // เกณฑ์ 3 ครั้ง: แสดงคนที่สายตั้งแต่ 2 ครั้ง
         $response = $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()
-            ->assertJsonPath('data.rules', ['work_in_time' => '09:30', 'late_cutoff_time' => '09:40', 'late_threshold_count' => 3])
+            // late_cutoff_time = เวลาแรกที่นับขาดครึ่งเช้าจริง (ชุดเทสต์ไม่ตั้งช่วงผ่อนผัน = เกิน 09:40:00 · 22 ธ.ค. 2569)
+            ->assertJsonPath('data.rules', ['work_in_time' => '09:30', 'late_cutoff_time' => '09:40:01', 'late_threshold_count' => 3])
             ->assertJsonCount(1, 'data.watchlist')
             ->assertJsonPath('data.watchlist.0.employee_id', $this->employeeId('emp'))
             ->assertJsonPath('data.watchlist.0.late_count', 2)
@@ -209,10 +210,10 @@ class DashboardTest extends EmployeeTestCase
         $this->assertSame('09:37 น.', $response->json('data.watchlist.0.records.0.check_in_at'));
 
         // Super admin แก้เกณฑ์เป็น 2 ครั้ง มีผลทันที: แสดงคนที่สายตั้งแต่ 1 ครั้ง
-        $this->configure($this->companyA, ['late_count_limit' => 2, 'late_threshold' => '09:45:00']);
+        $this->configure($this->companyA, ['late_count_limit' => 2, 'late_threshold' => '09:45:00', 'late_grace_seconds' => 59]);
         $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()
             ->assertJsonPath('data.rules.late_threshold_count', 2)
-            ->assertJsonPath('data.rules.late_cutoff_time', '09:45')
+            ->assertJsonPath('data.rules.late_cutoff_time', '09:46')
             ->assertJsonCount(2, 'data.watchlist')
             ->assertJsonPath('data.watchlist.0.late_count', 2)
             ->assertJsonPath('data.watchlist.0.converted_absences', 1);

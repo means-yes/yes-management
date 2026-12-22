@@ -6,7 +6,7 @@ use App\Models\AuditLog;
 use App\Models\SystemSetting;
 use Tests\Feature\Organization\OrganizationTestCase;
 
-/** Feature 14 · กติกาทั้งบริษัท (test-plan S1, S2) */
+/** Feature 14 · กติกาทั้งบริษัท (test-plan S1, S2, S4) */
 class SystemSettingTest extends OrganizationTestCase
 {
     /** @return array<string, int|string> */
@@ -130,5 +130,20 @@ class SystemSettingTest extends OrganizationTestCase
 
         $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules(['upcoming_alert_days' => 14]))
             ->assertOk()->assertJsonPath('data.upcoming_alert_days', 14);
+    }
+
+    /** S4 · ช่วงผ่อนผันก่อนนับสาย (22 ธ.ค. 2569): 0–600 วินาที · เข้างาน + ผ่อนผัน ต้องก่อนเวลานับขาดครึ่งเช้า · ไม่ส่งมา = คงค่าเดิม */
+    public function test_s4_late_grace_seconds_is_validated_and_saved(): void
+    {
+        $url = "/api/v1/system-settings/{$this->companyA->id}";
+        $this->as('sa')->putJson($url, $this->rules(['late_grace_seconds' => 59]))->assertOk()->assertJsonPath('data.late_grace_seconds', 59);
+
+        foreach ([-1, 601, 'abc'] as $bad) {
+            $this->as('sa')->putJson($url, $this->rules(['late_grace_seconds' => $bad]))->assertStatus(422)->assertJsonValidationErrors(['late_grace_seconds']);
+        }
+        // 09:30 + 600 วินาที = 09:40 ไม่ก่อนเวลานับขาดครึ่งเช้า จึงไม่เหลือช่วงสาย
+        $this->as('sa')->putJson($url, $this->rules(['late_grace_seconds' => 600]))->assertStatus(422)->assertJsonValidationErrors(['late_grace_seconds']);
+
+        $this->as('sa')->putJson($url, $this->rules(['late_count_limit' => 4]))->assertOk()->assertJsonPath('data.late_grace_seconds', 59);
     }
 }

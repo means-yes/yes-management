@@ -57,7 +57,8 @@ export default function AdminAttendancePage() {
   const [kpi, setKpi] = useState({
     on_time: 0,
     late: 0,
-    absent_or_half: 0,
+    absent_half: 0,
+    absent: 0,
     leave_or_exempted: 0,
   })
   const [rules, setRules] = useState(null)
@@ -355,8 +356,13 @@ export default function AdminAttendancePage() {
         <div className="att-kpi-card">
           <span className="att-kpi-card__label">{t('adminAttendance.kpiAbsentHalf')}</span>
           <span className="att-kpi-card__value att-kpi-card__value--danger">
-            {kpi.absent_or_half}
+            {kpi.absent_half}
           </span>
+        </div>
+        {/* ขาดงานทั้งวัน แยกจากขาดครึ่งเช้า (ผู้ใช้กำหนด 22 ธ.ค. 2569) */}
+        <div className="att-kpi-card">
+          <span className="att-kpi-card__label">{t('adminAttendance.kpiAbsent')}</span>
+          <span className="att-kpi-card__value att-kpi-card__value--danger">{kpi.absent}</span>
         </div>
         <div className="att-kpi-card">
           <span className="att-kpi-card__label">{t('adminAttendance.kpiLeaveExempted')}</span>
