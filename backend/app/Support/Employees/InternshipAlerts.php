@@ -42,12 +42,15 @@ final class InternshipAlerts
             ->filter(function (Employment $employment) use ($settings, $today) {
                 $companyId = $employment->employee->org?->company_id;
                 $setting = $companyId !== null ? $settings->get($companyId) : null;
-                $days = $setting?->internship_alert_days;
+                // จำนวนวันแจ้งเตือนรายคนก่อน ไม่มีใช้ค่าบริษัท (22 ธ.ค. 2569 · IN33)
+                $days = $employment->internshipAlertDays($setting);
                 // นักศึกษาฝึกงานที่ยังไม่มีวันสิ้นสุด (เพิ่มก่อนมีระบบคำนวณ) ให้ระบบคำนวณให้ เหมือนหน้าทดลองงาน (21 ธ.ค. 2569)
+                // ยกเว้นวันสิ้นสุดแบบกำหนดเองที่ยังไม่ทราบ ไม่แจ้งเตือนจนกว่า HR จะเลือกวัน (22 ธ.ค. 2569 · IN29)
                 $end = InternshipPeriod::effectiveEnd(
                     $employment->internship_end_date,
                     $employment->internship_start_date ?? $employment->employee->org?->start_date,
                     $setting?->internship_days,
+                    $employment->hasCustomInternshipEnd(),
                 );
                 if ($days === null || $end === null || $employment->employee->currentPeriod?->end_date !== null) {
                     return false;

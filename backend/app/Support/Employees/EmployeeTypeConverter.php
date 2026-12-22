@@ -31,7 +31,21 @@ final class EmployeeTypeConverter
     public const TO_REGULAR = 'regular';
 
     /**
-     * @param  array{to: string, internship_start_date?: ?string, employment_type?: ?string, employee_type?: ?string, reason?: ?string}  $data
+     * วันเริ่มรอบทดลองงานของรอบการจ้างนี้ (รอบแรกสุด · คนต่างชาติ = ช่วง 15 วัน) เฉพาะพนักงานที่ยังเป็นทดลองงาน
+     * ใช้เป็นวันเริ่มฝึกงานเมื่อแปลงเป็นนักศึกษาฝึกงาน เพื่อนับเวลาที่ทดลองงานไปแล้วต่อ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · IN31)
+     */
+    public static function probationStart(Employee $employee, int $periodId): ?string
+    {
+        if (Employment::where('employee_id', $employee->id)->value('employee_type') !== Employment::PROBATIONARY) {
+            return null;
+        }
+        $start = Probation::where('period_id', $periodId)->min('start_date');
+
+        return $start !== null ? substr((string) $start, 0, 10) : null;
+    }
+
+    /**
+     * @param  array{to: string, internship_start_date?: ?string, internship_end_mode?: ?string, internship_end_date?: ?string, employment_type?: ?string, employee_type?: ?string, reason?: ?string}  $data
      */
     public static function convert(Employee $employee, array $data, User $actor): void
     {
@@ -42,7 +56,9 @@ final class EmployeeTypeConverter
         }
 
         $toIntern = $data['to'] === self::TO_INTERN;
-        $isIntern = $employee->isIntern() || $employee->employment->employee_type === Employment::INTERN;
+        // ยึด role ของบัญชี (Employee::isIntern) เกณฑ์เดียวกับปุ่มในหน้ารายละเอียด (is_intern) · test-plan IN25
+        // แถวเก่าที่ employee_type = intern แต่บัญชีเป็น Employee จึงแปลงเป็นนักศึกษาฝึกงานได้ ระบบตั้ง role และวันฝึกงานให้ตรงกัน
+        $isIntern = $employee->isIntern();
         if ($toIntern && $isIntern) {
             throw new ApiException(422, 'CONVERT_ALREADY_INTERN', 'พนักงานคนนี้เป็นนักศึกษาฝึกงานอยู่แล้ว');
         }
@@ -66,11 +82,13 @@ final class EmployeeTypeConverter
 
         $companyId = (int) $employee->org->company_id;
         $setting = SystemSetting::forCompany($companyId);
-        if ($toIntern && $setting?->internship_days === null) {
+        // กำหนดวันสิ้นสุดเอง (22 ธ.ค. 2569 · IN28) ไม่ใช้จำนวนวันของบริษัท จึงแปลงได้แม้บริษัทยังไม่ตั้ง
+        $customEnd = ($data['internship_end_mode'] ?? null) === Employment::END_CUSTOM;
+        if ($toIntern && ! $customEnd && $setting?->internship_days === null) {
             throw new ApiException(409, 'INTERNSHIP_RULES_MISSING', 'บริษัทนี้ยังไม่ได้ตั้งจำนวนวันฝึกงาน กรุณาให้ Super admin ตั้งค่าที่หน้าตั้งค่าระบบก่อน');
         }
 
-        DB::transaction(function () use ($employee, $period, $data, $actor, $toIntern, $oldRole, $setting, $companyId) {
+        DB::transaction(function () use ($employee, $period, $data, $actor, $toIntern, $oldRole, $setting, $companyId, $customEnd) {
             $employment = $employee->employment;
             $org = $employee->org;
             $old = [
@@ -78,17 +96,29 @@ final class EmployeeTypeConverter
                 'employment_type' => $employment->employment_type,
                 'internship_start_date' => $employment->internship_start_date?->format('Y-m-d'),
                 'internship_end_date' => $employment->internship_end_date?->format('Y-m-d'),
+                'internship_end_mode' => $employment->internship_end_mode,
                 'account.role' => $oldRole,
             ];
 
             if ($toIntern) {
-                $start = $data['internship_start_date'] ?? now('Asia/Bangkok')->toDateString();
+                // ไม่ส่งวันเริ่ม: พนักงานทดลองงานอิงวันเริ่มรอบทดลองงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569 · IN31) คนอื่นนับจากวันที่แปลง
+                $start = $data['internship_start_date']
+                    ?? self::probationStart($employee, $period->id)
+                    ?? now('Asia/Bangkok')->toDateString();
                 $originalStart = $org->start_date?->format('Y-m-d');
                 if ($originalStart !== null && $start < $originalStart) {
                     throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
                         ['internship_start_date' => ['วันเริ่มฝึกงานต้องไม่ก่อนวันเริ่มงานเดิมของพนักงาน']]);
                 }
-                $window = InternshipPeriod::window($start, (int) $setting->internship_days, (int) $setting->internship_alert_days);
+                if ($customEnd) {
+                    $endDate = $data['internship_end_date'] ?? null;
+                    if ($endDate !== null && $endDate < $start) {
+                        throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
+                            ['internship_end_date' => ['วันสิ้นสุดการฝึกงานต้องไม่ก่อนวันเริ่มฝึกงาน']]);
+                    }
+                } else {
+                    $endDate = InternshipPeriod::window($start, (int) $setting->internship_days, (int) $setting->internship_alert_days)['end_date'];
+                }
 
                 // รอบทดลองงานที่ยังไม่บันทึกผลถูกยกเลิก ไม่ใช่ "ผ่าน" เพราะ ProbationPassed จะสร้างโควตาลากิจและพักร้อนให้นักศึกษาฝึกงาน
                 foreach (Probation::where('period_id', $period->id)->where('status', Probation::STATUS_IN)->get() as $probation) {
@@ -106,7 +136,9 @@ final class EmployeeTypeConverter
                     'manpower_type' => null,
                     'contract_end_date' => null,
                     'internship_start_date' => $start,
-                    'internship_end_date' => $window['end_date'],
+                    'internship_end_date' => $endDate,
+                    'internship_end_mode' => $customEnd ? Employment::END_CUSTOM : Employment::END_AUTO,
+                    'internship_alert_days' => null,
                     'internship_alerted_at' => null,
                 ])->save();
                 $newRole = Role::INTERN;
@@ -120,6 +152,8 @@ final class EmployeeTypeConverter
                     'manpower_type' => 'new',
                     'internship_start_date' => null,
                     'internship_end_date' => null,
+                    'internship_end_mode' => Employment::END_AUTO,
+                    'internship_alert_days' => null,
                     'internship_alerted_at' => null,
                 ])->save();
                 // เปลี่ยนเป็นพนักงานทดลองงานแล้วเริ่มนับตามกติกาเดิม (นับจากวันเริ่มงานของรอบการจ้าง แก้วันเริ่มงานได้ที่หน้าแก้ไข)
@@ -140,6 +174,7 @@ final class EmployeeTypeConverter
                     'employment_type' => $employment->employment_type,
                     'internship_start_date' => $employment->internship_start_date?->format('Y-m-d'),
                     'internship_end_date' => $employment->internship_end_date?->format('Y-m-d'),
+                    'internship_end_mode' => $employment->internship_end_mode,
                     'account.role' => $employee->user !== null ? $newRole : null,
                 ],
                 $companyId,

@@ -125,6 +125,9 @@ function createInitialForm(defaultCompanyId) {
     employment_type: 'รายเดือน',
     start_date: '',
     contract_end_date: '',
+    // วันสิ้นสุดการฝึกงาน (22 ธ.ค. 2569): auto = ตามจำนวนวันของบริษัท · custom = เลือกเอง ว่างได้ (ยังไม่ทราบ)
+    internship_end_mode: 'auto',
+    internship_end_date: '',
     calendar_id: '',
   }
 }
@@ -175,6 +178,10 @@ export default function EmployeeCreateForm({
   // วันสิ้นสุดการฝึกงานตัวอย่างของนักศึกษาฝึกงาน: วันเริ่ม + จำนวนวันฝึกงานของบริษัท (Backend คำนวณค่าจริงตอนบันทึก)
   const internshipEnd = isInternMode ? internshipEndDate(form.start_date, companySettings?.internship_days) : ''
   const internshipPreview = internshipEnd ? calculateInternshipDuration(form.start_date, internshipEnd, lang) : null
+  const customPreview =
+    isInternMode && form.internship_end_mode === 'custom' && form.start_date && form.internship_end_date
+      ? calculateInternshipDuration(form.start_date, form.internship_end_date, lang)
+      : null
 
   const selectedCompany = useMemo(
     () => companies.find((c) => String(c.id) === String(form.company_id)) || null,
@@ -526,6 +533,8 @@ export default function EmployeeCreateForm({
           employment_type: isInternMode ? (form.employment_type === 'unpaid' ? 'unpaid' : 'paid') : undefined,
           manpower_type: isInternMode ? null : undefined,
           contract_end_date: isInternMode ? null : (form.contract_end_date || null),
+          internship_end_mode: isInternMode ? form.internship_end_mode : undefined,
+          internship_end_date: isInternMode && form.internship_end_mode === 'custom' ? form.internship_end_date || null : undefined,
           license_no: form.license_no.trim() || null,
           // ไม่ส่งเวลาเข้า-ออกงาน: Backend เติมจากตั้งค่าระบบของบริษัท (work_start / work_end ที่ CEO กำหนด) ตอนบันทึก
         },
@@ -1207,29 +1216,57 @@ export default function EmployeeCreateForm({
               </FormField>
             )}
 
-            {/* วันสิ้นสุดการฝึกงานคำนวณอัตโนมัติ เหมือนทดลองงาน (21 ธ.ค. 2569): วันเริ่ม + จำนวนวันฝึกงานของบริษัท · แก้เองไม่ได้ */}
+            {/* วันสิ้นสุดการฝึกงาน (22 ธ.ค. 2569): ตามค่าบริษัท = วันเริ่ม + จำนวนวันฝึกงานของบริษัท (แก้เองไม่ได้)
+                กำหนดเอง = เลือกวันเอง หรือเว้นว่างไว้ถ้ายังไม่ทราบ แล้วแก้ทีหลังที่หน้ารายละเอียด */}
+            {isInternMode && (
+              <FormField label={t('employees.internshipEnd.mode')} htmlFor={`${baseId}-intern-end-mode`}>
+                <SelectDropdown
+                  id={`${baseId}-intern-end-mode`}
+                  className="input-control"
+                  value={form.internship_end_mode}
+                  onChange={(e) => updateField('internship_end_mode', e.target.value)}
+                >
+                  <option value="auto">{t('employees.internshipEnd.modeAuto')}</option>
+                  <option value="custom">{t('employees.internshipEnd.modeCustom')}</option>
+                </SelectDropdown>
+              </FormField>
+            )}
             {isInternMode && (
               <FormField
                 label={t('employees.createForm.internshipEndDate')}
                 htmlFor={`${baseId}-intern-end`}
                 error={fieldErrors.internship_end_date}
                 helperText={
-                  companySettings && companySettings.internship_days == null
-                    ? t('employees.createForm.internshipDaysMissing')
-                    : internshipPreview
-                      ? `${t('employees.createForm.internshipEndAutoHelper', { days: companySettings.internship_days })} · ${internshipPreview.label}`
-                      : companySettings
-                        ? t('employees.createForm.internshipEndAutoHelper', { days: companySettings.internship_days })
-                        : undefined
+                  form.internship_end_mode === 'custom'
+                    ? customPreview
+                      ? `${t('employees.internshipEnd.customHelper')} · ${customPreview.label}`
+                      : t('employees.internshipEnd.customHelper')
+                    : companySettings && companySettings.internship_days == null
+                      ? t('employees.createForm.internshipDaysMissing')
+                      : internshipPreview
+                        ? `${t('employees.createForm.internshipEndAutoHelper', { days: companySettings.internship_days })} · ${internshipPreview.label}`
+                        : companySettings
+                          ? t('employees.createForm.internshipEndAutoHelper', { days: companySettings.internship_days })
+                          : undefined
                 }
               >
-                <DateInput
-                  id={`${baseId}-intern-end`}
-                  value={internshipEnd}
-                  disabled
-                  onChange={() => {}}
-                  aria-invalid={Boolean(fieldErrors.internship_end_date)}
-                />
+                {form.internship_end_mode === 'custom' ? (
+                  <DateInput
+                    id={`${baseId}-intern-end`}
+                    value={form.internship_end_date}
+                    min={form.start_date || undefined}
+                    onChange={(e) => updateField('internship_end_date', e.target.value)}
+                    aria-invalid={Boolean(fieldErrors.internship_end_date)}
+                  />
+                ) : (
+                  <DateInput
+                    id={`${baseId}-intern-end`}
+                    value={internshipEnd}
+                    disabled
+                    onChange={() => {}}
+                    aria-invalid={Boolean(fieldErrors.internship_end_date)}
+                  />
+                )}
               </FormField>
             )}
 

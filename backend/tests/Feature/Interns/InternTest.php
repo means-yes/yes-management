@@ -606,6 +606,292 @@ class InternTest extends EmployeeTestCase
         $this->assertNull(Employment::where('employee_id', $emp)->first()->internship_end_date);
     }
 
+    public function test_in25_legacy_intern_type_with_employee_account_can_convert_to_intern(): void
+    {
+        // แถวเก่า: ประเภทพนักงาน intern แต่บัญชีเป็น Employee · หน้ารายละเอียดแสดงปุ่ม "แปลงเป็นนักศึกษาฝึกงาน" (is_intern = false)
+        $emp = $this->employeeId('emp');
+        Employment::where('employee_id', $emp)->update(['employee_type' => 'intern', 'employment_type' => 'monthly']);
+        $this->as('hr')->getJson("/api/v1/employees/{$emp}")->assertOk()->assertJsonPath('data.employment.is_intern', false);
+
+        $this->convert('hr', 'emp', ['to' => 'intern', 'internship_start_date' => '2027-03-01', 'employment_type' => 'paid'])
+            ->assertOk()
+            ->assertJsonPath('data.employment.is_intern', true)
+            ->assertJsonPath('data.employment.employee_type', 'intern')
+            ->assertJsonPath('data.employment.employment_type', 'paid')
+            ->assertJsonPath('data.employment.internship_end_date', '2027-06-28');
+        $this->assertSame(Role::INTERN, $this->users['emp']->fresh()->roleCode());
+
+        // แปลงแล้วเป็น Intern จริง ขอแปลงซ้ำได้ CONVERT_ALREADY_INTERN ตามเดิม
+        $this->convert('hr', 'emp', ['to' => 'intern'])->assertStatus(422)->assertJsonPath('code', 'CONVERT_ALREADY_INTERN');
+    }
+
+    // ---------- กำหนดวันสิ้นสุดการฝึกงานเอง (ผู้ใช้สั่ง 22 ธ.ค. 2569) ----------
+
+    public function test_in26_create_intern_with_custom_end_date(): void
+    {
+        // เริ่ม 2027-01-05 เลือกวันสิ้นสุดเอง 2027-03-31 (86 วัน) แทน 120 วันของบริษัท
+        $id = $this->as('hr')->postJson('/api/v1/employees', $this->internPayload(['internship_end_mode' => 'custom', 'internship_end_date' => '2027-03-31']))
+            ->assertCreated()->json('data.id');
+        $this->as('hr')->getJson("/api/v1/employees/{$id}")->assertOk()
+            ->assertJsonPath('data.employment.internship_end_mode', 'custom')
+            ->assertJsonPath('data.employment.internship_end_date', '2027-03-31')
+            ->assertJsonPath('data.employment.internship_duration.label', '2 เดือน 27 วัน');
+
+        // วันสิ้นสุดก่อนวันเริ่ม · วิธีกำหนดไม่ถูกต้อง
+        $this->as('hr')->postJson('/api/v1/employees', $this->internPayload(['internship_end_mode' => 'custom', 'internship_end_date' => '2027-01-04']))
+            ->assertStatus(422)->assertJsonValidationErrors(['employment.internship_end_date']);
+        $this->as('hr')->postJson('/api/v1/employees', $this->internPayload(['internship_end_mode' => 'manual']))
+            ->assertStatus(422)->assertJsonValidationErrors(['employment.internship_end_mode']);
+
+        // ไม่ส่งวิธีกำหนด = ตามค่าบริษัทเหมือนเดิม (IN3)
+        $auto = $this->as('hr')->postJson('/api/v1/employees', $this->internPayload())->assertCreated()->json('data.id');
+        $this->assertSame(Employment::END_AUTO, Employment::where('employee_id', $auto)->first()->internship_end_mode);
+    }
+
+    public function test_in27_custom_end_left_blank_means_unknown_everywhere(): void
+    {
+        // บริษัทยังไม่ตั้งจำนวนวันก็เพิ่มแบบกำหนดเองได้ เพราะไม่ใช้จำนวนวันของบริษัท
+        $this->configure($this->companyA, ['internship_days' => null, 'internship_alert_days' => null]);
+        $id = $this->as('hr')->postJson('/api/v1/employees', $this->internPayload(['internship_end_mode' => 'custom', 'internship_end_date' => null]))
+            ->assertCreated()->json('data.id');
+        $this->configure($this->companyA, ['internship_days' => 120, 'internship_alert_days' => 20]);
+
+        $this->as('hr')->getJson("/api/v1/employees/{$id}")->assertOk()
+            ->assertJsonPath('data.employment.internship_end_mode', 'custom')
+            ->assertJsonPath('data.employment.internship_end_date', null)
+            ->assertJsonPath('data.employment.internship_duration', null);
+
+        // รายชื่อพนักงาน: ไม่คำนวณจาก 120 วัน และแสดงว่ายังไม่กำหนดวันสิ้นสุด
+        $row = collect($this->as('hr')->getJson('/api/v1/employees?status=all&per_page=100')->assertOk()->json('data'))->firstWhere('id', $id);
+        $this->assertTrue($row['internship_end_unknown']);
+        $this->assertNull($row['internship_end_date']);
+        $this->assertNull($row['internship_days_left']);
+
+        // หน้าทดลองงานแท็บนักศึกษาฝึกงาน: ไม่มีวันสิ้นสุด สถานะกำลังฝึกงาน
+        $intern = collect($this->as('hr')->getJson('/api/v1/probations/internships')->assertOk()->json('data'))->firstWhere('id', $id);
+        $this->assertSame([null, null, null, true, false, 'in_progress'],
+            [$intern['end_date'], $intern['total_days'], $intern['alert_date'], $intern['end_date_unknown'], $intern['end_date_calculated'], $intern['state']]);
+    }
+
+    public function test_in28_convert_to_intern_with_custom_end_date(): void
+    {
+        // บริษัทยังไม่ตั้งจำนวนวัน: แบบตามค่าบริษัทแปลงไม่ได้ (IN13) แต่แบบกำหนดเองแปลงได้
+        $this->configure($this->companyA, ['internship_days' => null]);
+        $this->convert('hr', 'emp', ['to' => 'intern', 'internship_start_date' => '2027-03-01', 'internship_end_mode' => 'custom', 'internship_end_date' => '2027-02-28'])
+            ->assertStatus(422)->assertJsonValidationErrors(['internship_end_date']);
+        $this->convert('hr', 'emp', ['to' => 'intern', 'internship_start_date' => '2027-03-01', 'internship_end_mode' => 'custom'])
+            ->assertOk()
+            ->assertJsonPath('data.employment.internship_end_mode', 'custom')
+            ->assertJsonPath('data.employment.internship_start_date', '2027-03-01')
+            ->assertJsonPath('data.employment.internship_end_date', null);
+
+        // แปลงกลับ: ล้างวิธีกำหนดเป็นค่าเริ่มต้น
+        $this->convert('hr', 'emp', ['to' => 'regular', 'employee_type' => 'permanent'])->assertOk();
+        $this->assertSame(Employment::END_AUTO, Employment::where('employee_id', $this->employeeId('emp'))->first()->internship_end_mode);
+
+        $this->configure($this->companyA, ['internship_days' => 120]);
+        $this->convert('hr', 'emp', ['to' => 'intern', 'internship_start_date' => '2027-03-01', 'internship_end_mode' => 'custom', 'internship_end_date' => '2027-05-31'])
+            ->assertOk()->assertJsonPath('data.employment.internship_end_date', '2027-05-31');
+    }
+
+    public function test_in29_unknown_end_never_alerts_but_legacy_blank_end_is_still_calculated(): void
+    {
+        $id = $this->employeeId('intern');
+        // กำหนดเองแต่ยังไม่ทราบ: ไม่แจ้งเตือน และไม่อยู่ใน Dashboard
+        Employment::where('employee_id', $id)->update([
+            'internship_start_date' => '2026-11-21', 'internship_end_date' => null, 'internship_end_mode' => 'custom', 'internship_alerted_at' => null,
+        ]);
+        $this->assertCount(0, InternshipAlerts::due(now()));
+        $this->assertStringNotContainsString('internship-due', $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()->getContent());
+
+        // แถวเก่า (ตามค่าบริษัท วันสิ้นสุดว่าง): ยังคำนวณ 2026-11-21 + 120 วัน = 2027-03-20 แจ้งเตือน 2027-02-28 (ถึงแล้ว)
+        Employment::where('employee_id', $id)->update(['internship_end_mode' => 'auto']);
+        $due = InternshipAlerts::due(now());
+        $this->assertCount(1, $due);
+        $this->assertSame('2027-03-20', $due->first()->internship_end_date->format('Y-m-d'));
+    }
+
+    public function test_in30_edit_internship_end_later_from_the_detail_page(): void
+    {
+        $id = $this->as('hr')->postJson('/api/v1/employees', $this->internPayload(['internship_end_mode' => 'custom']))->assertCreated()->json('data.id');
+        Employment::where('employee_id', $id)->update(['internship_alerted_at' => now()]);
+
+        // ทราบวันแล้ว: เลือก 2027-04-30 · แจ้งเตือนใหม่ตามวันใหม่
+        $this->as('hr')->putJson("/api/v1/employees/{$id}", $this->employmentBody(['employment_type' => 'unpaid', 'internship_end_mode' => 'custom', 'internship_end_date' => '2027-04-30']))
+            ->assertOk()->assertJsonPath('data.employment.internship_end_date', '2027-04-30');
+        $this->assertNull(Employment::where('employee_id', $id)->first()->internship_alerted_at);
+
+        // แก้ช่องอื่นโดยไม่ส่งวิธีกำหนด: คงวันสิ้นสุดที่เลือกไว้ แม้แก้วันเริ่มงาน
+        $this->as('hr')->putJson("/api/v1/employees/{$id}", $this->employmentBody(['employment_type' => 'paid', 'start_date' => '2027-01-11']))
+            ->assertOk()
+            ->assertJsonPath('data.employment.internship_start_date', '2027-01-11')
+            ->assertJsonPath('data.employment.internship_end_date', '2027-04-30')
+            ->assertJsonPath('data.employment.internship_end_mode', 'custom');
+
+        // กลับไปใช้ค่าบริษัท: คำนวณจากวันเริ่มฝึกงาน 2027-01-11 + 120 วัน = 2027-05-10
+        $this->as('hr')->putJson("/api/v1/employees/{$id}", $this->employmentBody(['employment_type' => 'unpaid', 'start_date' => '2027-01-11', 'internship_end_mode' => 'auto', 'internship_end_date' => '2027-04-30']))
+            ->assertOk()
+            ->assertJsonPath('data.employment.internship_end_mode', 'auto')
+            ->assertJsonPath('data.employment.internship_end_date', '2027-05-10');
+
+        // ล้างกลับเป็นยังไม่ทราบได้
+        $this->as('hr')->putJson("/api/v1/employees/{$id}", $this->employmentBody(['employment_type' => 'unpaid', 'start_date' => '2027-01-11', 'internship_end_mode' => 'custom', 'internship_end_date' => null]))
+            ->assertOk()->assertJsonPath('data.employment.internship_end_date', null);
+    }
+
+    // ---------- อิงเวลาทดลองงาน และแก้ช่วงฝึกงานรายคนที่หน้าทดลองงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569) ----------
+
+    public function test_in31_converting_a_probationary_employee_counts_from_the_probation_start(): void
+    {
+        $id = $this->employeeId('emp');
+        $this->assignOrg('emp', ['start_date' => '2026-01-05']);
+        Employment::where('employee_id', $id)->update(['employee_type' => 'probationary']);
+        $employee = Employee::with('currentPeriod')->findOrFail($id);
+        ProbationManager::startFor($employee, $employee->currentPeriod, null);
+
+        // หน้ารายละเอียดส่งวันเริ่มทดลองงานให้ dialog ใช้เป็นค่าเริ่มต้น · พนักงานประจำไม่มี
+        $this->as('hr')->getJson("/api/v1/employees/{$id}")->assertOk()->assertJsonPath('data.employment.probation_start_date', '2026-01-05');
+        $this->as('hr')->getJson('/api/v1/employees/'.$this->employeeId('lead'))->assertOk()->assertJsonPath('data.employment.probation_start_date', null);
+
+        // ไม่ส่งวันเริ่ม: นับจากวันเริ่มทดลองงาน 2026-01-05 + 120 วัน = 2026-05-04 (ไม่ใช่วันที่แปลง 2027-03-01)
+        $this->convert('hr', 'emp', ['to' => 'intern'])->assertOk()
+            ->assertJsonPath('data.employment.internship_start_date', '2026-01-05')
+            ->assertJsonPath('data.employment.internship_end_date', '2026-05-04');
+
+        // พนักงานที่ไม่ได้ทดลองงาน: ยังนับจากวันที่แปลง
+        $this->setLead(null);
+        $this->users['lead']->role()->associate(Role::where('code', Role::EMPLOYEE)->firstOrFail())->save();
+        $this->convert('hr', 'lead', ['to' => 'intern'])->assertOk()->assertJsonPath('data.employment.internship_start_date', '2027-03-01');
+    }
+
+    private function editInternship(string $actor, int $id, array $body)
+    {
+        return $this->as($actor)->putJson("/api/v1/probations/internships/{$id}", array_merge(['internship_end_mode' => 'auto'], $body));
+    }
+
+    public function test_in32_edit_internship_period_per_person_from_the_probation_page(): void
+    {
+        $id = $this->employeeId('intern');
+        $this->assignOrg('intern', ['start_date' => '2027-01-04']);
+
+        // ตามค่าบริษัท: เริ่ม 2027-01-05 + 120 วัน = 2027-05-04
+        $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-05'])->assertOk()
+            ->assertJsonPath('data.start_date', '2027-01-05')
+            ->assertJsonPath('data.end_date', '2027-05-04')
+            ->assertJsonPath('data.end_mode', 'auto');
+
+        // กำหนดเอง 2027-03-31 แจ้งเตือนก่อน 7 วัน · แจ้งเตือนไปแล้วถูกล้างเพื่อแจ้งใหม่ · หน้ารายละเอียดเห็นค่าเดียวกัน
+        Employment::where('employee_id', $id)->update(['internship_alerted_at' => now()]);
+        $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-05', 'internship_end_mode' => 'custom', 'internship_end_date' => '2027-03-31', 'internship_alert_days' => 7])
+            ->assertOk()
+            ->assertJsonPath('data.end_date', '2027-03-31')
+            ->assertJsonPath('data.custom_end_date', '2027-03-31')
+            ->assertJsonPath('data.alert_date', '2027-03-24')
+            ->assertJsonPath('data.custom_alert_days', 7)
+            ->assertJsonPath('data.company_alert_days', 20)
+            ->assertJsonPath('data.company_internship_days', 120);
+        $this->assertNull(Employment::where('employee_id', $id)->first()->internship_alerted_at);
+        $this->as('hr')->getJson("/api/v1/employees/{$id}")->assertOk()
+            ->assertJsonPath('data.employment.internship_end_mode', 'custom')
+            ->assertJsonPath('data.employment.internship_end_date', '2027-03-31');
+        $this->assertTrue(AuditLog::where('target_table', 'EMPLOYEE')->where('target_id', $id)->where('reason', 'like', 'แก้ช่วงฝึกงานจากหน้าทดลองงาน%')->exists());
+
+        // ยังไม่ทราบวันสิ้นสุด
+        $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-05', 'internship_end_mode' => 'custom', 'internship_end_date' => null])
+            ->assertOk()->assertJsonPath('data.end_date', null)->assertJsonPath('data.end_date_unknown', true);
+
+        // ตรวจค่า: วันเริ่มก่อนวันเริ่มงาน · วันสิ้นสุดก่อนวันเริ่ม · จำนวนวันแจ้งเตือนเกิน
+        $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-03'])->assertStatus(422)->assertJsonValidationErrors(['internship_start_date']);
+        $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-05', 'internship_end_mode' => 'custom', 'internship_end_date' => '2027-01-04'])
+            ->assertStatus(422)->assertJsonValidationErrors(['internship_end_date']);
+        $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-05', 'internship_alert_days' => 400])->assertStatus(422)->assertJsonValidationErrors(['internship_alert_days']);
+
+        // บริษัทยังไม่ตั้งจำนวนวัน: แบบตามค่าบริษัทไม่ได้
+        $this->configure($this->companyA, ['internship_days' => null]);
+        $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-05'])->assertStatus(409)->assertJsonPath('code', 'INTERNSHIP_RULES_MISSING');
+        $this->configure($this->companyA, ['internship_days' => 120]);
+
+        // สิทธิ์: Lead, Employee, Intern 403 · HR บริษัทอื่น 404 · ไม่ใช่นักศึกษาฝึกงาน 422
+        foreach (['lead', 'emp', 'intern'] as $key) {
+            $this->editInternship($key, $id, ['internship_start_date' => '2027-01-05'])->assertForbidden();
+        }
+        $this->editInternship('hrB', $id, ['internship_start_date' => '2027-01-05'])->assertNotFound();
+        $this->editInternship('hr', $this->employeeId('emp'), ['internship_start_date' => '2027-01-05'])->assertStatus(422)->assertJsonPath('code', 'NOT_INTERN');
+    }
+
+    public function test_in34_list_shows_total_months_rounded_up_and_detail_shows_days_left(): void
+    {
+        $id = $this->employeeId('intern');
+        $listRow = fn () => collect($this->as('hr')->getJson('/api/v1/employees?status=all&per_page=100')->assertOk()->json('data'))->firstWhere('id', $id);
+
+        // 2027-01-05 ถึง 2027-03-31 = 2 เดือน 27 วัน → ปัดเศษวันขึ้นเป็น 3 เดือน · หน้ารายละเอียดเหลือ 30 วัน (วันนี้ 2027-03-01)
+        Employment::where('employee_id', $id)->update(['internship_start_date' => '2027-01-05', 'internship_end_date' => '2027-03-31', 'internship_end_mode' => 'custom']);
+        $this->assertSame(3, $listRow()['internship_months']);
+        $this->as('hr')->getJson("/api/v1/employees/{$id}")->assertOk()->assertJsonPath('data.employment.internship_days_left', 30);
+
+        // 120 วันพอดี 2027-01-05 ถึง 2027-05-04 = 4 เดือน ไม่มีเศษ · เลยกำหนดแล้วติดลบ
+        Employment::where('employee_id', $id)->update(['internship_end_date' => '2027-05-04']);
+        $this->assertSame(4, $listRow()['internship_months']);
+        Employment::where('employee_id', $id)->update(['internship_start_date' => '2026-11-01', 'internship_end_date' => '2027-02-25']);
+        $this->as('hr')->getJson("/api/v1/employees/{$id}")->assertOk()->assertJsonPath('data.employment.internship_days_left', -4);
+
+        // ยังไม่ทราบวันสิ้นสุด: ไม่มีจำนวนเดือน · พนักงานทั่วไป: null
+        Employment::where('employee_id', $id)->update(['internship_end_date' => null]);
+        $this->assertNull($listRow()['internship_months']);
+        $this->as('hr')->getJson('/api/v1/employees/'.$this->employeeId('emp'))->assertOk()->assertJsonPath('data.employment.internship_days_left', null);
+    }
+
+    public function test_in35_migration_creates_intern_leave_type_only_where_missing_and_settings_can_toggle_it(): void
+    {
+        $migration = require database_path('migrations/2026_12_22_140000_add_intern_only_unpaid_leave_type.php');
+        $internOnly = fn () => LeaveType::where('intern_only', true)->orderBy('id')->pluck('name')->all();
+
+        // ฐานข้อมูลใหม่ (ไม่มีประเภทลา): ไม่สร้าง ให้ seeder สร้าง
+        LeaveType::query()->delete();
+        $migration->up();
+        $this->assertSame(0, LeaveType::count());
+
+        // มีประเภทลาแต่ไม่มีของนักศึกษาฝึกงาน (โปรดักชัน): สร้าง "ลาไม่รับค่าจ้าง" · รันซ้ำไม่สร้างเพิ่ม
+        LeaveType::create(['name' => 'ลากิจ', 'default_days' => 3, 'max_days' => null, 'team_overlap_ok' => false]);
+        $migration->up();
+        $migration->up();
+        $this->assertSame(['ลาไม่รับค่าจ้าง'], $internOnly());
+        $created = LeaveType::where('name', 'ลาไม่รับค่าจ้าง')->sole();
+        $this->assertSame([0.0, null, true], [(float) $created->default_days, $created->max_days, (bool) $created->team_overlap_ok]);
+
+        // ชื่อ "ลาไม่รับค่าจ้าง" เป็นของพนักงานทั่วไปแล้ว: ไม่แก้แถวเดิม สร้างชื่อใหม่แทน
+        $created->update(['intern_only' => false]);
+        $migration->up();
+        $this->assertSame(['ลาไม่รับค่าจ้าง (นักศึกษาฝึกงาน)'], $internOnly());
+        $this->assertFalse((bool) $created->fresh()->intern_only);
+        $this->assertSame(['ลาไม่รับค่าจ้าง (นักศึกษาฝึกงาน)'], array_column($this->as('intern')->getJson('/api/v1/leave-types')->assertOk()->json('data'), 'name'));
+
+        // หน้าตั้งค่า: Super admin เปิด / ปิด intern_only ได้ (body เหมือนที่หน้าตั้งค่าประเภทการลาส่ง)
+        $body = ['name' => 'ลาไม่รับค่าจ้าง', 'default_days' => 0, 'max_days' => null, 'cert_required_days' => null, 'team_overlap_ok' => true, 'probation_exempt' => false, 'counts_holidays' => false];
+        $this->as('sa')->putJson("/api/v1/leave-types/{$created->id}", $body + ['intern_only' => true])
+            ->assertOk()->assertJsonPath('data.intern_only', true);
+        $this->as('sa')->putJson("/api/v1/leave-types/{$created->id}", $body + ['intern_only' => false])
+            ->assertOk()->assertJsonPath('data.intern_only', false);
+    }
+
+    public function test_in33_per_person_alert_days_override_the_company_value(): void
+    {
+        $id = $this->employeeId('intern');
+        // ครบ 2027-03-20 · บริษัทแจ้งเตือนก่อน 20 วัน = 2027-02-28 (ถึงแล้ววันนี้ 2027-03-01)
+        Employment::where('employee_id', $id)->update(['internship_start_date' => '2026-11-21', 'internship_end_date' => '2027-03-20']);
+        $this->assertCount(1, InternshipAlerts::due(now()));
+
+        // รายคนแจ้งเตือนก่อน 5 วัน = 2027-03-15 ยังไม่ถึง · ไม่อยู่ใน Dashboard
+        Employment::where('employee_id', $id)->update(['internship_alert_days' => 5]);
+        $this->assertCount(0, InternshipAlerts::due(now()));
+        $this->assertStringNotContainsString('internship-due', $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()->getContent());
+        $row = collect($this->as('hr')->getJson('/api/v1/probations/internships')->assertOk()->json('data'))->firstWhere('id', $id);
+        $this->assertSame(['2027-03-15', 5, 'in_progress'], [$row['alert_date'], $row['alert_days'], $row['state']]);
+
+        $this->travelTo(Carbon::parse('2027-03-15 08:00:00', 'Asia/Bangkok'));
+        $this->assertCount(1, InternshipAlerts::due(now()));
+    }
+
     public function test_in24_attendance_list_and_dashboard_flag_interns(): void
     {
         $intern = $this->employeeId('intern');

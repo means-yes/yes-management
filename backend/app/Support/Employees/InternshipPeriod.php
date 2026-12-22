@@ -26,13 +26,14 @@ class InternshipPeriod
     /**
      * วันสิ้นสุดที่ใช้งานจริง (ผู้ใช้สั่ง 21 ธ.ค. 2569): ค่าที่เก็บไว้ · ไม่มี (นักศึกษาฝึกงานที่เพิ่มก่อนมีระบบคำนวณ)
      * ให้ระบบคำนวณจากวันเริ่ม + จำนวนวันฝึกงานของบริษัท · ไม่รู้วันเริ่มหรือบริษัทยังไม่ตั้งจำนวนวัน = null
+     * $custom = HR กำหนดวันสิ้นสุดเอง (EMPLOYMENT.internship_end_mode = custom · 22 ธ.ค. 2569) วันสิ้นสุดว่าง = ยังไม่ทราบ ไม่คำนวณให้
      */
-    public static function effectiveEnd(CarbonInterface|string|null $stored, CarbonInterface|string|null $start, ?int $days): ?Carbon
+    public static function effectiveEnd(CarbonInterface|string|null $stored, CarbonInterface|string|null $start, ?int $days, bool $custom = false): ?Carbon
     {
         if ($stored !== null) {
             return Carbon::parse($stored)->startOfDay();
         }
-        if ($start === null || $days === null) {
+        if ($custom || $start === null || $days === null) {
             return null;
         }
 

@@ -429,6 +429,7 @@ function stripInternalLeaveTypeFields(item) {
     cert_required_days: item.cert_required_days,
     probation_exempt: Boolean(item.probation_exempt),
     counts_holidays: Boolean(item.counts_holidays),
+    intern_only: Boolean(item.intern_only),
   }
 }
 
@@ -571,6 +572,7 @@ export async function createLeaveType(payload) {
       cert_required_days: Number(payload.cert_required_days || 0),
       probation_exempt: Boolean(payload.probation_exempt),
       counts_holidays: Boolean(payload.counts_holidays),
+      intern_only: Boolean(payload.intern_only),
       in_use: false,
     }
     mockLeaveTypes = [...mockLeaveTypes, created]
@@ -604,6 +606,8 @@ export async function createLeaveType(payload) {
     cert_required_days: Number(payload.cert_required_days) > 0 ? Number(payload.cert_required_days) : null,
     probation_exempt: Boolean(payload.probation_exempt),
     counts_holidays: Boolean(payload.counts_holidays),
+    // เฉพาะนักศึกษาฝึกงาน (22 ธ.ค. 2569): Intern ยื่นได้เฉพาะประเภทนี้ และพนักงานอื่นยื่นไม่ได้
+    intern_only: Boolean(payload.intern_only),
   })
 }
 
@@ -635,6 +639,7 @@ export async function updateLeaveType(id, payload) {
       cert_required_days: Number(payload.cert_required_days || 0),
       probation_exempt: Boolean(payload.probation_exempt),
       counts_holidays: Boolean(payload.counts_holidays),
+      intern_only: Boolean(payload.intern_only),
     }
     mockLeaveTypes = mockLeaveTypes.map((item) => (item.id === numId ? updated : item))
     const clean = stripInternalLeaveTypeFields(updated)
@@ -667,6 +672,8 @@ export async function updateLeaveType(id, payload) {
     cert_required_days: Number(payload.cert_required_days) > 0 ? Number(payload.cert_required_days) : null,
     probation_exempt: Boolean(payload.probation_exempt),
     counts_holidays: Boolean(payload.counts_holidays),
+    // เฉพาะนักศึกษาฝึกงาน (22 ธ.ค. 2569): Intern ยื่นได้เฉพาะประเภทนี้ และพนักงานอื่นยื่นไม่ได้
+    intern_only: Boolean(payload.intern_only),
   })
 }
 

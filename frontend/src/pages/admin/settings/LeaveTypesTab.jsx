@@ -32,6 +32,7 @@ const EMPTY_LEAVE_FORM = {
   team_overlap_ok: 'true',
   probation_exempt: 'false',
   counts_holidays: 'false',
+  intern_only: 'false',
 }
 
 // ไม่มีเพดานรายปี เพดานนี้มาจากขนาดคอลัมน์ decimal(5,1) ใน Backend เท่านั้น (ผู้ใช้สั่ง 21 ธ.ค. 2569)
@@ -171,6 +172,7 @@ export default function LeaveTypesTab({ onSuccess }) {
       team_overlap_ok: row.team_overlap_ok ? 'true' : 'false',
       probation_exempt: row.probation_exempt ? 'true' : 'false',
       counts_holidays: row.counts_holidays ? 'true' : 'false',
+      intern_only: row.intern_only ? 'true' : 'false',
     })
     setFieldErrors({})
     setError(null)
@@ -233,6 +235,7 @@ export default function LeaveTypesTab({ onSuccess }) {
       team_overlap_ok: form.team_overlap_ok === 'true',
       probation_exempt: form.probation_exempt === 'true',
       counts_holidays: form.counts_holidays === 'true',
+      intern_only: form.intern_only === 'true',
     }
 
     setSaving(true)
@@ -278,9 +281,13 @@ export default function LeaveTypesTab({ onSuccess }) {
       key: 'name',
       label: t('settings.leaveColName'),
       render: (row) => (
-        <strong className="audit-cell-primary">
-          {getLeaveTypeDisplayName(row, lang, t)}
-        </strong>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <strong className="audit-cell-primary">
+            {getLeaveTypeDisplayName(row, lang, t)}
+          </strong>
+          {/* ป้ายสีม่วงแบบเดียวกับป้ายใต้ชื่อนักศึกษาฝึกงาน */}
+          {row.intern_only && <span className="intern-tag">{t('settings.leaveInternOnlyTag')}</span>}
+        </div>
       ),
     },
     {
@@ -605,6 +612,24 @@ export default function LeaveTypesTab({ onSuccess }) {
               >
                 <option value="false">{t('settings.leaveOptHolidaysWorkOnly')}</option>
                 <option value="true">{t('settings.leaveOptHolidaysInclude')}</option>
+              </SelectDropdown>
+            </FormField>
+
+            {/* ผู้ใช้ประเภทนี้ (22 ธ.ค. 2569): เฉพาะนักศึกษาฝึกงาน = Intern ยื่นได้เฉพาะประเภทนี้ และพนักงานอื่นยื่นไม่ได้ทันที */}
+            <FormField
+              label={t('settings.leaveFieldInternOnly')}
+              htmlFor={`${idPrefix}-intern-only`}
+              helperText={form.intern_only === 'true' ? t('settings.leaveInternOnlyWarn') : undefined}
+            >
+              <SelectDropdown
+                id={`${idPrefix}-intern-only`}
+                className="input-control"
+                value={form.intern_only}
+                onChange={(event) => handleFieldChange('intern_only', event.target.value)}
+                disabled={saving}
+              >
+                <option value="false">{t('settings.leaveOptInternOnlyNo')}</option>
+                <option value="true">{t('settings.leaveOptInternOnlyYes')}</option>
               </SelectDropdown>
             </FormField>
           </div>

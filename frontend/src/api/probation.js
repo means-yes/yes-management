@@ -17,6 +17,11 @@ export const PROBATION_ERROR_MESSAGES = {
   PROBATION_RULES_MISSING:
     'บริษัทนี้ยังไม่ได้ตั้งค่าจำนวนวันทดลองงาน กรุณาให้ Super admin ตั้งค่าที่หน้าตั้งค่าระบบ',
   CANNOT_DECIDE_SELF: 'ไม่สามารถบันทึกผลทดลองงานของตนเองได้',
+  // แก้ช่วงฝึกงานรายคน (22 ธ.ค. 2569)
+  INTERNSHIP_RULES_MISSING:
+    'บริษัทนี้ยังไม่ได้ตั้งจำนวนวันฝึกงาน กรุณาเลือกกำหนดวันสิ้นสุดเอง หรือให้ Super admin ตั้งค่าที่หน้าตั้งค่าระบบก่อน',
+  NOT_INTERN: 'แก้ช่วงฝึกงานได้เฉพาะนักศึกษาฝึกงาน',
+  EMPLOYEE_NOT_FOUND: 'ไม่พบข้อมูลพนักงานที่ต้องการ',
   PROBATION_INVALID_STAGE:
     'ไม่สามารถบันทึกผลประเมินในขั้นทดลองงานนี้ได้ กรุณารีเฟรชหน้าจอ',
   CSRF_TOKEN_MISMATCH: 'หน้าเว็บหมดอายุ กรุณารีเฟรชหน้าจอแล้วลองใหม่อีกครั้ง',
@@ -717,6 +722,26 @@ export async function listInternships({ company_id = '' } = {}) {
   const params = new URLSearchParams({ status: 'all' })
   if (company_id) params.set('company_id', String(company_id))
   return api.get(`/v1/probations/internships?${params.toString()}`)
+}
+
+/**
+ * แก้ช่วงฝึกงานรายคนจากแท็บนักศึกษาฝึกงาน (PUT /v1/probations/internships/{employeeId} · ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan IN32)
+ * body: internship_start_date · internship_end_mode ('auto' | 'custom') · internship_end_date (custom · ว่าง = ยังไม่ทราบ)
+ * internship_alert_days (ว่าง = ใช้ค่าบริษัท) · reason · คืน { data: แถวใหม่ในรูปแบบเดียวกับ listInternships, message }
+ */
+export async function updateInternship(employeeId, { internship_start_date, internship_end_mode, internship_end_date, internship_alert_days, reason } = {}) {
+  if (isDevMockEnabled) {
+    await delay()
+    return { data: null, message: 'บันทึกช่วงฝึกงานเรียบร้อยแล้ว' }
+  }
+  const alert = internship_alert_days === '' || internship_alert_days == null ? null : Number(internship_alert_days)
+  return api.put(`/v1/probations/internships/${Number(employeeId)}`, {
+    internship_start_date,
+    internship_end_mode,
+    internship_end_date: internship_end_mode === 'custom' ? internship_end_date || null : null,
+    internship_alert_days: alert,
+    reason: reason?.trim() || null,
+  })
 }
 
 export async function getProbationDetail(id) {
