@@ -157,6 +157,52 @@ export default function ApprovalsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
+
+  // ป้าย "ใหม่" (ผู้ใช้สั่ง 22 ธ.ค. 2569): คำขอที่ยื่นหลังการเปิดหน้านี้ครั้งก่อนของบัญชีนี้
+  // อ่านเวลาเปิดครั้งก่อนครั้งเดียวตอนเข้าหน้า แล้วบันทึกเวลานี้แทน กลับเข้ามาอีกครั้งป้ายของรายการที่เห็นแล้วจึงหายไป
+  // เก็บเฉพาะเวลาใน localStorage ไม่มีข้อมูลพนักงาน · เปิดครั้งแรกยังไม่มีเวลาอ้างอิงจึงไม่ติดป้าย
+  const lastSeenKey = user?.id ? `yes-approvals-last-seen:${user.id}` : null
+  const [previousSeenAt] = useState(() => {
+    if (!lastSeenKey) return null
+    try {
+      const value = Date.parse(window.localStorage.getItem(lastSeenKey) || '')
+      return Number.isNaN(value) ? null : value
+    } catch {
+      return null
+    }
+  })
+  useEffect(() => {
+    if (!lastSeenKey) return
+    try {
+      window.localStorage.setItem(lastSeenKey, new Date().toISOString())
+    } catch {
+      // โหมดส่วนตัวของบางเบราว์เซอร์เขียน localStorage ไม่ได้ · ไม่มีป้าย "ใหม่" แต่หน้ายังใช้งานได้
+    }
+  }, [lastSeenKey])
+  const isNewRequest = (r) => {
+    if (previousSeenAt === null || !r?.submitted_at) return false
+    const submitted = Date.parse(String(r.submitted_at).replace(' ', 'T'))
+    return !Number.isNaN(submitted) && submitted > previousSeenAt
+  }
+
+  // คำขอแก้เวลา: แยกเข้างาน / ออกงาน ให้เห็นชัดว่าเดิมเป็นอะไรและขอแก้เป็นอะไร (ผู้ใช้สั่ง 22 ธ.ค. 2569)
+  // ไม่มีเวลาเดิม = "ไม่มีบันทึก" · ไม่ขอแก้ช่องนั้น = "คงเดิม"
+  function timeCorrectionParts(d) {
+    return [
+      { key: 'in', label: t('approvals.checkInLabel'), from: d?.current_check_in, to: d?.new_check_in },
+      { key: 'out', label: t('approvals.checkOutLabel'), from: d?.current_check_out, to: d?.new_check_out },
+    ].map((p) => ({
+      ...p,
+      fromText: p.from ? displayTime(p.from) : t('approvals.noTimeRecorded'),
+      toText: p.to ? displayTime(p.to) : t('approvals.unchanged'),
+      changed: Boolean(p.to),
+    }))
+  }
+  function timeCorrectionSummary(d) {
+    return timeCorrectionParts(d)
+      .map((p) => (p.changed ? `${p.label} ${p.fromText} → ${p.toText}` : `${p.label} ${p.toText} (${p.fromText})`))
+      .join(' · ')
+  }
   const [toast, setToast] = useState(null)
 
   const [selected, setSelected] = useState(null)
@@ -261,9 +307,7 @@ export default function ApprovalsPage() {
       return [t('resignationApprovals.colEndDate') + ' ' + dateText, d.end_reason_label, d.note].filter(Boolean).join(' · ')
     }
     if (!d.work_date && !d.current_check_in && !d.new_check_in) return item?.reason || '-'
-    return `${formatDate(d.work_date)} · ${formatTime(d.current_check_in)}–${formatTime(d.current_check_out)} → ${
-      d.new_check_in ? formatTime(d.new_check_in) : t('approvals.unchanged')
-    }–${d.new_check_out ? formatTime(d.new_check_out) : t('approvals.unchanged')}`
+    return `${formatDate(d.work_date)} · ${timeCorrectionSummary(d)}`
   }
 
   useEffect(() => {
@@ -645,6 +689,7 @@ export default function ApprovalsPage() {
       render: (r) => (
         <div className="att-cell">
           <span className="att-cell__main">
+            {isNewRequest(r) && <span className="apr-new-badge">{t('approvals.newBadge')}</span>}
             {r.employee.name}
             {r.employee.is_own && (
               <>
@@ -683,6 +728,19 @@ export default function ApprovalsPage() {
               <span className="att-note">
                 {`${range} · ${leavePeriodLabel(d)} · ${leaveDaysLabel(d)}`}
               </span>
+            </div>
+          )
+        }
+        // คำขอแก้เวลา: วันที่ทำงานเป็นบรรทัดหลัก แล้วแยกเข้างาน / ออกงานคนละบรรทัด
+        if (r?.type === 'time_correction' && d?.work_date) {
+          return (
+            <div className="apr-summary">
+              <span className="apr-summary__main">{formatDate(d.work_date)}</span>
+              {timeCorrectionParts(d).map((p) => (
+                <span key={p.key} className="att-note">
+                  {p.changed ? `${p.label} ${p.fromText} → ${p.toText}` : `${p.label} ${p.toText} (${p.fromText})`}
+                </span>
+              ))}
             </div>
           )
         }
@@ -1182,24 +1240,27 @@ export default function ApprovalsPage() {
                         <dt>{t('approvals.workDateLabel')}</dt>
                         <dd>{formatDate(d.work_date)}</dd>
                       </div>
+                      {/* แยกเข้างาน / ออกงาน: เวลาเดิม → ขอแก้เป็น (ไม่ขอแก้ช่องนั้น = คงเดิม) */}
+                      {timeCorrectionParts(d).map((p) => (
+                        <div key={p.key} className="apr-leave-facts__row">
+                          <dt>{p.label}</dt>
+                          <dd>
+                            {p.changed ? (
+                              <>
+                                {t('approvals.timeFrom')} {p.fromText} → <strong>{p.toText}</strong>
+                              </>
+                            ) : (
+                              <>
+                                <strong>{p.toText}</strong> ({p.fromText})
+                              </>
+                            )}
+                          </dd>
+                        </div>
+                      ))}
                       <div className="apr-leave-facts__row">
-                        <dt>{t('approvals.origTimeLabel')}</dt>
+                        <dt>{t('approvals.origStatusLabel')}</dt>
                         <dd>
-                          {displayTime(d.current_check_in)} – {displayTime(d.current_check_out)}
-                          <span className="att-cell__sub apr-leave-facts__note">
-                            {d.current_status
-                              ? t(`attendance.status.${d.current_status}`)
-                              : t('approvals.noCheckIn')}
-                          </span>
-                        </dd>
-                      </div>
-                      <div className="apr-leave-facts__row">
-                        <dt>{t('approvals.requestedTime')}</dt>
-                        <dd>
-                          <strong>
-                            {d.new_check_in ? displayTime(d.new_check_in) : t('approvals.unchanged')} –{' '}
-                            {d.new_check_out ? displayTime(d.new_check_out) : t('approvals.unchanged')}
-                          </strong>
+                          {d.current_status ? t(`attendance.status.${d.current_status}`) : t('approvals.noCheckIn')}
                           <span className="att-cell__sub apr-leave-facts__note">{t('approvals.recalcNote')}</span>
                         </dd>
                       </div>

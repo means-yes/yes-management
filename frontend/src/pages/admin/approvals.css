@@ -368,7 +368,9 @@ button.apr-gate__item:focus-visible {
 .apr-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, var(--bg-sidebar) 55%, transparent);
+  /* ฉากหลังเดียวกับหน้าต่างอื่นของระบบ (ผู้ใช้สั่ง 22 ธ.ค. 2569) · เดิมผสมจาก --bg-sidebar ซึ่งโหมดสว่างเป็นสีขาว
+     หน้าเว็บด้านหลังจึงไม่ถูกหรี่และแข่งกับหน้าต่างรายละเอียด */
+  background: var(--bg-backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -384,6 +386,7 @@ button.apr-gate__item:focus-visible {
   max-width: 680px;
   max-height: 90vh;
   overflow-y: auto;
+  box-shadow: var(--shadow-lg);
   padding: 20px 22px;
   display: flex;
   flex-direction: column;
@@ -435,6 +438,24 @@ button.apr-gate__item:focus-visible {
 .apr-person__code {
   font-size: var(--text-sm);
   color: var(--text-muted);
+}
+
+/* ป้าย "ใหม่" ของคำขอที่ยื่นหลังการเปิดหน้าครั้งก่อน (ผู้ใช้สั่งให้เด่น 22 ธ.ค. 2569)
+   สีแดงทึบตัวอักษรขาวแบบเดียวกับตัวนับบนเมนู (.nav-item__badge) */
+.apr-new-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  margin-right: 6px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary);
+  color: var(--text-inverse);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
 }
 
 /* คอลัมน์รายละเอียดในตารางคำขอ: ชื่อประเภทลาตัวหนาสีหลัก บรรทัดล่างเป็นวันที่และจำนวนวันตัวเล็ก */
