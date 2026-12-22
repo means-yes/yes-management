@@ -437,6 +437,20 @@ button.apr-gate__item:focus-visible {
   color: var(--text-muted);
 }
 
+/* คอลัมน์รายละเอียดในตารางคำขอ: ชื่อประเภทลาตัวหนาสีหลัก บรรทัดล่างเป็นวันที่และจำนวนวันตัวเล็ก */
+.apr-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.apr-summary__main {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
 /* รายละเอียดคำขอทุกประเภท: กล่องประเภทคำขอ · ตารางข้อมูล · หัวข้อย่อย (ไฟล์แนบ เหตุผล ประวัติ)
    กรอบ 2px รอบด้านสีตามประเภทคำขอ ไม่ใช้เส้นหนาด้านหน้าและพื้นสี (ผู้ใช้สั่ง 21 ธ.ค. 2569)
    ใช้ร่วมกับหน้ารายละเอียดคำขอทรัพย์สิน (AssetApprovalsPanel) */
