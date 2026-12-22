@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 
 /**
  * เครื่องมือทดสอบ Feature 4: ลบการลงเวลาของวันที่ทดสอบ (ตามเวลา X-Dev-Now ถ้าส่งมา) ของผู้ใช้เอง เพื่อทดสอบ check in / out ซ้ำได้
- * ใช้ได้ตาม TestClock::allowedFor (local ทุกคน · เซิร์ฟเวอร์อื่นเฉพาะ Super admin · แก้ 16 ธ.ค. 2569) ผู้ไม่มีสิทธิ์ได้ 404 เหมือนไม่มี route
+ * ใช้ได้ตาม TestClock::allowedFor (เฉพาะ Super admin ทุก environment · แก้ 22 ธ.ค. 2569) ผู้ไม่มีสิทธิ์ได้ 404 เหมือนไม่มี route
  * บันทึก AUDIT_LOG ทุกครั้งที่ลบ เพราะบนเซิร์ฟเวอร์จริงเป็นการลบข้อมูลการลงเวลาจริง
  */
 class DevAttendanceController extends Controller

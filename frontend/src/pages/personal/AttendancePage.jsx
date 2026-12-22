@@ -78,6 +78,17 @@ function shiftIsoDate(iso, deltaDays) {
 
 const CALENDAR_OPEN_STORAGE_KEY = 'att_monthly_cal_open'
 
+/**
+ * ใส่ข้อมูลวันนี้ (สดกว่าประวัติ) ลงตารางวันที่ของปฏิทิน · วันนี้ยังไม่ check in แต่มีแถวอื่นอยู่แล้ว (เช่น วันลาที่อนุมัติ · test-plan ML1)
+ * คงแถวเดิมไว้ ไม่ให้ "ยังไม่ check in" ทับสถานะลา
+ */
+function putToday(rowByDate, today) {
+  if (!today?.work_date) return
+  const key = today.work_date.slice(0, 10)
+  if (today.status === 'not_checked_in' && rowByDate.has(key)) return
+  rowByDate.set(key, today)
+}
+
 function readSavedCalendarOpen() {
   try {
     return window.localStorage.getItem(CALENDAR_OPEN_STORAGE_KEY) === '1'
@@ -182,6 +193,8 @@ export default function AttendancePage() {
         status: '',
         page: 1,
         per_page: 31,
+        // วันลาที่อนุมัติแล้วแสดงเป็นสถานะ "ลา" ในปฏิทิน (test-plan ML1)
+        include_leaves: true,
       })
       setCalendarRows(res?.data || [])
     } catch {
@@ -194,6 +207,7 @@ export default function AttendancePage() {
           status: '',
           page: 1,
           per_page: 31,
+          include_leaves: true,
         })
         setPrevMonthRows(prevRes?.data || [])
       } catch {
@@ -306,9 +320,7 @@ export default function AttendancePage() {
     for (const r of calendarRows) {
       if (r.work_date) rowByDate.set(r.work_date.slice(0, 10), r)
     }
-    if (today?.work_date) {
-      rowByDate.set(today.work_date.slice(0, 10), today)
-    }
+    putToday(rowByDate, today)
     const eventsByDate = groupEventsByDate(calendarEvents.events)
 
     const cells = []
@@ -344,8 +356,8 @@ export default function AttendancePage() {
         }`
         if (rec.status === 'on_leave') {
           cls = 'leave'
-          tip = `${dateStr} · ${t('attendance.status.on_leave')}`
-          tags = [{ cls: 't-leave', icon: 'leave', tip: t('attendance.status.on_leave') }]
+          tip = `${dateStr} · ${t('attendance.status.on_leave')}${rec.leave_type ? ` (${rec.leave_type})` : ''}`
+          tags = [{ cls: 't-leave', icon: 'leave', tip: rec.leave_type || t('attendance.status.on_leave') }]
         } else if (rec.status === 'absent' || rec.status === 'absent_half_morning') {
           const isHalf = rec.status === 'absent_half_morning'
           // ขาดครึ่งเช้า = ส้ม (half) · ขาดงาน = แดง (bad) ไล่ระดับต่อจากเหลืองของสาย (21 ธ.ค. 2569)
@@ -430,9 +442,7 @@ export default function AttendancePage() {
     for (const r of calendarRows) {
       if (r.work_date) rowByDate.set(r.work_date.slice(0, 10), r)
     }
-    if (today?.work_date) {
-      rowByDate.set(today.work_date.slice(0, 10), today)
-    }
+    putToday(rowByDate, today)
     const eventsByDate = groupEventsByDate(calendarEvents.events)
 
     const items = []
@@ -459,7 +469,7 @@ export default function AttendancePage() {
         if (rec.status === 'on_leave') {
           cls = 'wk-leave'
           lbl = t('checkInCard.weekLeave')
-          tip = `${dateStr} · ${t('attendance.status.on_leave')}`
+          tip = `${dateStr} · ${t('attendance.status.on_leave')}${rec.leave_type ? ` (${rec.leave_type})` : ''}`
         } else if (rec.status === 'absent') {
           cls = 'wk-bad'
           lbl = t('checkInCard.weekAbsent')

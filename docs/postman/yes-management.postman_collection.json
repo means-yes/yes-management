@@ -8527,7 +8527,7 @@
                 }
               ]
             },
-            "description": "ทุก role · เรียงวันล่าสุดก่อน พร้อมคำขอแก้เวลาของแต่ละวัน · meta.year_summary: late_count (ยอดสายสะสมทั้งปี ไม่รวมที่ยกเว้น ไม่จำกัด), converted_absences (ทุก late_count_limit ครั้งนับขาดครึ่งเช้า 1 ครั้ง), remainder, absent_half_morning, total_half_morning_absences"
+            "description": "ทุก role · เรียงวันล่าสุดก่อน พร้อมคำขอแก้เวลาของแต่ละวัน · meta.year_summary: late_count (ยอดสายสะสมทั้งปี ไม่รวมที่ยกเว้น ไม่จำกัด), converted_absences (ทุก late_count_limit ครั้งนับขาดครึ่งเช้า 1 ครั้ง), remainder, absent_half_morning, total_half_morning_absences · meta.leave_days (test-plan ML1): วันลาที่อนุมัติแล้วรายวันของปี/เดือนที่ดู [{ date, leave_request_id, leave_type, period, start_time, end_time }] ข้ามวันหยุดตามปฏิทินของพนักงาน (ยกเว้นประเภทที่นับรวมวันหยุด) ไม่ส่งเหตุผลการลา"
           },
           "response": []
         },
@@ -8949,7 +8949,7 @@
                 "reset-today"
               ]
             },
-            "description": "เครื่องมือทดสอบเวลา (16 ธ.ค. 2569 · test-plan L19) · APP_ENV=local ทุกคน · เซิร์ฟเวอร์อื่นรวม production เฉพาะ Super admin (role อื่น 404) · ลบการลงเวลาของวันที่ทดสอบของผู้เรียกเอง และบันทึก AUDIT_LOG · throttle 30 ครั้ง/นาที · ผู้มีสิทธิ์ส่ง header X-Dev-Now (Y-m-d H:i:s) กับ endpoint ลงเวลาใน F04 ได้เพื่อจำลองเวลาเซิร์ฟเวอร์ · รูปแบบผิด 422 INVALID_TEST_TIME · ตอบ { message, data: { date, deleted } }"
+            "description": "เครื่องมือทดสอบเวลา (16 ธ.ค. 2569 · test-plan L19) · เฉพาะ Super admin ทุก environment รวม APP_ENV=local (22 ธ.ค. 2569 · role อื่น 404) · ลบการลงเวลาของวันที่ทดสอบของผู้เรียกเอง และบันทึก AUDIT_LOG · throttle 30 ครั้ง/นาที · ผู้มีสิทธิ์ส่ง header X-Dev-Now (Y-m-d H:i:s) กับ endpoint ลงเวลาใน F04 ได้เพื่อจำลองเวลาเซิร์ฟเวอร์ · รูปแบบผิด 422 INVALID_TEST_TIME · ตอบ { message, data: { date, deleted } }"
           },
           "response": []
         },
@@ -8987,7 +8987,7 @@
                 "purge"
               ]
             },
-            "description": "Super admin เท่านั้น (role อื่น 403 FORBIDDEN) · ใช้ได้ทุกเซิร์ฟเวอร์ · throttle 10 ครั้ง/นาที · date_from, date_to บังคับ (YYYY-MM-DD) เว้นแต่ส่ง all_dates = true (ทุกช่วงเวลา) · company_id เว้นว่าง = ทุกบริษัท · ตัวกรองเพิ่ม (test-plan AP5–AP7): statuses [on_time, late, absent_half_morning] · employee_ids [id พนักงาน] · types [attendances, time_corrections, early_leave_requests] (ว่าง = ทั้งหมด · มี attendances แล้ว time_corrections รวมเสมอ) · dry_run = true คืนจำนวน attendances, time_corrections, early_leave_requests โดยไม่ลบ · การลบจริงส่ง confirm = true (ไม่ส่ง 422 VALIDATION_FAILED) · ลบจริงทุกสถานะพร้อมคำขอแก้เวลา คำขอออกก่อนเวลาของช่วงนั้น และ APPROVAL_LOG ของคำขอเหล่านั้น · บันทึก AUDIT_LOG ATTENDANCE action delete 1 รายการ (target_id 0) · ย้อนกลับไม่ได้ ให้เรียก dry_run ก่อนเสมอ",
+            "description": "Super admin เท่านั้น (role อื่น 403 FORBIDDEN) · ใช้ได้ทุกเซิร์ฟเวอร์ · throttle 10 ครั้ง/นาที · date_from, date_to บังคับ (YYYY-MM-DD) เว้นแต่ส่ง all_dates = true (ทุกช่วงเวลา) · company_id เว้นว่าง = ทุกบริษัท · ตัวกรองเพิ่ม (test-plan AP5–AP7): statuses [on_time, late, absent_half_morning] · employee_ids [id พนักงาน] · types [attendances, time_corrections, early_leave_requests] (ว่าง = ทั้งหมด · มี attendances แล้ว time_corrections รวมเสมอ) · dry_run = true คืนจำนวน attendances, time_corrections, early_leave_requests โดยไม่ลบ · การลบจริงส่ง confirm = true (ไม่ส่ง 422 VALIDATION_FAILED) · ลบจริงทุกสถานะพร้อมคำขอแก้เวลา คำขอออกก่อนเวลาของช่วงนั้น และ APPROVAL_LOG ของคำขอเหล่านั้น · บันทึก AUDIT_LOG ATTENDANCE action delete 1 รายการ (target_id 0) · ลบการลงเวลาโดยไม่กรองสถานะ บันทึก ATTENDANCE_PURGE_RANGE ให้ช่วงนั้นไม่นับขาดงาน (test-plan AP8–AP10 · วันที่สิ้นสุดไม่เกินวันที่ล้าง) · response และ dry_run ส่ง absence_range { from, to } หรือ null · statuses เพิ่ม absent (ไม่นับขาดงานในช่วง) และ leave (ลบใบลา) · types เพิ่ม leave_requests: ลบใบลาทุกสถานะที่มีวันในช่วงทั้งใบ ใบที่อนุมัติแล้วคืนโควตา (test-plan AP11) · response มี leave_requests · ย้อนกลับไม่ได้ ให้เรียก dry_run ก่อนเสมอ",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"date_from\": \"2027-03-01\",\n  \"date_to\": \"2027-03-05\",\n  \"company_id\": 1,\n  \"dry_run\": true\n}",

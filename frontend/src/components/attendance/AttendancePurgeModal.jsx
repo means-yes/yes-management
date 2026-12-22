@@ -6,8 +6,9 @@ import { formatDate } from '../../pages/attendanceFormat.js'
 import { formatEmployeeDisplayName } from '../../utils/employeeName.js'
 import { DateInput, ErrorMessage, FormField, SelectDropdown } from '../common/index.js'
 
-const STATUS_OPTIONS = ['on_time', 'late', 'absent_half_morning']
-const TYPE_OPTIONS = ['attendances', 'time_corrections', 'early_leave_requests']
+// ขาดงาน = ช่วงนี้ไม่นับขาดงาน · ลา = ลบใบลา (เพิ่ม 22 ธ.ค. 2569 · test-plan AP11)
+const STATUS_OPTIONS = ['on_time', 'late', 'absent_half_morning', 'absent', 'leave']
+const TYPE_OPTIONS = ['attendances', 'time_corrections', 'early_leave_requests', 'leave_requests']
 
 /**
  * ล้างข้อมูลการลงเวลา (Feature 4 · Super admin เท่านั้น · 17 ธ.ค. 2569)
@@ -94,7 +95,13 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
     setEmployeeQuery('')
     setEmployeeResults([])
   }
-  const total = preview ? preview.attendances + preview.time_corrections + preview.early_leave_requests : 0
+  const total = preview
+    ? preview.attendances + preview.time_corrections + preview.early_leave_requests + (preview.leave_requests || 0)
+    : 0
+  // ลบการลงเวลาโดยไม่กรองสถานะ Backend บันทึกช่วงที่ไม่นับขาดงาน (absence_range · 22 ธ.ค. 2569 test-plan AP8–AP10)
+  // จึงกดล้างได้แม้ไม่มีแถวให้ลบ เช่น ช่วงที่เคยล้างไปแล้วแต่ยังแสดงขาดงาน
+  const absenceRange = preview?.absence_range || null
+  const canPurge = total > 0 || Boolean(absenceRange)
   const confirmMatches = confirmText.trim() === confirmWord
 
   useEffect(() => {
@@ -154,7 +161,7 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
 
   async function handleSubmit(event) {
     event.preventDefault()
-    if (!rangeReady || !confirmMatches || total === 0) return
+    if (!rangeReady || !confirmMatches || !canPurge) return
     setSubmitError(null)
     setSubmitting(true)
     try {
@@ -338,6 +345,16 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
                   <span>
                     <strong>{t('adminAttendance.purge.countEarlyLeaves')}</strong> {preview.early_leave_requests}
                   </span>
+                  <span>
+                    <strong>{t('adminAttendance.purge.countLeaves')}</strong> {preview.leave_requests || 0}
+                  </span>
+                  {absenceRange && (
+                    <span>
+                      {absenceRange.from
+                        ? t('adminAttendance.purge.absenceNote', { from: formatDate(absenceRange.from), to: formatDate(absenceRange.to) })
+                        : t('adminAttendance.purge.absenceNoteAll', { to: formatDate(absenceRange.to) })}
+                    </span>
+                  )}
                 </>
               )}
             </div>
@@ -354,7 +371,7 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
                 value={confirmText}
                 autoComplete="off"
                 placeholder={confirmWord}
-                disabled={submitting || total === 0}
+                disabled={submitting || !canPurge}
                 onChange={(e) => setConfirmText(e.target.value)}
               />
             </FormField>
@@ -367,7 +384,7 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
             <button
               type="submit"
               className="att-btn att-btn--danger"
-              disabled={submitting || previewLoading || !rangeReady || !confirmMatches || total === 0}
+              disabled={submitting || previewLoading || !rangeReady || !confirmMatches || !canPurge}
             >
               {submitting ? t('common.processing') : t('adminAttendance.purge.confirmBtn')}
             </button>

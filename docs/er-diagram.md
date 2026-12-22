@@ -451,7 +451,7 @@
 
 EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อมูลรอบปัจจุบัน ส่วน `EMPLOYEE_ORG.start_date` ต้องตรงกับ `start_date` ของรอบที่ `end_date` เป็น NULL
 
-### หมวด D · ลงเวลาและการลา (8 ตาราง)
+### หมวด D · ลงเวลาและการลา (9 ตาราง · ATTENDANCE\_PURGE\_RANGE เพิ่ม 22 ธ.ค.)
 
 #### ATTENDANCE · หมวด D
 
@@ -588,6 +588,20 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | action | varchar | approve / reject / ask\_reason | approve |
 | comment | text | ความเห็น · NULL ได้ | อนุมัติ |
 | acted\_at | timestamp | DEFAULT now() | 2027-03-09 16:20 |
+
+#### ATTENDANCE\_PURGE\_RANGE · หมวด D **(เพิ่ม 22 ธ.ค.)**
+
+*ช่วงที่ Super admin ล้างข้อมูลการลงเวลา วันในช่วงนี้ไม่นับขาดงานทั้งวัน (test-plan AP8–AP10)*
+
+| Column / Field | Type | Constraint / Notes | Example |
+| --- | --- | --- | --- |
+| id | int | PRIMARY KEY | 1 |
+| company\_id | int | FK → COMPANY cascadeOnDelete · NULL = ทุกบริษัท | 1 |
+| employee\_ids | json | id พนักงานที่เลือกตอนล้าง · NULL = ทุกคน | [12, 15] |
+| date\_from | date | NULL = ตั้งแต่แรก (ล้างทุกช่วงเวลา) | 2027-03-01 |
+| date\_to | date | ไม่เกินวันที่ล้าง วันหลังจากนั้นยังนับขาดงาน · index | 2027-03-05 |
+| purged\_by | int | FK → USER\_ACCOUNT nullOnDelete · NULL ได้ | 1 |
+| purged\_at | timestamp | เวลาที่ล้าง | 2027-03-10 10:00 |
 
 ### หมวด E · ทรัพย์สิน แจ้งเตือน ประวัติระบบ และรายงาน (7 ตาราง)
 
@@ -817,6 +831,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้แก้สัญชาติและระบุสัญชาติของชาวต่างชาติได้ EMPLOYEE_PROFILE เพิ่ม `nationality` (varchar 100 NULL · คนไทยเป็น NULL) · migration `2026_12_22_110000_add_nationality_to_employee_profiles` (test-plan E13)
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้กำหนดวันสิ้นสุดการฝึกงานรายคนได้ และเว้นว่างไว้ได้หากยังไม่ทราบ EMPLOYMENT เพิ่ม `internship_end_mode` (varchar 10 · default `auto` แถวเดิมทำงานเหมือนเดิม · `custom` + `internship_end_date` NULL = ยังไม่ทราบ ไม่คำนวณจากจำนวนวันของบริษัทและไม่แจ้งเตือน) · migration `2026_12_22_120000_add_internship_end_mode_to_employments` (test-plan IN26–IN30)
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้แก้ช่วงฝึกงานรายคนได้ที่หน้าทดลองงาน EMPLOYMENT เพิ่ม `internship_alert_days` (smallint unsigned NULL · จำนวนวันแจ้งเตือนก่อนครบกำหนดรายคน NULL = ใช้ `SYSTEM_SETTING.internship_alert_days` ของบริษัท) · ไม่มีตารางใหม่ แปลงพนักงานทดลองงานเป็นนักศึกษาฝึกงานใช้วันเริ่มจาก PROBATION ของรอบการจ้าง · migration `2026_12_22_130000_add_internship_alert_days_to_employments` (test-plan IN31–IN33)
+- เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้ช่วงที่ล้างข้อมูลการลงเวลาไม่นับขาดงาน (เดิมหลังล้าง วันเหล่านั้นกลายเป็นขาดงานทั้งช่วงเพราะขาดงานคำนวณจากการไม่มีการลงเวลา) เพิ่มตาราง ATTENDANCE\_PURGE\_RANGE ในหมวด D (รวมเป็น 40 ตาราง) · ไม่แตะข้อเสนอ จ.1 ข้อ A1 (ยังไม่เพิ่ม `absent` ใน ATTENDANCE) · migration `2026_12_22_150000_create_attendance_purge_ranges_table` (test-plan AP8–AP10)
 - เพิ่ม (21 ธ.ค.): ผู้ใช้สั่งให้ตัวเลขบนเมนูข้อเสนอแนะหายเมื่อเปิดอ่าน เพิ่มตาราง FEEDBACK_POST_READ ในหมวด F (รวมเป็น 39 ตาราง) · นับเฉพาะกระทู้ open ที่บัญชีนั้นยังไม่เคยเปิด อ่านแล้วไม่นับอีกแม้มีคำตอบใหม่ · ผู้ตั้งกระทู้ถือว่าอ่านแล้ว · กระทู้เดิมทั้งหมดถือว่าทุกบัญชีอ่านแล้ว · migration `2026_12_21_120000_create_feedback_post_reads_table`
 
 ภาพรายหมวด A–E ในเอกสารต้นฉบับอัปเดตเป็น 32 ตารางแล้ว (3 ธ.ค.) เหลือภาพรวมทั้งระบบที่ยังเป็นฉบับ 29 ตาราง

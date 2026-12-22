@@ -423,6 +423,35 @@ class AttendanceTest extends EmployeeTestCase
         $this->assertSame(['2027-03-04'], array_column($this->as('hr')->getJson('/api/v1/attendances?all=1&date_from=2027-03-01&date_to=2027-03-04')->json('meta.leaves'), 'work_date'));
     }
 
+    /** ML1 ประวัติของตนเองส่งวันลาที่อนุมัติแล้วรายวัน ให้ปฏิทินหน้าลงเวลาแสดงสถานะ "ลา" */
+    public function test_ml1_own_history_sends_approved_leave_days_for_calendar(): void
+    {
+        $this->at('2027-03-10 12:00:00');
+        $type = LeaveType::create(['name' => 'ลาทดสอบ', 'name_en' => 'Test leave', 'default_days' => 10, 'max_days' => 10, 'counts_holidays' => false, 'team_overlap_ok' => true, 'probation_exempt' => true, 'intern_only' => false]);
+        $leave = fn (string $key, string $start, string $end, string $status, string $period = 'full') => LeaveRequest::forceCreate([
+            'employee_id' => $this->employeeId($key), 'leave_type_id' => $type->id, 'start_date' => $start, 'end_date' => $end,
+            'period' => $period, 'days' => 1, 'reason' => 'ทดสอบ', 'status' => $status,
+        ]);
+        // พฤ. 4 – จ. 8 มี.ค. อนุมัติ (ข้ามเสาร์-อาทิตย์) · ครึ่งเช้า 10 มี.ค. · ใบรออนุมัติ ถูกปฏิเสธ และของคนอื่นไม่แสดง · ลาข้ามปีตัดเฉพาะปีที่ดู
+        $leave('emp', '2027-03-04', '2027-03-08', LeaveRequest::APPROVED);
+        $leave('emp', '2027-03-10', '2027-03-10', LeaveRequest::APPROVED, 'am');
+        $leave('emp', '2027-03-15', '2027-03-15', LeaveRequest::PENDING);
+        $leave('emp', '2027-03-16', '2027-03-16', LeaveRequest::REJECTED);
+        $leave('lead', '2027-03-09', '2027-03-09', LeaveRequest::APPROVED);
+        $leave('emp', '2026-12-31', '2027-01-01', LeaveRequest::APPROVED);
+
+        $days = $this->as('emp')->getJson('/api/v1/attendances/me?year=2027')->assertOk()->json('meta.leave_days');
+        $this->assertSame(['2027-01-01', '2027-03-04', '2027-03-05', '2027-03-08', '2027-03-10'], array_column($days, 'date'));
+        $this->assertSame(['ลาทดสอบ', 'full'], [$days[1]['leave_type'], $days[1]['period']]);
+        $this->assertSame('am', $days[4]['period']);
+        // ไม่ส่งเหตุผลการลา
+        $this->assertArrayNotHasKey('reason', $days[1]);
+
+        // กรองเดือน: ได้เฉพาะวันในเดือนนั้น · ไม่มีใบลา = รายการว่าง
+        $this->assertSame(['2027-01-01'], array_column($this->as('emp')->getJson('/api/v1/attendances/me?year=2027&month=1')->json('meta.leave_days'), 'date'));
+        $this->as('hr')->getJson('/api/v1/attendances/me?year=2027')->assertOk()->assertJsonCount(0, 'meta.leave_days');
+    }
+
     public function test_ab1_admin_list_includes_full_day_absences_without_any_attendance(): void
     {
         // จ. 1 มี.ค. 2027 วันหยุดในปฏิทินของ emp · พ. 10 มี.ค. 12:00 = วันนี้ก่อนเวลาเลิกงาน 18:30
@@ -652,9 +681,9 @@ class AttendanceTest extends EmployeeTestCase
 
     // ---------- เครื่องมือทดสอบตอนพัฒนา ----------
 
-    public function test_dev_time_header_is_ignored_outside_local(): void
+    public function test_l9_dev_time_header_is_ignored_for_non_super_admin_even_on_local(): void
     {
-        // L9: นอก APP_ENV=local role อื่นนอกจาก Super admin ห้ามกำหนดเวลาเอง
+        // L9: role อื่นนอกจาก Super admin ห้ามกำหนดเวลาเองทุก environment
         $this->at('2027-03-01 09:35:00');
         $this->checkIn(body: [])->assertCreated()->assertJsonPath('data.status', 'late');
         foreach (['emp', 'lead', 'hr', 'admin'] as $key) {
@@ -667,6 +696,16 @@ class AttendanceTest extends EmployeeTestCase
             ->assertCreated()->assertJsonPath('data.status', 'late');
         $this->as('hr')->withHeader('X-Dev-Now', 'ไม่ใช่เวลา')->getJson('/api/v1/attendances/today')
             ->assertOk()->assertJsonPath('meta.test_tools', false)->assertJsonPath('meta.server_time', '2027-03-01T09:35:00+07:00');
+
+        // 22 ธ.ค. 2569: APP_ENV=local ก็ใช้ได้เฉพาะ Super admin (เดิม local ทุกคน)
+        // ตรวจด้วย GET เพราะ local เปิดการตรวจ CSRF ของ POST ในเทสต์ (reset ใช้ TestClock::allowedFor ตัวเดียวกัน)
+        $this->app['env'] = 'local';
+        foreach (['emp', 'lead', 'hr', 'admin'] as $key) {
+            $this->as($key)->withHeader('X-Dev-Now', '2027-03-01 08:45:00')->getJson('/api/v1/attendances/today')
+                ->assertOk()->assertJsonPath('meta.test_tools', false)->assertJsonPath('meta.server_time', '2027-03-01T09:35:00+07:00');
+        }
+        $this->as('sa')->getJson('/api/v1/attendances/today')->assertOk()->assertJsonPath('meta.test_tools', true);
+        $this->assertSame(2, Attendance::count());
     }
 
     public function test_l19_super_admin_can_use_test_clock_and_reset_outside_local(): void
@@ -709,18 +748,25 @@ class AttendanceTest extends EmployeeTestCase
         // เรียก middleware ตรง เพราะเปลี่ยนทั้งแอปเป็น local จะเปิดการตรวจ CSRF ของคำขอทดสอบ
         $this->app['env'] = 'local';
         $this->at('2027-03-01 12:00:00');
-        $request = Request::create('/api/v1/attendances/check-in', 'POST', server: ['HTTP_X_DEV_NOW' => '2027-03-01 09:30:01']);
+        // 22 ธ.ค. 2569: local ก็ใช้ได้เฉพาะ Super admin
+        $seenAs = function (string $key): ?string {
+            $request = Request::create('/api/v1/attendances/check-in', 'POST', server: ['HTTP_X_DEV_NOW' => '2027-03-01 09:30:01']);
+            $request->setUserResolver(fn () => $this->users[$key]);
+            $seen = null;
+            (new DevTimeTravel)->handle($request, function () use (&$seen) {
+                $seen = now()->format('Y-m-d H:i:s');
 
-        $seen = null;
-        (new DevTimeTravel)->handle($request, function () use (&$seen) {
-            $seen = now()->format('Y-m-d H:i:s');
+                return response()->noContent();
+            });
 
-            return response()->noContent();
-        });
+            return $seen;
+        };
 
-        $this->assertSame('2027-03-01 09:30:01', $seen);
+        $this->assertSame('2027-03-01 09:30:01', $seenAs('sa'));
         // คืนเวลาที่ตรึงไว้หลังจบคำขอ
         $this->assertSame('2027-03-01 12:00:00', now()->format('Y-m-d H:i:s'));
+        // role อื่นส่ง header มาก็ถูกละเลย
+        $this->assertSame('2027-03-01 12:00:00', $seenAs('emp'));
     }
 
     // ---------- check out ----------

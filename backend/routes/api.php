@@ -170,7 +170,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     });
 
     // Feature 4 · เครื่องมือทดสอบเวลา: ล้างการลงเวลาของวันที่ทดสอบของตนเอง (16 ธ.ค. 2569 ลงทะเบียนทุกเซิร์ฟเวอร์
-    // แต่ controller ตรวจ TestClock::allowedFor: local ทุกคน · เซิร์ฟเวอร์อื่นเฉพาะ Super admin · ผู้ไม่มีสิทธิ์ได้ 404)
+    // แต่ controller ตรวจ TestClock::allowedFor: เฉพาะ Super admin ทุก environment · ผู้ไม่มีสิทธิ์ได้ 404)
     Route::middleware(['auth:sanctum', 'account.active', DevTimeTravel::class, 'throttle:30,1'])->group(function () {
         Route::post('/dev/attendances/reset-today', [DevAttendanceController::class, 'reset'])->name('dev.attendances.reset');
     });
