@@ -453,7 +453,8 @@
 .ast-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, var(--bg-sidebar) 55%, transparent);
+  /* ฉากหลังเดียวกับหน้าต่างอื่น (22 ธ.ค. 2569) · เดิมผสมจาก --bg-sidebar ซึ่งโหมดสว่างเป็นสีขาว หน้าด้านหลังจึงไม่ถูกหรี่ */
+  background: var(--bg-backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -469,6 +470,7 @@
   max-width: 560px;
   max-height: 90vh;
   overflow-y: auto;
+  box-shadow: var(--shadow-lg);
   padding: 20px 22px;
   display: flex;
   flex-direction: column;

@@ -1015,6 +1015,13 @@ export default {
       askReasonLabel: 'สิ่งที่ต้องการให้ชี้แจง',
     },
     unchanged: 'คงเดิม',
+    // คำขอแก้เวลาแยกเข้างาน / ออกงาน และป้ายคำขอใหม่ (22 ธ.ค. 2569)
+    checkInLabel: 'เวลาเข้างาน',
+    checkOutLabel: 'เวลาออกงาน',
+    noTimeRecorded: 'ไม่มีบันทึก',
+    timeFrom: 'เดิม',
+    origStatusLabel: 'สถานะเดิม',
+    newBadge: 'ใหม่',
     deniedBadge: 'ไม่มีสิทธิ์เข้าถึงหน้านี้',
     deniedTitle: 'บทบาทปัจจุบันไม่มีสิทธิ์อนุมัติคำขอ',
     deniedDesc: 'บัญชีนี้ไม่มีคำขอที่ต้องพิจารณาอนุมัติ',
