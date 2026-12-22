@@ -3,12 +3,14 @@ import { convertEmployeeType, normalizeEmployeeError } from '../../api/employees
 import { DateInput, ErrorMessage, FormField, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { calculateInternshipDuration, internshipEndDate } from '../../utils/internshipDuration.js'
+import { formatDate } from '../attendanceFormat.js'
 
 const todayInBangkok = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' })
 
 /**
  * แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน หรือแปลงกลับเป็นพนักงานประจำ (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN11–IN14)
  * แปลงเป็นนักศึกษาฝึกงาน: วันเริ่มฝึกงานนับจากวันที่แปลง (ค่าเริ่มต้นวันนี้) วันสิ้นสุดคำนวณอัตโนมัติจากจำนวนวันฝึกงานของบริษัท
+ * หรือเลือกกำหนดเอง (22 ธ.ค. 2569 · IN28) เลือกวันเอง หรือเว้นว่างไว้ถ้ายังไม่ทราบ
  * Backend เปลี่ยน role ของบัญชี (Employee ↔ Intern) พร้อมกัน และตรวจเงื่อนไข (role อื่น หัวหน้าทีม ใบลาค้าง) แล้วส่งข้อความกลับมา
  */
 export default function ConvertEmployeeTypeDialog({
@@ -40,8 +42,13 @@ function ConvertEmployeeTypeDialogContent({ employee, companySettings, regularTy
   const panelRef = useRef(null)
   const toIntern = !employee.employment?.is_intern
 
-  const [startDate, setStartDate] = useState(todayInBangkok)
+  // พนักงานทดลองงาน: เริ่มฝึกงานจากวันเริ่มรอบทดลองงาน เพื่อนับเวลาที่ทดลองงานไปแล้วต่อ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · IN31) แก้ได้
+  const probationStart = employee.employment?.probation_start_date || ''
+  const [startDate, setStartDate] = useState(() => probationStart || todayInBangkok())
   const [employmentType, setEmploymentType] = useState('unpaid')
+  // วันสิ้นสุดการฝึกงาน (22 ธ.ค. 2569): auto = ตามจำนวนวันของบริษัท · custom = เลือกเอง ว่างได้ (ยังไม่ทราบ แก้ทีหลังที่หน้ารายละเอียด)
+  const [endMode, setEndMode] = useState('auto')
+  const [customEnd, setCustomEnd] = useState('')
   const [employeeType, setEmployeeType] = useState(regularTypeOptions[0] || '')
   const [reason, setReason] = useState('')
   const [saving, setSaving] = useState(false)
@@ -58,9 +65,11 @@ function ConvertEmployeeTypeDialogContent({ employee, companySettings, regularTy
   }, [saving, onCancel])
 
   const days = companySettings?.internship_days
-  const endDate = toIntern ? internshipEndDate(startDate, days) : ''
+  const custom = endMode === 'custom'
+  const endDate = toIntern ? (custom ? customEnd : internshipEndDate(startDate, days)) : ''
   const duration = endDate ? calculateInternshipDuration(startDate, endDate, lang) : null
-  const missingDays = toIntern && companySettings && days == null
+  // บริษัทยังไม่ตั้งจำนวนวันฝึกงาน: แบบตามค่าบริษัทแปลงไม่ได้ แต่แบบกำหนดเองแปลงได้
+  const missingDays = toIntern && !custom && companySettings && days == null
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -71,7 +80,14 @@ function ConvertEmployeeTypeDialogContent({ employee, companySettings, regularTy
       const response = await convertEmployeeType(
         employee.id,
         toIntern
-          ? { to: 'intern', internship_start_date: startDate, employment_type: employmentType, reason }
+          ? {
+              to: 'intern',
+              internship_start_date: startDate,
+              internship_end_mode: endMode,
+              internship_end_date: custom ? customEnd : null,
+              employment_type: employmentType,
+              reason,
+            }
           : { to: 'regular', employee_type: employeeType, reason },
       )
       onConverted?.(response)
@@ -117,7 +133,11 @@ function ConvertEmployeeTypeDialogContent({ employee, companySettings, regularTy
             <FormField
               label={t('employees.convert.startDate')}
               htmlFor={`${baseId}-start`}
-              helperText={t('employees.convert.startDateHelper')}
+              helperText={
+                probationStart
+                  ? t('employees.convert.startDateProbationHelper', { date: formatDate(probationStart) })
+                  : t('employees.convert.startDateHelper')
+              }
               error={fieldErrors.internship_start_date}
             >
               <DateInput
@@ -140,18 +160,43 @@ function ConvertEmployeeTypeDialogContent({ employee, companySettings, regularTy
               </SelectDropdown>
             </FormField>
 
+            <FormField label={t('employees.internshipEnd.mode')} htmlFor={`${baseId}-end-mode`}>
+              <SelectDropdown
+                id={`${baseId}-end-mode`}
+                className="input-control"
+                value={endMode}
+                onChange={(event) => setEndMode(event.target.value)}
+              >
+                <option value="auto">{t('employees.internshipEnd.modeAuto')}</option>
+                <option value="custom">{t('employees.internshipEnd.modeCustom')}</option>
+              </SelectDropdown>
+            </FormField>
+
             <FormField
               label={t('employees.createForm.internshipEndDate')}
               htmlFor={`${baseId}-end`}
+              error={fieldErrors.internship_end_date}
               helperText={
-                missingDays
-                  ? t('employees.createForm.internshipDaysMissing')
-                  : endDate
-                    ? `${t('employees.createForm.internshipEndAutoHelper', { days })}${duration ? ` · ${duration.label}` : ''}`
-                    : undefined
+                custom
+                  ? `${t('employees.internshipEnd.customHelper')}${duration ? ` · ${duration.label}` : ''}`
+                  : missingDays
+                    ? t('employees.createForm.internshipDaysMissing')
+                    : endDate
+                      ? `${t('employees.createForm.internshipEndAutoHelper', { days })}${duration ? ` · ${duration.label}` : ''}`
+                      : undefined
               }
             >
-              <DateInput id={`${baseId}-end`} value={endDate} disabled onChange={() => {}} />
+              {custom ? (
+                <DateInput
+                  id={`${baseId}-end`}
+                  value={customEnd}
+                  min={startDate || undefined}
+                  onChange={(event) => setCustomEnd(event.target.value)}
+                  aria-invalid={Boolean(fieldErrors.internship_end_date)}
+                />
+              ) : (
+                <DateInput id={`${baseId}-end`} value={endDate} disabled onChange={() => {}} />
+              )}
             </FormField>
           </>
         ) : (

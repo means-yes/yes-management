@@ -436,11 +436,13 @@ class EmployeeWriter
             'contract_end_date' => $employment['contract_end_date'] ?? null,
             'internship_start_date' => $employment['internship_start_date'] ?? null,
             'internship_end_date' => $employment['internship_end_date'] ?? null,
+            // auto = คำนวณจากจำนวนวันของบริษัท · custom = HR เลือกเอง (ว่าง = ยังไม่ทราบ) · ตั้งใน EmployeeValidator (22 ธ.ค. 2569)
+            'internship_end_mode' => $employment['internship_end_mode'] ?? Employment::END_AUTO,
             'work_in_time' => $employment['work_in_time'].':00',
             'work_out_time' => $employment['work_out_time'].':00',
         ]);
-        // วันสิ้นสุดการฝึกงานเปลี่ยน (แก้วันเริ่มงานของ Intern) ให้แจ้งเตือน HR ได้อีกครั้ง แบบเดียวกับ ProbationManager::reschedule
-        if ($model->isDirty('internship_end_date')) {
+        // วันสิ้นสุดการฝึกงานหรือวิธีกำหนดเปลี่ยน (แก้วันเริ่มงานของ Intern หรือ HR เลือกวันใหม่) ให้แจ้งเตือน HR ได้อีกครั้ง แบบเดียวกับ ProbationManager::reschedule
+        if ($model->isDirty(['internship_end_date', 'internship_end_mode'])) {
             $model->internship_alerted_at = null;
         }
         if (array_key_exists('license_no', $employment) && $employment['license_no'] !== null) {

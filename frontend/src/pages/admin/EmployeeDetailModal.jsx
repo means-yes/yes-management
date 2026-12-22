@@ -96,6 +96,9 @@ function buildFormFields(detail) {
     calendar_id: detail.employment?.calendar_id ? String(detail.employment.calendar_id) : '',
     employee_type: detail.employment?.employee_type || 'พนักงานประจำ',
     employment_type: detail.employment?.employment_type || 'รายเดือน',
+    // วันสิ้นสุดการฝึกงานของ Intern แก้ทีหลังได้ (22 ธ.ค. 2569 · IN30) auto = ตามค่าบริษัท · custom = เลือกเอง ว่าง = ยังไม่ทราบ
+    internship_end_mode: detail.employment?.internship_end_mode === 'custom' ? 'custom' : 'auto',
+    internship_end_date: detail.employment?.internship_end_date || '',
     work_in_time: detail.employment?.work_in_time || '',
     work_out_time: detail.employment?.work_out_time || '',
   }
@@ -212,6 +215,14 @@ function EmployeeDetailModalContent({
   const isDirty =
     (form !== null && initialFormJson !== null && JSON.stringify(form) !== initialFormJson) ||
     (adjustTarget !== null && (String(adjustValue).trim() !== '' || adjustReason.trim() !== ''))
+
+  // ส่งวิธีกำหนดวันสิ้นสุดการฝึกงานเฉพาะเมื่อแก้จริง (22 ธ.ค. 2569)
+  const storedEndMode = detail?.employment?.internship_end_mode === 'custom' ? 'custom' : 'auto'
+  const internshipEndChanged =
+    form !== null &&
+    detail !== null &&
+    (form.internship_end_mode !== storedEndMode ||
+      (form.internship_end_mode === 'custom' && (form.internship_end_date || '') !== (detail.employment?.internship_end_date || '')))
 
   function requestClose() {
     if (isDirty) {
@@ -571,6 +582,10 @@ function EmployeeDetailModalContent({
           employment_type: form.employment_type,
           ...(revealSensitive ? { license_no: form.license_no.trim() || null } : {}),
           // ไม่ส่งเวลาเข้า-ออกงาน Backend ล็อกตามเวลาของบริษัทเอง (test-plan E12)
+          // Intern: ส่งวิธีกำหนดวันสิ้นสุด เฉพาะเมื่อแก้ช่องนี้ (ไม่ส่ง = Backend คงค่าเดิม เพื่อไม่ให้วันสิ้นสุดของคนที่แปลงมาเลื่อน)
+          ...(isIntern && internshipEndChanged
+            ? { internship_end_mode: form.internship_end_mode, internship_end_date: form.internship_end_date || null }
+            : {}),
         },
       }
 
@@ -683,7 +698,18 @@ function EmployeeDetailModalContent({
                   .join(' · ')}
               </p>
             )}
-            {isIntern && <span className="intern-tag">{t('common.internLabel')}</span>}
+            {/* จำนวนวันที่เหลือของการฝึกงานแสดงที่นี่ ไม่แสดงในรายชื่อ (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
+            {isIntern && (
+              <span className="intern-tag">
+                {detail?.employment?.internship_end_mode === 'custom' && !detail?.employment?.internship_end_date
+                  ? t('employees.internEndNotSet')
+                  : detail?.employment?.internship_days_left == null
+                    ? t('common.internLabel')
+                    : detail.employment.internship_days_left >= 0
+                      ? t('employees.internRemaining', { days: detail.employment.internship_days_left })
+                      : t('employees.internOverdue', { days: Math.abs(detail.employment.internship_days_left) })}
+              </span>
+            )}
           </div>
           {!loading && !loadError && detail && (
             <div className="emp-actions">
@@ -1361,7 +1387,13 @@ function EmployeeDetailModalContent({
                     {isIntern && (
                       <p className="emp-detail-text">
                         {detail.employment.internship_start_date
-                          ? `${formatDate(detail.employment.internship_start_date)} – ${formatDate(detail.employment.internship_end_date)}`
+                          ? `${formatDate(detail.employment.internship_start_date)} – ${
+                              detail.employment.internship_end_date
+                                ? formatDate(detail.employment.internship_end_date)
+                                : detail.employment.internship_end_mode === 'custom'
+                                  ? t('employees.internshipEnd.unknown')
+                                  : formatDate(detail.employment.internship_end_date)
+                            }`
                           : '-'}
                         {detail.employment.internship_duration?.label ? ` (${detail.employment.internship_duration.label})` : ''}
                       </p>
@@ -1377,6 +1409,42 @@ function EmployeeDetailModalContent({
                       </button>
                     )}
                   </FormField>
+
+                  {/* วันสิ้นสุดการฝึกงานแก้ทีหลังได้ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan IN30): ตามค่าบริษัท หรือกำหนดเอง (ว่าง = ยังไม่ทราบ) บันทึกด้วยปุ่มบันทึกของฟอร์ม */}
+                  {isIntern && (
+                    <FormField
+                      label={t('employees.internshipEnd.mode')}
+                      htmlFor={`${baseId}-o-intern-end-mode`}
+                      error={fieldErrors['employment.internship_end_date'] || fieldErrors['employment.internship_end_mode']}
+                      helperText={
+                        form.internship_end_mode === 'custom'
+                          ? t('employees.internshipEnd.customHelperDetail')
+                          : t('employees.internshipEnd.autoHelper')
+                      }
+                    >
+                      <SelectDropdown
+                        id={`${baseId}-o-intern-end-mode`}
+                        className="input-control"
+                        value={form.internship_end_mode}
+                        disabled={!canManage}
+                        aria-label={t('employees.internshipEnd.mode')}
+                        onChange={(e) => updateField('internship_end_mode', e.target.value)}
+                      >
+                        <option value="auto">{t('employees.internshipEnd.modeAuto')}</option>
+                        <option value="custom">{t('employees.internshipEnd.modeCustom')}</option>
+                      </SelectDropdown>
+                      {form.internship_end_mode === 'custom' && (
+                        <DateInput
+                          id={`${baseId}-o-intern-end`}
+                          value={form.internship_end_date}
+                          min={detail.employment.internship_start_date || undefined}
+                          disabled={!canManage}
+                          aria-label={t('employees.createForm.internshipEndDate')}
+                          onChange={(e) => updateField('internship_end_date', e.target.value)}
+                        />
+                      )}
+                    </FormField>
+                  )}
 
                   <FormField label={t('employees.detailModal.employmentType')} htmlFor={`${baseId}-o-empmode`}>
                     <SelectDropdown

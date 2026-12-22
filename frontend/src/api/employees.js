@@ -1342,6 +1342,9 @@ function toUiListRow(row) {
     // วันที่เหลือของการฝึกงาน (ติดลบ = เลยกำหนด · null = คำนวณไม่ได้) ใช้แสดง "นักศึกษาฝึกงาน (เหลือ N วัน)" ใต้ชื่อ
     internship_end_date: row.internship_end_date ?? null,
     internship_days_left: row.internship_days_left ?? null,
+    // กำหนดวันสิ้นสุดเองแต่ยังไม่ทราบ แสดง "ยังไม่กำหนดวันสิ้นสุด" (22 ธ.ค. 2569)
+    internship_end_unknown: Boolean(row.internship_end_unknown),
+    internship_months: row.internship_months ?? null,
     probation_status: row.employee_type === 'probationary' ? 'อยู่ระหว่างทดลองงาน' : null,
     account: toUiAccount({ id: row.user_id, email: row.email, role_code: row.role_code, status: row.account_status }),
     held_assets_count: 0,
@@ -1416,6 +1419,11 @@ function toUiDetail(d) {
       is_intern: Boolean(e.is_intern),
       internship_start_date: e.internship_start_date ?? null,
       internship_end_date: e.internship_end_date ?? null,
+      // auto = ตามจำนวนวันของบริษัท · custom = กำหนดเอง (วันสิ้นสุด null = ยังไม่ทราบ · 22 ธ.ค. 2569)
+      internship_end_mode: e.internship_end_mode === 'custom' ? 'custom' : 'auto',
+      // วันเริ่มรอบทดลองงาน (เฉพาะพนักงานทดลองงาน) ค่าเริ่มต้นวันเริ่มฝึกงานใน dialog แปลง (22 ธ.ค. 2569)
+      probation_start_date: e.probation_start_date ?? null,
+      internship_days_left: e.internship_days_left ?? null,
       internship_duration: e.internship_duration ?? null,
     },
     // รายละเอียดรอบทดลองงานอยู่ใน Feature 8 ตอนนี้ดูจากประเภทพนักงานเท่านั้น
@@ -1473,6 +1481,11 @@ function toBackendPayload(payload, current = null) {
     contract_end_date: blankToNull(emp.contract_end_date !== undefined ? emp.contract_end_date : cur.contract_end_date),
     work_in_time: emp.work_in_time ?? cur.work_in_time,
     work_out_time: emp.work_out_time ?? cur.work_out_time,
+  }
+  // วิธีกำหนดวันสิ้นสุดการฝึกงาน (22 ธ.ค. 2569) ส่งเฉพาะเมื่อฟอร์มนักศึกษาฝึกงานส่งมา · ไม่ส่ง = Backend คงค่าเดิม (แก้ไข) หรือใช้ค่าบริษัท (เพิ่ม)
+  if (emp.internship_end_mode === 'auto' || emp.internship_end_mode === 'custom') {
+    employment.internship_end_mode = emp.internship_end_mode
+    employment.internship_end_date = emp.internship_end_mode === 'custom' ? blankToNull(emp.internship_end_date) : null
   }
   // ไม่ส่งเลขใบขับขี่ที่ว่าง เพื่อให้ Backend คงค่าเดิม
   if (blankToNull(emp.license_no)) employment.license_no = emp.license_no
@@ -2332,8 +2345,9 @@ export async function rehireEmployee(id, form) {
  * แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน หรือแปลงกลับเป็นพนักงานประจำ (POST /v1/employees/{id}/convert-type · 21 ธ.ค. 2569)
  * to = 'intern' | 'regular' · เป็น Intern: internship_start_date (ว่าง = วันนี้) กับ employment_type (paid / unpaid)
  * แปลงกลับ: employee_type เป็นชื่อตัวเลือกภาษาไทยเหมือนฟอร์มเพิ่มพนักงาน · Backend เปลี่ยน role ของบัญชี (Employee ↔ Intern) พร้อมกัน
+ * internship_end_mode (22 ธ.ค. 2569): 'auto' = ตามจำนวนวันของบริษัท · 'custom' = ใช้ internship_end_date ว่าง = ยังไม่ทราบ
  */
-export async function convertEmployeeType(id, { to, internship_start_date, employment_type, employee_type, reason } = {}) {
+export async function convertEmployeeType(id, { to, internship_start_date, internship_end_mode, internship_end_date, employment_type, employee_type, reason } = {}) {
   if (isDevMockEnabled) {
     await delay(180)
     const target = mockEmployees.find((e) => e.id === Number(id))
@@ -2358,6 +2372,10 @@ export async function convertEmployeeType(id, { to, internship_start_date, emplo
   const body = { to }
   if (to === 'intern') {
     if (blankToNull(internship_start_date)) body.internship_start_date = internship_start_date
+    if (internship_end_mode === 'custom') {
+      body.internship_end_mode = 'custom'
+      body.internship_end_date = blankToNull(internship_end_date)
+    }
     if (employment_type) body.employment_type = employment_type
   } else {
     body.employee_type = codeOf(EMPLOYEE_TYPE_CODES, employee_type) || employee_type

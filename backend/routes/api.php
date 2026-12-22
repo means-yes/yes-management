@@ -250,6 +250,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/', [ProbationController::class, 'index'])->name('index');
         // นักศึกษาฝึกงานในหน้าทดลองงาน แยกจากพนักงานทดลองงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN19)
         Route::get('/internships', [InternshipController::class, 'index'])->name('internships');
+        // แก้ช่วงฝึกงานรายคน (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan IN32)
+        Route::put('/internships/{employee}', [InternshipController::class, 'update'])->whereNumber('employee')->name('internships.update');
         Route::get('/{probation}', [ProbationController::class, 'show'])->whereNumber('probation')->name('show');
         Route::post('/{probation}/result', [ProbationController::class, 'recordResult'])->whereNumber('probation')->name('result');
     });

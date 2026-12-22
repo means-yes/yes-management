@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers\Api\V1\Probation;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\Employment;
 use App\Models\SystemSetting;
+use App\Support\AuditTrail;
 use App\Support\Employees\EmployeeOptions;
 use App\Support\Employees\InternshipPeriod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -74,10 +77,12 @@ class InternshipController extends Controller
     private function row(Employee $employee, Carbon $today, ?SystemSetting $setting): array
     {
         $employment = $employee->employment;
-        $alertDays = $setting?->internship_alert_days;
+        // จำนวนวันแจ้งเตือนรายคนก่อน ไม่มีใช้ค่าบริษัท (22 ธ.ค. 2569 · IN33)
+        $alertDays = $employment->internshipAlertDays($setting);
         $start = $employment->internship_start_date ?? $employee->org?->start_date;
         // วันสิ้นสุดที่เก็บไว้ ถ้าไม่มี (ข้อมูลเก่า) ระบบคำนวณเองจากวันเริ่ม + จำนวนวันฝึกงานของบริษัท เหมือนทดลองงาน
-        $end = InternshipPeriod::effectiveEnd($employment->internship_end_date, $start, $setting?->internship_days);
+        // กำหนดวันสิ้นสุดเองแต่ยังไม่ทราบ (22 ธ.ค. 2569) = ไม่มีวันสิ้นสุด สถานะ in_progress และไม่มีวันแจ้งเตือน
+        $end = InternshipPeriod::effectiveEnd($employment->internship_end_date, $start, $setting?->internship_days, $employment->hasCustomInternshipEnd());
         $alertDate = $end !== null && $alertDays !== null ? $end->copy()->subDays($alertDays) : null;
         $total = $start !== null && $end !== null ? (int) $start->copy()->startOfDay()->diffInDays($end) + 1 : null;
         // ผ่านไปกี่วัน นับวันเริ่มเป็นวันที่ 1 และไม่เกินจำนวนวันทั้งหมด (เหมือนแถบความคืบหน้าของทดลองงาน)
@@ -108,6 +113,7 @@ class InternshipController extends Controller
             'alert_days' => $alertDays,
             // true = ระบบคำนวณวันสิ้นสุดให้ตอนเรียก เพราะแถวนี้ยังไม่มีค่าที่เก็บไว้
             'end_date_calculated' => $employment->internship_end_date === null && $end !== null,
+            'end_date_unknown' => $end === null && $employment->hasCustomInternshipEnd(),
             'total_days' => $total,
             'days_elapsed' => $elapsed,
             // เหลือกี่วันนับถึงวันสิ้นสุด (วันสิ้นสุดเป็นวันสุดท้ายที่ยังฝึกงาน) · เลยกำหนดแล้ว = 0 และดู days_overdue
@@ -115,6 +121,97 @@ class InternshipController extends Controller
             'days_overdue' => $end !== null && $end->lt($today) ? (int) $end->copy()->startOfDay()->diffInDays($today) : 0,
             'state' => $state,
             'alerted_at' => $employment->internship_alerted_at?->toIso8601String(),
+            // ค่าตั้งต้นของหน้าต่างแก้ไขรายคน (22 ธ.ค. 2569 · IN32): วันเริ่มงาน (วันเริ่มฝึกงานต้องไม่ก่อน) · วิธีกำหนดวันสิ้นสุด
+            // วันสิ้นสุดที่ HR เลือก (custom) · จำนวนวันแจ้งเตือนรายคน (null = ใช้ค่าบริษัท company_alert_days)
+            'employment_start_date' => $employee->org?->start_date?->format('Y-m-d'),
+            'end_mode' => $employment->internship_end_mode ?: Employment::END_AUTO,
+            'custom_end_date' => $employment->hasCustomInternshipEnd() ? $employment->internship_end_date?->format('Y-m-d') : null,
+            'custom_alert_days' => $employment->internship_alert_days,
+            'company_alert_days' => $setting?->internship_alert_days,
+            'company_internship_days' => $setting?->internship_days,
         ];
+    }
+
+    /**
+     * แก้ช่วงฝึกงานรายคนจากหน้าทดลองงาน แท็บนักศึกษาฝึกงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan IN32)
+     * แก้วันเริ่มฝึกงาน วิธีกำหนดวันสิ้นสุด วันสิ้นสุด (custom) และจำนวนวันแจ้งเตือนรายคน · ข้อมูลเดียวกับหน้ารายละเอียดพนักงาน
+     * auto คำนวณวันสิ้นสุดจากวันเริ่มฝึกงาน + internship_days ของบริษัท · เปลี่ยนค่าใดแล้วล้าง internship_alerted_at ให้แจ้งเตือนใหม่
+     */
+    public function update(Request $request, int $employee): JsonResponse
+    {
+        $actor = $request->user();
+        $target = Employee::query()->visibleTo($actor)
+            ->with(['profile', 'user', 'employment', 'org.company', 'org.team', 'org.position'])
+            ->where('status', Employee::STATUS_ACTIVE)
+            ->find($employee);
+        if ($target === null) {
+            throw new ApiException(404, 'EMPLOYEE_NOT_FOUND', 'ไม่พบข้อมูลพนักงานที่ต้องการ');
+        }
+        $employment = $target->employment;
+        if ($employment === null || $employment->employee_type !== Employment::INTERN) {
+            throw new ApiException(422, 'NOT_INTERN', 'แก้ช่วงฝึกงานได้เฉพาะนักศึกษาฝึกงาน');
+        }
+
+        $orgStart = $target->org?->start_date?->format('Y-m-d');
+        $data = $request->validate([
+            'internship_start_date' => ['required', 'date_format:Y-m-d', ...($orgStart !== null ? ['after_or_equal:'.$orgStart] : [])],
+            'internship_end_mode' => ['required', Rule::in([Employment::END_AUTO, Employment::END_CUSTOM])],
+            'internship_end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:internship_start_date'],
+            'internship_alert_days' => ['nullable', 'integer', 'between:0,365'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ], [
+            'internship_start_date.required' => 'กรุณาระบุวันเริ่มฝึกงาน',
+            'internship_start_date.date_format' => 'วันเริ่มฝึกงานต้องเป็นรูปแบบ YYYY-MM-DD',
+            'internship_start_date.after_or_equal' => 'วันเริ่มฝึกงานต้องไม่ก่อนวันเริ่มงานของพนักงาน',
+            'internship_end_mode.*' => 'กรุณาเลือกวิธีกำหนดวันสิ้นสุดการฝึกงาน (ตามค่าบริษัท หรือกำหนดเอง)',
+            'internship_end_date.date_format' => 'วันสิ้นสุดการฝึกงานต้องเป็นรูปแบบ YYYY-MM-DD',
+            'internship_end_date.after_or_equal' => 'วันสิ้นสุดการฝึกงานต้องไม่ก่อนวันเริ่มฝึกงาน',
+            'internship_alert_days.*' => 'จำนวนวันแจ้งเตือนต้องเป็นจำนวนเต็มระหว่าง 0 ถึง 365 (เว้นว่าง = ใช้ค่าของบริษัท)',
+            'reason.max' => 'เหตุผลยาวได้ไม่เกิน 500 ตัวอักษร',
+        ]);
+
+        $companyId = (int) $target->org->company_id;
+        $setting = SystemSetting::forCompany($companyId);
+        if ($data['internship_end_mode'] === Employment::END_AUTO) {
+            if ($setting?->internship_days === null) {
+                throw new ApiException(409, 'INTERNSHIP_RULES_MISSING', 'บริษัทนี้ยังไม่ได้ตั้งจำนวนวันฝึกงาน กรุณาเลือกกำหนดวันสิ้นสุดเอง หรือให้ Super admin ตั้งค่าที่หน้าตั้งค่าระบบก่อน');
+            }
+            $end = InternshipPeriod::window($data['internship_start_date'], (int) $setting->internship_days, 0)['end_date'];
+        } else {
+            $end = $data['internship_end_date'] ?? null;
+        }
+
+        $fields = ['internship_start_date', 'internship_end_date', 'internship_end_mode', 'internship_alert_days'];
+        $old = ['employee_code' => $target->employee_code] + collect($fields)
+            ->mapWithKeys(fn ($f) => [$f => $employment->{$f} instanceof Carbon ? $employment->{$f}->format('Y-m-d') : $employment->{$f}])->all();
+
+        DB::transaction(function () use ($employment, $data, $end, $actor, $target, $old, $companyId) {
+            $employment->fill([
+                'internship_start_date' => $data['internship_start_date'],
+                'internship_end_date' => $end,
+                'internship_end_mode' => $data['internship_end_mode'],
+                'internship_alert_days' => $data['internship_alert_days'] ?? null,
+            ]);
+            if (! $employment->isDirty()) {
+                return;
+            }
+            // วันหรือจำนวนวันแจ้งเตือนเปลี่ยน ให้แจ้ง HR ได้อีกครั้งตามค่าใหม่ แบบเดียวกับ ProbationManager::reschedule
+            $employment->internship_alerted_at = null;
+            $employment->save();
+            AuditTrail::record($actor, AuditTrail::UPDATE, 'EMPLOYEE', $target->id, $old, [
+                'employee_code' => $target->employee_code,
+                'internship_start_date' => $employment->internship_start_date?->format('Y-m-d'),
+                'internship_end_date' => $employment->internship_end_date?->format('Y-m-d'),
+                'internship_end_mode' => $employment->internship_end_mode,
+                'internship_alert_days' => $employment->internship_alert_days,
+            ], $companyId, trim('แก้ช่วงฝึกงานจากหน้าทดลองงาน '.($data['reason'] ?? '')));
+        });
+
+        $today = Carbon::now('Asia/Bangkok')->startOfDay();
+
+        return response()->json([
+            'data' => $this->row($target->fresh(['profile', 'user', 'employment', 'org.company', 'org.team', 'org.position']), $today, $setting),
+            'message' => "บันทึกช่วงฝึกงานของ {$target->employee_code} เรียบร้อยแล้ว",
+        ]);
     }
 }

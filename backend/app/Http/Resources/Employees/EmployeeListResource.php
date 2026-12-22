@@ -65,31 +65,42 @@ class EmployeeListResource extends JsonResource
      * ติดลบ = เลยวันสิ้นสุดแล้ว · ไม่ใช่นักศึกษาฝึกงานหรือคำนวณไม่ได้ = null
      * ตัวควบคุมรายการใส่ค่าตั้งค่าทุกบริษัทไว้ใน attribute ของคำขอ เพื่อไม่ต้อง query ซ้ำทุกแถว
      *
-     * @return array{internship_end_date: ?string, internship_days_left: ?int}
+     * internship_end_unknown = กำหนดวันสิ้นสุดเองแต่ยังไม่เลือกวัน แสดง "ยังไม่กำหนดวันสิ้นสุด" (22 ธ.ค. 2569 · IN27)
+     * internship_months = ระยะเวลาฝึกงานทั้งหมด (วันเริ่มถึงวันสิ้นสุด) เป็นเดือน เศษวันปัดขึ้นเป็นอีก 1 เดือน
+     * เช่น 2 เดือน 27 วัน = 3 · ใต้ชื่อในรายชื่อแสดง "นักศึกษาฝึกงาน (3 เดือน)" ส่วนจำนวนวันที่เหลือแสดงในหน้ารายละเอียด (22 ธ.ค. 2569 · IN34)
+     *
+     * @return array{internship_end_date: ?string, internship_days_left: ?int, internship_months: ?int, internship_end_unknown: bool}
      */
-    private static function internshipRemaining(Employee $employee, Request $request): array
+    public static function internshipRemaining(Employee $employee, Request $request): array
     {
-        $none = ['internship_end_date' => null, 'internship_days_left' => null];
+        $none = ['internship_end_date' => null, 'internship_days_left' => null, 'internship_months' => null, 'internship_end_unknown' => false];
         $employment = $employee->employment;
         if ($employment === null || $employment->employee_type !== Employment::INTERN) {
             return $none;
+        }
+        if ($employment->hasCustomInternshipEnd() && $employment->internship_end_date === null) {
+            return ['internship_end_unknown' => true] + $none;
         }
 
         $settings = $request->attributes->get('internship_settings')
             ?? SystemSetting::query()->get(['company_id', 'internship_days'])->keyBy('company_id');
         $companyId = $employee->org?->company_id;
+        $start = $employment->internship_start_date ?? $employee->org?->start_date;
         $end = InternshipPeriod::effectiveEnd(
             $employment->internship_end_date,
-            $employment->internship_start_date ?? $employee->org?->start_date,
+            $start,
             $companyId !== null ? $settings->get($companyId)?->internship_days : null,
         );
         if ($end === null) {
             return $none;
         }
+        $duration = InternshipPeriod::duration($start, $end);
 
         return [
             'internship_end_date' => $end->format('Y-m-d'),
             'internship_days_left' => (int) Carbon::now('Asia/Bangkok')->startOfDay()->diffInDays($end, false),
+            'internship_months' => $duration === null ? null : $duration['months'] + ($duration['days'] > 0 ? 1 : 0),
+            'internship_end_unknown' => false,
         ];
     }
 

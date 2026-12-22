@@ -258,12 +258,17 @@ class EmployeeController extends Controller
         $data = $request->validate([
             'to' => ['required', Rule::in([EmployeeTypeConverter::TO_INTERN, EmployeeTypeConverter::TO_REGULAR])],
             'internship_start_date' => ['nullable', 'date_format:Y-m-d'],
+            // วิธีกำหนดวันสิ้นสุด (22 ธ.ค. 2569) ไม่ส่ง = auto · custom ใช้ internship_end_date ว่าง = ยังไม่ทราบ (ตรวจไม่ก่อนวันเริ่มใน EmployeeTypeConverter)
+            'internship_end_mode' => ['nullable', Rule::in([Employment::END_AUTO, Employment::END_CUSTOM])],
+            'internship_end_date' => ['nullable', 'date_format:Y-m-d'],
             'employment_type' => ['nullable', Rule::in(array_keys(EmployeeOptions::INTERN_EMPLOYMENT_TYPES))],
             'employee_type' => ['required_if:to,'.EmployeeTypeConverter::TO_REGULAR, 'nullable', Rule::in(EmployeeOptions::regularEmployeeTypes())],
             'reason' => ['nullable', 'string', 'max:500'],
         ], [
             'to.*' => 'กรุณาเลือกประเภทที่ต้องการแปลง (นักศึกษาฝึกงาน หรือพนักงานประจำ)',
             'internship_start_date.date_format' => 'วันเริ่มฝึกงานต้องเป็นรูปแบบ YYYY-MM-DD',
+            'internship_end_mode.in' => 'กรุณาเลือกวิธีกำหนดวันสิ้นสุดการฝึกงาน (ตามค่าบริษัท หรือกำหนดเอง)',
+            'internship_end_date.date_format' => 'วันสิ้นสุดการฝึกงานต้องเป็นรูปแบบ YYYY-MM-DD',
             'employment_type.in' => 'ประเภทการจ้างงานของนักศึกษาฝึกงานเลือกได้เฉพาะ ได้รับค่าจ้าง หรือ ไม่ได้รับค่าจ้าง',
             'employee_type.required_if' => 'กรุณาเลือกประเภทพนักงานที่ต้องการแปลงกลับ',
             'employee_type.in' => 'ประเภทพนักงานไม่ถูกต้อง',

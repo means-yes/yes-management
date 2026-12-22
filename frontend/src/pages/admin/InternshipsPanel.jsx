@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatEmployeeDisplayName } from '../../utils/employeeName.js'
 import { formatDate } from '../attendanceFormat.js'
+import InternshipEditDialog from './InternshipEditDialog.jsx'
 import './employees.css'
 import './probation.css'
 
@@ -26,7 +27,7 @@ function calcAlertPinPercent(total, alertDays) {
 /**
  * นักศึกษาฝึกงานในหน้าทดลองงาน แยกจากพนักงานทดลองงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN19)
  * ข้อมูลมาจาก GET /v1/probations/internships ที่คำนวณสถานะตามวันนี้และกติกาของบริษัท (ไม่ใช่ตาราง PROBATION)
- * อ่านอย่างเดียว: แปลงประเภทหรือบันทึกสิ้นสุดการจ้างทำที่หน้ารายชื่อพนักงาน
+ * แก้ช่วงฝึกงานรายคนได้ที่ปุ่มแก้ไข (22 ธ.ค. 2569 · InternshipEditDialog) · แปลงประเภทหรือบันทึกสิ้นสุดการจ้างทำที่หน้ารายชื่อพนักงาน
  */
 export default function InternshipsPanel() {
   const { user, role } = useAuth()
@@ -46,6 +47,8 @@ export default function InternshipsPanel() {
   const [meta, setMeta] = useState({ counts: { all: 0, in_progress: 0, due_soon: 0, overdue: 0 }, rules: null })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [editing, setEditing] = useState(null)
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     if (!isSuperAdmin) return undefined
@@ -135,7 +138,8 @@ export default function InternshipsPanel() {
       render: (row) => (
         <div className="emp-cell-stack">
           <span>
-            {row.start_date ? formatDate(row.start_date) : '-'} – {row.end_date ? formatDate(row.end_date) : '-'}
+            {row.start_date ? formatDate(row.start_date) : '-'} –{' '}
+            {row.end_date ? formatDate(row.end_date) : row.end_date_unknown ? t('employees.internshipEnd.unknown') : '-'}
           </span>
           {row.total_days != null && <span className="emp-cell-sub">{t('probation.internships.totalDays', { count: row.total_days })}</span>}
           {row.end_date_calculated && <span className="emp-cell-sub">{t('probation.internships.endCalculated')}</span>}
@@ -192,6 +196,16 @@ export default function InternshipsPanel() {
       label: t('probation.internships.colState'),
       render: (row) => <StatusBadge variant={STATE_VARIANTS[row.state] || 'neutral'} label={stateLabel(row.state)} />,
     },
+    // แก้ช่วงฝึกงานรายคน (ผู้ใช้สั่ง 22 ธ.ค. 2569) · หน้านี้เปิดให้เฉพาะ SA, Admin, HR ซึ่งแก้ได้ทุกคน (Backend ตรวจบริษัทซ้ำ)
+    {
+      key: 'actions',
+      label: t('probation.internships.colActions'),
+      render: (row) => (
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(row)}>
+          {t('probation.internships.editBtn')}
+        </button>
+      ),
+    },
   ]
 
   const rules = meta.rules
@@ -237,6 +251,12 @@ export default function InternshipsPanel() {
           <span className="prb-kpi-card__hint">{t('probation.internships.kpiOverdueHint')}</span>
         </article>
       </div>
+
+      {notice && (
+        <p className="mut" role="status" aria-live="polite" style={{ margin: 0 }}>
+          {notice}
+        </p>
+      )}
 
       <div className="prb-table-card">
         {error && (
@@ -315,6 +335,19 @@ export default function InternshipsPanel() {
           {t('probation.internships.manageHint')}
         </p>
       </div>
+
+      {editing && (
+        <InternshipEditDialog
+          row={editing}
+          internshipDays={editing.company_internship_days ?? rules?.internship_days ?? null}
+          onCancel={() => setEditing(null)}
+          onSaved={(res) => {
+            setEditing(null)
+            setNotice(res?.message || t('probation.internships.editSaved'))
+            setReloadKey((k) => k + 1)
+          }}
+        />
+      )}
     </section>
   )
 }

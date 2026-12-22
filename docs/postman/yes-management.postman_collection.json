@@ -6033,9 +6033,9 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"to\": \"intern\",\n  \"internship_start_date\": \"2027-03-01\",\n  \"employment_type\": \"unpaid\",\n  \"reason\": \"รับเข้าฝึกงาน\"\n}"
+              "raw": "{\n  \"to\": \"intern\",\n  \"internship_start_date\": \"2027-03-01\",\n  \"internship_end_mode\": \"custom\",\n  \"internship_end_date\": null,\n  \"employment_type\": \"unpaid\",\n  \"reason\": \"รับเข้าฝึกงาน\"\n}"
             },
-            "description": "SA, Admin, HR (HR และ Admin เฉพาะพนักงานบริษัทตน · Lead, Employee, Intern 403) · แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน (to = intern) หรือแปลงกลับเป็นพนักงานประจำ (to = regular + employee_type เช่น permanent, probationary, contract) เปลี่ยน employee_type และ role ของบัญชี (Employee ↔ Intern) ในครั้งเดียว บันทึก Audit Log (21 ธ.ค. 2569 · test-plan IN11–IN15) · to = intern: internship_start_date ว่าง = วันนี้ (ไม่ก่อนวันเริ่มงานเดิม · นับวันสิ้นสุดจากวันที่แปลง) employment_type ว่าง = unpaid · วันสิ้นสุดคำนวณจาก internship_days · ลบรอบทดลองงานที่ยังไม่บันทึกผล (ไม่สร้างโควตาลา) · to = regular: employee_type ห้ามเป็น intern · response = รายละเอียดพนักงานเหมือน GET /employees/{id} (employment.is_intern, internship_start_date, internship_end_date, internship_duration) · error: 422 CONVERT_ROLE_NOT_ALLOWED (บัญชีไม่ใช่ Employee / Intern), 422 CONVERT_TEAM_LEAD, 422 CONVERT_ALREADY_INTERN, 422 CONVERT_NOT_INTERN, 422 VALIDATION_FAILED (internship_start_date, employee_type), 409 CONVERT_PENDING_LEAVE, 409 EMPLOYEE_RESIGNED, 409 INTERNSHIP_RULES_MISSING"
+            "description": "SA, Admin, HR (HR และ Admin เฉพาะพนักงานบริษัทตน · Lead, Employee, Intern 403) · แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน (to = intern) หรือแปลงกลับเป็นพนักงานประจำ (to = regular + employee_type เช่น permanent, probationary, contract) เปลี่ยน employee_type และ role ของบัญชี (Employee ↔ Intern) ในครั้งเดียว บันทึก Audit Log (21 ธ.ค. 2569 · test-plan IN11–IN15) · to = intern: internship_start_date ว่าง = วันนี้ (ไม่ก่อนวันเริ่มงานเดิม · นับวันสิ้นสุดจากวันที่แปลง · พนักงานทดลองงานใช้วันเริ่มรอบทดลองงานแทน 22 ธ.ค. 2569 test-plan IN31) employment_type ว่าง = unpaid · internship_end_mode ว่างหรือ auto = วันสิ้นสุดคำนวณจาก internship_days · custom = ใช้ internship_end_date (ไม่ก่อนวันเริ่ม · null = ยังไม่ทราบ ไม่แจ้งเตือน · แปลงได้แม้บริษัทยังไม่ตั้ง internship_days · 22 ธ.ค. 2569 test-plan IN28) · ลบรอบทดลองงานที่ยังไม่บันทึกผล (ไม่สร้างโควตาลา) · to = regular: employee_type ห้ามเป็น intern · response = รายละเอียดพนักงานเหมือน GET /employees/{id} (employment.is_intern, internship_start_date, internship_end_date, internship_duration) · error: 422 CONVERT_ROLE_NOT_ALLOWED (บัญชีไม่ใช่ Employee / Intern), 422 CONVERT_TEAM_LEAD, 422 CONVERT_ALREADY_INTERN, 422 CONVERT_NOT_INTERN, 422 VALIDATION_FAILED (internship_start_date, employee_type), 409 CONVERT_PENDING_LEAVE, 409 EMPLOYEE_RESIGNED, 409 INTERNSHIP_RULES_MISSING"
           },
           "response": []
         },
@@ -6057,7 +6057,30 @@
                 { "key": "company_id", "value": "" }
               ]
             },
-            "description": "SA, Admin, HR (Lead, Employee, Intern 403 · Admin และ HR เห็นเฉพาะบริษัทตน) · รายชื่อนักศึกษาฝึกงานที่ยังทำงานอยู่ แยกจาก GET /probations (21 ธ.ค. 2569 · test-plan IN19) · status = all | in_progress | due_soon | overdue · data[] = { id, employee_code, full_name_th, full_name_en, company_label, team_name, position_name, employment_type_label, start_date, end_date, end_date_calculated, alert_date, alert_days, total_days, days_elapsed, days_left, days_overdue, state, alerted_at } เรียงตามวันสิ้นสุด · ทุกแถวมีวันสิ้นสุด: แถวที่ยังไม่มีค่าที่เก็บไว้ระบบคำนวณให้ = วันเริ่ม + (internship_days − 1) และ end_date_calculated = true · days_elapsed นับวันเริ่มเป็นวันที่ 1 ไม่เกิน total_days (ใช้วาดแถบความคืบหน้าเหมือนทดลองงาน) · meta = { counts: { all, in_progress, due_soon, overdue } (ไม่ขึ้นกับ status), rules: { internship_days, internship_alert_days } | null, server_date } · state คำนวณตอนเรียกจากวันนี้ (Asia/Bangkok) และ internship_alert_days ของบริษัท · เป็น due_soon เมื่อวันนี้ ≥ วันสิ้นสุด − internship_alert_days และ overdue เมื่อเลยวันสิ้นสุด"
+            "description": "SA, Admin, HR (Lead, Employee, Intern 403 · Admin และ HR เห็นเฉพาะบริษัทตน) · รายชื่อนักศึกษาฝึกงานที่ยังทำงานอยู่ แยกจาก GET /probations (21 ธ.ค. 2569 · test-plan IN19) · status = all | in_progress | due_soon | overdue · data[] = { id, employee_code, full_name_th, full_name_en, company_label, team_name, position_name, employment_type_label, start_date, end_date, end_date_calculated, alert_date, alert_days, total_days, days_elapsed, days_left, days_overdue, state, alerted_at } เรียงตามวันสิ้นสุด · ทุกแถวมีวันสิ้นสุด: แถวที่ยังไม่มีค่าที่เก็บไว้ระบบคำนวณให้ = วันเริ่ม + (internship_days − 1) และ end_date_calculated = true · days_elapsed นับวันเริ่มเป็นวันที่ 1 ไม่เกิน total_days (ใช้วาดแถบความคืบหน้าเหมือนทดลองงาน) · meta = { counts: { all, in_progress, due_soon, overdue } (ไม่ขึ้นกับ status), rules: { internship_days, internship_alert_days } | null, server_date } · state คำนวณตอนเรียกจากวันนี้ (Asia/Bangkok) และ internship_alert_days ของบริษัท · เป็น due_soon เมื่อวันนี้ ≥ วันสิ้นสุด − internship_alert_days และ overdue เมื่อเลยวันสิ้นสุด · เพิ่ม 22 ธ.ค. 2569: end_date_unknown, end_mode, custom_end_date, custom_alert_days, company_alert_days, company_internship_days, employment_start_date · alert_days ใช้ค่ารายคนก่อนค่าบริษัท"
+          },
+          "response": []
+        },
+        {
+          "name": "แก้ช่วงฝึกงานรายคนในหน้าทดลองงาน",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/probations/internships/10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "probations", "internships", "10"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"internship_start_date\": \"2027-01-05\",\n  \"internship_end_mode\": \"custom\",\n  \"internship_end_date\": \"2027-03-31\",\n  \"internship_alert_days\": 7,\n  \"reason\": \"ปรับช่วงฝึกงานตามมหาวิทยาลัย\"\n}"
+            },
+            "description": "SA, Admin, HR (Lead, Employee, Intern 403 · Admin และ HR เฉพาะบริษัทตน บริษัทอื่น 404) · แก้ช่วงฝึกงานของนักศึกษาฝึกงาน 1 คน (22 ธ.ค. 2569 · test-plan IN32, IN33) · internship_start_date จำเป็น ไม่ก่อนวันเริ่มงานในองค์กร · internship_end_mode จำเป็น auto | custom · auto = วันสิ้นสุดคำนวณจาก internship_days ของบริษัท · custom = ใช้ internship_end_date (ไม่ก่อนวันเริ่ม · null = ยังไม่ทราบ ไม่แจ้งเตือน) · internship_alert_days 0–365 หรือ null = ใช้ค่าบริษัท · reason ไม่บังคับ ไม่เกิน 500 ตัวอักษร · เปลี่ยนค่าใดแล้วล้าง internship_alerted_at และบันทึก Audit Log · response = { data: แถวเดียวกับ GET /probations/internships, message } · error: 404 EMPLOYEE_NOT_FOUND, 422 NOT_INTERN, 422 VALIDATION_FAILED, 409 INTERNSHIP_RULES_MISSING (auto แต่บริษัทยังไม่ตั้ง internship_days)"
           },
           "response": []
         },
@@ -14560,10 +14583,10 @@
                 "4"
               ]
             },
-            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งทุกช่อง · name_en = ชื่อภาษาอังกฤษ (ไม่บังคับ ไม่เกิน 100 ตัวอักษร ส่งค่าว่างหรือ null = ล้างค่า)",
+            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งทุกช่อง · name_en = ชื่อภาษาอังกฤษ (ไม่บังคับ ไม่เกิน 100 ตัวอักษร ส่งค่าว่างหรือ null = ล้างค่า) · intern_only = เฉพาะนักศึกษาฝึกงาน (ไม่บังคับ ไม่ส่ง = คงค่าเดิม · true = Intern ยื่นได้เฉพาะประเภทนี้ และพนักงานอื่นยื่นไม่ได้ทันที · หน้าตั้งค่าส่งทุกครั้งตั้งแต่ 22 ธ.ค. 2569 test-plan IN35)",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"ลาคลอด\",\n  \"name_en\": \"Maternity Leave\",\n  \"default_days\": 120,\n  \"cert_required_days\": null,\n  \"team_overlap_ok\": true,\n  \"probation_exempt\": true,\n  \"counts_holidays\": true\n}",
+              "raw": "{\n  \"name\": \"ลาคลอด\",\n  \"name_en\": \"Maternity Leave\",\n  \"default_days\": 120,\n  \"cert_required_days\": null,\n  \"team_overlap_ok\": true,\n  \"probation_exempt\": true,\n  \"counts_holidays\": true,\n  \"intern_only\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"

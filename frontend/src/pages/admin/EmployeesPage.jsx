@@ -364,11 +364,12 @@ export default function EmployeesPage() {
             {secondaryName && <span className="emp-cell-sub">{secondaryName}</span>}
             {row.is_intern && (
               <span className="intern-tag">
-                {row.internship_days_left == null
-                  ? t('employees.internRemainingUnknown')
-                  : row.internship_days_left >= 0
-                    ? t('employees.internRemaining', { days: row.internship_days_left })
-                    : t('employees.internOverdue', { days: Math.abs(row.internship_days_left) })}
+                {/* ระยะเวลาฝึกงานทั้งหมดเป็นเดือน (เศษวันปัดขึ้น) · จำนวนวันที่เหลือแสดงในหน้ารายละเอียดแทน (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
+                {row.internship_end_unknown
+                  ? t('employees.internEndNotSet')
+                  : row.internship_months == null
+                    ? t('employees.internRemainingUnknown')
+                    : t('employees.internMonths', { months: row.internship_months })}
               </span>
             )}
           </div>
