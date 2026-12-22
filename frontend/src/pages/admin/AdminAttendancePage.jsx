@@ -310,7 +310,7 @@ export default function AdminAttendancePage() {
     }
 
     return base
-  }, [isSuperAdmin, canManageExemption, lateThreshold, openExemptModal, t])
+  }, [isSuperAdmin, canManageExemption, lateThreshold, openExemptModal, t, lang])
 
   return (
     <div className="att-page">

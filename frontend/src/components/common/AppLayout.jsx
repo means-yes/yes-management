@@ -488,6 +488,22 @@ export default function AppLayout({ title, subtitle, children }) {
               <div className="brand-title">Yes Attendance</div>
             </div>
           </Link>
+          {user && (
+            <div className="user-chip app-sidebar__user">
+              <div className="avatar" aria-hidden="true">
+                {user.avatar_url ? (
+                  <img
+                    src={user.avatar_url}
+                    alt={displayUserName}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+                  />
+                ) : (
+                  avatarChar
+                )}
+              </div>
+              <span>{displayUserName}</span>
+            </div>
+          )}
           <button
             type="button"
             className="app-sidebar__close"
@@ -534,14 +550,14 @@ export default function AppLayout({ title, subtitle, children }) {
               </ul>
             </div>
           ))}
-        </nav>
-{footerNavItems.length > 0 && (
+          {footerNavItems.length > 0 && (
             <ul className="app-sidebar__list">
               {footerNavItems.map((item) => (
                 <li key={item.path}>{renderNavLink(item)}</li>
               ))}
             </ul>
           )}
+        </nav>
         <div className="app-sidebar__footer">
           {canInstall && (
             <button type="button" className="app-sidebar__link" onClick={handleInstallApp}>
@@ -561,6 +577,10 @@ export default function AppLayout({ title, subtitle, children }) {
               <span>{t('nav.installApp')}</span>
             </button>
           )}
+          <div className="app-sidebar__prefs">
+            <ThemeToggle />
+            <LanguageSwitcher />
+          </div>
           <button type="button" className="app-sidebar__link" onClick={handleLogout}>
             <svg
               viewBox="0 0 24 24"
@@ -579,7 +599,16 @@ export default function AppLayout({ title, subtitle, children }) {
       </aside>
 
       <main id="main-content" className="app-main">
-        <header className="app-topbar">
+        <div className="app-mobile-brandbar">
+          <Link to={logoTarget} className="app-mobile-brandbar__link">
+            <div className="brand-mark">
+              <img src="/Yes-Attendance_logo.svg" alt="Yes Attendance" />
+            </div>
+            <span className="app-mobile-brandbar__title">Yes Attendance</span>
+          </Link>
+        </div>
+
+        <header className={`app-topbar ${headerActions ? 'app-topbar--has-actions' : ''}`}>
           <div className="app-topbar__left">
             <div className="app-topbar__title-row">
               <h1 className="app-topbar__title">{pageTitle}</h1>
@@ -591,12 +620,18 @@ export default function AppLayout({ title, subtitle, children }) {
 
           <div className="app-topbar__right">
             {headerActions}
-            <ThemeToggle />
-            <LanguageSwitcher />
             {user && (
               <div className="user-chip">
                 <div className="avatar" aria-hidden="true">
-                  {avatarChar}
+                  {user.avatar_url ? (
+                    <img
+                      src={user.avatar_url}
+                      alt={displayUserName}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+                    />
+                  ) : (
+                    avatarChar
+                  )}
                 </div>
                 <span>{displayUserName}</span>
               </div>

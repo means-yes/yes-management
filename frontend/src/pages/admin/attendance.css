@@ -1277,10 +1277,233 @@
   gap: var(--space-3);
 }
 
-/* การ์ดลงเวลาประจำวัน: หัวการ์ดใหญ่ขึ้น วันที่ตัวใหญ่ ปุ่มและช่องสรุปโปร่งขึ้น (ขอบเขตเฉพาะ .att-card--checkin ไม่กระทบการ์ดอื่น) */
+.att-hm-head--collapsible {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.att-hm-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.att-hm-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch-target-min);
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: transparent;
+  color: var(--color-secondary-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.att-hm-toggle-btn:hover {
+  background: var(--color-secondary-2-soft);
+}
+
+.att-hm-toggle-btn:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.att-hm-toggle-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.att-hm-toggle-btn.is-open svg {
+  transform: rotate(180deg);
+}
+
+/* ================= Rolling 7-Day Week Strip (above CheckInCard) ================= */
+
+.att-week-strip {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sheet);
+  padding: var(--space-3) var(--space-4);
+  box-shadow: var(--shadow-sm);
+}
+
+.att-week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.att-week-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.att-week-dow {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.att-week-pill {
+  width: 100%;
+  max-width: 56px;
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  border: 2px solid transparent;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.att-week-lbl {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.att-week-item.wk-bad .att-week-pill { background: var(--hm-bad-end); color: var(--hm-bad-text); }
+.att-week-item.wk-bad .att-week-lbl { color: var(--hm-bad-text); }
+.att-week-item.wk-half .att-week-pill { background: var(--hm-half-end); color: var(--hm-half-text); }
+.att-week-item.wk-half .att-week-lbl { color: var(--hm-half-text); }
+.att-week-item.wk-late .att-week-pill { background: var(--hm-late-end); color: var(--hm-late-text); }
+.att-week-item.wk-late .att-week-lbl { color: var(--hm-late-text); }
+.att-week-item.wk-ok .att-week-pill { background: var(--hm-ok-end); color: var(--hm-ok-text); }
+.att-week-item.wk-ok .att-week-lbl { color: var(--hm-ok-text); }
+.att-week-item.wk-off .att-week-pill { background: var(--hm-off-bg); color: var(--hm-off-text); }
+.att-week-item.wk-off .att-week-lbl { color: var(--hm-off-text); }
+.att-week-item.wk-leave .att-week-pill { background: var(--hm-leave-end); color: var(--hm-leave-text); }
+.att-week-item.wk-leave .att-week-lbl { color: var(--hm-leave-text); }
+.att-week-item.wk-hol .att-week-pill { background: var(--hm-hol-soft); color: var(--hm-tag-hol); }
+.att-week-item.wk-hol .att-week-lbl { color: var(--hm-tag-hol); }
+.att-week-item.wk-today-hol .att-week-pill { border-color: var(--hm-tag-hol); }
+
+.att-week-item.wk-today .att-week-pill {
+  background: var(--bg-card);
+  border-color: var(--color-primary);
+  color: var(--text-primary);
+  box-shadow: var(--color-nav-active-shadow);
+}
+.att-week-item.wk-today .att-week-lbl {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.att-week-item.wk-today-in .att-week-pill {
+  background: var(--hm-ok-end);
+  border-color: var(--color-success);
+  color: var(--hm-ok-text);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-success) 18%, transparent);
+}
+.att-week-item.wk-today-in .att-week-lbl {
+  color: var(--hm-ok-text);
+  font-weight: 700;
+}
+
+.att-week-item.wk-today-done .att-week-pill {
+  background: var(--hm-ok-full-end);
+  border-color: var(--hm-ok-full-text);
+  color: var(--hm-ok-full-text);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--hm-ok-full-text) 20%, transparent);
+}
+.att-week-item.wk-today-done .att-week-lbl {
+  color: var(--hm-ok-full-text);
+  font-weight: 700;
+}
+
+/* ================= Modern Check-in Card (.att-card--checkin) ================= */
+
 .att-card--checkin {
-  padding: var(--space-6);
-  gap: var(--space-5);
+  border-radius: var(--radius-sheet);
+  padding: var(--space-5) var(--space-6);
+  gap: var(--space-4);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+}
+
+.att-card--checkin .att-card__header {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.ci-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.ci-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ci-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ci-info-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--color-secondary-2);
+}
+
+.ci-info-btn:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.ci-info-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .att-card--checkin .att-card__title {
@@ -1290,92 +1513,410 @@
 .att-card--checkin .att-card__desc {
   margin-top: var(--space-1);
   font-size: var(--text-xs);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.att-card--checkin .att-card__header-actions .att-btn {
-  min-height: var(--touch-target-min);
-  padding: 0 var(--space-4);
+.ci-date-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   font-size: var(--text-sm);
-  border-radius: var(--radius-lg);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.att-card--checkin .att-clock-row {
-  padding: var(--space-5);
-  border-radius: var(--radius-lg);
-  gap: var(--space-4);
-}
-
-.att-card--checkin .att-clock-bottom-row {
-  flex-direction: column;
+.ci-inner-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
   align-items: stretch;
-  gap: var(--space-4);
 }
 
-.att-card--checkin .att-clock-box {
+.ci-left-col {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  min-width: 0;
 }
 
-.att-clock-date {
-  font-size: 32px;
+.ci-times-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+}
+
+.ci-time-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  text-align: center;
+}
+
+.ci-time-row:first-child {
+  border-right: 1px solid var(--border-color);
+}
+
+.ci-time-lbl {
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.ci-time-val {
+  font-size: 26px;
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 
-.att-card--checkin .att-clock-sub {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
+.ci-time-val.is-in {
+  color: var(--hm-ok-full-text);
 }
 
-.att-card--checkin .att-clock-actions {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  gap: var(--space-2);
-}
-
-.att-card--checkin .att-clock-actions .att-btn {
-  width: 100%;
-  min-height: 50px;
-  padding: 0 var(--space-5);
-  font-size: var(--text-base);
-  font-weight: 600;
-  border-radius: var(--radius-md);
+.ci-time-val.is-out {
+  color: var(--text-primary);
 }
 
 .att-card--checkin .att-summary-kpi-grid {
   grid-template-columns: 1fr;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .att-card--checkin .att-summary-kpi-grid .att-mini-kpi {
-  padding: var(--space-3) var(--space-4);
+  padding: 10px 14px;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
   border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: none;
 }
 
 .att-card--checkin .att-summary-kpi-grid .att-mini-kpi__label {
   font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .att-card--checkin .att-summary-kpi-grid .att-mini-kpi__value {
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   font-weight: 700;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-right-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+  min-width: 0;
+}
+
+.ci-meta-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.ci-clock-big {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.03em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-shift-lbl {
+  font-size: var(--text-base);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.ci-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 11px;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-bg);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.ci-status-pill .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.ci-status-pill.s-in {
+  background: var(--color-success-bg);
+  color: var(--hm-ok-full-text);
+}
+.ci-status-pill.s-in .dot {
+  background: var(--hm-ok-full-text);
+}
+
+.ci-status-pill.s-done {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.ci-status-pill.s-done .dot {
+  background: var(--text-primary);
+}
+
+.ci-status-pill.s-warn {
+  background: var(--color-danger-bg);
+  color: var(--color-primary-text-dark);
+}
+.ci-status-pill.s-warn .dot {
+  background: var(--color-primary);
+}
+
+.ci-hint-msg {
+  font-size: 13.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  max-width: 360px;
+  min-height: 20px;
+}
+
+.ci-halo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0 32px;
+}
+
+.ci-circle-btn {
+  width: 228px;
+  height: 228px;
+  border-radius: 50%;
+  border: 12px solid color-mix(in srgb, var(--color-primary) 24%, var(--bg-card));
+  background: var(--color-primary);
+  color: var(--text-inverse);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 0 var(--space-2);
+  box-shadow: 0 0 32px color-mix(in srgb, var(--color-primary) 34%, transparent);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.ci-circle-btn:hover:not(:disabled) {
+  transform: scale(1.03);
+  box-shadow: 0 0 38px color-mix(in srgb, var(--color-primary) 42%, transparent);
+}
+
+.ci-circle-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.ci-circle-btn:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+.ci-circle-btn svg {
+  width: 56px;
+  height: 56px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.ci-circle-btn__label {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.ci-btn-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ci-btn-status__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.ci-circle-btn.mode-out {
+  background: var(--color-warning);
+  border-color: color-mix(in srgb, var(--color-warning) 30%, var(--bg-card));
+  color: var(--color-warning-dark);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--color-warning) 42%, transparent);
+}
+
+.ci-circle-btn.mode-out:hover:not(:disabled) {
+  box-shadow: 0 0 36px color-mix(in srgb, var(--color-warning) 52%, transparent);
+}
+
+.ci-circle-btn.mode-done {
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  color: var(--hm-ok-full-text);
+  box-shadow: none;
+  cursor: default;
+}
+
+.ci-circle-btn.mode-lock {
+  background: var(--bg-subtle);
+  border-color: var(--border-color);
+  color: var(--text-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.ci-sub-note {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ci-test-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  color: var(--text-sidebar-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.ci-test-link:hover {
+  color: var(--color-secondary-2);
+}
+
+.ci-test-link:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.ci-quick-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ci-quick-btn {
+  min-height: var(--touch-target-min);
+  padding: 8px 12px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ci-quick-btn:hover {
+  background: var(--bg-subtle);
+  border-color: var(--color-secondary-2-border-strong);
+  color: var(--color-secondary-2);
+  text-decoration: none;
+}
+
+.ci-quick-btn:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.ci-quick-btn svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.ci-verify-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-xs);
+}
+
+.ci-verify-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ci-verify-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+@media (max-width: 1024px) {
+  .ci-inner-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
 }
 
 /* ================= Mobile Responsive Overrides (<= 767px) ================= */
@@ -1450,37 +1991,103 @@
     font-size: var(--text-lg);
   }
 
-  /* การ์ดลงเวลาประจำวันบนมือถือ: ลดขนาดจากเดสก์ท็อปให้พอดีจอ */
+  /* ปฏิทิน 7 วันล่าสุดและการ์ดลงเวลาบนมือถือ */
+  .att-week-strip {
+    padding: 12px 8px;
+    border-radius: 16px;
+  }
+
+  .att-week-grid {
+    gap: 4px;
+  }
+
+  .att-week-item {
+    gap: 5px;
+  }
+
+  .att-week-dow {
+    font-size: 11.5px;
+  }
+
+  .att-week-pill {
+    max-width: 44px;
+    border-radius: 12px;
+    font-size: 15.5px;
+  }
+
+  .att-week-lbl {
+    font-size: 10.5px;
+  }
+
   .att-card--checkin {
-    padding: var(--space-4);
-    gap: var(--space-3);
+    padding: 14px 16px;
+    gap: 10px;
   }
 
-  .att-card--checkin .att-card__header-actions .att-btn {
-    min-height: 36px;
-    padding: 0 var(--space-3);
-    font-size: var(--text-xs);
+  .ci-inner-panel {
+    gap: 12px;
   }
 
-  .att-card--checkin .att-clock-row {
-    padding: var(--space-3) var(--space-3) var(--space-4);
+  .ci-time-row {
+    padding: 4px 8px;
   }
 
-  .att-clock-date {
+  .ci-time-val {
+    font-size: 22px;
+  }
+
+  .ci-right-col {
+    gap: 8px;
+  }
+
+  .ci-halo {
+    padding: 6px 0 28px;
+  }
+
+  .ci-circle-btn {
+    width: 212px;
+    height: 212px;
+    gap: 8px;
+  }
+
+  .ci-circle-btn svg {
+    width: 50px;
+    height: 50px;
+  }
+
+  .ci-circle-btn__label {
+    font-size: 22px;
+  }
+
+  .ci-clock-big {
     font-size: 26px;
   }
 
-  .att-card--checkin .att-clock-actions .att-btn {
-    min-height: 48px;
-    font-size: var(--text-base);
+  .ci-quick-row {
+    gap: 6px;
   }
 
-  .att-card--checkin .att-summary-kpi-grid {
-    gap: var(--space-2);
+  .ci-quick-btn {
+    padding: 8px 6px;
+    font-size: 12.5px;
+  }
+
+  .ci-verify-strip {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .ci-verify-pills {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .ci-verify-pill {
+    white-space: nowrap;
   }
 
   .att-card--checkin .att-summary-kpi-grid .att-mini-kpi {
-    padding: var(--space-2) var(--space-3);
+    padding: 9px 12px;
   }
 
   .att-card--checkin .att-summary-kpi-grid .att-mini-kpi__value {

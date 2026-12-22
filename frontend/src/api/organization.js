@@ -119,10 +119,14 @@ function hydrateTeam(team) {
   }
 }
 
-function isValidIp(ip) {
-  const trimmed = String(ip || '').trim()
+function isValidIpOrHost(value) {
+  const trimmed = String(value || '').trim().toLowerCase()
+  if (!trimmed || trimmed.length > 253) return false
   const ipv4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/
-  return ipv4.test(trimmed) || trimmed.includes(':')
+  if (ipv4.test(trimmed)) return true
+  if (trimmed.includes(':') && !trimmed.includes('://')) return true
+  const hostname = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/
+  return hostname.test(trimmed)
 }
 
 // ================= Companies / Branches (COMPANY) =================
@@ -329,9 +333,9 @@ function validateLocationPayload(payload) {
   const requireIp = payload.require_ip !== false
   const requireGps = payload.require_gps !== false
   if (!payload.wifi_ip?.trim()) {
-    if (requireIp) errors.wifi_ip = ['กรุณาระบุ IP สาธารณะของ Wi-Fi บริษัท (หรือปิดการตรวจ IP ของจุดนี้)']
-  } else if (!isValidIp(payload.wifi_ip)) {
-    errors.wifi_ip = ['รูปแบบ IP Address ไม่ถูกต้อง (เช่น 203.0.113.10)']
+    if (requireIp) errors.wifi_ip = ['กรุณาระบุ IP สาธารณะหรือ Hostname / DDNS ของ Wi-Fi บริษัท (หรือปิดการตรวจ IP ของจุดนี้)']
+  } else if (!isValidIpOrHost(payload.wifi_ip)) {
+    errors.wifi_ip = ['รูปแบบ IP Address หรือ Hostname / DDNS ไม่ถูกต้อง (เช่น 203.0.113.10 หรือ office.ddns.net)']
   }
   const lat = Number(payload.latitude)
   const lng = Number(payload.longitude)

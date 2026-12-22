@@ -39,6 +39,53 @@ const DOW_HEADERS = {
   th: ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'],
 }
 
+function daysInCalendarMonth(year, month) {
+  const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+  if (month === 2) return isLeap ? 29 : 28
+  return [4, 6, 9, 11].includes(month) ? 30 : 31
+}
+
+function dayOfWeek(year, month, day) {
+  const tArr = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]
+  const y = month < 3 ? year - 1 : year
+  return (y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) + tArr[month - 1] + day) % 7
+}
+
+function shiftIsoDate(iso, deltaDays) {
+  const match = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return ''
+  let y = Number(match[1])
+  let m = Number(match[2])
+  let d = Number(match[3]) + deltaDays
+  while (d < 1) {
+    m -= 1
+    if (m < 1) {
+      m = 12
+      y -= 1
+    }
+    d += daysInCalendarMonth(y, m)
+  }
+  while (d > daysInCalendarMonth(y, m)) {
+    d -= daysInCalendarMonth(y, m)
+    m += 1
+    if (m > 12) {
+      m = 1
+      y += 1
+    }
+  }
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+}
+
+const CALENDAR_OPEN_STORAGE_KEY = 'att_monthly_cal_open'
+
+function readSavedCalendarOpen() {
+  try {
+    return window.localStorage.getItem(CALENDAR_OPEN_STORAGE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 /**
  * หน้าลงเวลา (Feature 4) · UI ใหม่จาก feat/phase1-attendance-profile-frontend:
  * การ์ดลงเวลา ปฏิทินสถานะรายวัน และคำขอแก้เวลา · ประวัติและสรุปสายรายปีย้ายไปหน้าโปรไฟล์
@@ -52,6 +99,20 @@ export default function AttendancePage() {
   const [todayError, setTodayError] = useState(null)
 
   const [calendarRows, setCalendarRows] = useState([])
+  const [prevMonthRows, setPrevMonthRows] = useState([])
+  const [showMonthlyCal, setShowMonthlyCal] = useState(readSavedCalendarOpen)
+
+  const toggleMonthlyCal = useCallback(() => {
+    setShowMonthlyCal((prev) => {
+      const next = !prev
+      try {
+        window.localStorage.setItem(CALENDAR_OPEN_STORAGE_KEY, next ? '1' : '0')
+      } catch {
+        // Ignore storage quota or privacy mode errors
+      }
+      return next
+    })
+  }, [])
 
   const [correctionRows, setCorrectionRows] = useState([])
   const [pendingCount, setPendingCount] = useState(0)
@@ -72,6 +133,16 @@ export default function AttendancePage() {
   const activeCalendarMonth = useMemo(() => {
     return todayIsoDate ? todayIsoDate.slice(0, 7) : ''
   }, [todayIsoDate])
+
+  const weekStartIso = useMemo(() => {
+    return todayIsoDate ? shiftIsoDate(todayIsoDate, -6) : ''
+  }, [todayIsoDate])
+
+  const prevWeekMonth = useMemo(() => {
+    if (!weekStartIso || !activeCalendarMonth) return ''
+    const m = weekStartIso.slice(0, 7)
+    return m !== activeCalendarMonth ? m : ''
+  }, [weekStartIso, activeCalendarMonth])
 
   // Feature 9 · ปฏิทินรวม: วันหยุดของตนเอง (แหล่งเดียวกับที่ปิด check in) ไม่เห็นวันหยุดของคนอื่น
   // ยกเว้นหัวหน้าทีมเห็นวันหยุดเพิ่มเติมของสมาชิกทีม (team_holiday) และเหตุการณ์ใกล้ถึง
@@ -116,7 +187,22 @@ export default function AttendancePage() {
     } catch {
       // Keep existing calendar rows on error
     }
-  }, [activeCalendarMonth])
+    if (prevWeekMonth) {
+      try {
+        const prevRes = await listMyAttendance({
+          month: prevWeekMonth,
+          status: '',
+          page: 1,
+          per_page: 31,
+        })
+        setPrevMonthRows(prevRes?.data || [])
+      } catch {
+        // Keep existing previous month rows on error
+      }
+    } else {
+      setPrevMonthRows([])
+    }
+  }, [activeCalendarMonth, prevWeekMonth])
 
   const loadCorrections = useCallback(async () => {
     setLoadingCorrections(true)
@@ -335,6 +421,85 @@ export default function AttendancePage() {
     }
   }, [activeCalendarMonth, calendarRows, calendarEvents.events, today, todayIsoDate, monthsShort, lang, t])
 
+  const weekStripDays = useMemo(() => {
+    if (!todayIsoDate) return []
+    const rowByDate = new Map()
+    for (const r of prevMonthRows) {
+      if (r.work_date) rowByDate.set(r.work_date.slice(0, 10), r)
+    }
+    for (const r of calendarRows) {
+      if (r.work_date) rowByDate.set(r.work_date.slice(0, 10), r)
+    }
+    if (today?.work_date) {
+      rowByDate.set(today.work_date.slice(0, 10), today)
+    }
+    const eventsByDate = groupEventsByDate(calendarEvents.events)
+
+    const items = []
+    for (let offset = -6; offset <= 0; offset += 1) {
+      const iso = shiftIsoDate(todayIsoDate, offset)
+      if (!iso) continue
+      const y = Number(iso.slice(0, 4))
+      const m = Number(iso.slice(5, 7))
+      const d = Number(iso.slice(8, 10))
+      const dow = dayOfWeek(y, m, d)
+      const isWknd = dow === 0 || dow === 6
+      const isToday = offset === 0
+      const rec = rowByDate.get(iso)
+      const dayEvents = eventsByDate.get(iso) || []
+      const holiday = dayEvents.find((e) => e.type === 'holiday')
+      const dateStr = formatDate(iso)
+
+      let cls = 'wk-off'
+      let lbl = t('checkInCard.weekNoRecord')
+      let tip = `${dateStr} · ${t('attendance.tipNoRecord')}`
+
+      if (rec && rec.status !== 'not_checked_in') {
+        const hasOut = Boolean(rec.check_out_at)
+        if (rec.status === 'on_leave') {
+          cls = 'wk-leave'
+          lbl = t('checkInCard.weekLeave')
+          tip = `${dateStr} · ${t('attendance.status.on_leave')}`
+        } else if (rec.status === 'absent') {
+          cls = 'wk-bad'
+          lbl = t('checkInCard.weekAbsent')
+          tip = `${dateStr} · ${t('attendance.status.absent')}`
+        } else if (rec.status === 'absent_half_morning') {
+          cls = isToday && !hasOut ? 'wk-today-in' : 'wk-half'
+          lbl = t('checkInCard.weekHalf')
+          tip = `${dateStr} · ${t('attendance.status.absent_half_morning')}${rec.check_in_at ? ` (${rec.check_in_at})` : ''}`
+        } else if (rec.status === 'late') {
+          cls = isToday && hasOut ? 'wk-today-done' : 'wk-late'
+          lbl = isToday && hasOut ? t('checkInCard.weekDone') : t('checkInCard.weekLate')
+          tip = `${dateStr} · ${t('attendance.status.late')} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
+        } else if (isToday) {
+          cls = hasOut ? 'wk-today-done' : 'wk-today-in'
+          lbl = hasOut ? t('checkInCard.weekDone') : t('checkInCard.weekOnTime')
+          tip = `${dateStr} (${t('attendance.todayTag')}) · ${t(`attendance.status.${rec.status === 'exempted' ? 'exempted' : 'on_time'}`)} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
+        } else {
+          cls = 'wk-ok'
+          lbl = t('checkInCard.weekOnTime')
+          tip = `${dateStr} · ${t(`attendance.status.${rec.status === 'exempted' ? 'exempted' : 'on_time'}`)} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
+        }
+      } else if (holiday) {
+        cls = isToday ? 'wk-hol wk-today-hol' : 'wk-hol'
+        lbl = t('checkInCard.weekOff')
+        tip = `${dateStr} · ${t('calendarEvents.holidayTip', { name: holiday.name })}`
+      } else if (isToday) {
+        cls = 'wk-today'
+        lbl = t('checkInCard.weekToday')
+        tip = `${dateStr} (${t('attendance.todayTag')}) · ${t('attendance.tipPendingCheckIn')}`
+      } else if (isWknd) {
+        cls = 'wk-off'
+        lbl = t('checkInCard.weekOff')
+        tip = `${dateStr} · ${t('attendance.tipWeekend')}`
+      }
+
+      items.push({ iso, dowLabel: dowHeaders[dow], day: d, cls, lbl, tip })
+    }
+    return items
+  }, [todayIsoDate, prevMonthRows, calendarRows, calendarEvents.events, today, dowHeaders, t])
+
   // ค่ากติกาอ่านจาก Backend เท่านั้น ไม่มีค่าสำรองแบบ hard-code
   const lateThreshold = rules?.late_threshold_count ?? '-'
   const lateCutoff = rules?.late_cutoff_time || '-'
@@ -405,6 +570,21 @@ export default function AttendancePage() {
 
       {todayError && <ErrorMessage error={todayError} onRetry={loadToday} showCode />}
 
+      {/* Rolling 7-day Week Strip (above Check-in Card) */}
+      {weekStripDays.length > 0 && (
+        <section className="att-week-strip" aria-label={t('checkInCard.weekStripAria')}>
+          <div className="att-week-grid">
+            {weekStripDays.map((item) => (
+              <div key={item.iso} className={`att-week-item ${item.cls}`} title={item.tip}>
+                <span className="att-week-dow">{item.dowLabel}</span>
+                <span className="att-week-pill">{item.day}</span>
+                <span className="att-week-lbl">{item.lbl}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Daily Check-in Card */}
       {loadingToday && !today ? (
         <section className="att-card" aria-busy="true">
@@ -424,80 +604,101 @@ export default function AttendancePage() {
       {/* Feature 9 · เหตุการณ์ใกล้ถึง (วันหยุด / วันเกิด) ล่วงหน้าตาม SYSTEM_SETTING.upcoming_alert_days */}
       <UpcomingEventsBanner upcoming={calendarEvents.upcoming} alertDays={calendarEvents.alertDays} />
 
-      {/* Daily Status Calendar Card (Full-width) */}
+      {/* Daily Status Calendar Card (Full-width, collapsible) */}
       {calendarData.cells.length > 0 && (
         <section className="att-card" aria-label={t('attendance.dailyCalendar', { label: calendarData.label })}>
           <div className="att-hm-section" style={{ marginTop: 0 }}>
-            <div className="att-hm-head">
-              <strong>{t('attendance.dailyCalendar', { label: calendarData.label })}</strong>
-              {/* คำอธิบายใช้ไอคอนและสีเดียวกับป้ายในปฏิทิน (21 ธ.ค. 2569) · ขาดครึ่งเช้า (วงกลมครึ่งดวง) แยกจากขาดงาน (กากบาท) ได้แม้สีแดงเหมือนกัน */}
-              <div className="att-hm-legend">
-                {[
-                  { cls: 't-ok', icon: 'ok', label: t('attendance.legendOnTime') },
-                  { cls: 't-out', icon: 'out', label: t('attendance.legendCheckedOut') },
-                  { cls: 't-out-early', icon: 'outEarly', label: t('attendance.earlyLeave') },
-                  { cls: 't-late', icon: 'late', label: t('attendance.legendLate') },
-                  { cls: 't-half', icon: 'half', label: t('attendance.legendHalfMorning') },
-                  { cls: 't-bad', icon: 'bad', label: t('attendance.legendAbsent') },
-                  { cls: 't-leave', icon: 'leave', label: t('attendance.legendLeave') },
-                  { cls: 't-hol', icon: 'holiday', label: t('calendarEvents.holiday') },
-                  ...(calendarEvents.isTeamLead ? [{ cls: 't-team', icon: 'team', label: t('calendarEvents.teamHoliday') }] : []),
-                ].map((item) => (
-                  <span key={item.label}>
-                    <i className={`att-hm-legend-icon att-hm-tag--${item.cls}`}>
-                      <CalendarIcon type={item.icon} />
-                    </i>
-                    {item.label}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="att-hm-grid" aria-label={t('attendance.dailyCalendar', { label: calendarData.label })}>
-              {dowHeaders.map((lbl, idx) => (
-                <div
-                  key={lbl}
-                  className={`att-hm-dow ${idx === 0 || idx === 6 ? 'att-hm-dow--wknd' : ''}`}
+            <div className="att-hm-head att-hm-head--collapsible">
+              <div className="att-hm-head-row">
+                <strong>{t('attendance.dailyCalendar', { label: calendarData.label })}</strong>
+                <button
+                  type="button"
+                  className={`att-hm-toggle-btn ${showMonthlyCal ? 'is-open' : ''}`}
+                  aria-expanded={showMonthlyCal}
+                  aria-controls="att-monthly-cal-panel"
+                  onClick={toggleMonthlyCal}
                 >
-                  {lbl}
-                </div>
-              ))}
+                  <span>{showMonthlyCal ? t('checkInCard.hideMonthlyCal') : t('checkInCard.showMonthlyCal')}</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+              </div>
 
-              {calendarData.cells.map((cell) =>
-                cell.type === 'empty' ? (
-                  <div key={cell.key} className="att-hm-cell att-hm-cell--empty" />
-                ) : (
-                  <div
-                    key={cell.key}
-                    className={`att-hm-cell att-hm-cell--${cell.cls}`}
-                    title={cell.tip}
-                  >
-                    <span className="att-hm-num">{cell.day}</span>
-                    {cell.tags.length > 0 && (
-                      <span
-                        className={`att-hm-tags ${cell.tags.length > 1 ? 'att-hm-tags--duo' : ''}`}
-                      >
-                        {cell.tags.map((tag, i) => (
-                          <span
-                            key={`${cell.key}-tag-${i}`}
-                            className={`att-hm-tag att-hm-tag--${tag.cls}`}
-                            title={tag.tip}
-                            aria-label={tag.tip}
-                          >
-                            <CalendarIcon type={tag.icon} />
-                          </span>
-                        ))}
-                      </span>
-                    )}
-                  </div>
-                ),
+              {showMonthlyCal && (
+                /* คำอธิบายใช้ไอคอนและสีเดียวกับป้ายในปฏิทิน (21 ธ.ค. 2569) · ขาดครึ่งเช้า (วงกลมครึ่งดวง) แยกจากขาดงาน (กากบาท) ได้แม้สีแดงเหมือนกัน */
+                <div className="att-hm-legend">
+                  {[
+                    { cls: 't-ok', icon: 'ok', label: t('attendance.legendOnTime') },
+                    { cls: 't-out', icon: 'out', label: t('attendance.legendCheckedOut') },
+                    { cls: 't-out-early', icon: 'outEarly', label: t('attendance.earlyLeave') },
+                    { cls: 't-late', icon: 'late', label: t('attendance.legendLate') },
+                    { cls: 't-half', icon: 'half', label: t('attendance.legendHalfMorning') },
+                    { cls: 't-bad', icon: 'bad', label: t('attendance.legendAbsent') },
+                    { cls: 't-leave', icon: 'leave', label: t('attendance.legendLeave') },
+                    { cls: 't-hol', icon: 'holiday', label: t('calendarEvents.holiday') },
+                    ...(calendarEvents.isTeamLead ? [{ cls: 't-team', icon: 'team', label: t('calendarEvents.teamHoliday') }] : []),
+                  ].map((item) => (
+                    <span key={item.label}>
+                      <i className={`att-hm-legend-icon att-hm-tag--${item.cls}`}>
+                        <CalendarIcon type={item.icon} />
+                      </i>
+                      {item.label}
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
-          </div>
 
-          <p className="att-card__footer-note" style={{ marginTop: 'var(--space-3)' }}>
-            {t('attendance.calendarRuleNote', { count: lateThreshold, cutoff: lateCutoff })}
-          </p>
+            {showMonthlyCal && (
+              <div id="att-monthly-cal-panel">
+                <div className="att-hm-grid" aria-label={t('attendance.dailyCalendar', { label: calendarData.label })}>
+                  {dowHeaders.map((lbl, idx) => (
+                    <div
+                      key={lbl}
+                      className={`att-hm-dow ${idx === 0 || idx === 6 ? 'att-hm-dow--wknd' : ''}`}
+                    >
+                      {lbl}
+                    </div>
+                  ))}
+
+                  {calendarData.cells.map((cell) =>
+                    cell.type === 'empty' ? (
+                      <div key={cell.key} className="att-hm-cell att-hm-cell--empty" />
+                    ) : (
+                      <div
+                        key={cell.key}
+                        className={`att-hm-cell att-hm-cell--${cell.cls}`}
+                        title={cell.tip}
+                      >
+                        <span className="att-hm-num">{cell.day}</span>
+                        {cell.tags.length > 0 && (
+                          <span
+                            className={`att-hm-tags ${cell.tags.length > 1 ? 'att-hm-tags--duo' : ''}`}
+                          >
+                            {cell.tags.map((tag, i) => (
+                              <span
+                                key={`${cell.key}-tag-${i}`}
+                                className={`att-hm-tag att-hm-tag--${tag.cls}`}
+                                title={tag.tip}
+                                aria-label={tag.tip}
+                              >
+                                <CalendarIcon type={tag.icon} />
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                    ),
+                  )}
+                </div>
+
+                <p className="att-card__footer-note" style={{ marginTop: 'var(--space-3)' }}>
+                  {t('attendance.calendarRuleNote', { count: lateThreshold, cutoff: lateCutoff })}
+                </p>
+              </div>
+            )}
+          </div>
         </section>
       )}
 

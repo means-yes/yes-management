@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   checkIn,
   checkOut,
@@ -355,11 +356,6 @@ export default function CheckInCard({
   const statusKey = STATUS_VARIANTS[today?.status] ? today.status : 'not_checked_in'
   const dateDisplay = formatDate(today?.work_date || clock?.dateIso)
 
-  const workScheduleText =
-    rules?.work_in_time && rules?.work_out_time
-      ? t('checkInCard.scheduleWithTime', { in: rules.work_in_time, out: rules.work_out_time })
-      : t('checkInCard.scheduleDefault')
-
   const radiusText =
     typeof rules?.radius_m === 'number'
       ? t('checkInCard.radiusSet', { m: rules.radius_m })
@@ -411,26 +407,63 @@ export default function CheckInCard({
     return t('checkInCard.duration', { h: Math.floor((end - start) / 60), m: String((end - start) % 60).padStart(2, '0') })
   }, [checkInHm, checkOutHm, clock, t])
 
+  const heroState = (() => {
+    if (isHoliday) {
+      return { mode: 'mode-lock', icon: 'lock', label: t('checkInCard.heroClosed'), disabled: true, title: undefined }
+    }
+    if (isAttendanceExempt) {
+      return { mode: 'mode-lock', icon: 'lock', label: t('checkInCard.heroExempt'), disabled: true, title: undefined }
+    }
+    if (!hasCheckedIn) {
+      return {
+        mode: '',
+        icon: 'in',
+        label: locating ? t('checkInCard.locating') : submitting ? t('checkInCard.saving') : t('checkInCard.heroCheckIn'),
+        disabled: submitting,
+        title: undefined,
+      }
+    }
+    if (!hasCheckedOut) {
+      return {
+        mode: 'mode-out',
+        icon: 'out',
+        label: submitting
+          ? t('checkInCard.saving')
+          : isEarlyLeaveNow
+            ? t('checkInCard.heroCheckOutEarly')
+            : t('checkInCard.heroCheckOut'),
+        disabled: submitting || checkOutBeforeCheckIn,
+        title: checkOutBeforeCheckIn
+          ? t('checkInCard.checkOutBeforeCheckInTitle', { time: checkInHm })
+          : isEarlyLeaveNow
+            ? t('checkInCard.checkOutEarlyTitle', { time: rules.work_out_time })
+            : undefined,
+      }
+    }
+    return { mode: 'mode-done', icon: 'done', label: t('checkInCard.heroDone'), disabled: true, title: undefined }
+  })()
+
   return (
     <section className="att-card att-card--checkin" aria-label={t('checkInCard.ariaLabel')}>
       <div className="att-card__header">
-        <div>
-          <h2 className="att-card__title">{t('checkInCard.title')}</h2>
-          <p className="att-card__desc">{workScheduleText}</p>
-        </div>
-        <div className="att-card__header-actions">
-          {testToolsOn && (
-            <button type="button" className="att-btn att-btn--secondary att-btn--sm" onClick={openTestModal}>
-              {t('checkInCard.testToolsBtn')}
+        <div className="ci-title-row">
+          <div className="ci-title-group">
+            <h2 className="att-card__title">{t('checkInCard.title')}</h2>
+            <button
+              type="button"
+              className="ci-info-btn"
+              onClick={() => setShowConditionsModal(true)}
+              aria-label={t('checkInCard.conditionsBtn')}
+              title={t('checkInCard.conditionsBtn')}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" />
+                <line x1="12" y1="11" x2="12" y2="16" />
+                <circle cx="12" cy="7.75" r="1" fill="currentColor" stroke="none" />
+              </svg>
             </button>
-          )}
-          <button
-            type="button"
-            className="att-btn att-btn--secondary att-btn--sm"
-            onClick={() => setShowConditionsModal(true)}
-          >
-            {t('checkInCard.conditionsBtn')}
-          </button>
+          </div>
+          <span className="ci-date-pill" aria-live="off">{dateDisplay}</span>
         </div>
       </div>
 
@@ -461,121 +494,91 @@ export default function CheckInCard({
 
       <Toast message={successMsg} onClose={() => setSuccessMsg('')} />
 
-      <div className="att-clock-row">
-        <div className="att-clock-main-row">
-          <span className="att-clock-label">{t('checkInCard.todayAttendance')}</span>
-          <span className="att-clock-value" aria-live="off">
-            {dateDisplay}
-          </span>
+      <div className="ci-inner-panel">
+        {/* ซ้าย: เวลาเข้า-ออกงาน */}
+        <div className="ci-left-col">
+          <div className="ci-times-rows">
+            <div className="ci-time-row">
+              <span className="ci-time-lbl">{t('checkInCard.checkInTime')}</span>
+              <span className={`ci-time-val ${hasCheckedIn ? 'is-in' : ''}`}>
+                {hasCheckedIn ? checkInHm || today.check_in_at : '--:--'}
+              </span>
+            </div>
+            <div className="ci-time-row">
+              <span className="ci-time-lbl">{t('checkInCard.checkOutTime')}</span>
+              <span className={`ci-time-val ${hasCheckedOut ? 'is-out' : ''}`}>
+                {hasCheckedOut ? checkOutHm || today.check_out_at : '--:--'}
+              </span>
+            </div>
+          </div>
         </div>
 
-        <div className="att-clock-bottom-row">
-          <div className="att-clock-box">
-            <span className="att-clock-date" aria-live="off">
-              {hasCheckedIn && hasCheckedOut
-                ? `${checkInHm || today.check_in_at} - ${checkOutHm || today.check_out_at}`
-                : hasCheckedIn
-                  ? `${checkInHm || today.check_in_at} - ${t('checkInCard.nowLabel')}`
-                  : formatServerClock(clock)}
-            </span>
-            <span className="att-clock-sub">
-              {t('checkInCard.todayStatus')}{' '}
-              {isHoliday ? (
-                <StatusBadge variant="info" label={t('checkInCard.holidayBadge')} />
-              ) : (
-                <StatusBadge variant={STATUS_VARIANTS[statusKey]} label={t(`attendance.status.${statusKey}`)} />
+        {/* ขวา: เวลาเซิร์ฟเวอร์ และปุ่มวงกลมหลักพร้อมสถานะ */}
+        <div className="ci-right-col">
+          <div className="ci-meta-stack" aria-live="off">
+            <div className="ci-sub-note">
+              <span>{t('checkInCard.serverTimeLabel')}</span>
+              {testToolsOn && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  <button type="button" className="ci-test-link" onClick={openTestModal}>
+                    {t('checkInCard.testToolsBtn')}
+                  </button>
+                </>
               )}
-            </span>
+            </div>
+            <div className="ci-clock-big">{formatServerClock(clock)}</div>
           </div>
 
-          <div className="att-clock-actions">
-            {isHoliday ? (
-              <>
-                <button type="button" className="att-btn att-btn--primary" disabled title={t('checkInCard.holidayClosed')}>
-                  {t('checkInCard.holidayClosed')}
-                </button>
-                <button type="button" className="att-btn att-btn--secondary" disabled title={t('checkInCard.holidayClosed')}>
-                  {t('checkInCard.checkOutBtn')}
-                </button>
-              </>
-            ) : isAttendanceExempt ? (
-              <>
-                <button
-                  type="button"
-                  className="att-btn att-btn--secondary"
-                  disabled
-                  title={isWfh ? t('checkInCard.exemptWfh') : t('checkInCard.exemptAttendance')}
-                >
-                  {isWfh ? t('checkInCard.exemptWfh') : t('checkInCard.exemptAttendance')}
-                </button>
-                <button type="button" className="att-btn att-btn--secondary" disabled>
-                  {t('checkInCard.checkOutBtn')}
-                </button>
-              </>
-            ) : !hasCheckedIn ? (
-              <>
-                <button
-                  type="button"
-                  className="att-btn att-btn--primary"
-                  disabled={submitting}
-                  onClick={handleCheckIn}
-                >
-                  {locating
-                    ? t('checkInCard.locating')
-                    : submitting
-                      ? t('checkInCard.saving')
-                      : t('checkInCard.checkInBtn')}
-                </button>
-                <button type="button" className="att-btn att-btn--secondary" disabled>
-                  {t('checkInCard.checkOutBtn')}
-                </button>
-              </>
-            ) : !hasCheckedOut ? (
-              <>
-                <button type="button" className="att-btn att-btn--secondary" disabled>
-                  {t('checkInCard.checkedInCompact', { time: checkInHm || today.check_in_at })}
-                </button>
-                <button
-                  type="button"
-                  className="att-btn att-btn--checkout"
-                  disabled={submitting || checkOutBeforeCheckIn}
-                  onClick={() => setShowCheckOutConfirm(true)}
-                  title={
-                    checkOutBeforeCheckIn
-                      ? t('checkInCard.checkOutBeforeCheckInTitle', { time: checkInHm })
-                      : isEarlyLeaveNow
-                        ? t('checkInCard.checkOutEarlyTitle', { time: rules.work_out_time })
-                        : undefined
-                  }
-                >
-                  {submitting
-                    ? t('checkInCard.saving')
-                    : isEarlyLeaveNow
-                      ? t('checkInCard.checkOutEarlyBtn')
-                      : t('checkInCard.checkOutBtn')}
-                </button>
-              </>
-            ) : (
-              <>
-                <button type="button" className="att-btn att-btn--secondary" disabled>
-                  {t('checkInCard.checkedInCompact', { time: checkInHm || today.check_in_at })}
-                </button>
-                <button type="button" className="att-btn att-btn--secondary" disabled>
-                  {t(today.is_early_leave ? 'checkInCard.checkedOutEarlyAt' : 'checkInCard.checkedOutCompact', {
-                    time: checkOutHm || today.check_out_at,
-                  })}
-                </button>
-              </>
-            )}
+          <div className="ci-halo">
+            <button
+              type="button"
+              className={`ci-circle-btn ${heroState.mode}`}
+              disabled={heroState.disabled}
+              onClick={
+                isHoliday || isAttendanceExempt
+                  ? undefined
+                  : !hasCheckedIn
+                    ? handleCheckIn
+                    : !hasCheckedOut
+                      ? () => setShowCheckOutConfirm(true)
+                      : undefined
+              }
+              title={heroState.title}
+              aria-label={heroState.label}
+            >
+              {heroState.icon === 'in' && (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                  <polyline points="10 17 15 12 10 7" />
+                  <line x1="15" y1="12" x2="3" y2="12" />
+                </svg>
+              )}
+              {heroState.icon === 'out' && (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+              )}
+              {heroState.icon === 'done' && (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              )}
+              {heroState.icon === 'lock' && (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="5" y="11" width="14" height="10" rx="2" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+              )}
+              <span className="ci-circle-btn__label">{heroState.label}</span>
+              <span className="ci-btn-status">
+                <span className="ci-btn-status__dot" aria-hidden="true" />
+                <span>{isHoliday ? t('checkInCard.holidayBadge') : t(`attendance.status.${statusKey}`)}</span>
+              </span>
+            </button>
           </div>
-        </div>
-      </div>
-
-      {/* สรุปชั่วโมงทำงานรวม */}
-      <div className="att-summary-kpi-grid">
-        <div className="att-mini-kpi">
-          <span className="att-mini-kpi__label">{t('checkInCard.totalHours')}</span>
-          <span className="att-mini-kpi__value">{totalWorkingText}</span>
         </div>
       </div>
 
@@ -604,6 +607,46 @@ export default function CheckInCard({
           </div>
         </div>
       )}
+
+      {/* สรุปชั่วโมงทำงานรวม */}
+      <div className="att-summary-kpi-grid">
+        <div className="att-mini-kpi">
+          <span className="att-mini-kpi__label">{t('checkInCard.totalHours')}</span>
+          <span className="att-mini-kpi__value">{totalWorkingText}</span>
+        </div>
+      </div>
+
+      {/* 3 ปุ่มทางลัด: ขอลา · ขอแก้เวลา · ประวัติ */}
+      <div className="ci-quick-row">
+        <Link className="ci-quick-btn" to="/leave">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          <span>{t('checkInCard.quickLeave')}</span>
+        </Link>
+        <button
+          type="button"
+          className="ci-quick-btn"
+          onClick={() => onRequestCorrection?.(today)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <polyline points="12 7 12 12 15 14" />
+          </svg>
+          <span>{t('checkInCard.quickCorrection')}</span>
+        </button>
+        <Link className="ci-quick-btn" to="/profile#attendance-history">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10" />
+            <polyline points="1 20 1 14 7 14" />
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+          </svg>
+          <span>{t('checkInCard.quickHistory')}</span>
+        </Link>
+      </div>
 
       {/* popup เงื่อนไข check in: Wi‑Fi + GPS (WFH ไม่ตรวจ) และกติกาเวลา · ข้อมูลเดิมย้ายมาจากตัวการ์ด */}
       {showConditionsModal && (
