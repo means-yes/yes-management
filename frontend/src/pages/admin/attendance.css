@@ -626,6 +626,55 @@
   color: var(--color-secondary-2);
 }
 
+/*
+ * การ์ดประเภทการลงเวลาที่กดกรองได้ (ผู้ใช้สั่ง 22 ธ.ค. 2569)
+ * สีตามคำอธิบายปฏิทินหน้าลงเวลาของตนเอง: ตรงเวลาเขียว สายเหลือง ขาดครึ่งเช้าส้ม ขาดงานแดง ลาน้ำเงิน
+ * ไม่ใช้พื้นสี (ui-style) · เลือกแล้วแสดงกรอบรอบด้านสีของประเภท โดยใช้ box-shadow ไม่ให้การ์ดขยับ
+ */
+.att-kpi-card--filter {
+  --att-kpi-tone: var(--text-muted);
+  --att-kpi-tone-text: var(--text-primary);
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.att-kpi-card--filter:hover {
+  border-color: var(--att-kpi-tone);
+}
+.att-kpi-card--filter:focus-visible {
+  outline: 2px solid var(--att-kpi-tone);
+  outline-offset: 2px;
+}
+.att-kpi-card--filter.is-active {
+  border-color: var(--att-kpi-tone);
+  box-shadow: 0 0 0 1px var(--att-kpi-tone), var(--shadow-sm);
+}
+.att-kpi-card--filter .att-kpi-card__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.att-kpi-card--filter .att-kpi-card__value {
+  color: var(--att-kpi-tone-text);
+}
+.att-kpi-card--ok { --att-kpi-tone: var(--hm-tag-ok); --att-kpi-tone-text: var(--hm-ok-text); }
+.att-kpi-card--late { --att-kpi-tone: var(--hm-tag-late); --att-kpi-tone-text: var(--hm-late-text); }
+.att-kpi-card--half { --att-kpi-tone: var(--hm-tag-half); --att-kpi-tone-text: var(--hm-half-text); }
+.att-kpi-card--bad { --att-kpi-tone: var(--hm-tag-bad); --att-kpi-tone-text: var(--hm-bad-text); }
+.att-kpi-card--leave { --att-kpi-tone: var(--hm-tag-leave); --att-kpi-tone-text: var(--hm-leave-text); }
+
+.att-kpi-filter-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
 /* ================= Modal & Mobile Bottom Sheet ================= */
 
 .att-modal-backdrop {

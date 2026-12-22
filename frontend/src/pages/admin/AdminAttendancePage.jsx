@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { listAdminAttendance, toMappedError } from '../../api/attendance.js'
+import CalendarIcon from '../../components/calendar/CalendarIcon.jsx'
 import { listCompanies, listTeams } from '../../api/organization.js'
 import AttendancePurgeModal from '../../components/attendance/AttendancePurgeModal.jsx'
 import LateExemptionModal from '../../components/attendance/LateExemptionModal.jsx'
@@ -29,6 +30,20 @@ const STATUS_VARIANTS = {
   not_checked_in: 'neutral',
 }
 
+/**
+ * การ์ดประเภทการลงเวลา: กดเพื่อกรองตารางได้ทันทีและเลือกได้หลายใบพร้อมกัน (ผู้ใช้สั่ง 22 ธ.ค. 2569)
+ * สีและไอคอนเดียวกับคำอธิบายปฏิทินในหน้าลงเวลาของตนเอง (tone = .att-hm-tag--t-*)
+ * statuses = สถานะของแถวที่การ์ดนับ (ตรงกับการนับ kpi ใน api/attendance.js)
+ */
+const KPI_CARDS = [
+  { key: 'on_time', label: 'adminAttendance.kpiOnTime', tone: 'ok', icon: 'ok', statuses: ['on_time'] },
+  { key: 'late', label: 'adminAttendance.kpiLate', tone: 'late', icon: 'late', statuses: ['late'] },
+  { key: 'absent_half', label: 'adminAttendance.kpiAbsentHalf', tone: 'half', icon: 'half', statuses: ['absent_half_morning'] },
+  // ขาดงานทั้งวัน แยกจากขาดครึ่งเช้า (ผู้ใช้กำหนด 22 ธ.ค. 2569)
+  { key: 'absent', label: 'adminAttendance.kpiAbsent', tone: 'bad', icon: 'bad', statuses: ['absent'] },
+  { key: 'leave_or_exempted', label: 'adminAttendance.kpiLeaveExempted', tone: 'leave', icon: 'leave', statuses: ['on_leave', 'exempted'] },
+]
+
 export default function AdminAttendancePage() {
   const { user, role } = useAuth()
   const { t, lang } = useLang()
@@ -50,6 +65,8 @@ export default function AdminAttendancePage() {
   const [selectedCompany, setSelectedCompany] = useState('')
   const [selectedTeam, setSelectedTeam] = useState('')
   const [selectedStatus, setSelectedStatus] = useState('')
+  // การ์ดที่เลือก (กรองในเบราว์เซอร์จากแถวที่โหลดมาแล้ว ตัวเลขบนการ์ดจึงไม่เปลี่ยนตามการกรอง)
+  const [selectedCards, setSelectedCards] = useState([])
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
 
@@ -203,6 +220,20 @@ export default function AdminAttendancePage() {
 
   const lateThreshold = rules?.late_threshold_count || null
 
+  // เลือกการ์ดแล้วล้างตัวกรองสถานะแบบ dropdown (และกลับกัน) เพื่อไม่ให้ตัวกรองสองแบบขัดกันจนตารางว่าง
+  const toggleCard = useCallback((key) => {
+    setSelectedStatus('')
+    setSelectedCards((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
+  }, [])
+
+  const visibleRows = useMemo(() => {
+    if (selectedCards.length === 0) return rows
+    const statuses = new Set(
+      KPI_CARDS.filter((card) => selectedCards.includes(card.key)).flatMap((card) => card.statuses),
+    )
+    return rows.filter((row) => statuses.has(row.status))
+  }, [rows, selectedCards])
+
   const columns = useMemo(() => {
     const base = [
       {
@@ -338,39 +369,43 @@ export default function AdminAttendancePage() {
         </span>
         <StatusBadge
           variant="info"
-          label={t('adminAttendance.recordCount', { count: meta.total })}
+          label={t('adminAttendance.recordCount', { count: selectedCards.length > 0 ? visibleRows.length : meta.total })}
         />
       </div>
 
       <Toast message={successBanner} onClose={() => setSuccessBanner('')} />
 
       <section className="att-kpi-grid" aria-label={t('adminAttendance.kpiAria')}>
-        <div className="att-kpi-card">
-          <span className="att-kpi-card__label">{t('adminAttendance.kpiOnTime')}</span>
-          <span className="att-kpi-card__value att-kpi-card__value--success">{kpi.on_time}</span>
-        </div>
-        <div className="att-kpi-card">
-          <span className="att-kpi-card__label">{t('adminAttendance.kpiLate')}</span>
-          <span className="att-kpi-card__value att-kpi-card__value--warning">{kpi.late}</span>
-        </div>
-        <div className="att-kpi-card">
-          <span className="att-kpi-card__label">{t('adminAttendance.kpiAbsentHalf')}</span>
-          <span className="att-kpi-card__value att-kpi-card__value--danger">
-            {kpi.absent_half}
-          </span>
-        </div>
-        {/* ขาดงานทั้งวัน แยกจากขาดครึ่งเช้า (ผู้ใช้กำหนด 22 ธ.ค. 2569) */}
-        <div className="att-kpi-card">
-          <span className="att-kpi-card__label">{t('adminAttendance.kpiAbsent')}</span>
-          <span className="att-kpi-card__value att-kpi-card__value--danger">{kpi.absent}</span>
-        </div>
-        <div className="att-kpi-card">
-          <span className="att-kpi-card__label">{t('adminAttendance.kpiLeaveExempted')}</span>
-          <span className="att-kpi-card__value att-kpi-card__value--info">
-            {kpi.leave_or_exempted}
-          </span>
-        </div>
+        {KPI_CARDS.map((card) => {
+          const active = selectedCards.includes(card.key)
+          return (
+            <button
+              key={card.key}
+              type="button"
+              className={`att-kpi-card att-kpi-card--filter att-kpi-card--${card.tone}${active ? ' is-active' : ''}`}
+              aria-pressed={active}
+              title={t(active ? 'adminAttendance.kpiFilterOff' : 'adminAttendance.kpiFilterOn')}
+              onClick={() => toggleCard(card.key)}
+            >
+              <span className="att-kpi-card__label">
+                <i className={`att-hm-legend-icon att-hm-tag--t-${card.tone}`}>
+                  <CalendarIcon type={card.icon} />
+                </i>
+                {t(card.label)}
+              </span>
+              <span className="att-kpi-card__value">{kpi[card.key] ?? 0}</span>
+            </button>
+          )
+        })}
       </section>
+      {selectedCards.length > 0 && (
+        <div className="att-kpi-filter-note" role="status">
+          <span>{t('adminAttendance.kpiFilterActive', { count: selectedCards.length })}</span>
+          <button type="button" className="att-btn att-btn--secondary att-btn--sm" onClick={() => setSelectedCards([])}>
+            {t('adminAttendance.kpiFilterClear')}
+          </button>
+        </div>
+      )}
 
       <section className="att-card" aria-label={t('adminAttendance.tableAria')}>
         {loadError && (
@@ -441,7 +476,10 @@ export default function AdminAttendancePage() {
               id={statusId}
               className="att-select"
               value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
+              onChange={(e) => {
+                setSelectedStatus(e.target.value)
+                setSelectedCards([])
+              }}
             >
               <option value="">{t('adminAttendance.allStatuses')}</option>
               <option value="on_time">{t('attendance.status.on_time')}</option>
@@ -490,9 +528,10 @@ export default function AdminAttendancePage() {
           )}
         </div>
 
+        {/* แสดงเฉพาะแถวของการ์ดที่เลือก (ไม่เลือก = ทุกแถว) */}
         <DataTable
           columns={columns}
-          rows={rows}
+          rows={visibleRows}
           loading={loading}
           emptyMessage={t('adminAttendance.emptyMessage')}
         />
