@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Employee;
 use App\Support\RoleCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -32,6 +33,8 @@ class AccountResource extends JsonResource
             'employee' => ['id' => $this->employee?->id, 'employee_code' => $this->employee?->employee_code],
             // ชื่อ-นามสกุลภาษาไทย (ไม่มีคำนำหน้า) ให้หน้าจอแสดงและค้นหาคนได้ · ยังไม่มีข้อมูลหน้า 1 = null หน้าจอใช้อีเมลแทน
             'full_name' => $this->fullName(),
+            // หน้าต่างกำหนด Role ระดับสูงกรองรายชื่อที่หน้าจอ ค้นได้ทั้งชื่อไทยและอังกฤษ (test-plan NS2)
+            'search_names' => $this->employee?->searchNames() ?? [],
             'company' => [
                 'id' => $this->employee?->org?->company?->id,
                 'name' => $this->employee?->org?->company?->name,
@@ -50,6 +53,7 @@ class AccountResource extends JsonResource
         $profile = $this->employee?->profile;
         $name = trim(($profile->first_name_th ?? '').' '.($profile->last_name_th ?? ''));
 
-        return $name === '' ? null : $name;
+        // ต่อชื่อเล่นในวงเล็บ (22 ธ.ค. 2569 · test-plan NK1)
+        return $name === '' ? null : Employee::withNickname($name, $profile);
     }
 }

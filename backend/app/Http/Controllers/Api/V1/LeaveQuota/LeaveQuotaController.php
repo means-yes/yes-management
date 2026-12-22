@@ -119,7 +119,7 @@ class LeaveQuotaController extends Controller
             'items' => $employees->map(fn (Employee $e) => [
                 'employee_id' => $e->id,
                 'employee_code' => $e->employee_code,
-                'full_name_th' => $e->displayName(),
+                'full_name_th' => $e->labelName(),
                 'is_probation' => QuotaManager::inProbation($e, now()),
                 'quotas' => QuotaManager::forYear($e, $year)
                     ->filter(fn (LeaveQuota $q) => QuotaRule::allows($q->leaveType, $e) && $this->isUsable($q, $unpaid))

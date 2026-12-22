@@ -104,6 +104,42 @@ class AssetTest extends EmployeeTestCase
         $this->request('emp', 'borrow', $this->asset(), ['reason' => '   '])->assertStatus(422);
     }
 
+    /** AC1 ผู้ยื่นยกเลิกคำขอของตนเองที่ยังรออนุมัติ (บัค 22 ธ.ค. 2569: หน้าจอมีปุ่มแต่ Backend ไม่มี endpoint) */
+    public function test_ac1_requester_cancels_own_pending_request_of_every_type(): void
+    {
+        $free = $this->asset();
+        $held = $this->heldBy('emp');
+        $spare = $this->asset();
+        $ids = [
+            'borrow' => $this->request('emp', 'borrow', $free)->assertCreated()->json('data.id'),
+            'return' => $this->request('emp', 'return', $held)->assertCreated()->json('data.id'),
+        ];
+
+        // คนอื่น (รวม HR) ยกเลิกคำขอของ emp ไม่ได้ (404 ไม่บอกว่ามีอยู่)
+        $this->as('lead')->postJson("/api/v1/asset-requests/{$ids['borrow']}/cancel")->assertNotFound();
+        $this->as('hr')->postJson("/api/v1/asset-requests/{$ids['borrow']}/cancel")->assertNotFound();
+
+        foreach ($ids as $id) {
+            $this->as('emp')->postJson("/api/v1/asset-requests/{$id}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
+            // ยกเลิกซ้ำ · HR อนุมัติคำขอที่ยกเลิกแล้ว: 409
+            $this->as('emp')->postJson("/api/v1/asset-requests/{$id}/cancel")->assertStatus(409)->assertJsonPath('code', 'REQUEST_ALREADY_DECIDED');
+            $this->as('hr')->postJson("/api/v1/approvals/asset/{$id}/approve")->assertStatus(409)->assertJsonPath('code', 'REQUEST_ALREADY_DECIDED');
+        }
+        // ทรัพย์สินไม่เปลี่ยน · ไม่ค้างในรายการรออนุมัติ · กรองสถานะ cancelled ได้ · ยื่นคำขอชิ้นเดิมใหม่ได้
+        $this->assertSame(Asset::AVAILABLE, $free->fresh()->status);
+        $this->assertSame($this->employeeId('emp'), $held->fresh()->holder_id);
+        $this->as('hr')->getJson('/api/v1/asset-requests')->assertJsonPath('meta.pending', 0);
+        $this->as('hr')->getJson('/api/v1/asset-requests?status=cancelled')->assertJsonCount(2, 'data');
+        $this->request('emp', 'borrow', $free)->assertCreated();
+
+        // คำขอเปลี่ยนก็ยกเลิกได้ · คำขอที่อนุมัติแล้วยกเลิกไม่ได้
+        $replace = $this->request('emp', 'replace', $held, ['replacement_asset_id' => $spare->id])->assertCreated()->json('data.id');
+        $this->as('emp')->postJson("/api/v1/asset-requests/{$replace}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
+        $approved = $this->request('lead', 'borrow', $spare)->json('data.id');
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$approved}/approve")->assertOk();
+        $this->as('lead')->postJson("/api/v1/asset-requests/{$approved}/cancel")->assertStatus(409);
+    }
+
     public function test_return_or_replace_requires_holding_the_asset(): void
     {
         $this->request('emp', 'return', $this->heldBy('lead'))->assertStatus(422)->assertJsonPath('code', 'ASSET_NOT_HELD');

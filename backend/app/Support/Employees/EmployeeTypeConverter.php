@@ -5,7 +5,6 @@ namespace App\Support\Employees;
 use App\Exceptions\ApiException;
 use App\Models\Employee;
 use App\Models\Employment;
-use App\Models\LeaveRequest;
 use App\Models\Probation;
 use App\Models\Role;
 use App\Models\SystemSetting;
@@ -21,8 +20,8 @@ use Illuminate\Support\Facades\DB;
  * ทำนอกฟอร์มแก้ไขปกติ เพราะต้องเปลี่ยน role ของบัญชีพร้อมประเภทพนักงาน (Employee ↔ Intern) และคำนวณวันฝึกงานใหม่
  * หน้าบัญชีผู้ใช้ยังเปลี่ยน role เข้าหรือออกจาก Intern ไม่ได้ (IN1) · การแปลงจึงเป็นทางเดียวที่เปลี่ยนได้ และบันทึกใน Audit Log ทุกครั้ง
  *
- * เงื่อนไขร่วม: พนักงานที่ยังทำงานอยู่ · บัญชี (ถ้ามี) เป็น role Employee หรือ Intern เท่านั้น · ไม่มีใบลาที่รออนุมัติ
- * เพราะใบลาค้างอยู่ใช้เส้นทางอนุมัติของ role เดิม (SA ขั้นเดียว หรือ Lead → HR สำหรับ Intern) ซึ่งจะไม่ตรงกับ role ใหม่
+ * เงื่อนไขร่วม: พนักงานที่ยังทำงานอยู่ · บัญชี (ถ้ามี) เป็น role Employee หรือ Intern เท่านั้น
+ * ใบลาที่รออนุมัติไม่ขวางการแปลง (ผู้ใช้ยกเลิกเงื่อนไข 22 ธ.ค. 2569 · test-plan IN37): ใบลาค้างอนุมัติต่อตามเส้นทางเดิมที่บันทึกไว้ใน approval_step ตอนยื่น
  */
 final class EmployeeTypeConverter
 {
@@ -75,9 +74,6 @@ final class EmployeeTypeConverter
         }
         if ($toIntern && Team::where('lead_employee_id', $employee->id)->exists()) {
             throw new ApiException(422, 'CONVERT_TEAM_LEAD', 'พนักงานคนนี้เป็นหัวหน้าทีมอยู่ กรุณาเปลี่ยนหัวหน้าทีมก่อนแปลงเป็นนักศึกษาฝึกงาน');
-        }
-        if (LeaveRequest::where('employee_id', $employee->id)->whereIn('status', [LeaveRequest::PENDING, LeaveRequest::NEED_REASON])->exists()) {
-            throw new ApiException(409, 'CONVERT_PENDING_LEAVE', 'ยังมีใบลาที่รออนุมัติ กรุณาให้อนุมัติหรือปฏิเสธใบลาก่อนแปลงประเภทพนักงาน');
         }
 
         $companyId = (int) $employee->org->company_id;

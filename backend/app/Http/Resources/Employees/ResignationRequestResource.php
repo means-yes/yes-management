@@ -24,13 +24,14 @@ class ResignationRequestResource extends JsonResource
             'approver_comment' => ApprovalLog::latestComment(ApprovalLog::TYPE_RESIGNATION, $this->id),
             'requested_by' => $this->whenLoaded('requester', fn () => $this->requester ? [
                 'id' => $this->requester->id,
-                'name' => $this->requester->employee?->displayName() ?? $this->requester->email,
+                'name' => $this->requester->employee?->labelName() ?? $this->requester->email,
             ] : null),
             'created_at' => $this->created_at?->toIso8601String(),
             'employee' => $this->whenLoaded('employee', fn () => [
                 'id' => $this->employee->id,
                 'employee_code' => $this->employee->employee_code,
-                'name' => $this->employee->displayName(),
+                'name' => $this->employee->labelName(),
+                'search_names' => $this->employee->searchNames(),
                 'role' => $this->employee->user?->roleCode(),
                 'team' => $this->employee->org?->team?->name,
                 'company' => $this->employee->org?->company?->name,

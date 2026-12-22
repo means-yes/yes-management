@@ -113,7 +113,7 @@ class DashboardData
             return [
                 'id' => $e->id,
                 'employee_code' => $e->employee_code,
-                'full_name' => $e->displayName(),
+                'full_name' => $e->labelName(),
                 ...self::orgFields($e),
                 'check_in_at' => $attendance?->check_in?->format('H:i'),
                 'status' => $status,
@@ -141,7 +141,7 @@ class DashboardData
      */
     public static function teams(Collection $rows, Collection $employees): array
     {
-        $leads = $employees->mapWithKeys(fn (Employee $e) => [$e->org?->team_id ?? 0 => $e->org?->team?->lead?->displayName()]);
+        $leads = $employees->mapWithKeys(fn (Employee $e) => [$e->org?->team_id ?? 0 => $e->org?->team?->lead?->labelName()]);
 
         return $rows->groupBy(fn (array $r) => $r['company_id'].'-'.($r['team_id'] ?? 0))
             ->map(function (Collection $group) use ($leads) {
@@ -219,7 +219,7 @@ class DashboardData
             return [
                 'employee_id' => $e->id,
                 'employee_code' => $e->employee_code,
-                'full_name' => $e->displayName(),
+                'full_name' => $e->labelName(),
                 ...self::orgFields($e),
                 'late_count' => $count,
                 'late_count_limit' => $limit,
@@ -337,7 +337,7 @@ class DashboardData
         return [
             'employee_id' => $e->id,
             'employee_code' => $e->employee_code,
-            'full_name' => $e->displayName(),
+            'full_name' => $e->labelName(),
             ...self::orgFields($e),
         ];
     }
@@ -361,7 +361,9 @@ class DashboardData
                 $row = [
                     'employee_id' => $e->id,
                     'employee_code' => $e->employee_code,
-                    'full_name' => $e->displayName(),
+                    'full_name' => $e->labelName(),
+                    // ช่องค้นหาตารางโควตาค้นได้ทั้งชื่อไทยและอังกฤษ (test-plan NS2)
+                    'search_names' => $e->searchNames(),
                     ...self::orgFields($e),
                     'role' => $role,
                     'role_rank' => self::ROLE_RANK[$role] ?? 0,
@@ -576,7 +578,7 @@ class DashboardData
                     return null;
                 }
 
-                return ['name' => $e->displayName(), 'in_days' => $birth->day - $today->day];
+                return ['name' => $e->labelName(), 'in_days' => $birth->day - $today->day];
             })
             ->filter()->sortBy('in_days')
             ->each(function (array $b) use (&$events) {

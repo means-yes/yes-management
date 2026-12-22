@@ -17,7 +17,7 @@ import '../../pages/admin/assets.css'
 import '../../pages/admin/approvals.css'
 
 // ชื่อสถานะอ่านจาก i18n assets.reqStatus.<status>
-const REQ_STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'danger' }
+const REQ_STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'danger', cancelled: 'neutral' }
 
 /** onChanged: เรียกหลังอนุมัติหรือปฏิเสธสำเร็จ ให้หน้าที่ใช้แผงนี้อัปเดตจำนวนคำขอค้าง */
 export default function AssetApprovalsPanel({ onChanged } = {}) {
@@ -237,6 +237,7 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
           <option value="pending">{t('assets.reqStatus.pending')}</option>
           <option value="approved">{t('assets.reqStatus.approved')}</option>
           <option value="rejected">{t('assets.reqStatus.rejected')}</option>
+          <option value="cancelled">{t('assets.reqStatus.cancelled')}</option>
           <option value="all">{t('assets.approvals.allStatuses')}</option>
         </SelectDropdown>
       </div>

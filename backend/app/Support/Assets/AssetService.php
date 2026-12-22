@@ -123,6 +123,26 @@ class AssetService
         });
     }
 
+    /**
+     * ผู้ยื่นยกเลิกคำขอของตนเองที่ยังรออนุมัติ (test-plan AC1) · คำขอที่รออนุมัติยังไม่แตะทรัพย์สิน จึงเปลี่ยนแค่สถานะคำขอ
+     * คำขอของคนอื่นตอบ 404 (ไม่บอกว่ามีอยู่) · ตัดสินแล้วหรือยกเลิกไปแล้วตอบ 409
+     */
+    public static function cancel(int $requestId, Employee $employee): AssetRequest
+    {
+        return DB::transaction(function () use ($requestId, $employee) {
+            $request = AssetRequest::lockForUpdate()->where('employee_id', $employee->id)->find($requestId);
+            if ($request === null) {
+                throw new ApiException(404, 'REQUEST_NOT_FOUND', 'ไม่พบคำขอทรัพย์สินที่ต้องการ');
+            }
+            if ($request->status !== AssetRequest::PENDING) {
+                throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'ยกเลิกได้เฉพาะคำขอที่ยังรออนุมัติ');
+            }
+            $request->update(['status' => AssetRequest::CANCELLED]);
+
+            return $request;
+        });
+    }
+
     /** ทรัพย์สินของบริษัทที่พนักงานสังกัด (บริษัทอื่นตอบ 404 เพื่อไม่บอกว่ามีอยู่) */
     private static function lockAssetOf(Employee $employee, int $assetId): Asset
     {

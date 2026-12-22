@@ -23,7 +23,9 @@ class ProbationResource extends JsonResource
             'employee' => [
                 'id' => $employee->id,
                 'employee_code' => $employee->employee_code,
-                'name' => $employee->displayName(),
+                'name' => $employee->labelName(),
+                // ช่องค้นหาหน้าทดลองงาน (กรองที่หน้าจอ) ค้นได้ทั้งชื่อไทยและอังกฤษ (test-plan NS2)
+                'search_names' => $employee->searchNames(),
                 'nationality_type' => $employee->profile?->nationality_type,
                 'company_id' => $employee->org?->company_id,
                 'company' => $employee->org?->company?->label(),

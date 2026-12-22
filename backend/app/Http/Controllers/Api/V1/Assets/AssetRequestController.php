@@ -65,13 +65,26 @@ class AssetRequestController extends Controller
         ], 201);
     }
 
+    /** ยกเลิกคำขอของตนเองที่ยังรออนุมัติ (ทุก role · test-plan AC1) */
+    public function cancel(Request $request, int $id): array
+    {
+        /** @var User $user */
+        $user = $request->user();
+        if ($user->employee_id === null) {
+            throw new ApiException(409, 'NO_EMPLOYEE_RECORD', 'บัญชีนี้ยังไม่ผูกกับข้อมูลพนักงาน กรุณาติดต่อฝ่ายบุคคล');
+        }
+        $record = AssetService::cancel($id, $user->employee);
+
+        return ['data' => $this->present($request, $record), 'message' => 'ยกเลิกคำขอทรัพย์สินเรียบร้อยแล้ว'];
+    }
+
     /** คำขอทั้งหมดในขอบเขต (HR, Admin บริษัทตน · SA ทุกบริษัท) · ไม่ระบุ status ใช้ pending */
     public function index(Request $request): array
     {
         $data = $request->validate([
             'company_id' => ['nullable', 'integer'],
             'status' => ['nullable', Rule::in([...AssetRequest::STATUSES, 'all'])],
-        ], ['status.in' => 'สถานะต้องเป็น pending, approved, rejected หรือ all']);
+        ], ['status.in' => 'สถานะต้องเป็น pending, approved, rejected, cancelled หรือ all']);
         /** @var User $actor */
         $actor = $request->user();
         $companyId = isset($data['company_id']) ? (int) $data['company_id'] : null;

@@ -911,6 +911,80 @@
   }
 }
 
+/* ตัวกรองการล้างข้อมูล (22 ธ.ค. 2569): สถานะ ประเภทข้อมูล พนักงาน · เส้นขอบสีกลาง ไม่ใส่พื้นสี */
+.att-purge-fieldset {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  margin: 0;
+}
+.att-purge-fieldset legend {
+  padding: 0 4px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.att-purge-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.att-purge-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.att-purge-hint {
+  margin: 6px 0 0;
+  font-size: var(--text-xs, 12px);
+  color: var(--text-secondary);
+}
+.att-purge-employees {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.att-purge-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.att-purge-chip {
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-primary);
+  padding: 2px 10px;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.att-purge-results {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface, #fff);
+  max-height: 200px;
+  overflow-y: auto;
+}
+.att-purge-results button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 6px 10px;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.att-purge-results button:hover,
+.att-purge-results button:focus-visible {
+  background: var(--bg-subtle);
+}
+
 /* Semi-circle SVG Gauge */
 .att-viz-row {
   display: flex;

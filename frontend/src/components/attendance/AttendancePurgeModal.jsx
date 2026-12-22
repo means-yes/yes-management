@@ -1,13 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { purgeAttendance, toMappedError } from '../../api/attendance.js'
+import { listEmployees } from '../../api/employees.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
+import { formatEmployeeDisplayName } from '../../utils/employeeName.js'
 import { DateInput, ErrorMessage, FormField, SelectDropdown } from '../common/index.js'
 
+const STATUS_OPTIONS = ['on_time', 'late', 'absent_half_morning']
+const TYPE_OPTIONS = ['attendances', 'time_corrections', 'early_leave_requests']
+
 /**
- * ล้างข้อมูลการลงเวลาของทุกคน (Feature 4 · Super admin เท่านั้น · 17 ธ.ค. 2569)
- * เลือกช่วงวันที่และบริษัท (หรือทุกบริษัท) ระบบนับจำนวนที่จะถูกลบให้ก่อน (dry_run)
- * ต้องพิมพ์คำยืนยันให้ตรงก่อนปุ่มลบจะกดได้ เพราะการลบย้อนกลับไม่ได้ · Backend ตรวจสิทธิ์และ confirm ซ้ำอีกชั้น
+ * ล้างข้อมูลการลงเวลา (Feature 4 · Super admin เท่านั้น · 17 ธ.ค. 2569)
+ * ตัวกรอง (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan AP5–AP7): ช่วงวันที่หรือทุกช่วงเวลา · บริษัท · สถานะ · พนักงาน · ประเภทข้อมูล
+ * ไม่เลือกสถานะ พนักงาน หรือประเภท = ทั้งหมด · เลือกลบการลงเวลาแล้วคำขอแก้เวลาของแถวนั้นถูกลบตามเสมอ (ล็อกช่องไว้)
+ * ระบบนับจำนวนที่จะถูกลบให้ก่อน (dry_run) และต้องพิมพ์คำยืนยันให้ตรงก่อนปุ่มลบจะกดได้ · Backend ตรวจสิทธิ์และ confirm ซ้ำอีกชั้น
  */
 export default function AttendancePurgeModal({ open, companies = [], defaults = {}, onClose, onPurged }) {
   if (!open) return null
@@ -29,6 +35,13 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
   const [dateFrom, setDateFrom] = useState(defaults.date_from || defaults.date_to || todayIso())
   const [dateTo, setDateTo] = useState(defaults.date_to || defaults.date_from || todayIso())
   const [companyId, setCompanyId] = useState(defaults.company_id || '')
+  const [allDates, setAllDates] = useState(false)
+  const [statuses, setStatuses] = useState([])
+  const [types, setTypes] = useState(TYPE_OPTIONS)
+  // พนักงานที่เลือก [{ id, label }] · ค้นจากชื่อไทย อังกฤษ ชื่อเล่น หรือรหัส (รวมผู้ลาออก)
+  const [pickedEmployees, setPickedEmployees] = useState([])
+  const [employeeQuery, setEmployeeQuery] = useState('')
+  const [employeeResults, setEmployeeResults] = useState([])
   const [confirmText, setConfirmText] = useState('')
   const [preview, setPreview] = useState(null)
   const [previewLoading, setPreviewLoading] = useState(false)
@@ -36,8 +49,51 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
   const [submitting, setSubmitting] = useState(false)
 
   const confirmWord = t('adminAttendance.purge.confirmWord')
-  const rangeError = dateFrom && dateTo && dateTo < dateFrom ? t('adminAttendance.purge.errRange') : ''
-  const rangeReady = Boolean(dateFrom && dateTo) && !rangeError
+  const rangeError = !allDates && dateFrom && dateTo && dateTo < dateFrom ? t('adminAttendance.purge.errRange') : ''
+  const rangeReady = (allDates || Boolean(dateFrom && dateTo)) && !rangeError && types.length > 0
+  const employeeIds = pickedEmployees.map((e) => e.id)
+  const filterKey = `${statuses.join(',')}|${types.join(',')}|${employeeIds.join(',')}`
+  const attendanceLocked = types.includes('attendances')
+
+  function toggleIn(list, value) {
+    return list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
+  }
+
+  function toggleType(value) {
+    setTypes((prev) => {
+      let next = toggleIn(prev, value)
+      // ลบการลงเวลาแล้วคำขอแก้เวลาของแถวนั้นถูกลบตามเสมอ
+      if (next.includes('attendances') && !next.includes('time_corrections')) next = [...next, 'time_corrections']
+      return TYPE_OPTIONS.filter((v) => next.includes(v))
+    })
+  }
+
+  // ค้นพนักงานเพื่อเลือก (ชื่อไทย อังกฤษ ชื่อเล่น รหัส · Backend ค้นด้วย matchingName)
+  useEffect(() => {
+    const term = employeeQuery.trim()
+    if (!term) return undefined
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const res = await listEmployees({ search: term, company_id: companyId, include_resigned: true, per_page: 20 })
+        if (!cancelled) setEmployeeResults(Array.isArray(res?.data) ? res.data : [])
+      } catch {
+        if (!cancelled) setEmployeeResults([])
+      }
+    }, 250)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [employeeQuery, companyId])
+
+  function pickEmployee(emp) {
+    if (!pickedEmployees.some((p) => p.id === emp.id)) {
+      setPickedEmployees((prev) => [...prev, { id: emp.id, label: `${emp.employee_code} ${formatEmployeeDisplayName(emp)}` }])
+    }
+    setEmployeeQuery('')
+    setEmployeeResults([])
+  }
   const total = preview ? preview.attendances + preview.time_corrections + preview.early_leave_requests : 0
   const confirmMatches = confirmText.trim() === confirmWord
 
@@ -58,7 +114,7 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
       setPreviewLoading(true)
       setSubmitError(null)
       try {
-        const res = await purgeAttendance({ date_from: dateFrom, date_to: dateTo, company_id: companyId, dry_run: true })
+        const res = await purgeAttendance({ ...requestFilters(), dry_run: true })
         if (!cancelled) setPreview(res?.data || null)
       } catch (err) {
         if (!cancelled) {
@@ -73,7 +129,21 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [dateFrom, dateTo, companyId, rangeReady])
+    // requestFilters อ่านค่าจาก state ชุดเดียวกับ dependency ด้านล่าง (filterKey รวมสถานะ ประเภท และพนักงาน)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateFrom, dateTo, companyId, rangeReady, allDates, filterKey])
+
+  function requestFilters() {
+    return {
+      date_from: dateFrom,
+      date_to: dateTo,
+      company_id: companyId,
+      all_dates: allDates,
+      statuses,
+      employee_ids: employeeIds,
+      types: types.length === TYPE_OPTIONS.length ? [] : types,
+    }
+  }
 
   const companyLabel = companyId
     ? (() => {
@@ -88,7 +158,7 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
     setSubmitError(null)
     setSubmitting(true)
     try {
-      const res = await purgeAttendance({ date_from: dateFrom, date_to: dateTo, company_id: companyId })
+      const res = await purgeAttendance(requestFilters())
       onPurged?.(res)
       onClose?.()
     } catch (err) {
@@ -122,24 +192,68 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
               <span>{t('adminAttendance.purge.warning')}</span>
             </div>
 
-            <div className="att-purge-grid">
-              <FormField label={t('adminAttendance.dateFrom')} htmlFor={`${baseId}-from`} required>
-                <DateInput
-                  id={`${baseId}-from`}
-                  value={dateFrom}
-                  disabled={submitting}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                />
-              </FormField>
-              <FormField label={t('adminAttendance.dateTo')} htmlFor={`${baseId}-to`} required error={rangeError}>
-                <DateInput
-                  id={`${baseId}-to`}
-                  value={dateTo}
-                  disabled={submitting}
-                  onChange={(e) => setDateTo(e.target.value)}
-                />
-              </FormField>
-            </div>
+            <label className="att-purge-check">
+              <input type="checkbox" checked={allDates} disabled={submitting} onChange={(e) => setAllDates(e.target.checked)} />
+              <span>{t('adminAttendance.purge.allDates')}</span>
+            </label>
+            {!allDates && (
+              <div className="att-purge-grid">
+                <FormField label={t('adminAttendance.dateFrom')} htmlFor={`${baseId}-from`} required>
+                  <DateInput
+                    id={`${baseId}-from`}
+                    value={dateFrom}
+                    disabled={submitting}
+                    onChange={(e) => setDateFrom(e.target.value)}
+                  />
+                </FormField>
+                <FormField label={t('adminAttendance.dateTo')} htmlFor={`${baseId}-to`} required error={rangeError}>
+                  <DateInput
+                    id={`${baseId}-to`}
+                    value={dateTo}
+                    disabled={submitting}
+                    onChange={(e) => setDateTo(e.target.value)}
+                  />
+                </FormField>
+              </div>
+            )}
+
+            <fieldset className="att-purge-fieldset">
+              <legend>{t('adminAttendance.purge.statusLabel')}</legend>
+              <div className="att-purge-options">
+                {STATUS_OPTIONS.map((s) => (
+                  <label key={s} className="att-purge-check">
+                    <input
+                      type="checkbox"
+                      checked={statuses.includes(s)}
+                      disabled={submitting}
+                      onChange={() => setStatuses((prev) => toggleIn(prev, s))}
+                    />
+                    <span>{t(`adminAttendance.purge.status.${s}`)}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="att-purge-hint">{t('adminAttendance.purge.statusHint')}</p>
+            </fieldset>
+
+            <fieldset className="att-purge-fieldset">
+              <legend>{t('adminAttendance.purge.typeLabel')}</legend>
+              <div className="att-purge-options">
+                {TYPE_OPTIONS.map((type) => (
+                  <label key={type} className="att-purge-check">
+                    <input
+                      type="checkbox"
+                      checked={types.includes(type)}
+                      disabled={submitting || (type === 'time_corrections' && attendanceLocked)}
+                      onChange={() => toggleType(type)}
+                    />
+                    <span>{t(`adminAttendance.purge.type.${type}`)}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="att-purge-hint">
+                {types.length === 0 ? t('adminAttendance.purge.typeRequired') : t('adminAttendance.purge.typeHint')}
+              </p>
+            </fieldset>
 
             <FormField label={t('adminAttendance.companyLabel')} htmlFor={`${baseId}-company`}>
               <SelectDropdown
@@ -159,6 +273,48 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
               </SelectDropdown>
             </FormField>
 
+            <FormField label={t('adminAttendance.purge.employeeLabel')} htmlFor={`${baseId}-emp`}>
+              <div className="att-purge-employees">
+                {pickedEmployees.length > 0 && (
+                  <div className="att-purge-chips">
+                    {pickedEmployees.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="att-purge-chip"
+                        disabled={submitting}
+                        aria-label={t('adminAttendance.purge.removeEmployee', { name: p.label })}
+                        onClick={() => setPickedEmployees((prev) => prev.filter((x) => x.id !== p.id))}
+                      >
+                        {p.label} <span aria-hidden="true">×</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <input
+                  id={`${baseId}-emp`}
+                  className="att-input"
+                  value={employeeQuery}
+                  autoComplete="off"
+                  disabled={submitting}
+                  placeholder={t('adminAttendance.purge.employeePlaceholder')}
+                  onChange={(e) => setEmployeeQuery(e.target.value)}
+                />
+                {employeeQuery.trim() && employeeResults.length > 0 && (
+                  <ul className="att-purge-results" role="listbox">
+                    {employeeResults.map((emp) => (
+                      <li key={emp.id}>
+                        <button type="button" onClick={() => pickEmployee(emp)}>
+                          <span className="mono">{emp.employee_code}</span> {formatEmployeeDisplayName(emp)}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="att-purge-hint">{t('adminAttendance.purge.employeeHint')}</p>
+              </div>
+            </FormField>
+
             <div className="att-readonly-box" aria-live="polite">
               {previewLoading || !preview || !rangeReady ? (
                 <span>{rangeReady ? t('adminAttendance.purge.counting') : t('adminAttendance.purge.pickRange')}</span>
@@ -166,8 +322,12 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
                 <>
                   <span>
                     <strong>{t('adminAttendance.purge.scope')}</strong>{' '}
-                    {formatDate(dateFrom)}
-                    {dateTo !== dateFrom ? ` – ${formatDate(dateTo)}` : ''} · {companyLabel}
+                    {allDates
+                      ? t('adminAttendance.purge.allDates')
+                      : `${formatDate(dateFrom)}${dateTo !== dateFrom ? ` – ${formatDate(dateTo)}` : ''}`}{' '}
+                    · {companyLabel}
+                    {statuses.length > 0 && ` · ${statuses.map((s) => t(`adminAttendance.purge.status.${s}`)).join(', ')}`}
+                    {pickedEmployees.length > 0 && ` · ${t('adminAttendance.purge.employeeCount', { count: pickedEmployees.length })}`}
                   </span>
                   <span>
                     <strong>{t('adminAttendance.purge.countAttendances')}</strong> {preview.attendances}

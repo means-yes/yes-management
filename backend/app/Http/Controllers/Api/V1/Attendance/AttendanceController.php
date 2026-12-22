@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Attendance\AttendanceResource;
 use App\Models\Attendance;
 use App\Models\Employee;
+use App\Models\EmployeeProfile;
 use App\Models\LeaveRequest;
 use App\Models\OfficeLocation;
 use App\Models\SystemSetting;
@@ -238,9 +239,9 @@ class AttendanceController extends Controller
             ->when(isset($data['team_id']), fn (Builder $q) => $q->whereHas('employee.org', fn (Builder $o) => $o->where('team_id', $data['team_id'])))
             // จัดกลุ่มเงื่อนไข OR ไว้ใน where ซ้อน เพื่อไม่ให้หลุดออกจากเงื่อนไขผูกกับแถวพนักงาน
             ->when(isset($data['q']), fn (Builder $q) => $q->whereHas('employee', fn (Builder $e) => $e->where(fn (Builder $w) => $w
-                ->where('employee_code', 'like', '%'.$data['q'].'%')
-                ->orWhereHas('profile', fn (Builder $p) => $p->where(fn (Builder $n) => $n
-                    ->where('first_name_th', 'like', '%'.$data['q'].'%')->orWhere('last_name_th', 'like', '%'.$data['q'].'%'))))))
+                ->where('employee_code', 'like', EmployeeProfile::likeTerm($data['q']))
+                // ชื่อ นามสกุล ชื่อเล่น และชื่อเต็ม ทั้งไทยและอังกฤษ (test-plan NS1)
+                ->orWhereHas('profile', fn (Builder $p) => $p->matchingName($data['q'])))))
             ->orderByDesc('work_date')->orderBy('check_in');
         // all=1: หน้าเดียวขนาดเท่าจำนวนแถวทั้งหมด จึงคงรูปแบบ response (meta การแบ่งหน้า) เดิมไว้ให้ผู้เรียกอื่น
         $perPage = $request->boolean('all') ? max(1, (clone $query)->count()) : $request->integer('per_page', 20);
@@ -287,9 +288,8 @@ class AttendanceController extends Controller
             ->when(isset($data['company_id']), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('company_id', $data['company_id'])))
             ->when(isset($data['team_id']), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('team_id', $data['team_id'])))
             ->when(isset($data['q']), fn (Builder $q) => $q->where(fn (Builder $w) => $w
-                ->where('employee_code', 'like', '%'.$data['q'].'%')
-                ->orWhereHas('profile', fn (Builder $p) => $p->where(fn (Builder $n) => $n
-                    ->where('first_name_th', 'like', '%'.$data['q'].'%')->orWhere('last_name_th', 'like', '%'.$data['q'].'%')))));
+                ->where('employee_code', 'like', EmployeeProfile::likeTerm($data['q']))
+                ->orWhereHas('profile', fn (Builder $p) => $p->matchingName($data['q']))));
     }
 
     /**
@@ -376,7 +376,7 @@ class AttendanceController extends Controller
                     'employee' => [
                         'id' => $employee->id,
                         'employee_code' => $employee->employee_code,
-                        'name' => $employee->displayName(),
+                        'name' => $employee->labelName(),
                         'team' => $employee->org?->team?->name,
                         'is_intern' => $employee->hasInternLabel(),
                     ],
@@ -435,7 +435,7 @@ class AttendanceController extends Controller
                     'employee' => [
                         'id' => $employee->id,
                         'employee_code' => $employee->employee_code,
-                        'name' => $employee->displayName(),
+                        'name' => $employee->labelName(),
                         'team' => $employee->org?->team?->name,
                         'is_intern' => $employee->hasInternLabel(),
                     ],

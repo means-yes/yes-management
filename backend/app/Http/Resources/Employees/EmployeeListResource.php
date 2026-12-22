@@ -42,6 +42,10 @@ class EmployeeListResource extends JsonResource
             'full_name_th' => $this->profile?->fullNameTh(),
             'full_name_en' => $this->profile ? trim("{$this->profile->first_name_en} {$this->profile->last_name_en}") : null,
             'nickname_th' => $this->profile?->nickname_th,
+            // หน้าจอต่อชื่อเล่นท้ายชื่อเอง ชาวต่างชาติใช้ชื่อเล่นอังกฤษ (test-plan NK1)
+            'nickname_en' => $this->profile?->nickname_en,
+            // ช่องค้นหาที่หน้าจอกรองเอง (เช่น เลือกพนักงานในหน้าทรัพย์สิน) ค้นได้ทั้งชื่อไทยและอังกฤษ (test-plan NS2)
+            'search_names' => $this->searchNames(),
             'email' => $this->user?->email,
             'company_id' => $this->org?->company_id,
             'company_label' => $this->org?->company?->label(),
