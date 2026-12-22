@@ -629,6 +629,50 @@ class InternTest extends EmployeeTestCase
         $this->assertFalse($today[$emp]['is_intern']);
     }
 
+    public function test_eg1_dashboard_employee_group_filters_kpi_lists_and_workforce(): void
+    {
+        $intern = $this->employeeId('intern');
+        $emp = $this->employeeId('emp');
+        foreach ([$intern, $emp] as $id) {
+            Attendance::forceCreate(['employee_id' => $id, 'work_date' => '2027-03-01', 'check_in' => '2027-03-01 09:10:00', 'status' => Attendance::ON_TIME]);
+        }
+        $get = fn (string $group) => $this->as('hr')->getJson('/api/v1/dashboard/admin'.($group === '' ? '' : "?employee_group={$group}"))->assertOk()->json('data');
+        $ids = fn (array $data) => collect($data['today_status']['employees'])->pluck('id')->all();
+
+        // ไม่ส่ง = all: ทุกคนในบริษัท (sa, admin, hr, lead, emp, intern)
+        $all = $get('');
+        $this->assertSame('all', $all['scope']['employee_group']);
+        $this->assertContains($intern, $ids($all));
+        $this->assertContains($emp, $ids($all));
+
+        // intern: เฉพาะนักศึกษาฝึกงาน ทั้ง KPI รายชื่อ อันดับ และภาพรวมบุคลากร
+        $interns = $get('intern');
+        $this->assertSame([$intern], $ids($interns));
+        $this->assertSame(1, $interns['today_status']['kpi']['total']);
+        $this->assertSame(1, $interns['workforce']['active']);
+        $this->assertCount(1, $interns['attendance_ranking']['day']['early']);
+        $this->assertCount(2, $all['attendance_ranking']['day']['early']);
+
+        // permanent: ทุกคนที่ไม่ใช่นักศึกษาฝึกงาน
+        $permanent = $get('permanent');
+        $this->assertNotContains($intern, $ids($permanent));
+        $this->assertContains($emp, $ids($permanent));
+        $this->assertSame($all['today_status']['kpi']['total'] - 1, $permanent['today_status']['kpi']['total']);
+        $this->assertSame($all['workforce']['active'] - 1, $permanent['workforce']['active']);
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?employee_group=contract')->assertStatus(422)->assertJsonValidationErrors(['employee_group']);
+    }
+
+    public function test_eg2_dashboard_intern_group_includes_legacy_intern_type_with_other_role(): void
+    {
+        // แถวเก่าแบบ YES827: ประเภทพนักงาน intern แต่บัญชีเป็น Lead ยังมีป้ายนักศึกษาฝึกงาน จึงอยู่กลุ่ม intern ด้วย
+        Employment::where('employee_id', $this->employeeId('lead'))->update(['employee_type' => Employment::INTERN]);
+        $ids = collect($this->as('hr')->getJson('/api/v1/dashboard/admin?employee_group=intern')->assertOk()->json('data.today_status.employees'))->pluck('id')->sort()->values()->all();
+        $expected = [$this->employeeId('intern'), $this->employeeId('lead')];
+        sort($expected);
+        $this->assertSame($expected, $ids);
+    }
+
     public function test_in21_intern_type_with_employee_role_still_creates_an_intern_account(): void
     {
         // หน้าจอรุ่นเก่าส่ง employee_type = intern มากับ role_code = EMP (ช่อง role มีแค่ Employee / Lead) ต้องไม่ได้ Intern ที่บัญชีเป็น Employee

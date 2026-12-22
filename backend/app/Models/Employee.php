@@ -124,6 +124,22 @@ class Employee extends Model
         return $this->employment?->employee_type === Employment::INTERN || $this->isIntern();
     }
 
+    /**
+     * กรองกลุ่มพนักงานใน Dashboard (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan EG1, EG2) ใช้เกณฑ์เดียวกับ hasInternLabel
+     * intern = ประเภทพนักงาน intern หรือบัญชี role Intern · permanent = ทุกคนที่ไม่ใช่ (รวมทดลองงานและสัญญาจ้าง) · all = ไม่กรอง
+     */
+    public function scopeInEmployeeGroup(Builder $query, string $group): Builder
+    {
+        $isIntern = fn (Builder $q) => $q->whereHas('employment', fn (Builder $e) => $e->where('employee_type', Employment::INTERN))
+            ->orWhereHas('user.role', fn (Builder $r) => $r->where('code', Role::INTERN));
+
+        return match ($group) {
+            'intern' => $query->where($isIntern),
+            'permanent' => $query->whereNot($isIntern),
+            default => $query,
+        };
+    }
+
     /** ชื่อที่แสดงในตารางอื่น (Lead ของทีม ผู้บังคับบัญชา) ใช้อีเมลแทนจนกว่าจะมีข้อมูลหน้า 1 */
     public function displayName(): string
     {

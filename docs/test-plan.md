@@ -103,6 +103,13 @@
 | RA3 | Dashboard วันที่ Super admin เป็น WFH และ HR ตั้งไม่ต้องลงเวลา โดยทั้งคู่ไม่มีแถวการลงเวลา · ต่อมา HR มีแถวการลงเวลาของวันนั้น | ไม่นับทั้งสองคน (`total` 3, `not_checked_in` 0) · แถวที่มีอยู่นับตามปกติ (`total` 4) |
 | RA4 | สร้างพนักงานโดยไม่ส่ง `employment.require_attendance` · ส่ง false · แก้ไขโดยไม่ส่งค่า · WFH ที่ส่ง true · ส่งค่า "maybe" | ค่าเริ่มต้น true · บันทึก false · คงค่าเดิม · `require_attendance` true แต่ `requires_attendance` false · 422 `employment.require_attendance` |
 
+### กรองกลุ่มพนักงานใน Dashboard (Feature 12 · เพิ่ม 22 ธ.ค. 2569 ผู้ใช้สั่ง · `InternTest.php`)
+
+| # | เงื่อนไข | ผลที่คาด |
+|---|---|---|
+| EG1 | HR เรียก `GET /dashboard/admin` ไม่ส่ง `employee_group` · ส่ง `intern` · ส่ง `permanent` · ส่ง `contract` (นักศึกษาฝึกงาน 1 คนและพนักงาน 1 คนตรงเวลาวันนี้) | ไม่ส่ง = `all` (`scope.employee_group`) เห็นทั้งคู่ · `intern` เห็นเฉพาะนักศึกษาฝึกงาน KPI รวม 1 ภาพรวมบุคลากร 1 อันดับมาเช้า 1 คน · `permanent` ไม่มีนักศึกษาฝึกงาน และ KPI รวมกับภาพรวมบุคลากรน้อยกว่า `all` 1 · `contract` ได้ 422 |
+| EG2 | แถวเก่าที่ประเภทพนักงาน intern แต่บัญชีเป็น Lead แล้วกรอง `intern` | อยู่ในกลุ่ม intern ด้วย (เกณฑ์เดียวกับป้ายนักศึกษาฝึกงาน) |
+
 ### สรุปอันดับการเข้างาน (Feature 12 · เพิ่ม 18 ธ.ค. 2569 ผู้ใช้กำหนด · `DashboardTest.php`)
 
 | # | เงื่อนไข | ผลที่คาด |
