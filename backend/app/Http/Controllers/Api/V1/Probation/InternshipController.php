@@ -152,9 +152,9 @@ class InternshipController extends Controller
             throw new ApiException(422, 'NOT_INTERN', 'แก้ช่วงฝึกงานได้เฉพาะนักศึกษาฝึกงาน');
         }
 
-        $orgStart = $target->org?->start_date?->format('Y-m-d');
+        // วันเริ่มฝึกงานก่อนวันเริ่มงานในองค์กรได้ (ผู้ใช้ยกเลิกเงื่อนไข 22 ธ.ค. 2569 · test-plan IN36)
         $data = $request->validate([
-            'internship_start_date' => ['required', 'date_format:Y-m-d', ...($orgStart !== null ? ['after_or_equal:'.$orgStart] : [])],
+            'internship_start_date' => ['required', 'date_format:Y-m-d'],
             'internship_end_mode' => ['required', Rule::in([Employment::END_AUTO, Employment::END_CUSTOM])],
             'internship_end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:internship_start_date'],
             'internship_alert_days' => ['nullable', 'integer', 'between:0,365'],
@@ -162,7 +162,6 @@ class InternshipController extends Controller
         ], [
             'internship_start_date.required' => 'กรุณาระบุวันเริ่มฝึกงาน',
             'internship_start_date.date_format' => 'วันเริ่มฝึกงานต้องเป็นรูปแบบ YYYY-MM-DD',
-            'internship_start_date.after_or_equal' => 'วันเริ่มฝึกงานต้องไม่ก่อนวันเริ่มงานของพนักงาน',
             'internship_end_mode.*' => 'กรุณาเลือกวิธีกำหนดวันสิ้นสุดการฝึกงาน (ตามค่าบริษัท หรือกำหนดเอง)',
             'internship_end_date.date_format' => 'วันสิ้นสุดการฝึกงานต้องเป็นรูปแบบ YYYY-MM-DD',
             'internship_end_date.after_or_equal' => 'วันสิ้นสุดการฝึกงานต้องไม่ก่อนวันเริ่มฝึกงาน',

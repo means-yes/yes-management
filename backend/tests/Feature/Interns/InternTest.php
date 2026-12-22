@@ -376,11 +376,6 @@ class InternTest extends EmployeeTestCase
         $this->convert('hr', 'intern', ['to' => 'intern'])->assertStatus(422)->assertJsonPath('code', 'CONVERT_ALREADY_INTERN');
         $this->convert('hr', 'emp', ['to' => 'regular', 'employee_type' => 'permanent'])->assertStatus(422)->assertJsonPath('code', 'CONVERT_NOT_INTERN');
 
-        // วันเริ่มฝึกงานก่อนวันเริ่มงานเดิม (เริ่มงาน 2026-01-05)
-        $this->assignOrg('emp', ['start_date' => '2026-01-05']);
-        $this->convert('hr', 'emp', ['to' => 'intern', 'internship_start_date' => '2025-12-31'])
-            ->assertStatus(422)->assertJsonValidationErrors(['internship_start_date']);
-
         // บริษัทยังไม่ได้ตั้งจำนวนวันฝึกงาน
         $this->configure($this->companyA, ['internship_days' => null]);
         $this->convert('hr', 'emp', ['to' => 'intern'])->assertStatus(409)->assertJsonPath('code', 'INTERNSHIP_RULES_MISSING');
@@ -800,8 +795,7 @@ class InternTest extends EmployeeTestCase
         $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-05', 'internship_end_mode' => 'custom', 'internship_end_date' => null])
             ->assertOk()->assertJsonPath('data.end_date', null)->assertJsonPath('data.end_date_unknown', true);
 
-        // ตรวจค่า: วันเริ่มก่อนวันเริ่มงาน · วันสิ้นสุดก่อนวันเริ่ม · จำนวนวันแจ้งเตือนเกิน
-        $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-03'])->assertStatus(422)->assertJsonValidationErrors(['internship_start_date']);
+        // ตรวจค่า: วันสิ้นสุดก่อนวันเริ่ม · จำนวนวันแจ้งเตือนเกิน (วันเริ่มก่อนวันเริ่มงานทำได้แล้ว ดู IN36)
         $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-05', 'internship_end_mode' => 'custom', 'internship_end_date' => '2027-01-04'])
             ->assertStatus(422)->assertJsonValidationErrors(['internship_end_date']);
         $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-05', 'internship_alert_days' => 400])->assertStatus(422)->assertJsonValidationErrors(['internship_alert_days']);
@@ -872,6 +866,23 @@ class InternTest extends EmployeeTestCase
             ->assertOk()->assertJsonPath('data.intern_only', true);
         $this->as('sa')->putJson("/api/v1/leave-types/{$created->id}", $body + ['intern_only' => false])
             ->assertOk()->assertJsonPath('data.intern_only', false);
+    }
+
+    public function test_in36_internship_may_start_before_the_original_start_date(): void
+    {
+        // ผู้ใช้ยกเลิกเงื่อนไข "วันเริ่มฝึกงานต้องไม่ก่อนวันเริ่มงานเดิม" (22 ธ.ค. 2569)
+        // แปลงประเภท: เริ่มงาน 2026-01-05 แปลงโดยให้ฝึกงานเริ่ม 2025-12-31 + 120 วัน = 2026-04-29
+        $this->assignOrg('emp', ['start_date' => '2026-01-05']);
+        $this->convert('hr', 'emp', ['to' => 'intern', 'internship_start_date' => '2025-12-31'])->assertOk()
+            ->assertJsonPath('data.employment.internship_start_date', '2025-12-31')
+            ->assertJsonPath('data.employment.internship_end_date', '2026-04-29');
+
+        // แก้รายคนในหน้าทดลองงาน: เริ่มงาน 2027-01-04 ตั้งวันเริ่มฝึกงาน 2027-01-03 ได้
+        $id = $this->employeeId('intern');
+        $this->assignOrg('intern', ['start_date' => '2027-01-04']);
+        $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-03'])->assertOk()
+            ->assertJsonPath('data.start_date', '2027-01-03')
+            ->assertJsonPath('data.end_date', '2027-05-02');
     }
 
     public function test_in33_per_person_alert_days_override_the_company_value(): void
