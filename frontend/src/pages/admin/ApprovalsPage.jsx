@@ -663,7 +663,31 @@ export default function ApprovalsPage() {
     {
       key: 'summary',
       label: t('approvals.colSummary'),
-      render: (r) => <span className="att-note">{summaryOf(r)}</span>,
+      render: (r) => {
+        // ใบลา: ชื่อประเภทลาเป็นข้อมูลหลัก จึงแสดงตัวหนาบรรทัดแรก แล้วตามด้วยวันที่และจำนวนวันตัวเล็ก
+        const d = r?.detail ?? r
+        if (r?.type === 'leave' && d?.leave_type_name) {
+          const range =
+            d.start_date === d.end_date
+              ? formatDate(d.start_date)
+              : `${formatDate(d.start_date)} – ${formatDate(d.end_date)}`
+          return (
+            <div className="apr-summary">
+              <span className="apr-summary__main">
+                {getLeaveTypeDisplayName(
+                  { name: d.leave_type_name, name_en: d.leave_type_name_en },
+                  lang,
+                  t,
+                )}
+              </span>
+              <span className="att-note">
+                {`${range} · ${leavePeriodLabel(d)} · ${leaveDaysLabel(d)}`}
+              </span>
+            </div>
+          )
+        }
+        return <span className="att-note">{summaryOf(r)}</span>
+      },
     },
     {
       key: 'deadline',
