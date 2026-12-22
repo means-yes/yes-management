@@ -726,6 +726,20 @@
   gap: 2px;
 }
 
+.app-sidebar__prefs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) 6px var(--space-2);
+}
+
+/* Mobile-only brand bar & drawer user chip (hidden on Desktop & Tablet) */
+.app-mobile-brandbar,
+.app-sidebar__brand .app-sidebar__user {
+  display: none;
+}
+
 /* Main Content Area */
 .app-main {
   flex: 1 1 auto;
@@ -854,6 +868,7 @@
 
   .app-sidebar {
     width: 206px;
+    flex: 0 0 206px;
   }
 
   .app-main {
@@ -880,9 +895,51 @@
   }
 
   .app-main {
-    padding: 12px 12px calc(86px + env(safe-area-inset-bottom, 0px));
-    gap: 14px;
+    padding: calc(56px + env(safe-area-inset-top, 0px) + 12px) 12px calc(86px + env(safe-area-inset-bottom, 0px));
+    gap: 12px;
     min-width: 0;
+  }
+
+  .app-mobile-brandbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: var(--z-bottom-nav);
+    display: flex;
+    align-items: center;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-secondary-2));
+    color: var(--text-inverse);
+    min-height: 56px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .app-mobile-brandbar__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-inverse);
+    text-decoration: none;
+  }
+
+  .app-mobile-brandbar__link:hover {
+    text-decoration: none;
+  }
+
+  .app-mobile-brandbar .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .app-mobile-brandbar__title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-inverse);
   }
 
   .mob-menu-btn {
@@ -890,18 +947,45 @@
   }
 
   .app-topbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    padding: 0 2px;
   }
 
   .app-topbar__title {
-    font-size: var(--text-xl);
+    font-size: 19px;
+    line-height: 1.25;
+  }
+
+  .app-topbar__sub,
+  .app-topbar .user-chip {
+    display: none;
   }
 
   .app-topbar__right {
-    width: 100%;
-    justify-content: space-between;
+    width: auto;
+    justify-content: flex-end;
+  }
+
+  .app-sidebar__brand .app-sidebar__logo {
+    display: none;
+  }
+
+  .app-sidebar__brand .app-sidebar__user {
+    display: flex;
+    min-width: 0;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .app-sidebar__brand .app-sidebar__user span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* Touch Target >= 44px บนมือถือ */

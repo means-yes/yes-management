@@ -10,6 +10,7 @@ import ProfileWorkInfoTab from '../../components/profile/ProfileWorkInfoTab.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import { getEmployeeBaseName } from '../../utils/employeeName.js'
 import { formatDate } from '../attendanceFormat.js'
 import ChangePasswordSection from './ChangePasswordSection.jsx'
 import '../admin/users.css'
@@ -61,8 +62,8 @@ function getRoleScopeItems(role, companyName, t) {
 }
 
 export default function ProfilePage() {
-  const { user, role } = useAuth()
-  const { t } = useLang()
+  const { user, role, setUser } = useAuth()
+  const { t, lang } = useLang()
   const baseId = useId()
 
   const [activeTab, setActiveTab] = useState('about')
@@ -149,7 +150,10 @@ export default function ProfilePage() {
     try {
       const res = await uploadMyAvatar(file)
       const nextUrl = res?.data?.avatar_url || ''
-      if (nextUrl) setAvatarUrl(nextUrl)
+      if (nextUrl) {
+        setAvatarUrl(nextUrl)
+        setUser?.((prev) => (prev ? { ...prev, avatar_url: nextUrl } : prev))
+      }
       setAvatarToast(res?.message || t('profile.avatarUpdated'))
     } catch (err) {
       setAvatarError(normalizeEmployeeError(err))
@@ -162,7 +166,7 @@ export default function ProfilePage() {
   const roleLabel = role ? t(`roles.${role}`) : '-'
   const nameTh = profile?.full_name_th?.trim() || ''
   const nameEn = profile?.full_name_en?.trim() || ''
-  const displayName = nameTh || nameEn || user?.full_name || '-'
+  const displayName = getEmployeeBaseName(profile || user, lang)
   const displayCode = profile?.employee_code || user?.employee_code || ''
   const displayEmail = profile?.account?.email || user?.email || '-'
   const displayCompany = profile?.org?.company_name || user?.company_name || '-'
@@ -178,14 +182,21 @@ export default function ProfilePage() {
     .filter(Boolean)
     .join(' / ')
 
+  const positionLabel = profile?.org?.position_name || roleLabel
+  const teamLabel = profile?.org?.team_name || null
+  const isSameTeamAndPos =
+    teamLabel &&
+    positionLabel &&
+    teamLabel.trim().toLowerCase() === positionLabel.trim().toLowerCase()
+
   const heroSubParts = [
     nameTh && nameEn && nameEn !== nameTh
       ? `${nameEn}${nicknameText ? ` (${nicknameText})` : ''}`
       : nicknameText
         ? `(${nicknameText})`
         : null,
-    profile?.org?.position_name || roleLabel,
-    profile?.org?.team_name || null,
+    positionLabel,
+    isSameTeamAndPos ? null : teamLabel,
   ].filter(Boolean)
 
   const docLabel = isForeign ? t('profile.passportNo') : t('profile.nationalId')
@@ -279,18 +290,6 @@ export default function ProfilePage() {
             onChange={handleAvatarChange}
             aria-label={t('profile.changeAvatar')}
           />
-          <button
-            type="button"
-            className="btn btn-secondary avatar-upload-btn"
-            disabled={avatarUploading}
-            onClick={() => avatarInputRef.current?.click()}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-              <circle cx="12" cy="13" r="4" />
-            </svg>
-            <span>{avatarUploading ? t('profile.avatarUploading') : t('profile.changeAvatar')}</span>
-          </button>
           <button
             type="button"
             className="btn btn-secondary btn-sm hero-password-btn"

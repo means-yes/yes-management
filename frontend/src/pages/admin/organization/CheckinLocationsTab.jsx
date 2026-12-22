@@ -268,7 +268,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
               <div>
                 <div className="loc-item__title">{loc.name}</div>
                 <div className="loc-item__meta">
-                  IP:{' '}
+                  IP/Host:{' '}
                   {loc.require_ip !== false ? <span className="mono">{loc.wifi_ip}</span> : t('organization.checkOff')}
                   {loc.wifi_name ? ` · Wi-Fi: ${loc.wifi_name}` : ''} · GPS:{' '}
                   {loc.require_gps !== false ? t('organization.radiusMetersShort', { radius: loc.radius_m }) : t('organization.checkOff')}

@@ -119,17 +119,10 @@ function hydrateTeam(team) {
   }
 }
 
-// IP หรือชื่อโดเมน (22 ธ.ค. 2569) กฎเดียวกับ Backend (WifiAddressMatcher::isValidAddress)
-// ชื่อต้องมีจุดและส่วนท้ายมีตัวอักษร ค่าที่มีแต่ตัวเลขกับจุดต้องเป็น IPv4 ที่ถูกต้อง · ยาวไม่เกิน 45 ตัวอักษรตามคอลัมน์
-function isValidIpOrHost(value) {
-  const trimmed = String(value || '').trim()
-  if (trimmed.length > 45) return false
+function isValidIp(ip) {
+  const trimmed = String(ip || '').trim()
   const ipv4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/
-  if (ipv4.test(trimmed) || trimmed.includes(':')) return true
-  const labels = trimmed.toLowerCase().replace(/\.$/, '').split('.')
-  if (labels.length < 2) return false
-  const labelOk = labels.every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l))
-  return labelOk && /[a-z]/.test(labels[labels.length - 1])
+  return ipv4.test(trimmed) || trimmed.includes(':')
 }
 
 // ================= Companies / Branches (COMPANY) =================
@@ -336,9 +329,9 @@ function validateLocationPayload(payload) {
   const requireIp = payload.require_ip !== false
   const requireGps = payload.require_gps !== false
   if (!payload.wifi_ip?.trim()) {
-    if (requireIp) errors.wifi_ip = ['กรุณาระบุ IP สาธารณะหรือชื่อโดเมนของ Wi-Fi บริษัท (หรือปิดการตรวจ IP ของจุดนี้)']
-  } else if (!isValidIpOrHost(payload.wifi_ip)) {
-    errors.wifi_ip = ['รูปแบบ IP หรือชื่อโดเมนไม่ถูกต้อง (เช่น 203.0.113.10 หรือ office.example.com)']
+    if (requireIp) errors.wifi_ip = ['กรุณาระบุ IP สาธารณะของ Wi-Fi บริษัท (หรือปิดการตรวจ IP ของจุดนี้)']
+  } else if (!isValidIp(payload.wifi_ip)) {
+    errors.wifi_ip = ['รูปแบบ IP Address ไม่ถูกต้อง (เช่น 203.0.113.10)']
   }
   const lat = Number(payload.latitude)
   const lng = Number(payload.longitude)
