@@ -53,7 +53,7 @@ function RankingList({ items, variant, isDaily, t }) {
                 <span className="dash-ranking-row__name">{item.full_name}</span>
                 {item.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
                 <span className="dash-ranking-row__sub">
-                  {[item.employee_code, item.team_name].filter(Boolean).join(' · ')}
+                  {[item.employee_code, item.company_name, item.team_name].filter(Boolean).join(' · ')}
                 </span>
               </div>
             </div>
@@ -757,10 +757,10 @@ export default function DashboardPage() {
       },
       {
         key: 'team_role',
-        label: t('dashboard.colTeamRole'),
+        label: t('dashboard.colPositionRole'),
         render: (row) => (
           <span>
-            {row.team_name || '-'} <StatusBadge variant="neutral" label={row.role} />
+            {row.position_name || row.team_name || '-'} <StatusBadge variant="neutral" label={row.role} />
           </span>
         ),
       },
@@ -1094,7 +1094,9 @@ export default function DashboardPage() {
                   <tr key={`${team.company_id}-${team.team_id ?? 'none'}`}>
                     <td>
                       <strong>{teamDisplayName(team.team_name)}</strong>
-                      <div className="dash-muted">{team.lead_name}</div>
+                      <div className="dash-muted">
+                        {[team.company_name, team.lead_name].filter(Boolean).join(' · ')}
+                      </div>
                     </td>
                     <td>
                       <div className="dash-stack-bar">

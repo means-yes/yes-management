@@ -54,7 +54,7 @@ class DashboardData
     /** จำนวนอันดับที่แสดงต่อรายการในสรุปอันดับการเข้างาน (ขนาดการแสดงผล ไม่ใช่กติกาธุรกิจ · ผู้ใช้กำหนด 18 ธ.ค. 2569) */
     public const RANKING_LIMIT = 5;
 
-    private const RELATIONS = ['profile', 'user.role', 'employment', 'currentPeriod', 'org.company', 'org.team.lead.profile', 'org.team.lead.user'];
+    private const RELATIONS = ['profile', 'user.role', 'employment', 'currentPeriod', 'org.company', 'org.position', 'org.team.lead.profile', 'org.team.lead.user'];
 
     /**
      * พนักงานที่อยู่ในรอบการจ้าง ณ วันที่ดู (EMPLOYMENT_PERIOD เริ่มแล้วและยังไม่สิ้นสุดก่อนวันนั้น)
@@ -603,7 +603,7 @@ class DashboardData
         ];
     }
 
-    /** @return array{company_id: int|null, company_name: string|null, team_id: int|null, team_name: string|null} */
+    /** @return array{company_id: int|null, company_name: string|null, team_id: int|null, team_name: string|null, position_name: string|null} */
     private static function orgFields(Employee $e): array
     {
         return [
@@ -611,6 +611,8 @@ class DashboardData
             'company_name' => $e->org?->company?->name,
             'team_id' => $e->org?->team_id,
             'team_name' => $e->org?->team?->name,
+            // คอลัมน์ "ตำแหน่ง · Role" ของตารางโควตาใน Dashboard (หน้าจอใหม่ 22 ธ.ค. 2569 · test-plan DP1)
+            'position_name' => $e->org?->position?->name,
             // ทุกรายการรายคนของ Dashboard แสดงคำว่า "นักศึกษาฝึกงาน" กำกับชื่อ (ผู้ใช้สั่ง 22 ธ.ค. 2569)
             'is_intern' => $e->hasInternLabel(),
         ];
