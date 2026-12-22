@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Organization;
 
 use App\Models\OfficeLocation;
+use App\Support\Attendance\WifiAddressMatcher;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -13,6 +14,19 @@ use Illuminate\Validation\Rule;
  */
 class OfficeLocationRequest extends FormRequest
 {
+    /** wifi_ip ที่เป็นชื่อโดเมนเก็บเป็นตัวพิมพ์เล็กไม่มีจุดท้าย เพื่อให้คีย์ cache ของ DNS ตรงกันเสมอ */
+    protected function prepareForValidation(): void
+    {
+        $value = $this->input('wifi_ip');
+        if (is_string($value)) {
+            $value = trim($value);
+            $this->merge([
+                'wifi_ip' => $value === '' ? null
+                    : (filter_var($value, FILTER_VALIDATE_IP) !== false ? $value : WifiAddressMatcher::normalizeHost($value)),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         $isCreate = $this->isMethod('post');
@@ -32,7 +46,15 @@ class OfficeLocationRequest extends FormRequest
             'wifi_name' => ['nullable', 'string', 'max:255'],
             'require_ip' => ['sometimes', 'boolean'],
             'require_gps' => ['sometimes', 'boolean'],
-            'wifi_ip' => [$requireIp ? 'required' : 'nullable', 'ip'],
+            // IP หรือชื่อโดเมน (22 ธ.ค. 2569) · ยาวไม่เกิน 45 ตัวอักษรตามขนาดคอลัมน์ office_locations.wifi_ip
+            'wifi_ip' => [
+                $requireIp ? 'required' : 'nullable', 'string', 'max:45',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (is_string($value) && ! WifiAddressMatcher::isValidAddress($value)) {
+                        $fail('รูปแบบ IP หรือชื่อโดเมนไม่ถูกต้อง (เช่น 203.0.113.10 หรือ office.example.com)');
+                    }
+                },
+            ],
             'latitude' => [$requireGps ? 'required' : 'nullable', 'numeric', 'between:-90,90'],
             'longitude' => [$requireGps ? 'required' : 'nullable', 'numeric', 'between:-180,180'],
             'radius_m' => [$isCreate ? 'sometimes' : 'required', 'integer', 'between:10,5000'],
@@ -48,8 +70,9 @@ class OfficeLocationRequest extends FormRequest
             'name.unique' => 'ชื่อจุด Check-in นี้มีอยู่แล้วในบริษัทเดียวกัน',
             'require_ip.boolean' => 'ค่าการตรวจ IP ต้องเป็นเปิดหรือปิด',
             'require_gps.boolean' => 'ค่าการตรวจ GPS ต้องเป็นเปิดหรือปิด',
-            'wifi_ip.required' => 'กรุณาระบุ IP สาธารณะของ Wi-Fi บริษัท (หรือปิดการตรวจ IP ของจุดนี้)',
-            'wifi_ip.ip' => 'รูปแบบ IP Address ไม่ถูกต้อง (เช่น 203.0.113.10)',
+            'wifi_ip.required' => 'กรุณาระบุ IP สาธารณะหรือชื่อโดเมนของ Wi-Fi บริษัท (หรือปิดการตรวจ IP ของจุดนี้)',
+            'wifi_ip.string' => 'รูปแบบ IP หรือชื่อโดเมนไม่ถูกต้อง (เช่น 203.0.113.10 หรือ office.example.com)',
+            'wifi_ip.max' => 'IP หรือชื่อโดเมนยาวได้ไม่เกิน 45 ตัวอักษร',
             'latitude.*' => 'กรุณาระบุค่า Latitude ให้ถูกต้อง (-90 ถึง 90)',
             'longitude.*' => 'กรุณาระบุค่า Longitude ให้ถูกต้อง (-180 ถึง 180)',
             'radius_m.*' => 'กรุณาระบุรัศมีเป็นจำนวนเต็มระหว่าง 10 ถึง 5,000 เมตร',

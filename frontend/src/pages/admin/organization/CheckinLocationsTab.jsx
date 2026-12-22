@@ -486,6 +486,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                 <FormField
                   label={t('organization.wifiIpLabel')}
                   htmlFor="loc-wifi-ip"
+                  helperText={t('organization.wifiIpHelper')}
                   required
                   error={fieldErrors.wifi_ip}
                 >
@@ -496,6 +497,7 @@ export default function CheckinLocationsTab({ companies, locations, onChanged })
                     value={form.wifi_ip}
                     onChange={(event) => setForm((prev) => ({ ...prev, wifi_ip: event.target.value }))}
                     placeholder={t('organization.wifiIpPlaceholder')}
+                    maxLength={45}
                     disabled={saving}
                     aria-invalid={Boolean(fieldErrors.wifi_ip)}
                   />

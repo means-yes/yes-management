@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\Attendance\AttendanceRecorder;
 use App\Support\Attendance\LateRule;
 use App\Support\Attendance\TestClock;
+use App\Support\Attendance\WifiAddressMatcher;
 use App\Support\Leave\LeaveDays;
 use App\Support\Leave\LeaveService;
 use App\Support\RoleCatalog;
@@ -73,6 +74,8 @@ class AttendanceController extends Controller
             'test_tools' => TestClock::allowedFor($user),
             // จุด check in ของพนักงาน (เงื่อนไขเดียวกับตอนตรวจ) ให้หน้าจอแสดงระยะและรัศมีในหน้าต่างเงื่อนไข · ไม่ส่ง IP ของ Wi-Fi
             // require_ip / require_gps: สวิตช์ตรวจรายจุด หน้าจอคำนวณระยะเฉพาะจุดที่เปิดตรวจ GPS
+            // ip_match (22 ธ.ค. 2569): IP ปัจจุบันของพนักงานตรงกับ Wi-Fi ของจุดหรือไม่ (null = จุดปิดตรวจ IP)
+            // หน้าจอใช้แจ้งเตือนว่ายังไม่ได้เชื่อมต่อ Wi-Fi บริษัทก่อนกด check in · ตอบเป็นค่าจริงเท็จ ไม่เปิดเผย IP
             'checkin_locations' => AttendanceRecorder::checkinLocations($employee)->map(fn (OfficeLocation $l) => [
                 'id' => $l->id,
                 'name' => $l->name,
@@ -81,6 +84,7 @@ class AttendanceController extends Controller
                 'radius_m' => $l->radius_m,
                 'require_ip' => $l->require_ip,
                 'require_gps' => $l->require_gps,
+                'ip_match' => $l->require_ip ? app(WifiAddressMatcher::class)->matches($l->wifi_ip, $request->ip()) : null,
             ])->values()->all(),
         ];
 

@@ -572,9 +572,22 @@ class AttendanceTest extends EmployeeTestCase
             ->assertJsonPath('meta.checkin_locations.0', [
                 'id' => $this->office->id, 'name' => $this->office->name,
                 'latitude' => self::LAT, 'longitude' => self::LNG, 'radius_m' => 100,
-                'require_ip' => true, 'require_gps' => true,
+                'require_ip' => true, 'require_gps' => true, 'ip_match' => false,
             ]);
         $this->assertSame($other->id, $res->json('meta.checkin_locations.1.id'));
+    }
+
+    public function test_c18_today_tells_whether_current_ip_is_on_company_wifi(): void
+    {
+        $this->at('2027-03-01 08:00:00');
+        $noIp = OfficeLocation::factory()->create(['company_id' => $this->companyA->id, 'require_ip' => false, 'wifi_ip' => null]);
+        $today = fn (string $ip) => $this->as('emp')->withServerVariables(['REMOTE_ADDR' => $ip])->getJson('/api/v1/attendances/today')->assertOk();
+
+        $today(self::OFFICE_IP)->assertJsonPath('meta.checkin_locations.0.ip_match', true);
+        $res = $today('198.51.100.7')->assertJsonPath('meta.checkin_locations.0.ip_match', false);
+        // จุดปิดตรวจ IP ได้ null และไม่ส่ง IP ของ Wi-Fi ออกไป
+        $this->assertNull(collect($res->json('meta.checkin_locations'))->firstWhere('id', $noIp->id)['ip_match']);
+        $this->assertStringNotContainsString(self::OFFICE_IP, $res->getContent());
     }
 
     public function test_check_in_accepts_any_location_of_company_even_if_old_assignment_differs(): void
