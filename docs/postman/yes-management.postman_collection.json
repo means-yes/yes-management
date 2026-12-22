@@ -5281,7 +5281,7 @@
                 "office-locations"
               ]
             },
-            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4 และ IPv6 · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100) · require_ip / require_gps (boolean ไม่บังคับ ค่าเริ่มต้น true · ไม่ส่งตอนแก้ = คงค่าเดิม) ปิดข้อใดช่องของข้อนั้นไม่บังคับ ปิดได้ทั้งคู่ (15 ธ.ค. 2569)",
+            "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4, IPv6 หรือชื่อโดเมน ไม่เกิน 45 ตัวอักษร (ชื่อโดเมนถาม DNS ตอน check in · 22 ธ.ค. 2569) · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100) · require_ip / require_gps (boolean ไม่บังคับ ค่าเริ่มต้น true · ไม่ส่งตอนแก้ = คงค่าเดิม) ปิดข้อใดช่องของข้อนั้นไม่บังคับ ปิดได้ทั้งคู่ (15 ธ.ค. 2569)",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ ชั้น 5\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"require_ip\": true,\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"require_gps\": true,\n  \"radius_m\": 100\n}",
@@ -5326,7 +5326,7 @@
                     "office-locations"
                   ]
                 },
-                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4 และ IPv6 · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100)",
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4, IPv6 หรือชื่อโดเมน ไม่เกิน 45 ตัวอักษร (ชื่อโดเมนถาม DNS ตอน check in · 22 ธ.ค. 2569) · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100)",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ ชั้น 5\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 100\n}",
@@ -5381,7 +5381,7 @@
                     "office-locations"
                   ]
                 },
-                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4 และ IPv6 · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100)",
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4, IPv6 หรือชื่อโดเมน ไม่เกิน 45 ตัวอักษร (ชื่อโดเมนถาม DNS ตอน check in · 22 ธ.ค. 2569) · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100)",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ ชั้น 5\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 100\n}",
@@ -5436,7 +5436,7 @@
                     "office-locations"
                   ]
                 },
-                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4 และ IPv6 · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100)",
+                "description": "Super admin เท่านั้น · บันทึกลง AUDIT_LOG พร้อมค่าก่อน–หลัง · wifi_name เป็นป้ายกำกับเท่านั้น (ไม่บังคับ) · wifi_ip รับ IPv4, IPv6 หรือชื่อโดเมน ไม่เกิน 45 ตัวอักษร (ชื่อโดเมนถาม DNS ตอน check in · 22 ธ.ค. 2569) · radius_m 10–5,000 เมตร ถ้าไม่ส่งใช้ค่าเริ่มต้นของฐานข้อมูล (100)",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"company_id\": 1,\n  \"name\": \"สำนักงานใหญ่ ชั้น 5\",\n  \"wifi_name\": \"Example-Office-1\",\n  \"wifi_ip\": \"203.0.113.10\",\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018,\n  \"radius_m\": 100\n}",
@@ -5456,7 +5456,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"wifi_ip\": [\n      \"รูปแบบ IP Address ไม่ถูกต้อง (เช่น 203.0.113.10)\"\n    ],\n    \"radius_m\": [\n      \"กรุณาระบุรัศมีเป็นจำนวนเต็มระหว่าง 10 ถึง 5,000 เมตร\"\n    ]\n  }\n}"
+              "body": "{\n  \"message\": \"ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง\",\n  \"code\": \"VALIDATION_FAILED\",\n  \"errors\": {\n    \"wifi_ip\": [\n      \"รูปแบบ IP หรือชื่อโดเมนไม่ถูกต้อง (เช่น 203.0.113.10 หรือ office.example.com)\"\n    ],\n    \"radius_m\": [\n      \"กรุณาระบุรัศมีเป็นจำนวนเต็มระหว่าง 10 ถึง 5,000 เมตร\"\n    ]\n  }\n}"
             }
           ]
         },

@@ -3,6 +3,7 @@ import {
   checkIn,
   checkOut,
   formatServerClock,
+  getCheckinNetworkStatus,
   getCurrentGpsPosition,
   getServerTime,
   parseServerIsoTime,
@@ -84,6 +85,9 @@ function hmToMinutes(hm) {
   return Number.isNaN(h) || Number.isNaN(m) ? null : h * 60 + m
 }
 
+// array ว่างค่าเดียวทั้งไฟล์ ให้ useCallback ที่ขึ้นกับจุด check in ไม่สร้างใหม่ทุก render เมื่อยังไม่มีข้อมูล
+const NO_LOCATIONS = []
+
 export default function CheckInCard({
   today,
   rules,
@@ -109,10 +113,39 @@ export default function CheckInCard({
   const holidayName = today?.holiday_name || rules?.holiday_name || ''
   const isHoliday = Boolean(today?.is_holiday || today?.holiday_name || rules?.is_holiday)
   // สวิตช์รายจุด: ไม่มีจุดใดเปิดตรวจ GPS = ไม่ต้องขอตำแหน่ง · ยังไม่มีจุดเลยยังขอตำแหน่ง (Backend แจ้ง NO_CHECKIN_LOCATION)
-  const locations = rules?.checkin_locations ?? []
+  const locations = rules?.checkin_locations ?? NO_LOCATIONS
   const gpsRequired = locations.length === 0 || gpsLocationsOf(locations).length > 0
   const ipRequired = locations.length === 0 || locations.some((loc) => loc.require_ip !== false)
   const needsGpsCheck = !today?.check_in_at && !isAttendanceExempt && !isHoliday && gpsRequired
+  // แจ้งเตือนยังไม่ได้เชื่อมต่อ Wi-Fi บริษัท (22 ธ.ค. 2569): Backend ส่ง ip_match ต่อจุด (null = จุดปิดตรวจ IP)
+  // เตือนเมื่อทุกจุดตรวจ IP แล้วไม่ตรง ตรงกับเงื่อนไข OUTSIDE_NETWORK ของ Backend · จุดที่ปิดตรวจ IP ทำให้ไม่เตือน
+  // Backend รุ่นเก่าไม่มี ip_match (undefined) จึงไม่เตือน · ผลตรวจใหม่จากปุ่ม "ตรวจอีกครั้ง" หรือเมื่อเครื่องกลับมาออนไลน์ใช้แทนค่าเดิม
+  const [networkLocations, setNetworkLocations] = useState(null)
+  const [checkingNetwork, setCheckingNetwork] = useState(false)
+  // ใช้ผลตรวจใหม่เฉพาะเมื่อยังเป็นข้อมูลจุดชุดเดิม (หน้าโหลดข้อมูลวันนี้ใหม่แล้ว ใช้ค่าใหม่จากหน้า)
+  const networkCheckLocations = networkLocations?.base === locations ? networkLocations.list : locations
+  const needsNetworkCheck = !today?.check_in_at && !isAttendanceExempt && !isHoliday
+  const offCompanyWifi =
+    needsNetworkCheck &&
+    networkCheckLocations.length > 0 &&
+    networkCheckLocations.every((loc) => loc.ip_match === false)
+  const recheckNetwork = useCallback(async () => {
+    setCheckingNetwork(true)
+    try {
+      const list = await getCheckinNetworkStatus()
+      setNetworkLocations({ base: locations, list })
+    } catch {
+      // ตรวจไม่สำเร็จ (เช่น ยังไม่มีเน็ต) คงผลเดิมไว้ ผู้ใช้กดตรวจอีกครั้งได้
+    } finally {
+      setCheckingNetwork(false)
+    }
+  }, [locations])
+  useEffect(() => {
+    if (!needsNetworkCheck) return undefined
+    // เปลี่ยน Wi-Fi แล้วเครื่องมักหลุดและกลับมาออนไลน์ ตรวจใหม่ให้อัตโนมัติ
+    window.addEventListener('online', recheckNetwork)
+    return () => window.removeEventListener('online', recheckNetwork)
+  }, [needsNetworkCheck, recheckNetwork])
   const [gpsState, setGpsState] = useState(() => ({
     status: needsGpsCheck ? 'checking' : 'idle',
     pos: null,
@@ -439,6 +472,20 @@ export default function CheckInCard({
           <span>{t('checkInCard.testActiveBanner', { time: formatServerClock(clock), date: formatDate(clock?.dateIso) })}</span>
           <button type="button" className="att-btn att-btn--secondary att-btn--sm" onClick={switchToRealTime}>
             {t('checkInCard.testUseRealTime')}
+          </button>
+        </div>
+      )}
+
+      {offCompanyWifi && (
+        <div className="att-banner att-banner--warning att-banner--between" role="alert">
+          <span>{t('checkInCard.wifiNotConnectedBanner')}</span>
+          <button
+            type="button"
+            className="att-btn att-btn--secondary att-btn--sm"
+            onClick={recheckNetwork}
+            disabled={checkingNetwork}
+          >
+            {checkingNetwork ? t('checkInCard.wifiRechecking') : t('checkInCard.wifiRecheck')}
           </button>
         </div>
       )}

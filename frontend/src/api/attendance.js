@@ -739,6 +739,19 @@ export async function getServerTime() {
   return api.get('/v1/health')
 }
 
+/**
+ * ตรวจใหม่ว่า IP ปัจจุบันอยู่บน Wi-Fi บริษัทหรือไม่ (ปุ่ม "ตรวจอีกครั้ง" ในแถบเตือนของการ์ด check in · 22 ธ.ค. 2569)
+ * คืนจุด check in พร้อม ip_match โดยไม่ดึงประวัติทั้งปีแบบ getTodayAttendance
+ */
+export async function getCheckinNetworkStatus() {
+  if (isDevMockEnabled) {
+    await delay(120)
+    return MOCK_RULES.checkin_locations ?? []
+  }
+  const res = await api.get('/v1/attendances/today')
+  return res?.meta?.checkin_locations ?? []
+}
+
 export async function getTodayAttendance() {
   if (isDevMockEnabled) {
     await delay(120)

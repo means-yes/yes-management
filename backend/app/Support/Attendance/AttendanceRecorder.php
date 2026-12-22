@@ -202,8 +202,11 @@ class AttendanceRecorder
      */
     public static function evaluateLocations(Collection $candidates, ?float $lat, ?float $lng, ?string $ip): array
     {
-        return $candidates->map(function (OfficeLocation $l) use ($lat, $lng, $ip) {
-            $ipOk = $l->require_ip ? ($ip !== null && $l->wifi_ip !== null && $l->wifi_ip === $ip) : null;
+        // wifi_ip เป็น IP หรือชื่อโดเมนก็ได้ (22 ธ.ค. 2569) ชื่อโดเมนจะถาม DNS และจำคำตอบไว้ครู่หนึ่ง
+        $matcher = app(WifiAddressMatcher::class);
+
+        return $candidates->map(function (OfficeLocation $l) use ($lat, $lng, $ip, $matcher) {
+            $ipOk = $l->require_ip ? $matcher->matches($l->wifi_ip, $ip) : null;
             $distance = ($lat !== null && $lng !== null && $l->latitude !== null && $l->longitude !== null)
                 ? GeoDistance::meters($lat, $lng, $l->latitude, $l->longitude) : null;
             $gpsOk = $l->require_gps ? ($distance !== null && $distance <= $l->radius_m) : null;
