@@ -15,7 +15,7 @@ import {
   roundHalfDay,
 } from '../../api/leaveQuota.js'
 import { getSystemSettings } from '../../api/settings.js'
-import { ConfirmDialog, DateInput, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
+import { ConfirmDialog, DateInput, EmployeeAvatar, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -684,6 +684,9 @@ function EmployeeDetailModalContent({
           <div>
             <h2 id={titleId} className="emp-modal-title">
               <span>
+                {detail && (
+                  <EmployeeAvatar code={detail.employee_code} name={detail.full_name_th || detail.full_name_en || detail.contact?.email} size="sm" />
+                )}
                 {/* ชื่อพร้อมชื่อเล่นในวงเล็บ ชาวต่างชาติใช้ชื่อเล่นอังกฤษ (test-plan NK1) */}
                 {(detail?.full_name_th?.trim() || detail?.full_name_en?.trim())
                   ? formatEmployeeDisplayName({

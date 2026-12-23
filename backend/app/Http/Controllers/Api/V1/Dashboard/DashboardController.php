@@ -60,7 +60,7 @@ class DashboardController extends Controller
         $kpi = DashboardData::summarize(DashboardData::todayRows(DashboardData::workingOn($scope, $now), $now));
 
         $overview = $team !== null
-            ? ['scope_type' => 'team', 'scope_label' => "ภาพรวม{$team->name}วันนี้", 'team_id' => $team->id, 'team_name' => $team->name, 'lead_name' => $team->lead?->labelName(), ...$kpi]
+            ? ['scope_type' => 'team', 'scope_label' => "ภาพรวม{$team->name}วันนี้", 'team_id' => $team->id, 'team_name' => $team->name, 'lead_name' => $team->lead?->labelName(), 'lead_employee_id' => $team->lead_employee_id, ...$kpi]
             : ['scope_type' => 'company', 'scope_label' => "ภาพรวม{$company->name}วันนี้", ...$kpi];
 
         $calendarId = $employee->employment?->calendar_id;

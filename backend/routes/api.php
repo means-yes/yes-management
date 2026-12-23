@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Accounts\AccountController;
+use App\Http\Controllers\Api\V1\Accounts\AvatarController;
 use App\Http\Controllers\Api\V1\Accounts\RoleController;
 use App\Http\Controllers\Api\V1\Approvals\ApprovalController;
 use App\Http\Controllers\Api\V1\Approvals\InternLeaveApprovalController;
@@ -107,6 +108,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Feature 3 · ข้อมูลพนักงาน: ทุก role ดูข้อมูลของตนเอง
     Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
         Route::get('/employees/me', [EmployeeController::class, 'me'])->name('employees.me');
+        // รูปโปรไฟล์ ตั้งได้เฉพาะของตน (ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan AV1–AV7)
+        Route::get('/avatars', [AvatarController::class, 'index'])->name('avatars.index');
+        Route::get('/avatars/{version}', [AvatarController::class, 'show'])->whereAlphaNumeric('version')->name('avatars.show');
+        Route::post('/employees/me/avatar', [AvatarController::class, 'store'])->middleware('throttle:20,1')->name('employees.me.avatar.store');
     });
 
     // Feature 3 · ข้อมูลพนักงาน: Lead ดูรายชื่อและข้อมูลงานของสมาชิกทีมตนแบบอ่านอย่างเดียว (Employee::visibleTo)

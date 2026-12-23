@@ -190,6 +190,7 @@ export function toUiUser(apiUser) {
     full_name: apiUser.full_name || apiUser.email,
     search_names: Array.isArray(apiUser.search_names) ? apiUser.search_names : [],
     email: apiUser.email,
+    avatar_url: apiUser.avatar_url || '',
     role: apiUser.role?.code ?? null,
     role_name: apiUser.role?.name ?? '',
     company_id: apiUser.company?.id ?? null,

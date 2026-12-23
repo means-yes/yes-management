@@ -15,6 +15,7 @@ import {
 } from '../../api/feedback.js'
 import {
   ConfirmDialog,
+  EmployeeAvatar,
   ErrorMessage,
   LoadingState,
   SelectDropdown,
@@ -491,6 +492,7 @@ export default function FeedbackPage() {
 
                 <div className="fb-item__meta">
                   <span className="fb-item__author">
+                    <EmployeeAvatar src={post.author?.avatar_url} name={authorNameOf(post.author)} size="sm" />
                     <span>{authorNameOf(post.author)}</span>
                     {ADMIN_ROLES.includes(post.author?.role) && (
                       <span className="fb-role-tag">{t('feedback.adminBadge')}</span>
@@ -661,6 +663,7 @@ export default function FeedbackPage() {
                   </h2>
                   <div className="fb-item__meta" style={{ marginTop: 'var(--space-2)' }}>
                     <span className="fb-item__author">
+                      <EmployeeAvatar src={detailPost.author?.avatar_url} name={authorNameOf(detailPost.author)} size="sm" />
                       <span>
                         {t('feedback.detail.postedBy', {
                           name: authorNameOf(detailPost.author),
@@ -739,6 +742,7 @@ export default function FeedbackPage() {
                           <div key={reply.id} className="fb-reply-item">
                             <div className="fb-reply-item__head">
                               <span className="fb-reply-item__author">
+                                <EmployeeAvatar src={reply.author?.avatar_url} name={authorNameOf(reply.author)} size="sm" />
                                 <span>{authorNameOf(reply.author)}</span>
                                 {ADMIN_ROLES.includes(reply.author?.role) && (
                                   <span className="fb-role-tag">{t('feedback.adminBadge')}</span>

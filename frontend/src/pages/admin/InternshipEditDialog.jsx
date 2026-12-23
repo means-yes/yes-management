@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { normalizeProbationError, updateInternship } from '../../api/probation.js'
-import { DateInput, ErrorMessage, FormField, SelectDropdown } from '../../components/common/index.js'
+import { DateInput, EmployeeAvatar, ErrorMessage, FormField, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { calculateInternshipDuration, internshipEndDate } from '../../utils/internshipDuration.js'
 
@@ -90,6 +90,7 @@ function InternshipEditDialogContent({ row, internshipDays, onCancel, onSaved })
           {t('probation.internships.editTitle')}
         </h2>
         <p className="dialog-panel__description">
+          <EmployeeAvatar code={row.employee_code} name={row.full_name_th} size="sm" />
           {t('employees.convert.subject', { code: row.employee_code, name: row.full_name_th || '' })}
         </p>
 

@@ -5,7 +5,7 @@ import {
   normalizeEmployeeError,
   uploadMyAvatar,
 } from '../../api/employees.js'
-import { ErrorMessage, LoadingState, StatusBadge, Toast } from '../../components/common/index.js'
+import { EmployeeAvatar, ErrorMessage, LoadingState, StatusBadge, Toast } from '../../components/common/index.js'
 import ProfileWorkInfoTab from '../../components/profile/ProfileWorkInfoTab.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
@@ -173,7 +173,6 @@ export default function ProfilePage() {
   const isForeign = profile?.profile?.nationality_type === 'foreign'
   const isInProbation = Boolean(profile?.probation?.is_in_probation)
 
-  const avatarChar = displayName && displayName !== '-' ? displayName.trim().charAt(0).toUpperCase() : 'Y'
   const displayedAvatar = avatarUrl || profile?.avatar_url || user?.avatar_url || ''
   const scopeLabel =
     role === ROLES.SA ? t('profile.scopeAll') : t('profile.scopeCompany', { company: displayCompany })
@@ -220,12 +219,8 @@ export default function ProfilePage() {
       <section className="hero-card">
         <div className="hero-card__top">
           <div className="avatar-wrap">
-            <div className="avatar-lg" aria-hidden={!displayedAvatar}>
-              {displayedAvatar ? (
-                <img src={displayedAvatar} alt={displayName} className="avatar-lg__img" />
-              ) : (
-                avatarChar
-              )}
+            <div className="avatar-lg">
+              <EmployeeAvatar employeeId={user?.employee_id} src={displayedAvatar} name={displayName} size="fill" />
             </div>
             <button
               type="button"
@@ -616,7 +611,12 @@ export default function ProfilePage() {
                 </div>
                 <div className="kv-item">
                   <div className="kv-k">{t('profile.supervisor')}</div>
-                  <div className="kv-v">{profile?.employment?.supervisor_name || notSpecified}</div>
+                  <div className="kv-v">
+                    {profile?.employment?.supervisor_id && (
+                      <EmployeeAvatar employeeId={profile.employment.supervisor_id} name={profile.employment.supervisor_name} size="sm" />
+                    )}
+                    {profile?.employment?.supervisor_name || notSpecified}
+                  </div>
                 </div>
                 <div className="kv-item">
                   <div className="kv-k">{t('profile.startDate')}</div>

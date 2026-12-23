@@ -17,6 +17,7 @@ import {
   ConfirmDialog,
   DataTable,
   DateInput,
+  EmployeeAvatar,
   ErrorMessage,
   FormModal,
   StatusBadge,
@@ -680,7 +681,8 @@ export default function AdminAssetsPage() {
         render: (r) =>
           r.holder_name ? (
             <strong>
-              {r.holder_employee_code ? `${r.holder_employee_code} ` : ""}
+              <EmployeeAvatar code={r.holder_employee_code} name={r.holder_name} size="sm" />
+              {r.holder_employee_code ?`${r.holder_employee_code} ` : ""}
               {r.holder_name}
             </strong>
           ) : (
@@ -1366,6 +1368,9 @@ export default function AdminAssetsPage() {
               <div className="ast-mono">{qrAsset.asset_code}</div>
               <p className="ast-muted">
                 {qrAsset.company_name} ·{" "}
+                {qrAsset.holder_name && (
+                  <EmployeeAvatar code={qrAsset.holder_employee_code} name={qrAsset.holder_name} size="sm" />
+                )}
                 {qrAsset.holder_name
                   ? t("assets.admin.holderPart", { name: qrAsset.holder_name })
                   : t("assets.my.inStock")}

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { convertEmployeeType, normalizeEmployeeError } from '../../api/employees.js'
-import { DateInput, ErrorMessage, FormField, SelectDropdown } from '../../components/common/index.js'
+import { DateInput, EmployeeAvatar, ErrorMessage, FormField, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { calculateInternshipDuration, internshipEndDate } from '../../utils/internshipDuration.js'
 import { formatDate } from '../attendanceFormat.js'
@@ -125,6 +125,7 @@ function ConvertEmployeeTypeDialogContent({ employee, companySettings, regularTy
           {toIntern ? t('employees.convert.titleToIntern') : t('employees.convert.titleToRegular')}
         </h2>
         <p className="dialog-panel__description">
+          <EmployeeAvatar code={employee.employee_code} name={employee.full_name_th} size="sm" />
           {t('employees.convert.subject', { code: employee.employee_code, name: employee.full_name_th })}
         </p>
 

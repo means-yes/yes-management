@@ -3,6 +3,7 @@ import { createTeam, deleteTeam, updateTeam } from '../../../api/organization.js
 import { useLang } from '../../../contexts/languageContextValue.js'
 import { ConfirmDialog,
   DataTable,
+  EmployeeAvatar,
   ErrorMessage,
   FormField,
   StatusBadge, SelectDropdown } from '../../../components/common/index.js'
@@ -92,7 +93,10 @@ function LeadSelectDropdown({ ariaLabel, value, options, placeholder, disabled, 
           setOpen((v) => !v)
         }}
       >
-        <span className="lead-dd__text">{displayLabel}</span>
+        <span className="lead-dd__text">
+          {selectedOpt && <EmployeeAvatar employeeId={selectedOpt.id} name={selectedOpt.full_name} size="sm" />}
+          {displayLabel}
+        </span>
         <svg className="lead-dd__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />
         </svg>
@@ -125,6 +129,7 @@ function LeadSelectDropdown({ ariaLabel, value, options, placeholder, disabled, 
                   setOpen(false)
                 }}
               >
+                <EmployeeAvatar employeeId={cand.id} name={cand.full_name} size="sm" />
                 {cand.employee_code} {cand.full_name}
               </button>
             )

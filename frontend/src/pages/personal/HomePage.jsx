@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getPersonalDashboard, mapDashboardError } from '../../api/dashboard.js'
 import { getMyLeaveQuotas } from '../../api/leaveQuota.js'
-import { ErrorMessage, LoadingState, StatusBadge } from '../../components/common/index.js'
+import { EmployeeAvatar, ErrorMessage, LoadingState, StatusBadge } from '../../components/common/index.js'
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
@@ -195,6 +195,9 @@ export default function HomePage() {
                   : t('home.companyOverviewTitle')}
               </h2>
               <p className="dash-muted">
+                {overview.scope_type === 'team' && overview.lead_name && (
+                  <EmployeeAvatar employeeId={overview.lead_employee_id} name={overview.lead_name} size="sm" />
+                )}
                 {overview.scope_type === 'team'
                   ? t('home.teamSub', { lead: overview.lead_name || '-', total: overview.total })
                   : t('home.companySub', { total: overview.total })}

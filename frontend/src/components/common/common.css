@@ -840,6 +840,48 @@
   flex-shrink: 0;
 }
 
+/* รูปโปรไฟล์หน้าชื่อพนักงาน (EmployeeAvatar) · sm = ในบรรทัดข้อความ · fill = เต็มกรอบที่ครอบอยู่ */
+.emp-avatar {
+  overflow: hidden;
+  line-height: 1;
+}
+
+.emp-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.emp-avatar--sm {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  margin-right: 6px;
+  font-size: var(--text-xs);
+  vertical-align: middle;
+}
+
+.emp-avatar--fill {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
+/* รูปอยู่ซ้าย ชื่อและรายละเอียดอยู่ขวา */
+.person-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.person-cell > :last-child {
+  min-width: 0;
+}
+
 .app-content {
   display: flex;
   flex-direction: column;

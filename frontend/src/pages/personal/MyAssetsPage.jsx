@@ -14,6 +14,7 @@ import {
 import {
   ConfirmDialog,
   DataTable,
+  EmployeeAvatar,
   ErrorMessage,
   StatusBadge,
   SelectDropdown,
@@ -540,6 +541,9 @@ export default function MyAssetsPage() {
                   <div>
                     <div className="ast-kv-label">{t('assets.my.currentHolder')}</div>
                     <div className="ast-kv-val">
+                      {scanResult.holder_name && (
+                        <EmployeeAvatar code={scanResult.holder_employee_code} name={scanResult.holder_name} size="sm" />
+                      )}
                       {scanResult.holder_name
                         ? `${scanResult.holder_employee_code || ""} ${scanResult.holder_name}`
                         : t('assets.my.inStockAvailable')}

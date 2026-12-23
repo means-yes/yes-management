@@ -9,7 +9,7 @@ import {
   listPositions,
   listTeams,
 } from '../../api/organization.js'
-import { DataTable, ErrorMessage, FormModal, StatusBadge, Toast, ConfirmDialog, SelectDropdown, MenuButton } from '../../components/common/index.js'
+import { DataTable, EmployeeAvatar, ErrorMessage, FormModal, StatusBadge, Toast, ConfirmDialog, SelectDropdown, MenuButton } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -372,22 +372,25 @@ export default function EmployeesPage() {
             ? baseTh && baseTh !== primaryBase ? baseTh : ''
             : baseEn && baseEn !== primaryBase ? baseEn : ''
         return (
-          <div className="emp-cell-stack">
-            <div className="emp-cell-row">
-              <span className="mono">{row.employee_code}</span>
-              <span className="emp-cell-title">{primaryName}</span>
+          <div className="person-cell">
+            <EmployeeAvatar code={row.employee_code} name={primaryName} />
+            <div className="emp-cell-stack">
+              <div className="emp-cell-row">
+                <span className="mono">{row.employee_code}</span>
+                <span className="emp-cell-title">{primaryName}</span>
+              </div>
+              {secondaryName && <span className="emp-cell-sub">{secondaryName}</span>}
+              {row.is_intern && (
+                <span className="intern-tag">
+                  {/* ระยะเวลาฝึกงานเป็นเดือน เศษตั้งแต่ 10 วันปัดเป็น 1 เดือน ต่ำกว่านั้นไม่นับ (ผู้ใช้สั่ง 23 ธ.ค. 2569) · จำนวนวันที่เหลือแสดงในหน้ารายละเอียดแทน (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
+                  {row.internship_end_unknown
+                    ? t('employees.internEndNotSet')
+                    : row.internship_duration == null
+                      ? t('employees.internRemainingUnknown')
+                      : t('employees.internDuration', { duration: durationText(roundInternship(row.internship_duration), t) })}
+                </span>
+              )}
             </div>
-            {secondaryName && <span className="emp-cell-sub">{secondaryName}</span>}
-            {row.is_intern && (
-              <span className="intern-tag">
-                {/* ระยะเวลาฝึกงานเป็นเดือน เศษตั้งแต่ 10 วันปัดเป็น 1 เดือน ต่ำกว่านั้นไม่นับ (ผู้ใช้สั่ง 23 ธ.ค. 2569) · จำนวนวันที่เหลือแสดงในหน้ารายละเอียดแทน (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
-                {row.internship_end_unknown
-                  ? t('employees.internEndNotSet')
-                  : row.internship_duration == null
-                    ? t('employees.internRemainingUnknown')
-                    : t('employees.internDuration', { duration: durationText(roundInternship(row.internship_duration), t) })}
-              </span>
-            )}
           </div>
         )
       },

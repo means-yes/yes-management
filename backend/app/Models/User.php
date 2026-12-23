@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -37,6 +38,12 @@ class User extends Authenticatable
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
+    }
+
+    /** รูปโปรไฟล์ ไม่โหลดตัวรูป (content) เพราะใช้สร้าง URL ในรายการเท่านั้น */
+    public function avatar(): HasOne
+    {
+        return $this->hasOne(UserAvatar::class)->select(['id', 'user_id', 'version']);
     }
 
     public function roleCode(): ?string

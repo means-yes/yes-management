@@ -6947,6 +6947,85 @@
           ]
         },
         {
+          "name": "ตั้งรูปโปรไฟล์ของตนเอง",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "avatar",
+                  "type": "file",
+                  "src": "",
+                  "description": "jpg, png หรือ webp ไม่เกิน 2 MB"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/employees/me/avatar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "employees",
+                "me",
+                "avatar"
+              ]
+            },
+            "description": "ทุก role ที่เข้าระบบ · เปิดรูปด้วย GET ที่ avatar_url"
+          },
+          "response": []
+        },
+        {
+          "name": "รายการรูปโปรไฟล์ของพนักงานที่มองเห็นได้",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/avatars",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "avatars"
+              ]
+            },
+            "description": "SA ทุกบริษัท · Admin และ HR บริษัทตน · Lead, Employee และ Intern เฉพาะทีมตน หัวหน้าทีม และหัวหน้างาน"
+          },
+          "response": []
+        },
+        {
           "name": "แก้ไขข้อมูล (ส่งเฉพาะหน้าที่แก้)",
           "request": {
             "method": "PUT",

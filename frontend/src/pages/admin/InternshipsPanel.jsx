@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { listInternships, normalizeProbationError } from '../../api/probation.js'
 import { listCompanies } from '../../api/organization.js'
-import { DataTable, ErrorMessage, SelectDropdown, StatusBadge } from '../../components/common/index.js'
+import { DataTable, EmployeeAvatar, ErrorMessage, SelectDropdown, StatusBadge } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatEmployeeDisplayName, matchesEmployeeSearch } from '../../utils/employeeName.js'
@@ -109,13 +109,16 @@ export default function InternshipsPanel() {
       key: 'employee',
       label: t('probation.internships.colEmployee'),
       render: (row) => (
-        <div className="emp-cell-stack">
-          <div className="emp-cell-row">
-            <span className="mono">{row.employee_code}</span>
-            <span className="emp-cell-title">{formatEmployeeDisplayName(row, lang)}</span>
+        <div className="person-cell">
+          <EmployeeAvatar code={row.employee_code} name={formatEmployeeDisplayName(row, lang)} />
+          <div className="emp-cell-stack">
+            <div className="emp-cell-row">
+              <span className="mono">{row.employee_code}</span>
+              <span className="emp-cell-title">{formatEmployeeDisplayName(row, lang)}</span>
+            </div>
+            {/* ใต้ชื่อ: นักศึกษาฝึกงาน (Intern) */}
+            <span className="intern-tag">{t('common.internLabel')}</span>
           </div>
-          {/* ใต้ชื่อ: นักศึกษาฝึกงาน (Intern) */}
-          <span className="intern-tag">{t('common.internLabel')}</span>
         </div>
       ),
     },

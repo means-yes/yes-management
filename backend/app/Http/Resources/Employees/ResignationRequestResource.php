@@ -24,6 +24,7 @@ class ResignationRequestResource extends JsonResource
             'approver_comment' => ApprovalLog::latestComment(ApprovalLog::TYPE_RESIGNATION, $this->id),
             'requested_by' => $this->whenLoaded('requester', fn () => $this->requester ? [
                 'id' => $this->requester->id,
+                'employee_id' => $this->requester->employee_id,
                 'name' => $this->requester->employee?->labelName() ?? $this->requester->email,
             ] : null),
             'created_at' => $this->created_at?->toIso8601String(),

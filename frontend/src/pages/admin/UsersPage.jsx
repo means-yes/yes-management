@@ -10,6 +10,7 @@ import {
 import { listCompanies } from '../../api/organization.js'
 import { ConfirmDialog,
   DataTable,
+  EmployeeAvatar,
   ErrorMessage,
   FormField,
   StatusBadge,
@@ -200,7 +201,10 @@ function PrivilegedRoleModal({ users, loadingUsers, initialUserId, onClose, onSa
                         disabled={submitting}
                       >
                         <span className="priv-option__main">
-                          <span className="priv-option__name">{account.full_name || account.email}</span>
+                          <span className="priv-option__name">
+                            <EmployeeAvatar code={account.employee_code} name={account.full_name || account.email} size="sm" />
+                            {account.full_name || account.email}
+                          </span>
                           <span className="priv-option__meta">
                             {[account.employee_code, account.email, account.company_name || t('users.privModal.noCompany')]
                               .filter(Boolean)
@@ -217,7 +221,10 @@ function PrivilegedRoleModal({ users, loadingUsers, initialUserId, onClose, onSa
                 {selectedAccount ? (
                   <>
                     <span className="priv-picker__selected-label">{t('users.privModal.selectedLabel')}</span>
-                    <strong>{selectedAccount.full_name || selectedAccount.email}</strong>
+                    <strong>
+                      <EmployeeAvatar code={selectedAccount.employee_code} name={selectedAccount.full_name || selectedAccount.email} size="sm" />
+                      {selectedAccount.full_name || selectedAccount.email}
+                    </strong>
                     <span>
                       {selectedAccount.employee_code} · {ROLE_LABELS[selectedAccount.role] || selectedAccount.role}
                     </span>
@@ -538,11 +545,14 @@ export default function UsersPage() {
       key: 'full_name',
       label: t('users.colUser'),
       render: (row) => (
-        <div>
-          <div className="user-cell__name">
-            <span className="mono">{row.employee_code}</span> · {row.full_name}
+        <div className="person-cell">
+          <EmployeeAvatar code={row.employee_code} name={row.full_name || row.email} />
+          <div>
+            <div className="user-cell__name">
+              <span className="mono">{row.employee_code}</span> · {row.full_name}
+            </div>
+            <div className="user-cell__sub">{row.email}</div>
           </div>
-          <div className="user-cell__sub">{row.email}</div>
         </div>
       ),
     },
