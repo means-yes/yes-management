@@ -1124,6 +1124,9 @@ export default function ApprovalsPage() {
         )}
       </section>
 
+      {/* ใบลานักศึกษาฝึกงาน (Intern) กำกับไว้ด้านใต้ให้ Super admin ดูและอนุมัติได้เหมือนเดิม */}
+      <InternLeaveApprovalsPanel onChanged={handleInternChanged} />
+
       {selected && (
         <div
           className="apr-modal-backdrop"
@@ -1268,6 +1271,35 @@ export default function ApprovalsPage() {
                         </dd>
                       </div>
                     </dl>
+
+                    <section className="apr-leave-section">
+                      <h3 className="apr-leave-section__title">{t('approvals.attachments')}</h3>
+                      {d.attachment_url ? (
+                        <a href={d.attachment_url} target="_blank" rel="noopener noreferrer">
+                          <img
+                            src={d.attachment_url}
+                            alt={t('timeCorrection.attachmentPreviewAlt')}
+                            className="att-attach-preview__img"
+                          />
+                        </a>
+                      ) : Array.isArray(d.attachments) && d.attachments.length > 0 ? (
+                        <div className="apr-leave-section__files">
+                          {d.attachments.map((a) => (
+                            <button
+                              key={a.id}
+                              type="button"
+                              className="btn btn-ghost btn-sm att-attachment apr-touch-btn"
+                              title={a.name}
+                              onClick={() => openAttachment(a.id).catch((e) => setDetailError(e))}
+                            >
+                              <span className="att-attachment__name">{a.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="att-cell__sub">{t('approvals.noAttachments')}</span>
+                      )}
+                    </section>
                   </>
                 )}
 

@@ -1834,6 +1834,132 @@
   padding: 6px 0 12px;
 }
 
+.ci-ring-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ci-progress-ring {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  pointer-events: none;
+  transform: rotate(-90deg);
+  z-index: 2;
+}
+
+.ci-progress-ring__track {
+  fill: none;
+  stroke: var(--border-color);
+  stroke-width: 4;
+  opacity: 0.45;
+}
+
+.ci-progress-ring__fill {
+  fill: none;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: ci-ring-fill 3s linear forwards;
+}
+
+.ci-progress-ring.is-in .ci-progress-ring__fill {
+  stroke: var(--color-success);
+}
+
+.ci-progress-ring.is-out .ci-progress-ring__fill {
+  stroke: var(--color-primary);
+}
+
+.ci-progress-ring.is-spinning {
+  animation: ci-ring-spin 0.9s linear infinite;
+}
+
+.ci-progress-ring__spinner {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-dasharray: 28 72;
+}
+
+.ci-progress-ring.is-in .ci-progress-ring__spinner {
+  stroke: var(--color-primary);
+}
+
+.ci-progress-ring.is-out .ci-progress-ring__spinner {
+  stroke: var(--color-warning);
+}
+
+@keyframes ci-ring-fill {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ci-ring-spin {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+/* Check-out confirm button with 3s smooth conic-gradient border progress */
+@property --ci-border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes ci-conic-fill {
+  from {
+    --ci-border-angle: 0deg;
+  }
+  to {
+    --ci-border-angle: 360deg;
+  }
+}
+
+.ci-confirm-btn.is-counting,
+.ci-confirm-btn.is-counting:disabled {
+  background:
+    linear-gradient(var(--bg-subtle), var(--bg-subtle)) padding-box,
+    conic-gradient(from 0deg, var(--color-primary) var(--ci-border-angle), var(--border-color) 0deg) border-box;
+  border: 2.5px solid transparent;
+  color: var(--text-muted);
+  opacity: 1;
+  cursor: not-allowed;
+  box-shadow: none;
+  animation: ci-conic-fill 3s linear forwards;
+}
+
+/* Evidence attachment preview in TimeCorrectionModal & detail popup */
+.att-attach-preview {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.att-attach-preview__img {
+  max-width: 100%;
+  max-height: 200px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  object-fit: contain;
+  background-color: var(--bg-subtle);
+}
+
 .ci-circle-btn {
   width: 228px;
   height: 228px;
@@ -1921,6 +2047,30 @@
   background: var(--color-success-bg);
   border-color: var(--color-success-border);
   color: var(--hm-ok-full-text);
+  box-shadow: none;
+  cursor: default;
+}
+
+.ci-circle-btn.mode-absent {
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+  color: var(--hm-bad-text);
+  box-shadow: none;
+  cursor: default;
+}
+
+.ci-circle-btn.mode-leave {
+  background: var(--hm-leave-end);
+  border-color: var(--hm-leave-border);
+  color: var(--hm-leave-text);
+  box-shadow: none;
+  cursor: default;
+}
+
+.ci-circle-btn.mode-holiday {
+  background: var(--color-purple-bg);
+  border-color: color-mix(in srgb, var(--color-purple) 28%, var(--bg-card));
+  color: var(--color-purple);
   box-shadow: none;
   cursor: default;
 }

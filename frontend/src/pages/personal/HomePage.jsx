@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { internLeavesApi } from '../../api/approvals.js'
 import { getPersonalDashboard, mapDashboardError } from '../../api/dashboard.js'
 import { getMyLeaveQuotas } from '../../api/leaveQuota.js'
 import { ErrorMessage, LoadingState, StatusBadge } from '../../components/common/index.js'
@@ -83,6 +84,7 @@ export default function HomePage() {
 
   const [dashboard, setDashboard] = useState(null)
   const [quotaRows, setQuotaRows] = useState([])
+  const [leadInternPendingCount, setLeadInternPendingCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -91,26 +93,30 @@ export default function HomePage() {
       if (!silent) setLoading(true)
       setError(null)
       try {
-        const [dashRes, quotaRes] = await Promise.all([
+        const [dashRes, quotaRes, internRes] = await Promise.all([
           getPersonalDashboard({
             actorRole: role,
             actorTeamId: user?.team_id ?? 1,
             actorCompanyId: user?.company_id ?? 1,
           }),
           getMyLeaveQuotas().catch(() => ({ data: [] })),
+          isLead ? internLeavesApi.list({ status: 'pending' }).catch(() => null) : Promise.resolve(null),
         ])
 
         setDashboard(dashRes?.data || null)
         setQuotaRows(
           Array.isArray(quotaRes?.data) ? quotaRes.data : quotaRes?.data?.items || [],
         )
+        if (isLead) {
+          setLeadInternPendingCount(Number(internRes?.meta?.awaiting_me_count) || 0)
+        }
       } catch (err) {
         setError(mapDashboardError(err))
       } finally {
         if (!silent) setLoading(false)
       }
     },
-    [role, user],
+    [role, user, isLead],
   )
 
   useAutoRefresh(() => loadAll({ silent: true }))
@@ -146,6 +152,34 @@ export default function HomePage() {
 
       {loading && !dashboard && <LoadingState />}
 
+      {isLead && leadInternPendingCount > 0 && (
+        <section className="dash-action-banner" aria-label={t('home.leadInternPendingTitle')}>
+          <div className="dash-action-banner__head">
+            <div className="dash-action-banner__head-left">
+              <span className="dash-action-banner__icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                  <polyline points="22,6 12,13 2,6" />
+                </svg>
+              </span>
+              <div>
+                <h2 className="dash-action-banner__title">{t('home.leadInternPendingTitle')}</h2>
+                <p className="dash-muted" style={{ margin: '2px 0 0' }}>
+                  {t('home.leadInternPendingDesc', { count: leadInternPendingCount })}
+                </p>
+              </div>
+            </div>
+            <Link to="/admin/approvals" className="dash-btn dash-btn--primary dash-btn--sm">
+              <span>{t('home.leadInternPendingBtn')}</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
+            </Link>
+          </div>
+        </section>
+      )}
+
       {pendingActions.length > 0 && (
         <section className="dash-action-banner" aria-label={t('home.pendingTitle')}>
           <div className="dash-action-banner__head">
@@ -159,13 +193,6 @@ export default function HomePage() {
               </span>
               <h2 className="dash-action-banner__title">{t('home.pendingTitle')}</h2>
             </div>
-            <Link to="/leave" className="dash-btn dash-btn--primary dash-btn--sm">
-              <span>{t('home.manageMyLeave')}</span>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
-            </Link>
           </div>
           <div className="dash-action-grid">
             {pendingActions.map((item) => {
