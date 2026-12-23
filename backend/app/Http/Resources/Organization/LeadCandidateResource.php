@@ -17,6 +17,8 @@ class LeadCandidateResource extends JsonResource
         return [
             'id' => $this->id,
             'company_id' => $this->org?->company_id,
+            // หน้าองค์กรแสดงเฉพาะสมาชิกของทีมนั้นให้เลือก (ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan TL7)
+            'team_id' => $this->org?->team_id,
             'employee_code' => $this->employee_code,
             'full_name' => $this->labelName() ?: $this->employee_code,
             'email' => $this->user?->email,

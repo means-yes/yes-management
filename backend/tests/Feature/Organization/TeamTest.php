@@ -85,4 +85,17 @@ class TeamTest extends OrganizationTestCase
         $this->assertFalse($ids->contains($this->employeeId('hr')), 'บัญชีที่ปิดแล้วต้องไม่อยู่ในรายชื่อ');
         $this->assertFalse($ids->contains($this->employeeId('empB')), 'พนักงานบริษัทอื่นต้องไม่อยู่ในรายชื่อ');
     }
+
+    /** TL7 รายชื่อระบุทีมที่สังกัด ให้หน้าองค์กรแสดงเฉพาะสมาชิกของทีมนั้น */
+    public function test_tl7_lead_candidates_include_their_team(): void
+    {
+        $team = Team::factory()->create(['company_id' => $this->companyA->id]);
+        $this->assignOrg('emp', ['team_id' => $team->id]);
+        $this->assignOrg('lead', ['team_id' => null]);
+
+        $rows = collect($this->as('hr')->getJson('/api/v1/organization/lead-candidates')->assertOk()->json('data'))->keyBy('id');
+
+        $this->assertSame($team->id, $rows[$this->employeeId('emp')]['team_id']);
+        $this->assertNull($rows[$this->employeeId('lead')]['team_id']);
+    }
 }

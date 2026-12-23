@@ -4432,7 +4432,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": [\n    {\n      \"id\": 4,\n      \"company_id\": 1,\n      \"employee_code\": \"YES904\",\n      \"full_name\": \"lead@example.com\",\n      \"email\": \"lead@example.com\",\n      \"role_code\": \"LEAD\"\n    }\n  ]\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 4,\n      \"company_id\": 1,\n      \"team_id\": 1,\n      \"employee_code\": \"YES904\",\n      \"full_name\": \"lead@example.com\",\n      \"email\": \"lead@example.com\",\n      \"role_code\": \"LEAD\"\n    }\n  ]\n}"
             },
             {
               "name": "ไม่ใช่ Super admin",
