@@ -89,8 +89,8 @@ class EmployeeValidator
      *
      * วันสิ้นสุดการฝึกงานคำนวณเองเสมอ (ผู้ใช้สั่ง 21 ธ.ค. 2569) ค่าที่หน้าจอส่งมาไม่ถูกใช้:
      * วันเริ่มฝึกงาน + (internship_days − 1) ด้วยสูตรเดียวกับทดลองงาน (InternshipPeriod → ProbationSchedule)
-     * ตอนแก้ข้อมูล Intern เดิมคงวันเริ่มและวันสิ้นสุดที่บันทึกไว้ ยกเว้นแก้วันเริ่มงานของ Intern ที่ไม่เคยถูกแปลงมา
-     * (วันเริ่มฝึกงาน = วันเริ่มงาน) ให้ช่วงฝึกงานเลื่อนตามวันเริ่มงานใหม่ · พนักงานที่แปลงมานับจากวันที่แปลงจึงไม่ถูกเลื่อน
+     * ตอนแก้ข้อมูล Intern เดิมคงวันเริ่มและวันสิ้นสุดที่บันทึกไว้ ยกเว้นแก้วันเริ่มงาน ให้ช่วงฝึกงานเริ่มที่วันเริ่มงานใหม่ทุกคน
+     * รวมพนักงานที่แปลงมา (ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan IN15) · แก้ช่องอื่นโดยไม่แก้วันเริ่มงาน ช่วงฝึกงานไม่เลื่อน
      */
     private static function applyInternFields(array $input, string $mode = self::MODE_CREATE, ?Employee $existing = null): array
     {
@@ -122,12 +122,12 @@ class EmployeeValidator
         $endMode = $sent ? $requested : $storedMode;
         data_set($input, 'employment.internship_end_mode', $endMode);
 
-        // วันเริ่มฝึกงาน: แก้ไขคงค่าเดิม ยกเว้น Intern ที่ไม่เคยถูกแปลงมา (วันเริ่มฝึกงาน = วันเริ่มงาน) ให้เลื่อนตามวันเริ่มงานใหม่
+        // วันเริ่มฝึกงาน: แก้ไขคงค่าเดิม ยกเว้นวันเริ่มงานถูกแก้ ให้ใช้วันเริ่มงานใหม่
         $moved = false;
         if ($stored !== null) {
             $orgStart = $existing->org?->start_date?->format('Y-m-d');
             $internStart = $stored->internship_start_date?->format('Y-m-d') ?? $orgStart;
-            $moved = is_string($start) && $start !== $orgStart && $internStart === $orgStart;
+            $moved = is_string($start) && $start !== $orgStart;
             $internStart = $moved ? $start : $internStart;
         } else {
             $internStart = is_string($start) ? $start : null;
@@ -142,7 +142,7 @@ class EmployeeValidator
             return $input;
         }
 
-        // auto ที่วิธีเดิมเป็น auto และวันเริ่มไม่เลื่อน: คงวันสิ้นสุดเดิม (พนักงานที่แปลงมาไม่ถูกเลื่อน · แถวเก่าที่ว่างคำนวณตอนแสดงผล)
+        // auto ที่วิธีเดิมเป็น auto และวันเริ่มไม่เลื่อน: คงวันสิ้นสุดเดิม (แถวเก่าที่ว่างคำนวณตอนแสดงผล)
         if ($stored !== null && $storedMode === Employment::END_AUTO && ! $moved) {
             data_set($input, 'employment.internship_end_date', $stored->internship_end_date?->format('Y-m-d'));
 

@@ -1698,7 +1698,7 @@ export default {
     internRemaining: 'Intern ({days} days left)',
     internOverdue: 'Intern ({days} days past end date)',
     internRemainingUnknown: 'Intern (no end date)',
-    internMonths: 'Intern ({months} months)',
+    internDuration: 'Intern ({duration})',
     internEndNotSet: 'Intern (end date not set)',
     internshipEnd: {
       mode: 'How the End Date Is Set',

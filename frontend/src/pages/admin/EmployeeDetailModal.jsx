@@ -25,6 +25,8 @@ import { parseEmployeeText } from './employeeQuickFill.js'
 import { formatDate } from '../attendanceFormat.js'
 import { applyTitleGenderSync, prefixOptionsForGender } from '../../utils/titleGender.js'
 import { formatEmployeeDisplayName } from '../../utils/employeeName.js'
+import { durationText } from '../../utils/durationText.js'
+import { calculateInternshipDuration, internshipEndDate, roundInternship } from '../../utils/internshipDuration.js'
 
 const BASE_DETAIL_TABS = [
   { id: 'personal', labelKey: 'employees.detailModal.tabPersonal' },
@@ -34,14 +36,20 @@ const BASE_DETAIL_TABS = [
 
 const ADDRESS_KEYS = ['country', 'address_line', 'subdistrict', 'district', 'province', 'postal_code']
 
-/** อายุงาน เช่น "5 ปี 3 เดือน 12 วัน" · ตัดหน่วยที่เป็น 0 (เริ่มงานวันแรก = "0 วัน") */
-function tenureText({ years, months, days }, t) {
-  const parts = [
-    years > 0 && t('employees.detailModal.tenureYears', { count: years }),
-    months > 0 && t('employees.detailModal.tenureMonths', { count: months }),
-    days > 0 && t('employees.detailModal.tenureDays', { count: days }),
-  ].filter(Boolean)
-  return parts.length > 0 ? parts.join(' ') : t('employees.detailModal.tenureDays', { count: 0 })
+/**
+ * ช่วงฝึกงานตามค่าที่กำลังแก้ในฟอร์ม ให้ตัวเลขเปลี่ยนทันทีก่อนกดบันทึก (ผู้ใช้สั่ง 23 ธ.ค. 2569)
+ * กติกาเดียวกับ Backend (EmployeeValidator::applyInternFields): แก้วันเริ่มงานแล้ววันเริ่มฝึกงานเป็นวันเดียวกันทุกคน
+ * รวมคนที่แปลงมา · แบบตามค่าบริษัทคำนวณวันสิ้นสุดใหม่เมื่อวันเริ่มเลื่อนหรือเปลี่ยนวิธีกำหนด
+ */
+function internshipFromForm(detail, form, companyDays) {
+  const stored = detail?.employment || {}
+  const storedStart = stored.internship_start_date || ''
+  if (!form) return { start: storedStart, end: stored.internship_end_date || '' }
+  const moved = Boolean(form.start_date) && form.start_date !== detail.org?.start_date
+  const start = moved ? form.start_date : storedStart
+  if (form.internship_end_mode === 'custom') return { start, end: form.internship_end_date || '' }
+  const recalculated = moved || stored.internship_end_mode === 'custom'
+  return { start, end: recalculated ? internshipEndDate(start, companyDays) : stored.internship_end_date || '' }
 }
 
 function buildFormFromDetail(detail) {
@@ -234,6 +242,9 @@ function EmployeeDetailModalContent({
     detail !== null &&
     (form.internship_end_mode !== storedEndMode ||
       (form.internship_end_mode === 'custom' && (form.internship_end_date || '') !== (detail.employment?.internship_end_date || '')))
+
+  const internship = internshipFromForm(detail, form, companySettings?.internship_days)
+  const internshipDuration = calculateInternshipDuration(internship.start, internship.end)
 
   function requestClose() {
     if (isDirty) {
@@ -720,7 +731,7 @@ function EmployeeDetailModalContent({
             {detail?.org?.tenure && (
               <div className="emp-tenure">
                 <span className="emp-tenure__label">{t('employees.detailModal.tenure')}</span>
-                <strong className="emp-tenure__value">{tenureText(detail.org.tenure, t)}</strong>
+                <strong className="emp-tenure__value">{durationText(detail.org.tenure, t)}</strong>
               </div>
             )}
             {/* จำนวนวันที่เหลือของการฝึกงานแสดงที่นี่ ไม่แสดงในรายชื่อ (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
@@ -1411,16 +1422,14 @@ function EmployeeDetailModalContent({
                   >
                     {isIntern && (
                       <p className="emp-detail-text">
-                        {detail.employment.internship_start_date
-                          ? `${formatDate(detail.employment.internship_start_date)} – ${
-                              detail.employment.internship_end_date
-                                ? formatDate(detail.employment.internship_end_date)
-                                : detail.employment.internship_end_mode === 'custom'
-                                  ? t('employees.internshipEnd.unknown')
-                                  : formatDate(detail.employment.internship_end_date)
+                        {internship.start
+                          ? `${formatDate(internship.start)} – ${
+                              !internship.end && form.internship_end_mode === 'custom'
+                                ? t('employees.internshipEnd.unknown')
+                                : formatDate(internship.end)
                             }`
                           : '-'}
-                        {detail.employment.internship_duration?.label ? ` (${detail.employment.internship_duration.label})` : ''}
+                        {internshipDuration ? ` (${durationText(roundInternship(internshipDuration), t)})` : ''}
                       </p>
                     )}
                     {canManage && (
@@ -1462,7 +1471,7 @@ function EmployeeDetailModalContent({
                         <DateInput
                           id={`${baseId}-o-intern-end`}
                           value={form.internship_end_date}
-                          min={detail.employment.internship_start_date || undefined}
+                          min={internship.start || undefined}
                           disabled={!canManage}
                           aria-label={t('employees.createForm.internshipEndDate')}
                           onChange={(e) => updateField('internship_end_date', e.target.value)}

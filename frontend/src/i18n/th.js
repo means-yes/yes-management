@@ -1708,7 +1708,7 @@ export default {
     internRemaining: 'นักศึกษาฝึกงาน (เหลือ {days} วัน)',
     internOverdue: 'นักศึกษาฝึกงาน (เลยกำหนด {days} วัน)',
     internRemainingUnknown: 'นักศึกษาฝึกงาน (ยังไม่มีวันสิ้นสุด)',
-    internMonths: 'นักศึกษาฝึกงาน ({months} เดือน)',
+    internDuration: 'นักศึกษาฝึกงาน ({duration})',
     internEndNotSet: 'นักศึกษาฝึกงาน (ยังไม่กำหนดวันสิ้นสุด)',
     // วิธีกำหนดวันสิ้นสุดการฝึกงาน (22 ธ.ค. 2569)
     internshipEnd: {
