@@ -16,7 +16,7 @@ import {
 import { clearTestClock, isTestClockActive, setTestClock, testClockIso, testClockNow } from '../../api/testClock.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
-import { ConfirmDialog, DateInput, FormField, StatusBadge, Toast } from '../common/index.js'
+import { DateInput, FormField, StatusBadge, Toast } from '../common/index.js'
 
 // พิกัดสดที่อ่านมาไม่เกินเวลานี้ใช้ส่ง check in ได้ทันทีโดยไม่ต้องอ่านใหม่ (ผู้ใช้เดินเข้ารัศมีแล้วกดได้เลย)
 const LIVE_POSITION_MAX_AGE_MS = 30000
@@ -147,6 +147,7 @@ export default function CheckInCard({
     window.addEventListener('online', recheckNetwork)
     return () => window.removeEventListener('online', recheckNetwork)
   }, [needsNetworkCheck, recheckNetwork])
+
   const [gpsState, setGpsState] = useState(() => ({
     status: needsGpsCheck ? 'checking' : 'idle',
     pos: null,
@@ -156,6 +157,62 @@ export default function CheckInCard({
   // เงื่อนไข check in แสดงในหน้าต่าง popup (UI ใหม่)
   const [showConditionsModal, setShowConditionsModal] = useState(false)
   const [showCheckOutConfirm, setShowCheckOutConfirm] = useState(false)
+  const [showWifiPopup, setShowWifiPopup] = useState(false)
+  const [checkOutSec, setCheckOutSec] = useState(0)
+  const checkOutTimerRef = useRef(null)
+  const checkOutTickRef = useRef(null)
+
+  // แจ้งเตือนเรื่อง Wi-Fi/Internet เป็น Popup 1 ครั้งต่อวัน/session (ไม่รบกวนผู้ใช้ซ้ำ)
+  const wifiAlertKey = `wifi_alert_shown_${today?.work_date || 'today'}`
+  useEffect(() => {
+    if (!offCompanyWifi) {
+      setShowWifiPopup(false)
+      return
+    }
+    try {
+      if (sessionStorage.getItem(wifiAlertKey) !== '1') {
+        sessionStorage.setItem(wifiAlertKey, '1')
+        setShowWifiPopup(true)
+      }
+    } catch {
+      setShowWifiPopup(true)
+    }
+  }, [offCompanyWifi, wifiAlertKey])
+
+  // เคลียร์ตัวนับเวลา 3 วินาทีของปุ่มยืนยันออกงานเมื่อออกจากหน้า
+  useEffect(() => {
+    return () => {
+      if (checkOutTimerRef.current) clearTimeout(checkOutTimerRef.current)
+      if (checkOutTickRef.current) clearInterval(checkOutTickRef.current)
+    }
+  }, [])
+
+  const openCheckOutPopup = useCallback(() => {
+    if (checkOutTimerRef.current) clearTimeout(checkOutTimerRef.current)
+    if (checkOutTickRef.current) clearInterval(checkOutTickRef.current)
+    setShowCheckOutConfirm(true)
+    setCheckOutSec(3)
+    let remaining = 3
+    checkOutTickRef.current = setInterval(() => {
+      remaining -= 1
+      setCheckOutSec(Math.max(0, remaining))
+    }, 1000)
+    checkOutTimerRef.current = setTimeout(() => {
+      if (checkOutTickRef.current) clearInterval(checkOutTickRef.current)
+      checkOutTickRef.current = null
+      checkOutTimerRef.current = null
+      setCheckOutSec(0)
+    }, 3000)
+  }, [])
+
+  const closeCheckOutPopup = useCallback(() => {
+    if (checkOutTimerRef.current) clearTimeout(checkOutTimerRef.current)
+    if (checkOutTickRef.current) clearInterval(checkOutTickRef.current)
+    checkOutTimerRef.current = null
+    checkOutTickRef.current = null
+    setCheckOutSec(0)
+    setShowCheckOutConfirm(false)
+  }, [])
   const [successMsg, setSuccessMsg] = useState('')
   // กำลังอ่านพิกัดใหม่ตอนกด check in (ปุ่มแสดงข้อความค้นหาตำแหน่ง ผู้ใช้จะได้ไม่คิดว่าระบบค้างแล้วกดซ้ำ)
   const [locating, setLocating] = useState(false)
@@ -362,21 +419,20 @@ export default function CheckInCard({
   // กดได้ทุกเวลาหลัง check in และไม่ถามเหตุผล (16 ธ.ค. 2569) · ก่อนเวลาเลิกงาน Backend ติดป้ายออกก่อนเวลาเอง
   // ปุ่ม check out เปิดหน้าต่างยืนยัน (ConfirmDialog) ก่อนเรียกฟังก์ชันนี้ (branch fix/phase1-UX/UI)
   const handleCheckOut = useCallback(async () => {
+    closeCheckOutPopup()
     setSubmitting(true)
     setActionError(null)
     setSuccessMsg('')
     try {
       const res = await checkOut()
-      setShowCheckOutConfirm(false)
       setSuccessMsg(t(res?.data?.is_early_leave ? 'checkInCard.checkOutEarlySuccess' : 'checkInCard.checkOutSuccess'))
       onAttendanceUpdated?.(res)
     } catch (err) {
-      setShowCheckOutConfirm(false)
       setActionError(toMappedError(err))
     } finally {
       setSubmitting(false)
     }
-  }, [onAttendanceUpdated, t])
+  }, [closeCheckOutPopup, onAttendanceUpdated, t])
 
   // check in ได้ทุกเวลา ไม่ล็อกด้วยเวลาเปิดรับแล้ว (16 ธ.ค. 2569)
   // ก่อนเวลาเลิกงานของบริษัท = ออกก่อนเวลา ใช้เปลี่ยนป้ายปุ่มเท่านั้น (เทียบระดับวินาทีเหมือน Backend)
@@ -442,17 +498,23 @@ export default function CheckInCard({
 
   const heroState = (() => {
     if (isHoliday) {
-      return { mode: 'mode-lock', icon: 'lock', label: t('checkInCard.heroClosed'), disabled: true, title: undefined }
+      return { mode: 'mode-holiday', icon: 'holiday', label: t('checkInCard.holidayBadge'), disabled: true, title: undefined }
     }
     if (isAttendanceExempt) {
       return { mode: 'mode-lock', icon: 'lock', label: t('checkInCard.heroExempt'), disabled: true, title: undefined }
+    }
+    if (!hasCheckedIn && statusKey === 'on_leave') {
+      return { mode: 'mode-leave', icon: 'leave', label: t('attendance.status.on_leave'), disabled: true, title: undefined }
+    }
+    if (!hasCheckedIn && statusKey === 'absent') {
+      return { mode: 'mode-absent', icon: 'absent', label: t('attendance.status.absent'), disabled: true, title: undefined }
     }
     if (!hasCheckedIn) {
       return {
         mode: '',
         icon: 'in',
         label: locating ? t('checkInCard.locating') : submitting ? t('checkInCard.saving') : t('checkInCard.heroCheckIn'),
-        disabled: submitting,
+        disabled: submitting || locating,
         title: undefined,
       }
     }
@@ -509,20 +571,6 @@ export default function CheckInCard({
         </div>
       )}
 
-      {offCompanyWifi && (
-        <div className="att-banner att-banner--warning att-banner--between" role="alert">
-          <span>{t('checkInCard.wifiNotConnectedBanner')}</span>
-          <button
-            type="button"
-            className="att-btn att-btn--secondary att-btn--sm"
-            onClick={recheckNetwork}
-            disabled={checkingNetwork}
-          >
-            {checkingNetwork ? t('checkInCard.wifiRechecking') : t('checkInCard.wifiRecheck')}
-          </button>
-        </div>
-      )}
-
       {checkOutBeforeCheckIn && (
         <div className="att-banner att-banner--warning" role="status">
           <span>{t('checkInCard.checkOutBeforeCheckInTitle', { time: checkInHm })}</span>
@@ -563,57 +611,97 @@ export default function CheckInCard({
         {/* ขวา: เวลาปัจจุบัน และปุ่มวงกลมหลักพร้อมสถานะ */}
         <div className="ci-right-col">
           <div className="ci-meta-stack" aria-live="off">
+            {testToolsOn && (
+              <div className="ci-sub-note">
+                <span>{t('checkInCard.serverTimeLabel')}</span>
+                <span aria-hidden="true"> · </span>
+                <button type="button" className="ci-test-link" onClick={openTestModal}>
+                  {t('checkInCard.testToolsBtn')}
+                </button>
+              </div>
+            )}
             <div className="ci-clock-big">{formatServerClock(clock)}</div>
           </div>
 
           <div className="ci-halo">
-            <button
-              type="button"
-              className={`ci-circle-btn ${heroState.mode}`}
-              disabled={heroState.disabled}
-              onClick={
-                isHoliday || isAttendanceExempt
-                  ? undefined
-                  : !hasCheckedIn
-                    ? handleCheckIn
-                    : !hasCheckedOut
-                      ? () => setShowCheckOutConfirm(true)
-                      : undefined
-              }
-              title={heroState.title}
-              aria-label={heroState.label}
-            >
-              {heroState.icon === 'in' && (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-                  <polyline points="10 17 15 12 10 7" />
-                  <line x1="15" y1="12" x2="3" y2="12" />
+            <div className="ci-ring-wrap">
+              {(locating || submitting) && !hasCheckedOut && (
+                <svg
+                  className={`ci-progress-ring is-spinning ${hasCheckedIn ? 'is-out' : 'is-in'}`}
+                  viewBox="0 0 100 100"
+                  aria-hidden="true"
+                >
+                  <circle className="ci-progress-ring__track" cx="50" cy="50" r="46" />
+                  <circle className="ci-progress-ring__spinner" cx="50" cy="50" r="46" pathLength="100" />
                 </svg>
               )}
-              {heroState.icon === 'out' && (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-              )}
-              {heroState.icon === 'done' && (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              )}
-              {heroState.icon === 'lock' && (
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="5" y="11" width="14" height="10" rx="2" />
-                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                </svg>
-              )}
-              <span className="ci-circle-btn__label">{heroState.label}</span>
-              <span className="ci-btn-status">
-                <span className="ci-btn-status__dot" aria-hidden="true" />
-                <span>{isHoliday ? t('checkInCard.holidayBadge') : t(`attendance.status.${statusKey}`)}</span>
-              </span>
-            </button>
+              <button
+                type="button"
+                className={`ci-circle-btn ${heroState.mode}`}
+                disabled={heroState.disabled}
+                onClick={
+                  isHoliday || isAttendanceExempt
+                    ? undefined
+                    : !hasCheckedIn
+                      ? handleCheckIn
+                      : !hasCheckedOut
+                        ? openCheckOutPopup
+                        : undefined
+                }
+                title={heroState.title}
+                aria-label={heroState.label}
+              >
+                {heroState.icon === 'in' && (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                    <polyline points="10 17 15 12 10 7" />
+                    <line x1="15" y1="12" x2="3" y2="12" />
+                  </svg>
+                )}
+                {heroState.icon === 'out' && (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                  </svg>
+                )}
+                {heroState.icon === 'done' && (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                )}
+                {heroState.icon === 'lock' && (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="5" y="11" width="14" height="10" rx="2" />
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                  </svg>
+                )}
+                {heroState.icon === 'holiday' && (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                  </svg>
+                )}
+                {heroState.icon === 'leave' && (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                  </svg>
+                )}
+                {heroState.icon === 'absent' && (
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                )}
+                <span className="ci-circle-btn__label">{heroState.label}</span>
+                <span className="ci-btn-status">
+                  <span className="ci-btn-status__dot" aria-hidden="true" />
+                  <span>{isHoliday ? t('checkInCard.holidayBadge') : t(`attendance.status.${statusKey}`)}</span>
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -847,20 +935,73 @@ export default function CheckInCard({
         </div>
       )}
 
-      <ConfirmDialog
-        open={showCheckOutConfirm}
-        title={t('checkInCard.checkOutConfirmTitle')}
-        description={t('checkInCard.checkOutConfirmDesc', {
-          now: formatServerClock(clock).slice(0, 5),
-          checkIn: checkInHm || today?.check_in_at || '-',
-        })}
-        confirmLabel={t('checkInCard.checkOutConfirmBtn')}
-        cancelLabel={t('checkInCard.checkOutCancelBtn')}
-        variant="primary"
-        loading={submitting}
-        onConfirm={handleCheckOut}
-        onCancel={() => setShowCheckOutConfirm(false)}
-      />
+      {showWifiPopup && (
+        <div
+          className="dialog-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowWifiPopup(false)
+          }}
+        >
+          <div className="dialog-panel" role="alertdialog" aria-modal="true" aria-label={t('checkInCard.wifiPopupTitle')}>
+            <h2 className="dialog-panel__title">{t('checkInCard.wifiPopupTitle')}</h2>
+            <p className="dialog-panel__description">{t('checkInCard.wifiNotConnectedBanner')}</p>
+            <div className="dialog-panel__actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={recheckNetwork}
+                disabled={checkingNetwork}
+              >
+                {checkingNetwork ? t('checkInCard.wifiRechecking') : t('checkInCard.wifiRecheck')}
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => setShowWifiPopup(false)}>
+                {t('checkInCard.wifiPopupClose')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showCheckOutConfirm && (
+        <div
+          className="dialog-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !submitting) closeCheckOutPopup()
+          }}
+        >
+          <div className="dialog-panel" role="alertdialog" aria-modal="true" aria-label={t('checkInCard.checkOutConfirmTitle')}>
+            <h2 className="dialog-panel__title">{t('checkInCard.checkOutConfirmTitle')}</h2>
+            <p className="dialog-panel__description">
+              {t('checkInCard.checkOutConfirmDesc', {
+                now: formatServerClock(clock).slice(0, 5),
+                checkIn: checkInHm || today?.check_in_at || '-',
+              })}
+            </p>
+            <div className="dialog-panel__actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={submitting}
+                onClick={closeCheckOutPopup}
+              >
+                {t('checkInCard.checkOutCancelBtn')}
+              </button>
+              <button
+                type="button"
+                className={`btn btn-primary ci-confirm-btn ${checkOutSec > 0 ? 'is-counting' : ''}`}
+                disabled={checkOutSec > 0}
+                onClick={handleCheckOut}
+              >
+                {checkOutSec > 0
+                  ? `${t('checkInCard.checkOutConfirmBtn')} (${checkOutSec})`
+                  : t('checkInCard.checkOutConfirmBtn')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

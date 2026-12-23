@@ -757,6 +757,7 @@ function mapCorrection(row) {
     reason_detail: match ? match[2] : row.reason,
     status: row.status,
     approver_comment: row.approver_comment ?? null,
+    attachment_url: row.attachment_url ?? null,
   }
 }
 
@@ -1078,6 +1079,7 @@ export async function createTimeCorrection(payload) {
       reason_detail: payload.reason_detail,
       status: 'pending',
       approver_comment: null,
+      attachment_url: payload.attachment ? URL.createObjectURL(payload.attachment) : null,
     }
     mockMyCorrections = [created, ...mockMyCorrections]
     return {
@@ -1088,12 +1090,24 @@ export async function createTimeCorrection(payload) {
   // Backend เก็บเหตุผลเป็นข้อความเดียว จึงรวมหมวดกับรายละเอียดเป็น "[หมวด] รายละเอียด"
   const label = CORRECTION_CATEGORY_LABELS[payload.reason_category] || CORRECTION_CATEGORY_LABELS.other
   try {
-    const res = await api.post('/v1/time-corrections', {
-      work_date: payload.work_date,
-      new_check_in: payload.requested_in_time || null,
-      new_check_out: payload.requested_out_time || null,
-      reason: `[${label}] ${String(payload.reason_detail || '').trim()}`,
-    })
+    const reasonText = `[${label}] ${String(payload.reason_detail || '').trim()}`
+    let body
+    if (payload.attachment) {
+      body = new FormData()
+      body.append('work_date', payload.work_date)
+      if (payload.requested_in_time) body.append('new_check_in', payload.requested_in_time)
+      if (payload.requested_out_time) body.append('new_check_out', payload.requested_out_time)
+      body.append('reason', reasonText)
+      body.append('attachment', payload.attachment)
+    } else {
+      body = {
+        work_date: payload.work_date,
+        new_check_in: payload.requested_in_time || null,
+        new_check_out: payload.requested_out_time || null,
+        reason: reasonText,
+      }
+    }
+    const res = await api.post('/v1/time-corrections', body)
     return { data: mapCorrection(res.data), message: res.message }
   } catch (err) {
     // ชื่อช่องของ Backend → ชื่อช่องในฟอร์มขอแก้เวลา

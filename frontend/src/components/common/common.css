@@ -909,8 +909,9 @@
     display: flex;
     align-items: center;
     padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
-    background: linear-gradient(135deg, var(--color-primary), var(--color-secondary-2));
-    color: var(--text-inverse);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border-color);
     min-height: 56px;
     box-shadow: var(--shadow-sm);
   }
@@ -919,7 +920,7 @@
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    color: var(--text-inverse);
+    color: var(--text-primary);
     text-decoration: none;
   }
 
@@ -939,7 +940,7 @@
     font-size: 18px;
     font-weight: 700;
     line-height: 1.2;
-    color: var(--text-inverse);
+    color: var(--text-primary);
   }
 
   .mob-menu-btn {

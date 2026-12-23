@@ -529,7 +529,7 @@
   color: var(--text-inverse);
   border: 1px solid var(--color-primary);
   font-weight: 700;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--color-primary) 28%, transparent);
+  box-shadow: none;
 }
 
 .dash-action-banner .status-badge--warning {
@@ -537,7 +537,7 @@
   color: var(--text-inverse);
   border: 1px solid var(--color-warning);
   font-weight: 700;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--color-warning) 28%, transparent);
+  box-shadow: none;
 }
 
 .dash-action-banner .status-badge--info {
@@ -545,7 +545,7 @@
   color: var(--text-inverse);
   border: 1px solid var(--color-secondary-2);
   font-weight: 700;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--color-secondary-2) 28%, transparent);
+  box-shadow: none;
 }
 
 .dash-action-banner .status-badge--danger .status-badge__dot,
@@ -949,14 +949,14 @@
   font-weight: 600;
 }
 
-/* เหตุการณ์ใกล้ถึง: ใช้รูปแบบเดียวกับ dash-action-banner แต่หัวเป็นสีน้ำเงิน ให้แยกจากงานด่วนที่เป็นสีแดง */
+/* เหตุการณ์ใกล้ถึง: ใช้โทนสีม่วงนุ่มนวล แยกจากงานด่วนสีแดงและไม่มีเงาสี */
 .dash-upcoming .dash-action-banner__head {
-  background: var(--dash-tint-info);
+  background: var(--color-purple-bg);
 }
 
 .dash-upcoming .dash-action-banner__icon {
-  background: color-mix(in srgb, var(--color-secondary-2) 16%, transparent);
-  color: var(--color-secondary-2);
+  background: color-mix(in srgb, var(--color-purple) 14%, transparent);
+  color: var(--color-purple);
 }
 
 .dash-upcoming__body {
@@ -1045,8 +1045,8 @@
   font-weight: 600;
 }
 
-.dash-upcoming__type--holiday { color: var(--color-primary); }
-.dash-upcoming__type--birthday { color: var(--color-secondary-2); }
+.dash-upcoming__type--holiday { color: var(--color-purple); }
+.dash-upcoming__type--birthday { color: var(--color-info); }
 
 .dash-upcoming__title {
   color: var(--text-primary);
