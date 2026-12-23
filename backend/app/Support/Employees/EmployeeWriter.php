@@ -25,6 +25,7 @@ use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Notifications\AccountSetupNotification;
 use App\Support\AccountSessions;
+use App\Support\Attendance\CorrectionEvidence;
 use App\Support\AuditTrail;
 use App\Support\Organization\TeamLeadSync;
 use App\Support\Probation\ProbationManager;
@@ -283,13 +284,15 @@ class EmployeeWriter
         $employee->loadMissing(['profile', 'user', 'org']);
         $files = [];
         $folders = [];
+        $correctionIds = [];
 
-        DB::transaction(function () use ($employee, $actor, $reason, &$files, &$folders) {
+        DB::transaction(function () use ($employee, $actor, $reason, &$files, &$folders, &$correctionIds) {
             $leaveIds = LeaveRequest::where('employee_id', $employee->id)->pluck('id');
             $attendanceIds = Attendance::where('employee_id', $employee->id)->pluck('id');
+            $correctionIds = TimeCorrection::whereIn('attendance_id', $attendanceIds)->pluck('id');
             $requests = [
                 ApprovalLog::TYPE_LEAVE => $leaveIds,
-                ApprovalLog::TYPE_TIME_CORRECTION => TimeCorrection::whereIn('attendance_id', $attendanceIds)->pluck('id'),
+                ApprovalLog::TYPE_TIME_CORRECTION => $correctionIds,
                 ApprovalLog::TYPE_ASSET => AssetRequest::where('employee_id', $employee->id)->pluck('id'),
                 ApprovalLog::TYPE_EARLY_LEAVE => EarlyLeaveRequest::where('employee_id', $employee->id)->pluck('id'),
             ];
@@ -329,6 +332,7 @@ class EmployeeWriter
         foreach ($folders as $folder) {
             Storage::disk('local')->deleteDirectory($folder);
         }
+        CorrectionEvidence::deleteFiles($correctionIds);
     }
 
     private static function saveProfile(Employee $employee, array $profile, ?callable $collect = null): void

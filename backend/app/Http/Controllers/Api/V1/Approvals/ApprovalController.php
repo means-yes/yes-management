@@ -120,11 +120,14 @@ class ApprovalController extends Controller
         return $this->decide($request, $type, $id, ApprovalLog::ASK_REASON, 'ส่งคำขอเหตุผลเพิ่มให้พนักงานแล้ว');
     }
 
-    /** ใบรับรองแพทย์ของใบลา (ถอดรหัสส่งให้ผู้อนุมัติเท่านั้น) */
+    /** ใบรับรองแพทย์ของใบลา หรือรูปหลักฐานของคำขอแก้เวลา (ถอดรหัสส่งให้ผู้อนุมัติเท่านั้น) */
     public function attachment(Request $request, int $attachment): Response
     {
         $file = Attachment::findOrFail($attachment);
-        $this->find($request->user(), ApprovalLog::TYPE_LEAVE, $file->leave_request_id);
+        // ตรวจสิทธิ์จากคำขอเจ้าของไฟล์ (มี FK อย่างใดอย่างหนึ่ง)
+        $file->time_correction_id !== null
+            ? $this->find($request->user(), ApprovalLog::TYPE_TIME_CORRECTION, $file->time_correction_id)
+            : $this->find($request->user(), ApprovalLog::TYPE_LEAVE, $file->leave_request_id);
 
         $content = Crypt::decrypt(Storage::disk('local')->get($file->file_url));
         $name = $file->original_name ?: "attachment-{$file->id}";
@@ -162,7 +165,7 @@ class ApprovalController extends Controller
         $record = match ($type) {
             ApprovalLog::TYPE_LEAVE => LeaveRequest::with(['employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS), 'leaveType', 'attachments'])
                 ->whereHas('employee', $visible)->find($id),
-            ApprovalLog::TYPE_TIME_CORRECTION => TimeCorrection::with(['attendance.employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS)])
+            ApprovalLog::TYPE_TIME_CORRECTION => TimeCorrection::with(['attendance.employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS), 'attachments'])
                 ->whereHas('attendance.employee', $visible)->find($id),
             default => null,
         };
@@ -228,7 +231,7 @@ class ApprovalController extends Controller
     /** @param array<string, mixed> $filters @return Collection<int, TimeCorrection> */
     private function corrections(User $actor, string|array $status, array $filters): Collection
     {
-        return TimeCorrection::with(['attendance.employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS)])
+        return TimeCorrection::with(['attendance.employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS), 'attachments'])
             ->whereHas('attendance.employee', fn (Builder $q) => $q->visibleTo($actor))
             ->when($status !== 'all', fn (Builder $q) => $q->whereIn('status', (array) $status))
             ->when(isset($filters['company_id']), fn (Builder $q) => $q->whereHas('attendance.employee.org', fn (Builder $o) => $o->where('company_id', $filters['company_id'])))
@@ -333,6 +336,7 @@ class ApprovalController extends Controller
                 'new_check_in' => $correction->new_check_in?->toIso8601String(),
                 'new_check_out' => $correction->new_check_out?->toIso8601String(),
                 'reason' => $correction->reason,
+                'attachments' => $correction->attachments->map(fn (Attachment $a) => ['id' => $a->id, 'name' => $a->original_name])->all(),
             ],
         ];
     }

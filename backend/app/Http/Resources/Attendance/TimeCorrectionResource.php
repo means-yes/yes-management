@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Attendance;
 
 use App\Models\ApprovalLog;
+use App\Models\Attachment;
 use App\Models\TimeCorrection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -22,6 +23,9 @@ class TimeCorrectionResource extends JsonResource
             'new_check_in' => $this->new_check_in?->toIso8601String(),
             'new_check_out' => $this->new_check_out?->toIso8601String(),
             'reason' => $this->reason,
+            // ผู้ยื่นเห็นเฉพาะชื่อไฟล์ เนื้อไฟล์เปิดได้เฉพาะผู้อนุมัติ (GET /approvals/attachments/{id})
+            'attachments' => $this->whenLoaded('attachments', fn () => $this->attachments
+                ->map(fn (Attachment $a) => ['id' => $a->id, 'name' => $a->original_name])->all()),
             'status' => $this->status,
             'approver_id' => $this->approver_id,
             // เหตุผลที่ผู้อนุมัติปฏิเสธ (Feature 7 · APPROVAL_LOG)

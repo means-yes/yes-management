@@ -14,6 +14,7 @@ use App\Support\AuditTrail;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -377,7 +378,7 @@ class AttendanceRecorder
     }
 
     /** ยื่นขอแก้เวลา ส่งต่อไปอนุมัติที่ Feature 7 · วันที่ยังไม่มีการลงเวลา ระบบสร้างแถวว่างให้ เพราะ attendance_id ต้องมีค่าตาม ER */
-    public static function requestCorrection(User $user, string $workDate, ?string $newIn, ?string $newOut, string $reason): TimeCorrection
+    public static function requestCorrection(User $user, string $workDate, ?string $newIn, ?string $newOut, string $reason, ?UploadedFile $evidence = null): TimeCorrection
     {
         $employee = self::employeeOf($user);
         $date = Carbon::parse($workDate)->startOfDay();
@@ -392,7 +393,7 @@ class AttendanceRecorder
             }
         }
 
-        return DB::transaction(function () use ($employee, $date, $newCheckIn, $newCheckOut, $reason) {
+        return DB::transaction(function () use ($employee, $date, $newCheckIn, $newCheckOut, $reason, $evidence) {
             $attendance = Attendance::where('employee_id', $employee->id)->whereDate('work_date', $date->toDateString())->lockForUpdate()->first()
                 ?? Attendance::create(['employee_id' => $employee->id, 'work_date' => $date->toDateString()]);
 
@@ -407,13 +408,18 @@ class AttendanceRecorder
                 ]);
             }
 
-            return TimeCorrection::create([
+            $correction = TimeCorrection::create([
                 'attendance_id' => $attendance->id,
                 'new_check_in' => $newCheckIn,
                 'new_check_out' => $newCheckOut,
                 'reason' => trim($reason),
                 'status' => TimeCorrection::PENDING,
             ]);
+            if ($evidence !== null) {
+                CorrectionEvidence::store($correction, $evidence);
+            }
+
+            return $correction;
         });
     }
 
