@@ -560,20 +560,9 @@ export default function CheckInCard({
           </div>
         </div>
 
-        {/* ขวา: เวลาเซิร์ฟเวอร์ และปุ่มวงกลมหลักพร้อมสถานะ */}
+        {/* ขวา: เวลาปัจจุบัน และปุ่มวงกลมหลักพร้อมสถานะ */}
         <div className="ci-right-col">
           <div className="ci-meta-stack" aria-live="off">
-            <div className="ci-sub-note">
-              <span>{t('checkInCard.serverTimeLabel')}</span>
-              {testToolsOn && (
-                <>
-                  <span aria-hidden="true"> · </span>
-                  <button type="button" className="ci-test-link" onClick={openTestModal}>
-                    {t('checkInCard.testToolsBtn')}
-                  </button>
-                </>
-              )}
-            </div>
             <div className="ci-clock-big">{formatServerClock(clock)}</div>
           </div>
 

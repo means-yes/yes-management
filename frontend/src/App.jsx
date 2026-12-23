@@ -30,7 +30,9 @@ const DashboardPage = lazy(() => import('./pages/admin/DashboardPage.jsx'))
 const MyAssetsPage = lazy(() => import('./pages/personal/MyAssetsPage.jsx'))
 const FeedbackPage = lazy(() => import('./pages/personal/FeedbackPage.jsx'))
 const PatchNotesPage = lazy(() => import('./pages/personal/PatchNotesPage.jsx'))
+const UserGuidePage = lazy(() => import('./pages/personal/UserGuidePage.jsx'))
 const AdminAssetsPage = lazy(() => import('./pages/admin/AdminAssetsPage.jsx'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'))
 
 /** ข้อความระหว่างโหลดไฟล์ของหน้า (แสดงในพื้นที่เนื้อหา เมนูและแถบด้านบนยังอยู่) */
 function PageLoading() {
@@ -190,6 +192,14 @@ export default function App() {
                 }
               />
               <Route
+                path="/guide"
+                element={
+                  <RequireRole allowedRoles={ALL_ROLES}>
+                    <UserGuidePage />
+                  </RequireRole>
+                }
+              />
+              <Route
                 path="/profile"
                 element={
                   <RequireRole allowedRoles={ALL_ROLES}>
@@ -322,7 +332,7 @@ export default function App() {
               />
             </Route>
 
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Lazy><NotFoundPage /></Lazy>} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

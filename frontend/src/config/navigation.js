@@ -223,6 +223,13 @@ export const PERSONAL_FOOTER_NAV = [
     icon: 'sparkle',
     roles: ALL_ROLES,
   },
+  {
+    path: '/guide',
+    label: 'User Guide',
+    labelKey: 'nav.items.userGuide',
+    icon: 'book',
+    roles: ALL_ROLES,
+  },
 ]
 
 export const ADMIN_FOOTER_NAV = [
@@ -265,6 +272,10 @@ const PAGE_META = {
   '/patch-notes': {
     title: 'System Updates',
     subtitle: 'What has been fixed or added, with the date and time of each update',
+  },
+  '/guide': {
+    title: 'User Guide',
+    subtitle: 'Quick step-by-step instructions for employee menus',
   },
   '/profile': {
     title: 'Profile',

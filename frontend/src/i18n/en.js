@@ -59,6 +59,7 @@ export default {
       myAssets: 'My Assets',
       feedback: 'Feedback',
       patchNotes: 'System Updates',
+      userGuide: 'User Guide',
       profile: 'Profile',
       dashboard: 'Dashboard',
       approvals: 'Approvals',
@@ -121,6 +122,10 @@ export default {
     '/patch-notes': {
       title: 'System Updates',
       subtitle: 'What has been fixed or added, with the date and time of each update',
+    },
+    '/guide': {
+      title: 'User Guide',
+      subtitle: 'Quick step-by-step instructions for employee menus',
     },
     '/profile': {
       title: 'Profile',
@@ -2048,6 +2053,9 @@ export default {
     wifiIpLabel: 'Public IP or domain name',
     wifiIpPlaceholder: 'e.g. 203.0.113.10 or office.example.com',
     wifiIpHelper: 'Use a domain name (e.g. Dynamic DNS) if the office IP can change. The system checks which IP it points to at Check-in',
+    wifiIpLabel: 'Public IP or Hostname / DDNS',
+    wifiIpHelper: 'Enter an IP address or hostname/DDNS (resolved IP is cached for 1–2 minutes)',
+    wifiIpPlaceholder: 'e.g. 203.0.113.10 or office.ddns.net',
     radiusLabel: 'Allowed Radius Range (meters)',
     radiusSliderAria: 'Radius meters slider',
     metersUnit: 'meters',
@@ -3148,6 +3156,128 @@ export default {
       PATCH_NOTE_NOT_FOUND: 'Update not found. It may have been deleted.',
       VALIDATION_FAILED: 'Some fields are invalid. Please check and try again.',
       NETWORK_ERROR: 'Unable to connect to the server. Please try again.',
+    },
+  },
+  notFound: {
+    code: '404',
+    title: 'Page Not Found',
+    description: 'The page you are looking for may have been moved, removed, or does not exist.',
+    pathLabel: 'Requested path:',
+    goHome: 'Go to Home',
+    goLogin: 'Go to Sign In',
+    goBack: 'Go Back',
+  },
+  userGuide: {
+    heroTitle: 'Employee Getting Started Guide',
+    heroDesc: 'Short, mobile-friendly guides for the main employee menus. Tap any topic to expand.',
+    searchPlaceholder: 'Search topics e.g. check-in, leave, password...',
+    clearSearch: 'Clear search',
+    noResults: 'No guide topics match your search.',
+    policyNote: 'Working hours, late thresholds, GPS radius, and leave quotas always follow your company’s current settings in the system.',
+    sections: {
+      gettingStarted: {
+        title: 'Getting Started',
+        summary: 'Signing in, mobile navigation, language, theme, and password',
+        linkLabel: 'Go to Profile',
+        steps: {
+          login: {
+            title: 'Sign In',
+            body: 'Sign in with the email and password provided by your team. If you forget your password, tap “Forgot password” on the sign-in screen.',
+          },
+          mobileNav: {
+            title: 'Navigating on Mobile',
+            body: 'Use the bottom bar for quick access to main pages, and tap “Menu” at the bottom right to open the full menu list.',
+          },
+          themeLang: {
+            title: 'Switch Language (TH / EN) & Theme',
+            body: 'Open “Menu” and scroll to the bottom to switch languages and toggle between Light and Dark themes.',
+          },
+          password: {
+            title: 'Change Your Password',
+            body: 'Go to “Profile”, find the password section, enter your current and new passwords, and save.',
+          },
+        },
+      },
+      attendance: {
+        title: 'Attendance & Time Corrections',
+        summary: 'Check in, check out, status calendar, time fixes, and early leave',
+        linkLabel: 'Go to Attendance',
+        steps: {
+          checkIn: {
+            title: 'Check In',
+            body: 'Open “Attendance”, connect to the required Wi-Fi or enable GPS per company policy, then tap the circular “Check In” button. Tap the (i) icon next to the title to check requirements.',
+          },
+          checkOut: {
+            title: 'Check Out',
+            body: 'When finishing work, tap “Check Out” and confirm. Checking out before the scheduled end time is automatically recorded as an early leave.',
+          },
+          calendar: {
+            title: '7-Day Strip & Monthly Calendar',
+            body: 'The strip at the top shows your last 7 days. Tap “Show Monthly Calendar” to expand or collapse the full month (your choice is remembered).',
+          },
+          correction: {
+            title: 'Request a Time Correction',
+            body: 'If you forgot to check in/out or a time is incorrect, tap “Fix Time”, choose the date, requested time, and reason, then submit for approval.',
+          },
+          earlyLeave: {
+            title: 'Early Leave Requests',
+            body: 'Scroll down on the “Attendance” page to the early leave section to submit a request and track its approval status.',
+          },
+        },
+      },
+      leave: {
+        title: 'Leave & Quota',
+        summary: 'Check leave balances, submit requests, and track approvals',
+        linkLabel: 'Go to Leave',
+        steps: {
+          quota: {
+            title: 'Check Leave Quota & Rules',
+            body: 'Open “Leave” to view remaining balances for each leave type and review your company’s leave policy.',
+          },
+          request: {
+            title: 'Submit a Leave Request',
+            body: 'Select the leave type, date(s), period (full/half day), enter your reason, attach supporting files if needed, and submit.',
+          },
+          track: {
+            title: 'Track Status & Update Reason',
+            body: 'View all submitted requests on the same page. If an approver asks for more details, you can edit the reason and resubmit.',
+          },
+        },
+      },
+      myAssets: {
+        title: 'My Assets',
+        summary: 'View assigned devices and submit borrow, return, or replace requests',
+        linkLabel: 'Go to My Assets',
+        steps: {
+          view: {
+            title: 'View Assigned Assets',
+            body: 'Open “My Assets” to see asset codes, details, and status of devices assigned to you.',
+          },
+          request: {
+            title: 'Borrow, Return, or Replace',
+            body: 'Create a new request, select the request type, add clear details, and track progress on the same page.',
+          },
+        },
+      },
+      feedbackProfile: {
+        title: 'Feedback, Updates & Profile',
+        summary: 'Report issues, see recent updates, and check your work profile',
+        linkLabel: 'Go to Feedback',
+        steps: {
+          feedback: {
+            title: 'Report Bugs or Suggestions',
+            body: 'Open “Feedback” to report bugs or suggest improvements and follow progress from the admin team.',
+          },
+          updates: {
+            title: 'Check System Updates',
+            body: 'Open “System Updates” from the menu to view the latest improvements and fixes.',
+          },
+          profile: {
+            title: 'View Profile & History',
+            body: 'Go to “Profile” to review your work info, attendance history, and leave quota.',
+          },
+        },
+      },
     },
   },
 }

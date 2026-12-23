@@ -947,23 +947,27 @@
   }
 
   .app-topbar {
-    display: none;
-  }
-
-  .app-topbar--has-actions {
     display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    padding: 0 2px;
   }
 
-  .app-topbar__left,
+  .app-topbar__title {
+    font-size: 19px;
+    line-height: 1.25;
+  }
+
+  .app-topbar__sub,
   .app-topbar .user-chip {
     display: none;
   }
 
   .app-topbar__right {
-    width: 100%;
+    width: auto;
     justify-content: flex-end;
   }
 
