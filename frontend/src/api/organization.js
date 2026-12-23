@@ -72,13 +72,13 @@ let mockLocations = [
 ]
 
 const MOCK_LEAD_CANDIDATES = [
-  { id: 101, company_id: 1, employee_code: 'YES012', full_name: 'วิภา บุคคล (ตัวอย่าง)' },
-  { id: 102, company_id: 1, employee_code: 'YES104', full_name: 'กิตติ พัฒนา (ตัวอย่าง)' },
-  { id: 103, company_id: 1, employee_code: 'YES309', full_name: 'นภา ออกแบบ (ตัวอย่าง)' },
-  { id: 104, company_id: 2, employee_code: 'YES415', full_name: 'พิมพ์ การตลาด (ตัวอย่าง)' },
-  { id: 201, company_id: 3, employee_code: 'YES700', full_name: 'สุรชัย บริหาร (ตัวอย่าง)' },
-  { id: 202, company_id: 3, employee_code: 'YES701', full_name: 'ปิยะ ระบบ (ตัวอย่าง)' },
-  { id: 203, company_id: 3, employee_code: 'YES742', full_name: 'อรอนงค์ ประสานงาน (ตัวอย่าง)' },
+  { id: 101, company_id: 1, team_id: 4, employee_code: 'YES012', full_name: 'วิภา บุคคล (ตัวอย่าง)' },
+  { id: 102, company_id: 1, team_id: 1, employee_code: 'YES104', full_name: 'กิตติ พัฒนา (ตัวอย่าง)' },
+  { id: 103, company_id: 1, team_id: 2, employee_code: 'YES309', full_name: 'นภา ออกแบบ (ตัวอย่าง)' },
+  { id: 104, company_id: 2, team_id: 3, employee_code: 'YES415', full_name: 'พิมพ์ การตลาด (ตัวอย่าง)' },
+  { id: 201, company_id: 3, team_id: null, employee_code: 'YES700', full_name: 'สุรชัย บริหาร (ตัวอย่าง)' },
+  { id: 202, company_id: 3, team_id: 5, employee_code: 'YES701', full_name: 'ปิยะ ระบบ (ตัวอย่าง)' },
+  { id: 203, company_id: 3, team_id: 5, employee_code: 'YES742', full_name: 'อรอนงค์ ประสานงาน (ตัวอย่าง)' },
 ]
 
 let mockTeams = [

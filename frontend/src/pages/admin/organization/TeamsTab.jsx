@@ -12,6 +12,16 @@ import '../organization.css'
 import '../users.css'
 
 /**
+ * คนที่เลือกเป็นหัวหน้าทีมได้: เฉพาะสมาชิกที่สังกัดทีมนั้น (ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan TL7)
+ * คงหัวหน้าคนปัจจุบันไว้แม้ไม่ได้สังกัดทีม เพื่อให้ช่องแสดงชื่อที่บันทึกไว้
+ */
+function candidatesOfTeam(candidates, team) {
+  return candidates.filter(
+    (c) => c.company_id === team.company_id && (c.team_id === team.id || c.id === team.lead_employee_id),
+  )
+}
+
+/**
  * แท็บ 3: สังกัด / ทีม และหัวหน้าทีม (TEAM — ORG-03) อิงจาก organization.html
  */
 function LeadSelectDropdown({ ariaLabel, value, options, placeholder, disabled, onChange }) {
@@ -153,7 +163,9 @@ export default function TeamsTab({
 
   const fieldErrors = formError?.errors || {}
   const activeCompanyId = companyId || defaultCompanyId
-  const candidatesForForm = leadCandidates.filter(
+  // แก้ทีม: เฉพาะสมาชิกของทีม · เพิ่มทีมใหม่: ยังไม่มีสมาชิก จึงเลือกได้จากทั้งบริษัท
+  const editingTeam = editingId ? teams.find((team) => team.id === editingId) : null
+  const candidatesForForm = (editingTeam ? candidatesOfTeam(leadCandidates, editingTeam) : leadCandidates).filter(
     (c) => String(c.company_id) === String(activeCompanyId),
   )
 
@@ -251,12 +263,11 @@ export default function TeamsTab({
       key: 'lead_employee_id',
       label: t('organization.colTeamLead'),
       render: (row) => {
-        const companyCandidates = leadCandidates.filter((c) => c.company_id === row.company_id)
         return (
           <LeadSelectDropdown
             ariaLabel={t('organization.assignLeadAria', { name: row.name })}
             value={row.lead_employee_id ? String(row.lead_employee_id) : ''}
-            options={companyCandidates}
+            options={candidatesOfTeam(leadCandidates, row)}
             placeholder={t('organization.noLeadOption')}
             disabled={busyTeamId === row.id}
             onChange={(nextVal) => handleChangeLead(row, nextVal)}
