@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
-import { approvalsApi, openAttachment } from '../../api/approvals.js'
+import { useLocation, useOutletContext } from 'react-router-dom'
+import { approvalsApi, internLeavesApi, openAttachment } from '../../api/approvals.js'
 import { listAllAssetRequests } from '../../api/assets.js'
 import { listEarlyLeaveApprovals } from '../../api/earlyLeave.js'
 import { listResignationApprovals } from '../../api/resignations.js'
@@ -8,35 +8,41 @@ import ResignationApprovalsPanel from './ResignationApprovalsPanel.jsx'
 import { ConfirmDialog,
   DataTable,
   EmployeeAvatar,
+  InternTag,
   ErrorMessage,
   LoadingState,
   StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
-import { getLeaveTypeDisplayName } from '../../utils/leaveTypeDisplay.js'
+import { getLeavePeriodLabel, getLeaveTypeDisplayName } from '../../utils/leaveTypeDisplay.js'
 import { matchesEmployeeSearch } from '../../utils/employeeName.js'
-import { formatDate, formatTime } from '../attendanceFormat.js'
+import { formatDate, formatDateTime, formatTime } from '../attendanceFormat.js'
 import { Kpi, Toast } from '../attendanceShared.jsx'
 import AssetApprovalsPanel from '../../components/assets/AssetApprovalsPanel.jsx'
 import EarlyLeaveApprovalsPanel from '../../components/attendance/EarlyLeaveApprovalsPanel.jsx'
 import InternLeaveApprovalsPanel from '../../components/leave/InternLeaveApprovalsPanel.jsx'
+import RequestSummary from '../../components/approvals/RequestSummary.jsx'
 import './approvals.css'
 
 // สีสถานะแยกจากสีประเภทคำขอ (ใบลา ส้ม · แก้เวลา น้ำเงิน · ออกก่อนเวลา เขียวอมฟ้า · ทรัพย์สิน น้ำตาล · ลาออก ชมพู)
+const DETAIL_PANELS = {
+  asset: AssetApprovalsPanel,
+  early_leave: EarlyLeaveApprovalsPanel,
+  resignation: ResignationApprovalsPanel,
+}
+const TYPE_VARIANTS = {
+  leave: 'warning',
+  time_correction: 'info',
+  early_leave: 'teal',
+  asset: 'brown',
+  resignation: 'pink',
+}
 const STATUS_VARIANTS = {
   pending: 'neutral',
   need_reason: 'purple',
   approved: 'success',
   rejected: 'danger',
   cancelled: 'neutral',
-}
-
-function formatDateTime(value) {
-  if (!value || typeof value !== 'string') return '-'
-  const datePart = value.slice(0, 10)
-  const timeMatch = value.match(/[T ](\d{2}:\d{2})/)
-  const dateText = formatDate(datePart)
-  return timeMatch ? `${dateText} ${timeMatch[1]}` : dateText
 }
 
 function displayTime(value) {
@@ -53,6 +59,7 @@ function normalizeAssetRow(r) {
   return {
     id: r.id,
     type: 'asset',
+    raw: r,
     status: r.status,
     is_open: r.status === 'pending',
     deadline: null,
@@ -70,6 +77,7 @@ function normalizeAssetRow(r) {
       request_type: r.type, // borrow | return | replace
       asset_code: r.asset_code,
       asset_name: r.asset_name,
+      asset_condition: r.asset_condition,
       reason: r.reason,
     },
   }
@@ -79,6 +87,7 @@ function normalizeEarlyLeaveRow(r) {
   return {
     id: r.id,
     type: 'early_leave',
+    raw: r,
     status: r.status,
     is_open: r.status === 'pending',
     deadline: null,
@@ -95,6 +104,7 @@ function normalizeEarlyLeaveRow(r) {
     detail: {
       work_date: r.work_date,
       leave_time: r.leave_time,
+      actual_check_out: r.actual_check_out,
       reason: r.reason,
     },
   }
@@ -105,6 +115,7 @@ function normalizeResignationRow(r) {
   return {
     id: r.id,
     type: 'resignation',
+    raw: r,
     status: r.status,
     is_open: r.status === 'pending',
     deadline: null,
@@ -140,9 +151,11 @@ export default function ApprovalsPage() {
   const monthInputId = useId()
   const detailModalTitleId = useId()
 
-  const [activeTab, setActiveTab] = useState('all')
+  // หน้าแรกส่วนตัวส่ง state.tab มาเพื่อเปิดแท็บของประเภทที่กด (23 ธ.ค. 2569)
+  const requestedTab = useLocation().state?.tab
+  const [activeTab, setActiveTab] = useState(TYPE_VARIANTS[requestedTab] ? requestedTab : 'all')
   const [filters, setFilters] = useState({
-    type: '',
+    type: requestedTab === 'leave' || requestedTab === 'time_correction' ? requestedTab : '',
     status: 'all',
     month: '',
   })
@@ -211,6 +224,8 @@ export default function ApprovalsPage() {
   }
   const [toast, setToast] = useState(null)
 
+  const [panelRequest, setPanelRequest] = useState(null) // คำขอที่เปิดด้วยหน้าต่างของแผง (DETAIL_PANELS)
+  const closePanelRequest = useCallback(() => setPanelRequest(null), [])
   const [selected, setSelected] = useState(null)
   const [detail, setDetail] = useState(null)
   const [detailError, setDetailError] = useState(null)
@@ -254,15 +269,7 @@ export default function ApprovalsPage() {
     return label !== key ? label : type
   }
 
-  /** ช่วงเวลาที่ลา: รายชั่วโมงแสดงเวลา · เต็มวันที่คร่อมหลายวันแสดงเป็น "หลายวัน" (ตกลง 11 ธ.ค. 2569) */
-  function leavePeriodLabel(d) {
-    if (d.period === 'hourly' && d.start_time && d.end_time) {
-      return t('approvals.hourlyPeriod', { start: d.start_time, end: d.end_time, hours: d.hours })
-    }
-    const key = d.period === 'full' && d.end_date !== d.start_date ? 'multi' : d.period
-    const text = t(`leave.period.${key}`)
-    return text !== `leave.period.${key}` ? text : d.period
-  }
+  const leavePeriodLabel = (d) => getLeavePeriodLabel(d, t)
 
   /** จำนวนวันลา และส่วนที่ไม่รับค่าจ้าง (ถ้ามี) */
   function leaveDaysLabel(d) {
@@ -462,6 +469,24 @@ export default function ApprovalsPage() {
     setInternLoaded(true)
   }, [])
 
+  // Super admin: แผงอยู่ในแท็บจึงยังไม่โหลดจนกว่าจะเปิด ต้องโหลดตัวเลขบนแท็บแยก
+  // ตัวเลขนี้แสดงบนแท็บเท่านั้น ห้ามบวกในยอดรวม เพราะ meta.gate.leave นับใบลา Intern อยู่แล้ว
+  useEffect(() => {
+    if (!isSuperAdmin) return undefined
+    let cancelled = false
+    internLeavesApi
+      .listOpen()
+      .then((res) => {
+        if (!cancelled) handleInternChanged(res.data.length)
+      })
+      .catch(() => {
+        if (!cancelled) handleInternChanged(0)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [refreshKey, isSuperAdmin, handleInternChanged])
+
   useEffect(() => {
     if (!updateNavBadge) return
     if (isLead) {
@@ -565,7 +590,7 @@ export default function ApprovalsPage() {
   function handleTabChange(nextTab) {
     setActiveTab(nextTab)
     closeDetailModal()
-    if (nextTab === 'asset' || nextTab === 'early_leave' || nextTab === 'resignation') return
+    if (nextTab === 'asset' || nextTab === 'early_leave' || nextTab === 'resignation' || nextTab === 'intern_leave') return
 
     setFilters((prev) => {
       if (nextTab === 'history') {
@@ -660,7 +685,6 @@ export default function ApprovalsPage() {
   const timeCount = filteredRows.filter((r) => r.type === 'time_correction').length
   const filterTotal = filteredRows.length
   const overdueCount = meta?.gate?.overdue ?? meta?.overdue ?? 0
-  const gateTotal = meta?.gate?.total ?? (tabLeaveCount + tabTimeCount)
   const gateOverdue = meta?.gate?.overdue ?? overdueCount
   const gatePassed = meta?.gate
     ? meta.gate.passed
@@ -672,8 +696,19 @@ export default function ApprovalsPage() {
       : deadlineDays === 0
         ? t('approvals.deadlineEndOfMonth')
         : t('approvals.deadlineDaysBefore', { days: deadlineDays })
-  const leavePct = filterTotal > 0 ? Math.round((leaveCount / filterTotal) * 100) : 0
-  const timePct = filterTotal > 0 ? Math.round((timeCount / filterTotal) * 100) : 0
+  // คำขอทุกประเภทในหน้านี้ ใช้ร่วมกันทั้งการ์ดแจ้งเตือน (pending = คำขอค้าง ตรงกับตัวเลขบนแท็บ)
+  // และแถบสัดส่วน (count = ตามตัวกรอง) ให้ยอดรวมตรงกับแท็บ "ทั้งหมด" (ผู้ใช้สั่ง 23 ธ.ค. 2569)
+  const requestTypes = [
+    { type: 'leave', tone: 'leave', pending: tabLeaveCount },
+    { type: 'time_correction', tone: 'time', pending: tabTimeCount },
+    { type: 'early_leave', tone: 'early', pending: tabEarlyLeaveCount },
+    { type: 'asset', tone: 'asset', pending: assetPendingCount },
+    { type: 'resignation', tone: 'resign', pending: resignationPendingCount },
+  ].map((item) => {
+    const count = filteredRows.filter((r) => r.type === item.type).length
+    const share = filterTotal > 0 ? (count / filterTotal) * 100 : 0
+    return { ...item, label: typeLabel(item.type), count, share, pct: Math.round(share) }
+  })
 
   const columns = [
     {
@@ -681,7 +716,7 @@ export default function ApprovalsPage() {
       label: t('approvals.colType'),
       render: (r) => (
         <StatusBadge
-          variant={r.type === 'leave' ? 'warning' : 'info'}
+          variant={TYPE_VARIANTS[r.type] || 'neutral'}
           showDot={false}
           label={typeLabel(r.type)}
         />
@@ -704,6 +739,7 @@ export default function ApprovalsPage() {
                 </>
               )}
             </span>
+            <InternTag code={r.employee.employee_code} />
             <span className="att-cell__sub">
               {r.employee.employee_code} · {r.employee.team ?? t('approvals.noTeam')} ·{' '}
               {r.employee.company}
@@ -724,31 +760,57 @@ export default function ApprovalsPage() {
               ? formatDate(d.start_date)
               : `${formatDate(d.start_date)} – ${formatDate(d.end_date)}`
           return (
-            <div className="apr-summary">
-              <span className="apr-summary__main">
-                {getLeaveTypeDisplayName(
-                  { name: d.leave_type_name, name_en: d.leave_type_name_en },
-                  lang,
-                  t,
-                )}
-              </span>
-              <span className="att-note">
-                {`${range} · ${leavePeriodLabel(d)} · ${leaveDaysLabel(d)}`}
-              </span>
-            </div>
+            <RequestSummary
+              title={getLeaveTypeDisplayName({ name: d.leave_type_name, name_en: d.leave_type_name_en }, lang, t)}
+              highlight={range}
+              parts={[leavePeriodLabel(d), leaveDaysLabel(d)]}
+            />
           )
         }
-        // คำขอแก้เวลา: วันที่ทำงานเป็นบรรทัดหลัก แล้วแยกเข้างาน / ออกงานคนละบรรทัด
+        // คำขอแก้เวลา: แยกเข้างาน / ออกงานคนละบรรทัด
         if (r?.type === 'time_correction' && d?.work_date) {
           return (
-            <div className="apr-summary">
-              <span className="apr-summary__main">{formatDate(d.work_date)}</span>
-              {timeCorrectionParts(d).map((p) => (
-                <span key={p.key} className="att-note">
-                  {p.changed ? `${p.label} ${p.fromText} → ${p.toText}` : `${p.label} ${p.toText} (${p.fromText})`}
-                </span>
-              ))}
-            </div>
+            <RequestSummary
+              title={typeLabel(r.type)}
+              highlight={formatDate(d.work_date)}
+              lines={timeCorrectionParts(d).map((p) =>
+                p.changed ? `${p.label} ${p.fromText} → ${p.toText}` : `${p.label} ${p.toText} (${p.fromText})`,
+              )}
+            />
+          )
+        }
+        // ออกก่อนเวลา ลาออก ทรัพย์สิน: เนื้อหาเดียวกับแท็บของประเภทนั้น
+        if (r?.type === 'early_leave') {
+          return (
+            <RequestSummary
+              title={typeLabel(r.type)}
+              highlight={formatDate(d.work_date)}
+              parts={[
+                t('earlyLeave.requestedAt', { time: displayTime(d.leave_time) }),
+                d.actual_check_out ? t('earlyLeave.actualAt', { time: d.actual_check_out }) : t('earlyLeave.notCheckedOut'),
+              ]}
+              lines={[d.reason]}
+            />
+          )
+        }
+        if (r?.type === 'resignation') {
+          return (
+            <RequestSummary
+              title={d.end_reason_label}
+              prefix={t('resignationApprovals.colEndDate')}
+              highlight={formatDate(d.end_date)}
+              lines={[d.note]}
+            />
+          )
+        }
+        if (r?.type === 'asset') {
+          return (
+            <RequestSummary
+              title={t(`assets.requestTypes.${d.request_type}`)}
+              highlight={d.asset_code}
+              parts={[d.asset_name, d.asset_condition, d.request_code]}
+              lines={[d.reason]}
+            />
           )
         }
         return <span className="att-note">{summaryOf(r)}</span>
@@ -785,16 +847,9 @@ export default function ApprovalsPage() {
           type="button"
           className="btn btn-secondary btn-sm apr-touch-btn"
           onClick={() => {
-            if (r.type === 'asset') {
-              handleTabChange('asset')
-              return
-            }
-            if (r.type === 'early_leave') {
-              handleTabChange('early_leave')
-              return
-            }
-            if (r.type === 'resignation') {
-              handleTabChange('resignation')
+            // ทรัพย์สิน ออกก่อนเวลา ลาออก: เปิดหน้าต่างรายละเอียดของแผงนั้นทันที ไม่สลับแท็บ (ผู้ใช้สั่ง 23 ธ.ค. 2569)
+            if (DETAIL_PANELS[r.type]) {
+              setPanelRequest({ type: r.type, raw: r.raw })
               return
             }
             setDetail(null)
@@ -808,11 +863,14 @@ export default function ApprovalsPage() {
     },
   ]
 
+  const DetailPanel = panelRequest ? DETAIL_PANELS[panelRequest.type] : null
   const d = detail?.detail
   const isOwn = Boolean(detail?.employee?.is_own)
-  const canDecide = !isOwn && detail?.status === 'pending'
+  // ใบลา Intern ที่ยังรอหัวหน้าทีม: Backend ส่ง can_decide = false จึงไม่แสดงปุ่มตัดสิน (คำขอแก้เวลาไม่มีค่านี้)
+  const isOtherStep = !isOwn && Boolean(detail?.is_open) && detail?.can_decide === false
+  const canDecide = !isOwn && !isOtherStep && detail?.status === 'pending'
   const canReject =
-    !isOwn && Boolean(detail) && ['pending', 'need_reason'].includes(detail.status)
+    !isOwn && !isOtherStep && Boolean(detail) && ['pending', 'need_reason'].includes(detail.status)
 
   return (
     <div className="att-page">
@@ -870,44 +928,32 @@ export default function ApprovalsPage() {
                   ? t('approvals.gateReadyBadge')
                   : gateOverdue > 0
                     ? t('approvals.gateOverdueBadge', { count: gateOverdue })
-                    : t('approvals.gatePendingBadge', { count: gateTotal })
+                    : t('approvals.gatePendingBadge', { count: isAllDataReady ? tabAllCount : '…' })
               }
             />
           </div>
 
           {/* แสดงเฉพาะรายการที่มีคำขอค้างจริง (ซ่อนรายการที่เป็น 0) */}
-          {!gatePassed && (tabLeaveCount > 0 || tabTimeCount > 0 || gateOverdue > 0) && (
+          {!gatePassed && (requestTypes.some((item) => item.pending > 0) || gateOverdue > 0) && (
             <div className="apr-gate__grid">
-              {tabLeaveCount > 0 && (
-              <button
-                type="button"
-                className="apr-gate__item apr-gate__item--leave"
-                onClick={() => handleTabChange('leave')}
-              >
-                <span className="apr-gate__item-label">
-                  <span className="apr-dot apr-dot--leave" aria-hidden="true" />
-                  {t('approvals.kpiLeave')}
-                </span>
-                <span className="apr-gate__item-count">
-                  {t('approvals.gatePendingBadge', { count: tabLeaveCount })}
-                </span>
-              </button>
-              )}
-              {tabTimeCount > 0 && (
-              <button
-                type="button"
-                className="apr-gate__item apr-gate__item--time"
-                onClick={() => handleTabChange('time_correction')}
-              >
-                <span className="apr-gate__item-label">
-                  <span className="apr-dot apr-dot--time" aria-hidden="true" />
-                  {t('approvals.kpiTime')}
-                </span>
-                <span className="apr-gate__item-count">
-                  {t('approvals.gatePendingBadge', { count: tabTimeCount })}
-                </span>
-              </button>
-              )}
+              {requestTypes
+                .filter((item) => item.pending > 0)
+                .map((item) => (
+                  <button
+                    key={item.type}
+                    type="button"
+                    className={`apr-gate__item apr-gate__item--${item.tone}`}
+                    onClick={() => handleTabChange(item.type)}
+                  >
+                    <span className="apr-gate__item-label">
+                      <span className={`apr-dot apr-dot--${item.tone}`} aria-hidden="true" />
+                      {item.label}
+                    </span>
+                    <span className="apr-gate__item-count">
+                      {t('approvals.gatePendingBadge', { count: item.pending })}
+                    </span>
+                  </button>
+                ))}
               {gateOverdue > 0 && (
                 <div className="apr-gate__item apr-gate__item--overdue">
                   <span className="apr-gate__item-label">
@@ -946,51 +992,38 @@ export default function ApprovalsPage() {
         </section>
       )}
 
-      {meta && activeTab !== 'history' && activeTab !== 'asset' && activeTab !== 'early_leave' && activeTab !== 'resignation' && (
+      {meta && activeTab !== 'history' && activeTab !== 'asset' && activeTab !== 'early_leave' && activeTab !== 'resignation' && activeTab !== 'intern_leave' && (
         <section className="apr-prop-card" aria-label={t('approvals.propAria')}>
           <div className="apr-prop-head">
             <strong>{t('approvals.propTitle', { total: filterTotal })}</strong>
             <div className="apr-prop-legend">
-              <button
-                type="button"
-                className="apr-prop-btn"
-                onClick={() => handleTabChange('leave')}
-              >
-                <span className="apr-dot apr-dot--leave" />
-                {t('approvals.kpiLeave')} <strong>{leaveCount}</strong> ({leavePct}%)
-              </button>
-              <button
-                type="button"
-                className="apr-prop-btn"
-                onClick={() => handleTabChange('time_correction')}
-              >
-                <span className="apr-dot apr-dot--time" />
-                {t('approvals.kpiTime')} <strong>{timeCount}</strong> ({timePct}%)
-              </button>
+              {requestTypes.map((item) => (
+                <button
+                  key={item.type}
+                  type="button"
+                  className="apr-prop-btn"
+                  onClick={() => handleTabChange(item.type)}
+                >
+                  <span className={`apr-dot apr-dot--${item.tone}`} />
+                  {item.label} <strong>{item.count}</strong> ({item.pct}%)
+                </button>
+              ))}
             </div>
           </div>
           <div className="apr-bar">
             {filterTotal > 0 ? (
-              <>
-                {leaveCount > 0 && (
+              requestTypes
+                .filter((item) => item.count > 0)
+                .map((item) => (
                   <button
+                    key={item.type}
                     type="button"
-                    className="apr-seg apr-seg--leave"
-                    style={{ width: `${leavePct}%` }}
-                    title={`${t('approvals.kpiLeave')}: ${leaveCount} (${leavePct}%)`}
-                    onClick={() => handleTabChange('leave')}
+                    className={`apr-seg apr-seg--${item.tone}`}
+                    style={{ width: `${item.share}%` }}
+                    title={`${item.label}: ${item.count} (${item.pct}%)`}
+                    onClick={() => handleTabChange(item.type)}
                   />
-                )}
-                {timeCount > 0 && (
-                  <button
-                    type="button"
-                    className="apr-seg apr-seg--time"
-                    style={{ width: `${timePct}%` }}
-                    title={`${t('approvals.kpiTime')}: ${timeCount} (${timePct}%)`}
-                    onClick={() => handleTabChange('time_correction')}
-                  />
-                )}
-              </>
+                ))
             ) : (
               <div className="apr-seg apr-seg--clear" style={{ width: '100%' }} />
             )}
@@ -1019,6 +1052,16 @@ export default function ApprovalsPage() {
         >
           {t('approvals.tabLeave')}
           {meta && <span className="apr-tab__count">{isAllDataReady ? tabLeaveCount : '…'}</span>}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'intern_leave'}
+          className={`apr-tab ${activeTab === 'intern_leave' ? 'apr-tab--active' : ''}`}
+          onClick={() => handleTabChange('intern_leave')}
+        >
+          {t('approvals.intern.title')}
+          <span className="apr-tab__count">{internLoaded ? internAwaitingCount : '…'}</span>
         </button>
         <button
           type="button"
@@ -1080,6 +1123,10 @@ export default function ApprovalsPage() {
         ) : activeTab === 'resignation' ? (
           // คำขอลาออก (18 ธ.ค. 2569) · อนุมัติแล้วรีเฟรชตัวนับบนแท็บและเมนู
           <ResignationApprovalsPanel onChanged={() => setRefreshKey((k) => k + 1)} />
+        ) : activeTab === 'intern_leave' ? (
+          // ใบลานักศึกษาฝึกงาน (23 ธ.ค. 2569 ย้ายจากใต้ตารางมาเป็นแท็บ) · ตัดสินแล้วรีเฟรชตัวนับบนแท็บและเมนู
+          // ตัวเลขบนแท็บนับใบที่ค้างทุกขั้นจาก effect ด้านบน จึงไม่ส่ง onChanged (ซึ่งส่งเฉพาะจำนวนที่รอผู้ใช้คนนี้)
+          <InternLeaveApprovalsPanel onDecided={() => setRefreshKey((k) => k + 1)} />
         ) : (
           <DataTable
             columns={columns}
@@ -1128,8 +1175,17 @@ export default function ApprovalsPage() {
         )}
       </section>
 
-      {/* ใบลานักศึกษาฝึกงาน (Intern) กำกับไว้ด้านใต้ให้ Super admin ดูและอนุมัติได้เหมือนเดิม */}
-      <InternLeaveApprovalsPanel onChanged={handleInternChanged} />
+      {DetailPanel && (
+        <DetailPanel
+          key={`${panelRequest.type}-${panelRequest.raw.id}`}
+          request={panelRequest.raw}
+          onClose={closePanelRequest}
+          onChanged={(message) => {
+            setToast({ type: 'success', message })
+            setRefreshKey((k) => k + 1)
+          }}
+        />
+      )}
 
       {selected && (
         <div
@@ -1156,6 +1212,7 @@ export default function ApprovalsPage() {
                     <span className="apr-person__code">{detail.employee.employee_code}</span>
                   </p>
                 )}
+                {detail && <InternTag code={detail.employee.employee_code} />}
               </div>
             </div>
 
@@ -1202,9 +1259,11 @@ export default function ApprovalsPage() {
                       <div className="apr-leave-facts__row">
                         <dt>{t('approvals.leaveDatesLabel')}</dt>
                         <dd>
-                          {d.start_date === d.end_date
-                            ? formatDate(d.start_date)
-                            : `${formatDate(d.start_date)} – ${formatDate(d.end_date)}`}
+                          <strong>
+                            {d.start_date === d.end_date
+                              ? formatDate(d.start_date)
+                              : `${formatDate(d.start_date)} – ${formatDate(d.end_date)}`}
+                          </strong>
                         </dd>
                       </div>
                       <div className="apr-leave-facts__row">
@@ -1251,7 +1310,9 @@ export default function ApprovalsPage() {
                     <dl className="apr-leave-facts">
                       <div className="apr-leave-facts__row">
                         <dt>{t('approvals.workDateLabel')}</dt>
-                        <dd>{formatDate(d.work_date)}</dd>
+                        <dd>
+                          <strong>{formatDate(d.work_date)}</strong>
+                        </dd>
                       </div>
                       {/* แยกเข้างาน / ออกงาน: เวลาเดิม → ขอแก้เป็น (ไม่ขอแก้ช่องนั้น = คงเดิม) */}
                       {timeCorrectionParts(d).map((p) => (

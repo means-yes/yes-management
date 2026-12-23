@@ -96,6 +96,24 @@ class InternTest extends EmployeeTestCase
         $this->assertSame(Role::EMPLOYEE, $this->users['emp']->fresh()->roleCode());
     }
 
+    public function test_in38_people_list_marks_interns_for_name_label(): void
+    {
+        $flags = fn (string $key) => $this->as($key)->getJson('/api/v1/avatars')->assertOk()->collect('data')->pluck('is_intern', 'employee_id');
+
+        foreach (['sa', 'hr', 'lead', 'intern'] as $viewer) {
+            $rows = $flags($viewer);
+            $this->assertTrue($rows[$this->employeeId('intern')], $viewer);
+            $this->assertFalse($rows[$this->employeeId('lead')], $viewer);
+        }
+
+        // แถวเก่าที่ประเภทพนักงานไม่ตรงกับ role ของบัญชียังมีป้าย (เกณฑ์เดียวกับรายชื่อพนักงาน)
+        Employment::where('employee_id', $this->employeeId('intern'))->update(['employee_type' => 'permanent']);
+        Employment::where('employee_id', $this->employeeId('emp'))->update(['employee_type' => Employment::INTERN]);
+        $rows = $flags('hr');
+        $this->assertTrue($rows[$this->employeeId('intern')]);
+        $this->assertTrue($rows[$this->employeeId('emp')]);
+    }
+
     public function test_in2_intern_form_hides_fields_defaults_end_date_and_skips_probation(): void
     {
         $id = $this->as('hr')->postJson('/api/v1/employees', $this->internPayload())->assertCreated()->json('data.id');

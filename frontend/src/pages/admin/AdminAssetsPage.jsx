@@ -18,6 +18,7 @@ import {
   DataTable,
   DateInput,
   EmployeeAvatar,
+  InternTag,
   ErrorMessage,
   FormModal,
   StatusBadge,
@@ -684,6 +685,7 @@ export default function AdminAssetsPage() {
               <EmployeeAvatar code={r.holder_employee_code} name={r.holder_name} size="sm" />
               {r.holder_employee_code ?`${r.holder_employee_code} ` : ""}
               {r.holder_name}
+              <InternTag code={r.holder_employee_code} />
             </strong>
           ) : (
             <span className="ast-muted">{t('assets.admin.inStockAvailable')}</span>
@@ -1377,6 +1379,7 @@ export default function AdminAssetsPage() {
                 {qrAsset.warranty_expires_at
                   ? t("assets.admin.warrantyPart", { date: formatDate(qrAsset.warranty_expires_at) })
                   : ""}
+                {qrAsset.holder_name && <InternTag code={qrAsset.holder_employee_code} />}
               </p>
             </div>
             <div className="ast-form-foot">

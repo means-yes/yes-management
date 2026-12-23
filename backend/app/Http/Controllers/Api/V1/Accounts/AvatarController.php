@@ -47,12 +47,14 @@ class AvatarController extends Controller
                 ->orWhereHas('org', fn (Builder $org) => $org->whereIn('team_id', $teamIds)));
         }
 
-        return ['data' => $query->with(['profile', 'user.avatar'])->orderBy('id')->get()->map(fn (Employee $e) => [
+        return ['data' => $query->with(['profile', 'user.avatar', 'user.role', 'employment'])->orderBy('id')->get()->map(fn (Employee $e) => [
             'employee_id' => $e->id,
             'employee_code' => $e->employee_code,
             'first_name_th' => $e->profile?->first_name_th,
             'first_name_en' => $e->profile?->first_name_en,
             'avatar_url' => $e->user?->avatar?->url(),
+            // ป้ายนักศึกษาฝึกงานใต้ชื่อในทุกหน้า (test-plan IN38)
+            'is_intern' => $e->hasInternLabel(),
         ])->all()];
     }
 

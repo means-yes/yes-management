@@ -23,6 +23,14 @@ export function formatDate(ymd) {
   })
 }
 
+/** วันที่และเวลาจาก ISO ของ Backend เช่น 23/12/2569 09:30 (ไม่มีเวลาแสดงเฉพาะวันที่) */
+export function formatDateTime(value) {
+  if (!value || typeof value !== 'string') return '-'
+  const timeMatch = value.match(/[T ](\d{2}:\d{2})/)
+  const dateText = formatDate(value.slice(0, 10))
+  return timeMatch ? `${dateText} ${timeMatch[1]}` : dateText
+}
+
 export function bangkokToday() {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' })
 }

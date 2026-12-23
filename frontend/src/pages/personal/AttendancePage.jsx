@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   cancelTimeCorrection,
   getServerTime,
@@ -10,6 +10,7 @@ import {
 } from '../../api/attendance.js'
 import CheckInCard from '../../components/attendance/CheckInCard.jsx'
 import EarlyLeaveRequestsSection from '../../components/attendance/EarlyLeaveRequestsSection.jsx'
+import useScrollToHash from '../../hooks/useScrollToHash.js'
 import TimeCorrectionModal from '../../components/attendance/TimeCorrectionModal.jsx'
 import CalendarIcon from '../../components/calendar/CalendarIcon.jsx'
 import UpcomingEventsBanner from '../../components/calendar/UpcomingEventsBanner.jsx'
@@ -136,7 +137,9 @@ export default function AttendancePage() {
   const [cancelTarget, setCancelTarget] = useState(null)
   const [canceling, setCanceling] = useState(false)
   const [successBanner, setSuccessBanner] = useState('')
-  const [reqTab, setReqTab] = useState('correction')
+  // ลิงก์ /attendance#early-leave จากแจ้งเตือนส่วนตัวเปิดแท็บออกก่อนเวลาบน Mobile
+  const [reqTab, setReqTab] = useState(useLocation().hash === '#early-leave' ? 'earlyLeave' : 'correction')
+  useScrollToHash(!loadingToday && !loadingCorrections)
   const [earlyLeavePendingCount, setEarlyLeavePendingCount] = useState(0)
   const earlyLeaveRef = useRef(null)
 
@@ -806,6 +809,7 @@ export default function AttendancePage() {
 
         {/* Time Correction Requests */}
         <section
+          id="time-corrections"
           className={`att-card att-req-panel ${reqTab === 'correction' ? 'is-active' : ''}`}
           aria-label={t('attendance.tabCorrections')}
         >

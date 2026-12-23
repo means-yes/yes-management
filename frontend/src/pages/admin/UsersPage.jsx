@@ -11,6 +11,7 @@ import { listCompanies } from '../../api/organization.js'
 import { ConfirmDialog,
   DataTable,
   EmployeeAvatar,
+  InternTag,
   ErrorMessage,
   FormField,
   StatusBadge,
@@ -204,6 +205,7 @@ function PrivilegedRoleModal({ users, loadingUsers, initialUserId, onClose, onSa
                           <span className="priv-option__name">
                             <EmployeeAvatar code={account.employee_code} name={account.full_name || account.email} size="sm" />
                             {account.full_name || account.email}
+                            <InternTag code={account.employee_code} />
                           </span>
                           <span className="priv-option__meta">
                             {[account.employee_code, account.email, account.company_name || t('users.privModal.noCompany')]
@@ -224,6 +226,7 @@ function PrivilegedRoleModal({ users, loadingUsers, initialUserId, onClose, onSa
                     <strong>
                       <EmployeeAvatar code={selectedAccount.employee_code} name={selectedAccount.full_name || selectedAccount.email} size="sm" />
                       {selectedAccount.full_name || selectedAccount.email}
+                      <InternTag code={selectedAccount.employee_code} />
                     </strong>
                     <span>
                       {selectedAccount.employee_code} · {ROLE_LABELS[selectedAccount.role] || selectedAccount.role}
@@ -551,6 +554,7 @@ export default function UsersPage() {
             <div className="user-cell__name">
               <span className="mono">{row.employee_code}</span> · {row.full_name}
             </div>
+            <InternTag code={row.employee_code} />
             <div className="user-cell__sub">{row.email}</div>
           </div>
         </div>

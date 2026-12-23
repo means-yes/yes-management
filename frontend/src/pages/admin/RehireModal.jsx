@@ -7,7 +7,7 @@ import {
   rehireEmployee,
 } from '../../api/employees.js'
 import { getSystemSettings } from '../../api/settings.js'
-import { DateInput, EmployeeAvatar, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
+import { DateInput, EmployeeAvatar, ErrorMessage, FormField, InternTag, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 
@@ -192,6 +192,7 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
             <p className="emp-modal-sub">
               <EmployeeAvatar code={employee.employee_code} name={employee.full_name_th} size="sm" />
               {t('employees.rehire.sub', { name: employee.full_name_th })}
+              <InternTag code={employee.employee_code} />
             </p>
           </div>
         </div>

@@ -168,6 +168,11 @@ export const internLeavesApi = {
     if (isDevMockEnabled) return { data: [], meta: { total: 0, awaiting_me_count: 0 } }
     return api.get(`/v1/approvals/intern-leaves${qs(params)}`)
   },
+  // ใบที่ยังค้างทุกขั้น (pending + need_reason) เกณฑ์เดียวกับ meta.gate.leave ของกล่องรออนุมัติ
+  listOpen: async () => {
+    const res = await internLeavesApi.list({ status: 'all' })
+    return { ...res, data: (res?.data ?? []).filter((r) => r.is_open) }
+  },
   show: (id) => api.get(`/v1/approvals/intern-leaves/${id}`),
   approve: (id, comment) => api.post(`/v1/approvals/intern-leaves/${id}/approve`, { comment: comment || null }),
   reject: (id, comment) => api.post(`/v1/approvals/intern-leaves/${id}/reject`, { comment }),

@@ -20,6 +20,7 @@ import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 import LeaveRequestForm from '../../components/leave/LeaveRequestForm.jsx'
 import TeamLeaveCalendar from '../../components/leave/TeamLeaveCalendar.jsx'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useScrollToHash from '../../hooks/useScrollToHash.js'
 import { formatDate } from '../attendanceFormat.js'
 import '../../components/leave/leave-quota.css'
 
@@ -139,6 +140,8 @@ export default function LeavePage() {
       cancelled = true
     }
   }, [filterYear, filterStatus, leavesReloadTick])
+
+  useScrollToHash(Boolean(quotaPayload) && leaveTypes.length > 0 && !leavesLoading)
 
   const handleQuotaDataLoaded = useCallback((payload) => {
     setQuotaPayload(payload)
@@ -353,10 +356,6 @@ export default function LeavePage() {
   return (
     <div className="page-stack">
       <div className="lq-page-head">
-        <div>
-          <h2 className="lq-page-head__title">{t('leave.page.title')}</h2>
-          <p className="lq-page-head__sub">{t('leave.page.sub')}</p>
-        </div>
         <div className="lq-toolbar__controls">
           <button
             type="button"
@@ -411,7 +410,7 @@ export default function LeavePage() {
         />
       )}
 
-      <section className="card card-stack" aria-label={t('leave.page.historyTitle')}>
+      <section id="leave-history" className="card card-stack" aria-label={t('leave.page.historyTitle')}>
         <div className="lq-toolbar">
           <div className="lq-toolbar__title-group">
             <h3 className="lq-toolbar__title">{t('leave.page.historyTitle')}</h3>

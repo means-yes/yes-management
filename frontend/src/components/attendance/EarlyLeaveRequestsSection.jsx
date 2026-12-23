@@ -131,7 +131,7 @@ const EarlyLeaveRequestsSection = forwardRef(function EarlyLeaveRequestsSection(
   )
 
   return (
-    <section className={`att-card ${className}`.trim()} aria-label={t('earlyLeave.sectionTitle')}>
+    <section id="early-leave" className={`att-card ${className}`.trim()} aria-label={t('earlyLeave.sectionTitle')}>
       <div className="att-card__header att-req-desktop-head">
         <div>
           <h2 className="att-card__title">
