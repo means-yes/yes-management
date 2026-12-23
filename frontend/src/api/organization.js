@@ -170,10 +170,23 @@ export async function createCompany(payload) {
       address: payload.address.trim(),
       phone: payload.phone.trim(),
       email: payload.email?.trim() || null,
+      email_primary_color: payload.email_primary_color?.trim() || null,
+      logo_url: payload.logo ? URL.createObjectURL(payload.logo) : null,
       employees_count: 0,
     }
     mockCompanies = [...mockCompanies, created]
     return { data: { ...created }, message: 'เพิ่มข้อมูลบริษัทและสาขาเรียบร้อยแล้ว' }
+  }
+  if (payload.logo instanceof File) {
+    const fd = new FormData()
+    fd.append('name', payload.name.trim())
+    fd.append('branch', payload.branch.trim())
+    fd.append('phone', payload.phone.trim())
+    fd.append('address', payload.address.trim())
+    if (payload.email?.trim()) fd.append('email', payload.email.trim())
+    if (payload.email_primary_color?.trim()) fd.append('email_primary_color', payload.email_primary_color.trim())
+    fd.append('logo', payload.logo)
+    return api.post('/v1/companies', fd)
   }
   return api.post('/v1/companies', payload)
 }
@@ -207,9 +220,27 @@ export async function updateCompany(id, payload) {
       address: payload.address.trim(),
       phone: payload.phone.trim(),
       email: payload.email?.trim() || null,
+      email_primary_color: payload.email_primary_color?.trim() || null,
+      logo_url: payload.remove_logo
+        ? null
+        : payload.logo
+          ? URL.createObjectURL(payload.logo)
+          : (exists.logo_url ?? null),
     }
     mockCompanies = mockCompanies.map((c) => (c.id === Number(id) ? updated : c))
     return { data: { ...updated }, message: 'แก้ไขข้อมูลบริษัทและสาขาเรียบร้อยแล้ว' }
+  }
+  if (payload.logo instanceof File) {
+    const fd = new FormData()
+    fd.append('_method', 'PUT')
+    fd.append('name', payload.name.trim())
+    fd.append('branch', payload.branch.trim())
+    fd.append('phone', payload.phone.trim())
+    fd.append('address', payload.address.trim())
+    if (payload.email?.trim()) fd.append('email', payload.email.trim())
+    if (payload.email_primary_color?.trim()) fd.append('email_primary_color', payload.email_primary_color.trim())
+    fd.append('logo', payload.logo)
+    return api.post(`/v1/companies/${id}`, fd)
   }
   return api.put(`/v1/companies/${id}`, payload)
 }

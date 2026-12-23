@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createCompany, deleteCompany, updateCompany } from '../../../api/organization.js'
 import { ROLES } from '../../../config/navigation.js'
 import { useAuth } from '../../../contexts/authContextValue.js'
@@ -14,7 +14,17 @@ import OrgFormDialog from './OrgFormDialog.jsx'
 import '../organization.css'
 import '../users.css'
 
-const EMPTY_FORM = { name: '', branch: '', phone: '', email: '', address: '' }
+const EMPTY_FORM = {
+  name: '',
+  branch: '',
+  phone: '',
+  email: '',
+  address: '',
+  email_primary_color: '',
+}
+const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg']
+const MAX_LOGO_BYTES = 2 * 1024 * 1024
+const DEFAULT_PREVIEW_COLOR = '#F11712'
 
 /**
  * แท็บ 1: บริษัทและสาขา (COMPANY — ORG-01) อิงจาก organization.html
@@ -33,14 +43,70 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
   const [error, setError] = useState(null)
   const [formError, setFormError] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [logoFile, setLogoFile] = useState(null)
+  const [logoPreview, setLogoPreview] = useState('')
+  const [removeLogo, setRemoveLogo] = useState(false)
+  const [logoError, setLogoError] = useState('')
+  const logoInputRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (logoPreview && logoPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(logoPreview)
+      }
+    }
+  }, [logoPreview])
 
   const datalistId = useId()
   const uniqueCompanyNames = [...new Set(companies.map((c) => c.name))]
   const fieldErrors = formError?.errors || {}
+  const activePreviewColor = /^#[0-9A-Fa-f]{6}$/.test(form.email_primary_color)
+    ? form.email_primary_color
+    : DEFAULT_PREVIEW_COLOR
+  const previewBrandName = form.name.trim() || t('organization.companyNamePlaceholder')
+
+  function resetLogoState(nextUrl = '') {
+    if (logoPreview && logoPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(logoPreview)
+    }
+    setLogoFile(null)
+    setLogoPreview(nextUrl)
+    setRemoveLogo(false)
+    setLogoError('')
+    if (logoInputRef.current) logoInputRef.current.value = ''
+  }
+
+  function handleLogoChange(event) {
+    const file = event.target.files?.[0] || null
+    if (!file) return
+    if (!ALLOWED_LOGO_TYPES.includes(file.type)) {
+      setLogoError(t('organization.logoErrType'))
+      event.target.value = ''
+      return
+    }
+    if (file.size > MAX_LOGO_BYTES) {
+      setLogoError(t('organization.logoErrSize'))
+      event.target.value = ''
+      return
+    }
+    if (logoPreview && logoPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(logoPreview)
+    }
+    setLogoFile(file)
+    setLogoPreview(URL.createObjectURL(file))
+    setRemoveLogo(false)
+    setLogoError('')
+  }
+
+  function handleRemoveLogo() {
+    resetLogoState('')
+    setRemoveLogo(true)
+  }
 
   function openCreate() {
     setEditingId(null)
     setForm(EMPTY_FORM)
+    resetLogoState('')
     setFormError(null)
     setFormOpen(true)
   }
@@ -53,7 +119,9 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
       phone: company.phone || '',
       email: company.email || '',
       address: company.address || '',
+      email_primary_color: company.email_primary_color || '',
     })
+    resetLogoState(company.logo_url || '')
     setFormError(null)
     setFormOpen(true)
   }
@@ -62,6 +130,7 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
     setFormOpen(false)
     setEditingId(null)
     setForm(EMPTY_FORM)
+    resetLogoState('')
     setFormError(null)
   }
 
@@ -70,7 +139,13 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
     setSaving(true)
     setFormError(null)
     try {
-      const payload = { ...form, email: form.email.trim() || null }
+      const payload = {
+        ...form,
+        email: form.email.trim() || null,
+        email_primary_color: form.email_primary_color.trim() || null,
+        ...(logoFile ? { logo: logoFile } : {}),
+        ...(removeLogo ? { remove_logo: true } : {}),
+      }
       const response = editingId
         ? await updateCompany(editingId, payload)
         : await createCompany(payload)
@@ -278,6 +353,106 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
                   aria-invalid={Boolean(fieldErrors.address)}
                 />
               </FormField>
+            </div>
+
+            <div className="org-branding-block">
+              <h3 className="org-branding-block__title">{t('organization.brandingSectionTitle')}</h3>
+              <div className="org-branding-grid">
+                <FormField
+                  label={t('organization.logoLabel')}
+                  htmlFor="cf-logo"
+                  helperText={t('organization.logoHelper')}
+                  error={logoError || fieldErrors.logo}
+                >
+                  <input
+                    ref={logoInputRef}
+                    id="cf-logo"
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    className="input-control"
+                    disabled={saving}
+                    onChange={handleLogoChange}
+                  />
+                  {logoPreview && (
+                    <div className="org-logo-preview">
+                      <img src={logoPreview} alt={previewBrandName} className="org-logo-preview__img" />
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        disabled={saving}
+                        onClick={handleRemoveLogo}
+                      >
+                        {t('organization.logoRemoveBtn')}
+                      </button>
+                    </div>
+                  )}
+                </FormField>
+
+                <FormField
+                  label={t('organization.emailColorLabel')}
+                  htmlFor="cf-email-color"
+                  helperText={t('organization.emailColorHelper')}
+                  error={fieldErrors.email_primary_color}
+                >
+                  <div className="org-color-row">
+                    <input
+                      type="color"
+                      aria-label={t('organization.emailColorLabel')}
+                      className="org-color-picker"
+                      value={activePreviewColor}
+                      disabled={saving}
+                      onChange={(event) =>
+                        setForm((prev) => ({ ...prev, email_primary_color: event.target.value }))
+                      }
+                    />
+                    <input
+                      id="cf-email-color"
+                      type="text"
+                      className="input-control"
+                      value={form.email_primary_color}
+                      placeholder={DEFAULT_PREVIEW_COLOR}
+                      disabled={saving}
+                      onChange={(event) =>
+                        setForm((prev) => ({ ...prev, email_primary_color: event.target.value }))
+                      }
+                    />
+                  </div>
+                </FormField>
+              </div>
+
+              <div className="org-email-preview" aria-label={t('organization.emailPreviewLabel')}>
+                <div
+                  className="org-email-preview__hero"
+                  style={{ backgroundColor: activePreviewColor }}
+                >
+                  {logoPreview ? (
+                    <img src={logoPreview} alt={previewBrandName} className="org-email-preview__logo" />
+                  ) : (
+                    <span className="org-email-preview__hero-title">{previewBrandName}</span>
+                  )}
+                </div>
+                <div className="org-email-preview__strip">
+                  EMAIL VERIFICATION &bull; ยืนยันตัวตน
+                </div>
+                <div className="org-email-preview__body">
+                  <strong>{t('organization.emailPreviewGreeting')}</strong>
+                  <p>{t('organization.emailPreviewBody')}</p>
+                  <div className="org-email-preview__cta-wrap">
+                    <span
+                      className="org-email-preview__btn"
+                      style={{ backgroundColor: activePreviewColor }}
+                    >
+                      {t('organization.emailPreviewBtn')}
+                    </span>
+                  </div>
+                  <div className="org-email-preview__note">
+                    {t('organization.emailPreviewFooter')}
+                  </div>
+                </div>
+                <div className="org-email-preview__foot">
+                  &copy; {new Date().getFullYear()} {previewBrandName}. All rights reserved.
+                </div>
+              </div>
             </div>
           </div>
 

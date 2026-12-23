@@ -994,9 +994,7 @@ export default function CheckInCard({
                 disabled={checkOutSec > 0}
                 onClick={handleCheckOut}
               >
-                {checkOutSec > 0
-                  ? `${t('checkInCard.checkOutConfirmBtn')} (${checkOutSec})`
-                  : t('checkInCard.checkOutConfirmBtn')}
+                {t('checkInCard.checkOutConfirmBtn')}
               </button>
             </div>
           </div>
