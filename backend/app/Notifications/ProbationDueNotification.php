@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Probation;
+use App\Support\Mail\BrandedMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -30,7 +31,7 @@ class ProbationDueNotification extends Notification implements ShouldQueue
         $stage = $this->probation->stage === Probation::STAGE_PRE ? 'ช่วงทดลองแรก' : 'การทดลองงาน';
         $endDate = $this->probation->end_date->format('d/m/Y');
 
-        return (new MailMessage)
+        return BrandedMail::for($employee->org?->company)
             ->subject("แจ้งเตือนครบกำหนด{$stage} {$employee->employee_code}")
             ->greeting('เรียน ฝ่ายบุคคล')
             ->line("พนักงาน {$employee->employee_code} {$employee->displayName()} จะครบกำหนด{$stage} ({$this->probation->days} วัน) ในวันที่ {$endDate}")

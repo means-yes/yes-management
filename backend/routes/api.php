@@ -84,6 +84,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
         Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
         Route::get('/companies/{company}', [CompanyController::class, 'show'])->whereNumber('company')->name('companies.show');
+        Route::get('/companies/{company}/logo', [CompanyController::class, 'logo'])->whereNumber('company')->name('companies.logo');
         Route::get('/positions', [PositionController::class, 'index'])->name('positions.index');
         Route::get('/teams', [TeamController::class, 'index'])->name('teams.index');
         Route::get('/office-locations', [OfficeLocationController::class, 'index'])->name('office-locations.index');

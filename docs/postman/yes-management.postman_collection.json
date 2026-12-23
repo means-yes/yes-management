@@ -3247,6 +3247,115 @@
           ]
         },
         {
+          "name": "บริษัท: ตั้งโลโก้และสีหลักของอีเมล",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/3",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "3"
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · มีไฟล์ต้องส่ง POST แบบ multipart พร้อม _method=PUT · logo เป็น PNG หรือ JPG ไม่เกิน 2 MB · ลบโลโก้ส่ง remove_logo=1 โดยไม่ส่ง logo · ผลลัพธ์มี email_primary_color และ logo_url",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "_method",
+                  "value": "PUT",
+                  "type": "text"
+                },
+                {
+                  "key": "name",
+                  "value": "บริษัท ตัวอย่าง หนึ่ง จำกัด",
+                  "type": "text"
+                },
+                {
+                  "key": "branch",
+                  "value": "สาขารัชดา",
+                  "type": "text"
+                },
+                {
+                  "key": "address",
+                  "value": "55 อาคารตัวอย่าง ถนนตัวอย่าง กรุงเทพฯ 10310",
+                  "type": "text"
+                },
+                {
+                  "key": "phone",
+                  "value": "02-000-1150",
+                  "type": "text"
+                },
+                {
+                  "key": "email_primary_color",
+                  "value": "#0A7D55",
+                  "type": "text"
+                },
+                {
+                  "key": "logo",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "บริษัท: เปิดโลโก้",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/3/logo",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "3",
+                "logo"
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน บริษัทอื่นได้ 404) · ยังไม่ตั้งโลโก้ได้ 404 COMPANY_LOGO_NOT_FOUND"
+          },
+          "response": []
+        },
+        {
           "name": "บริษัท: ลบ",
           "request": {
             "method": "DELETE",

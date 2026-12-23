@@ -237,8 +237,9 @@ export async function updateCompany(id, payload) {
     fd.append('branch', payload.branch.trim())
     fd.append('phone', payload.phone.trim())
     fd.append('address', payload.address.trim())
-    if (payload.email?.trim()) fd.append('email', payload.email.trim())
-    if (payload.email_primary_color?.trim()) fd.append('email_primary_color', payload.email_primary_color.trim())
+    // ส่งค่าว่างไปด้วยเพื่อล้างค่าเดิม เพราะ Backend ถือว่าช่องที่ไม่ส่งมาคือคงค่าเดิม
+    fd.append('email', payload.email?.trim() ?? '')
+    fd.append('email_primary_color', payload.email_primary_color?.trim() ?? '')
     fd.append('logo', payload.logo)
     return api.post(`/v1/companies/${id}`, fd)
   }

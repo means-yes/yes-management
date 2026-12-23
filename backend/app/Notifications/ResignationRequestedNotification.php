@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\ResignationRequest;
 use App\Support\Employees\EmployeeOptions;
+use App\Support\Mail\BrandedMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -27,7 +28,7 @@ class ResignationRequestedNotification extends Notification implements ShouldQue
         $employee = $this->request->employee;
         $reason = EmployeeOptions::label(EmployeeOptions::END_REASONS, $this->request->end_reason) ?? $this->request->end_reason;
 
-        return (new MailMessage)
+        return BrandedMail::for($employee->org?->company)
             ->subject("คำขอลาออกรออนุมัติ {$employee->employee_code}")
             ->greeting('เรียน ผู้บริหาร')
             ->line("มีคำขอลาออกของพนักงาน {$employee->employee_code} {$employee->displayName()} รอการพิจารณาอนุมัติ")

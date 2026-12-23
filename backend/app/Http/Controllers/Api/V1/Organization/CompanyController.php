@@ -2,17 +2,23 @@
 
 namespace App\Http\Controllers\Api\V1\Organization;
 
+use App\Exceptions\ApiException;
 use App\Http\Requests\Organization\CompanyRequest;
 use App\Http\Resources\Organization\CompanyResource;
 use App\Models\Asset;
 use App\Models\Company;
+use App\Models\CompanyLogo;
 use App\Models\Employment;
 use App\Models\EmploymentPeriod;
 use App\Models\HolidayCalendar;
+use App\Support\AuditTrail;
+use App\Support\Organization\LogoImage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
 
 /** บริษัท / branch (Feature 2) · Super admin เพิ่มบริษัทใหม่ได้เอง */
 class CompanyController extends OrganizationController
@@ -21,6 +27,7 @@ class CompanyController extends OrganizationController
     {
         $companies = Company::query()
             ->visibleTo($request->user())
+            ->with('logo')
             ->withCount('employeeOrgs')
             ->orderBy('id')
             ->get();
@@ -35,11 +42,29 @@ class CompanyController extends OrganizationController
         );
     }
 
+    /** ตัวรูปโลโก้สำหรับแสดงในหน้าองค์กร · ในอีเมลฝังตัวรูปไปด้วย ไม่ใช้ URL นี้ (BrandedMail) */
+    public function logo(Request $request, int $company): Response
+    {
+        $target = Company::query()->visibleTo($request->user())->findOrFail($company);
+        $logo = CompanyLogo::firstWhere('company_id', $target->id);
+        if ($logo === null) {
+            throw new ApiException(404, 'COMPANY_LOGO_NOT_FOUND', 'ไม่พบโลโก้บริษัท');
+        }
+
+        return response($logo->content, 200, [
+            'Content-Type' => $logo->mime,
+            'Cache-Control' => 'no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public function store(CompanyRequest $request): JsonResponse
     {
-        $company = DB::transaction(function () use ($request) {
-            $company = Company::create($request->validated());
+        $image = $this->logoImage($request);
+        $company = DB::transaction(function () use ($request, $image) {
+            $company = Company::create($request->safe()->except(['logo', 'remove_logo']));
             $this->auditCreated($request->user(), $company);
+            $this->saveLogo($request, $company, $image);
 
             return $company;
         });
@@ -53,14 +78,53 @@ class CompanyController extends OrganizationController
     {
         $target = Company::query()->visibleTo($request->user())->findOrFail($company);
 
-        DB::transaction(function () use ($request, $target) {
-            $target->fill($request->validated());
+        $image = $this->logoImage($request);
+        DB::transaction(function () use ($request, $target, $image) {
+            $target->fill($request->safe()->except(['logo', 'remove_logo']));
             $this->auditUpdating($request->user(), $target);
             $target->save();
+            $this->saveLogo($request, $target, $image);
         });
 
         return (new CompanyResource($target->loadCount('employeeOrgs')))
             ->additional(['message' => 'แก้ไขข้อมูลบริษัทและสาขาเรียบร้อยแล้ว']);
+    }
+
+    /** @return array{mime: string, content: string}|null ไม่ได้ส่งโลโก้มา = null */
+    private function logoImage(CompanyRequest $request): ?array
+    {
+        $file = $request->file('logo');
+        if ($file === null) {
+            return null;
+        }
+
+        return LogoImage::normalize($file->get())
+            ?? throw $this->invalid(['logo' => [CompanyRequest::LOGO_TYPE_MESSAGE]]);
+    }
+
+    /**
+     * ตั้งหรือลบโลโก้ · ไม่ส่งทั้งโลโก้และ remove_logo = คงโลโก้เดิม · ส่งมาทั้งคู่ถือว่าเปลี่ยนโลโก้
+     * AUDIT_LOG เก็บเฉพาะ version ไม่เก็บตัวรูป
+     *
+     * @param  array{mime: string, content: string}|null  $image
+     */
+    private function saveLogo(CompanyRequest $request, Company $company, ?array $image): void
+    {
+        $old = $company->logo()->first()?->version;
+        if ($image === null && ($old === null || ! $request->boolean('remove_logo'))) {
+            return;
+        }
+
+        $new = $image !== null ? Str::random(16) : null;
+        if ($image !== null) {
+            CompanyLogo::updateOrCreate(['company_id' => $company->id], ['version' => $new, ...$image]);
+        } else {
+            CompanyLogo::where('company_id', $company->id)->delete();
+        }
+        $company->unsetRelation('logo');
+
+        AuditTrail::record($request->user(), AuditTrail::UPDATE, $this->auditTable(), $company->id,
+            ['name' => $company->name, 'logo' => $old], ['name' => $company->name, 'logo' => $new], $company->id);
     }
 
     /**
@@ -105,6 +169,6 @@ class CompanyController extends OrganizationController
 
     protected function auditFields(): array
     {
-        return ['name', 'branch', 'address', 'phone', 'email'];
+        return ['name', 'branch', 'address', 'phone', 'email', 'email_primary_color'];
     }
 }
