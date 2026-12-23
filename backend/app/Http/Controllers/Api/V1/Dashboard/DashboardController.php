@@ -30,7 +30,8 @@ class DashboardController extends Controller
 {
     private const CHART_SCOPES = ['all', 'team', 'person'];
 
-    private const PERIODS = [3, 6, 9, 12];
+    /** 1 = รายวันของเดือนของวันที่ดู · ค่าอื่น = รายเดือนย้อนหลัง (DashboardData::history) */
+    private const PERIODS = [1, 3, 6, 9, 12];
 
     /** all = ทุกคน · permanent = ไม่ใช่นักศึกษาฝึกงาน · intern = นักศึกษาฝึกงาน (Employee::scopeInEmployeeGroup) */
     private const EMPLOYEE_GROUPS = ['all', 'permanent', 'intern'];
@@ -87,6 +88,8 @@ class DashboardController extends Controller
             'company_ids.*' => ['integer', 'distinct'],
             'date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now()->toDateString()],
             'team_id' => ['nullable', 'integer'],
+            // กรองเฉพาะกราฟอัตราการมาทำงาน ส่วนอื่นของหน้าไม่เปลี่ยน (23 ธ.ค. 2569 · test-plan HD4)
+            'chart_team_id' => ['nullable', 'integer'],
             'employee_id' => ['nullable', 'integer'],
             'period_months' => ['nullable', 'integer', Rule::in(self::PERIODS)],
             'chart_scope' => ['nullable', Rule::in(self::CHART_SCOPES)],
@@ -96,9 +99,9 @@ class DashboardController extends Controller
             'employee_group' => ['nullable', Rule::in(self::EMPLOYEE_GROUPS)],
         ], [
             'employee_group.in' => 'กลุ่มพนักงานต้องเป็น all, permanent หรือ intern',
-            'period_months.in' => 'ช่วงย้อนหลังต้องเป็น 3, 6, 9 หรือ 12 เดือน',
+            'period_months.in' => 'ช่วงย้อนหลังต้องเป็น 1, 3, 6, 9 หรือ 12 เดือน',
             'chart_scope.in' => 'รูปแบบกราฟต้องเป็น all, team หรือ person',
-            'status_filter.in' => 'สถานะต้องเป็น on_time, late, absent_half_morning, on_leave หรือ not_checked_in',
+            'status_filter.in' => 'สถานะต้องเป็น on_time, late, absent_half_morning, on_leave, not_checked_in หรือ not_required',
             '*.integer' => 'รหัสที่ระบุต้องเป็นตัวเลข',
             'include_resigned.boolean' => 'ค่ารวมผู้ลาออกต้องเป็น true หรือ false',
             'company_ids.*' => 'รายการบริษัทต้องเป็นรหัสบริษัทที่ไม่ซ้ำกัน',
@@ -114,6 +117,7 @@ class DashboardController extends Controller
         // null = SA ดูทุกบริษัท
         $selected = $this->resolveCompanies($actor, array_values(array_unique($requested)));
         $teamId = $this->resolveTeam($actor, $selected, isset($data['team_id']) ? (int) $data['team_id'] : null);
+        $chartTeamId = $this->resolveTeam($actor, $selected, isset($data['chart_team_id']) ? (int) $data['chart_team_id'] : null);
 
         $group = $data['employee_group'] ?? 'all';
         $scope = fn () => Employee::query()->visibleTo($actor)
@@ -137,7 +141,7 @@ class DashboardController extends Controller
         $ruleSetting = $settings->get($ruleCompany);
         $companyId = $selected !== null && count($selected) === 1 ? $selected[0] : null;
 
-        $months = (int) ($data['period_months'] ?? 6);
+        $months = (int) ($data['period_months'] ?? 1);
         $chartScope = $data['chart_scope'] ?? ($isLead ? 'team' : 'all');
 
         return ['data' => [
@@ -176,15 +180,15 @@ class DashboardController extends Controller
                 'employees' => ($statusFilter === 'ALL' ? $rows : $rows->where('status', $statusFilter))->values()->all(),
             ],
             'history' => DashboardData::history(
-                $this->historyEmployeeIds($actor, $scope, $chartScope, $teamId, isset($data['employee_id']) ? (int) $data['employee_id'] : null, $request->boolean('include_resigned')),
-                $now,
+                $this->historyEmployeeIds($actor, $scope, $chartScope, $teamId, $chartTeamId, isset($data['employee_id']) ? (int) $data['employee_id'] : null, $request->boolean('include_resigned')),
+                $asOf,
                 $months,
             ),
             // สรุปอันดับการเข้างานรายวัน รายสัปดาห์ รายเดือน ที่สิ้นสุดวันที่เลือก (18 ธ.ค. 2569)
             'attendance_ranking' => DashboardData::attendanceRanking($employeesOnDate, $asOf),
-            // เฝ้าระวังการสายนับสายของปีปฏิทินของวันที่เลือก
-            'watchlist' => DashboardData::watchlist($employeesOnDate, $asOf->year, $settings),
-            'upcoming_events' => DashboardData::upcomingEvents($companyIds, $employees, $now),
+            // เฝ้าระวังการสายนับสายตั้งแต่ต้นปีปฏิทินถึงวันที่เลือก (23 ธ.ค. 2569 · test-plan HD3)
+            'watchlist' => DashboardData::watchlist($employeesOnDate, $asOf, $settings),
+            'upcoming_items' => DashboardData::upcomingItems($companyIds, $employees, $now),
             'leave_quotas' => DashboardData::leaveQuotas($employees, $now->year),
             // ภาพรวมบุคลากรเฉพาะ HR, Admin, Super admin และไม่กรองตามทีม
             'workforce' => $isLead ? null : DashboardData::workforce(Employee::query()->visibleTo($actor)
@@ -239,7 +243,7 @@ class DashboardController extends Controller
      *
      * @return list<int>
      */
-    private function historyEmployeeIds(User $actor, \Closure $scope, string $chartScope, ?int $teamId, ?int $employeeId, bool $includeResigned): array
+    private function historyEmployeeIds(User $actor, \Closure $scope, string $chartScope, ?int $teamId, ?int $chartTeamId, ?int $employeeId, bool $includeResigned): array
     {
         if ($chartScope === 'person') {
             if ($employeeId === null || $employeeId === (int) $actor->employee_id) {
@@ -252,8 +256,9 @@ class DashboardController extends Controller
             return [$employeeId];
         }
 
-        $query = $scope()->when(! $includeResigned, fn (Builder $q) => $q->where('status', Employee::STATUS_ACTIVE));
-        if ($chartScope === 'team' && $teamId === null) {
+        $query = $scope()->when(! $includeResigned, fn (Builder $q) => $q->where('status', Employee::STATUS_ACTIVE))
+            ->when($chartTeamId !== null, fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('team_id', $chartTeamId)));
+        if ($chartScope === 'team' && $teamId === null && $chartTeamId === null) {
             $teamIds = $actor->employee !== null ? LeaveService::teamIdsOf($actor->employee) : [];
             $query->whereHas('org', fn (Builder $o) => $o->whereIn('team_id', $teamIds ?: [0]));
         }

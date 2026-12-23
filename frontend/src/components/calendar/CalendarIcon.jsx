@@ -1,6 +1,6 @@
 /**
  * icon ของช่องปฏิทินแบบหน้าลงเวลา (att-hm-*) ใช้ร่วมกันระหว่างหน้าลงเวลาและหน้าจัดการวันหยุด (Feature 4, 9)
- * type: ok, out, outEarly, late, half (ขาดครึ่งเช้า), bad (ขาดงาน), leave, holiday, team (วันหยุดของสมาชิกทีม), birthday, today (ค่าอื่น = จุด)
+ * type: ok, out, outEarly, late, half (ขาดครึ่งเช้า), bad (ขาดงาน), leave, holiday, team (วันหยุดของสมาชิกทีม), birthday, notRequired (ไม่ต้องลงเวลา), today (ค่าอื่น = จุด)
  */
 export default function CalendarIcon({ type }) {
   if (type === 'ok' || type === 'out') {
@@ -69,6 +69,14 @@ export default function CalendarIcon({ type }) {
         <rect x="4" y="11" width="16" height="9" rx="1" />
         <path d="M12 11V7" />
         <path d="M12 7c-1-1-1-3 0-4 1 1 1 3 0 4z" />
+      </svg>
+    )
+  }
+  // ไม่ต้องลงเวลา: ขีดกลาง = ไม่มีเวลาเข้าออก (หน้าลงเวลาพนักงาน · 23 ธ.ค. 2569)
+  if (type === 'notRequired') {
+    return (
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <line x1="5" y1="12" x2="19" y2="12" />
       </svg>
     )
   }

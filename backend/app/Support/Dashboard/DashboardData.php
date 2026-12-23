@@ -39,8 +39,11 @@ class DashboardData
 
     public const NOT_CHECKED_IN = 'not_checked_in';
 
+    /** ไม่ต้องลงเวลา (Work From Home หรือยกเว้นการลงเวลา) แสดงแยกจากยังไม่ลงเวลา (ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan RA3, RA5) */
+    public const NOT_REQUIRED = 'not_required';
+
     /** ลำดับสถานะวันนี้ ใช้ทั้งเรียงรายชื่อและเป็นตัวกรอง status_filter */
-    public const TODAY_STATUSES = [Attendance::ON_TIME, Attendance::LATE, Attendance::ABSENT_HALF_MORNING, self::ON_LEAVE, self::NOT_CHECKED_IN];
+    public const TODAY_STATUSES = [Attendance::ON_TIME, Attendance::LATE, Attendance::ABSENT_HALF_MORNING, self::ON_LEAVE, self::NOT_CHECKED_IN, self::NOT_REQUIRED];
 
     /**
      * คอลัมน์ของตารางโควตาใน Dashboard ระบุประเภทลาด้วยชื่อ แบบเดียวกับ QuotaRule::MATERNITY_NAME
@@ -51,8 +54,8 @@ class DashboardData
     /** ลำดับสิทธิ์ของ role (Super admin ⊇ Admin ⊇ HR) ใช้เรียงตารางโควตา */
     public const ROLE_RANK = [Role::SUPER_ADMIN => 5, Role::ADMIN => 4, Role::HR => 3, Role::LEAD => 2, Role::EMPLOYEE => 1, Role::INTERN => 0];
 
-    /** จำนวนอันดับที่แสดงต่อรายการในสรุปอันดับการเข้างาน (ขนาดการแสดงผล ไม่ใช่กติกาธุรกิจ · ผู้ใช้กำหนด 18 ธ.ค. 2569) */
-    public const RANKING_LIMIT = 5;
+    /** จำนวนอันดับที่แสดงต่อรายการในสรุปอันดับการเข้างาน (ขนาดการแสดงผล ไม่ใช่กติกาธุรกิจ · ผู้ใช้กำหนด 10 อันดับ 23 ธ.ค. 2569 เดิม 5) */
+    public const RANKING_LIMIT = 10;
 
     private const RELATIONS = ['profile', 'user.role', 'employment', 'currentPeriod', 'org.company', 'org.position', 'org.team.lead.profile', 'org.team.lead.user'];
 
@@ -77,8 +80,9 @@ class DashboardData
     }
 
     /**
-     * สถานะวันนี้รายคน: ลงเวลาแล้วใช้สถานะการลงเวลา (ยกเว้นสายแล้วนับตรงเวลา) · ยังไม่ลงเวลาแต่มีใบลาที่อนุมัติแล้วครอบวันนี้ = ลา
-     * นอกนั้น = ยังไม่ลงเวลา · ใบลาครึ่งวันที่มาทำงานด้วยจึงแสดงตามการลงเวลา
+     * สถานะวันนี้รายคน: ลงเวลาแล้วใช้สถานะการลงเวลา (ยกเว้นสายแล้วนับตรงเวลา) · ไม่ต้องลงเวลา = not_required (แม้มีใบลา)
+     * ยังไม่ลงเวลาแต่มีใบลาที่อนุมัติแล้วครอบวันนี้ = ลา · นอกนั้น = ยังไม่ลงเวลา (จึงมีเฉพาะคนที่ต้องลงเวลา)
+     * ใบลาครึ่งวันที่มาทำงานด้วยแสดงตามการลงเวลา
      *
      * @param  Collection<int, Employee>  $employees
      * @return Collection<int, array<string, mixed>>
@@ -96,16 +100,14 @@ class DashboardData
 
         $order = array_flip(self::TODAY_STATUSES);
 
-        // พนักงานที่ไม่ต้องลงเวลา (Work From Home หรือยกเว้นการลงเวลา · 17 ธ.ค. 2569) ไม่นับในสถานะวันนี้
-        // จึงไม่ขึ้นเป็น "ยังไม่ check in" · แถวการลงเวลาที่มีอยู่ก่อนถูกยกเว้นยังนับตามปกติ
-        $tracked = $employees->filter(fn (Employee $e) => $attendances->has($e->id) || ($e->org?->requiresAttendance() ?? true));
-
-        return $tracked->map(function (Employee $e) use ($attendances, $onLeave) {
+        return $employees->map(function (Employee $e) use ($attendances, $onLeave) {
             /** @var Attendance|null $attendance */
             $attendance = $attendances->get($e->id);
             $exempt = $attendance?->isExempt() ?? false;
             $status = match (true) {
                 $attendance !== null => $exempt ? Attendance::ON_TIME : ($attendance->status ?? Attendance::ON_TIME),
+                // แถวการลงเวลาที่มีอยู่ก่อนถูกยกเว้นยังนับตามปกติ (สาขาบน)
+                ! ($e->org?->requiresAttendance() ?? true) => self::NOT_REQUIRED,
                 $onLeave->has($e->id) => self::ON_LEAVE,
                 default => self::NOT_CHECKED_IN,
             };
@@ -118,14 +120,20 @@ class DashboardData
                 'check_in_at' => $attendance?->check_in?->format('H:i'),
                 'status' => $status,
                 'is_exempted' => $exempt,
+                // รายชื่อ "ไม่ต้องลงเวลา" แสดงว่าเป็น Work From Home หรือไม่ (ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan RA5)
+                'is_wfh' => $e->org?->isWorkFromHome() ?? false,
             ];
         })->sortBy([fn ($a, $b) => $order[$a['status']] <=> $order[$b['status']], ['employee_code', 'asc']])->values();
     }
 
-    /** @param Collection<int, array<string, mixed>> $rows */
+    /**
+     * total = คนที่ต้องลงเวลา (ตัวหารของ "ตรงเวลา") ไม่รวม not_required ซึ่งส่งเป็นจำนวนแยก
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     */
     public static function summarize(Collection $rows): array
     {
-        $kpi = ['total' => $rows->count()];
+        $kpi = ['total' => $rows->where('status', '!=', self::NOT_REQUIRED)->count()];
         foreach (self::TODAY_STATUSES as $status) {
             $kpi[$status] = $rows->where('status', $status)->count();
         }
@@ -163,45 +171,66 @@ class DashboardData
     /**
      * อัตรามาตรงเวลารายเดือน (%) = รายการลงเวลาที่ตรงเวลาหรือได้รับการยกเว้นสาย ÷ รายการลงเวลาทั้งหมดของเดือน
      * เดือนที่ไม่มีการลงเวลาเป็น 0 และ records = 0 ให้หน้าจอแยกออกจากเดือนที่มาสายทั้งหมด
+     * ทุกช่วงสิ้นสุดที่วันที่ดู ($today) · 1 เดือน = รายวันตั้งแต่ต้นเดือนถึงวันที่ดู ข้ามวันที่ไม่มีการลงเวลา เส้นกราฟจึงไม่ตกเป็น 0 ในวันหยุด (test-plan HD1, HD2)
      *
      * @param  list<int>  $employeeIds
      */
     public static function history(array $employeeIds, CarbonInterface $today, int $months): array
     {
+        $daily = $months === 1;
         $start = $today->copy()->startOfMonth()->subMonths($months - 1);
         $records = Attendance::whereIn('employee_id', $employeeIds)->whereNotNull('check_in')
             ->whereDate('work_date', '>=', $start->toDateString())->whereDate('work_date', '<=', $today->toDateString())
             ->get(['work_date', 'status', 'exception_note'])
-            ->groupBy(fn (Attendance $a) => $a->work_date->format('Y-m'));
+            ->groupBy(fn (Attendance $a) => $a->work_date->format($daily ? 'Y-m-d' : 'Y-m'));
 
-        return collect(range(0, $months - 1))->map(function (int $i) use ($start, $records) {
-            $month = $start->copy()->addMonths($i);
-            /** @var Collection<int, Attendance> $items */
-            $items = $records->get($month->format('Y-m'), collect());
+        /** @param  Collection<int, Attendance>  $items */
+        $rate = function (Collection $items): array {
             $onTime = $items->filter(fn (Attendance $a) => $a->status === Attendance::ON_TIME || $a->isExempt())->count();
+
+            return [
+                'attendance_rate' => $items->isEmpty() ? 0 : round($onTime * 100 / $items->count(), 1),
+                'records' => $items->count(),
+            ];
+        };
+
+        if ($daily) {
+            return $records->sortKeys()->map(function (Collection $items, string $date) use ($rate) {
+                $day = $items->first()->work_date;
+
+                return [
+                    'month' => $day->format('Y-m'),
+                    'date' => $date,
+                    'month_label' => $day->day.' '.ThaiDate::month($day->month),
+                    ...$rate($items),
+                ];
+            })->values()->all();
+        }
+
+        return collect(range(0, $months - 1))->map(function (int $i) use ($start, $records, $rate) {
+            $month = $start->copy()->addMonths($i);
 
             return [
                 'month' => $month->format('Y-m'),
                 'month_label' => ThaiDate::month($month->month),
-                'attendance_rate' => $items->isEmpty() ? 0 : round($onTime * 100 / $items->count(), 1),
-                'records' => $items->count(),
+                ...$rate($records->get($month->format('Y-m'), collect())),
             ];
         })->all();
     }
 
     /**
-     * เฝ้าระวังการสาย: นับสายที่ไม่ได้รับการยกเว้นของปีปฏิทิน แสดงคนที่สายตั้งแต่ (late_count_limit − 1) ครั้งขึ้นไป
+     * เฝ้าระวังการสาย: นับสายที่ไม่ได้รับการยกเว้นตั้งแต่ต้นปีปฏิทินถึงวันที่ดู แสดงคนที่สายตั้งแต่ (late_count_limit − 1) ครั้งขึ้นไป
      * พร้อมยอดสายสะสมทั้งปีและจำนวนขาดครึ่งเช้าที่แปลงจากสาย (ทุก late_count_limit ครั้ง = 1)
      * เกณฑ์อ่านจาก SYSTEM_SETTING ของบริษัทพนักงานแต่ละคน
      *
      * @param  Collection<int, Employee>  $employees
      * @param  Collection<int, SystemSetting>  $settings  keyBy company_id
      */
-    public static function watchlist(Collection $employees, int $year, Collection $settings): array
+    public static function watchlist(Collection $employees, CarbonInterface $asOf, Collection $settings): array
     {
         $lates = Attendance::with('location')
             ->whereIn('employee_id', $employees->pluck('id')->all())
-            ->whereYear('work_date', $year)
+            ->whereYear('work_date', $asOf->year)->whereDate('work_date', '<=', $asOf->toDateString())
             ->where('status', Attendance::LATE)
             ->orderByDesc('work_date')
             ->get()
@@ -556,11 +585,13 @@ class DashboardData
 
     /**
      * เหตุการณ์ใกล้ถึง: วันหยุดถัดไปจากปฏิทินที่ใช้งานของบริษัท และวันเกิดของพนักงานในขอบเขตตั้งแต่วันนี้ถึงสิ้นเดือน
+     * ส่งแยกส่วนให้หน้าจอเน้นชื่อ วันที่ และจำนวนวันได้ (23 ธ.ค. 2569 เดิมเป็นข้อความสำเร็จรูป) เรียงจากใกล้ที่สุด
      *
      * @param  list<int>  $companyIds
      * @param  Collection<int, Employee>  $employees
+     * @return list<array{type: string, title: string, date: string, date_label: string, in_days: int}>
      */
-    public static function upcomingEvents(array $companyIds, Collection $employees, CarbonInterface $today): array
+    public static function upcomingItems(array $companyIds, Collection $employees, CarbonInterface $today): array
     {
         $events = [];
         $holiday = self::nextHoliday(
@@ -568,24 +599,26 @@ class DashboardData
             $today,
         );
         if ($holiday !== null) {
-            $events[] = "วันหยุดถัดไป: {$holiday['date_label']} {$holiday['name']}";
+            $events[] = [
+                'type' => 'holiday', 'title' => $holiday['name'], 'date' => $holiday['date'], 'date_label' => $holiday['date_label'],
+                'in_days' => (int) Carbon::parse($today->toDateString())->diffInDays(Carbon::parse($holiday['date'])),
+            ];
         }
 
-        $employees
-            ->map(function (Employee $e) use ($today) {
-                $birth = $e->profile?->birth_date;
-                if ($birth === null || $birth->month !== $today->month || $birth->day < $today->day) {
-                    return null;
-                }
+        foreach ($employees as $e) {
+            $birth = $e->profile?->birth_date;
+            if ($birth === null || $birth->month !== $today->month || $birth->day < $today->day) {
+                continue;
+            }
+            $inDays = $birth->day - $today->day;
+            $date = $today->copy()->addDays($inDays);
+            $events[] = [
+                'type' => 'birthday', 'title' => $e->labelName(), 'date' => $date->toDateString(), 'date_label' => ThaiDate::short($date),
+                'in_days' => $inDays,
+            ];
+        }
 
-                return ['name' => $e->labelName(), 'in_days' => $birth->day - $today->day];
-            })
-            ->filter()->sortBy('in_days')
-            ->each(function (array $b) use (&$events) {
-                $events[] = 'วันเกิดใกล้ถึง: '.$b['name'].($b['in_days'] === 0 ? ' (วันนี้)' : " (อีก {$b['in_days']} วัน)");
-            });
-
-        return $events;
+        return collect($events)->sortBy('in_days')->values()->all();
     }
 
     /** @return array{date: string, date_label: string, name: string}|null */

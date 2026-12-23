@@ -27,6 +27,7 @@ const STATUS_VARIANTS = {
   absent: 'danger',
   exempted: 'info',
   on_leave: 'info',
+  not_required: 'purple',
   not_checked_in: 'neutral',
 }
 
@@ -42,6 +43,8 @@ const KPI_CARDS = [
   // ขาดงานทั้งวัน แยกจากขาดครึ่งเช้า (ผู้ใช้กำหนด 22 ธ.ค. 2569)
   { key: 'absent', label: 'adminAttendance.kpiAbsent', tone: 'bad', icon: 'bad', statuses: ['absent'] },
   { key: 'leave_or_exempted', label: 'adminAttendance.kpiLeaveExempted', tone: 'leave', icon: 'leave', statuses: ['on_leave', 'exempted'] },
+  // Work From Home หรือยกเว้นการลงเวลา (ผู้ใช้สั่ง 23 ธ.ค. 2569) สีม่วงเดียวกับ Dashboard
+  { key: 'not_required', label: 'attendance.status.not_required', tone: 'hol', icon: 'notRequired', statuses: ['not_required'] },
 ]
 
 export default function AdminAttendancePage() {
@@ -77,6 +80,7 @@ export default function AdminAttendancePage() {
     absent_half: 0,
     absent: 0,
     leave_or_exempted: 0,
+    not_required: 0,
   })
   const [rules, setRules] = useState(null)
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 })
@@ -490,6 +494,7 @@ export default function AdminAttendancePage() {
               <option value="absent">{t('attendance.status.absent')}</option>
               <option value="exempted">{t('attendance.status.exempted')}</option>
               <option value="on_leave">{t('attendance.status.on_leave')}</option>
+              <option value="not_required">{t('attendance.status.not_required')}</option>
             </SelectDropdown>
           </div>
 

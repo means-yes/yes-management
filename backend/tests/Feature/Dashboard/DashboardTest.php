@@ -9,6 +9,8 @@ use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\Employee;
 use App\Models\EmploymentPeriod;
+use App\Models\Holiday;
+use App\Models\HolidayCalendar;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Models\Position;
@@ -79,7 +81,7 @@ class DashboardTest extends EmployeeTestCase
 
         $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()
             ->assertJsonPath('data.today_status.kpi', [
-                'total' => 5, 'on_time' => 1, 'late' => 1, 'absent_half_morning' => 0, 'on_leave' => 1, 'not_checked_in' => 2,
+                'total' => 5, 'on_time' => 1, 'late' => 1, 'absent_half_morning' => 0, 'on_leave' => 1, 'not_checked_in' => 2, 'not_required' => 0,
             ])
             ->assertJsonPath('data.today_status.employees.0.status', 'on_time')
             ->assertJsonPath('data.today_status.employees.0.check_in_at', '09:20')
@@ -88,25 +90,78 @@ class DashboardTest extends EmployeeTestCase
             ->assertJsonPath('data.companies', []);
     }
 
-    public function test_ra3_employees_not_required_to_attend_are_not_counted_as_not_checked_in(): void
+    public function test_ra3_employees_not_required_to_attend_are_listed_apart_from_not_checked_in(): void
     {
-        // Work From Home และพนักงานที่ยกเว้นการลงเวลาไม่นับในสถานะวันนี้ (17 ธ.ค. 2569)
+        // Work From Home และพนักงานที่ยกเว้นการลงเวลาแสดงแยก ไม่นับใน total และยังไม่ลงเวลา (23 ธ.ค. 2569 เดิมไม่แสดงเลย)
         $this->assignOrg('sa', ['work_place' => 'wfh']);
         $this->assignOrg('hr', ['require_attendance' => false]);
         $this->attend('lead', '2027-03-10 09:20:00', Attendance::ON_TIME);
         $this->attend('emp', '2027-03-10 09:35:00', Attendance::LATE);
         $this->leave('admin', '2027-03-09', '2027-03-11', LeaveRequest::APPROVED);
 
-        $this->as('admin')->getJson('/api/v1/dashboard/admin')->assertOk()
+        $response = $this->as('admin')->getJson('/api/v1/dashboard/admin')->assertOk()
             ->assertJsonPath('data.today_status.kpi', [
-                'total' => 3, 'on_time' => 1, 'late' => 1, 'absent_half_morning' => 0, 'on_leave' => 1, 'not_checked_in' => 0,
+                'total' => 3, 'on_time' => 1, 'late' => 1, 'absent_half_morning' => 0, 'on_leave' => 1, 'not_checked_in' => 0, 'not_required' => 2,
             ]);
+        $this->assertEqualsCanonicalizing(
+            [$this->employeeId('sa'), $this->employeeId('hr')],
+            collect($response->json('data.today_status.employees'))->where('status', 'not_required')->pluck('id')->all(),
+        );
+        // หน้าแรกใช้ตัวเลขชุดเดียวกัน: total ยังเป็นเฉพาะคนที่ต้องลงเวลา
+        $this->as('emp')->getJson('/api/v1/dashboard/personal')->assertOk()
+            ->assertJsonPath('data.overview.total', 3)->assertJsonPath('data.overview.not_checked_in', 0);
 
         // แถวการลงเวลาที่มีก่อนถูกยกเว้นยังนับตามปกติ
         $this->attend('hr', '2027-03-10 09:25:00', Attendance::ON_TIME);
         $this->as('admin')->getJson('/api/v1/dashboard/admin')->assertOk()
             ->assertJsonPath('data.today_status.kpi.total', 4)
-            ->assertJsonPath('data.today_status.kpi.on_time', 2);
+            ->assertJsonPath('data.today_status.kpi.on_time', 2)
+            ->assertJsonPath('data.today_status.kpi.not_required', 1);
+    }
+
+    public function test_ue1_upcoming_items_are_sorted_by_nearest_and_scoped_to_company(): void
+    {
+        foreach ([$this->companyA->id => 'วันหยุดทดสอบ', $this->companyB->id => 'วันหยุดบริษัทอื่น'] as $companyId => $name) {
+            $calendar = HolidayCalendar::create(['company_id' => $companyId, 'name' => 'ปฏิทินทดสอบ', 'year' => 2027, 'status' => HolidayCalendar::ACTIVE]);
+            Holiday::create(['calendar_id' => $calendar->id, 'holiday_date' => '2027-03-13', 'name' => $name, 'type' => 'company', 'source' => Holiday::SOURCE_MANUAL]);
+        }
+        // วันนี้ 10 มี.ค.: เกิดวันนี้และปลายเดือนแสดง · ผ่านไปแล้วและเดือนถัดไปไม่แสดง
+        foreach (['1998-03-31', '1995-03-10', '1996-03-09', '1997-04-01'] as $birth) {
+            $this->createEmployee('hr', null, ['profile' => ['birth_date' => $birth]]);
+        }
+
+        $items = collect($this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()
+            ->assertJsonPath('data.upcoming_items.1', [
+                'type' => 'holiday', 'title' => 'วันหยุดทดสอบ', 'date' => '2027-03-13', 'date_label' => '13 มี.ค. 2570', 'in_days' => 3,
+            ])->json('data.upcoming_items'));
+
+        $this->assertSame([['birthday', '2027-03-10', 0], ['holiday', '2027-03-13', 3], ['birthday', '2027-03-31', 21]],
+            $items->map(fn (array $i) => [$i['type'], $i['date'], $i['in_days']])->all());
+    }
+
+    public function test_ra5_not_required_filter_leave_and_team_where_nobody_attends(): void
+    {
+        // ทั้งทีมไม่ต้องลงเวลา โดย emp มีใบลาอนุมัติแล้ว · HR ต้องลงเวลาแต่ยังไม่ลง
+        $this->assignOrg('lead', ['team_id' => $this->teamA->id, 'work_place' => 'wfh']);
+        $this->assignOrg('emp', ['team_id' => $this->teamA->id, 'require_attendance' => false]);
+        $this->leave('emp', '2027-03-10', '2027-03-10', LeaveRequest::APPROVED);
+
+        $response = $this->as('hr')->getJson('/api/v1/dashboard/admin?status_filter=not_required')->assertOk()
+            ->assertJsonPath('data.today_status.kpi.total', 3)
+            ->assertJsonPath('data.today_status.kpi.on_leave', 0)
+            ->assertJsonPath('data.today_status.kpi.not_checked_in', 3)
+            ->assertJsonPath('data.today_status.kpi.not_required', 2)
+            ->assertJsonCount(2, 'data.today_status.employees');
+        // รายชื่อบอกว่าใครเป็น Work From Home (อีกคนยกเว้นการลงเวลา)
+        $this->assertEquals(
+            [$this->employeeId('lead') => true, $this->employeeId('emp') => false],
+            collect($response->json('data.today_status.employees'))->pluck('is_wfh', 'id')->all(),
+        );
+        $team = collect($response->json('data.today_status.teams'))->firstWhere('team_id', $this->teamA->id);
+        $this->assertSame([0, 0, 2], [$team['total'], $team['not_checked_in'], $team['not_required']]);
+
+        $waiting = $this->as('hr')->getJson('/api/v1/dashboard/admin?status_filter=not_checked_in')->assertOk()->json('data.today_status.employees');
+        $this->assertEqualsCanonicalizing([$this->employeeId('hr'), $this->employeeId('admin'), $this->employeeId('sa')], array_column($waiting, 'id'));
     }
 
     public function test_exempted_late_counts_as_on_time_and_status_filter_limits_list(): void
@@ -278,16 +333,22 @@ class DashboardTest extends EmployeeTestCase
         $this->assertSame('09:34', $ranking['month']['late'][0]['avg_check_in']);
     }
 
-    public function test_ar3_ranking_shows_at_most_five_people(): void
+    public function test_ar3_ranking_shows_at_most_ten_people(): void
     {
-        foreach (['sa', 'admin', 'hr', 'lead', 'emp', 'hrB', 'empB'] as $i => $key) {
-            $this->attend($key, sprintf('2027-03-10 09:%02d:00', $i + 1), Attendance::ON_TIME);
+        $ids = array_map(fn (string $key) => $this->employeeId($key), ['sa', 'admin', 'hr', 'lead', 'emp', 'hrB', 'empB']);
+        for ($i = 0; $i < 5; $i++) {
+            $ids[] = $this->createEmployee()->id;
+        }
+        foreach ($ids as $i => $id) {
+            Attendance::create([
+                'employee_id' => $id, 'work_date' => '2027-03-10', 'status' => Attendance::ON_TIME,
+                'check_in' => Carbon::parse(sprintf('2027-03-10 09:%02d:00', $i + 1), 'Asia/Bangkok'),
+            ]);
         }
 
         $early = $this->as('sa')->getJson('/api/v1/dashboard/admin')->assertOk()->json('data.attendance_ranking.day.early');
 
-        $this->assertCount(5, $early);
-        $this->assertSame([$this->employeeId('sa'), $this->employeeId('emp')], [$early[0]['employee_id'], $early[4]['employee_id']]);
+        $this->assertSame(array_slice($ids, 0, 10), array_column($early, 'employee_id'));
     }
 
     public function test_ar4_ranking_ends_on_selected_past_date_and_week_can_cross_month_and_year(): void
@@ -342,6 +403,70 @@ class DashboardTest extends EmployeeTestCase
         // รายบุคคลของพนักงานที่เลือก
         $this->as('hr')->getJson('/api/v1/dashboard/admin?period_months=3&chart_scope=person&employee_id='.$this->employeeId('emp'))
             ->assertOk()->assertJsonPath('data.history.1.records', 2);
+    }
+
+    public function test_hd1_one_month_history_is_daily_and_skips_days_without_records(): void
+    {
+        $this->attend('emp', '2027-02-26 09:20:00', Attendance::ON_TIME); // เดือนก่อน ไม่นับ
+        $this->attend('lead', '2027-03-10 09:35:00', Attendance::LATE);
+        $this->attend('emp', '2027-03-01 09:20:00', Attendance::ON_TIME);
+        $this->attend('lead', '2027-03-01 09:35:00', Attendance::LATE);
+        $this->attend('emp', '2027-03-03 09:35:00', Attendance::LATE, 'ยกเว้น');
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?period_months=1')->assertOk()
+            ->assertJsonPath('data.scope.period_months', 1)
+            ->assertJsonPath('data.history', [
+                ['month' => '2027-03', 'date' => '2027-03-01', 'month_label' => '1 มี.ค.', 'attendance_rate' => 50, 'records' => 2],
+                ['month' => '2027-03', 'date' => '2027-03-03', 'month_label' => '3 มี.ค.', 'attendance_rate' => 100, 'records' => 1],
+                ['month' => '2027-03', 'date' => '2027-03-10', 'month_label' => '10 มี.ค.', 'attendance_rate' => 0, 'records' => 1],
+            ]);
+    }
+
+    public function test_hd2_one_month_history_is_empty_without_records_this_month(): void
+    {
+        $this->attend('emp', '2027-02-26 09:20:00', Attendance::ON_TIME);
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?period_months=1')->assertOk()->assertJsonPath('data.history', []);
+    }
+
+    public function test_hd3_chart_and_watchlist_end_on_selected_date(): void
+    {
+        foreach (['2027-02-08', '2027-02-09', '2027-02-10', '2027-03-10'] as $day) {
+            $this->attend('emp', "{$day} 09:35:00", Attendance::LATE);
+        }
+
+        $past = $this->as('hr')->getJson('/api/v1/dashboard/admin?date=2027-02-09')->assertOk()
+            ->assertJsonPath('data.watchlist.0.late_count', 2);
+        $this->assertSame(['2027-02-08', '2027-02-09'], array_column($past->json('data.history'), 'date'));
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?date=2027-02-09&period_months=3')
+            ->assertJsonPath('data.history.2.month', '2027-02')->assertJsonPath('data.history.2.records', 2);
+        // ไม่ส่งช่วงเวลา = 1 เดือน
+        $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertJsonPath('data.watchlist.0.late_count', 4)
+            ->assertJsonPath('data.scope.period_months', 1);
+    }
+
+    public function test_hd4_chart_team_filters_only_the_chart(): void
+    {
+        foreach (['2027-03-08', '2027-03-09', '2027-03-10'] as $day) {
+            $this->attend('hr', "{$day} 09:35:00", Attendance::LATE); // HR อยู่นอกทีม A
+            $this->attend('emp', "{$day} 09:35:00", Attendance::LATE);
+        }
+        $url = '/api/v1/dashboard/admin?chart_scope=all';
+
+        $all = $this->as('hr')->getJson($url)->assertOk()->assertJsonPath('data.history.0.records', 2);
+        $team = $this->as('hr')->getJson("{$url}&chart_team_id={$this->teamA->id}")->assertOk()
+            ->assertJsonPath('data.history.0.records', 1);
+        foreach (['today_status', 'watchlist', 'leave_quotas', 'workforce'] as $section) {
+            $this->assertSame($all->json("data.{$section}"), $team->json("data.{$section}"));
+        }
+
+        // ทีมนอกบริษัทที่เลือก หรือทีมที่ Lead ไม่ได้ดูแล ขอไม่ได้
+        $same = Team::factory()->create(['company_id' => $this->companyA->id]);
+        $other = Team::factory()->create(['company_id' => $this->companyB->id]);
+        $this->as('hr')->getJson("{$url}&chart_team_id={$other->id}")->assertNotFound()->assertJsonPath('code', 'TEAM_NOT_FOUND');
+        $this->as('sa')->getJson("{$url}&company_ids[]={$this->companyA->id}&chart_team_id={$other->id}")->assertNotFound();
+        $this->as('lead')->getJson("{$url}&chart_team_id={$same->id}")->assertNotFound();
     }
 
     public function test_history_excludes_resigned_by_default(): void

@@ -581,9 +581,14 @@
 
 .att-kpi-grid {
   display: grid;
-  /* 5 การ์ด: ตรงเวลา สาย ขาดครึ่งเช้า ขาดงาน ลา/ยกเว้น (แยกขาดงาน 22 ธ.ค. 2569) */
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* 6 การ์ด: ตรงเวลา สาย ขาดครึ่งเช้า ขาดงาน ลา/ยกเว้น ไม่ต้องลงเวลา (23 ธ.ค. 2569) · จอแคบแถวละ 3 หรือ 2 ใบ */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--space-4);
+}
+@media (min-width: 1025px) and (max-width: 1360px) {
+  .att-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .att-kpi-card {
@@ -665,6 +670,7 @@
 .att-kpi-card--half { --att-kpi-tone: var(--hm-tag-half); --att-kpi-tone-text: var(--hm-half-text); }
 .att-kpi-card--bad { --att-kpi-tone: var(--hm-tag-bad); --att-kpi-tone-text: var(--hm-bad-text); }
 .att-kpi-card--leave { --att-kpi-tone: var(--hm-tag-leave); --att-kpi-tone-text: var(--hm-leave-text); }
+.att-kpi-card--hol { --att-kpi-tone: var(--hm-tag-hol); --att-kpi-tone-text: color-mix(in srgb, var(--hm-tag-hol) 70%, var(--text-primary)); }
 
 .att-kpi-filter-note {
   display: flex;

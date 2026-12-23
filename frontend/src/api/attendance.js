@@ -531,6 +531,7 @@ function computeAdminKpi(rows) {
     absent_half: rows.filter((r) => r.status === 'absent_half_morning').length,
     absent: rows.filter((r) => r.status === 'absent').length,
     leave_or_exempted: rows.filter((r) => r.status === 'exempted' || r.status === 'on_leave').length,
+    not_required: rows.filter((r) => r.status === 'not_required').length,
   }
 }
 
@@ -627,10 +628,22 @@ function mapAbsentRow(row) {
   }
 }
 
-/** ลำดับในวันเดียวกัน: แถวการลงเวลา → ขาดงาน → ลา */
-const rowOrder = (r) => (r.is_leave_row ? 2 : r.is_absent_row ? 1 : 0)
+/** แถวรายวันของคนที่ไม่ต้องลงเวลาจาก meta.not_required ของ GET /attendances (ผู้ใช้สั่ง 23 ธ.ค. 2569) · status = not_required */
+function mapNotRequiredRow(row) {
+  return {
+    ...mapRecord({ employee: row.employee }),
+    id: row.id,
+    work_date: row.work_date,
+    status: 'not_required',
+    is_not_required_row: true,
+    wifi_verified: false,
+  }
+}
 
-/** รวมแถวการลงเวลากับแถวลาและแถวขาดงาน เรียงวันที่ล่าสุดก่อน */
+/** ลำดับในวันเดียวกัน: แถวการลงเวลา → ขาดงาน → ลา → ไม่ต้องลงเวลา */
+const rowOrder = (r) => (r.is_not_required_row ? 3 : r.is_leave_row ? 2 : r.is_absent_row ? 1 : 0)
+
+/** รวมแถวการลงเวลากับแถวลา แถวขาดงาน และแถวไม่ต้องลงเวลา เรียงวันที่ล่าสุดก่อน */
 function mergeLeaveRows(records, extra) {
   return [...records, ...extra].sort((a, b) => {
     if (a.work_date !== b.work_date) return a.work_date < b.work_date ? 1 : -1
@@ -1222,6 +1235,9 @@ export async function listAdminAttendance({
   // ขาดงานทั้งวัน (22 ธ.ค. 2569): แสดงเมื่อไม่กรองสถานะ หรือกรองสถานะ "ขาดงาน"
   const absentRows = (kpiRes?.meta?.absences || []).map(mapAbsentRow)
   const listedAbsences = !status || status === 'absent' ? absentRows : []
+  // ไม่ต้องลงเวลา (23 ธ.ค. 2569): แสดงเมื่อไม่กรองสถานะ หรือกรองสถานะ "ไม่ต้องลงเวลา"
+  const notRequiredRows = (kpiRes?.meta?.not_required || []).map(mapNotRequiredRow)
+  const listedNotRequired = !status || status === 'not_required' ? notRequiredRows : []
 
   const lateCounts = { ...(kpiRes?.meta?.late_count_ytd || {}), ...(listRes?.meta?.late_count_ytd || {}) }
   // ขาดครึ่งเช้าจากการเข้าตั้งแต่ late_threshold ของปี (ไม่รวมที่ยกเว้น) แยกจากยอดสาย
@@ -1235,7 +1251,7 @@ export async function listAdminAttendance({
     absent_half_morning_ytd: absentCounts[row.employee_id] ?? 0,
   })
   const records = (listRes?.data || []).map((row) => withYearCounts(mapRecord(row)))
-  const data = mergeLeaveRows(records, [...listedLeaves, ...listedAbsences].map(withYearCounts))
+  const data = mergeLeaveRows(records, [...listedLeaves, ...listedAbsences, ...listedNotRequired].map(withYearCounts))
   const kpiRows = (kpiRes?.data || []).map(mapRecord)
 
   return {
@@ -1244,7 +1260,7 @@ export async function listAdminAttendance({
       current_page: listRes?.meta?.current_page || 1,
       last_page: listRes?.meta?.last_page || 1,
       per_page,
-      total: (listRes?.meta?.total || 0) + listedLeaves.length + listedAbsences.length,
+      total: (listRes?.meta?.total || 0) + listedLeaves.length + listedAbsences.length + listedNotRequired.length,
       kpi: {
         on_time: kpiRows.filter((r) => r.status === 'on_time').length,
         late: kpiRows.filter((r) => r.status === 'late').length,
@@ -1252,6 +1268,7 @@ export async function listAdminAttendance({
         absent: absentRows.length,
         // ลา (วันลาที่อนุมัติแล้วและไม่ได้ลงเวลา) + ได้รับยกเว้นสาย
         leave_or_exempted: kpiRows.filter((r) => r.status === 'exempted').length + leaveRows.length,
+        not_required: notRequiredRows.length,
       },
       rules: {
         late_threshold_count: kpiRes?.meta?.late_count_limit ?? null,

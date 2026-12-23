@@ -9,8 +9,8 @@
   --dash-tint-neutral: color-mix(in srgb, var(--text-muted) 12%, var(--color-secondary-1));
   /* สีกรอบอันดับ 1–3 ของสรุปอันดับการเข้างาน (ทองใช้ token กลาง เงินและทองแดงใช้เฉพาะหน้านี้) */
   --dash-medal-gold: var(--color-gold);
-  --dash-medal-silver: #9aa3ae;
-  --dash-medal-bronze: #9a5b2a;
+  --dash-medal-silver: #c3cad4;
+  --dash-medal-bronze: #f58634;
 
   display: flex;
   flex-direction: column;
@@ -248,15 +248,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-}
-
-.dash-chk-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  font-size: 13px;
-  cursor: pointer;
 }
 
 /* แถบตัวกรองส่วนหัว: วันที่ที่ดู + บริษัท (ใช้ token ของธีม) */
@@ -596,6 +587,11 @@
   gap: 14px;
 }
 
+/* Dashboard มี 6 การ์ด (เพิ่ม "ไม่ต้องลงเวลา") · หน้าแรกยังใช้ 5 การ์ด · จอเล็กใช้จำนวนคอลัมน์ตาม media query ด้านล่าง */
+.dash-kpi-grid--six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
 .dash-kpi-card {
   background: var(--dash-surface);
   border: 1px solid var(--dash-border);
@@ -645,12 +641,15 @@
 .dash-text--danger { color: var(--color-danger); }
 .dash-text--info { color: var(--color-secondary-2); }
 .dash-text--neutral { color: var(--text-primary); }
+/* ไม่ต้องลงเวลา: ม่วง แยกจากเทาของยังไม่ลงเวลา · ผสมสีข้อความให้อ่านออกทั้งโหมดสว่างและมืด */
+.dash-text--off { color: color-mix(in srgb, var(--hm-tag-hol) 70%, var(--text-primary)); }
 
 .dash-tone-bg--success { background: var(--color-success); }
 .dash-tone-bg--warning { background: var(--color-warning); }
 .dash-tone-bg--danger { background: var(--color-danger); }
 .dash-tone-bg--info { background: var(--color-secondary-2); }
 .dash-tone-bg--neutral { background: var(--text-muted); }
+.dash-tone-bg--off { background: var(--hm-tag-hol); }
 
 /* Layouts */
 .dash-grid-split {
@@ -789,6 +788,7 @@
 .dash-mini-chip--danger { background: var(--dash-tint-danger); color: var(--color-danger); }
 .dash-mini-chip--info { background: var(--dash-tint-info); color: var(--color-secondary-2); }
 .dash-mini-chip--neutral { background: var(--dash-tint-neutral); color: var(--text-muted); }
+.dash-mini-chip--off { background: var(--hm-hol-soft); color: color-mix(in srgb, var(--hm-tag-hol) 70%, var(--text-primary)); }
 .dash-mini-chip--dim { opacity: 0.35; }
 
 /* ชิปสถานะในตารางสถานะรายทีมเป็นปุ่มเปิดรายชื่อ: มีขอบ ลูกศร และพื้นเข้มขึ้นตอนชี้ ให้รู้ว่ากดได้ */
@@ -907,55 +907,152 @@
 }
 
 /* Watchlist Dot Meter */
-.dash-dot-meter {
+.dash-watch-count {
+  color: var(--color-danger);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ภาพรวมการสายในหน้าต่างตรวจสอบ */
+.dash-late-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dash-late-overview__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dash-late-overview__stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--dash-border);
+  border-radius: 10px;
+}
+
+.dash-late-overview__val {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.dash-late-overview__next {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* เหตุการณ์ใกล้ถึง: ใช้รูปแบบเดียวกับ dash-action-banner แต่หัวเป็นสีน้ำเงิน ให้แยกจากงานด่วนที่เป็นสีแดง */
+.dash-upcoming .dash-action-banner__head {
+  background: var(--dash-tint-info);
+}
+
+.dash-upcoming .dash-action-banner__icon {
+  background: color-mix(in srgb, var(--color-secondary-2) 16%, transparent);
+  color: var(--color-secondary-2);
+}
+
+.dash-upcoming__body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+/* แถวเดียว: จอใหญ่เห็น 4 การ์ด แท็บเล็ต 2 มือถือ 1 · รายการน้อยกว่านั้นยืดเต็มแถว */
+.dash-upcoming__list {
+  --upcoming-cols: 4;
+  --upcoming-gap: 10px;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(
+    calc((100% - (var(--upcoming-cols) - 1) * var(--upcoming-gap)) / var(--upcoming-cols)),
+    1fr
+  );
+  gap: var(--upcoming-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+.dash-upcoming__list::-webkit-scrollbar {
+  display: none;
+}
+
+.dash-upcoming__list > li {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.dash-upcoming__arrow {
+  flex-shrink: 0;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+/* คงที่ว่างไว้ด้านที่ไม่มีรายการเหลือ เพื่อไม่ให้การ์ดขยับ */
+.dash-upcoming__arrow--hidden {
+  visibility: hidden;
+}
+
+@media (max-width: 1100px) {
+  .dash-upcoming__list {
+    --upcoming-cols: 2;
+  }
+}
+
+@media (max-width: 767px) {
+  .dash-upcoming__list {
+    --upcoming-cols: 1;
+  }
+
+  .dash-upcoming__body {
+    gap: 6px;
+    padding: 12px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-upcoming__list {
+    scroll-behavior: auto;
+  }
+}
+
+.dash-upcoming__list .dash-action-item:hover {
+  border-color: var(--dash-border-soft);
+  box-shadow: none;
+}
+
+.dash-upcoming__type {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
-.dash-dot-pips {
-  display: inline-flex;
-  gap: 4px;
-}
+.dash-upcoming__type--holiday { color: var(--color-primary); }
+.dash-upcoming__type--birthday { color: var(--color-secondary-2); }
 
-.dash-dot-pip {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--dash-border);
-}
-
-.dash-dot-pip--warn { background: var(--color-warning); }
-.dash-dot-pip--crit { background: var(--color-danger); }
-
-.dash-dot-lbl {
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.dash-upcoming-box {
-  margin-top: auto;
-  padding: 12px 14px;
-  border: 1px solid var(--color-warning-border);
-  border-left: 4px solid var(--color-warning);
-  border-radius: var(--radius-md);
-  background: var(--color-warning-soft);
-}
-
-.dash-upcoming-box__title {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--color-warning-dark);
-  margin-bottom: 6px;
-}
-
-.dash-upcoming-list {
-  margin: 0;
-  padding-left: 18px;
+.dash-upcoming__title {
   color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.55;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
 }
 
 /* Quota Progress Cell */
@@ -1269,24 +1366,162 @@
   gap: 8px;
 }
 
+/* แท่น 3 อันดับแรก: 2 ซ้าย · 1 กลาง · 3 ขวา */
+.dash-podium {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 6px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 150px));
+  justify-content: center;
+  gap: 12px;
+}
+
+/* อันดับ 2 และ 3 เลื่อนลงให้ฐานวงกลมตรงกับอันดับ 1 (ส่วนต่างขนาดวง 24) */
+.dash-podium__item--silver,
+.dash-podium__item--bronze {
+  padding-top: 24px;
+}
+
+.dash-podium__item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.dash-podium__item--gold {
+  --medal: var(--dash-medal-gold);
+  order: 2;
+}
+
+.dash-podium__item--silver {
+  --medal: var(--dash-medal-silver);
+  order: 1;
+}
+
+.dash-podium__item--bronze {
+  --medal: var(--dash-medal-bronze);
+  order: 3;
+}
+
+.dash-podium__avatar {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 16px;
+  border: 3px solid var(--medal);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dash-podium__avatar svg {
+  width: 60%;
+  height: 60%;
+}
+
+.dash-podium__item--gold .dash-podium__avatar {
+  width: 84px;
+  height: 84px;
+}
+
+.dash-podium__rank {
+  position: absolute;
+  bottom: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--medal);
+  color: #1f2533;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dash-podium__name {
+  max-width: 100%;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dash-podium__value {
+  margin-top: 2px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-podium__sub {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* อันดับ 4–10 เห็นครั้งละ 3 แถว (แถวสูงเท่ากันทุกแถว) ที่เหลือเลื่อนดู */
 .dash-ranking-list {
+  --rank-row-h: 68px;
+  --rank-gap: 8px;
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--rank-gap);
+  max-height: calc(3 * var(--rank-row-h) + 2 * var(--rank-gap));
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.dash-ranking-list:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .dash-ranking-row {
+  box-sizing: border-box;
+  flex: 0 0 var(--rank-row-h);
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
+  padding: 4px 16px;
+  border-radius: 20px;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
+}
+
+.dash-ranking-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #2b2440;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dash-ranking-avatar svg {
+  width: 20px;
+  height: 20px;
 }
 
 .dash-ranking-row__left {
@@ -1297,17 +1532,11 @@
 }
 
 .dash-ranking-rank {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
+  min-width: 18px;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
   font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  text-align: center;
   flex-shrink: 0;
 }
 
@@ -1329,6 +1558,13 @@
 .dash-ranking-row__sub {
   font-size: var(--text-xs);
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-ranking-row__meta > * {
+  line-height: 1.35;
 }
 
 /* เวลาเข้างานรายบุคคล: ตัวเลขใหญ่ชิดขวา อ่านเทียบกันได้ทันที */
@@ -1360,45 +1596,13 @@
   white-space: nowrap;
 }
 
-/* กรอบอันดับ 1 ทอง · 2 เงิน · 3 ทองแดง */
-.dash-ranking-row--gold,
-.dash-ranking-row--silver,
-.dash-ranking-row--bronze {
-  border-width: 2px;
-  border-color: var(--medal);
-  background: color-mix(in srgb, var(--medal) 9%, var(--bg-card));
-}
-
-.dash-ranking-row--gold {
-  --medal: var(--dash-medal-gold);
-  --medal-text: #3d2c00;
-}
-
-.dash-ranking-row--silver {
-  --medal: var(--dash-medal-silver);
-  --medal-text: #1f2533;
-}
-
-.dash-ranking-row--bronze {
-  --medal: var(--dash-medal-bronze);
-  --medal-text: #ffffff;
-}
-
-.dash-ranking-row--gold .dash-ranking-rank,
-.dash-ranking-row--silver .dash-ranking-rank,
-.dash-ranking-row--bronze .dash-ranking-rank {
-  width: 28px;
-  height: 28px;
-  background: var(--medal);
-  border-color: var(--medal);
-  color: var(--medal-text);
-  font-size: var(--text-sm);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--medal) 35%, transparent);
-}
-
 @media (max-width: 767px) {
   .dash-ranking-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dash-ranking-row {
+    padding: 4px 10px;
   }
 }
 
@@ -1549,16 +1753,91 @@
   color: var(--text-inverse);
 }
 
+/* ชื่อการ์ดกับไอคอนคำอธิบาย รูปแบบเดียวกับ .ci-info-btn ของหน้าลงเวลา */
+.dash-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dash-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dash-info-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--color-secondary-2);
+}
+
+.dash-info-btn:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.dash-info-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ช่องเลือกทีมในการ์ด กว้างคงที่และสูงเท่าปุ่มช่วงเดือน ชื่อยาวตัดด้วย … ไม่ดันส่วนอื่น */
+.dash-team-filter {
+  flex: 0 1 150px;
+  min-width: 0;
+}
+
+.dash-team-filter .ui-select__btn {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: var(--text-xs);
+}
+
+/* ชื่อทีมซ้ำกันได้คนละบริษัท ในเมนูจึงแสดงชื่อเต็ม */
+.dash-team-filter .ui-select__opt {
+  height: auto;
+  white-space: normal;
+  overflow: visible;
+}
+
+.dash-watch-head__row .dash-title-group {
+  flex-shrink: 0;
+}
+
+@media (max-width: 767px) {
+  .dash-team-filter .ui-select__btn {
+    min-height: var(--touch-target-min);
+  }
+}
+
+/* กราฟยืดเต็มความสูงที่เหลือของการ์ด · svg เป็น absolute เพื่อไม่ให้ดันความสูงกรอบที่ใช้วัดขนาด */
 .dash-area-wrap {
+  position: relative;
+  flex: 1 1 240px;
+  min-height: 240px;
   width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 .dash-area-svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  min-width: 320px;
-  height: auto;
+  height: 100%;
   display: block;
 }
 
@@ -1582,14 +1861,14 @@
 
 .dash-area-val {
   fill: var(--text-primary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .dash-area-ylabel,
 .dash-area-xlabel {
   fill: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -1605,6 +1884,34 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+/* ทุกแถวสูงเท่ากัน (พอดีชื่อ 3 บรรทัด) เพื่อให้ปุ่มเลื่อนอยู่ตำแหน่งเดิมทุกหน้า */
+.dash-watch-desktop tbody td {
+  height: 84px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.dash-watch-filler td {
+  border-bottom-color: transparent;
+}
+
+.dash-watch-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.dash-watch-arrow {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
 }
 
 .dash-watch-mobile {
@@ -1699,52 +2006,4 @@
     border-top: 1px solid var(--border-subtle);
   }
 
-  .dash-watch-card__pips {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .dash-watch-card__pip {
-    width: 11px;
-    height: 11px;
-    border-radius: var(--radius-full);
-    background: var(--border-strong);
-  }
-
-  .dash-watch-card__pip--crit {
-    background: var(--color-danger);
-  }
-
-  .dash-watch-card__pip--warn {
-    background: var(--color-warning);
-  }
-
-  .dash-watch-card__stats {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: var(--text-sm);
-  }
-
-  .dash-watch-card__times {
-    font-weight: 600;
-  }
-
-  .dash-watch-card__absent-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 10px;
-    border-radius: var(--radius-full);
-    background: var(--color-danger-bg);
-    color: var(--color-danger);
-    font-size: var(--text-xs);
-    font-weight: 600;
-  }
-
-  .dash-watch-card__absent-zero {
-    color: var(--text-muted);
-    font-size: var(--text-sm);
-    font-weight: 500;
-  }
 }

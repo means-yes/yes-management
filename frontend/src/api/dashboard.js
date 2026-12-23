@@ -38,7 +38,7 @@ const MOCK_WORKFORCE = {
 const MOCK_TEAMS = [
   { company_id: 1, company_code: 'C1', team_id: 1, team_name: 'ทีม Dev', lead_name: 'กิตติพงษ์ รุ่งเรือง', total: 12, on_time: 9, late: 1, absent_half_morning: 1, on_leave: 1, not_checked_in: 0 },
   { company_id: 1, company_code: 'C1', team_id: 2, team_name: 'ทีม Design', lead_name: 'นภาพร แสงใส', total: 8, on_time: 6, late: 1, absent_half_morning: 0, on_leave: 1, not_checked_in: 0 },
-  { company_id: 1, company_code: 'C1', team_id: 3, team_name: 'ทีม Marketing', lead_name: 'ชนาธิป สร้างสรรค์', total: 7, on_time: 5, late: 0, absent_half_morning: 0, on_leave: 1, not_checked_in: 1 },
+  { company_id: 1, company_code: 'C1', team_id: 3, team_name: 'ทีม Marketing', lead_name: 'ชนาธิป สร้างสรรค์', total: 7, on_time: 5, late: 0, absent_half_morning: 0, on_leave: 1, not_checked_in: 1, not_required: 1 },
   { company_id: 1, company_code: 'C1', team_id: 4, team_name: 'ทีม HR & Admin', lead_name: 'สมหญิง ใจดี', total: 5, on_time: 5, late: 0, absent_half_morning: 0, on_leave: 0, not_checked_in: 0 },
   { company_id: 2, company_code: 'C2', team_id: 5, team_name: 'ทีม Dev', lead_name: 'ปิยะวัฒน์ เจริญศรี', total: 10, on_time: 8, late: 1, absent_half_morning: 0, on_leave: 1, not_checked_in: 0 },
   { company_id: 2, company_code: 'C2', team_id: 6, team_name: 'ทีม Marketing', lead_name: 'สุธิดา พัฒนา', total: 8, on_time: 7, late: 0, absent_half_morning: 0, on_leave: 0, not_checked_in: 1 },
@@ -51,6 +51,7 @@ const MOCK_TODAY_EMPLOYEES = [
   { id: 104, employee_code: 'YES309', full_name: 'นภาพร แสงใส', company_id: 1, company_code: 'C1', team_id: 2, team_name: 'ทีม Design', check_in_at: null, status: 'on_leave' },
   { id: 105, employee_code: 'YES521', full_name: 'มณี ทดสอบ', company_id: 1, company_code: 'C1', team_id: 2, team_name: 'ทีม Design', check_in_at: '09:37', status: 'late' },
   { id: 106, employee_code: 'YES415', full_name: 'พิมพ์ชนก ดีงาม', company_id: 1, company_code: 'C1', team_id: 3, team_name: 'ทีม Marketing', check_in_at: null, status: 'not_checked_in' },
+  { id: 107, employee_code: 'YES416', full_name: 'ธีรภัทร ทำงานที่บ้าน', company_id: 1, company_code: 'C1', team_id: 3, team_name: 'ทีม Marketing', position_name: 'Content Creator', is_wfh: true, check_in_at: null, status: 'not_required' },
   { id: 201, employee_code: 'YES701', full_name: 'ปิยะวัฒน์ เจริญศรี', company_id: 2, company_code: 'C2', team_id: 5, team_name: 'ทีม Dev', check_in_at: '09:20', status: 'on_time' },
   { id: 202, employee_code: 'YES742', full_name: 'อรอนงค์ มั่นคง', company_id: 2, company_code: 'C2', team_id: 6, team_name: 'ทีม Marketing', check_in_at: null, status: 'not_checked_in' },
 ]
@@ -180,8 +181,9 @@ export async function getPersonalDashboard({ actorRole = 'EMP', actorTeamId = 1,
       absent_half_morning: acc.absent_half_morning + t.absent_half_morning,
       on_leave: acc.on_leave + t.on_leave,
       not_checked_in: acc.not_checked_in + t.not_checked_in,
+      not_required: acc.not_required + (t.not_required || 0),
     }),
-    { total: 0, on_time: 0, late: 0, absent_half_morning: 0, on_leave: 0, not_checked_in: 0 },
+    { total: 0, on_time: 0, late: 0, absent_half_morning: 0, on_leave: 0, not_checked_in: 0, not_required: 0 },
   )
 
   return {
@@ -232,8 +234,9 @@ export async function getAdminDashboard({
   company_id = '',
   company_ids = [],
   date = '',
-  period_months = 6,
+  period_months = 1,
   chart_scope = 'all',
+  chart_team_id = '',
   include_resigned = false,
   employee_group = 'all',
   team_id = '',
@@ -249,6 +252,7 @@ export async function getAdminDashboard({
     if (date) params.set('date', date)
     if (period_months) params.set('period_months', String(period_months))
     if (chart_scope) params.set('chart_scope', chart_scope)
+    if (chart_team_id) params.set('chart_team_id', String(chart_team_id))
     if (include_resigned) params.set('include_resigned', '1')
     if (employee_group && employee_group !== 'all') params.set('employee_group', employee_group)
     if (team_id) params.set('team_id', String(team_id))
@@ -278,8 +282,9 @@ export async function getAdminDashboard({
       absent_half_morning: acc.absent_half_morning + t.absent_half_morning,
       on_leave: acc.on_leave + t.on_leave,
       not_checked_in: acc.not_checked_in + t.not_checked_in,
+      not_required: acc.not_required + (t.not_required || 0),
     }),
-    { total: 0, on_time: 0, late: 0, absent_half_morning: 0, on_leave: 0, not_checked_in: 0 },
+    { total: 0, on_time: 0, late: 0, absent_half_morning: 0, on_leave: 0, not_checked_in: 0, not_required: 0 },
   )
 
   let todayEmployees = MOCK_TODAY_EMPLOYEES.filter((e) => {
@@ -359,10 +364,22 @@ export async function getAdminDashboard({
     .slice(12 - safePeriod)
     .map((v) => (include_resigned ? Math.max(80, v - 2) : v))
 
-  const history = sliceMonths.map((label, idx) => ({
-    month_label: label,
-    attendance_rate: sliceVals[idx],
-  }))
+  // 1 เดือน = รายวันของเดือนนี้ถึงวันนี้ ข้ามเสาร์และอาทิตย์ (รูปแบบเดียวกับ DashboardData::history)
+  const today = new Date()
+  const history =
+    Number(period_months) === 1
+      ? Array.from({ length: today.getDate() }, (_, i) => new Date(today.getFullYear(), today.getMonth(), i + 1))
+          .filter((d) => d.getDay() !== 0 && d.getDay() !== 6)
+          .map((d, idx) => ({
+            month_label: `${d.getDate()} ${MONTHS_12[d.getMonth()]}`,
+            attendance_rate: include_resigned
+              ? Math.max(80, baseSeries[idx % 12] - 2)
+              : baseSeries[idx % 12],
+          }))
+      : sliceMonths.map((label, idx) => ({
+          month_label: label,
+          attendance_rate: sliceVals[idx],
+        }))
 
   let workforce = null
   if (!isLead) {
@@ -465,9 +482,9 @@ export async function getAdminDashboard({
       },
       history,
       watchlist,
-      upcoming_events: [
-        'วันหยุดถัดไป: 10 ธ.ค. 2569 วันรัฐธรรมนูญ',
-        'วันเกิดใกล้ถึง: นภาพร แสงใส (อีก 2 วัน)',
+      upcoming_items: [
+        { type: 'birthday', title: 'นภาพร แสงใส', date: '2026-12-05', date_label: '5 ธ.ค. 2569', in_days: 2 },
+        { type: 'holiday', title: 'วันรัฐธรรมนูญ', date: '2026-12-10', date_label: '10 ธ.ค. 2569', in_days: 7 },
       ],
       leave_quotas: quotas,
       workforce,
