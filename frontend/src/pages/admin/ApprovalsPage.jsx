@@ -7,6 +7,7 @@ import { listResignationApprovals } from '../../api/resignations.js'
 import ResignationApprovalsPanel from './ResignationApprovalsPanel.jsx'
 import { ConfirmDialog,
   DataTable,
+  EmployeeAvatar,
   ErrorMessage,
   LoadingState,
   StatusBadge, SelectDropdown } from '../../components/common/index.js'
@@ -690,21 +691,24 @@ export default function ApprovalsPage() {
       key: 'employee',
       label: t('approvals.colEmployee'),
       render: (r) => (
-        <div className="att-cell">
-          <span className="att-cell__main">
-            {isNewRequest(r) && <span className="apr-new-badge">{t('approvals.newBadge')}</span>}
-            {r.employee.name}
-            {r.employee.is_own && (
-              <>
-                {' '}
-                <StatusBadge variant="warning" showDot={false} label={t('approvals.ownRequest')} />
-              </>
-            )}
-          </span>
-          <span className="att-cell__sub">
-            {r.employee.employee_code} · {r.employee.team ?? t('approvals.noTeam')} ·{' '}
-            {r.employee.company}
-          </span>
+        <div className="person-cell">
+          <EmployeeAvatar code={r.employee.employee_code} name={r.employee.name} />
+          <div className="att-cell">
+            <span className="att-cell__main">
+              {isNewRequest(r) && <span className="apr-new-badge">{t('approvals.newBadge')}</span>}
+              {r.employee.name}
+              {r.employee.is_own && (
+                <>
+                  {' '}
+                  <StatusBadge variant="warning" showDot={false} label={t('approvals.ownRequest')} />
+                </>
+              )}
+            </span>
+            <span className="att-cell__sub">
+              {r.employee.employee_code} · {r.employee.team ?? t('approvals.noTeam')} ·{' '}
+              {r.employee.company}
+            </span>
+          </div>
         </div>
       ),
     },
@@ -1145,7 +1149,10 @@ export default function ApprovalsPage() {
                 </h2>
                 {detail && (
                   <p className="apr-person">
-                    <span className="apr-person__name">{detail.employee.name}</span>
+                    <span className="apr-person__name">
+                      <EmployeeAvatar code={detail.employee.employee_code} name={detail.employee.name} size="sm" />
+                      {detail.employee.name}
+                    </span>
                     <span className="apr-person__code">{detail.employee.employee_code}</span>
                   </p>
                 )}
@@ -1321,6 +1328,7 @@ export default function ApprovalsPage() {
                         return (
                           <div key={h.id} className="apr-timeline__item">
                             <div className="apr-timeline__head">
+                              <EmployeeAvatar employeeId={h.actor_employee_id} name={h.actor} size="sm" />
                               {h.actor} · {hLabel !== hKey ? hLabel : h.action}
                             </div>
                             <div className="att-cell__sub">

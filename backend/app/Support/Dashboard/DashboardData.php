@@ -149,18 +149,20 @@ class DashboardData
      */
     public static function teams(Collection $rows, Collection $employees): array
     {
-        $leads = $employees->mapWithKeys(fn (Employee $e) => [$e->org?->team_id ?? 0 => $e->org?->team?->lead?->labelName()]);
+        $leads = $employees->mapWithKeys(fn (Employee $e) => [$e->org?->team_id ?? 0 => $e->org?->team?->lead]);
 
         return $rows->groupBy(fn (array $r) => $r['company_id'].'-'.($r['team_id'] ?? 0))
             ->map(function (Collection $group) use ($leads) {
                 $first = $group->first();
+                $lead = $first['team_id'] !== null ? $leads->get($first['team_id']) : null;
 
                 return [
                     'company_id' => $first['company_id'],
                     'company_name' => $first['company_name'],
                     'team_id' => $first['team_id'],
                     'team_name' => $first['team_name'] ?? 'ไม่ระบุทีม',
-                    'lead_name' => $first['team_id'] !== null ? $leads->get($first['team_id']) : null,
+                    'lead_name' => $lead?->labelName(),
+                    'lead_employee_id' => $lead?->id,
                     ...self::summarize($group),
                 ];
             })
@@ -613,7 +615,7 @@ class DashboardData
             $inDays = $birth->day - $today->day;
             $date = $today->copy()->addDays($inDays);
             $events[] = [
-                'type' => 'birthday', 'title' => $e->labelName(), 'date' => $date->toDateString(), 'date_label' => ThaiDate::short($date),
+                'type' => 'birthday', 'title' => $e->labelName(), 'employee_id' => $e->id, 'date' => $date->toDateString(), 'date_label' => ThaiDate::short($date),
                 'in_days' => $inDays,
             ];
         }

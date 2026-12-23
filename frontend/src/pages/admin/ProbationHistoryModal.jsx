@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { getProbationDetail, normalizeProbationError } from '../../api/probation.js'
-import { ErrorMessage, StatusBadge } from '../../components/common/index.js'
+import { EmployeeAvatar, ErrorMessage, StatusBadge } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 
 const STATUS_BADGE_MAP = {
@@ -99,6 +99,7 @@ export default function ProbationHistoryModal({ item, onClose }) {
         <div className="prb-modal__header">
           <div>
             <h2 id={titleId} className="prb-modal__title">
+              <EmployeeAvatar code={item.employee_code} name={item.full_name} size="sm" />
               {t('probation.historyModal.title', { name: item.full_name })}
             </h2>
             <p className="prb-modal__subtitle">

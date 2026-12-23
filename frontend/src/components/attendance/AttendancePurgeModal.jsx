@@ -4,7 +4,7 @@ import { listEmployees } from '../../api/employees.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
 import { formatEmployeeDisplayName } from '../../utils/employeeName.js'
-import { DateInput, ErrorMessage, FormField, SelectDropdown } from '../common/index.js'
+import { DateInput, EmployeeAvatar, ErrorMessage, FormField, SelectDropdown } from '../common/index.js'
 
 // ขาดงาน = ช่วงนี้ไม่นับขาดงาน · ลา = ลบใบลา (เพิ่ม 22 ธ.ค. 2569 · test-plan AP11)
 const STATUS_OPTIONS = ['on_time', 'late', 'absent_half_morning', 'absent', 'leave']
@@ -90,7 +90,7 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
 
   function pickEmployee(emp) {
     if (!pickedEmployees.some((p) => p.id === emp.id)) {
-      setPickedEmployees((prev) => [...prev, { id: emp.id, label: `${emp.employee_code} ${formatEmployeeDisplayName(emp)}` }])
+      setPickedEmployees((prev) => [...prev, { id: emp.id, name: formatEmployeeDisplayName(emp), label: `${emp.employee_code} ${formatEmployeeDisplayName(emp)}` }])
     }
     setEmployeeQuery('')
     setEmployeeResults([])
@@ -293,6 +293,7 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
                         aria-label={t('adminAttendance.purge.removeEmployee', { name: p.label })}
                         onClick={() => setPickedEmployees((prev) => prev.filter((x) => x.id !== p.id))}
                       >
+                        <EmployeeAvatar employeeId={p.id} name={p.name} size="sm" />
                         {p.label} <span aria-hidden="true">×</span>
                       </button>
                     ))}
@@ -312,6 +313,7 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
                     {employeeResults.map((emp) => (
                       <li key={emp.id}>
                         <button type="button" onClick={() => pickEmployee(emp)}>
+                          <EmployeeAvatar employeeId={emp.id} name={formatEmployeeDisplayName(emp)} size="sm" />
                           <span className="mono">{emp.employee_code}</span> {formatEmployeeDisplayName(emp)}
                         </button>
                       </li>

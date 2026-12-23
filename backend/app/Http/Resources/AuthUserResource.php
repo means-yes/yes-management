@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\UserAvatar;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -13,6 +14,7 @@ class AuthUserResource extends JsonResource
         return [
             'id' => $this->id,
             'email' => $this->email,
+            'avatar_url' => UserAvatar::urlFor($this->id),
             'role' => [
                 'code' => $this->role?->code,
                 'name' => $this->role?->name,

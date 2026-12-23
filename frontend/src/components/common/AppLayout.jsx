@@ -19,6 +19,7 @@ import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import usePwaInstall from '../../hooks/usePwaInstall.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
+import EmployeeAvatar from './EmployeeAvatar.jsx'
 import LanguageSwitcher from './LanguageSwitcher.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 import { formatEmployeeDisplayName } from '../../utils/employeeName.js'
@@ -210,7 +211,6 @@ export default function AppLayout({ title, subtitle, children }) {
   const pageTitle = title || meta.title
   const pageSubtitle = subtitle || meta.subtitle
   const displayUserName = user ? formatEmployeeDisplayName(user, lang) : ''
-  const avatarChar = displayUserName && displayUserName !== '-' ? displayUserName.trim().charAt(0).toUpperCase() : 'Y'
   const isMgmtRole = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
   const isAdminFeedbackRole = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
 
@@ -490,17 +490,7 @@ export default function AppLayout({ title, subtitle, children }) {
           </Link>
           {user && (
             <div className="user-chip app-sidebar__user">
-              <div className="avatar" aria-hidden="true">
-                {user.avatar_url ? (
-                  <img
-                    src={user.avatar_url}
-                    alt={displayUserName}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
-                  />
-                ) : (
-                  avatarChar
-                )}
-              </div>
+              <EmployeeAvatar employeeId={user.employee_id} src={user.avatar_url} name={displayUserName} />
               <span>{displayUserName}</span>
             </div>
           )}
@@ -622,17 +612,7 @@ export default function AppLayout({ title, subtitle, children }) {
             {headerActions}
             {user && (
               <div className="user-chip">
-                <div className="avatar" aria-hidden="true">
-                  {user.avatar_url ? (
-                    <img
-                      src={user.avatar_url}
-                      alt={displayUserName}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
-                    />
-                  ) : (
-                    avatarChar
-                  )}
-                </div>
+                <EmployeeAvatar employeeId={user.employee_id} src={user.avatar_url} name={displayUserName} />
                 <span>{displayUserName}</span>
               </div>
             )}

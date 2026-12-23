@@ -6,6 +6,7 @@ import {
   normalizeProbationError,
 } from "../../api/probation.js";
 import { DataTable,
+  EmployeeAvatar,
   ErrorMessage,
   StatusBadge,
   Toast, SelectDropdown } from "../../components/common/index.js";
@@ -335,12 +336,15 @@ function ProbationTab() {
       key: "employee",
       label: t("probation.colEmployee"),
       render: (row) => (
-        <div className="prb-emp-cell">
-          <span className="prb-emp-code">{row.employee_code}</span>
-          <span className="prb-emp-name">{formatEmployeeDisplayName(row, lang)}</span>
-          <span className="prb-emp-meta">
-            {row.position_name} · {row.nationality_label}
-          </span>
+        <div className="person-cell">
+          <EmployeeAvatar code={row.employee_code} name={formatEmployeeDisplayName(row, lang)} />
+          <div className="prb-emp-cell">
+            <span className="prb-emp-code">{row.employee_code}</span>
+            <span className="prb-emp-name">{formatEmployeeDisplayName(row, lang)}</span>
+            <span className="prb-emp-meta">
+              {row.position_name} · {row.nationality_label}
+            </span>
+          </div>
         </div>
       ),
     },
@@ -475,12 +479,15 @@ function ProbationTab() {
       key: "employee",
       label: t("probation.colEmployee"),
       render: (row) => (
-        <div className="prb-emp-cell">
-          <span className="prb-emp-code">{row.employee_code}</span>
-          <span className="prb-emp-name">{formatEmployeeDisplayName(row, lang)}</span>
-          <span className="prb-emp-meta">
-            {row.position_name} · {row.nationality_label}
-          </span>
+        <div className="person-cell">
+          <EmployeeAvatar code={row.employee_code} name={formatEmployeeDisplayName(row, lang)} />
+          <div className="prb-emp-cell">
+            <span className="prb-emp-code">{row.employee_code}</span>
+            <span className="prb-emp-name">{formatEmployeeDisplayName(row, lang)}</span>
+            <span className="prb-emp-meta">
+              {row.position_name} · {row.nationality_label}
+            </span>
+          </div>
         </div>
       ),
     },

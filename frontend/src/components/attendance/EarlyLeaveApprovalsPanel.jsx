@@ -4,7 +4,7 @@ import { approveEarlyLeave, listEarlyLeaveApprovals, rejectEarlyLeave } from '..
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
-import { ConfirmDialog, DataTable, ErrorMessage, StatusBadge, Toast } from '../common/index.js'
+import { ConfirmDialog, DataTable, EmployeeAvatar, ErrorMessage, StatusBadge, Toast } from '../common/index.js'
 
 const STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'danger' }
 
@@ -86,11 +86,14 @@ export default function EarlyLeaveApprovalsPanel({ onChanged } = {}) {
         key: 'employee',
         label: t('earlyLeave.colEmployee'),
         render: (row) => (
-          <div className="att-cell-stack">
-            <strong>{row.employee?.name || '-'}</strong>
-            <span className="att-cell-sub">
-              {[row.employee?.employee_code, row.employee?.team, row.employee?.company].filter(Boolean).join(' · ')}
-            </span>
+          <div className="person-cell">
+            <EmployeeAvatar employeeId={row.employee?.id} name={row.employee?.name} />
+            <div className="att-cell-stack">
+              <strong>{row.employee?.name || '-'}</strong>
+              <span className="att-cell-sub">
+                {[row.employee?.employee_code, row.employee?.team, row.employee?.company].filter(Boolean).join(' · ')}
+              </span>
+            </div>
           </div>
         ),
       },

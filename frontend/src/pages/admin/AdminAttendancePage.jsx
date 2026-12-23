@@ -7,6 +7,7 @@ import LateExemptionModal from '../../components/attendance/LateExemptionModal.j
 import {
   DataTable,
   DateInput,
+  EmployeeAvatar,
   ErrorMessage,
   StatusBadge,
   Toast,
@@ -245,7 +246,11 @@ export default function AdminAttendancePage() {
         label: t('adminAttendance.colEmployee'),
         render: (row) => (
           <div className="att-cell-stack">
-            <strong>{formatEmployeeDisplayName(row, lang)}</strong>
+            {/* รูปเล็กในบรรทัดเดียวกับชื่อ เพื่อไม่ให้ตารางกว้างขึ้นจนปุ่มด้านขวาหลุดกรอบ */}
+            <strong>
+              <EmployeeAvatar code={row.employee_code} name={formatEmployeeDisplayName(row, lang)} size="sm" />
+              {formatEmployeeDisplayName(row, lang)}
+            </strong>
             {/* คำว่า "นักศึกษาฝึกงาน" กำกับใต้ชื่อแบบเดียวกับ Dashboard และรายชื่อพนักงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
             {isInternEmployee(row) && <span className="intern-tag">{t('common.internLabel')}</span>}
             <span className="att-cell-sub">

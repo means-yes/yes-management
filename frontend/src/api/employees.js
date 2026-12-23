@@ -2429,6 +2429,28 @@ export async function getMyProfile() {
   return withUiDetail(await api.get('/v1/employees/me'))
 }
 
+/**
+ * ย่อรูปและหมุนให้ตรงตามที่ถ่ายก่อนส่ง เพราะรูปจากมือถือเก็บทิศทางไว้ในข้อมูลแฝงที่ Backend ตัดออก
+ * แปลงไม่ได้ (เบราว์เซอร์เก่า) ส่งไฟล์เดิม
+ */
+async function prepareAvatar(file) {
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+    const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    const context = canvas.getContext('2d')
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92))
+    return blob ? new File([blob], 'avatar.jpg', { type: 'image/jpeg' }) : file
+  } catch {
+    return file
+  }
+}
+
 /** อัปโหลดรูปโปรไฟล์ของพนักงานที่เข้าสู่ระบบ (POST /v1/employees/me/avatar) */
 export async function uploadMyAvatar(file) {
   if (isDevMockEnabled) {
@@ -2449,7 +2471,7 @@ export async function uploadMyAvatar(file) {
   }
 
   const formData = new FormData()
-  formData.append('avatar', file)
+  formData.append('avatar', await prepareAvatar(file))
   return callBackend(() => api.post('/v1/employees/me/avatar', formData))
 }
 

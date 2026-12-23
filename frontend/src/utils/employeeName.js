@@ -66,6 +66,19 @@ export function matchesEmployeeSearch(query, emp, extra = []) {
   return values.some((v) => v != null && v !== '' && String(v).toLowerCase().includes(q))
 }
 
+const TITLE_PREFIX = /^(?:นางสาว|นาง|นาย|(?:mrs|mr|ms|miss)(?:\.\s*|\s+))\s*/i
+
+/**
+ * อักษรตัวแรกของชื่อสำหรับรูปโปรไฟล์ที่ยังไม่ตั้ง (ผู้ใช้สั่ง 23 ธ.ค. 2569)
+ * ตัดคำนำหน้าออก มิฉะนั้นเกือบทุกคนจะเป็น "น" · ชื่อที่ขึ้นต้นด้วยสระ เ แ โ ใ ไ ใช้พยัญชนะตัวแรก (เอก → อ)
+ */
+export function getNameInitial(name) {
+  const full = String(name || '').trim()
+  const base = full.replace(TITLE_PREFIX, '') || full
+  const letter = [...base.replace(/^[เแโใไ]+(?=.)/, '')][0] || '-'
+  return letter.toUpperCase()
+}
+
 export function isInternEmployee(emp) {
   if (!emp || typeof emp !== 'object') return false
   const empType = String(emp.employee_type || emp.employment_type || '').toLowerCase()

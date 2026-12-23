@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
-import { DataTable, DateInput, ErrorMessage, LoadingState, StatusBadge, SelectDropdown } from '../../components/common/index.js'
+import { DataTable, DateInput, EmployeeAvatar, ErrorMessage, LoadingState, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -35,15 +35,6 @@ const RANKING_LATE_VARIANT = 'danger'
 // เห็น 6 อันดับแรกพร้อมกัน = แท่น 3 + รายการ 3 แถว ที่เหลือเลื่อนดู · ต้องตรงกับความสูงของ .dash-ranking-list
 const RANKING_VISIBLE_ROWS = 3
 
-function PersonIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <circle cx="12" cy="8" r="4.2" />
-      <path d="M4 20c0-4 3.6-6.4 8-6.4s8 2.4 8 6.4a.9.9 0 0 1-.9.9H4.9A.9.9 0 0 1 4 20z" />
-    </svg>
-  )
-}
-
 /** แท่น 3 อันดับแรก: อันดับ 2 ซ้าย · อันดับ 1 กลาง · อันดับ 3 ขวา (จัดตำแหน่งด้วย CSS order) */
 function RankingPodium({ items, isDaily, t }) {
   return (
@@ -51,7 +42,7 @@ function RankingPodium({ items, isDaily, t }) {
       {items.slice(0, RANKING_MEDALS.length).map((item, idx) => (
         <li key={item.employee_id || idx} className={`dash-podium__item dash-podium__item--${RANKING_MEDALS[idx]}`}>
           <div className="dash-podium__avatar">
-            <PersonIcon />
+            <EmployeeAvatar employeeId={item.employee_id} name={item.full_name} size="fill" />
             <span className="dash-podium__rank" aria-label={t('dashboard.rankingRankLabel', { rank: idx + 1 })}>
               {idx + 1}
             </span>
@@ -116,7 +107,7 @@ function RankingRows({ items, variant, isDaily, label, t }) {
                 {rank}
               </span>
               <span className="dash-ranking-avatar">
-                <PersonIcon />
+                <EmployeeAvatar employeeId={item.employee_id} name={item.full_name} size="fill" />
               </span>
               <div className="dash-ranking-row__meta">
                 <span className="dash-ranking-row__name">{item.full_name}</span>
@@ -280,7 +271,10 @@ function UpcomingCarousel({ items, t, lang }) {
               />
             </div>
             <div>
-              <div className="dash-upcoming__title">{ev.title}</div>
+              <div className="dash-upcoming__title">
+                {ev.type === 'birthday' && <EmployeeAvatar employeeId={ev.employee_id} name={ev.title} size="sm" />}
+                {ev.title}
+              </div>
               <div className="dash-muted">{lang === 'th' ? ev.date_label : formatDate(ev.date)}</div>
             </div>
           </li>
@@ -1013,20 +1007,23 @@ export default function DashboardPage() {
         key: 'employee',
         label: t('dashboard.colEmp'),
         render: (row) => (
-          <div className="dash-cell-stack">
-            {canViewWorkforce ? (
-              <Link
-                to={`/admin/employees?q=${encodeURIComponent(row.employee_code)}`}
-                className="dash-emp-link"
-              >
-                {row.full_name}
-              </Link>
-            ) : (
-              <strong>{row.full_name}</strong>
-            )}
-            {/* คำว่า "นักศึกษาฝึกงาน" กำกับชื่อทุกรายการรายคนของ Dashboard (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
-            {row.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
-            <span className="dash-cell-sub">{row.employee_code}</span>
+          <div className="person-cell">
+            <EmployeeAvatar employeeId={row.employee_id} name={row.full_name} />
+            <div className="dash-cell-stack">
+              {canViewWorkforce ? (
+                <Link
+                  to={`/admin/employees?q=${encodeURIComponent(row.employee_code)}`}
+                  className="dash-emp-link"
+                >
+                  {row.full_name}
+                </Link>
+              ) : (
+                <strong>{row.full_name}</strong>
+              )}
+              {/* คำว่า "นักศึกษาฝึกงาน" กำกับชื่อทุกรายการรายคนของ Dashboard (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
+              {row.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
+              <span className="dash-cell-sub">{row.employee_code}</span>
+            </div>
           </div>
         ),
       },
@@ -1416,7 +1413,14 @@ export default function DashboardPage() {
                     <td>
                       <strong>{teamDisplayName(team.team_name)}</strong>
                       <div className="dash-muted">
-                        {[team.company_name, team.lead_name].filter(Boolean).join(' · ')}
+                        {team.company_name}
+                        {team.company_name && team.lead_name && ' · '}
+                        {team.lead_name && (
+                          <>
+                            <EmployeeAvatar employeeId={team.lead_employee_id} name={team.lead_name} size="sm" />
+                            {team.lead_name}
+                          </>
+                        )}
                       </div>
                     </td>
                     <td>
@@ -1675,6 +1679,7 @@ export default function DashboardPage() {
                   watchPaged.rows.map((w) => (
                     <tr key={w.employee_id}>
                       <td>
+                        <EmployeeAvatar employeeId={w.employee_id} name={w.full_name} size="sm" />
                         <strong>{w.full_name}</strong>
                         {w.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
                       </td>
@@ -1713,7 +1718,10 @@ export default function DashboardPage() {
                 <article key={w.employee_id} className="dash-watch-card">
                   <div className="dash-watch-card__top">
                     <div className="dash-watch-card__info">
-                      <strong className="dash-watch-card__name">{w.full_name}</strong>
+                      <strong className="dash-watch-card__name">
+                        <EmployeeAvatar employeeId={w.employee_id} name={w.full_name} size="sm" />
+                        {w.full_name}
+                      </strong>
                       {w.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
                       {w.team_name && (
                         <span className="dash-watch-card__team">{w.team_name}</span>
@@ -2046,6 +2054,7 @@ export default function DashboardPage() {
             <div className="dash-modal__head">
               <div>
                 <h2 id="dash-inspect-title" className="dash-card__title">
+                  <EmployeeAvatar employeeId={inspectTarget.employee_id} name={inspectTarget.full_name} size="sm" />
                   {t('dashboard.inspectTitle', { name: inspectTarget.full_name })}
                 </h2>
                 <p className="dash-muted">
@@ -2149,24 +2158,27 @@ export default function DashboardPage() {
               <ul className="dash-inspect-list dash-team-members">
                 {teamStatusMembers.map((member) => (
                   <li key={member.id} className="dash-inspect-item">
-                    <div className="dash-cell-stack">
-                      {canViewWorkforce ? (
-                        <Link
-                          to={`/admin/employees?q=${encodeURIComponent(member.employee_code)}`}
-                          className="dash-emp-link"
-                          onClick={() => setTeamStatusTarget(null)}
-                        >
-                          {member.full_name}
-                        </Link>
-                      ) : (
-                        <strong>{member.full_name}</strong>
-                      )}
-                      {member.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
-                      <span className="dash-cell-sub">
-                        {member.status === 'not_required'
-                          ? [member.employee_code, member.team_name, multiCompany && member.company_name].filter(Boolean).join(' · ')
-                          : member.employee_code}
-                      </span>
+                    <div className="person-cell">
+                      <EmployeeAvatar employeeId={member.id} name={member.full_name} />
+                      <div className="dash-cell-stack">
+                        {canViewWorkforce ? (
+                          <Link
+                            to={`/admin/employees?q=${encodeURIComponent(member.employee_code)}`}
+                            className="dash-emp-link"
+                            onClick={() => setTeamStatusTarget(null)}
+                          >
+                            {member.full_name}
+                          </Link>
+                        ) : (
+                          <strong>{member.full_name}</strong>
+                        )}
+                        {member.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
+                        <span className="dash-cell-sub">
+                          {member.status === 'not_required'
+                            ? [member.employee_code, member.team_name, multiCompany && member.company_name].filter(Boolean).join(' · ')
+                            : member.employee_code}
+                        </span>
+                      </div>
                     </div>
                     <div className="dash-team-members__right">
                       {member.is_exempted && (

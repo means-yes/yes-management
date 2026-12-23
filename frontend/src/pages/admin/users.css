@@ -883,14 +883,6 @@
   }
 }
 
-.avatar-lg__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: inherit;
-  display: block;
-}
-
 .avatar-upload-input {
   position: absolute;
   width: 1px;

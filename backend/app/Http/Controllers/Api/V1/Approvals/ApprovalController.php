@@ -99,6 +99,7 @@ class ApprovalController extends Controller
                 'action' => $log->action,
                 'comment' => $log->comment,
                 'actor' => $log->actor?->employee?->labelName() ?? $log->actor?->email,
+                'actor_employee_id' => $log->actor?->employee_id,
                 'acted_at' => $log->acted_at?->toIso8601String(),
             ])->all();
 

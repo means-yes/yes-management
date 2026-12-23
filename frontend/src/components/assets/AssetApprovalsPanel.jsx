@@ -8,7 +8,7 @@ import {
   mapAssetError,
   rejectAssetRequest,
 } from '../../api/assets.js'
-import { DataTable, ErrorMessage, StatusBadge } from '../common/index.js'
+import { DataTable, EmployeeAvatar, ErrorMessage, StatusBadge } from '../common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { Toast } from '../../pages/attendanceShared.jsx'
@@ -152,10 +152,13 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
         key: 'request_code',
         label: t('assets.approvals.colCode'),
         render: (r) => (
-          <div>
-            <strong className="ast-mono">{r.request_code}</strong> · <strong>{r.employee_name}</strong>
-            <div className="ast-muted">
-              {r.employee_code} · {r.team_name} · {r.company_name}
+          <div className="person-cell">
+            <EmployeeAvatar code={r.employee_code} name={r.employee_name} />
+            <div>
+              <strong className="ast-mono">{r.request_code}</strong> · <strong>{r.employee_name}</strong>
+              <div className="ast-muted">
+                {r.employee_code} · {r.team_name} · {r.company_name}
+              </div>
             </div>
           </div>
         ),
@@ -270,7 +273,10 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
                 </h2>
                 {/* ผู้ยื่นคำขอแสดงชื่อตัวใหญ่แบบเดียวกับหน้ารายละเอียดใบลา (approvals.css) */}
                 <p className="apr-person">
-                  <span className="apr-person__name">{selected.employee_name}</span>
+                  <span className="apr-person__name">
+                    <EmployeeAvatar code={selected.employee_code} name={selected.employee_name} size="sm" />
+                    {selected.employee_name}
+                  </span>
                   <span className="apr-person__code">
                     {selected.employee_code}
                     {selected.company_name ? ` · ${selected.company_name}` : ''}

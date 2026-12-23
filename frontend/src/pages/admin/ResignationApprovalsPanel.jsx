@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toMappedError } from '../../api/attendance.js'
 import { approveResignation, listResignationApprovals, rejectResignation } from '../../api/resignations.js'
-import { ConfirmDialog, DataTable, ErrorMessage, StatusBadge, Toast } from '../../components/common/index.js'
+import { ConfirmDialog, DataTable, EmployeeAvatar, ErrorMessage, StatusBadge, Toast } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../attendanceFormat.js'
 
@@ -82,11 +82,14 @@ export default function ResignationApprovalsPanel({ onChanged } = {}) {
         key: 'employee',
         label: t('resignationApprovals.colEmployee'),
         render: (row) => (
-          <div className="att-cell-stack">
-            <strong>{row.employee?.name || '-'}</strong>
-            <span className="att-cell-sub">
-              {[row.employee?.employee_code, row.employee?.team, row.employee?.company].filter(Boolean).join(' · ')}
-            </span>
+          <div className="person-cell">
+            <EmployeeAvatar employeeId={row.employee?.id} name={row.employee?.name} />
+            <div className="att-cell-stack">
+              <strong>{row.employee?.name || '-'}</strong>
+              <span className="att-cell-sub">
+                {[row.employee?.employee_code, row.employee?.team, row.employee?.company].filter(Boolean).join(' · ')}
+              </span>
+            </div>
           </div>
         ),
       },
@@ -104,7 +107,15 @@ export default function ResignationApprovalsPanel({ onChanged } = {}) {
       {
         key: 'requested_by',
         label: t('resignationApprovals.colRequestedBy'),
-        render: (row) => row.requested_by?.name || '-',
+        render: (row) =>
+          row.requested_by?.name ? (
+            <span>
+              <EmployeeAvatar employeeId={row.requested_by.employee_id} name={row.requested_by.name} size="sm" />
+              {row.requested_by.name}
+            </span>
+          ) : (
+            '-'
+          ),
       },
       {
         key: 'status',

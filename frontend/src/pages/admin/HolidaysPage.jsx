@@ -18,7 +18,7 @@ import { listCompanies } from '../../api/organization.js'
 import CalendarIcon from '../../components/calendar/CalendarIcon.jsx'
 import UpcomingEventsBanner from '../../components/calendar/UpcomingEventsBanner.jsx'
 import { eventDetail, eventKey, groupEventsByDate, leaveText, useCompanyCalendarEvents } from '../../components/calendar/useCalendarEvents.js'
-import { ConfirmDialog, DataTable, DateInput, ErrorMessage, FormField, StatusBadge, Toast, SelectDropdown } from '../../components/common/index.js'
+import { ConfirmDialog, DataTable, DateInput, EmployeeAvatar, ErrorMessage, FormField, StatusBadge, Toast, SelectDropdown } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 // ปฏิทินรายเดือนใช้สไตล์ช่องและ icon เดียวกับหน้าลงเวลา (att-hm-*)
@@ -685,6 +685,7 @@ function EventListBox({ title, type, events }) {
               <CalendarIcon type={type} />
               {formatDate(e.date, lang)}
             </span>{' '}
+            <EmployeeAvatar employeeId={e.employee_id} name={e.name} size="sm" />
             <strong>{e.name}</strong> · {eventDetail(e, t)}
           </li>
         ))}

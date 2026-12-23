@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { normalizeProbationError, submitProbationResult } from '../../api/probation.js'
-import { ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import { EmployeeAvatar, ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 
 function getStageTitle(stage, rules, t) {
@@ -103,6 +103,7 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
         <div className="prb-modal__header">
           <div>
             <h2 id={titleId} className="prb-modal__title">
+              <EmployeeAvatar code={item.employee_code} name={item.full_name} size="sm" />
               {t('probation.resultModal.title', { name: item.full_name })}
             </h2>
             <p className="prb-modal__subtitle">

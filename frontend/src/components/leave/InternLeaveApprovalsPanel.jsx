@@ -4,7 +4,7 @@ import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
 import { getLeaveTypeDisplayName } from '../../utils/leaveTypeDisplay.js'
-import { ConfirmDialog, DataTable, ErrorMessage, StatusBadge, Toast } from '../common/index.js'
+import { ConfirmDialog, DataTable, EmployeeAvatar, ErrorMessage, StatusBadge, Toast } from '../common/index.js'
 
 const STATUS_VARIANTS = { pending: 'neutral', need_reason: 'purple', approved: 'success', rejected: 'danger' }
 const ATTACHMENT_BASE = '/v1/approvals/intern-leaves'
@@ -90,11 +90,14 @@ export default function InternLeaveApprovalsPanel({ onChanged } = {}) {
         key: 'employee',
         label: t('approvals.colEmployee'),
         render: (row) => (
-          <div className="att-cell">
-            <span className="att-cell__main">{row.employee?.name || '-'}</span>
-            <span className="att-cell__sub">
-              {[row.employee?.employee_code, row.employee?.team || t('approvals.noTeam'), row.employee?.company].filter(Boolean).join(' · ')}
-            </span>
+          <div className="person-cell">
+            <EmployeeAvatar employeeId={row.employee?.id} name={row.employee?.name} />
+            <div className="att-cell">
+              <span className="att-cell__main">{row.employee?.name || '-'}</span>
+              <span className="att-cell__sub">
+                {[row.employee?.employee_code, row.employee?.team || t('approvals.noTeam'), row.employee?.company].filter(Boolean).join(' · ')}
+              </span>
+            </div>
           </div>
         ),
       },

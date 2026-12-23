@@ -4,6 +4,7 @@ import { AppLayout, ErrorMessage } from './components/common/index.js'
 import { ROLES } from './config/navigation.js'
 import { AuthProvider } from './contexts/AuthContext.jsx'
 import { useAuth } from './contexts/authContextValue.js'
+import { AvatarProvider } from './contexts/AvatarContext.jsx'
 import { LanguageProvider } from './contexts/LanguageContext.jsx'
 import { useLang } from './contexts/languageContextValue.js'
 import { ThemeProvider } from './contexts/ThemeContext.jsx'
@@ -122,6 +123,7 @@ export default function App() {
     <ThemeProvider>
       <LanguageProvider>
       <AuthProvider>
+      <AvatarProvider>
         <BrowserRouter>
           <Routes>
             {/* ตรวจการเชื่อมต่อระบบหลังบ้าน */}
@@ -335,6 +337,7 @@ export default function App() {
             <Route path="*" element={<Lazy><NotFoundPage /></Lazy>} />
           </Routes>
         </BrowserRouter>
+      </AvatarProvider>
       </AuthProvider>
     </LanguageProvider>
     </ThemeProvider>

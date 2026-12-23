@@ -22,7 +22,7 @@ use Illuminate\Validation\Rule;
  */
 class FeedbackController extends Controller
 {
-    private const AUTHOR_RELATIONS = ['author.role', 'author.employee.profile', 'author.employee.org.company'];
+    private const AUTHOR_RELATIONS = ['author.role', 'author.avatar', 'author.employee.profile', 'author.employee.org.company'];
 
     private const TITLE_MAX = 200;
 
@@ -344,6 +344,8 @@ class FeedbackController extends Controller
             'full_name' => $employee?->profile?->fullNameTh() ? $employee->labelName() : 'ผู้ใช้งานระบบ',
             'role' => $user->role?->code,
             'company_name' => $employee?->org?->company?->name,
+            // ผู้โพสต์อาจอยู่ต่างบริษัท จึงส่งรูปมาพร้อมกระทู้ ไม่อ่านจาก GET /avatars
+            'avatar_url' => $user->avatar?->url(),
         ];
     }
 

@@ -4,7 +4,7 @@ import {
   normalizeEmployeeError,
   resignEmployee,
 } from '../../api/employees.js'
-import { DateInput, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
+import { DateInput, EmployeeAvatar, ErrorMessage, FormField, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 
@@ -128,6 +128,7 @@ function ResignModalContent({ employee, onClose, onResigned }) {
               <StatusBadge variant="neutral" label={employee.employee_code} showDot={false} />
             </h2>
             <p className="emp-modal-sub">
+              <EmployeeAvatar code={employee.employee_code} name={employee.full_name_th} size="sm" />
               {employee.full_name_th} · {employee.company?.name || '-'} ·{' '}
               {employee.team?.name || '-'}
             </p>

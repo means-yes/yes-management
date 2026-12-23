@@ -1418,16 +1418,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.dash-podium__avatar svg {
-  width: 60%;
-  height: 60%;
+  font-size: 24px;
 }
 
 .dash-podium__item--gold .dash-podium__avatar {
   width: 84px;
   height: 84px;
+  font-size: 34px;
 }
 
 .dash-podium__rank {
@@ -1517,11 +1514,6 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.dash-ranking-avatar svg {
-  width: 20px;
-  height: 20px;
 }
 
 .dash-ranking-row__left {
