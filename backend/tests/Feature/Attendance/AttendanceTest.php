@@ -493,6 +493,42 @@ class AttendanceTest extends EmployeeTestCase
         $this->assertSame(['2027-03-10', '2027-03-09', '2027-03-08'], $dates());
     }
 
+    /** RA6 หน้าลงเวลาพนักงานส่งวันทำงานของคนที่ไม่ต้องลงเวลา เกณฑ์เดียวกับ Dashboard (RA3, RA5) */
+    public function test_ra6_admin_list_includes_people_not_required_to_clock_in(): void
+    {
+        // จ. 1 มี.ค. 2027 วันหยุดในปฏิทินของ emp · พ. 10 มี.ค. 09:00 = วันนี้ก่อนเวลาเลิกงาน
+        $this->prepare('emp', '09:30:00', $this->holidayOnMarch1()->id);
+        $this->at('2027-03-10 09:00:00');
+        $empId = $this->employeeId('emp');
+        $leadId = $this->employeeId('lead');
+        $this->assignOrg('emp', ['require_attendance' => false]);
+        $this->assignOrg('lead', ['work_place' => 'wfh']);
+        $type = LeaveType::create(['name' => 'ลาทดสอบ', 'name_en' => 'Test leave', 'default_days' => 10, 'max_days' => 10, 'counts_holidays' => false, 'team_overlap_ok' => true, 'probation_exempt' => true, 'intern_only' => false]);
+        LeaveRequest::forceCreate(['employee_id' => $empId, 'leave_type_id' => $type->id, 'start_date' => '2027-03-09', 'end_date' => '2027-03-11',
+            'period' => 'full', 'days' => 3, 'reason' => 'ทดสอบ', 'status' => LeaveRequest::APPROVED]);
+        Attendance::forceCreate(['employee_id' => $empId, 'work_date' => '2027-03-02', 'check_in' => '2027-03-02 09:20:00', 'status' => Attendance::ON_TIME]);
+
+        $url = '/api/v1/attendances?all=1&date_from=2027-03-01&date_to=2027-03-12';
+        $meta = fn (string $extra = '') => $this->as('hr')->getJson($url.$extra)->assertOk()->json('meta');
+        $one = $meta("&employee_id={$empId}");
+        // ไม่ส่ง: วันหยุด 1 · check in แล้ว 2 · เสาร์-อาทิตย์ 6–7 · อนาคต 11–12 · วันนี้ส่งทันที
+        $this->assertSame(['2027-03-10', '2027-03-09', '2027-03-08', '2027-03-05', '2027-03-04', '2027-03-03'], array_column($one['not_required'], 'work_date'));
+        $this->assertSame($empId, $one['not_required'][0]['employee']['id']);
+        // วันลาที่เป็นไม่ต้องลงเวลาแล้วไม่ซ้ำใน leaves · วันลาในอนาคตยังอยู่ · ไม่นับขาดงาน
+        $this->assertSame(['2027-03-11'], array_column($one['leaves'], 'work_date'));
+        $this->assertSame([], $one['absences']);
+
+        // ทั้ง Work From Home และยกเว้นการลงเวลา · คนที่ต้องลงเวลาไม่อยู่ในกลุ่มนี้
+        $ids = collect($meta()['not_required'])->pluck('employee.id')->unique()->sort()->values()->all();
+        $this->assertSame(collect([$empId, $leadId])->sort()->values()->all(), $ids);
+
+        // กรองสถานะหรือบริษัทอื่นไม่ส่ง · ก่อนเริ่มงานไม่ส่ง
+        $this->assertSame([], $meta('&status=on_time')['not_required']);
+        $this->as('hrB')->getJson($url)->assertOk()->assertJsonCount(0, 'meta.not_required');
+        EmploymentPeriod::create(['employee_id' => $empId, 'company_id' => $this->companyA->id, 'start_date' => '2027-03-09']);
+        $this->assertSame(['2027-03-10', '2027-03-09'], array_column($meta("&employee_id={$empId}")['not_required'], 'work_date'));
+    }
+
     private function holidayOnMarch1(): HolidayCalendar
     {
         $calendar = HolidayCalendar::create(['company_id' => $this->companyA->id, 'name' => 'ปฏิทินสำนักงาน', 'year' => 2027, 'status' => HolidayCalendar::ACTIVE]);

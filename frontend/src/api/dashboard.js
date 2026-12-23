@@ -51,7 +51,7 @@ const MOCK_TODAY_EMPLOYEES = [
   { id: 104, employee_code: 'YES309', full_name: 'นภาพร แสงใส', company_id: 1, company_code: 'C1', team_id: 2, team_name: 'ทีม Design', check_in_at: null, status: 'on_leave' },
   { id: 105, employee_code: 'YES521', full_name: 'มณี ทดสอบ', company_id: 1, company_code: 'C1', team_id: 2, team_name: 'ทีม Design', check_in_at: '09:37', status: 'late' },
   { id: 106, employee_code: 'YES415', full_name: 'พิมพ์ชนก ดีงาม', company_id: 1, company_code: 'C1', team_id: 3, team_name: 'ทีม Marketing', check_in_at: null, status: 'not_checked_in' },
-  { id: 107, employee_code: 'YES416', full_name: 'ธีรภัทร ทำงานที่บ้าน', company_id: 1, company_code: 'C1', team_id: 3, team_name: 'ทีม Marketing', check_in_at: null, status: 'not_required' },
+  { id: 107, employee_code: 'YES416', full_name: 'ธีรภัทร ทำงานที่บ้าน', company_id: 1, company_code: 'C1', team_id: 3, team_name: 'ทีม Marketing', position_name: 'Content Creator', is_wfh: true, check_in_at: null, status: 'not_required' },
   { id: 201, employee_code: 'YES701', full_name: 'ปิยะวัฒน์ เจริญศรี', company_id: 2, company_code: 'C2', team_id: 5, team_name: 'ทีม Dev', check_in_at: '09:20', status: 'on_time' },
   { id: 202, employee_code: 'YES742', full_name: 'อรอนงค์ มั่นคง', company_id: 2, company_code: 'C2', team_id: 6, team_name: 'ทีม Marketing', check_in_at: null, status: 'not_checked_in' },
 ]

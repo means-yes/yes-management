@@ -947,7 +947,9 @@ export default function DashboardPage() {
   const workforce = data?.workforce || null
 
   const filteredTeams = useMemo(() => {
-    if (activeKpiFilter === 'ALL') return teams
+    // คนที่ไม่ต้องลงเวลาแยกเป็นแถวของตนเองท้ายตาราง (23 ธ.ค. 2569) ทีมที่ไม่มีใครต้องลงเวลาจึงไม่มีแถว
+    if (activeKpiFilter === 'not_required') return []
+    if (activeKpiFilter === 'ALL') return teams.filter((team) => (team.total || 0) > 0)
     return teams.filter((team) => (team[activeKpiFilter] || 0) > 0)
   }, [teams, activeKpiFilter])
 
@@ -958,8 +960,11 @@ export default function DashboardPage() {
   const teamStatusMembers = useMemo(() => {
     if (!teamStatusTarget) return []
     const { companyId, teamId, statusKey } = teamStatusTarget
+    // แถว "ไม่ต้องลงเวลา" รวมทุกทีม
+    const inTarget = (e) =>
+      statusKey === 'not_required' || (e.company_id === companyId && (e.team_id ?? null) === teamId)
     return (data?.today_status?.employees || [])
-      .filter((e) => e.status === statusKey && e.company_id === companyId && (e.team_id ?? null) === teamId)
+      .filter((e) => e.status === statusKey && inTarget(e))
       .sort(
         (a, b) =>
           String(a.check_in_at || '99:99').localeCompare(String(b.check_in_at || '99:99')) ||
@@ -1150,8 +1155,10 @@ export default function DashboardPage() {
     { key: 'not_checked_in', label: t('dashboard.segNotIn'), tone: 'neutral' },
     { key: 'not_required', label: t('dashboard.segNotRequired'), tone: 'off' },
   ]
-  // team.total จาก Backend นับเฉพาะคนที่ต้องลงเวลา · แถบสัดส่วนและคอลัมน์รวมนับทุกคนในทีม
-  const teamHeadcount = (team) => (team.total || 0) + (team.not_required || 0)
+  // แถวทีมนับเฉพาะคนที่ต้องลงเวลา (team.total) · ไม่ต้องลงเวลาแยกเป็นแถวท้ายตาราง (ผู้ใช้สั่ง 23 ธ.ค. 2569)
+  const teamSegDefs = segDefs.filter((s) => s.key !== 'not_required')
+  const notRequiredCount = kpi.not_required || 0
+  const showNotRequiredRow = notRequiredCount > 0 && ['ALL', 'not_required'].includes(activeKpiFilter)
 
   const updatedAt = String(data?.generated_at || '').slice(11, 19)
   const companies = data?.companies || []
@@ -1393,7 +1400,7 @@ export default function DashboardPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredTeams.length === 0 ? (
+              {filteredTeams.length === 0 && !showNotRequiredRow ? (
                 <tr>
                   <td colSpan={4} className="dash-empty-cell">
                     {loading ? (
@@ -1414,12 +1421,11 @@ export default function DashboardPage() {
                     </td>
                     <td>
                       <div className="dash-stack-bar">
-                        {segDefs
+                        {teamSegDefs
                           .filter((s) => (team[s.key] || 0) > 0)
                           .map((s) => {
                             const count = team[s.key] || 0
-                            const pct =
-                              teamHeadcount(team) > 0 ? ((count / teamHeadcount(team)) * 100).toFixed(1) : '0'
+                            const pct = team.total > 0 ? ((count / team.total) * 100).toFixed(1) : '0'
                             const dim = activeKpiFilter !== 'ALL' && activeKpiFilter !== s.key
                             return (
                               <div
@@ -1434,7 +1440,7 @@ export default function DashboardPage() {
                     </td>
                     <td>
                       <div className="dash-chip-row">
-                        {segDefs
+                        {teamSegDefs
                           .filter((s) => (team[s.key] || 0) > 0)
                           .map((s) => (
                             <button
@@ -1469,10 +1475,45 @@ export default function DashboardPage() {
                       </div>
                     </td>
                     <td className="dash-td--right">
-                      <strong>{t('dashboard.peopleUnit', { count: teamHeadcount(team) })}</strong>
+                      <strong>{t('dashboard.peopleUnit', { count: team.total || 0 })}</strong>
                     </td>
                   </tr>
                 ))
+              )}
+              {showNotRequiredRow && (
+                <tr>
+                  <td>
+                    <strong>{t('dashboard.kpiNotRequired')}</strong>
+                  </td>
+                  <td>
+                    <div className="dash-stack-bar">
+                      <div className="dash-stack-seg dash-tone-bg--off" style={{ width: '100%' }} />
+                    </div>
+                  </td>
+                  <td>
+                    <div className="dash-chip-row">
+                      <button
+                        type="button"
+                        className="dash-mini-chip dash-mini-chip--btn dash-mini-chip--off"
+                        aria-haspopup="dialog"
+                        title={t('dashboard.teamChipHint')}
+                        onClick={() =>
+                          setTeamStatusTarget({ statusKey: 'not_required', label: t('dashboard.kpiNotRequired') })
+                        }
+                      >
+                        <span>
+                          {t('dashboard.segNotRequired')} {notRequiredCount}
+                        </span>
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <polyline points="9 18 15 12 9 6" />
+                        </svg>
+                      </button>
+                    </div>
+                  </td>
+                  <td className="dash-td--right">
+                    <strong>{t('dashboard.peopleUnit', { count: notRequiredCount })}</strong>
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
@@ -2081,7 +2122,9 @@ export default function DashboardPage() {
             <div className="dash-modal__head">
               <div>
                 <h2 id="dash-team-status-title" className="dash-card__title">
-                  {t('dashboard.teamStatusModalTitle', { status: teamStatusTarget.label, team: teamStatusTarget.teamName })}
+                  {teamStatusTarget.teamName
+                    ? t('dashboard.teamStatusModalTitle', { status: teamStatusTarget.label, team: teamStatusTarget.teamName })
+                    : teamStatusTarget.label}
                 </h2>
                 <p className="dash-muted">
                   {t('dashboard.teamStatusModalSub', {
@@ -2119,13 +2162,23 @@ export default function DashboardPage() {
                         <strong>{member.full_name}</strong>
                       )}
                       {member.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
-                      <span className="dash-cell-sub">{member.employee_code}</span>
+                      <span className="dash-cell-sub">
+                        {member.status === 'not_required'
+                          ? [member.employee_code, member.team_name, multiCompany && member.company_name].filter(Boolean).join(' · ')
+                          : member.employee_code}
+                      </span>
                     </div>
                     <div className="dash-team-members__right">
                       {member.is_exempted && (
                         <StatusBadge variant="info" label={t('attendance.status.exempted')} showDot={false} />
                       )}
-                      {member.check_in_at ? (
+                      {member.status === 'not_required' ? (
+                        // ไม่ต้องลงเวลา: บอกตำแหน่ง และป้าย Work From Home (ผู้ใช้สั่ง 23 ธ.ค. 2569)
+                        <>
+                          <StatusBadge variant="neutral" label={member.position_name || '-'} showDot={false} />
+                          {member.is_wfh && <StatusBadge variant="purple" label="Work From Home" showDot={false} />}
+                        </>
+                      ) : member.check_in_at ? (
                         <span className="dash-team-members__time">
                           {t('dashboard.checkInPrefix', { time: member.check_in_at })}
                         </span>

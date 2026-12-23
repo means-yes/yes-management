@@ -120,6 +120,8 @@ class DashboardData
                 'check_in_at' => $attendance?->check_in?->format('H:i'),
                 'status' => $status,
                 'is_exempted' => $exempt,
+                // รายชื่อ "ไม่ต้องลงเวลา" แสดงว่าเป็น Work From Home หรือไม่ (ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan RA5)
+                'is_wfh' => $e->org?->isWorkFromHome() ?? false,
             ];
         })->sortBy([fn ($a, $b) => $order[$a['status']] <=> $order[$b['status']], ['employee_code', 'asc']])->values();
     }

@@ -152,6 +152,11 @@ class DashboardTest extends EmployeeTestCase
             ->assertJsonPath('data.today_status.kpi.not_checked_in', 3)
             ->assertJsonPath('data.today_status.kpi.not_required', 2)
             ->assertJsonCount(2, 'data.today_status.employees');
+        // รายชื่อบอกว่าใครเป็น Work From Home (อีกคนยกเว้นการลงเวลา)
+        $this->assertEquals(
+            [$this->employeeId('lead') => true, $this->employeeId('emp') => false],
+            collect($response->json('data.today_status.employees'))->pluck('is_wfh', 'id')->all(),
+        );
         $team = collect($response->json('data.today_status.teams'))->firstWhere('team_id', $this->teamA->id);
         $this->assertSame([0, 0, 2], [$team['total'], $team['not_checked_in'], $team['not_required']]);
 
