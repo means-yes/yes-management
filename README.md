@@ -249,6 +249,7 @@ npm install
 | Gmail ตอบ `535 5.7.8 Username and Password not accepted` | `MAIL_PASSWORD` ไม่ใช่ App Password ของบัญชีเดียวกับ `MAIL_USERNAME` | เปิด 2-Step Verification แล้วสร้าง App Password ที่ myaccount.google.com/apppasswords ในบัญชีเดียวกัน วางรหัส 16 ตัวโดยไม่มีช่องว่าง |
 | กด "นำเข้าวันหยุดราชการไทย" แล้วขึ้น `HOLIDAY_FEED_UNAVAILABLE` และ `laravel.log` มี `cURL error 60: unable to get local issuer certificate` | PHP ไม่มีรายการใบรับรอง CA จึงตรวจ HTTPS ของ Google ไม่ผ่าน (พบบ่อยใน PHP แบบ zip บน Windows) | ดูหัวข้อ "ตั้งค่าใบรับรอง CA ให้ PHP" ด้านล่าง · ระหว่างนี้ใช้ส่วน "นำเข้าจากไฟล์ .ics" ในหน้าปฏิทินแทนได้ (กดลิงก์ดาวน์โหลดไฟล์แล้วอัปโหลด) · ห้ามแก้โดยปิดการตรวจ SSL ในโค้ด เพราะจะถูกปลอมข้อมูลวันหยุดได้ |
 | ขึ้น `HOLIDAY_FEED_UNAVAILABLE` แต่ `laravel.log` ไม่มี cURL error 60 | เครื่องออกอินเทอร์เน็ตไม่ได้ หรือ feed ของ Google ไม่ตอบชั่วคราว | ลองใหม่ภายหลัง หรือใช้ "นำเข้าจากไฟล์ .ics" ในหน้าปฏิทิน (ดาวน์โหลดไฟล์ผ่านเบราว์เซอร์แล้วอัปโหลด) หรือเพิ่มวันหยุดเอง (ADR-0007) |
+| ต่อ Wi-Fi ออฟฟิศแล้ว แต่ check in ขึ้น `OUTSIDE_NETWORK` | IP สาธารณะของออฟฟิศเปลี่ยน แต่ชื่อโดเมน (Dynamic DNS) ยังชี้ไป IP เดิม | ทำตาม [docs/office-wifi-ddns.md](docs/office-wifi-ddns.md) หัวข้อ "ถ้า check in ไม่ได้" |
 
 ### ตั้งค่าใบรับรอง CA ให้ PHP
 
