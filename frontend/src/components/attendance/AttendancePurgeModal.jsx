@@ -4,7 +4,7 @@ import { listEmployees } from '../../api/employees.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
 import { formatEmployeeDisplayName } from '../../utils/employeeName.js'
-import { DateInput, EmployeeAvatar, ErrorMessage, FormField, SelectDropdown } from '../common/index.js'
+import { DateInput, EmployeeAvatar, ErrorMessage, FormField, InternTag, SelectDropdown } from '../common/index.js'
 
 // ขาดงาน = ช่วงนี้ไม่นับขาดงาน · ลา = ลบใบลา (เพิ่ม 22 ธ.ค. 2569 · test-plan AP11)
 const STATUS_OPTIONS = ['on_time', 'late', 'absent_half_morning', 'absent', 'leave']
@@ -315,6 +315,7 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
                         <button type="button" onClick={() => pickEmployee(emp)}>
                           <EmployeeAvatar employeeId={emp.id} name={formatEmployeeDisplayName(emp)} size="sm" />
                           <span className="mono">{emp.employee_code}</span> {formatEmployeeDisplayName(emp)}
+                          <InternTag employeeId={emp.id} />
                         </button>
                       </li>
                     ))}

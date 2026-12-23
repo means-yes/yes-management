@@ -40,6 +40,16 @@ export function getLeaveTypeDisplayName(leaveTypeOrName, lang = 'th', t = null) 
   return nameTh || nameEn || '-'
 }
 
+/** ช่วงเวลาที่ลา: รายชั่วโมงแสดงเวลา · เต็มวันที่คร่อมหลายวันแสดงเป็น "หลายวัน" (ตกลง 11 ธ.ค. 2569) */
+export function getLeavePeriodLabel(d, t) {
+  if (d.period === 'hourly' && d.start_time && d.end_time) {
+    return t('approvals.hourlyPeriod', { start: d.start_time, end: d.end_time, hours: d.hours })
+  }
+  const key = d.period === 'full' && d.end_date !== d.start_date ? 'multi' : d.period
+  const text = t(`leave.period.${key}`)
+  return text !== `leave.period.${key}` ? text : d.period
+}
+
 /** ตรวจว่าประเภทการลานี้ไม่จำกัดวันลาสูงสุดต่อปีหรือไม่ (max_days === null) */
 export function isUnlimitedLeaveMax(value) {
   return value === null || value === undefined || value === ''

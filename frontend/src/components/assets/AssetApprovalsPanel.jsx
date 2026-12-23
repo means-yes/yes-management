@@ -8,7 +8,8 @@ import {
   mapAssetError,
   rejectAssetRequest,
 } from '../../api/assets.js'
-import { DataTable, EmployeeAvatar, ErrorMessage, StatusBadge } from '../common/index.js'
+import { DataTable, EmployeeAvatar, ErrorMessage, InternTag, StatusBadge } from '../common/index.js'
+import RequestSummary from '../approvals/RequestSummary.jsx'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { Toast } from '../../pages/attendanceShared.jsx'
@@ -19,8 +20,18 @@ import '../../pages/admin/approvals.css'
 // ชื่อสถานะอ่านจาก i18n assets.reqStatus.<status>
 const REQ_STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'danger', cancelled: 'neutral' }
 
-/** onChanged: เรียกหลังอนุมัติหรือปฏิเสธสำเร็จ ให้หน้าที่ใช้แผงนี้อัปเดตจำนวนคำขอค้าง */
-export default function AssetApprovalsPanel({ onChanged } = {}) {
+// ทรัพย์สินทดแทนเริ่มต้น: ที่ผู้ยื่นเลือกไว้ ไม่มีให้ใช้รายการแรกที่ว่างของบริษัทเดียวกัน
+function defaultReplacementId(req, stock) {
+  if (req.replacement_asset_id) return String(req.replacement_asset_id)
+  const first = stock.find((a) => a.company_id === req.company_id)
+  return first ? String(first.id) : ''
+}
+
+/**
+ * onChanged: เรียกหลังอนุมัติหรือปฏิเสธสำเร็จ ให้หน้าที่ใช้แผงนี้อัปเดตจำนวนคำขอค้าง
+ * request + onClose: แสดงเฉพาะหน้าต่างรายละเอียดของคำขอนั้น ใช้จากแท็บ "ทั้งหมด" (23 ธ.ค. 2569) · onChanged ได้ข้อความผลการตัดสิน
+ */
+export default function AssetApprovalsPanel({ request = null, onClose, onChanged } = {}) {
   const { user, role } = useAuth()
   const { t } = useLang()
   const reqStatus = (status) => ({
@@ -38,9 +49,9 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
   const [error, setError] = useState(null)
   const [toast, setToast] = useState(null)
 
-  const [selected, setSelected] = useState(null)
-  const [returnedStatus, setReturnedStatus] = useState('repair')
-  const [returnedCondition, setReturnedCondition] = useState('')
+  const [selected, setSelected] = useState(request)
+  const [returnedStatus, setReturnedStatus] = useState(request && request.type !== 'replace' ? 'available' : 'repair')
+  const [returnedCondition, setReturnedCondition] = useState(request?.asset_condition || '')
   const [replacementId, setReplacementId] = useState('')
   const [comment, setComment] = useState('')
   const [saving, setSaving] = useState(false)
@@ -65,36 +76,51 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
 
   useEffect(() => {
     let cancelled = false
-    Promise.resolve().then(() => {
-      if (!cancelled) loadData()
-    })
+    if (request) {
+      // เปิดจากแท็บ "ทั้งหมด": โหลดเฉพาะทรัพย์สินว่างสำหรับเลือกทดแทน
+      listAvailableAssets({ company_id: companyId })
+        .then((res) => {
+          if (cancelled) return
+          const stock = res?.data || []
+          setAvailableStock(stock)
+          setReplacementId(defaultReplacementId(request, stock))
+        })
+        .catch((err) => {
+          if (!cancelled) setActionError(mapAssetError(err))
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false)
+        })
+    } else {
+      Promise.resolve().then(() => {
+        if (!cancelled) loadData()
+      })
+    }
     return () => {
       cancelled = true
     }
-  }, [loadData])
+  }, [loadData, request, companyId])
+
+  const closeDetail = useCallback(() => {
+    setSelected(null)
+    onClose?.()
+  }, [onClose])
 
   useEffect(() => {
     if (!selected) return undefined
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setSelected(null)
+      if (e.key === 'Escape') closeDetail()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selected])
+  }, [selected, closeDetail])
 
   function openDetail(req) {
     setActionError(null)
     setComment('')
     setReturnedStatus(req.type === 'replace' ? 'repair' : 'available')
     setReturnedCondition(req.asset_condition || '')
-    const companyStock = availableStock.filter((a) => a.company_id === req.company_id)
-    setReplacementId(
-      req.replacement_asset_id
-        ? String(req.replacement_asset_id)
-        : companyStock[0]
-          ? String(companyStock[0].id)
-          : '',
-    )
+    setReplacementId(defaultReplacementId(req, availableStock))
     setSelected(req)
   }
 
@@ -111,10 +137,11 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
           selected.type === 'replace' && replacementId ? Number(replacementId) : null,
         actorName: user?.name || role,
       })
-      setToast({ type: 'success', message: res?.message || t('assets.approvals.approvedFallback') })
-      setSelected(null)
-      await loadData()
-      onChanged?.()
+      const message = res?.message || t('assets.approvals.approvedFallback')
+      setToast({ type: 'success', message })
+      closeDetail()
+      if (!request) await loadData()
+      onChanged?.(message)
     } catch (err) {
       setActionError(mapAssetError(err))
     } finally {
@@ -135,10 +162,11 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
         comment: comment.trim(),
         actorName: user?.name || role,
       })
-      setToast({ type: 'success', message: res?.message || t('assets.approvals.rejectedFallback') })
-      setSelected(null)
-      await loadData()
-      onChanged?.()
+      const message = res?.message || t('assets.approvals.rejectedFallback')
+      setToast({ type: 'success', message })
+      closeDetail()
+      if (!request) await loadData()
+      onChanged?.(message)
     } catch (err) {
       setActionError(mapAssetError(err))
     } finally {
@@ -149,45 +177,32 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
   const columns = useMemo(
     () => [
       {
-        key: 'request_code',
-        label: t('assets.approvals.colCode'),
+        key: 'employee',
+        label: t('approvals.colEmployee'),
         render: (r) => (
           <div className="person-cell">
             <EmployeeAvatar code={r.employee_code} name={r.employee_name} />
-            <div>
-              <strong className="ast-mono">{r.request_code}</strong> · <strong>{r.employee_name}</strong>
-              <div className="ast-muted">
-                {r.employee_code} · {r.team_name} · {r.company_name}
-              </div>
+            <div className="att-cell">
+              <span className="att-cell__main">{r.employee_name || '-'}</span>
+              <InternTag code={r.employee_code} />
+              <span className="att-cell__sub">
+                {[r.employee_code, r.team_name || t('approvals.noTeam'), r.company_name].filter(Boolean).join(' · ')}
+              </span>
             </div>
           </div>
         ),
       },
       {
-        key: 'type',
-        label: t('assets.approvals.colType'),
+        key: 'summary',
+        label: t('approvals.colSummary'),
         render: (r) => (
-          <StatusBadge
-            variant={r.type === 'borrow' ? 'info' : r.type === 'replace' ? 'warning' : 'neutral'}
-            showDot={false}
-            label={requestTypeLabel(r.type)}
+          <RequestSummary
+            title={requestTypeLabel(r.type)}
+            highlight={r.asset_code}
+            parts={[r.asset_name, r.asset_condition, r.request_code]}
+            lines={[r.reason]}
           />
         ),
-      },
-      {
-        key: 'asset',
-        label: t('assets.approvals.colAsset'),
-        render: (r) => (
-          <div>
-            <strong className="ast-mono">{r.asset_code}</strong> · {r.asset_name}
-            <div className="ast-muted">{r.asset_condition}</div>
-          </div>
-        ),
-      },
-      {
-        key: 'reason',
-        label: t('assets.approvals.colReason'),
-        render: (r) => r.reason,
       },
       {
         key: 'status',
@@ -204,10 +219,10 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
         render: (r) => (
           <button
             type="button"
-            className="ast-btn ast-btn--secondary"
+            className="btn btn-secondary btn-sm apr-touch-btn"
             onClick={() => openDetail(r)}
           >
-            {t('assets.approvals.viewDetail')}
+            {t('approvals.viewDetails')}
           </button>
         ),
       },
@@ -220,8 +235,8 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
     ? availableStock.filter((a) => a.company_id === selected.company_id)
     : []
 
-  return (
-    <section className="ast-card" aria-label={t('assets.approvals.title')}>
+  const list = (
+    <>
       <Toast toast={toast} onClose={() => setToast(null)} />
 
       <div className="ast-card__head">
@@ -231,18 +246,6 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
             {t('assets.approvals.sub')}
           </p>
         </div>
-        <SelectDropdown
-          className="ast-select"
-          aria-label={t('assets.approvals.filterAria')}
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="pending">{t('assets.reqStatus.pending')}</option>
-          <option value="approved">{t('assets.reqStatus.approved')}</option>
-          <option value="rejected">{t('assets.reqStatus.rejected')}</option>
-          <option value="cancelled">{t('assets.reqStatus.cancelled')}</option>
-          <option value="all">{t('assets.approvals.allStatuses')}</option>
-        </SelectDropdown>
       </div>
 
       {error && <ErrorMessage error={error} showCode onRetry={loadData} />}
@@ -253,16 +256,34 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
         rowKey={(r) => r.id}
         loading={loading}
         emptyMessage={t('assets.approvals.empty')}
+        filters={
+          <div className="att-filters apr-panel-filters">
+            <SelectDropdown
+              className="input-control"
+              aria-label={t('assets.approvals.filterAria')}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="pending">{t('assets.reqStatus.pending')}</option>
+              <option value="approved">{t('assets.reqStatus.approved')}</option>
+              <option value="rejected">{t('assets.reqStatus.rejected')}</option>
+              <option value="cancelled">{t('assets.reqStatus.cancelled')}</option>
+              <option value="all">{t('assets.approvals.allStatuses')}</option>
+            </SelectDropdown>
+          </div>
+        }
       />
+    </>
+  )
 
-      {selected && (
+  const dialog = selected && (
         <div
           className="ast-modal-backdrop"
           role="dialog"
           aria-modal="true"
           aria-label={t('assets.approvals.detailAria')}
           onClick={(e) => {
-            if (e.target === e.currentTarget) setSelected(null)
+            if (e.target === e.currentTarget) closeDetail()
           }}
         >
           <div className="ast-modal">
@@ -282,6 +303,7 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
                     {selected.company_name ? ` · ${selected.company_name}` : ''}
                   </span>
                 </p>
+                <InternTag code={selected.employee_code} />
               </div>
             </div>
 
@@ -382,7 +404,7 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
                 type="button"
                 className="ast-btn ast-btn--secondary"
                 disabled={saving}
-                onClick={() => setSelected(null)}
+                onClick={closeDetail}
               >
                 {t('common.cancel')}
               </button>
@@ -399,7 +421,7 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
                   <button
                     type="button"
                     className="ast-btn ast-btn--primary"
-                    disabled={saving}
+                    disabled={saving || (Boolean(request) && loading)}
                     onClick={handleApprove}
                   >
                     {saving ? t('assets.approvals.processing') : t('assets.approvals.approveBtn')}
@@ -409,7 +431,14 @@ export default function AssetApprovalsPanel({ onChanged } = {}) {
             </div>
           </div>
         </div>
-      )}
+  )
+
+  if (request) return dialog
+
+  return (
+    <section className="ast-card" aria-label={t('assets.approvals.title')}>
+      {list}
+      {dialog}
     </section>
   )
 }

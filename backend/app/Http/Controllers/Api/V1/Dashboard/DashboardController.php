@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Api\V1\Dashboard;
 
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
+use App\Models\ApprovalLog;
+use App\Models\AssetRequest;
 use App\Models\Company;
+use App\Models\EarlyLeaveRequest;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\Role;
@@ -12,6 +15,8 @@ use App\Models\SystemSetting;
 use App\Models\Team;
 use App\Models\TimeCorrection;
 use App\Models\User;
+use App\Support\Approvals\AwaitingApprovals;
+use App\Support\Approvals\RecentlyApproved;
 use App\Support\Attendance\LateRule;
 use App\Support\Dashboard\DashboardData;
 use App\Support\Dashboard\ThaiDate;
@@ -72,7 +77,9 @@ class DashboardController extends Controller
             'company_id' => $company->id,
             'company_name' => $company->name,
             'team_name' => $team?->name ?? $employee->org->team?->name,
-            'pending_actions' => $this->pendingActions($user, $employee),
+            'pending_actions' => $this->pendingActions($employee),
+            // คำขอของผู้อื่นที่ค้างในหน้ารออนุมัติของผู้ใช้คนนี้ (HR, Admin, Super admin)
+            'awaiting_approvals' => AwaitingApprovals::for($user),
             'overview' => $overview,
             'upcoming_holiday' => $calendarId === null ? null
                 : DashboardData::nextHoliday(fn (Builder $q) => $q->where('calendar_id', $calendarId), $now),
@@ -267,13 +274,11 @@ class DashboardController extends Controller
     }
 
     /**
-     * แจ้งเตือนส่วนตัว: ใบลาที่ถูกขอเหตุผล ใบลาและคำขอแก้เวลาที่รออนุมัติ
-     * รายการรออนุมัติพาไปหน้ารออนุมัติสำหรับ role ที่เปิดหน้านั้นได้ (Lead ขึ้นไป · ผู้ใช้สั่ง 23 ธ.ค. 2569)
-     * ใบลาที่ถูกขอเหตุผลไปหน้าวันลา เพราะผู้ยื่นต้องแก้เหตุผลที่หน้านั้น
+     * แจ้งเตือนส่วนตัว (คำขอที่ตนยื่น): ใบลาที่ถูกขอเหตุผล ใบลา แก้เวลา ออกก่อนเวลา และทรัพย์สินที่รออนุมัติ
+     * ตามด้วยคำขอที่เพิ่งได้รับอนุมัติ · ทุกรายการพาไปส่วนประวัติของคำขอนั้นในหน้าของผู้ยื่นเอง ทุก role (ผู้ใช้สั่ง 23 ธ.ค. 2569)
      */
-    private function pendingActions(User $user, Employee $employee): array
+    private function pendingActions(Employee $employee): array
     {
-        $opensApprovals = $user->hasRole(Role::SUPER_ADMIN, Role::ADMIN, Role::HR, Role::LEAD);
         $actions = LeaveRequest::with('leaveType')->where('employee_id', $employee->id)
             ->where('status', LeaveRequest::NEED_REASON)->orderBy('start_date')->get()
             ->map(function (LeaveRequest $leave) {
@@ -292,7 +297,7 @@ class DashboardController extends Controller
                     'subtitle' => trim(($leave->leaveType?->name ?? 'ใบลา')." {$dates}").' · '.($left > 0 ? "แก้ไขเหตุผลได้อีก {$left} ครั้ง" : 'แก้ไขเหตุผลครบจำนวนครั้งแล้ว'),
                     'badge_label' => 'ต้องดำเนินการ',
                     'badge_variant' => 'warning',
-                    'to' => '/leave',
+                    'to' => RecentlyApproved::HISTORY_PAGES[ApprovalLog::TYPE_LEAVE],
                 ];
             })->all();
 
@@ -306,7 +311,7 @@ class DashboardController extends Controller
                 'subtitle' => 'อยู่ระหว่างรอประธานเจ้าหน้าที่บริหารพิจารณา',
                 'badge_label' => "{$pendingLeaves} ใบ",
                 'badge_variant' => 'info',
-                'to' => $opensApprovals ? '/admin/approvals' : '/leave',
+                'to' => RecentlyApproved::HISTORY_PAGES[ApprovalLog::TYPE_LEAVE],
             ];
         }
 
@@ -321,10 +326,38 @@ class DashboardController extends Controller
                 'subtitle' => 'อยู่ระหว่างรอประธานเจ้าหน้าที่บริหารพิจารณา',
                 'badge_label' => "{$pendingCorrections} รายการ",
                 'badge_variant' => 'info',
-                'to' => $opensApprovals ? '/admin/approvals' : '/attendance',
+                'to' => RecentlyApproved::HISTORY_PAGES[ApprovalLog::TYPE_TIME_CORRECTION],
             ];
         }
 
-        return $actions;
+        $pendingEarly = EarlyLeaveRequest::where('employee_id', $employee->id)->where('status', EarlyLeaveRequest::PENDING)->count();
+        if ($pendingEarly > 0) {
+            $actions[] = [
+                'id' => 'early-leave-pending',
+                'type' => 'early_leave_pending',
+                'params' => ['count' => $pendingEarly],
+                'title' => 'คำขอออกก่อนเวลารออนุมัติ',
+                'subtitle' => 'อยู่ระหว่างรอผู้อนุมัติพิจารณา',
+                'badge_label' => "{$pendingEarly} รายการ",
+                'badge_variant' => 'info',
+                'to' => RecentlyApproved::HISTORY_PAGES[ApprovalLog::TYPE_EARLY_LEAVE],
+            ];
+        }
+
+        $pendingAssets = AssetRequest::where('employee_id', $employee->id)->where('status', AssetRequest::PENDING)->count();
+        if ($pendingAssets > 0) {
+            $actions[] = [
+                'id' => 'asset-pending',
+                'type' => 'asset_pending',
+                'params' => ['count' => $pendingAssets],
+                'title' => 'คำขอทรัพย์สินรออนุมัติ',
+                'subtitle' => 'อยู่ระหว่างรอผู้อนุมัติพิจารณา',
+                'badge_label' => "{$pendingAssets} รายการ",
+                'badge_variant' => 'info',
+                'to' => RecentlyApproved::HISTORY_PAGES[ApprovalLog::TYPE_ASSET],
+            ];
+        }
+
+        return [...$actions, ...RecentlyApproved::for($employee)];
     }
 }

@@ -211,6 +211,20 @@ select:not([multiple]):not([size]) {
   padding: 18px 20px;
 }
 
+/* ระยะห่างระหว่างการ์ดในหน้า และระหว่างส่วนย่อยในการ์ด · ใช้หลายหน้าจึงต้องอยู่ในไฟล์ที่โหลดเสมอ
+   (เดิมอยู่ใน users.css หน้าใบลาที่ไม่ได้โหลดไฟล์นั้นจึงไม่มีระยะห่าง · แก้ 23 ธ.ค. 2569) */
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .mono {
   font-family: var(--font-mono);
   font-weight: 700;

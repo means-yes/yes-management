@@ -1,0 +1,111 @@
+import { useEffect, useId } from 'react'
+import { useLang } from '../../contexts/languageContextValue.js'
+import { EmployeeAvatar, ErrorMessage, InternTag } from '../common/index.js'
+import '../../pages/admin/approvals.css'
+
+/**
+ * หน้าต่างรายละเอียดคำขอของแผงอนุมัติ (ใบลานักศึกษาฝึกงาน · ออกก่อนเวลา · ลาออก) รูปแบบเดียวกับรายละเอียดใบลาในหน้าอนุมัติ
+ * - tone: leave / early / resign = สีกล่องประเภทคำขอ · facts: [{ key, label, value }] · children: หัวข้อย่อยใต้ตารางข้อมูล
+ * - closeOnEscape: ปิดไว้ระหว่างเปิดหน้าต่างยืนยันซ้อน เพื่อไม่ให้ Escape ปิดทั้งสองหน้าต่าง
+ */
+export default function RequestDetailModal({
+  employee,
+  submittedText,
+  statusBadge,
+  tone,
+  typeLabel,
+  typeName,
+  facts,
+  error,
+  onDismissError,
+  closeOnEscape = true,
+  onClose,
+  actions,
+  children,
+}) {
+  const { t } = useLang()
+  const titleId = useId()
+
+  useEffect(() => {
+    if (!closeOnEscape) return undefined
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [closeOnEscape, onClose])
+
+  return (
+    <div
+      className="apr-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className="apr-modal">
+        <div className="apr-modal__head">
+          <div>
+            <h2 id={titleId} className="att-card__title">
+              {t('approvals.detailTitle')}
+            </h2>
+            <p className="apr-person">
+              <span className="apr-person__name">
+                <EmployeeAvatar employeeId={employee?.id} name={employee?.name} size="sm" />
+                {employee?.name || '-'}
+              </span>
+              <span className="apr-person__code">{employee?.employee_code}</span>
+            </p>
+            <InternTag employeeId={employee?.id} />
+          </div>
+        </div>
+
+        {error && (
+          <ErrorMessage error={error} title={t('approvals.detailErrorTitle')} showCode onDismiss={onDismissError} />
+        )}
+
+        <div className="att-punch">
+          <div className="apr-modal__meta">
+            <span className="att-cell__sub">{submittedText}</span>
+            {statusBadge}
+          </div>
+
+          <div className={`apr-leave-hero apr-leave-hero--${tone}`}>
+            <span className="apr-leave-hero__label">{typeLabel}</span>
+            <span className="apr-leave-hero__type">{typeName}</span>
+          </div>
+
+          <dl className="apr-leave-facts">
+            {facts.map((f) => (
+              <div key={f.key} className="apr-leave-facts__row">
+                <dt>{f.label}</dt>
+                <dd>{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {children}
+
+          <div className="apr-modal__foot">
+            <button type="button" className="btn btn-secondary apr-touch-btn" onClick={onClose}>
+              {t('common.cancel')}
+            </button>
+            {actions}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** หัวข้อย่อยในหน้าต่างรายละเอียด (เหตุผล ไฟล์แนบ ความเห็นผู้อนุมัติ ประวัติ) */
+export function RequestDetailSection({ title, children }) {
+  return (
+    <section className="apr-leave-section">
+      <h3 className="apr-leave-section__title">{title}</h3>
+      {children}
+    </section>
+  )
+}

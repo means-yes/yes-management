@@ -16,6 +16,7 @@ import {
 import {
   ConfirmDialog,
   EmployeeAvatar,
+  InternTag,
   ErrorMessage,
   LoadingState,
   SelectDropdown,
@@ -493,7 +494,10 @@ export default function FeedbackPage() {
                 <div className="fb-item__meta">
                   <span className="fb-item__author">
                     <EmployeeAvatar src={post.author?.avatar_url} name={authorNameOf(post.author)} size="sm" />
-                    <span>{authorNameOf(post.author)}</span>
+                    <span>
+                      {authorNameOf(post.author)}
+                      <InternTag show={post.author?.role === 'INTERN'} />
+                    </span>
                     {ADMIN_ROLES.includes(post.author?.role) && (
                       <span className="fb-role-tag">{t('feedback.adminBadge')}</span>
                     )}
@@ -668,6 +672,7 @@ export default function FeedbackPage() {
                         {t('feedback.detail.postedBy', {
                           name: authorNameOf(detailPost.author),
                         })}
+                        <InternTag show={detailPost.author?.role === 'INTERN'} />
                       </span>
                       {ADMIN_ROLES.includes(detailPost.author?.role) && (
                         <span className="fb-role-tag">{t('feedback.adminBadge')}</span>
@@ -743,7 +748,10 @@ export default function FeedbackPage() {
                             <div className="fb-reply-item__head">
                               <span className="fb-reply-item__author">
                                 <EmployeeAvatar src={reply.author?.avatar_url} name={authorNameOf(reply.author)} size="sm" />
-                                <span>{authorNameOf(reply.author)}</span>
+                                <span>
+                                  {authorNameOf(reply.author)}
+                                  <InternTag show={reply.author?.role === 'INTERN'} />
+                                </span>
                                 {ADMIN_ROLES.includes(reply.author?.role) && (
                                   <span className="fb-role-tag">{t('feedback.adminBadge')}</span>
                                 )}

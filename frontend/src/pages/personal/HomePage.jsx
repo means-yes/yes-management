@@ -13,6 +13,36 @@ import { formatDate } from '../attendanceFormat.js'
 import '../admin/dashboard.css'
 
 /**
+ * แจ้งเตือน "ได้รับการอนุมัติแล้ว" ที่ผู้ใช้กดดูแล้ว จะไม่แสดงซ้ำในเครื่องนี้
+ * เก็บเฉพาะรหัสรายการแยกตามบัญชีใน localStorage ไม่มีข้อมูลพนักงาน
+ */
+const seenApprovedKey = (userId) => `yes_home_seen_approved_${userId ?? 'me'}`
+
+function readSeenApproved(userId) {
+  try {
+    const ids = JSON.parse(window.localStorage.getItem(seenApprovedKey(userId)) || '[]')
+    return Array.isArray(ids) ? ids : []
+  } catch {
+    return []
+  }
+}
+
+function markApprovedSeen(userId, id, activeIds) {
+  try {
+    // เก็บเฉพาะรายการที่ Backend ยังส่งมา รายการเก่าที่พ้นช่วงแจ้งเตือนจึงไม่สะสม
+    const kept = readSeenApproved(userId).filter((seen) => activeIds.includes(seen) && seen !== id)
+    window.localStorage.setItem(seenApprovedKey(userId), JSON.stringify([...kept, id]))
+  } catch {
+    // เบราว์เซอร์ปิด localStorage: รายการแสดงจนพ้นช่วงแจ้งเตือน
+  }
+}
+
+const isApprovedNotice = (item) => String(item.type).endsWith('_approved')
+
+const dateRange = (p) =>
+  p.start_date === p.end_date ? formatDate(p.start_date) : `${formatDate(p.start_date)} – ${formatDate(p.end_date)}`
+
+/**
  * ข้อความรายการที่ต้องดำเนินการตามภาษาที่เลือก · สร้างจาก type + params ของ Backend
  * รายการที่ไม่รู้จัก (หรือข้อมูลจำลอง) ใช้ title / subtitle / badge_label เดิมจาก Backend
  */
@@ -28,7 +58,7 @@ function personalActionText(item, t) {
         title: t('home.actions.leaveNeedReasonTitle'),
         subtitle: t('home.actions.leaveNeedReasonSub', {
           type: leaveName(p.leave_type),
-          dates: p.start_date === p.end_date ? formatDate(p.start_date) : `${formatDate(p.start_date)} – ${formatDate(p.end_date)}`,
+          dates: dateRange(p),
           edits: p.edits_left > 0 ? t('home.actions.editsLeft', { count: p.edits_left }) : t('home.actions.editsNone'),
         }),
         badge: t('home.actions.actionRequired'),
@@ -45,16 +75,51 @@ function personalActionText(item, t) {
         subtitle: t('home.actions.awaitingReview'),
         badge: t('home.actions.itemsCount', { count: p.count }),
       }
+    case 'early_leave_pending':
+      return {
+        title: t('home.actions.earlyLeavePendingTitle'),
+        subtitle: t('home.actions.awaitingApprover'),
+        badge: t('home.actions.itemsCount', { count: p.count }),
+      }
+    case 'asset_pending':
+      return {
+        title: t('home.actions.assetPendingTitle'),
+        subtitle: t('home.actions.awaitingApprover'),
+        badge: t('home.actions.itemsCount', { count: p.count }),
+      }
+    case 'leave_approved':
+      return {
+        title: t('home.actions.leaveApprovedTitle'),
+        subtitle: `${leaveName(p.leave_type)} ${dateRange(p)}`,
+        badge: t('leave.status.approved'),
+      }
+    case 'time_correction_approved':
+      return {
+        title: t('home.actions.timeCorrectionApprovedTitle'),
+        subtitle: formatDate(p.work_date),
+        badge: t('leave.status.approved'),
+      }
+    case 'early_leave_approved':
+      return {
+        title: t('home.actions.earlyLeaveApprovedTitle'),
+        subtitle: formatDate(p.work_date),
+        badge: t('leave.status.approved'),
+      }
+    case 'asset_approved':
+      return {
+        title: t('home.actions.assetApprovedTitle'),
+        subtitle: [p.asset_code, p.asset_name].filter(Boolean).join(' '),
+        badge: t('leave.status.approved'),
+      }
     default:
       return { title: item.title, subtitle: item.subtitle, badge: item.badge_label }
   }
 }
 
 function PersonalActionIcon({ type, variant }) {
-  const tone =
-    variant === 'danger' ? 'danger' : variant === 'info' ? 'info' : 'warning'
+  const tone = ['danger', 'info', 'success'].includes(variant) ? variant : 'warning'
 
-  if (type === 'leave_need_reason' || type === 'leave_pending') {
+  if (['leave_need_reason', 'leave_pending', 'leave_approved','leave', 'intern_leave'].includes(type)) {
     return (
       <span className={`dash-action-item__icon dash-action-item__icon--${tone}`} aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -133,27 +198,19 @@ export default function HomePage() {
   }, [loadAll])
 
   const overview = dashboard?.overview || null
-  const pendingActions = dashboard?.pending_actions || []
+  const allActions = dashboard?.pending_actions || []
+  const seenApproved = readSeenApproved(user?.id)
+  const pendingActions = allActions.filter((item) => !isApprovedNotice(item) || !seenApproved.includes(item.id))
+  const awaitingApprovals = dashboard?.awaiting_approvals || []
 
   return (
     <div className="dash-page">
-      <header className="dash-header">
-        <div className="dash-header__actions">
-          <Link to="/attendance" className="dash-btn dash-btn--primary">
-            {t('home.checkInOut')}
-          </Link>
-          <Link to="/leave" className="dash-btn dash-btn--secondary">
-            {t('home.requestLeave')}
-          </Link>
-        </div>
-      </header>
-
       {error && <ErrorMessage error={error} onRetry={loadAll} showCode />}
 
       {loading && !dashboard && <LoadingState />}
 
       {isLead && leadInternPendingCount > 0 && (
-        <section className="dash-action-banner" aria-label={t('home.leadInternPendingTitle')}>
+        <section className="dash-action-banner dash-action-banner--intern" aria-label={t('home.leadInternPendingTitle')}>
           <div className="dash-action-banner__head">
             <div className="dash-action-banner__head-left">
               <span className="dash-action-banner__icon" aria-hidden="true">
@@ -180,8 +237,38 @@ export default function HomePage() {
         </section>
       )}
 
+      {/* HR, Admin, Super admin: คำขอที่ค้างในหน้ารออนุมัติ แยกตามประเภท (ผู้ใช้สั่ง 23 ธ.ค. 2569) */}
+      {awaitingApprovals.length > 0 && (
+        <section className="dash-action-banner" aria-label={t('home.awaitingApprovalsTitle')}>
+          <div className="dash-action-banner__head">
+            <div className="dash-action-banner__head-left">
+              <span className="dash-action-banner__icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                  <polyline points="22 4 12 14.01 9 11.01" />
+                </svg>
+              </span>
+              <h2 className="dash-action-banner__title">{t('home.awaitingApprovalsTitle')}</h2>
+            </div>
+          </div>
+          <div className="dash-action-grid">
+            {awaitingApprovals.map((item) => (
+              <Link key={item.type} to="/admin/approvals" state={{ tab: item.type }} className="dash-action-item">
+                <div className="dash-action-item__top">
+                  <PersonalActionIcon type={item.type} variant="warning" />
+                  <StatusBadge variant="warning" label={t('home.actions.itemsCount', { count: item.count })} />
+                </div>
+                <div className="dash-action-item__title">
+                  {item.type === 'intern_leave' ? t('approvals.intern.title') : t(`approvals.types.${item.type}`)}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {pendingActions.length > 0 && (
-        <section className="dash-action-banner" aria-label={t('home.pendingTitle')}>
+        <section className="dash-action-banner dash-action-banner--personal" aria-label={t('home.pendingTitle')}>
           <div className="dash-action-banner__head">
             <div className="dash-action-banner__head-left">
               <span className="dash-action-banner__icon" aria-hidden="true">
@@ -198,7 +285,14 @@ export default function HomePage() {
             {pendingActions.map((item) => {
               const text = personalActionText(item, t)
               return (
-                <Link key={item.id} to={item.to} className="dash-action-item">
+                <Link
+                  key={item.id}
+                  to={item.to}
+                  className="dash-action-item"
+                  onClick={() => {
+                    if (isApprovedNotice(item)) markApprovedSeen(user?.id, item.id, allActions.map((a) => a.id))
+                  }}
+                >
                   <div className="dash-action-item__top">
                     <PersonalActionIcon type={item.type} variant={item.badge_variant} />
                     <StatusBadge variant={item.badge_variant} label={text.badge} />

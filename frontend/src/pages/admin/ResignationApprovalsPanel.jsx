@@ -1,25 +1,31 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toMappedError } from '../../api/attendance.js'
 import { approveResignation, listResignationApprovals, rejectResignation } from '../../api/resignations.js'
-import { ConfirmDialog, DataTable, EmployeeAvatar, ErrorMessage, StatusBadge, Toast } from '../../components/common/index.js'
+import RequestDetailModal, { RequestDetailSection } from '../../components/approvals/RequestDetailModal.jsx'
+import RequestSummary from '../../components/approvals/RequestSummary.jsx'
+import { ConfirmDialog, DataTable, EmployeeAvatar, ErrorMessage, InternTag, SelectDropdown, StatusBadge, Toast } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
-import { formatDate } from '../attendanceFormat.js'
+import { formatDate, formatDateTime } from '../attendanceFormat.js'
 
 const STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'danger' }
 
 /**
  * แผงอนุมัติคำขอลาออก (Feature 3 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569) · เฉพาะ Super admin (Backend ตรวจ role ซ้ำ)
  * อนุมัติแล้วการลาออกมีผลเมื่อพ้นวันที่มีผล 23:59:59 · ปฏิเสธต้องระบุเหตุผล และข้อมูลพนักงานไม่เปลี่ยน
+ * ตัดสินในหน้าต่าง "ดูรายละเอียด" แบบเดียวกับคำขออื่น (23 ธ.ค. 2569)
  * onChanged: เรียกหลังตัดสินสำเร็จ ให้หน้าอนุมัติอัปเดตจำนวนคำขอค้างและตัวเลขบนเมนู
+ * request + onClose: แสดงเฉพาะหน้าต่างรายละเอียดของคำขอนั้น ใช้จากแท็บ "ทั้งหมด" (23 ธ.ค. 2569) · onChanged ได้ข้อความผลการตัดสิน
  */
-export default function ResignationApprovalsPanel({ onChanged } = {}) {
+export default function ResignationApprovalsPanel({ request = null, onClose, onChanged } = {}) {
   const { t } = useLang()
   const [statusFilter, setStatusFilter] = useState('pending')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [toast, setToast] = useState('')
-  const [action, setAction] = useState(null) // { type: 'approve' | 'reject', row }
+  const [selected, setSelected] = useState(request)
+  const [detailError, setDetailError] = useState(null)
+  const [action, setAction] = useState(null) // 'approve' | 'reject'
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
@@ -35,7 +41,13 @@ export default function ResignationApprovalsPanel({ onChanged } = {}) {
     }
   }, [statusFilter])
 
+  const closeDetail = () => {
+    setSelected(null)
+    onClose?.()
+  }
+
   useEffect(() => {
+    if (request) return undefined
     let cancelled = false
     Promise.resolve().then(() => {
       if (!cancelled) load()
@@ -43,35 +55,37 @@ export default function ResignationApprovalsPanel({ onChanged } = {}) {
     return () => {
       cancelled = true
     }
-  }, [load])
+  }, [load, request])
 
   async function confirmAction(comment) {
-    if (!action) return
+    if (!action || !selected) return
     setSaving(true)
-    setError(null)
+    setDetailError(null)
     try {
       const res =
-        action.type === 'approve'
-          ? await approveResignation(action.row.id, comment || '')
-          : await rejectResignation(action.row.id, comment)
-      setToast(`${res?.message || ''} · ${action.row.employee?.name || ''}`)
-      setAction(null)
-      await load()
-      onChanged?.()
+        action === 'approve'
+          ? await approveResignation(selected.id, comment || '')
+          : await rejectResignation(selected.id, comment)
+      const message = `${res?.message || ''} · ${selected.employee?.name || ''}`
+      setToast(message)
+      closeDetail()
+      if (!request) await load()
+      onChanged?.(message)
     } catch (err) {
-      setError(toMappedError(err))
-      setAction(null)
+      setDetailError(toMappedError(err))
     } finally {
+      setAction(null)
       setSaving(false)
     }
   }
 
-  const statusLabel = useCallback(
+  const renderStatus = useCallback(
     (row) => {
-      if (row.status === 'approved') {
-        return row.completed_at ? t('resignationApprovals.statusCompleted') : t('resignationApprovals.statusApproved')
-      }
-      return t(`resignationApprovals.status.${STATUS_VARIANTS[row.status] ? row.status : 'pending'}`)
+      const label =
+        row.status === 'approved'
+          ? t(row.completed_at ? 'resignationApprovals.statusCompleted' : 'resignationApprovals.statusApproved')
+          : t(`resignationApprovals.status.${STATUS_VARIANTS[row.status] ? row.status : 'pending'}`)
+      return <StatusBadge variant={STATUS_VARIANTS[row.status] || 'neutral'} label={label} />
     },
     [t],
   )
@@ -84,24 +98,26 @@ export default function ResignationApprovalsPanel({ onChanged } = {}) {
         render: (row) => (
           <div className="person-cell">
             <EmployeeAvatar employeeId={row.employee?.id} name={row.employee?.name} />
-            <div className="att-cell-stack">
-              <strong>{row.employee?.name || '-'}</strong>
-              <span className="att-cell-sub">
-                {[row.employee?.employee_code, row.employee?.team, row.employee?.company].filter(Boolean).join(' · ')}
+            <div className="att-cell">
+              <span className="att-cell__main">{row.employee?.name || '-'}</span>
+              <InternTag employeeId={row.employee?.id} />
+              <span className="att-cell__sub">
+                {[row.employee?.employee_code, row.employee?.team || t('approvals.noTeam'), row.employee?.company].filter(Boolean).join(' · ')}
               </span>
             </div>
           </div>
         ),
       },
-      { key: 'end_date', label: t('resignationApprovals.colEndDate'), render: (row) => formatDate(row.end_date) },
       {
-        key: 'reason',
-        label: t('resignationApprovals.colReason'),
+        key: 'summary',
+        label: t('approvals.colSummary'),
         render: (row) => (
-          <div className="att-cell-stack">
-            <span>{row.end_reason_label || '-'}</span>
-            {row.note && <span className="att-cell-sub">{row.note}</span>}
-          </div>
+          <RequestSummary
+            title={row.end_reason_label}
+            prefix={t('resignationApprovals.colEndDate')}
+            highlight={formatDate(row.end_date)}
+            lines={[row.note]}
+          />
         ),
       },
       {
@@ -117,40 +133,30 @@ export default function ResignationApprovalsPanel({ onChanged } = {}) {
             '-'
           ),
       },
-      {
-        key: 'status',
-        label: t('attendance.statusLabel'),
-        render: (row) => (
-          <div className="att-cell-stack">
-            <StatusBadge variant={STATUS_VARIANTS[row.status] || 'neutral'} label={statusLabel(row)} />
-            {row.approver_comment && <span className="att-cell-sub">{row.approver_comment}</span>}
-          </div>
-        ),
-      },
+      { key: 'status', label: t('attendance.statusLabel'), render: renderStatus },
       {
         key: 'actions',
         label: t('attendance.colAction'),
         align: 'right',
-        render: (row) =>
-          row.status === 'pending' ? (
-            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-              <button type="button" className="att-btn att-btn--secondary att-btn--sm" onClick={() => setAction({ type: 'reject', row })}>
-                {t('resignationApprovals.rejectBtn')}
-              </button>
-              <button type="button" className="att-btn att-btn--primary att-btn--sm" onClick={() => setAction({ type: 'approve', row })}>
-                {t('resignationApprovals.approveBtn')}
-              </button>
-            </div>
-          ) : (
-            '-'
-          ),
+        render: (row) => (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm apr-touch-btn"
+            onClick={() => {
+              setDetailError(null)
+              setSelected(row)
+            }}
+          >
+            {t('approvals.viewDetails')}
+          </button>
+        ),
       },
     ],
-    [statusLabel, t],
+    [renderStatus, t],
   )
 
-  return (
-    <section className="att-card" aria-label={t('resignationApprovals.title')}>
+  const list = (
+    <>
       <Toast message={toast} onClose={() => setToast('')} />
 
       <div className="att-card__header">
@@ -158,43 +164,108 @@ export default function ResignationApprovalsPanel({ onChanged } = {}) {
           <h2 className="att-card__title">{t('resignationApprovals.title')}</h2>
           <p className="att-card__desc">{t('resignationApprovals.desc')}</p>
         </div>
-        <select
-          className="att-select"
-          aria-label={t('resignationApprovals.filterAria')}
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="pending">{t('resignationApprovals.status.pending')}</option>
-          <option value="approved">{t('resignationApprovals.status.approved')}</option>
-          <option value="rejected">{t('resignationApprovals.status.rejected')}</option>
-          <option value="all">{t('resignationApprovals.allStatuses')}</option>
-        </select>
       </div>
 
       {error && <ErrorMessage error={error} onRetry={load} showCode />}
 
-      <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} loading={loading} emptyMessage={t('resignationApprovals.empty')} />
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(r) => r.id}
+        loading={loading}
+        emptyMessage={t('resignationApprovals.empty')}
+        filters={
+          <div className="att-filters apr-panel-filters">
+            <SelectDropdown
+              className="input-control"
+              aria-label={t('resignationApprovals.filterAria')}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="pending">{t('resignationApprovals.status.pending')}</option>
+              <option value="approved">{t('resignationApprovals.status.approved')}</option>
+              <option value="rejected">{t('resignationApprovals.status.rejected')}</option>
+              <option value="all">{t('resignationApprovals.allStatuses')}</option>
+            </SelectDropdown>
+          </div>
+        }
+      />
+    </>
+  )
+
+  const dialogs = (
+    <>
+      {selected && (
+        <RequestDetailModal
+          employee={selected.employee}
+          submittedText={t('approvals.submittedOn', { date: formatDateTime(selected.created_at) })}
+          statusBadge={renderStatus(selected)}
+          tone="resign"
+          typeLabel={t('approvals.requestTypeLabel')}
+          typeName={t('approvals.types.resignation')}
+          facts={[
+            { key: 'end', label: t('resignationApprovals.colEndDate'), value: <strong>{formatDate(selected.end_date)}</strong> },
+            { key: 'by', label: t('resignationApprovals.colRequestedBy'), value: selected.requested_by?.name || '-' },
+          ]}
+          error={detailError}
+          onDismissError={() => setDetailError(null)}
+          closeOnEscape={!action}
+          onClose={closeDetail}
+          actions={
+            selected.status === 'pending' && (
+              <>
+                <button type="button" className="btn btn-danger apr-touch-btn" onClick={() => setAction('reject')}>
+                  {t('resignationApprovals.rejectBtn')}
+                </button>
+                <button type="button" className="btn btn-primary apr-touch-btn" onClick={() => setAction('approve')}>
+                  {t('resignationApprovals.approveBtn')}
+                </button>
+              </>
+            )
+          }
+        >
+          <RequestDetailSection title={t('resignationApprovals.colReason')}>
+            <p className="apr-leave-section__text">
+              {[selected.end_reason_label, selected.note].filter(Boolean).join('\n') || '-'}
+            </p>
+          </RequestDetailSection>
+          {selected.approver_comment && (
+            <RequestDetailSection title={t('attendance.colApproverComment')}>
+              <p className="apr-leave-section__text">{selected.approver_comment}</p>
+            </RequestDetailSection>
+          )}
+        </RequestDetailModal>
+      )}
 
       <ConfirmDialog
         open={Boolean(action)}
-        title={action?.type === 'approve' ? t('resignationApprovals.approveTitle') : t('resignationApprovals.rejectTitle')}
+        title={action === 'approve' ? t('resignationApprovals.approveTitle') : t('resignationApprovals.rejectTitle')}
         description={
-          action
-            ? t(action.type === 'approve' ? 'resignationApprovals.approveDesc' : 'resignationApprovals.rejectDesc', {
-                name: action.row.employee?.name || '-',
-                date: formatDate(action.row.end_date),
+          action && selected
+            ? t(action === 'approve' ? 'resignationApprovals.approveDesc' : 'resignationApprovals.rejectDesc', {
+                name: selected.employee?.name || '-',
+                date: formatDate(selected.end_date),
               })
             : ''
         }
-        confirmLabel={action?.type === 'approve' ? t('resignationApprovals.approveBtn') : t('resignationApprovals.rejectBtn')}
-        variant={action?.type === 'approve' ? 'danger' : 'primary'}
-        showReason={action?.type === 'approve'}
-        requireReason={action?.type === 'reject'}
-        reasonLabel={action?.type === 'approve' ? t('resignationApprovals.commentLabel') : t('resignationApprovals.rejectReasonLabel')}
+        confirmLabel={action === 'approve' ? t('resignationApprovals.approveBtn') : t('resignationApprovals.rejectBtn')}
+        variant={action === 'approve' ? 'danger' : 'primary'}
+        showReason={action === 'approve'}
+        requireReason={action === 'reject'}
+        reasonLabel={action === 'approve' ? t('resignationApprovals.commentLabel') : t('resignationApprovals.rejectReasonLabel')}
         loading={saving}
         onConfirm={confirmAction}
         onCancel={() => setAction(null)}
       />
+    </>
+  )
+
+  if (request) return dialogs
+
+  return (
+    <section className="att-card apr-panel" aria-label={t('resignationApprovals.title')}>
+      {list}
+      {dialogs}
     </section>
   )
 }

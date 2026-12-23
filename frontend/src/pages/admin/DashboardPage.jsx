@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
-import { DataTable, DateInput, EmployeeAvatar, ErrorMessage, LoadingState, StatusBadge, SelectDropdown } from '../../components/common/index.js'
+import { DataTable, DateInput, EmployeeAvatar, ErrorMessage, InternTag, LoadingState, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -274,6 +274,7 @@ function UpcomingCarousel({ items, t, lang }) {
               <div className="dash-upcoming__title">
                 {ev.type === 'birthday' && <EmployeeAvatar employeeId={ev.employee_id} name={ev.title} size="sm" />}
                 {ev.title}
+                {ev.type === 'birthday' && <InternTag employeeId={ev.employee_id} />}
               </div>
               <div className="dash-muted">{lang === 'th' ? ev.date_label : formatDate(ev.date)}</div>
             </div>
@@ -2057,6 +2058,7 @@ export default function DashboardPage() {
                   <EmployeeAvatar employeeId={inspectTarget.employee_id} name={inspectTarget.full_name} size="sm" />
                   {t('dashboard.inspectTitle', { name: inspectTarget.full_name })}
                 </h2>
+                <InternTag employeeId={inspectTarget.employee_id} />
                 <p className="dash-muted">
                   {inspectTarget.employee_code} · {inspectTarget.team_name}
                 </p>

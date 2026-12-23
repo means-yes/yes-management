@@ -3,10 +3,12 @@
 namespace Tests\Feature\Dashboard;
 
 use App\Http\Middleware\DevTimeTravel;
+use App\Models\ApprovalLog;
 use App\Models\Asset;
 use App\Models\AssetRequest;
 use App\Models\Attendance;
 use App\Models\Company;
+use App\Models\EarlyLeaveRequest;
 use App\Models\Employee;
 use App\Models\EmploymentPeriod;
 use App\Models\Holiday;
@@ -14,6 +16,7 @@ use App\Models\HolidayCalendar;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Models\Position;
+use App\Models\ResignationRequest;
 use App\Models\Team;
 use App\Models\TimeCorrection;
 use Illuminate\Support\Carbon;
@@ -636,7 +639,7 @@ class DashboardTest extends EmployeeTestCase
             ->assertJsonPath('data.pending_actions.0.subtitle', 'ลากิจ 20 มี.ค. 2570 · แก้ไขเหตุผลได้อีก 1 ครั้ง');
     }
 
-    public function test_personal_pending_items_open_approvals_page_for_roles_that_have_it(): void
+    public function test_personal_pending_items_open_own_history_for_every_role(): void
     {
         foreach (['sa', 'admin', 'hr', 'lead', 'emp'] as $key) {
             $this->leave($key, '2027-03-20', '2027-03-20', LeaveRequest::PENDING);
@@ -645,13 +648,111 @@ class DashboardTest extends EmployeeTestCase
             TimeCorrection::create(['attendance_id' => $attendance->id, 'new_check_in' => '2027-03-09 09:25:00', 'reason' => '[ลืม] ทดสอบ', 'status' => TimeCorrection::PENDING]);
 
             $to = collect($this->as($key)->getJson('/api/v1/dashboard/personal')->assertOk()->json('data.pending_actions'))->pluck('to', 'type')->all();
-            // Employee เปิดหน้ารออนุมัติไม่ได้ จึงไปหน้าของตนเอง · ใบลาที่ถูกขอเหตุผลแก้ที่หน้าวันลาทุก role
             $this->assertSame([
-                'leave_need_reason' => '/leave',
-                'leave_pending' => $key === 'emp' ? '/leave' : '/admin/approvals',
-                'time_correction_pending' => $key === 'emp' ? '/attendance' : '/admin/approvals',
+                'leave_need_reason' => '/leave#leave-history',
+                'leave_pending' => '/leave#leave-history',
+                'time_correction_pending' => '/attendance#time-corrections',
             ], $to, $key);
         }
+    }
+
+    public function test_hp1_personal_dashboard_counts_requests_awaiting_the_viewer(): void
+    {
+        $this->leave('emp', '2027-03-20', '2027-03-20', LeaveRequest::PENDING);
+        $this->leave('emp', '2027-03-22', '2027-03-22', LeaveRequest::NEED_REASON);
+        $this->leave('emp', '2027-03-23', '2027-03-23', LeaveRequest::APPROVED);
+        // ใบลา Intern: รอหัวหน้าทีม 1 ใบ ถึงขั้น HR 1 ใบ
+        $this->leave('emp', '2027-03-24', '2027-03-24', LeaveRequest::PENDING)->forceFill(['approval_step' => LeaveRequest::STEP_LEAD])->save();
+        $this->leave('emp', '2027-03-25', '2027-03-25', LeaveRequest::PENDING)->forceFill(['approval_step' => LeaveRequest::STEP_HR])->save();
+
+        $attendance = Attendance::forceCreate(['employee_id' => $this->employeeId('emp'), 'work_date' => '2027-03-09', 'check_in' => null, 'status' => null]);
+        TimeCorrection::create(['attendance_id' => $attendance->id, 'new_check_in' => '2027-03-09 09:25:00', 'reason' => '[ลืม] ทดสอบ', 'status' => TimeCorrection::PENDING]);
+        $this->earlyLeave('emp');
+        ResignationRequest::create(['employee_id' => $this->employeeId('emp'), 'end_date' => '2027-04-30', 'end_reason' => 'resigned',
+            'status' => ResignationRequest::PENDING, 'requested_by' => $this->users['hr']->id]);
+        $this->assetRequest('emp', $this->companyA->id, 'HP-A');
+        $this->assetRequest('emp', $this->companyB->id, 'HP-B');
+
+        $counts = fn (string $key) => collect($this->as($key)->getJson('/api/v1/dashboard/personal')->assertOk()
+            ->json('data.awaiting_approvals'))->pluck('count', 'type')->all();
+
+        $this->assertSame(['leave' => 4, 'time_correction' => 1, 'early_leave' => 1, 'asset' => 2, 'resignation' => 1], $counts('sa'));
+        $this->assertSame(['intern_leave' => 1, 'early_leave' => 1, 'asset' => 1], $counts('hr'));
+        $this->assertSame(['intern_leave' => 1, 'early_leave' => 1, 'asset' => 1], $counts('admin'));
+        $this->assertSame([], $counts('lead'));
+        $this->assertSame([], $counts('emp'));
+
+        // ตัวเลขต้องตรงกับ API ที่หน้ารออนุมัติใช้
+        $this->as('sa')->getJson('/api/v1/approvals')->assertOk()
+            ->assertJsonPath('meta.gate.leave', 4)->assertJsonPath('meta.gate.time_correction', 1)->assertJsonPath('meta.gate.early_leave', 1);
+        $this->as('hr')->getJson('/api/v1/approvals/intern-leaves')->assertOk()->assertJsonPath('meta.awaiting_me_count', 1);
+        $this->as('hr')->getJson('/api/v1/approvals/early-leave')->assertOk()->assertJsonPath('meta.pending_count', 1);
+        $this->as('hr')->getJson('/api/v1/asset-requests')->assertOk()->assertJsonPath('meta.pending', 1);
+    }
+
+    public function test_hp2_personal_pending_items_include_own_early_leave_and_asset_requests(): void
+    {
+        foreach (['sa', 'admin', 'hr', 'lead', 'emp'] as $key) {
+            $this->earlyLeave($key);
+            $this->assetRequest($key, $this->companyA->id, "HP-{$key}");
+
+            $to = collect($this->as($key)->getJson('/api/v1/dashboard/personal')->assertOk()->json('data.pending_actions'))->pluck('to', 'type')->all();
+            $this->assertSame([
+                'early_leave_pending' => '/attendance#early-leave',
+                'asset_pending' => '/my-assets#asset-requests',
+            ], $to, $key);
+        }
+    }
+
+    public function test_hp3_personal_items_announce_recently_approved_own_requests(): void
+    {
+        // อนุมัติผ่าน API จริงทุกประเภท เพื่อให้ตรวจบันทึกการอนุมัติที่ระบบสร้างเอง
+        $leave = $this->leave('lead', '2027-03-20', '2027-03-20', LeaveRequest::PENDING);
+        $attendance = Attendance::forceCreate(['employee_id' => $this->employeeId('lead'), 'work_date' => '2027-03-09', 'check_in' => null, 'status' => null]);
+        $correction = TimeCorrection::create(['attendance_id' => $attendance->id, 'new_check_in' => '2027-03-09 09:25:00', 'reason' => '[ลืม] ทดสอบ', 'status' => TimeCorrection::PENDING]);
+        $early = $this->earlyLeave('lead');
+        $asset = $this->assetRequest('lead', $this->companyA->id, 'HP-OK');
+        $rejected = $this->leave('lead', '2027-03-22', '2027-03-22', LeaveRequest::PENDING);
+
+        $this->as('sa')->postJson("/api/v1/approvals/leave/{$leave->id}/approve")->assertOk();
+        $this->as('sa')->postJson("/api/v1/approvals/time_correction/{$correction->id}/approve")->assertOk();
+        $this->as('sa')->postJson("/api/v1/approvals/early-leave/{$early->id}/approve")->assertOk();
+        $this->as('sa')->postJson("/api/v1/approvals/asset/{$asset->id}/approve")->assertOk();
+        $this->as('sa')->postJson("/api/v1/approvals/leave/{$rejected->id}/reject", ['comment' => 'งานเร่ง'])->assertOk();
+        // ใบลา Intern ที่ผ่านเฉพาะขั้นหัวหน้าทีมยังไม่ถือว่าได้รับอนุมัติ
+        $halfway = $this->leave('lead', '2027-03-24', '2027-03-24', LeaveRequest::PENDING);
+        ApprovalLog::create(['actor_id' => $this->users['sa']->id, 'request_type' => ApprovalLog::TYPE_LEAVE, 'request_id' => $halfway->id, 'action' => ApprovalLog::APPROVE, 'acted_at' => now()]);
+
+        $items = fn (string $key) => collect($this->as($key)->getJson('/api/v1/dashboard/personal')->assertOk()->json('data.pending_actions'))
+            ->filter(fn (array $i) => str_ends_with($i['type'], '_approved'))->values();
+        $this->assertEqualsCanonicalizing([
+            ["leave-approved-{$leave->id}", '/leave#leave-history'],
+            ["time_correction-approved-{$correction->id}", '/attendance#time-corrections'],
+            ["early_leave-approved-{$early->id}", '/attendance#early-leave'],
+            ["asset-approved-{$asset->id}", '/my-assets#asset-requests'],
+        ], $items('lead')->map(fn (array $i) => [$i['id'], $i['to']])->all());
+        $this->assertCount(0, $items('emp'));
+
+        // แสดง 24 ชั่วโมงหลังอนุมัติ แล้วเหลืออยู่ในประวัติของผู้ยื่นเท่านั้น
+        $this->travelTo(now()->addHours(23));
+        $this->assertCount(4, $items('lead'));
+        $this->travelTo(now()->addHours(2));
+        $this->assertCount(0, $items('lead'));
+        $this->assertContains($leave->id, collect($this->as('lead')->getJson('/api/v1/me/leaves?status=approved')->assertOk()->json('data'))->pluck('id')->all());
+    }
+
+    private function earlyLeave(string $key): EarlyLeaveRequest
+    {
+        return EarlyLeaveRequest::create(['employee_id' => $this->employeeId($key), 'work_date' => '2027-03-11', 'leave_time' => '16:00:00',
+            'reason' => 'พบแพทย์', 'status' => EarlyLeaveRequest::PENDING]);
+    }
+
+    private function assetRequest(string $key, int $companyId, string $code): AssetRequest
+    {
+        $asset = Asset::create(['company_id' => $companyId, 'type' => 'laptop', 'condition' => 'ดี', 'asset_code' => $code, 'name' => 'จอภาพ', 'status' => Asset::AVAILABLE]);
+
+        return AssetRequest::create(['asset_id' => $asset->id, 'employee_id' => $this->employeeId($key), 'type' => AssetRequest::BORROW,
+            'reason' => 'ใช้งาน', 'status' => AssetRequest::PENDING]);
     }
 
     public function test_personal_dashboard_shows_team_overview_for_lead(): void

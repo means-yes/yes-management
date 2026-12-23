@@ -255,7 +255,7 @@ const PAGE_META = {
   },
   '/leave': {
     title: 'Leave',
-    subtitle: 'Submit leave requests, attach documents, and track approval status',
+    subtitle: 'Check leave balances, submit requests, attach documents, view the team calendar, and track approval status',
   },
   '/leave-rules': {
     title: 'Leave Policy',

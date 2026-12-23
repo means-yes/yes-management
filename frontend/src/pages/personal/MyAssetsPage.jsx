@@ -15,12 +15,14 @@ import {
   ConfirmDialog,
   DataTable,
   EmployeeAvatar,
+  InternTag,
   ErrorMessage,
   StatusBadge,
   SelectDropdown,
 } from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
+import useScrollToHash from "../../hooks/useScrollToHash.js";
 import { formatDate } from "../attendanceFormat.js";
 import { Toast } from "../attendanceShared.jsx";
 import "../admin/assets.css";
@@ -101,6 +103,7 @@ export default function MyAssetsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
+  useScrollToHash(!loading);
 
   // Modals
   const [qrAsset, setQrAsset] = useState(null);
@@ -446,7 +449,7 @@ export default function MyAssetsPage() {
       </section>
 
       {/* 2. ติดตามสถานะคำขอของตนเอง */}
-      <section className="ast-card" aria-label={t('assets.my.requestsTitle')}>
+      <section id="asset-requests" className="ast-card" aria-label={t('assets.my.requestsTitle')}>
         <div className="ast-card__head">
           <div>
             <h2 className="ast-card__title">{t('assets.my.requestsTitle')}</h2>
@@ -547,6 +550,7 @@ export default function MyAssetsPage() {
                       {scanResult.holder_name
                         ? `${scanResult.holder_employee_code || ""} ${scanResult.holder_name}`
                         : t('assets.my.inStockAvailable')}
+                      {scanResult.holder_name && <InternTag code={scanResult.holder_employee_code} />}
                     </div>
                   </div>
                 </div>

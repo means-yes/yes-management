@@ -483,6 +483,26 @@
   flex-shrink: 0;
 }
 
+/* หน้าแรกส่วนตัว: แยกสีหัวกล่องแจ้งเตือน (ผู้ใช้สั่ง 23 ธ.ค. 2569)
+   แดง = คำขอที่รอท่านอนุมัติ · ม่วง = ใบลานักศึกษาฝึกงาน (สีเดียวกับ .intern-tag) · ส้ม = แจ้งเตือนส่วนตัว */
+.dash-action-banner--intern .dash-action-banner__head {
+  background: var(--color-purple-bg);
+}
+
+.dash-action-banner--intern .dash-action-banner__icon {
+  background: color-mix(in srgb, var(--color-purple) 14%, transparent);
+  color: var(--color-purple);
+}
+
+.dash-action-banner--personal .dash-action-banner__head {
+  background: var(--color-orange-bg);
+}
+
+.dash-action-banner--personal .dash-action-banner__icon {
+  background: color-mix(in srgb, var(--color-orange) 14%, transparent);
+  color: var(--color-orange);
+}
+
 .dash-action-banner__title {
   margin: 0;
   font-size: 15px;
@@ -548,6 +568,15 @@
   box-shadow: none;
 }
 
+.dash-action-banner .status-badge--success {
+  background-color: var(--color-success);
+  color: var(--text-inverse);
+  border: 1px solid var(--color-success);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.dash-action-banner .status-badge--success .status-badge__dot,
 .dash-action-banner .status-badge--danger .status-badge__dot,
 .dash-action-banner .status-badge--warning .status-badge__dot,
 .dash-action-banner .status-badge--info .status-badge__dot {
@@ -571,6 +600,10 @@
 
 .dash-action-item__icon--info {
   color: var(--color-secondary-2);
+}
+
+.dash-action-item__icon--success {
+  color: var(--color-success);
 }
 
 .dash-action-item__title {

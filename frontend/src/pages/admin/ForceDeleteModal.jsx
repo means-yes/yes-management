@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { forceDeleteEmployee, normalizeEmployeeError } from '../../api/employees.js'
-import { EmployeeAvatar, ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
+import { EmployeeAvatar, ErrorMessage, FormField, InternTag, StatusBadge } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 
 /**
@@ -75,6 +75,7 @@ function ForceDeleteModalContent({ employee, onClose, onDeleted }) {
             <p className="emp-modal-sub">
               <EmployeeAvatar code={employee.employee_code} name={employee.full_name_th} size="sm" />
               {employee.full_name_th || '-'} · {employee.company?.name || '-'} · {employee.team?.name || '-'}
+              <InternTag code={employee.employee_code} />
             </p>
           </div>
         </div>

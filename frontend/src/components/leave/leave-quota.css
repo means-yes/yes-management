@@ -355,13 +355,6 @@
   flex-wrap: wrap;
 }
 
-.lq-page-head__title {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
 .lq-page-head__sub {
   margin: 4px 0 0;
   font-size: var(--font-size-sm);
@@ -1168,7 +1161,6 @@
 /* ปรับระยะห่างองค์ประกอบในหน้า Leave ให้โปร่งและอ่านง่ายขึ้น */
 .lq-page-head {
   gap: var(--space-4);
-  margin-bottom: var(--space-2);
 }
 
 .lq-page-head__sub {
@@ -1177,7 +1169,6 @@
 
 .lq-kpi-grid {
   gap: var(--space-4);
-  margin-top: var(--space-2);
 }
 
 .lq-form-grid {

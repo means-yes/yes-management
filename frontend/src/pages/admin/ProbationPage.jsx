@@ -7,6 +7,7 @@ import {
 } from "../../api/probation.js";
 import { DataTable,
   EmployeeAvatar,
+  InternTag,
   ErrorMessage,
   StatusBadge,
   Toast, SelectDropdown } from "../../components/common/index.js";
@@ -341,6 +342,7 @@ function ProbationTab() {
           <div className="prb-emp-cell">
             <span className="prb-emp-code">{row.employee_code}</span>
             <span className="prb-emp-name">{formatEmployeeDisplayName(row, lang)}</span>
+            <InternTag code={row.employee_code} />
             <span className="prb-emp-meta">
               {row.position_name} · {row.nationality_label}
             </span>
@@ -484,6 +486,7 @@ function ProbationTab() {
           <div className="prb-emp-cell">
             <span className="prb-emp-code">{row.employee_code}</span>
             <span className="prb-emp-name">{formatEmployeeDisplayName(row, lang)}</span>
+            <InternTag code={row.employee_code} />
             <span className="prb-emp-meta">
               {row.position_name} · {row.nationality_label}
             </span>

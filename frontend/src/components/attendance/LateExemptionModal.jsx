@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { exemptLate, toMappedError } from '../../api/attendance.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
-import { EmployeeAvatar, ErrorMessage, FormField, StatusBadge } from '../common/index.js'
+import { EmployeeAvatar, ErrorMessage, FormField, InternTag, StatusBadge } from '../common/index.js'
 
 // ชื่อสถานะอ่านจาก i18n attendance.status.<status>
 const STATUS_VARIANTS = { late: 'warning', absent_half_morning: 'orange' }
@@ -99,6 +99,7 @@ export default function LateExemptionModal({ open, record, onClose, onExempted }
                 <strong>{t('lateExemption.employee')}</strong>{' '}
                 <EmployeeAvatar code={record.employee_code} name={record.full_name} size="sm" />
                 {record.employee_code} · {record.full_name}
+                <InternTag code={record.employee_code} />
               </span>
               <span>
                 <strong>{t('lateExemption.date')}</strong> {formatDate(record.work_date)}
