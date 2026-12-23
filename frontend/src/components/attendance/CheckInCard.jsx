@@ -637,7 +637,7 @@ export default function CheckInCard({
               )}
               <button
                 type="button"
-                className={`ci-circle-btn ${heroState.mode}`}
+                className={`ci-circle-btn ${heroState.mode}${locating || submitting ? ' is-pressing' : ''}`}
                 disabled={heroState.disabled}
                 onClick={
                   isHoliday || isAttendanceExempt

@@ -1961,6 +1961,7 @@
 }
 
 .ci-circle-btn {
+  position: relative;
   width: 228px;
   height: 228px;
   border-radius: 50%;
@@ -1977,16 +1978,67 @@
   -webkit-tap-highlight-color: transparent;
   padding: 0 var(--space-2);
   box-shadow: 0 0 32px color-mix(in srgb, var(--color-primary) 34%, transparent);
-  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.ci-circle-btn::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 1.5px solid transparent;
+  border-top-color: color-mix(in srgb, var(--text-inverse) 32%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--text-primary) 16%, transparent);
+  opacity: 0.9;
+  transition: opacity 0.14s ease;
+}
+
+.ci-circle-btn:active:not(:disabled)::before,
+.ci-circle-btn.is-pressing::before {
+  opacity: 0;
+}
+
+.ci-circle-btn:not(.mode-out):not(.mode-done):not(.mode-lock):not(.mode-absent):not(.mode-leave):not(.mode-holiday) {
+  background:
+    radial-gradient(circle at 50% 22%, color-mix(in srgb, var(--text-inverse) 26%, transparent) 0%, transparent 52%),
+    linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 86%, var(--text-inverse)) 0%, var(--color-primary) 50%, color-mix(in srgb, var(--color-primary) 78%, var(--color-primary-hover)) 100%);
+  box-shadow:
+    inset 0 6px 0 color-mix(in srgb, var(--text-inverse) 24%, transparent),
+    inset 0 12px 18px color-mix(in srgb, var(--text-inverse) 18%, transparent),
+    inset 0 -9px 0 color-mix(in srgb, var(--color-primary-hover) 64%, var(--text-primary) 14%),
+    inset 0 -16px 24px color-mix(in srgb, var(--color-primary-hover) 48%, transparent),
+    0 0 32px color-mix(in srgb, var(--color-primary) 34%, transparent);
 }
 
 .ci-circle-btn:hover:not(:disabled) {
-  transform: scale(1.03);
+  transform: scale(1.025);
   box-shadow: 0 0 38px color-mix(in srgb, var(--color-primary) 42%, transparent);
 }
 
+.ci-circle-btn:hover:not(:disabled):not(.mode-out):not(.mode-done):not(.mode-lock):not(.mode-absent):not(.mode-leave):not(.mode-holiday) {
+  box-shadow:
+    inset 0 6px 0 color-mix(in srgb, var(--text-inverse) 28%, transparent),
+    inset 0 12px 20px color-mix(in srgb, var(--text-inverse) 22%, transparent),
+    inset 0 -9px 0 color-mix(in srgb, var(--color-primary-hover) 58%, var(--text-primary) 12%),
+    inset 0 -16px 24px color-mix(in srgb, var(--color-primary-hover) 42%, transparent),
+    0 0 38px color-mix(in srgb, var(--color-primary) 44%, transparent);
+}
+
 .ci-circle-btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.975);
+}
+
+.ci-circle-btn:active:not(:disabled):not(.mode-out):not(.mode-done):not(.mode-lock):not(.mode-absent):not(.mode-leave):not(.mode-holiday),
+.ci-circle-btn.is-pressing:not(.mode-out):not(.mode-done):not(.mode-lock):not(.mode-absent):not(.mode-leave):not(.mode-holiday) {
+  transform: translateY(3px) scale(0.985);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-primary-hover) 92%, var(--text-primary) 8%) 0%, var(--color-primary) 64%, color-mix(in srgb, var(--color-primary) 90%, var(--text-inverse)) 100%);
+  box-shadow:
+    inset 0 10px 0 color-mix(in srgb, var(--color-primary-hover) 72%, var(--text-primary) 28%),
+    inset 0 16px 26px color-mix(in srgb, var(--text-primary) 36%, transparent),
+    inset 0 0 14px color-mix(in srgb, var(--text-primary) 22%, transparent),
+    inset 0 -6px 0 color-mix(in srgb, var(--text-inverse) 18%, transparent),
+    0 0 22px color-mix(in srgb, var(--color-primary) 24%, transparent);
 }
 
 .ci-circle-btn:focus-visible {
@@ -2034,53 +2086,97 @@
 }
 
 .ci-circle-btn.mode-out {
-  background: var(--color-warning);
+  background:
+    radial-gradient(circle at 50% 22%, color-mix(in srgb, var(--text-inverse) 32%, transparent) 0%, transparent 52%),
+    linear-gradient(180deg, color-mix(in srgb, var(--color-warning) 86%, var(--text-inverse)) 0%, var(--color-warning) 50%, color-mix(in srgb, var(--color-warning) 80%, var(--color-warning-dark)) 100%);
   border-color: color-mix(in srgb, var(--color-warning) 30%, var(--bg-card));
   color: var(--color-warning-dark);
-  box-shadow: 0 0 30px color-mix(in srgb, var(--color-warning) 42%, transparent);
+  box-shadow:
+    inset 0 6px 0 color-mix(in srgb, var(--text-inverse) 30%, transparent),
+    inset 0 12px 18px color-mix(in srgb, var(--text-inverse) 22%, transparent),
+    inset 0 -9px 0 color-mix(in srgb, var(--color-warning-dark) 30%, transparent),
+    inset 0 -16px 24px color-mix(in srgb, var(--color-warning-dark) 22%, transparent),
+    0 0 30px color-mix(in srgb, var(--color-warning) 42%, transparent);
 }
 
 .ci-circle-btn.mode-out:hover:not(:disabled) {
-  box-shadow: 0 0 36px color-mix(in srgb, var(--color-warning) 52%, transparent);
+  box-shadow:
+    inset 0 6px 0 color-mix(in srgb, var(--text-inverse) 34%, transparent),
+    inset 0 12px 20px color-mix(in srgb, var(--text-inverse) 26%, transparent),
+    inset 0 -9px 0 color-mix(in srgb, var(--color-warning-dark) 26%, transparent),
+    inset 0 -16px 24px color-mix(in srgb, var(--color-warning-dark) 18%, transparent),
+    0 0 36px color-mix(in srgb, var(--color-warning) 52%, transparent);
+}
+
+.ci-circle-btn.mode-out:active:not(:disabled),
+.ci-circle-btn.mode-out.is-pressing {
+  transform: translateY(3px) scale(0.985);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-warning) 82%, var(--color-warning-dark)) 0%, var(--color-warning) 66%, color-mix(in srgb, var(--color-warning) 90%, var(--text-inverse)) 100%);
+  box-shadow:
+    inset 0 10px 0 color-mix(in srgb, var(--color-warning-dark) 42%, transparent),
+    inset 0 16px 26px color-mix(in srgb, var(--text-primary) 22%, transparent),
+    inset 0 0 14px color-mix(in srgb, var(--color-warning-dark) 18%, transparent),
+    inset 0 -6px 0 color-mix(in srgb, var(--text-inverse) 24%, transparent),
+    0 0 22px color-mix(in srgb, var(--color-warning) 28%, transparent);
 }
 
 .ci-circle-btn.mode-done {
-  background: var(--color-success-bg);
+  background:
+    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--text-inverse) 34%, transparent) 0%, transparent 58%),
+    var(--color-success-bg);
   border-color: var(--color-success-border);
   color: var(--hm-ok-full-text);
-  box-shadow: none;
+  box-shadow:
+    inset 0 5px 10px color-mix(in srgb, var(--text-inverse) 38%, transparent),
+    inset 0 -8px 14px color-mix(in srgb, var(--hm-ok-full-text) 14%, transparent);
   cursor: default;
 }
 
 .ci-circle-btn.mode-absent {
-  background: var(--color-danger-bg);
+  background:
+    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--text-inverse) 34%, transparent) 0%, transparent 58%),
+    var(--color-danger-bg);
   border-color: var(--color-danger-border);
   color: var(--hm-bad-text);
-  box-shadow: none;
+  box-shadow:
+    inset 0 5px 10px color-mix(in srgb, var(--text-inverse) 38%, transparent),
+    inset 0 -8px 14px color-mix(in srgb, var(--hm-bad-text) 14%, transparent);
   cursor: default;
 }
 
 .ci-circle-btn.mode-leave {
-  background: var(--hm-leave-end);
+  background:
+    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--text-inverse) 34%, transparent) 0%, transparent 58%),
+    var(--hm-leave-end);
   border-color: var(--hm-leave-border);
   color: var(--hm-leave-text);
-  box-shadow: none;
+  box-shadow:
+    inset 0 5px 10px color-mix(in srgb, var(--text-inverse) 38%, transparent),
+    inset 0 -8px 14px color-mix(in srgb, var(--hm-leave-text) 14%, transparent);
   cursor: default;
 }
 
 .ci-circle-btn.mode-holiday {
-  background: var(--color-purple-bg);
+  background:
+    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--text-inverse) 34%, transparent) 0%, transparent 58%),
+    var(--color-purple-bg);
   border-color: color-mix(in srgb, var(--color-purple) 28%, var(--bg-card));
   color: var(--color-purple);
-  box-shadow: none;
+  box-shadow:
+    inset 0 5px 10px color-mix(in srgb, var(--text-inverse) 38%, transparent),
+    inset 0 -8px 14px color-mix(in srgb, var(--color-purple) 14%, transparent);
   cursor: default;
 }
 
 .ci-circle-btn.mode-lock {
-  background: var(--bg-subtle);
+  background:
+    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--text-inverse) 28%, transparent) 0%, transparent 58%),
+    var(--bg-subtle);
   border-color: var(--border-color);
   color: var(--text-muted);
-  box-shadow: none;
+  box-shadow:
+    inset 0 5px 10px color-mix(in srgb, var(--text-inverse) 32%, transparent),
+    inset 0 -8px 14px color-mix(in srgb, var(--text-primary) 10%, transparent);
   cursor: not-allowed;
 }
 
