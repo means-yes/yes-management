@@ -72,7 +72,7 @@ class DashboardController extends Controller
             'company_id' => $company->id,
             'company_name' => $company->name,
             'team_name' => $team?->name ?? $employee->org->team?->name,
-            'pending_actions' => $this->pendingActions($employee),
+            'pending_actions' => $this->pendingActions($user, $employee),
             'overview' => $overview,
             'upcoming_holiday' => $calendarId === null ? null
                 : DashboardData::nextHoliday(fn (Builder $q) => $q->where('calendar_id', $calendarId), $now),
@@ -266,9 +266,14 @@ class DashboardController extends Controller
         return $query->pluck('id')->all();
     }
 
-    /** แจ้งเตือนส่วนตัว: ใบลาที่ถูกขอเหตุผล ใบลาและคำขอแก้เวลาที่รออนุมัติ */
-    private function pendingActions(Employee $employee): array
+    /**
+     * แจ้งเตือนส่วนตัว: ใบลาที่ถูกขอเหตุผล ใบลาและคำขอแก้เวลาที่รออนุมัติ
+     * รายการรออนุมัติพาไปหน้ารออนุมัติสำหรับ role ที่เปิดหน้านั้นได้ (Lead ขึ้นไป · ผู้ใช้สั่ง 23 ธ.ค. 2569)
+     * ใบลาที่ถูกขอเหตุผลไปหน้าวันลา เพราะผู้ยื่นต้องแก้เหตุผลที่หน้านั้น
+     */
+    private function pendingActions(User $user, Employee $employee): array
     {
+        $opensApprovals = $user->hasRole(Role::SUPER_ADMIN, Role::ADMIN, Role::HR, Role::LEAD);
         $actions = LeaveRequest::with('leaveType')->where('employee_id', $employee->id)
             ->where('status', LeaveRequest::NEED_REASON)->orderBy('start_date')->get()
             ->map(function (LeaveRequest $leave) {
@@ -301,7 +306,7 @@ class DashboardController extends Controller
                 'subtitle' => 'อยู่ระหว่างรอประธานเจ้าหน้าที่บริหารพิจารณา',
                 'badge_label' => "{$pendingLeaves} ใบ",
                 'badge_variant' => 'info',
-                'to' => '/leave',
+                'to' => $opensApprovals ? '/admin/approvals' : '/leave',
             ];
         }
 
@@ -316,7 +321,7 @@ class DashboardController extends Controller
                 'subtitle' => 'อยู่ระหว่างรอประธานเจ้าหน้าที่บริหารพิจารณา',
                 'badge_label' => "{$pendingCorrections} รายการ",
                 'badge_variant' => 'info',
-                'to' => '/attendance',
+                'to' => $opensApprovals ? '/admin/approvals' : '/attendance',
             ];
         }
 
