@@ -1348,7 +1348,7 @@ function toUiListRow(row) {
     internship_days_left: row.internship_days_left ?? null,
     // กำหนดวันสิ้นสุดเองแต่ยังไม่ทราบ แสดง "ยังไม่กำหนดวันสิ้นสุด" (22 ธ.ค. 2569)
     internship_end_unknown: Boolean(row.internship_end_unknown),
-    internship_months: row.internship_months ?? null,
+    internship_duration: row.internship_duration ?? null,
     probation_status: row.employee_type === 'probationary' ? 'อยู่ระหว่างทดลองงาน' : null,
     account: toUiAccount({ id: row.user_id, email: row.email, role_code: row.role_code, status: row.account_status }),
     held_assets_count: 0,

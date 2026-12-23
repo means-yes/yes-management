@@ -15,6 +15,9 @@ use Illuminate\Support\Carbon;
  */
 class InternshipPeriod
 {
+    /** เศษวันตั้งแต่จำนวนนี้แสดงเป็นอีก 1 เดือน ต่ำกว่านี้ไม่นับ (ใช้กับข้อความเท่านั้น วันที่และจำนวนวันจริงไม่เปลี่ยน) */
+    private const ROUND_UP_FROM_DAYS = 10;
+
     /** @return array{end_date: string, alert_date: string} */
     public static function window(CarbonInterface|string $start, int $days, int $alertDays): array
     {
@@ -41,7 +44,7 @@ class InternshipPeriod
     }
 
     /**
-     * ระยะเวลาฝึกงาน · total_days นับรวมวันแรกและวันสุดท้าย · months / days นับเดือนเต็มจากวันเริ่ม
+     * ระยะเวลาฝึกงาน · total_days นับรวมวันแรกและวันสุดท้าย · months / days นับเดือนเต็มจากวันเริ่มตามจริง · label ปัดเศษแล้ว
      * วันสิ้นสุดก่อนวันเริ่ม = null
      *
      * @return array{total_days: int, months: int, days: int, label: string}|null
@@ -71,8 +74,16 @@ class InternshipPeriod
         ];
     }
 
+    /**
+     * ข้อความที่แสดงเป็นเดือนเต็ม: เศษตั้งแต่ 10 วันปัดเป็นอีก 1 เดือน ต่ำกว่า 10 วันไม่นับ (ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan IN34)
+     * เช่น 2 เดือน 10 วัน = "3 เดือน" · 2 เดือน 9 วัน = "2 เดือน" · ไม่ครบ 1 เดือนแสดงจำนวนวันจริง · หน้าจอใช้กติกาเดียวกันที่ roundInternship
+     */
     private static function label(int $months, int $days): string
     {
+        if ($months > 0) {
+            $months += $days >= self::ROUND_UP_FROM_DAYS ? 1 : 0;
+            $days = 0;
+        }
         $parts = array_filter([
             $months > 0 ? "{$months} เดือน" : null,
             $days > 0 ? "{$days} วัน" : null,

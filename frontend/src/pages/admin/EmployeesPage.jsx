@@ -16,6 +16,8 @@ import { useLang } from '../../contexts/languageContextValue.js'
 import EmployeeCreateForm from './EmployeeCreateForm.jsx'
 import EmployeeDetailModal from './EmployeeDetailModal.jsx'
 import { formatEmployeeDisplayName, getEmployeeBaseName } from '../../utils/employeeName.js'
+import { durationText } from '../../utils/durationText.js'
+import { roundInternship } from '../../utils/internshipDuration.js'
 import ForceDeleteModal from './ForceDeleteModal.jsx'
 import RehireModal from './RehireModal.jsx'
 import ResignModal from './ResignModal.jsx'
@@ -378,12 +380,12 @@ export default function EmployeesPage() {
             {secondaryName && <span className="emp-cell-sub">{secondaryName}</span>}
             {row.is_intern && (
               <span className="intern-tag">
-                {/* ระยะเวลาฝึกงานทั้งหมดเป็นเดือน (เศษวันปัดขึ้น) · จำนวนวันที่เหลือแสดงในหน้ารายละเอียดแทน (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
+                {/* ระยะเวลาฝึกงานเป็นเดือน เศษตั้งแต่ 10 วันปัดเป็น 1 เดือน ต่ำกว่านั้นไม่นับ (ผู้ใช้สั่ง 23 ธ.ค. 2569) · จำนวนวันที่เหลือแสดงในหน้ารายละเอียดแทน (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
                 {row.internship_end_unknown
                   ? t('employees.internEndNotSet')
-                  : row.internship_months == null
+                  : row.internship_duration == null
                     ? t('employees.internRemainingUnknown')
-                    : t('employees.internMonths', { months: row.internship_months })}
+                    : t('employees.internDuration', { duration: durationText(roundInternship(row.internship_duration), t) })}
               </span>
             )}
           </div>

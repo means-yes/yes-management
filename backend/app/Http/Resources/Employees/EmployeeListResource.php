@@ -70,14 +70,14 @@ class EmployeeListResource extends JsonResource
      * ตัวควบคุมรายการใส่ค่าตั้งค่าทุกบริษัทไว้ใน attribute ของคำขอ เพื่อไม่ต้อง query ซ้ำทุกแถว
      *
      * internship_end_unknown = กำหนดวันสิ้นสุดเองแต่ยังไม่เลือกวัน แสดง "ยังไม่กำหนดวันสิ้นสุด" (22 ธ.ค. 2569 · IN27)
-     * internship_months = ระยะเวลาฝึกงานทั้งหมด (วันเริ่มถึงวันสิ้นสุด) เป็นเดือน เศษวันปัดขึ้นเป็นอีก 1 เดือน
-     * เช่น 2 เดือน 27 วัน = 3 · ใต้ชื่อในรายชื่อแสดง "นักศึกษาฝึกงาน (3 เดือน)" ส่วนจำนวนวันที่เหลือแสดงในหน้ารายละเอียด (22 ธ.ค. 2569 · IN34)
+     * internship_duration = ระยะเวลาฝึกงาน (วันเริ่มถึงวันสิ้นสุด) label ปัดเศษตั้งแต่ 10 วันเป็นอีก 1 เดือน ต่ำกว่านั้นไม่นับ (ผู้ใช้สั่ง 23 ธ.ค. 2569 · IN34)
+     * ใต้ชื่อในรายชื่อแสดง "นักศึกษาฝึกงาน (2 เดือน)" ส่วนจำนวนวันที่เหลือแสดงในหน้ารายละเอียด
      *
-     * @return array{internship_end_date: ?string, internship_days_left: ?int, internship_months: ?int, internship_end_unknown: bool}
+     * @return array{internship_end_date: ?string, internship_days_left: ?int, internship_duration: ?array{total_days: int, months: int, days: int, label: string}, internship_end_unknown: bool}
      */
     public static function internshipRemaining(Employee $employee, Request $request): array
     {
-        $none = ['internship_end_date' => null, 'internship_days_left' => null, 'internship_months' => null, 'internship_end_unknown' => false];
+        $none = ['internship_end_date' => null, 'internship_days_left' => null, 'internship_duration' => null, 'internship_end_unknown' => false];
         $employment = $employee->employment;
         if ($employment === null || $employment->employee_type !== Employment::INTERN) {
             return $none;
@@ -98,12 +98,11 @@ class EmployeeListResource extends JsonResource
         if ($end === null) {
             return $none;
         }
-        $duration = InternshipPeriod::duration($start, $end);
 
         return [
             'internship_end_date' => $end->format('Y-m-d'),
             'internship_days_left' => (int) Carbon::now('Asia/Bangkok')->startOfDay()->diffInDays($end, false),
-            'internship_months' => $duration === null ? null : $duration['months'] + ($duration['days'] > 0 ? 1 : 0),
+            'internship_duration' => InternshipPeriod::duration($start, $end),
             'internship_end_unknown' => false,
         ];
     }
