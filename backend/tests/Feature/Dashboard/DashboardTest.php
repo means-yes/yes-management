@@ -328,16 +328,22 @@ class DashboardTest extends EmployeeTestCase
         $this->assertSame('09:34', $ranking['month']['late'][0]['avg_check_in']);
     }
 
-    public function test_ar3_ranking_shows_at_most_five_people(): void
+    public function test_ar3_ranking_shows_at_most_ten_people(): void
     {
-        foreach (['sa', 'admin', 'hr', 'lead', 'emp', 'hrB', 'empB'] as $i => $key) {
-            $this->attend($key, sprintf('2027-03-10 09:%02d:00', $i + 1), Attendance::ON_TIME);
+        $ids = array_map(fn (string $key) => $this->employeeId($key), ['sa', 'admin', 'hr', 'lead', 'emp', 'hrB', 'empB']);
+        for ($i = 0; $i < 5; $i++) {
+            $ids[] = $this->createEmployee()->id;
+        }
+        foreach ($ids as $i => $id) {
+            Attendance::create([
+                'employee_id' => $id, 'work_date' => '2027-03-10', 'status' => Attendance::ON_TIME,
+                'check_in' => Carbon::parse(sprintf('2027-03-10 09:%02d:00', $i + 1), 'Asia/Bangkok'),
+            ]);
         }
 
         $early = $this->as('sa')->getJson('/api/v1/dashboard/admin')->assertOk()->json('data.attendance_ranking.day.early');
 
-        $this->assertCount(5, $early);
-        $this->assertSame([$this->employeeId('sa'), $this->employeeId('emp')], [$early[0]['employee_id'], $early[4]['employee_id']]);
+        $this->assertSame(array_slice($ids, 0, 10), array_column($early, 'employee_id'));
     }
 
     public function test_ar4_ranking_ends_on_selected_past_date_and_week_can_cross_month_and_year(): void

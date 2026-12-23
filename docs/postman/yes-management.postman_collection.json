@@ -13742,7 +13742,7 @@
                 }
               ]
             },
-            "description": "SA, ADMIN, HR, LEAD · Employee ได้ 403 · Lead เห็นเฉพาะทีมตน และ workforce = null, action_center = [] · assets = null จนกว่าจะทำ Feature 10 · attendance_ranking (18 ธ.ค. 2569): day / week / month สิ้นสุดที่ date (ค่าเริ่มต้นวันนี้) แต่ละช่วงมี from, to, early, late อย่างละไม่เกิน 5 คน · มาเช้า = on_time · มาสาย = late และ absent_half_morning ที่ไม่ยกเว้น · day เรียงตามเวลา check in (early เช้าสุดก่อน · late สายสุดก่อน) ส่ง check_in_at และ status · week (เริ่มวันจันทร์) และ month (เริ่มวันที่ 1) เรียงตาม count มากสุด เสมอกันใช้ avg_check_in (early เช้ากว่าก่อน · late สายกว่าก่อน)"
+            "description": "SA, ADMIN, HR, LEAD · Employee ได้ 403 · Lead เห็นเฉพาะทีมตน และ workforce = null, action_center = [] · assets = null จนกว่าจะทำ Feature 10 · attendance_ranking (18 ธ.ค. 2569): day / week / month สิ้นสุดที่ date (ค่าเริ่มต้นวันนี้) แต่ละช่วงมี from, to, early, late อย่างละไม่เกิน 10 คน · มาเช้า = on_time · มาสาย = late และ absent_half_morning ที่ไม่ยกเว้น · day เรียงตามเวลา check in (early เช้าสุดก่อน · late สายสุดก่อน) ส่ง check_in_at และ status · week (เริ่มวันจันทร์) และ month (เริ่มวันที่ 1) เรียงตาม count มากสุด เสมอกันใช้ avg_check_in (early เช้ากว่าก่อน · late สายกว่าก่อน)"
           },
           "response": [
             {
@@ -13827,7 +13827,7 @@
                     }
                   ]
                 },
-                "description": "SA, ADMIN, HR, LEAD · Employee ได้ 403 · Lead เห็นเฉพาะทีมตน และ workforce = null, action_center = [] · assets = null จนกว่าจะทำ Feature 10 · attendance_ranking (18 ธ.ค. 2569): day / week / month สิ้นสุดที่ date (ค่าเริ่มต้นวันนี้) แต่ละช่วงมี from, to, early, late อย่างละไม่เกิน 5 คน · มาเช้า = on_time · มาสาย = late และ absent_half_morning ที่ไม่ยกเว้น · day เรียงตามเวลา check in (early เช้าสุดก่อน · late สายสุดก่อน) ส่ง check_in_at และ status · week (เริ่มวันจันทร์) และ month (เริ่มวันที่ 1) เรียงตาม count มากสุด เสมอกันใช้ avg_check_in (early เช้ากว่าก่อน · late สายกว่าก่อน)"
+                "description": "SA, ADMIN, HR, LEAD · Employee ได้ 403 · Lead เห็นเฉพาะทีมตน และ workforce = null, action_center = [] · assets = null จนกว่าจะทำ Feature 10 · attendance_ranking (18 ธ.ค. 2569): day / week / month สิ้นสุดที่ date (ค่าเริ่มต้นวันนี้) แต่ละช่วงมี from, to, early, late อย่างละไม่เกิน 10 คน · มาเช้า = on_time · มาสาย = late และ absent_half_morning ที่ไม่ยกเว้น · day เรียงตามเวลา check in (early เช้าสุดก่อน · late สายสุดก่อน) ส่ง check_in_at และ status · week (เริ่มวันจันทร์) และ month (เริ่มวันที่ 1) เรียงตาม count มากสุด เสมอกันใช้ avg_check_in (early เช้ากว่าก่อน · late สายกว่าก่อน)"
               },
               "status": "OK",
               "code": 200,

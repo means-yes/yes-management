@@ -9,8 +9,8 @@
   --dash-tint-neutral: color-mix(in srgb, var(--text-muted) 12%, var(--color-secondary-1));
   /* สีกรอบอันดับ 1–3 ของสรุปอันดับการเข้างาน (ทองใช้ token กลาง เงินและทองแดงใช้เฉพาะหน้านี้) */
   --dash-medal-gold: var(--color-gold);
-  --dash-medal-silver: #9aa3ae;
-  --dash-medal-bronze: #9a5b2a;
+  --dash-medal-silver: #c3cad4;
+  --dash-medal-bronze: #f58634;
 
   display: flex;
   flex-direction: column;
@@ -1366,24 +1366,162 @@
   gap: 8px;
 }
 
+/* แท่น 3 อันดับแรก: 2 ซ้าย · 1 กลาง · 3 ขวา */
+.dash-podium {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 6px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 150px));
+  justify-content: center;
+  gap: 12px;
+}
+
+/* อันดับ 2 และ 3 เลื่อนลงให้ฐานวงกลมตรงกับอันดับ 1 (ส่วนต่างขนาดวง 24) */
+.dash-podium__item--silver,
+.dash-podium__item--bronze {
+  padding-top: 24px;
+}
+
+.dash-podium__item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.dash-podium__item--gold {
+  --medal: var(--dash-medal-gold);
+  order: 2;
+}
+
+.dash-podium__item--silver {
+  --medal: var(--dash-medal-silver);
+  order: 1;
+}
+
+.dash-podium__item--bronze {
+  --medal: var(--dash-medal-bronze);
+  order: 3;
+}
+
+.dash-podium__avatar {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 16px;
+  border: 3px solid var(--medal);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dash-podium__avatar svg {
+  width: 60%;
+  height: 60%;
+}
+
+.dash-podium__item--gold .dash-podium__avatar {
+  width: 84px;
+  height: 84px;
+}
+
+.dash-podium__rank {
+  position: absolute;
+  bottom: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--medal);
+  color: #1f2533;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dash-podium__name {
+  max-width: 100%;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dash-podium__value {
+  margin-top: 2px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-podium__sub {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* อันดับ 4–10 เห็นครั้งละ 3 แถว (แถวสูงเท่ากันทุกแถว) ที่เหลือเลื่อนดู */
 .dash-ranking-list {
+  --rank-row-h: 68px;
+  --rank-gap: 8px;
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--rank-gap);
+  max-height: calc(3 * var(--rank-row-h) + 2 * var(--rank-gap));
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.dash-ranking-list:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .dash-ranking-row {
+  box-sizing: border-box;
+  flex: 0 0 var(--rank-row-h);
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: var(--radius-sm);
+  padding: 4px 16px;
+  border-radius: 20px;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
+}
+
+.dash-ranking-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #2b2440;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dash-ranking-avatar svg {
+  width: 20px;
+  height: 20px;
 }
 
 .dash-ranking-row__left {
@@ -1394,17 +1532,11 @@
 }
 
 .dash-ranking-rank {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
+  min-width: 18px;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
   font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  text-align: center;
   flex-shrink: 0;
 }
 
@@ -1426,6 +1558,13 @@
 .dash-ranking-row__sub {
   font-size: var(--text-xs);
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-ranking-row__meta > * {
+  line-height: 1.35;
 }
 
 /* เวลาเข้างานรายบุคคล: ตัวเลขใหญ่ชิดขวา อ่านเทียบกันได้ทันที */
@@ -1457,45 +1596,13 @@
   white-space: nowrap;
 }
 
-/* กรอบอันดับ 1 ทอง · 2 เงิน · 3 ทองแดง */
-.dash-ranking-row--gold,
-.dash-ranking-row--silver,
-.dash-ranking-row--bronze {
-  border-width: 2px;
-  border-color: var(--medal);
-  background: color-mix(in srgb, var(--medal) 9%, var(--bg-card));
-}
-
-.dash-ranking-row--gold {
-  --medal: var(--dash-medal-gold);
-  --medal-text: #3d2c00;
-}
-
-.dash-ranking-row--silver {
-  --medal: var(--dash-medal-silver);
-  --medal-text: #1f2533;
-}
-
-.dash-ranking-row--bronze {
-  --medal: var(--dash-medal-bronze);
-  --medal-text: #ffffff;
-}
-
-.dash-ranking-row--gold .dash-ranking-rank,
-.dash-ranking-row--silver .dash-ranking-rank,
-.dash-ranking-row--bronze .dash-ranking-rank {
-  width: 28px;
-  height: 28px;
-  background: var(--medal);
-  border-color: var(--medal);
-  color: var(--medal-text);
-  font-size: var(--text-sm);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--medal) 35%, transparent);
-}
-
 @media (max-width: 767px) {
   .dash-ranking-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dash-ranking-row {
+    padding: 4px 10px;
   }
 }
 

@@ -54,8 +54,8 @@ class DashboardData
     /** ลำดับสิทธิ์ของ role (Super admin ⊇ Admin ⊇ HR) ใช้เรียงตารางโควตา */
     public const ROLE_RANK = [Role::SUPER_ADMIN => 5, Role::ADMIN => 4, Role::HR => 3, Role::LEAD => 2, Role::EMPLOYEE => 1, Role::INTERN => 0];
 
-    /** จำนวนอันดับที่แสดงต่อรายการในสรุปอันดับการเข้างาน (ขนาดการแสดงผล ไม่ใช่กติกาธุรกิจ · ผู้ใช้กำหนด 18 ธ.ค. 2569) */
-    public const RANKING_LIMIT = 5;
+    /** จำนวนอันดับที่แสดงต่อรายการในสรุปอันดับการเข้างาน (ขนาดการแสดงผล ไม่ใช่กติกาธุรกิจ · ผู้ใช้กำหนด 10 อันดับ 23 ธ.ค. 2569 เดิม 5) */
+    public const RANKING_LIMIT = 10;
 
     private const RELATIONS = ['profile', 'user.role', 'employment', 'currentPeriod', 'org.company', 'org.position', 'org.team.lead.profile', 'org.team.lead.user'];
 

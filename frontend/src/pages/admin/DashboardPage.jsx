@@ -26,35 +26,97 @@ const RANKING_PERIODS = [
   { id: 'month', labelKey: 'dashboard.rankingMonth' },
 ]
 
-// กรอบอันดับ 1–3 (ทอง เงิน ทองแดง) · อันดับอื่นใช้กรอบปกติ
+// สีวงของแท่นอันดับ 1–3 (ทอง เงิน ส้ม)
 const RANKING_MEDALS = ['gold', 'silver', 'bronze']
 // สีป้ายช่วงเวลาและจำนวนครั้งของการ์ดอันดับ: ห้ามใช้เขียว เหลือง หรือเทา เพราะซ้ำกับกรอบทองและเงิน (ผู้ใช้สั่ง 18 ธ.ค. 2569)
 const RANKING_EARLY_VARIANT = 'info'
 const RANKING_LATE_VARIANT = 'danger'
 
+// เห็น 6 อันดับแรกพร้อมกัน = แท่น 3 + รายการ 3 แถว ที่เหลือเลื่อนดู · ต้องตรงกับความสูงของ .dash-ranking-list
+const RANKING_VISIBLE_ROWS = 3
+
+function PersonIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="12" cy="8" r="4.2" />
+      <path d="M4 20c0-4 3.6-6.4 8-6.4s8 2.4 8 6.4a.9.9 0 0 1-.9.9H4.9A.9.9 0 0 1 4 20z" />
+    </svg>
+  )
+}
+
+/** แท่น 3 อันดับแรก: อันดับ 2 ซ้าย · อันดับ 1 กลาง · อันดับ 3 ขวา (จัดตำแหน่งด้วย CSS order) */
+function RankingPodium({ items, isDaily, t }) {
+  return (
+    <ol className="dash-podium">
+      {items.slice(0, RANKING_MEDALS.length).map((item, idx) => (
+        <li key={item.employee_id || idx} className={`dash-podium__item dash-podium__item--${RANKING_MEDALS[idx]}`}>
+          <div className="dash-podium__avatar">
+            <PersonIcon />
+            <span className="dash-podium__rank" aria-label={t('dashboard.rankingRankLabel', { rank: idx + 1 })}>
+              {idx + 1}
+            </span>
+          </div>
+          <span className="dash-podium__name">{item.full_name}</span>
+          {item.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
+          {!isDaily && (
+            <span className="dash-podium__value">{t('dashboard.rankingTimesCount', { count: item.count ?? 0 })}</span>
+          )}
+          <span className={isDaily ? 'dash-podium__value' : 'dash-podium__sub'}>
+            {!isDaily && `${t('dashboard.rankingAvgCheckInLabel')} `}
+            {t('dashboard.rankingCheckInAt', { time: (isDaily && item.check_in_at) || item.avg_check_in || '-' })}
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 /**
- * รายการอันดับการเข้างาน 1 การ์ด (มาเช้าหรือมาสาย)
+ * รายการอันดับการเข้างาน 1 การ์ด (มาเช้าหรือมาสาย): แท่น 3 อันดับแรก และรายการอันดับ 4–10 ที่เลื่อนดูได้
  * เวลาเข้างานแสดงเด่นด้านขวาของแต่ละคน: รายวัน = เวลา check in ของวันนั้น · รายสัปดาห์/รายเดือน = เวลาเข้าเฉลี่ย พร้อมจำนวนครั้ง
  */
-function RankingList({ items, variant, isDaily, t }) {
+function RankingList({ items, variant, isDaily, label, t }) {
   if (!items?.length) {
     return <p className="dash-muted">{t('dashboard.rankingEmpty')}</p>
   }
 
   return (
-    <ol className="dash-ranking-list">
+    <>
+      <RankingPodium items={items} isDaily={isDaily} t={t} />
+      {items.length > RANKING_MEDALS.length && (
+        <RankingRows
+          items={items.slice(RANKING_MEDALS.length)}
+          variant={variant}
+          isDaily={isDaily}
+          label={label}
+          t={t}
+        />
+      )}
+    </>
+  )
+}
+
+function RankingRows({ items, variant, isDaily, label, t }) {
+  return (
+    <ol
+      className="dash-ranking-list"
+      aria-label={label}
+      tabIndex={items.length > RANKING_VISIBLE_ROWS ? 0 : undefined}
+    >
       {items.map((item, idx) => {
-        const rank = idx + 1
-        const medal = RANKING_MEDALS[idx]
+        const rank = RANKING_MEDALS.length + idx + 1
         const time = (isDaily ? item.check_in_at : item.avg_check_in) || item.avg_check_in || '-'
         return (
           <li
             key={item.employee_id || `${item.employee_code}-${idx}`}
-            className={`dash-ranking-row${medal ? ` dash-ranking-row--${medal}` : ''}`}
+            className="dash-ranking-row"
           >
             <div className="dash-ranking-row__left">
               <span className="dash-ranking-rank" aria-label={t('dashboard.rankingRankLabel', { rank })}>
                 {rank}
+              </span>
+              <span className="dash-ranking-avatar">
+                <PersonIcon />
               </span>
               <div className="dash-ranking-row__meta">
                 <span className="dash-ranking-row__name">{item.full_name}</span>
@@ -1443,7 +1505,14 @@ export default function DashboardPage() {
                 <span>{t(isDailyRanking ? 'dashboard.topEarlyDayTitle' : 'dashboard.topEarlyTitle')}</span>
                 <StatusBadge variant={RANKING_EARLY_VARIANT} label={rankingPeriodLabel} showDot={false} />
               </h4>
-              <RankingList items={attendanceRanking.early} variant={RANKING_EARLY_VARIANT} isDaily={isDailyRanking} t={t} />
+              <RankingList
+                key={rankingPeriod}
+                items={attendanceRanking.early}
+                variant={RANKING_EARLY_VARIANT}
+                isDaily={isDailyRanking}
+                label={t(isDailyRanking ? 'dashboard.topEarlyDayTitle' : 'dashboard.topEarlyTitle')}
+                t={t}
+              />
             </div>
 
             <div className="dash-ranking-card">
@@ -1451,7 +1520,14 @@ export default function DashboardPage() {
                 <span>{t(isDailyRanking ? 'dashboard.topLateDayTitle' : 'dashboard.topLateTitle')}</span>
                 <StatusBadge variant={RANKING_LATE_VARIANT} label={rankingPeriodLabel} showDot={false} />
               </h4>
-              <RankingList items={attendanceRanking.late} variant={RANKING_LATE_VARIANT} isDaily={isDailyRanking} t={t} />
+              <RankingList
+                key={rankingPeriod}
+                items={attendanceRanking.late}
+                variant={RANKING_LATE_VARIANT}
+                isDaily={isDailyRanking}
+                label={t(isDailyRanking ? 'dashboard.topLateDayTitle' : 'dashboard.topLateTitle')}
+                t={t}
+              />
             </div>
           </div>
         </div>
