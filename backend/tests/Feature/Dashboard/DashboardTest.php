@@ -636,6 +636,24 @@ class DashboardTest extends EmployeeTestCase
             ->assertJsonPath('data.pending_actions.0.subtitle', 'ลากิจ 20 มี.ค. 2570 · แก้ไขเหตุผลได้อีก 1 ครั้ง');
     }
 
+    public function test_personal_pending_items_open_approvals_page_for_roles_that_have_it(): void
+    {
+        foreach (['sa', 'admin', 'hr', 'lead', 'emp'] as $key) {
+            $this->leave($key, '2027-03-20', '2027-03-20', LeaveRequest::PENDING);
+            $this->leave($key, '2027-03-22', '2027-03-22', LeaveRequest::NEED_REASON);
+            $attendance = Attendance::forceCreate(['employee_id' => $this->employeeId($key), 'work_date' => '2027-03-09', 'check_in' => null, 'status' => null]);
+            TimeCorrection::create(['attendance_id' => $attendance->id, 'new_check_in' => '2027-03-09 09:25:00', 'reason' => '[ลืม] ทดสอบ', 'status' => TimeCorrection::PENDING]);
+
+            $to = collect($this->as($key)->getJson('/api/v1/dashboard/personal')->assertOk()->json('data.pending_actions'))->pluck('to', 'type')->all();
+            // Employee เปิดหน้ารออนุมัติไม่ได้ จึงไปหน้าของตนเอง · ใบลาที่ถูกขอเหตุผลแก้ที่หน้าวันลาทุก role
+            $this->assertSame([
+                'leave_need_reason' => '/leave',
+                'leave_pending' => $key === 'emp' ? '/leave' : '/admin/approvals',
+                'time_correction_pending' => $key === 'emp' ? '/attendance' : '/admin/approvals',
+            ], $to, $key);
+        }
+    }
+
     public function test_personal_dashboard_shows_team_overview_for_lead(): void
     {
         $this->as('lead')->getJson('/api/v1/dashboard/personal')->assertOk()
