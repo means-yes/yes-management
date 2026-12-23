@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Employee;
 use App\Models\EmploymentPeriod;
 use App\Notifications\AccountSetupNotification;
+use App\Support\Employees\Tenure;
 use Illuminate\Support\Facades\Notification;
 
 /** Feature 3 · รายชื่อ ดู แก้ ลาออก และรับกลับเข้าทำงาน (test-plan E3, E4, E12, E13, E14, R2, R4, R11) */
@@ -219,6 +220,48 @@ class EmployeeManageTest extends EmployeeTestCase
         $this->assertSame(['2027-01-04', '2027-06-30', 'resigned'], [$periods[0]->start_date->format('Y-m-d'), $periods[0]->end_date->format('Y-m-d'), $periods[0]->end_reason]);
         $this->assertNull($periods[1]->end_date);
         $this->assertSame(1, Employee::where('employee_code', $code)->count());
+    }
+
+    /** TN1 อายุงานนับปี เดือน วันเต็มจากวันเริ่มงาน */
+    public function test_tn1_tenure_counts_full_years_months_and_days(): void
+    {
+        $cases = [
+            ['2027-03-10', '2027-03-10', [0, 0, 0]],
+            ['2026-03-10', '2027-03-09', [0, 11, 27]],
+            ['2026-03-10', '2027-03-10', [1, 0, 0]],
+            ['2021-01-04', '2027-03-10', [6, 2, 6]],
+            // สิ้นเดือน: 31 ม.ค. ครบ 1 เดือนวันที่ 28 ก.พ. · 29 ก.พ. ครบ 1 ปีวันที่ 28 ก.พ.
+            ['2027-01-31', '2027-02-28', [0, 1, 0]],
+            ['2024-02-29', '2025-02-28', [1, 0, 0]],
+        ];
+        foreach ($cases as [$start, $until, $expected]) {
+            $this->assertSame($expected, array_values(Tenure::between($start, $until)), "{$start} ถึง {$until}");
+        }
+        $this->assertNull(Tenure::between('2027-03-11', '2027-03-10'));
+    }
+
+    /** TN2 ส่งเฉพาะพนักงานประจำ · ลาออกแล้วหยุดนับ · กลับมาร่วมงานนับจากรอบใหม่ */
+    public function test_tn2_tenure_is_for_permanent_employees_and_follows_employment_period(): void
+    {
+        // วันเริ่มงานใน payload = 4 ม.ค. 2027
+        $employee = $this->createEmployee('sa');
+        $tenure = fn () => $this->as('sa')->getJson("/api/v1/employees/{$employee->id}")->assertOk()->json('data.employment.tenure');
+        $this->travelTo('2027-03-10 00:00:01');
+        foreach (['probationary', 'contract', 'part_time', 'intern'] as $type) {
+            $employee->employment()->update(['employee_type' => $type]);
+            $this->assertNull($tenure(), $type);
+        }
+        $employee->employment()->update(['employee_type' => 'permanent']);
+        $this->assertSame(['years' => 0, 'months' => 2, 'days' => 6], $tenure());
+
+        $this->resignNow($employee->fresh(), '2027-06-30', 'sa');
+        $this->travelTo('2027-12-01 10:00:00');
+        $this->assertSame(['years' => 0, 'months' => 5, 'days' => 26], $tenure());
+
+        $employment = ['start_date' => '2028-01-03', 'employee_type' => 'permanent'] + $this->payload()['employment'];
+        $this->as('sa')->postJson("/api/v1/employees/{$employee->id}/rehire", ['employment' => $employment])->assertOk();
+        $this->travelTo('2028-02-05 10:00:00');
+        $this->assertSame(['years' => 0, 'months' => 1, 'days' => 2], $tenure());
     }
 
     public function test_cannot_resign_self(): void
