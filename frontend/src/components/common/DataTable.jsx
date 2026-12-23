@@ -54,7 +54,7 @@ export default function DataTable({
                 <th
                   key={column.key}
                   scope="col"
-                  className="data-table__th"
+                  className={`data-table__th ${column.className || ''}`.trim()}
                   style={column.align ? { textAlign: column.align } : undefined}
                 >
                   {column.label}
@@ -84,7 +84,7 @@ export default function DataTable({
                     {columns.map((column) => (
                       <td
                         key={column.key}
-                        className="data-table__td"
+                        className={`data-table__td ${column.className || ''}`.trim()}
                         data-label={column.label}
                         style={column.align ? { textAlign: column.align } : undefined}
                       >
