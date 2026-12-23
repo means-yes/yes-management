@@ -98,7 +98,7 @@ class DashboardController extends Controller
             'employee_group.in' => 'กลุ่มพนักงานต้องเป็น all, permanent หรือ intern',
             'period_months.in' => 'ช่วงย้อนหลังต้องเป็น 3, 6, 9 หรือ 12 เดือน',
             'chart_scope.in' => 'รูปแบบกราฟต้องเป็น all, team หรือ person',
-            'status_filter.in' => 'สถานะต้องเป็น on_time, late, absent_half_morning, on_leave หรือ not_checked_in',
+            'status_filter.in' => 'สถานะต้องเป็น on_time, late, absent_half_morning, on_leave, not_checked_in หรือ not_required',
             '*.integer' => 'รหัสที่ระบุต้องเป็นตัวเลข',
             'include_resigned.boolean' => 'ค่ารวมผู้ลาออกต้องเป็น true หรือ false',
             'company_ids.*' => 'รายการบริษัทต้องเป็นรหัสบริษัทที่ไม่ซ้ำกัน',
@@ -184,7 +184,7 @@ class DashboardController extends Controller
             'attendance_ranking' => DashboardData::attendanceRanking($employeesOnDate, $asOf),
             // เฝ้าระวังการสายนับสายของปีปฏิทินของวันที่เลือก
             'watchlist' => DashboardData::watchlist($employeesOnDate, $asOf->year, $settings),
-            'upcoming_events' => DashboardData::upcomingEvents($companyIds, $employees, $now),
+            'upcoming_items' => DashboardData::upcomingItems($companyIds, $employees, $now),
             'leave_quotas' => DashboardData::leaveQuotas($employees, $now->year),
             // ภาพรวมบุคลากรเฉพาะ HR, Admin, Super admin และไม่กรองตามทีม
             'workforce' => $isLead ? null : DashboardData::workforce(Employee::query()->visibleTo($actor)

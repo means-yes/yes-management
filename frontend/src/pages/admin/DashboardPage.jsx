@@ -12,6 +12,8 @@ import './dashboard.css'
 
 const PERIOD_OPTIONS = [3, 6, 9, 12]
 const PAGE_SIZE = 5
+// เฝ้าระวังการสายแสดงหน้าละ 3 คน เพื่อไม่ให้รายการยาวดันส่วนด้านล่าง (ผู้ใช้สั่ง 23 ธ.ค. 2569)
+const WATCHLIST_PAGE_SIZE = 3
 // ช่วงของสรุปอันดับการเข้างาน ตรงกับคีย์ data.attendance_ranking ของ Backend (DashboardData::attendanceRanking)
 const RANKING_PERIODS = [
   { id: 'day', labelKey: 'dashboard.rankingDay' },
@@ -81,6 +83,147 @@ function RankingList({ items, variant, isDaily, t }) {
   )
 }
 
+/**
+ * ภาพรวมการสายของพนักงาน 1 คนในหน้าต่างตรวจสอบ: ยอดสายสะสมทั้งปี ขาดครึ่งเช้าที่แปลงจากสาย และจำนวนครั้งที่เหลือก่อนถูกนับเพิ่ม
+ * เกณฑ์ใช้ late_count_limit ของบริษัทพนักงานที่ Backend ส่งมา (fallbackLimit ใช้เมื่อไม่มีค่า)
+ */
+function LateOverview({ item, fallbackLimit, t }) {
+  const limit = item.late_count_limit || fallbackLimit
+  const converted = item.converted_absences ?? Math.floor(item.late_count / limit)
+  const remainder = item.remainder ?? item.late_count % limit
+  const exempted = (item.records || []).filter((rec) => rec.is_exempted).length
+
+  return (
+    <div className="dash-late-overview">
+      <div className="dash-late-overview__stats">
+        <div className="dash-late-overview__stat">
+          <span className="dash-muted">{t('dashboard.inspectLateTotal')}</span>
+          <strong className="dash-late-overview__val">
+            {t('dashboard.watchlistTimes', { count: item.late_count })}
+          </strong>
+        </div>
+        <div className="dash-late-overview__stat">
+          <span className="dash-muted">{t('dashboard.inspectConverted')}</span>
+          <strong className={`dash-late-overview__val${converted > 0 ? ' dash-text--danger' : ''}`}>
+            {t('dashboard.watchlistTimes', { count: converted })}
+          </strong>
+        </div>
+      </div>
+      <p className="dash-late-overview__next">
+        <strong className="dash-text--danger">
+          {t('dashboard.inspectNextStrong', { count: limit - remainder })}
+        </strong>{' '}
+        {t('dashboard.inspectNextRest')}
+      </p>
+      <p className="dash-muted">
+        {t('dashboard.inspectRule', { threshold: limit })}
+        {exempted > 0 && ` · ${t('dashboard.inspectExempted', { count: exempted })}`}
+      </p>
+    </div>
+  )
+}
+
+// ป้ายจำนวนวันของเหตุการณ์ใกล้ถึง: วันนี้ = แดง · ไม่เกิน 3 วัน = ส้ม · นอกนั้น = น้ำเงิน
+const UPCOMING_SOON_DAYS = 3
+
+function UpcomingIcon({ type, size }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {type === 'birthday' ? (
+        <>
+          <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8" />
+          <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1" />
+          <path d="M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01" />
+        </>
+      ) : (
+        <>
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <path d="M16 2v4M8 2v4M3 10h18" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+/**
+ * เหตุการณ์ใกล้ถึงแถวเดียว เลื่อนซ้ายขวาด้วยลูกศรด้านข้างหรือปัดบนมือถือ (ผู้ใช้สั่ง 23 ธ.ค. 2569)
+ * ลูกศรแสดงเฉพาะด้านที่ยังมีรายการเหลือ · รายการพอดีจอไม่มีลูกศรและไม่เว้นที่ไว้
+ */
+function UpcomingCarousel({ items, t, lang }) {
+  const trackRef = useRef(null)
+  const [canPrev, setCanPrev] = useState(false)
+  const [canNext, setCanNext] = useState(false)
+
+  useEffect(() => {
+    const track = trackRef.current
+    if (!track) return undefined
+    const update = () => {
+      // เผื่อ 2px สำหรับเศษพิกเซลจากการย่อขยายหน้าจอ
+      setCanPrev(track.scrollLeft > 2)
+      setCanNext(track.scrollLeft + track.clientWidth < track.scrollWidth - 2)
+    }
+    update()
+    track.addEventListener('scroll', update, { passive: true })
+    const observer = new ResizeObserver(update)
+    observer.observe(track)
+    return () => {
+      track.removeEventListener('scroll', update)
+      observer.disconnect()
+    }
+  }, [items])
+
+  const move = (direction) => trackRef.current?.scrollBy({ left: direction * trackRef.current.clientWidth })
+
+  const renderArrow = (direction, visible) => {
+    if (!canPrev && !canNext) return null
+    const label = t(direction < 0 ? 'common.previous' : 'common.next')
+    return (
+      <button
+        type="button"
+        className={`btn btn-secondary btn-sm dash-upcoming__arrow${visible ? '' : ' dash-upcoming__arrow--hidden'}`}
+        aria-label={label}
+        title={label}
+        onClick={() => move(direction)}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={direction < 0 ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} />
+        </svg>
+      </button>
+    )
+  }
+
+  return (
+    <div className="dash-upcoming__body">
+      {renderArrow(-1, canPrev)}
+      <ul className="dash-upcoming__list" ref={trackRef}>
+        {items.map((ev, idx) => (
+          <li key={`${ev.type}-${ev.date}-${idx}`} className="dash-action-item">
+            <div className="dash-action-item__top">
+              <span className={`dash-upcoming__type dash-upcoming__type--${ev.type}`}>
+                <UpcomingIcon type={ev.type} size={20} />
+                {t(ev.type === 'holiday' ? 'dashboard.upcomingHoliday' : 'dashboard.upcomingBirthday')}
+              </span>
+              <StatusBadge
+                variant={ev.in_days === 0 ? 'danger' : ev.in_days <= UPCOMING_SOON_DAYS ? 'warning' : 'info'}
+                label={
+                  ev.in_days === 0
+                    ? t('dashboard.upcomingToday')
+                    : t('dashboard.upcomingInDays', { count: ev.in_days })
+                }
+              />
+            </div>
+            <div>
+              <div className="dash-upcoming__title">{ev.title}</div>
+              <div className="dash-muted">{lang === 'th' ? ev.date_label : formatDate(ev.date)}</div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {renderArrow(1, canNext)}
+    </div>
+  )
+}
+
 const ELIGIBILITY_VARIANTS = {
   active: 'success',
   probation_15: 'warning',
@@ -98,11 +241,11 @@ function matchesKeyword(item, keyword) {
   return matchesEmployeeSearch(keyword, item, [item.employee_code])
 }
 
-function paginate(rows, page) {
-  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
+function paginate(rows, page, pageSize = PAGE_SIZE) {
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize))
   const current = Math.min(Math.max(1, page), totalPages)
   return {
-    rows: rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE),
+    rows: rows.slice((current - 1) * pageSize, current * pageSize),
     page: current,
     totalPages,
     total: rows.length,
@@ -565,6 +708,7 @@ export default function DashboardPage() {
   const [quotaEligibilityFilter, setQuotaEligibilityFilter] = useState('')
   const [quotaRoleFilter, setQuotaRoleFilter] = useState('')
   const [quotaPage, setQuotaPage] = useState(1)
+  const [watchPage, setWatchPage] = useState(1)
 
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -653,6 +797,7 @@ export default function DashboardPage() {
     absent_half_morning: 0,
     on_leave: 0,
     not_checked_in: 0,
+    not_required: 0,
   }
   const teams = useMemo(() => data?.today_status?.teams ?? [], [data])
   const attendanceRanking = data?.attendance_ranking?.[rankingPeriod] || { early: [], late: [] }
@@ -660,6 +805,9 @@ export default function DashboardPage() {
   const rankingPeriodLabel = t(RANKING_PERIODS.find((p) => p.id === rankingPeriod)?.labelKey || 'dashboard.rankingWeek')
   const history = data?.history || []
   const watchlist = data?.watchlist || []
+  const watchPaged = paginate(watchlist, watchPage, WATCHLIST_PAGE_SIZE)
+  // แถวว่างในหน้าสุดท้ายที่มีไม่ครบ ให้ความสูงของตารางและตำแหน่งปุ่มเลื่อนคงที่
+  const watchFillerCount = watchPaged.totalPages > 1 ? WATCHLIST_PAGE_SIZE - watchPaged.rows.length : 0
   const actionCenter = useMemo(() => data?.action_center || [], [data])
 
   useEffect(() => {
@@ -728,6 +876,7 @@ export default function DashboardPage() {
       absent: t('attendance.status.absent'),
       on_leave: t('attendance.status.on_leave'),
       not_checked_in: t('attendance.status.not_checked_in'),
+      not_required: t('attendance.status.not_required'),
     }),
     [t],
   )
@@ -863,6 +1012,13 @@ export default function DashboardPage() {
       sub: t('dashboard.kpiNotCheckedInSub'),
       tone: 'neutral',
     },
+    {
+      key: 'not_required',
+      label: t('dashboard.kpiNotRequired'),
+      value: String(kpi.not_required ?? 0),
+      sub: t('dashboard.kpiNotRequiredSub'),
+      tone: 'off',
+    },
   ]
 
   const segDefs = [
@@ -871,7 +1027,10 @@ export default function DashboardPage() {
     { key: 'absent_half_morning', label: t('dashboard.segHalfDay'), tone: 'danger' },
     { key: 'on_leave', label: t('dashboard.segLeave'), tone: 'info' },
     { key: 'not_checked_in', label: t('dashboard.segNotIn'), tone: 'neutral' },
+    { key: 'not_required', label: t('dashboard.segNotRequired'), tone: 'off' },
   ]
+  // team.total จาก Backend นับเฉพาะคนที่ต้องลงเวลา · แถบสัดส่วนและคอลัมน์รวมนับทุกคนในทีม
+  const teamHeadcount = (team) => (team.total || 0) + (team.not_required || 0)
 
   const updatedAt = String(data?.generated_at || '').slice(11, 19)
   const companies = data?.companies || []
@@ -880,7 +1039,7 @@ export default function DashboardPage() {
     setSelectedCompanies((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].sort((a, b) => a - b),
     )
-    setTodayPage(1)
+    setWatchPage(1)
   }
 
   return (
@@ -970,6 +1129,7 @@ export default function DashboardPage() {
                 onChange={(e) => {
                   const value = e.target.value
                   setSelectedDate(value && value !== data?.server_date ? value : '')
+                  setWatchPage(1)
                 }}
               />
               {selectedDate && (
@@ -978,6 +1138,7 @@ export default function DashboardPage() {
                   className="dash-filterbar__today"
                   onClick={() => {
                     setSelectedDate('')
+                    setWatchPage(1)
                   }}
                 >
                   {t('dashboard.backToToday')}
@@ -987,7 +1148,10 @@ export default function DashboardPage() {
                 className="dash-select"
                 value={employeeGroup}
                 aria-label={t('dashboard.employeeGroupAria')}
-                onChange={(e) => setEmployeeGroup(e.target.value)}
+                onChange={(e) => {
+                  setEmployeeGroup(e.target.value)
+                  setWatchPage(1)
+                }}
               >
                 <option value="all">{t('dashboard.employeeGroupAll')}</option>
                 <option value="permanent">{t('dashboard.employeeGroupPermanent')}</option>
@@ -1005,6 +1169,7 @@ export default function DashboardPage() {
                 selected={selectedCompanies}
                 onSelectAll={() => {
                   setSelectedCompanies([])
+                  setWatchPage(1)
                 }}
                 onToggle={toggleCompany}
                 label={t('dashboard.companyLabel')}
@@ -1018,7 +1183,7 @@ export default function DashboardPage() {
 
       {error && <ErrorMessage error={error} onRetry={loadDashboard} showCode />}
 
-      <section className="dash-kpi-grid" aria-label={t('dashboard.teamStatusTitle', { day: dayWord })}>
+      <section className="dash-kpi-grid dash-kpi-grid--six" aria-label={t('dashboard.teamStatusTitle', { day: dayWord })}>
         {kpiCards.map((card) => {
           const isActive = activeKpiFilter === card.key
           return (
@@ -1105,7 +1270,7 @@ export default function DashboardPage() {
                           .map((s) => {
                             const count = team[s.key] || 0
                             const pct =
-                              team.total > 0 ? ((count / team.total) * 100).toFixed(1) : '0'
+                              teamHeadcount(team) > 0 ? ((count / teamHeadcount(team)) * 100).toFixed(1) : '0'
                             const dim = activeKpiFilter !== 'ALL' && activeKpiFilter !== s.key
                             return (
                               <div
@@ -1155,7 +1320,7 @@ export default function DashboardPage() {
                       </div>
                     </td>
                     <td className="dash-td--right">
-                      <strong>{t('dashboard.peopleUnit', { count: team.total })}</strong>
+                      <strong>{t('dashboard.peopleUnit', { count: teamHeadcount(team) })}</strong>
                     </td>
                   </tr>
                 ))
@@ -1274,7 +1439,7 @@ export default function DashboardPage() {
               />
             </div>
             <p className="dash-muted">
-              {t('dashboard.watchlistSub', { threshold: lateThreshold })}
+              {t('dashboard.watchlistSub')}
             </p>
           </div>
 
@@ -1296,54 +1461,36 @@ export default function DashboardPage() {
                     </td>
                   </tr>
                 ) : (
-                  watchlist.map((w) => {
-                    // ยอดสายสะสมทั้งปีไม่จำกัด · จุดแสดงรอบปัจจุบัน · ทุก lateThreshold ครั้ง = ขาดครึ่งเช้า 1 ครั้ง
-                    const converted = w.converted_absences ?? Math.floor(w.late_count / lateThreshold)
-                    const remainder = w.remainder ?? w.late_count % lateThreshold
-                    const isCrit = converted > 0 || remainder >= lateThreshold - 1
-                    return (
-                      <tr key={w.employee_id}>
-                        <td>
-                          <strong>{w.full_name}</strong>
-                          {w.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
-                        </td>
-                        <td className="dash-muted">{w.team_name}</td>
-                        <td>
-                          <div className="dash-dot-meter">
-                            <span className="dash-dot-pips" aria-hidden="true">
-                              {Array.from({ length: lateThreshold }, (_, idx) => (
-                                <span
-                                  key={idx}
-                                  className={`dash-dot-pip ${
-                                    idx < remainder
-                                      ? isCrit
-                                        ? 'dash-dot-pip--crit'
-                                        : 'dash-dot-pip--warn'
-                                      : ''
-                                  }`}
-                                />
-                              ))}
-                            </span>
-                            <span
-                              className={`dash-dot-lbl dash-text--${isCrit ? 'danger' : 'warning'}`}
-                            >
-                              {t('dashboard.watchlistCount', { count: w.late_count, converted })}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="dash-td--right">
-                          <button
-                            type="button"
-                            className="dash-btn dash-btn--secondary dash-btn--sm"
-                            onClick={() => setInspectTarget(w)}
-                          >
-                            {t('dashboard.inspectBtn')}
-                          </button>
-                        </td>
-                      </tr>
-                    )
-                  })
+                  // แสดงเฉพาะยอดสายสะสม ส่วนขาดครึ่งเช้าดูในหน้าต่างตรวจสอบ (ผู้ใช้สั่ง 23 ธ.ค. 2569)
+                  watchPaged.rows.map((w) => (
+                    <tr key={w.employee_id}>
+                      <td>
+                        <strong>{w.full_name}</strong>
+                        {w.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
+                      </td>
+                      <td className="dash-muted">{w.team_name}</td>
+                      <td>
+                        <span className="dash-watch-count">
+                          {t('dashboard.watchlistTimes', { count: w.late_count })}
+                        </span>
+                      </td>
+                      <td className="dash-td--right">
+                        <button
+                          type="button"
+                          className="dash-btn dash-btn--secondary dash-btn--sm"
+                          onClick={() => setInspectTarget(w)}
+                        >
+                          {t('dashboard.inspectBtn')}
+                        </button>
+                      </td>
+                    </tr>
+                  ))
                 )}
+                {Array.from({ length: watchFillerCount }, (_, idx) => (
+                  <tr key={`filler-${idx}`} className="dash-watch-filler" aria-hidden="true">
+                    <td colSpan={4} />
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -1352,77 +1499,84 @@ export default function DashboardPage() {
             {watchlist.length === 0 ? (
               <p className="dash-empty-cell">{t('dashboard.watchlistEmpty')}</p>
             ) : (
-              watchlist.map((w) => {
-                const converted = w.converted_absences ?? Math.floor(w.late_count / lateThreshold)
-                const remainder = w.remainder ?? w.late_count % lateThreshold
-                const filledDots = converted > 0 && remainder === 0 ? lateThreshold : remainder
-                const isCrit = converted > 0 || remainder >= lateThreshold - 1
-                return (
-                  <article key={w.employee_id} className="dash-watch-card">
-                    <div className="dash-watch-card__top">
-                      <div className="dash-watch-card__info">
-                        <strong className="dash-watch-card__name">{w.full_name}</strong>
-                        {w.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
-                        {w.team_name && (
-                          <span className="dash-watch-card__team">{w.team_name}</span>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        className="dash-watch-card__btn"
-                        onClick={() => setInspectTarget(w)}
-                      >
-                        {t('dashboard.inspectBtn')}
-                      </button>
+              watchPaged.rows.map((w) => (
+                <article key={w.employee_id} className="dash-watch-card">
+                  <div className="dash-watch-card__top">
+                    <div className="dash-watch-card__info">
+                      <strong className="dash-watch-card__name">{w.full_name}</strong>
+                      {w.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
+                      {w.team_name && (
+                        <span className="dash-watch-card__team">{w.team_name}</span>
+                      )}
                     </div>
-                    <div className="dash-watch-card__foot">
-                      <span className="dash-watch-card__pips" aria-hidden="true">
-                        {Array.from({ length: lateThreshold }, (_, idx) => (
-                          <span
-                            key={idx}
-                            className={`dash-watch-card__pip${
-                              idx < filledDots
-                                ? isCrit
-                                  ? ' dash-watch-card__pip--crit'
-                                  : ' dash-watch-card__pip--warn'
-                                : ''
-                            }`}
-                          />
-                        ))}
-                      </span>
-                      <div className="dash-watch-card__stats">
-                        <span className={`dash-watch-card__times dash-text--${isCrit ? 'danger' : 'warning'}`}>
-                          {t('dashboard.watchlistTimes', { count: w.late_count })}
-                        </span>
-                        {converted > 0 ? (
-                          <span className="dash-watch-card__absent-pill">
-                            {t('dashboard.watchlistAbsent', { count: converted })}
-                          </span>
-                        ) : (
-                          <span className="dash-watch-card__absent-zero">
-                            · {t('dashboard.watchlistAbsent', { count: 0 })}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                )
-              })
+                    <button
+                      type="button"
+                      className="dash-watch-card__btn"
+                      onClick={() => setInspectTarget(w)}
+                    >
+                      {t('dashboard.inspectBtn')}
+                    </button>
+                  </div>
+                  <div className="dash-watch-card__foot">
+                    <span className="dash-muted">{t('dashboard.colAccumulated')}</span>
+                    <span className="dash-watch-count">
+                      {t('dashboard.watchlistTimes', { count: w.late_count })}
+                    </span>
+                  </div>
+                </article>
+              ))
             )}
           </div>
 
-          {(data?.upcoming_events?.length || 0) > 0 && (
-            <div className="dash-upcoming-box">
-              <div className="dash-upcoming-box__title">{t('dashboard.upcomingTitle')}</div>
-              <ul className="dash-upcoming-list">
-                {data.upcoming_events.map((ev) => (
-                  <li key={ev}>{ev}</li>
-                ))}
-              </ul>
+          {watchPaged.totalPages > 1 && (
+            <div className="dash-watch-pager" role="group" aria-label={t('dashboard.watchlistTitle')}>
+              <span aria-live="polite">
+                {t('common.pageInfo', { page: watchPaged.page, totalPages: watchPaged.totalPages })}
+              </span>
+              <div className="data-table__page-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm dash-watch-arrow"
+                  disabled={watchPaged.page <= 1}
+                  aria-label={t('common.previous')}
+                  title={t('common.previous')}
+                  onClick={() => setWatchPage(watchPaged.page - 1)}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm dash-watch-arrow"
+                  disabled={watchPaged.page >= watchPaged.totalPages}
+                  aria-label={t('common.next')}
+                  title={t('common.next')}
+                  onClick={() => setWatchPage(watchPaged.page + 1)}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </button>
+              </div>
             </div>
           )}
         </div>
       </section>
+
+      {(data?.upcoming_items?.length || 0) > 0 && (
+        <section className="dash-action-banner dash-upcoming" aria-label={t('dashboard.upcomingTitle')}>
+          <div className="dash-action-banner__head">
+            <div className="dash-action-banner__head-left">
+              <span className="dash-action-banner__icon" aria-hidden="true">
+                <UpcomingIcon type="holiday" size={18} />
+              </span>
+              <h2 className="dash-action-banner__title">{t('dashboard.upcomingTitle')}</h2>
+            </div>
+          </div>
+          <UpcomingCarousel items={data.upcoming_items} t={t} lang={lang} />
+        </section>
+      )}
 
       <section className="dash-card" aria-label={t('dashboard.quotaTableTitle')}>
         <div className="dash-card__head">
@@ -1677,6 +1831,9 @@ export default function DashboardPage() {
               </button>
             </div>
 
+            <LateOverview item={inspectTarget} fallbackLimit={lateThreshold} t={t} />
+
+            <h3 className="dash-sub-title">{t('dashboard.inspectRecordsTitle')}</h3>
             <div className="dash-inspect-list">
               {(inspectTarget.records || []).map((rec) => (
                 <div key={rec.id} className="dash-inspect-item">
