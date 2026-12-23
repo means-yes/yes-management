@@ -2,6 +2,8 @@
 
 namespace App\Notifications;
 
+use App\Models\User;
+use App\Support\Mail\BrandedMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -20,9 +22,9 @@ class PasswordChangedNotification extends Notification implements ShouldQueue
         return ['mail'];
     }
 
-    public function toMail(object $notifiable): MailMessage
+    public function toMail(User $notifiable): MailMessage
     {
-        return (new MailMessage)
+        return BrandedMail::for($notifiable->employee?->org?->company)
             ->subject('รหัสผ่านของท่านถูกเปลี่ยนแล้ว Yes Web Management')
             ->greeting('เรียน ผู้ใช้งาน')
             ->line("รหัสผ่านของบัญชีท่านถูกเปลี่ยนเมื่อ {$this->changedAt} และระบบได้ออกจากระบบในอุปกรณ์อื่นทั้งหมดแล้ว")

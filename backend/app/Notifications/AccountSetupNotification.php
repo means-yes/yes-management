@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\User;
 use App\Support\AccountSetupLink;
+use App\Support\Mail\BrandedMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -24,7 +25,7 @@ class AccountSetupNotification extends Notification implements ShouldQueue
     {
         $hours = intdiv((int) config('auth.verification.expire'), 60);
 
-        return (new MailMessage)
+        return BrandedMail::for($notifiable->employee?->org?->company, 'EMAIL VERIFICATION • ยืนยันตัวตน')
             ->subject('ยืนยันอีเมลและตั้งรหัสผ่าน Yes Web Management')
             ->greeting('เรียน ผู้ใช้งาน')
             ->line('ฝ่ายบุคคลได้สร้างบัญชี Yes Web Management ให้ท่านแล้ว กรุณายืนยันอีเมลและตั้งรหัสผ่านเพื่อเริ่มใช้งาน')

@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Employment;
+use App\Support\Mail\BrandedMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -28,7 +29,7 @@ class InternshipDueNotification extends Notification implements ShouldQueue
         $employee = $this->employment->employee;
         $endDate = $this->employment->internship_end_date->format('d/m/Y');
 
-        return (new MailMessage)
+        return BrandedMail::for($employee->org?->company)
             ->subject("แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code}")
             ->greeting('เรียน ฝ่ายบุคคล')
             ->line("นักศึกษาฝึกงาน {$employee->employee_code} {$employee->displayName()} จะครบกำหนดฝึกงานในวันที่ {$endDate}")

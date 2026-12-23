@@ -1,0 +1,71 @@
+{{-- แม่แบบอีเมล HTML · ใช้ตารางและ inline style เพราะ Outlook ไม่รองรับ flex และ Gmail ตัด style บางส่วน --}}
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ $subject }}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f5f7;font-family:'Sarabun','Leelawadee UI',Tahoma,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f5f7;">
+    <tr>
+        <td align="center" style="padding:24px 12px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;background-color:#ffffff;border:1px solid #e2e5ea;">
+                <tr>
+                    <td align="center" bgcolor="{{ $brandColor }}" style="padding:24px;background-color:{{ $brandColor }};color:#ffffff;font-size:20px;font-weight:700;line-height:1.3;">
+                        @if ($brandLogo)
+                            <img src="{{ $message->embedData($brandLogo['content'], $brandLogo['name'], $brandLogo['mime']) }}" alt="{{ $brandName }}" width="{{ $brandLogo['width'] }}" height="{{ $brandLogo['height'] }}" style="display:block;border:0;">
+                        @else
+                            {{ $brandName }}
+                        @endif
+                    </td>
+                </tr>
+                @if ($strip)
+                    <tr>
+                        <td align="center" style="padding:8px 16px;border-bottom:1px solid #eceef1;color:#667085;font-size:12px;font-weight:600;letter-spacing:0.4px;">{{ $strip }}</td>
+                    </tr>
+                @endif
+                <tr>
+                    <td style="padding:28px 24px;color:#1f2937;font-size:15px;line-height:1.7;">
+                        <p style="margin:0 0 12px;font-weight:700;">{{ $greeting }}</p>
+                        @foreach ($introLines as $line)
+                            <p style="margin:0 0 12px;">{{ $line }}</p>
+                        @endforeach
+                        @isset($actionText)
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                                <tr>
+                                    <td align="center" style="padding:12px 0 24px;">
+                                        <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                                            <tr>
+                                                <td align="center" bgcolor="{{ $brandColor }}" style="background-color:{{ $brandColor }};border-radius:6px;">
+                                                    <a href="{{ $actionUrl }}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 24px;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;">{{ $actionText }}</a>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+                        @endisset
+                        @foreach ($outroLines as $line)
+                            <p style="margin:0 0 12px;">{{ $line }}</p>
+                        @endforeach
+                        <p style="margin:0 0 20px;">{{ $salutation }}</p>
+                        @isset($actionText)
+                            <p style="margin:0 0 20px;color:#667085;font-size:12px;line-height:1.6;">หากกดปุ่ม "{{ $actionText }}" ไม่ได้ กรุณาคัดลอกลิงก์นี้ไปเปิดในเบราว์เซอร์<br><a href="{{ $actionUrl }}" style="color:#667085;word-break:break-all;">{{ $actionUrl }}</a></p>
+                        @endisset
+                        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                                <td style="padding:10px 14px;background-color:#f8f9fb;border:1px solid #e2e5ea;color:#667085;font-size:12px;">อีเมลฉบับนี้ส่งจากระบบอัตโนมัติ กรุณาอย่าตอบกลับ</td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                <tr>
+                    <td align="center" style="padding:12px 24px;background-color:#f8f9fb;border-top:1px solid #eceef1;color:#667085;font-size:12px;">&copy; {{ now()->year }} {{ $brandName }}. All rights reserved.</td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

@@ -13,7 +13,13 @@ class Company extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'branch', 'address', 'phone', 'email'];
+    protected $fillable = ['name', 'branch', 'address', 'phone', 'email', 'email_primary_color'];
+
+    /** โลโก้ ไม่โหลดตัวรูป (content) เพราะใช้สร้าง URL ในรายการเท่านั้น */
+    public function logo(): HasOne
+    {
+        return $this->hasOne(CompanyLogo::class)->select(['id', 'company_id', 'version']);
+    }
 
     public function employeeOrgs(): HasMany
     {

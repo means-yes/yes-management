@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\User;
+use App\Support\Mail\BrandedMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -29,7 +30,7 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
         ]);
         $minutes = (int) config('auth.passwords.users.expire');
 
-        return (new MailMessage)
+        return BrandedMail::for($notifiable->employee?->org?->company)
             ->subject('ตั้งรหัสผ่านใหม่ Yes Web Management')
             ->greeting('เรียน ผู้ใช้งาน')
             ->line('ระบบได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชีของท่าน')

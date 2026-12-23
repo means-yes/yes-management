@@ -18,6 +18,8 @@ class CompanyResource extends JsonResource
             'address' => $this->address,
             'phone' => $this->phone,
             'email' => $this->email,
+            'email_primary_color' => $this->email_primary_color,
+            'logo_url' => $this->logo?->url(),
             'employees_count' => (int) ($this->employee_orgs_count ?? $this->employeeOrgs()->count()),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
