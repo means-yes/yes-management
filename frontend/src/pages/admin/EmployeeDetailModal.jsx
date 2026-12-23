@@ -24,6 +24,7 @@ import EmployeeQuickFillDialog from './EmployeeQuickFillDialog.jsx'
 import { parseEmployeeText } from './employeeQuickFill.js'
 import { formatDate } from '../attendanceFormat.js'
 import { applyTitleGenderSync, prefixOptionsForGender } from '../../utils/titleGender.js'
+import { formatEmployeeDisplayName } from '../../utils/employeeName.js'
 
 const BASE_DETAIL_TABS = [
   { id: 'personal', labelKey: 'employees.detailModal.tabPersonal' },
@@ -662,9 +663,16 @@ function EmployeeDetailModalContent({
           <div>
             <h2 id={titleId} className="emp-modal-title">
               <span>
-                {detail?.full_name_th?.trim() ||
-                  detail?.full_name_en?.trim() ||
-                  t('employees.detailModal.titleFallback')}
+                {/* ชื่อพร้อมชื่อเล่นในวงเล็บ ชาวต่างชาติใช้ชื่อเล่นอังกฤษ (test-plan NK1) */}
+                {(detail?.full_name_th?.trim() || detail?.full_name_en?.trim())
+                  ? formatEmployeeDisplayName({
+                      full_name_th: detail.full_name_th,
+                      full_name_en: detail.full_name_en,
+                      nickname_th: detail.profile?.nickname_th,
+                      nickname_en: detail.profile?.nickname_en,
+                      nationality_type: detail.profile?.nationality_type,
+                    })
+                  : t('employees.detailModal.titleFallback')}
               </span>
               {detail?.employee_code && (
                 <StatusBadge variant="neutral" label={detail.employee_code} showDot={false} />

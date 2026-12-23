@@ -37,7 +37,7 @@ class EmployeeTransferTest extends EmployeeTestCase
         $this->assertSame(1, $mover->periods()->count());
         $this->assertSame([$probation->id], Probation::where('employee_id', $mover->id)->pluck('id')->all());
         $this->assertSame($probation->start_date->format('Y-m-d'), $probation->fresh()->start_date->format('Y-m-d'));
-        // ปลดจากหัวหน้าทีมและผู้บังคับบัญชาในบริษัทเดิม
+        // ปลดจากหัวหน้าทีมและประธานเจ้าหน้าที่บริหารในบริษัทเดิม
         $this->assertNull(Team::find($this->org[$this->companyA->id]['team'])->lead_employee_id);
         $this->assertNull($subordinate->fresh()->employment->supervisor_id);
 

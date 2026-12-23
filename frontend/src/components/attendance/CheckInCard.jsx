@@ -167,7 +167,7 @@ export default function CheckInCard({
     latestPosRef.current = gpsState.pos
   }, [gpsState.pos])
 
-  // เครื่องมือทดสอบเวลา (16 ธ.ค. 2569): Backend บอกสิทธิ์ใน rules.test_tools (local ทุกคน · เซิร์ฟเวอร์อื่นเฉพาะ Super admin)
+  // เครื่องมือทดสอบเวลา (16 ธ.ค. 2569): Backend บอกสิทธิ์ใน rules.test_tools (เฉพาะ Super admin ทุก environment · 22 ธ.ค. 2569)
   const testToolsOn = Boolean(rules?.test_tools)
   const testActive = testToolsOn && isTestClockActive()
   const [showTestModal, setShowTestModal] = useState(false)

@@ -119,10 +119,28 @@ function hydrateTeam(team) {
   }
 }
 
-function isValidIp(ip) {
-  const trimmed = String(ip || '').trim()
+<<<<<<<<< Temporary merge branch 1
+// IP หรือชื่อโดเมน (22 ธ.ค. 2569) กฎเดียวกับ Backend (WifiAddressMatcher::isValidAddress)
+// ชื่อต้องมีจุดและส่วนท้ายมีตัวอักษร ค่าที่มีแต่ตัวเลขกับจุดต้องเป็น IPv4 ที่ถูกต้อง · ยาวไม่เกิน 45 ตัวอักษรตามคอลัมน์
+function isValidIpOrHost(value) {
+  const trimmed = String(value || '').trim()
+  if (trimmed.length > 45) return false
   const ipv4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/
-  return ipv4.test(trimmed) || trimmed.includes(':')
+  if (ipv4.test(trimmed) || trimmed.includes(':')) return true
+  const labels = trimmed.toLowerCase().replace(/\.$/, '').split('.')
+  if (labels.length < 2) return false
+  const labelOk = labels.every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l))
+  return labelOk && /[a-z]/.test(labels[labels.length - 1])
+=========
+function isValidIpOrHost(value) {
+  const trimmed = String(value || '').trim().toLowerCase()
+  if (!trimmed || trimmed.length > 253) return false
+  const ipv4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/
+  if (ipv4.test(trimmed)) return true
+  if (trimmed.includes(':') && !trimmed.includes('://')) return true
+  const hostname = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/
+  return hostname.test(trimmed)
+>>>>>>>>> Temporary merge branch 2
 }
 
 // ================= Companies / Branches (COMPANY) =================
@@ -329,9 +347,15 @@ function validateLocationPayload(payload) {
   const requireIp = payload.require_ip !== false
   const requireGps = payload.require_gps !== false
   if (!payload.wifi_ip?.trim()) {
-    if (requireIp) errors.wifi_ip = ['กรุณาระบุ IP สาธารณะของ Wi-Fi บริษัท (หรือปิดการตรวจ IP ของจุดนี้)']
-  } else if (!isValidIp(payload.wifi_ip)) {
-    errors.wifi_ip = ['รูปแบบ IP Address ไม่ถูกต้อง (เช่น 203.0.113.10)']
+<<<<<<<<< Temporary merge branch 1
+    if (requireIp) errors.wifi_ip = ['กรุณาระบุ IP สาธารณะหรือชื่อโดเมนของ Wi-Fi บริษัท (หรือปิดการตรวจ IP ของจุดนี้)']
+  } else if (!isValidIpOrHost(payload.wifi_ip)) {
+    errors.wifi_ip = ['รูปแบบ IP หรือชื่อโดเมนไม่ถูกต้อง (เช่น 203.0.113.10 หรือ office.example.com)']
+=========
+    if (requireIp) errors.wifi_ip = ['กรุณาระบุ IP สาธารณะหรือ Hostname / DDNS ของ Wi-Fi บริษัท (หรือปิดการตรวจ IP ของจุดนี้)']
+  } else if (!isValidIpOrHost(payload.wifi_ip)) {
+    errors.wifi_ip = ['รูปแบบ IP Address หรือ Hostname / DDNS ไม่ถูกต้อง (เช่น 203.0.113.10 หรือ office.ddns.net)']
+>>>>>>>>> Temporary merge branch 2
   }
   const lat = Number(payload.latitude)
   const lng = Number(payload.longitude)

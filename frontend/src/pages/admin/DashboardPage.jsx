@@ -6,6 +6,7 @@ import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useAutoRefresh from '../../hooks/useAutoRefresh.js'
+import { matchesEmployeeSearch } from '../../utils/employeeName.js'
 import { formatDate } from '../attendanceFormat.js'
 import './dashboard.css'
 
@@ -92,13 +93,9 @@ function uniqueSorted(values) {
   )
 }
 
+// ชื่อทั้งไทยและอังกฤษ ชื่อเล่น และรหัสพนักงาน (test-plan NS2)
 function matchesKeyword(item, keyword) {
-  const q = keyword.trim().toLowerCase()
-  if (!q) return true
-  return (
-    (item.full_name || '').toLowerCase().includes(q) ||
-    (item.employee_code || '').toLowerCase().includes(q)
-  )
+  return matchesEmployeeSearch(keyword, item, [item.employee_code])
 }
 
 function paginate(rows, page) {
@@ -760,7 +757,7 @@ export default function DashboardPage() {
       },
       {
         key: 'team_role',
-        label: t('dashboard.colPositionRole') !== 'dashboard.colPositionRole' ? t('dashboard.colPositionRole') : t('dashboard.colTeamRole'),
+        label: t('dashboard.colPositionRole'),
         render: (row) => (
           <span>
             {row.position_name || row.team_name || '-'} <StatusBadge variant="neutral" label={row.role} />

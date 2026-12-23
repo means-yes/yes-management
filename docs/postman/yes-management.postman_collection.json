@@ -1299,7 +1299,8 @@
               "query": [
                 {
                   "key": "q",
-                  "value": ""
+                  "value": "",
+                  "description": "ไม่บังคับ · อีเมล รหัสพนักงาน ชื่อ นามสกุล ชื่อเล่น ทั้งไทยและอังกฤษ และชื่อเต็มแบบมีเว้นวรรค (test-plan NS1)"
                 },
                 {
                   "key": "role",
@@ -2499,7 +2500,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": [\n    {\n      \"code\": \"SA\",\n      \"position\": \"ผู้บังคับบัญชา / CEO\",\n      \"scope\": \"ทั้ง 2 บริษัท\",\n      \"rights\": [\n        \"ทำได้ทุกอย่างของ Admin และ HR\"\n      ],\n      \"name\": \"Super admin (CEO)\"\n    }\n  ],\n  \"assignable_roles\": [\n    \"EMP\",\n    \"LEAD\"\n  ]\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"code\": \"SA\",\n      \"position\": \"ประธานเจ้าหน้าที่บริหาร / CEO\",\n      \"scope\": \"ทั้ง 2 บริษัท\",\n      \"rights\": [\n        \"ทำได้ทุกอย่างของ Admin และ HR\"\n      ],\n      \"name\": \"Super admin (CEO)\"\n    }\n  ],\n  \"assignable_roles\": [\n    \"EMP\",\n    \"LEAD\"\n  ]\n}"
             },
             {
               "name": "role ไม่มีสิทธิ์ (Employee, Lead)",
@@ -6035,7 +6036,7 @@
               "mode": "raw",
               "raw": "{\n  \"to\": \"intern\",\n  \"internship_start_date\": \"2027-03-01\",\n  \"internship_end_mode\": \"custom\",\n  \"internship_end_date\": null,\n  \"employment_type\": \"unpaid\",\n  \"reason\": \"รับเข้าฝึกงาน\"\n}"
             },
-            "description": "SA, Admin, HR (HR และ Admin เฉพาะพนักงานบริษัทตน · Lead, Employee, Intern 403) · แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน (to = intern) หรือแปลงกลับเป็นพนักงานประจำ (to = regular + employee_type เช่น permanent, probationary, contract) เปลี่ยน employee_type และ role ของบัญชี (Employee ↔ Intern) ในครั้งเดียว บันทึก Audit Log (21 ธ.ค. 2569 · test-plan IN11–IN15) · to = intern: internship_start_date ว่าง = วันนี้ (ก่อนวันเริ่มงานเดิมได้ test-plan IN36 ·นับวันสิ้นสุดจากวันที่แปลง · พนักงานทดลองงานใช้วันเริ่มรอบทดลองงานแทน 22 ธ.ค. 2569 test-plan IN31) employment_type ว่าง = unpaid · internship_end_mode ว่างหรือ auto = วันสิ้นสุดคำนวณจาก internship_days · custom = ใช้ internship_end_date (ไม่ก่อนวันเริ่ม · null = ยังไม่ทราบ ไม่แจ้งเตือน · แปลงได้แม้บริษัทยังไม่ตั้ง internship_days · 22 ธ.ค. 2569 test-plan IN28) · ลบรอบทดลองงานที่ยังไม่บันทึกผล (ไม่สร้างโควตาลา) · to = regular: employee_type ห้ามเป็น intern · response = รายละเอียดพนักงานเหมือน GET /employees/{id} (employment.is_intern, internship_start_date, internship_end_date, internship_duration) · error: 422 CONVERT_ROLE_NOT_ALLOWED (บัญชีไม่ใช่ Employee / Intern), 422 CONVERT_TEAM_LEAD, 422 CONVERT_ALREADY_INTERN, 422 CONVERT_NOT_INTERN, 422 VALIDATION_FAILED (internship_start_date, employee_type), 409 CONVERT_PENDING_LEAVE, 409 EMPLOYEE_RESIGNED, 409 INTERNSHIP_RULES_MISSING"
+            "description": "SA, Admin, HR (HR และ Admin เฉพาะพนักงานบริษัทตน · Lead, Employee, Intern 403) · แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน (to = intern) หรือแปลงกลับเป็นพนักงานประจำ (to = regular + employee_type เช่น permanent, probationary, contract) เปลี่ยน employee_type และ role ของบัญชี (Employee ↔ Intern) ในครั้งเดียว บันทึก Audit Log (21 ธ.ค. 2569 · test-plan IN11–IN15) · to = intern: internship_start_date ว่าง = วันนี้ (ก่อนวันเริ่มงานเดิมได้ test-plan IN36 ·นับวันสิ้นสุดจากวันที่แปลง · พนักงานทดลองงานใช้วันเริ่มรอบทดลองงานแทน 22 ธ.ค. 2569 test-plan IN31) employment_type ว่าง = unpaid · internship_end_mode ว่างหรือ auto = วันสิ้นสุดคำนวณจาก internship_days · custom = ใช้ internship_end_date (ไม่ก่อนวันเริ่ม · null = ยังไม่ทราบ ไม่แจ้งเตือน · แปลงได้แม้บริษัทยังไม่ตั้ง internship_days · 22 ธ.ค. 2569 test-plan IN28) · ลบรอบทดลองงานที่ยังไม่บันทึกผล (ไม่สร้างโควตาลา) · to = regular: employee_type ห้ามเป็น intern · response = รายละเอียดพนักงานเหมือน GET /employees/{id} (employment.is_intern, internship_start_date, internship_end_date, internship_duration) · error: 422 CONVERT_ROLE_NOT_ALLOWED (บัญชีไม่ใช่ Employee / Intern), 422 CONVERT_TEAM_LEAD, 422 CONVERT_ALREADY_INTERN, 422 CONVERT_NOT_INTERN, 422 VALIDATION_FAILED (internship_start_date, employee_type), 409 EMPLOYEE_RESIGNED, 409 INTERNSHIP_RULES_MISSING"
           },
           "response": []
         },
@@ -6120,12 +6121,12 @@
                 {
                   "key": "status",
                   "value": "active",
-                  "description": "active / probation / resigned / all"
+                  "description": "active / probation / intern / foreign / pending_verification / resigned / all · intern foreign pending_verification = กรองตามการ์ดสรุป เงื่อนไขเดียวกับ meta.summary (intern_count ฯลฯ · test-plan EK1)"
                 },
                 {
                   "key": "q",
                   "value": "",
-                  "description": "ไม่บังคับ"
+                  "description": "ไม่บังคับ · รหัสพนักงาน อีเมล ชื่อ นามสกุล ชื่อเล่น ทั้งไทยและอังกฤษ และชื่อเต็มแบบมีเว้นวรรค (test-plan NS1) · แต่ละแถวส่ง search_names (NS2)"
                 },
                 {
                   "key": "company_id",
@@ -7954,7 +7955,7 @@
                 "transfer"
               ]
             },
-            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตนที่บัญชีเป็น Employee หรือ Lead (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · ย้ายตนเองไม่ได้ (403 CANNOT_TRANSFER_SELF) · ผู้ลาออกย้ายไม่ได้ (409 EMPLOYEE_RESIGNED) · นับอายุงานต่อเนื่อง: รอบการจ้างเดิมยังเปิดและเปลี่ยนเป็นบริษัทใหม่ ทดลองงานไม่เริ่มใหม่ · ล้างทีม ตำแหน่ง ปฏิทินวันหยุด ผู้บังคับบัญชา และปลดหัวหน้าทีม / ผู้บังคับบัญชาในบริษัทเดิม · เวลาเข้างานนอกช่วงของบริษัทใหม่เปลี่ยนเป็นเวลางานของบริษัทใหม่ · บันทึกลง AUDIT_LOG · company_id ต้องเป็นบริษัทอื่นที่ตั้งกติกาแล้ว · note ไม่บังคับ ไม่เกิน 500 ตัวอักษร · test-plan TR1–TR4",
+            "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตนที่บัญชีเป็น Employee หรือ Lead (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · ย้ายตนเองไม่ได้ (403 CANNOT_TRANSFER_SELF) · ผู้ลาออกย้ายไม่ได้ (409 EMPLOYEE_RESIGNED) · นับอายุงานต่อเนื่อง: รอบการจ้างเดิมยังเปิดและเปลี่ยนเป็นบริษัทใหม่ ทดลองงานไม่เริ่มใหม่ · ล้างทีม ตำแหน่ง ปฏิทินวันหยุด ประธานเจ้าหน้าที่บริหาร และปลดหัวหน้าทีม / ประธานเจ้าหน้าที่บริหารในบริษัทเดิม · เวลาเข้างานนอกช่วงของบริษัทใหม่เปลี่ยนเป็นเวลางานของบริษัทใหม่ · บันทึกลง AUDIT_LOG · company_id ต้องเป็นบริษัทอื่นที่ตั้งกติกาแล้ว · note ไม่บังคับ ไม่เกิน 500 ตัวอักษร · test-plan TR1–TR4",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"company_id\": 2,\n  \"note\": \"ย้ายตามโครงการ\"\n}",
@@ -8001,7 +8002,7 @@
                     "transfer"
                   ]
                 },
-                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตนที่บัญชีเป็น Employee หรือ Lead (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · ย้ายตนเองไม่ได้ (403 CANNOT_TRANSFER_SELF) · ผู้ลาออกย้ายไม่ได้ (409 EMPLOYEE_RESIGNED) · นับอายุงานต่อเนื่อง: รอบการจ้างเดิมยังเปิดและเปลี่ยนเป็นบริษัทใหม่ ทดลองงานไม่เริ่มใหม่ · ล้างทีม ตำแหน่ง ปฏิทินวันหยุด ผู้บังคับบัญชา และปลดหัวหน้าทีม / ผู้บังคับบัญชาในบริษัทเดิม · เวลาเข้างานนอกช่วงของบริษัทใหม่เปลี่ยนเป็นเวลางานของบริษัทใหม่ · บันทึกลง AUDIT_LOG · company_id ต้องเป็นบริษัทอื่นที่ตั้งกติกาแล้ว · note ไม่บังคับ ไม่เกิน 500 ตัวอักษร · test-plan TR1–TR4",
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตนที่บัญชีเป็น Employee หรือ Lead (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · ย้ายตนเองไม่ได้ (403 CANNOT_TRANSFER_SELF) · ผู้ลาออกย้ายไม่ได้ (409 EMPLOYEE_RESIGNED) · นับอายุงานต่อเนื่อง: รอบการจ้างเดิมยังเปิดและเปลี่ยนเป็นบริษัทใหม่ ทดลองงานไม่เริ่มใหม่ · ล้างทีม ตำแหน่ง ปฏิทินวันหยุด ประธานเจ้าหน้าที่บริหาร และปลดหัวหน้าทีม / ประธานเจ้าหน้าที่บริหารในบริษัทเดิม · เวลาเข้างานนอกช่วงของบริษัทใหม่เปลี่ยนเป็นเวลางานของบริษัทใหม่ · บันทึกลง AUDIT_LOG · company_id ต้องเป็นบริษัทอื่นที่ตั้งกติกาแล้ว · note ไม่บังคับ ไม่เกิน 500 ตัวอักษร · test-plan TR1–TR4",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"company_id\": 2,\n  \"note\": \"ย้ายตามโครงการ\"\n}",
@@ -8021,7 +8022,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": {\n    \"id\": 10,\n    \"employee_code\": \"YES482\",\n    \"employment\": {\n      \"company_id\": 2,\n      \"team_id\": null,\n      \"position_id\": null,\n      \"calendar_id\": null\n    }\n  },\n  \"message\": \"ย้าย YES482 ไปบริษัท บริษัท ตัวอย่าง 2 จำกัด เรียบร้อยแล้ว อายุงานและทดลองงานนับต่อเนื่อง · กรุณากำหนดทีม ตำแหน่ง ปฏิทินวันหยุด และผู้บังคับบัญชาของบริษัทใหม่ที่หน้าแก้ไขพนักงาน\"\n}"
+              "body": "{\n  \"data\": {\n    \"id\": 10,\n    \"employee_code\": \"YES482\",\n    \"employment\": {\n      \"company_id\": 2,\n      \"team_id\": null,\n      \"position_id\": null,\n      \"calendar_id\": null\n    }\n  },\n  \"message\": \"ย้าย YES482 ไปบริษัท บริษัท ตัวอย่าง 2 จำกัด เรียบร้อยแล้ว อายุงานและทดลองงานนับต่อเนื่อง · กรุณากำหนดทีม ตำแหน่ง ปฏิทินวันหยุด และประธานเจ้าหน้าที่บริหารของบริษัทใหม่ที่หน้าแก้ไขพนักงาน\"\n}"
             },
             {
               "name": "บริษัทเดิม",
@@ -8058,7 +8059,7 @@
                     "transfer"
                   ]
                 },
-                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตนที่บัญชีเป็น Employee หรือ Lead (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · ย้ายตนเองไม่ได้ (403 CANNOT_TRANSFER_SELF) · ผู้ลาออกย้ายไม่ได้ (409 EMPLOYEE_RESIGNED) · นับอายุงานต่อเนื่อง: รอบการจ้างเดิมยังเปิดและเปลี่ยนเป็นบริษัทใหม่ ทดลองงานไม่เริ่มใหม่ · ล้างทีม ตำแหน่ง ปฏิทินวันหยุด ผู้บังคับบัญชา และปลดหัวหน้าทีม / ผู้บังคับบัญชาในบริษัทเดิม · เวลาเข้างานนอกช่วงของบริษัทใหม่เปลี่ยนเป็นเวลางานของบริษัทใหม่ · บันทึกลง AUDIT_LOG · company_id ต้องเป็นบริษัทอื่นที่ตั้งกติกาแล้ว · note ไม่บังคับ ไม่เกิน 500 ตัวอักษร · test-plan TR1–TR4",
+                "description": "SA, Admin, HR · Admin และ HR เฉพาะพนักงานบริษัทตนที่บัญชีเป็น Employee หรือ Lead (บริษัทอื่นได้ 404) · Lead และ Employee ได้ 403 · ย้ายตนเองไม่ได้ (403 CANNOT_TRANSFER_SELF) · ผู้ลาออกย้ายไม่ได้ (409 EMPLOYEE_RESIGNED) · นับอายุงานต่อเนื่อง: รอบการจ้างเดิมยังเปิดและเปลี่ยนเป็นบริษัทใหม่ ทดลองงานไม่เริ่มใหม่ · ล้างทีม ตำแหน่ง ปฏิทินวันหยุด ประธานเจ้าหน้าที่บริหาร และปลดหัวหน้าทีม / ประธานเจ้าหน้าที่บริหารในบริษัทเดิม · เวลาเข้างานนอกช่วงของบริษัทใหม่เปลี่ยนเป็นเวลางานของบริษัทใหม่ · บันทึกลง AUDIT_LOG · company_id ต้องเป็นบริษัทอื่นที่ตั้งกติกาแล้ว · note ไม่บังคับ ไม่เกิน 500 ตัวอักษร · test-plan TR1–TR4",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"company_id\": 1\n}",
@@ -8526,7 +8527,7 @@
                 }
               ]
             },
-            "description": "ทุก role · เรียงวันล่าสุดก่อน พร้อมคำขอแก้เวลาของแต่ละวัน · meta.year_summary: late_count (ยอดสายสะสมทั้งปี ไม่รวมที่ยกเว้น ไม่จำกัด), converted_absences (ทุก late_count_limit ครั้งนับขาดครึ่งเช้า 1 ครั้ง), remainder, absent_half_morning, total_half_morning_absences"
+            "description": "ทุก role · เรียงวันล่าสุดก่อน พร้อมคำขอแก้เวลาของแต่ละวัน · meta.year_summary: late_count (ยอดสายสะสมทั้งปี ไม่รวมที่ยกเว้น ไม่จำกัด), converted_absences (ทุก late_count_limit ครั้งนับขาดครึ่งเช้า 1 ครั้ง), remainder, absent_half_morning, total_half_morning_absences · meta.leave_days (test-plan ML1): วันลาที่อนุมัติแล้วรายวันของปี/เดือนที่ดู [{ date, leave_request_id, leave_type, period, start_time, end_time }] ข้ามวันหยุดตามปฏิทินของพนักงาน (ยกเว้นประเภทที่นับรวมวันหยุด) ไม่ส่งเหตุผลการลา"
           },
           "response": []
         },
@@ -8948,7 +8949,7 @@
                 "reset-today"
               ]
             },
-            "description": "เครื่องมือทดสอบเวลา (16 ธ.ค. 2569 · test-plan L19) · APP_ENV=local ทุกคน · เซิร์ฟเวอร์อื่นรวม production เฉพาะ Super admin (role อื่น 404) · ลบการลงเวลาของวันที่ทดสอบของผู้เรียกเอง และบันทึก AUDIT_LOG · throttle 30 ครั้ง/นาที · ผู้มีสิทธิ์ส่ง header X-Dev-Now (Y-m-d H:i:s) กับ endpoint ลงเวลาใน F04 ได้เพื่อจำลองเวลาเซิร์ฟเวอร์ · รูปแบบผิด 422 INVALID_TEST_TIME · ตอบ { message, data: { date, deleted } }"
+            "description": "เครื่องมือทดสอบเวลา (16 ธ.ค. 2569 · test-plan L19) · เฉพาะ Super admin ทุก environment รวม APP_ENV=local (22 ธ.ค. 2569 · role อื่น 404) · ลบการลงเวลาของวันที่ทดสอบของผู้เรียกเอง และบันทึก AUDIT_LOG · throttle 30 ครั้ง/นาที · ผู้มีสิทธิ์ส่ง header X-Dev-Now (Y-m-d H:i:s) กับ endpoint ลงเวลาใน F04 ได้เพื่อจำลองเวลาเซิร์ฟเวอร์ · รูปแบบผิด 422 INVALID_TEST_TIME · ตอบ { message, data: { date, deleted } }"
           },
           "response": []
         },
@@ -8986,7 +8987,7 @@
                 "purge"
               ]
             },
-            "description": "Super admin เท่านั้น (role อื่น 403 FORBIDDEN) · ใช้ได้ทุกเซิร์ฟเวอร์ · throttle 10 ครั้ง/นาที · date_from, date_to บังคับ (YYYY-MM-DD) · company_id เว้นว่าง = ทุกบริษัท · dry_run = true คืนจำนวน attendances, time_corrections, early_leave_requests โดยไม่ลบ · การลบจริงส่ง confirm = true (ไม่ส่ง 422 VALIDATION_FAILED) · ลบจริงทุกสถานะพร้อมคำขอแก้เวลา คำขอออกก่อนเวลาของช่วงนั้น และ APPROVAL_LOG ของคำขอเหล่านั้น · บันทึก AUDIT_LOG ATTENDANCE action delete 1 รายการ (target_id 0) · ย้อนกลับไม่ได้ ให้เรียก dry_run ก่อนเสมอ",
+            "description": "Super admin เท่านั้น (role อื่น 403 FORBIDDEN) · ใช้ได้ทุกเซิร์ฟเวอร์ · throttle 10 ครั้ง/นาที · date_from, date_to บังคับ (YYYY-MM-DD) เว้นแต่ส่ง all_dates = true (ทุกช่วงเวลา) · company_id เว้นว่าง = ทุกบริษัท · ตัวกรองเพิ่ม (test-plan AP5–AP7): statuses [on_time, late, absent_half_morning] · employee_ids [id พนักงาน] · types [attendances, time_corrections, early_leave_requests] (ว่าง = ทั้งหมด · มี attendances แล้ว time_corrections รวมเสมอ) · dry_run = true คืนจำนวน attendances, time_corrections, early_leave_requests โดยไม่ลบ · การลบจริงส่ง confirm = true (ไม่ส่ง 422 VALIDATION_FAILED) · ลบจริงทุกสถานะพร้อมคำขอแก้เวลา คำขอออกก่อนเวลาของช่วงนั้น และ APPROVAL_LOG ของคำขอเหล่านั้น · บันทึก AUDIT_LOG ATTENDANCE action delete 1 รายการ (target_id 0) · ลบการลงเวลาโดยไม่กรองสถานะ บันทึก ATTENDANCE_PURGE_RANGE ให้ช่วงนั้นไม่นับขาดงาน (test-plan AP8–AP10 · วันที่สิ้นสุดไม่เกินวันที่ล้าง) · response และ dry_run ส่ง absence_range { from, to } หรือ null · statuses เพิ่ม absent (ไม่นับขาดงานในช่วง) และ leave (ลบใบลา) · types เพิ่ม leave_requests: ลบใบลาทุกสถานะที่มีวันในช่วงทั้งใบ ใบที่อนุมัติแล้วคืนโควตา (test-plan AP11) · response มี leave_requests · ย้อนกลับไม่ได้ ให้เรียก dry_run ก่อนเสมอ",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"date_from\": \"2027-03-01\",\n  \"date_to\": \"2027-03-05\",\n  \"company_id\": 1,\n  \"dry_run\": true\n}",
@@ -13185,6 +13186,41 @@
           "response": []
         },
         {
+          "name": "ยกเลิกคำขอของตนเอง",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/asset-requests/1/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "asset-requests",
+                "1",
+                "cancel"
+              ]
+            },
+            "description": "ทุก role · ยกเลิกได้เฉพาะคำขอของตนเองที่ยังรออนุมัติ (ยืม คืน เปลี่ยน) · สถานะเป็น cancelled และไม่แตะทรัพย์สิน · คำขอของคนอื่น 404 REQUEST_NOT_FOUND · ตัดสินหรือยกเลิกแล้ว 409 REQUEST_ALREADY_DECIDED · บัญชีไม่ผูกพนักงาน 409 NO_EMPLOYEE_RECORD (แก้บัค 22 ธ.ค. 2569 · test-plan AC1)"
+          },
+          "response": []
+        },
+        {
           "name": "ทะเบียนทรัพย์สิน",
           "request": {
             "method": "GET",
@@ -13235,7 +13271,7 @@
                 {
                   "key": "search",
                   "value": "",
-                  "description": "ไม่บังคับ · รหัส ชื่อทรัพย์สิน รหัสหรือชื่อผู้ถือครอง"
+                  "description": "ไม่บังคับ · รหัส ชื่อทรัพย์สิน รหัสหรือชื่อผู้ถือครอง (ชื่อทั้งไทยและอังกฤษ · test-plan NS1)"
                 },
                 {
                   "key": "warranty_soon",
@@ -14924,7 +14960,8 @@
               "query": [
                 {
                   "key": "q",
-                  "value": ""
+                  "value": "",
+                  "description": "ไม่บังคับ · หัวข้อ เนื้อหา และชื่อผู้เขียนทั้งไทยและอังกฤษ (test-plan NS1)"
                 },
                 {
                   "key": "category",

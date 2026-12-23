@@ -11,6 +11,7 @@ import {
   updateAsset,
 } from "../../api/assets.js";
 import { listEmployees } from "../../api/employees.js";
+import { formatEmployeeDisplayName, matchesEmployeeSearch } from "../../utils/employeeName.js";
 import { listCompanies } from "../../api/organization.js";
 import {
   ConfirmDialog,
@@ -213,6 +214,9 @@ const emptyAddForm = (t) => ({
 });
 
 function getEmployeeDisplayName(emp) {
+  // ชื่อเต็มพร้อมชื่อเล่นในวงเล็บ (test-plan NK1)
+  const formatted = formatEmployeeDisplayName(emp, "th");
+  if (formatted && formatted !== "-") return formatted;
   return (
     emp?.full_name ||
     emp?.full_name_th ||
@@ -241,9 +245,8 @@ function EmployeeHolderPicker({
         return false;
       }
       if (!q) return true;
-      const code = String(emp?.employee_code || "").toLowerCase();
-      const name = getEmployeeDisplayName(emp).toLowerCase();
-      return code.includes(q) || name.includes(q);
+      // ชื่อทั้งไทยและอังกฤษ ชื่อเล่น และรหัสพนักงาน (test-plan NS2)
+      return matchesEmployeeSearch(q, emp, [emp?.employee_code]);
     });
   }, [employees, companyId, query]);
 

@@ -812,7 +812,8 @@ export async function rejectAssetRequest(id, { comment, actorName = 'ผู้�
 
 export async function cancelAssetRequest(id) {
   if (!isDevMockEnabled()) {
-    return api.post(`/v1/me/asset-requests/${id}/cancel`)
+    // เดิมเรียก /v1/me/asset-requests/{id}/cancel ซึ่ง Backend ไม่มี จึงยกเลิกไม่ได้ (บัค 22 ธ.ค. 2569 · test-plan AC1)
+    return api.post(`/v1/asset-requests/${Number(id)}/cancel`)
   }
   const req = mockAssetRequests.find((r) => r.id === Number(id))
   if (!req) {

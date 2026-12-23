@@ -59,7 +59,7 @@ class DashboardController extends Controller
         $kpi = DashboardData::summarize(DashboardData::todayRows(DashboardData::workingOn($scope, $now), $now));
 
         $overview = $team !== null
-            ? ['scope_type' => 'team', 'scope_label' => "ภาพรวม{$team->name}วันนี้", 'team_id' => $team->id, 'team_name' => $team->name, 'lead_name' => $team->lead?->displayName(), ...$kpi]
+            ? ['scope_type' => 'team', 'scope_label' => "ภาพรวม{$team->name}วันนี้", 'team_id' => $team->id, 'team_name' => $team->name, 'lead_name' => $team->lead?->labelName(), ...$kpi]
             : ['scope_type' => 'company', 'scope_label' => "ภาพรวม{$company->name}วันนี้", ...$kpi];
 
         $calendarId = $employee->employment?->calendar_id;
@@ -293,7 +293,7 @@ class DashboardController extends Controller
                 'type' => 'leave_pending',
                 'params' => ['count' => $pendingLeaves],
                 'title' => 'ใบลารออนุมัติ',
-                'subtitle' => 'อยู่ระหว่างรอผู้บังคับบัญชาพิจารณา',
+                'subtitle' => 'อยู่ระหว่างรอประธานเจ้าหน้าที่บริหารพิจารณา',
                 'badge_label' => "{$pendingLeaves} ใบ",
                 'badge_variant' => 'info',
                 'to' => '/leave',
@@ -308,7 +308,7 @@ class DashboardController extends Controller
                 'type' => 'time_correction_pending',
                 'params' => ['count' => $pendingCorrections],
                 'title' => 'คำขอแก้เวลารออนุมัติ',
-                'subtitle' => 'อยู่ระหว่างรอผู้บังคับบัญชาพิจารณา',
+                'subtitle' => 'อยู่ระหว่างรอประธานเจ้าหน้าที่บริหารพิจารณา',
                 'badge_label' => "{$pendingCorrections} รายการ",
                 'badge_variant' => 'info',
                 'to' => '/attendance',

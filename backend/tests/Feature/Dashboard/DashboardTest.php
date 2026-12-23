@@ -11,6 +11,7 @@ use App\Models\Employee;
 use App\Models\EmploymentPeriod;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
+use App\Models\Position;
 use App\Models\Team;
 use App\Models\TimeCorrection;
 use Illuminate\Support\Carbon;
@@ -370,6 +371,17 @@ class DashboardTest extends EmployeeTestCase
         $this->assertCount(4, $row['quotas']);
         // เรียงตามสิทธิ์ role จากสูงไปต่ำ
         $this->assertSame('SA', $response->json('data.leave_quotas.0.role'));
+    }
+
+    /** DP1 รายการรายคนของ Dashboard ส่งชื่อตำแหน่งให้คอลัมน์ "ตำแหน่ง · Role" (ไม่มีตำแหน่ง = null) */
+    public function test_dp1_person_rows_send_position_name(): void
+    {
+        $position = Position::create(['company_id' => $this->companyA->id, 'name' => 'นักพัฒนาระบบ']);
+        Employee::findOrFail($this->employeeId('emp'))->org->update(['position_id' => $position->id]);
+
+        $rows = collect($this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk()->json('data.leave_quotas'));
+        $this->assertSame('นักพัฒนาระบบ', $rows->firstWhere('employee_id', $this->employeeId('emp'))['position_name']);
+        $this->assertNull($rows->firstWhere('employee_id', $this->employeeId('lead'))['position_name']);
     }
 
     public function test_action_center_shows_pending_approvals_only_to_super_admin(): void

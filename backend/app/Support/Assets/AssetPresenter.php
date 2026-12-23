@@ -31,7 +31,7 @@ class AssetPresenter
             'status' => $asset->apiStatus(),
             'holder_employee_id' => $asset->holder_id,
             'holder_employee_code' => $asset->holder?->employee_code,
-            'holder_name' => $asset->holder?->displayName(),
+            'holder_name' => $asset->holder?->labelName(),
             'condition' => $asset->condition,
             'assigned_at' => $asset->assigned_at?->format('Y-m-d'),
             'warranty_expires_at' => $asset->warranty_end?->format('Y-m-d'),
@@ -56,7 +56,8 @@ class AssetPresenter
             'company_name' => $asset?->company?->name,
             'employee_id' => $request->employee_id,
             'employee_code' => $request->employee?->employee_code,
-            'employee_name' => $request->employee?->displayName(),
+            'employee_name' => $request->employee?->labelName(),
+            'employee_search_names' => $request->employee?->searchNames() ?? [],
             'team_name' => $request->employee?->org?->team?->name,
             'is_own' => $viewerEmployeeId !== null && $request->employee_id === $viewerEmployeeId,
             'asset_id' => $request->asset_id,
@@ -87,7 +88,7 @@ class AssetPresenter
         $submitted = [[
             'id' => 0,
             'action' => 'submitted',
-            'actor' => $request->employee?->displayName(),
+            'actor' => $request->employee?->labelName(),
             'acted_at' => $request->created_at?->toIso8601String(),
             'comment' => "ยื่นคำขอ{$typeLabel} {$request->asset?->asset_code}",
         ]];
@@ -96,7 +97,7 @@ class AssetPresenter
             ->map(fn (ApprovalLog $log) => [
                 'id' => $log->id,
                 'action' => $log->action,
-                'actor' => $log->actor?->employee?->displayName() ?? $log->actor?->email,
+                'actor' => $log->actor?->employee?->labelName() ?? $log->actor?->email,
                 'acted_at' => $log->acted_at?->toIso8601String(),
                 'comment' => $log->comment,
             ])->all();

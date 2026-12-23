@@ -109,7 +109,7 @@ class EmployeeDetailResource extends JsonResource
                 'job_level_label' => EmployeeOptions::label(EmployeeOptions::JOB_LEVELS, $org?->job_level),
                 'start_date' => $org?->start_date?->format('Y-m-d'),
                 'supervisor_id' => $employment?->supervisor_id,
-                'supervisor_name' => $employment?->supervisor?->displayName(),
+                'supervisor_name' => $employment?->supervisor?->labelName(),
                 'calendar_id' => $employment?->calendar_id,
                 'calendar_name' => $employment?->calendar ? "{$employment->calendar->name} {$employment->calendar->year}" : null,
                 'employee_type' => $employment?->employee_type,

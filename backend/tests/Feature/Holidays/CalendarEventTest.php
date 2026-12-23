@@ -188,7 +188,8 @@ class CalendarEventTest extends EmployeeTestCase
         $created = $this->createEmployee('hr', null, ['profile' => ['first_name_th' => 'พนักงาน', 'last_name_th' => 'ใหม่', 'birth_date' => '1999-03-25']]);
         $birthdays = fn () => collect($this->as('hr')->getJson('/api/v1/calendar/company-events?year=2027&month=3')->assertOk()->json('data'))
             ->where('employee_id', $created->id)->values();
-        $this->assertSame([['2027-03-25', 'พนักงาน ใหม่']], $birthdays()->map(fn ($e) => [$e['date'], $e['name']])->all());
+        // ชื่อต่อท้ายด้วยชื่อเล่นจาก payload (มุด) ตาม test-plan NK1
+        $this->assertSame([['2027-03-25', 'พนักงาน ใหม่ (มุด)']], $birthdays()->map(fn ($e) => [$e['date'], $e['name']])->all());
 
         // HR แก้วันเกิดในข้อมูลพนักงาน ปฏิทินเปลี่ยนตาม
         $profile = $this->payload()['profile'];

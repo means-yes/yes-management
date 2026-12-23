@@ -234,7 +234,7 @@ class AccountManagementTest extends AuthTestCase
             $this->as('sa')->getJson('/api/v1/accounts?q='.urlencode($term))->assertOk()
                 ->assertJsonCount(1, 'data')
                 ->assertJsonPath('data.0.email', 'empB@example.com')
-                ->assertJsonPath('data.0.full_name', 'สมชาย ใจดี');
+                ->assertJsonPath('data.0.full_name', 'สมชาย ใจดี (ชาย)'); // ชื่อเล่นในวงเล็บ (test-plan NK1)
         }
         // บัญชีที่ยังไม่มีข้อมูลหน้า 1 ได้ full_name เป็น null (หน้าจอใช้อีเมลแทน) · HR บริษัท A ค้นชื่อคนบริษัท B ไม่เจอ
         $this->as('sa')->getJson('/api/v1/accounts?q=hrB')->assertJsonPath('data.0.full_name', null);

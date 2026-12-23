@@ -86,8 +86,8 @@ class AssetController extends Controller
                 ->where('asset_code', 'like', "%{$search}%")
                 ->orWhere('name', 'like', "%{$search}%")
                 ->orWhereHas('holder', fn (Builder $h) => $h->where('employee_code', 'like', "%{$search}%")
-                    ->orWhereHas('profile', fn (Builder $p) => $p->where('first_name_th', 'like', "%{$search}%")
-                        ->orWhere('last_name_th', 'like', "%{$search}%")))))
+                    // ชื่อผู้ถือครองทั้งไทยและอังกฤษ (test-plan NS1)
+                    ->orWhereHas('profile', fn (Builder $p) => $p->matchingName($search)))))
             ->orderBy('asset_code')->get()
             ->when($request->boolean('warranty_soon'), fn ($c) => $c->filter(fn (Asset $a) => $a->warrantyExpiringSoon()))
             ->values();

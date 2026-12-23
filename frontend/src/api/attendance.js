@@ -290,7 +290,7 @@ const MOCK_RULES = {
   radius_m: 100,
   work_place: 'office',
   require_attendance: true,
-  // dev mock เทียบเท่า APP_ENV=local จึงเปิดเครื่องมือทดสอบเวลา · เวลาเซิร์ฟเวอร์ และเวลา check in / out ใช้เวลาของวันจากเวลาทดสอบ
+  // dev mock (VITE_USE_DEV_MOCK) ไม่มี Backend ตัดสินสิทธิ์ จึงเปิดเครื่องมือทดสอบเวลาไว้ · เวลาเซิร์ฟเวอร์ และเวลา check in / out ใช้เวลาของวันจากเวลาทดสอบ
   // (17 ธ.ค. 2569 · ดู mockNowHm) ส่วนวันที่และสถานะสายของ mock ไม่เปลี่ยนตามเวลา
   test_tools: true,
 }
@@ -688,14 +688,36 @@ function rulesFromMeta(meta) {
     // จุด check in ของพนักงาน (ชื่อ พิกัด รัศมี สวิตช์ require_ip / require_gps) · รัศมีแสดงเป็นตัวเลขเมื่อมีจุดเดียว
     checkin_locations: meta?.checkin_locations ?? [],
     radius_m: meta?.checkin_locations?.length === 1 ? meta.checkin_locations[0].radius_m : null,
-    // เครื่องมือทดสอบเวลา (กำหนดเวลาเอง + รีเซต): local ทุกคน · เซิร์ฟเวอร์อื่นเฉพาะ Super admin (Backend ตัดสิน · 16 ธ.ค. 2569)
+    // เครื่องมือทดสอบเวลา (กำหนดเวลาเอง + รีเซต): เฉพาะ Super admin ทุก environment (Backend ตัดสิน · 22 ธ.ค. 2569)
     test_tools: Boolean(meta?.test_tools),
   }
 }
 
-async function fetchMyYear(year) {
+async function fetchMyYear(year, { withLeaves = false } = {}) {
   const res = await api.get(`/v1/attendances/me?year=${Number(year)}`)
-  return (res?.data || []).map(mapRecord)
+  const rows = (res?.data || []).map(mapRecord)
+  return withLeaves ? { rows, leaveDays: Array.isArray(res?.meta?.leave_days) ? res.meta.leave_days : [] } : rows
+}
+
+/**
+ * วันลาที่อนุมัติแล้ว (meta.leave_days · test-plan ML1) เป็นแถว status on_leave ให้ปฏิทินหน้าลงเวลา
+ * วันที่มีแถวการลงเวลาอยู่แล้ว (เช่น ลาครึ่งวันแล้วมาทำงาน) ใช้แถวการลงเวลาเดิมและแนบข้อมูลการลาไว้
+ */
+function mergeLeaveDays(rows, leaveDays) {
+  const byDate = new Map(rows.map((r) => [String(r.work_date).slice(0, 10), r]))
+  const merged = [...rows]
+  for (const day of leaveDays) {
+    const leave = { leave_type: day.leave_type ?? null, leave_period: day.period ?? null, leave_start_time: day.start_time ?? null, leave_end_time: day.end_time ?? null }
+    const existing = byDate.get(day.date)
+    if (existing) {
+      Object.assign(existing, leave)
+      continue
+    }
+    const row = { id: null, work_date: day.date, check_in_at: null, check_out_at: null, status: 'on_leave', ...leave }
+    byDate.set(day.date, row)
+    merged.push(row)
+  }
+  return merged.sort((a, b) => String(b.work_date).localeCompare(String(a.work_date)))
 }
 
 function paginate(rows, page, perPage) {
@@ -938,7 +960,8 @@ export function watchLivePosition(onUpdate, onError) {
   return () => navigator.geolocation.clearWatch(id)
 }
 
-export async function listMyAttendance({ month = '', status = '', page = 1, per_page = 10 } = {}) {
+// include_leaves: เติมวันลาที่อนุมัติแล้วเป็นแถว on_leave (ใช้กับปฏิทินหน้าลงเวลา · ตารางประวัติและยอดสรุปไม่รวม)
+export async function listMyAttendance({ month = '', status = '', page = 1, per_page = 10, include_leaves = false } = {}) {
   if (isDevMockEnabled) {
     await delay(120)
     let filtered = [...mockMyHistory]
@@ -971,8 +994,10 @@ export async function listMyAttendance({ month = '', status = '', page = 1, per_
     const today = await api.get('/v1/attendances/today')
     year = Number(String(today?.meta?.date || '').slice(0, 4))
   }
-  const all = (await fetchMyYear(year)).filter((r) => r.status !== 'not_checked_in')
-  let filtered = month ? all.filter((r) => String(r.work_date).startsWith(month)) : all
+  const { rows, leaveDays } = await fetchMyYear(year, { withLeaves: true })
+  const all = rows.filter((r) => r.status !== 'not_checked_in')
+  const listed = include_leaves ? mergeLeaveDays(all, leaveDays) : all
+  let filtered = month ? listed.filter((r) => String(r.work_date).startsWith(month)) : listed
   if (status) filtered = filtered.filter((r) => r.status === status)
   const pageResult = paginate(filtered, page, per_page)
   return { data: pageResult.data, meta: { ...pageResult.meta, summary: computeSummary(all) } }
@@ -1284,14 +1309,26 @@ export async function exemptLate(attendanceId, { reason = '' } = {}) {
 }
 
 /**
- * ล้างข้อมูลการลงเวลาของทุกคนในช่วงวันที่ (Super admin เท่านั้น · 17 ธ.ค. 2569 · ตรวจสิทธิ์ที่ Backend)
+ * ล้างข้อมูลการลงเวลา (Super admin เท่านั้น · 17 ธ.ค. 2569 · ตรวจสิทธิ์ที่ Backend)
+ * ตัวกรอง (22 ธ.ค. 2569 · test-plan AP5–AP7): all_dates = ทุกช่วงเวลา · statuses · employee_ids · types (ว่าง = ทั้งหมด)
  * dry_run = true นับจำนวนที่จะถูกลบโดยไม่ลบ · การลบจริงส่ง confirm = true
- * คืน { data: { date_from, date_to, company_id, company_name, attendances, time_corrections, early_leave_requests }, message }
+ * คืน { data: { all_dates, date_from, date_to, company_id, company_name, employee_ids, statuses, types, absence_range, attendances, time_corrections, early_leave_requests }, message }
+ * absence_range = { from, to } ช่วงที่จะไม่นับขาดงานหลังล้าง (22 ธ.ค. 2569 · test-plan AP8–AP10) หรือ null
+ * statuses เพิ่ม absent (ขาดงาน) และ leave (ลา) · types เพิ่ม leave_requests และ data มี leave_requests (test-plan AP11)
  */
-export async function purgeAttendance({ date_from, date_to, company_id = '', dry_run = false }) {
+export async function purgeAttendance({
+  date_from,
+  date_to,
+  company_id = '',
+  all_dates = false,
+  statuses = [],
+  employee_ids = [],
+  types = [],
+  dry_run = false,
+}) {
   if (isDevMockEnabled) {
     await delay(160)
-    if (!date_from || !date_to || date_to < date_from) {
+    if (!all_dates && (!date_from || !date_to || date_to < date_from)) {
       throw new ApiError({
         status: 422,
         code: 'VALIDATION_FAILED',
@@ -1299,30 +1336,44 @@ export async function purgeAttendance({ date_from, date_to, company_id = '', dry
         errors: !date_from || !date_to ? { date_from: ['กรุณาเลือกวันที่เริ่ม'] } : { date_to: ['วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม'] },
       })
     }
+    const removesAttendance = types.length === 0 || types.includes('attendances')
     const inScope = (r) =>
-      r.work_date >= date_from && r.work_date <= date_to && (!company_id || Number(r.company_id) === Number(company_id))
+      removesAttendance &&
+      (all_dates || (r.work_date >= date_from && r.work_date <= date_to)) &&
+      (!company_id || Number(r.company_id) === Number(company_id)) &&
+      (statuses.length === 0 || statuses.includes(r.status)) &&
+      (employee_ids.length === 0 || employee_ids.map(Number).includes(Number(r.employee_id)))
     const count = mockAdminRecords.filter(inScope).length
     if (!dry_run) {
       mockAdminRecords = mockAdminRecords.filter((r) => !inScope(r))
       // การลงเวลาวันนี้ของผู้ใช้จำลอง (บริษัท 1) อยู่ในช่วงที่ล้าง: การ์ด check in กลับเป็นยังไม่ check in เหมือน Backend จริงที่ลบแถวแล้ว
-      if (inScope({ work_date: mockToday.work_date, company_id: 1 })) {
+      if (inScope({ work_date: mockToday.work_date, company_id: 1, status: mockToday.status, employee_id: mockToday.employee_id })) {
         mockToday = { ...mockToday, id: null, check_in_at: null, check_out_at: null, status: 'not_checked_in' }
       }
     }
     const data = {
-      date_from,
-      date_to,
+      all_dates,
+      date_from: all_dates ? null : date_from,
+      date_to: all_dates ? null : date_to,
       company_id: company_id ? Number(company_id) : null,
       company_name: null,
+      employee_ids,
+      statuses,
+      types,
+      absence_range: null,
       attendances: count,
       time_corrections: 0,
       early_leave_requests: 0,
+      leave_requests: 0,
     }
     return dry_run ? { data } : { data, message: `ล้างข้อมูลการลงเวลาแล้ว ${count} รายการ` }
   }
 
-  const body = { date_from, date_to }
+  const body = all_dates ? { all_dates: true } : { date_from, date_to }
   if (company_id) body.company_id = Number(company_id)
+  if (statuses.length) body.statuses = statuses
+  if (employee_ids.length) body.employee_ids = employee_ids.map(Number)
+  if (types.length) body.types = types
   if (dry_run) body.dry_run = true
   else body.confirm = true
   return api.post('/v1/attendances/purge', body)

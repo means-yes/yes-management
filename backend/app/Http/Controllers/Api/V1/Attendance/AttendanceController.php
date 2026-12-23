@@ -6,7 +6,9 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Attendance\AttendanceResource;
 use App\Models\Attendance;
+use App\Models\AttendancePurgeRange;
 use App\Models\Employee;
+use App\Models\EmployeeProfile;
 use App\Models\LeaveRequest;
 use App\Models\OfficeLocation;
 use App\Models\SystemSetting;
@@ -195,8 +197,49 @@ class AttendanceController extends Controller
         ['setting' => $setting] = AttendanceRecorder::rulesFor($employee);
 
         return AttendanceResource::collection($records)->additional([
-            'meta' => ['year_summary' => AttendanceRecorder::yearSummary($employee, $year, $setting)],
+            'meta' => [
+                'year_summary' => AttendanceRecorder::yearSummary($employee, $year, $setting),
+                'leave_days' => $this->myLeaveDays($employee, $year, isset($data['month']) ? (int) $data['month'] : null),
+            ],
         ]);
+    }
+
+    /**
+     * วันลาที่อนุมัติแล้วของตนเอง กระจายรายวัน ให้ปฏิทินหน้าลงเวลาแสดงสถานะ "ลา" (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan ML1)
+     * นับวันแบบเดียวกับการหักโควตา (LeaveDays::chargeableDates): ข้ามวันหยุดตามปฏิทินของพนักงาน ยกเว้นประเภทที่นับรวมวันหยุด (ลาคลอด)
+     * ใบที่ยังรออนุมัติหรือขอเหตุผลเพิ่มไม่นับ เพราะยังไม่ใช่การลาจริง
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function myLeaveDays(Employee $employee, int $year, ?int $month): array
+    {
+        $from = Carbon::create($year, $month ?? 1, 1)->startOfDay();
+        $to = ($month !== null ? $from->copy()->endOfMonth() : $from->copy()->endOfYear())->startOfDay();
+
+        $leaves = LeaveRequest::with('leaveType')
+            ->where('employee_id', $employee->id)
+            ->where('status', LeaveRequest::APPROVED)
+            ->where('start_date', '<=', $to->toDateString())
+            ->where('end_date', '>=', $from->toDateString())
+            ->orderBy('start_date')
+            ->get();
+        if ($leaves->isEmpty()) {
+            return [];
+        }
+        $holidays = LeaveService::holidays($employee, $from, $to);
+
+        return $leaves->flatMap(function (LeaveRequest $leave) use ($from, $to, $holidays) {
+            $dates = LeaveDays::chargeableDates($leave->start_date->max($from), $leave->end_date->min($to), $holidays, (bool) $leave->leaveType?->counts_holidays);
+
+            return array_map(fn (string $date) => [
+                'date' => $date,
+                'leave_request_id' => $leave->id,
+                'leave_type' => $leave->leaveType?->name,
+                'period' => $leave->period,
+                'start_time' => $leave->start_time !== null ? substr((string) $leave->start_time, 0, 5) : null,
+                'end_time' => $leave->end_time !== null ? substr((string) $leave->end_time, 0, 5) : null,
+            ], $dates);
+        })->sortBy('date')->values()->all();
     }
 
     /** ดูการลงเวลาของทุกคน (HR, Admin, Super admin) และของทีมตน (Lead) */
@@ -238,9 +281,9 @@ class AttendanceController extends Controller
             ->when(isset($data['team_id']), fn (Builder $q) => $q->whereHas('employee.org', fn (Builder $o) => $o->where('team_id', $data['team_id'])))
             // จัดกลุ่มเงื่อนไข OR ไว้ใน where ซ้อน เพื่อไม่ให้หลุดออกจากเงื่อนไขผูกกับแถวพนักงาน
             ->when(isset($data['q']), fn (Builder $q) => $q->whereHas('employee', fn (Builder $e) => $e->where(fn (Builder $w) => $w
-                ->where('employee_code', 'like', '%'.$data['q'].'%')
-                ->orWhereHas('profile', fn (Builder $p) => $p->where(fn (Builder $n) => $n
-                    ->where('first_name_th', 'like', '%'.$data['q'].'%')->orWhere('last_name_th', 'like', '%'.$data['q'].'%'))))))
+                ->where('employee_code', 'like', EmployeeProfile::likeTerm($data['q']))
+                // ชื่อ นามสกุล ชื่อเล่น และชื่อเต็ม ทั้งไทยและอังกฤษ (test-plan NS1)
+                ->orWhereHas('profile', fn (Builder $p) => $p->matchingName($data['q'])))))
             ->orderByDesc('work_date')->orderBy('check_in');
         // all=1: หน้าเดียวขนาดเท่าจำนวนแถวทั้งหมด จึงคงรูปแบบ response (meta การแบ่งหน้า) เดิมไว้ให้ผู้เรียกอื่น
         $perPage = $request->boolean('all') ? max(1, (clone $query)->count()) : $request->integer('per_page', 20);
@@ -287,9 +330,8 @@ class AttendanceController extends Controller
             ->when(isset($data['company_id']), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('company_id', $data['company_id'])))
             ->when(isset($data['team_id']), fn (Builder $q) => $q->whereHas('org', fn (Builder $o) => $o->where('team_id', $data['team_id'])))
             ->when(isset($data['q']), fn (Builder $q) => $q->where(fn (Builder $w) => $w
-                ->where('employee_code', 'like', '%'.$data['q'].'%')
-                ->orWhereHas('profile', fn (Builder $p) => $p->where(fn (Builder $n) => $n
-                    ->where('first_name_th', 'like', '%'.$data['q'].'%')->orWhere('last_name_th', 'like', '%'.$data['q'].'%')))));
+                ->where('employee_code', 'like', EmployeeProfile::likeTerm($data['q']))
+                ->orWhereHas('profile', fn (Builder $p) => $p->matchingName($data['q']))));
     }
 
     /**
@@ -298,6 +340,7 @@ class AttendanceController extends Controller
      * - เสาร์-อาทิตย์ หรือวันหยุดในปฏิทินของพนักงาน
      * - ไม่ต้องลงเวลา (Work From Home หรือยกเว้นการลงเวลา) · อยู่นอกรอบการจ้าง (ก่อนเริ่มงาน หลังลาออก)
      * - มีใบลาที่อนุมัติแล้วครอบวันนั้น (รวมลาครึ่งวันหรือรายชั่วโมง · ใบลารออนุมัติยังนับขาดงาน)
+     * - อยู่ในช่วงที่ Super admin ล้างข้อมูลการลงเวลา (ATTENDANCE_PURGE_RANGE · 22 ธ.ค. 2569 test-plan AP8–AP10)
      * - วันในอนาคต และวันนี้ก่อนเวลาเลิกงานของบริษัท (SYSTEM_SETTING.work_end) เพราะยังมา check in ได้
      *
      * @return list<array<string, mixed>>
@@ -336,6 +379,10 @@ class AttendanceController extends Controller
             ->whereDate('start_date', '<=', $endIso)->whereDate('end_date', '>=', $from)
             ->get(['employee_id', 'start_date', 'end_date'])
             ->groupBy('employee_id');
+        // ช่วงที่ Super admin ล้างข้อมูลการลงเวลา ไม่นับขาดงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan AP8–AP10)
+        $purges = AttendancePurgeRange::whereDate('date_to', '>=', $from)
+            ->where(fn (Builder $w) => $w->whereNull('date_from')->orWhereDate('date_from', '<=', $endIso))
+            ->get();
 
         // วันนี้นับขาดงานเมื่อพ้นเวลาเลิกงานของบริษัทแล้ว · บริษัทที่ยังไม่ตั้งกติกาไม่นับวันนี้
         $pastWorkEnd = [];
@@ -371,12 +418,15 @@ class AttendanceController extends Controller
                 if ($employeeLeaves->contains(fn (LeaveRequest $l) => $l->start_date->format('Y-m-d') <= $iso && $l->end_date->format('Y-m-d') >= $iso)) {
                     continue;
                 }
+                if ($purges->contains(fn (AttendancePurgeRange $p) => $p->covers($employee->id, $employee->org?->company_id, $iso))) {
+                    continue;
+                }
                 $rows[] = [
                     'id' => 'absent-'.$employee->id.'-'.$iso,
                     'employee' => [
                         'id' => $employee->id,
                         'employee_code' => $employee->employee_code,
-                        'name' => $employee->displayName(),
+                        'name' => $employee->labelName(),
                         'team' => $employee->org?->team?->name,
                         'is_intern' => $employee->hasInternLabel(),
                     ],
@@ -435,7 +485,7 @@ class AttendanceController extends Controller
                     'employee' => [
                         'id' => $employee->id,
                         'employee_code' => $employee->employee_code,
-                        'name' => $employee->displayName(),
+                        'name' => $employee->labelName(),
                         'team' => $employee->org?->team?->name,
                         'is_intern' => $employee->hasInternLabel(),
                     ],

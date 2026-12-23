@@ -29,7 +29,10 @@ class AssetRequest extends Model
 
     public const REJECTED = 'rejected';
 
-    public const STATUSES = [self::PENDING, self::APPROVED, self::REJECTED];
+    /** ผู้ยื่นยกเลิกเองก่อนพิจารณา (บัค 22 ธ.ค. 2569 หน้าจอมีปุ่มยกเลิกแต่ไม่มี endpoint · test-plan AC1) */
+    public const CANCELLED = 'cancelled';
+
+    public const STATUSES = [self::PENDING, self::APPROVED, self::REJECTED, self::CANCELLED];
 
     protected $fillable = [
         'asset_id', 'employee_id', 'approver_id', 'type', 'reason', 'status',

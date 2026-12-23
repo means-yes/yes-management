@@ -1,10 +1,10 @@
 /* สไตล์หน้าจัดการรายชื่อพนักงาน (/admin/employees) และส่วนเสริมหน้าโปรไฟล์ (/profile)
    อิงจาก d:\yeswebmanage\mockup\employees.html และ profile.html — ใช้ค่าสีจาก tokens.css 100% */
 
-/* ================= KPI Summary Strip (4 Cards) ================= */
+/* ================= KPI Summary Strip (5 Cards · กดกรองได้) ================= */
 .emp-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -21,6 +21,26 @@
 
 .emp-kpi:hover {
   border-color: var(--color-secondary-2-border-strong);
+}
+
+/* การ์ดสรุปกดกรองรายชื่อได้ (22 ธ.ค. 2569) · การ์ดที่เลือกอยู่ใช้กรอบเข้มเหมือนหน้าลงเวลา ไม่เติมสีพื้น */
+.emp-kpi--filter {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.emp-kpi--filter:focus-visible {
+  outline: 2px solid var(--color-secondary-2);
+  outline-offset: 2px;
+}
+
+.emp-kpi--filter.is-active {
+  border-color: var(--color-secondary-2-border-strong);
+  box-shadow: 0 0 0 1px var(--color-secondary-2-border-strong), var(--shadow-sm);
 }
 
 .emp-kpi__label {

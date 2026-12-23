@@ -13,6 +13,7 @@ import { ConfirmDialog,
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { getLeaveTypeDisplayName } from '../../utils/leaveTypeDisplay.js'
+import { matchesEmployeeSearch } from '../../utils/employeeName.js'
 import { formatDate, formatTime } from '../attendanceFormat.js'
 import { Kpi, Toast } from '../attendanceShared.jsx'
 import AssetApprovalsPanel from '../../components/assets/AssetApprovalsPanel.jsx'
@@ -26,6 +27,7 @@ const STATUS_VARIANTS = {
   need_reason: 'purple',
   approved: 'success',
   rejected: 'danger',
+  cancelled: 'neutral',
 }
 
 function formatDateTime(value) {
@@ -56,6 +58,7 @@ function normalizeAssetRow(r) {
     submitted_at: r.submitted_at || r.created_at || '',
     employee: {
       name: r.employee_name || '-',
+      search_names: r.employee_search_names || [],
       employee_code: r.employee_code || '-',
       team: r.team_name || null,
       company: r.company_name || '-',
@@ -82,6 +85,7 @@ function normalizeEarlyLeaveRow(r) {
     work_date: r.work_date || '',
     employee: {
       name: r.employee?.name || '-',
+      search_names: r.employee?.search_names || [],
       employee_code: r.employee?.employee_code || '-',
       team: r.employee?.team || null,
       company: r.employee?.company || '-',
@@ -106,6 +110,7 @@ function normalizeResignationRow(r) {
     submitted_at: r.created_at || '',
     employee: {
       name: r.employee?.name || '-',
+      search_names: r.employee?.search_names || [],
       employee_code: r.employee?.employee_code || '-',
       team: r.employee?.team || null,
       company: r.employee?.company || '-',
@@ -545,10 +550,8 @@ export default function ApprovalsPage() {
       if (activeTab === 'history' && r.is_open) return false
       if (activeTab !== 'history' && filters.status === 'all' && r.is_open === false) return false
       if (!q) return true
-      const name = (r.employee?.name || '').toLowerCase()
-      const code = (r.employee?.employee_code || '').toLowerCase()
-      const idText = String(r.detail?.request_code || r.id || '').toLowerCase()
-      return name.includes(q) || code.includes(q) || idText.includes(q)
+      // ชื่อทั้งไทยและอังกฤษ ชื่อเล่น รหัสพนักงาน และเลขคำขอ (test-plan NS2)
+      return matchesEmployeeSearch(q, r.employee, [r.employee?.employee_code, r.detail?.request_code || r.id])
     })
   }, [rows, assetRows, earlyLeaveRows, resignationRows, searchQuery, activeTab, filters.status, filters.month])
 

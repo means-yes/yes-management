@@ -45,10 +45,7 @@ class AccountController extends Controller
                 // ค้นจากอีเมล รหัสพนักงาน และชื่อ-นามสกุล / ชื่อเล่น ทั้งไทยและอังกฤษ (18 ธ.ค. 2569 · test-plan UL1)
                 $query->where(fn ($q) => $q->where('email', 'like', $term)
                     ->orWhereHas('employee', fn ($e) => $e->where('employee_code', 'like', $term)
-                        ->orWhereHas('profile', fn ($p) => $p->where(fn ($n) => $n
-                            ->where('first_name_th', 'like', $term)->orWhere('last_name_th', 'like', $term)
-                            ->orWhere('first_name_en', 'like', $term)->orWhere('last_name_en', 'like', $term)
-                            ->orWhere('nickname_th', 'like', $term)->orWhere('nickname_en', 'like', $term)))));
+                        ->orWhereHas('profile', fn ($p) => $p->matchingName($request->string('q')->value()))));
             })
             // ตัวกรองบริษัท (test-plan UL3) ใช้ได้ทุก role แต่ visibleTo จำกัดบริษัทของผู้ใช้ไว้แล้ว HR/Admin จึงเห็นบริษัทอื่นไม่ได้
             ->when($request->filled('company_id'), fn ($query) => $query->whereHas('employee.org', fn ($org) => $org->where('company_id', $request->integer('company_id'))))

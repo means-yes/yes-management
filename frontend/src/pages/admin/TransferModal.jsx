@@ -5,7 +5,7 @@ import { useLang } from '../../contexts/languageContextValue.js'
 
 /**
  * ย้ายพนักงานไปบริษัทอื่น นับอายุงานต่อเนื่อง (ตกลง 17 ธ.ค. 2569 · test-plan TR1–TR5)
- * SA, Admin, HR · Backend ตรวจสิทธิ์ซ้ำ และล้างทีม ตำแหน่ง ปฏิทินวันหยุด ผู้บังคับบัญชาของบริษัทเดิม
+ * SA, Admin, HR · Backend ตรวจสิทธิ์ซ้ำ และล้างทีม ตำแหน่ง ปฏิทินวันหยุด ประธานเจ้าหน้าที่บริหารของบริษัทเดิม
  */
 export default function TransferModal({ employee, isSuperAdmin, onClose, onTransferred }) {
   if (!employee) return null

@@ -156,7 +156,7 @@ class LeaveController extends Controller
         return [
             'data' => $leaves->map(fn (LeaveRequest $l) => [
                 'id' => $l->id,
-                'employee_label' => $l->employee->displayName(),
+                'employee_label' => $l->employee->labelName(),
                 'leave_type_name' => $l->leaveType?->name,
                 'start_date' => $l->start_date->format('Y-m-d'),
                 'end_date' => $l->end_date->format('Y-m-d'),

@@ -298,11 +298,7 @@ class FeedbackController extends Controller
         return $query->where(fn (Builder $q) => $q
             ->where('title', 'like', $like)
             ->orWhere('body', 'like', $like)
-            ->orWhereHas('author.employee.profile', fn (Builder $p) => $p
-                ->where('first_name_th', 'like', $like)
-                ->orWhere('last_name_th', 'like', $like)
-                ->orWhere('first_name_en', 'like', $like)
-                ->orWhere('last_name_en', 'like', $like)));
+            ->orWhereHas('author.employee.profile', fn (Builder $p) => $p->matchingName($term)));
     }
 
     private function findPost(int $id): FeedbackPost
@@ -345,7 +341,7 @@ class FeedbackController extends Controller
         return [
             'id' => $user->id,
             // ชื่อผู้โพสต์จากข้อมูลพนักงาน · ไม่มีข้อมูลพนักงาน (เช่น บัญชีระบบ) ใช้คำกลางแทนอีเมล
-            'full_name' => $employee?->profile?->fullNameTh() ?: 'ผู้ใช้งานระบบ',
+            'full_name' => $employee?->profile?->fullNameTh() ? $employee->labelName() : 'ผู้ใช้งานระบบ',
             'role' => $user->role?->code,
             'company_name' => $employee?->org?->company?->name,
         ];

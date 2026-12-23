@@ -86,12 +86,12 @@ class CalendarEvents
         return $events;
     }
 
-    /** ชื่อจริงภาษาไทย (ชื่อ นามสกุล ไม่มีคำนำหน้า) · ยังไม่มีข้อมูลหน้า 1 ใช้ชื่อที่แสดงตามเดิม */
+    /** ชื่อจริงภาษาไทย (ชื่อ นามสกุล ไม่มีคำนำหน้า) ต่อชื่อเล่นในวงเล็บ (22 ธ.ค. 2569 · test-plan NK1) · ยังไม่มีข้อมูลหน้า 1 ใช้ชื่อที่แสดงตามเดิม */
     public static function realName(Employee $employee): string
     {
         $name = trim(($employee->profile?->first_name_th ?? '').' '.($employee->profile?->last_name_th ?? ''));
 
-        return $name !== '' ? $name : $employee->displayName();
+        return $name !== '' ? Employee::withNickname($name, $employee->profile) : $employee->labelName();
     }
 
     /**

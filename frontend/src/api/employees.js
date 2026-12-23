@@ -1332,6 +1332,10 @@ function toUiListRow(row) {
     last_name_th: row.last_name_th,
     full_name_th: row.full_name_th || row.email || row.employee_code,
     full_name_en: row.full_name_en || '',
+    // ต่อท้ายชื่อด้วยชื่อเล่น (ชาวต่างชาติใช้ชื่อเล่นอังกฤษ · test-plan NK1)
+    nickname_th: row.nickname_th || '',
+    nickname_en: row.nickname_en || '',
+    search_names: Array.isArray(row.search_names) ? row.search_names : [],
     masked_document_no: row.masked_document_no,
     company: { id: row.company_id, name: company.name, branch: company.branch },
     team: { id: row.team_id, name: row.team_name },
@@ -1551,6 +1555,8 @@ export async function listEmployees({
   position_id = '',
   employee_type = '',
   include_resigned = false,
+  // การ์ดสรุปที่กดกรอง: active | probation | intern | foreign | pending_verification (ว่าง = ไม่กรองจากการ์ด · test-plan EK1)
+  card = '',
   page = 1,
   per_page = 10,
 } = {}) {
@@ -1585,12 +1591,22 @@ export async function listEmployees({
       active_count: activeScoped.length,
       resigned_count: scoped.filter((emp) => emp.status === 'resigned').length,
       probation_count: activeScoped.filter((emp) => emp.probation?.is_in_probation).length,
+      intern_count: activeScoped.filter((emp) => emp.employment.employee_type === 'intern').length,
       foreign_count: activeScoped.filter((emp) => emp.profile.nationality_type === 'foreign').length,
       pending_verification_count: activeScoped.filter((emp) => !emp.account.email_verified).length,
     }
 
+    const cardMatches = {
+      active: () => true,
+      probation: (emp) => emp.probation?.is_in_probation,
+      intern: (emp) => emp.employment.employee_type === 'intern',
+      foreign: (emp) => emp.profile.nationality_type === 'foreign',
+      pending_verification: (emp) => !emp.account.email_verified,
+    }
     let filtered = scoped
-    if (!include_resigned) {
+    if (card && cardMatches[card]) {
+      filtered = activeScoped.filter(cardMatches[card])
+    } else if (!include_resigned) {
       filtered = filtered.filter((emp) => emp.status === 'active')
     }
     if (!isLead && team_id) {
@@ -1650,7 +1666,7 @@ export async function listEmployees({
     await loadEmployeeOptions()
     params.set('employee_type', codeOf(EMPLOYEE_TYPE_CODES, employee_type) || employee_type)
   }
-  params.set('status', include_resigned ? 'all' : 'active')
+  params.set('status', card || (include_resigned ? 'all' : 'active'))
   params.set('page', String(page))
   params.set('per_page', String(per_page))
   const response = await api.get(`/v1/employees?${params.toString()}`)
@@ -2216,7 +2232,7 @@ export async function listTransferCompanies() {
 
 /**
  * ย้ายพนักงานไปบริษัทอื่น นับอายุงานต่อเนื่อง (POST /v1/employees/{id}/transfer · test-plan TR1–TR5)
- * Backend ล้างทีม ตำแหน่ง ปฏิทินวันหยุด และผู้บังคับบัญชา ให้ HR บริษัทใหม่กำหนดที่หน้าแก้ไข
+ * Backend ล้างทีม ตำแหน่ง ปฏิทินวันหยุด และประธานเจ้าหน้าที่บริหาร ให้ HR บริษัทใหม่กำหนดที่หน้าแก้ไข
  */
 export async function transferEmployee(id, { company_id, note = '' }) {
   if (isDevMockEnabled) {

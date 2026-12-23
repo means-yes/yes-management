@@ -387,13 +387,7 @@ class InternTest extends EmployeeTestCase
         }
         $this->convert('hrB', 'emp', ['to' => 'intern'])->assertNotFound();
         $this->assertSame(Role::EMPLOYEE, $this->users['emp']->fresh()->roleCode());
-
-        // มีใบลารออนุมัติ (ใบลาค้างใช้เส้นทางอนุมัติของ role เดิม)
-        $this->as('emp')->postJson('/api/v1/leaves', [
-            'leave_type_id' => $this->personalType, 'period' => 'full', 'start_date' => '2027-03-02', 'end_date' => '2027-03-02', 'reason' => 'ธุระ',
-        ])->assertCreated();
-        $this->convert('hr', 'emp', ['to' => 'intern'])->assertStatus(409)->assertJsonPath('code', 'CONVERT_PENDING_LEAVE');
-        $this->assertSame(Role::EMPLOYEE, $this->users['emp']->fresh()->roleCode());
+        // ใบลารออนุมัติไม่ขวางการแปลงแล้ว ดู IN37
     }
 
     public function test_in14_convert_intern_back_to_regular_employee_changes_role_and_clears_internship(): void
@@ -883,6 +877,48 @@ class InternTest extends EmployeeTestCase
         $this->editInternship('hr', $id, ['internship_start_date' => '2027-01-03'])->assertOk()
             ->assertJsonPath('data.start_date', '2027-01-03')
             ->assertJsonPath('data.end_date', '2027-05-02');
+    }
+
+    public function test_in37_pending_leave_does_not_block_conversion_and_keeps_its_approval_route(): void
+    {
+        // พนักงานมีใบลารออนุมัติ (Super admin ขั้นเดียว) → แปลงเป็นนักศึกษาฝึกงานได้ · ใบลาเดิมยังให้ Super admin อนุมัติได้
+        $regular = $this->as('emp')->postJson('/api/v1/leaves', [
+            'leave_type_id' => $this->personalType, 'period' => 'full', 'start_date' => '2027-03-02', 'end_date' => '2027-03-02', 'reason' => 'ธุระ',
+        ])->assertCreated()->json('data.id');
+        $this->convert('hr', 'emp', ['to' => 'intern'])->assertOk();
+        $this->assertSame(Role::INTERN, $this->users['emp']->fresh()->roleCode());
+        $this->assertNull(LeaveRequest::find($regular)->approval_step);
+        $this->as('sa')->postJson("/api/v1/approvals/leave/{$regular}/approve")->assertOk()->assertJsonPath('data.status', 'approved');
+
+        // นักศึกษาฝึกงานมีใบลารออนุมัติ (ขั้น Lead) → แปลงกลับเป็นพนักงานประจำได้ · ใบลายังอยู่ขั้น Lead และอนุมัติต่อได้ 2 ขั้น
+        $intern = $this->internLeave();
+        $this->convert('hr', 'intern', ['to' => 'regular', 'employee_type' => 'permanent'])->assertOk();
+        $this->assertSame(Role::EMPLOYEE, $this->users['intern']->fresh()->roleCode());
+        $this->assertSame(LeaveRequest::STEP_LEAD, LeaveRequest::find($intern)->approval_step);
+        $this->as('lead')->postJson("/api/v1/approvals/intern-leaves/{$intern}/approve")->assertOk();
+        $this->as('hr')->postJson("/api/v1/approvals/intern-leaves/{$intern}/approve")->assertOk()->assertJsonPath('data.status', 'approved');
+    }
+
+    public function test_ek1_summary_cards_count_current_interns_and_filter_the_list(): void
+    {
+        $summary = $this->as('hr')->getJson('/api/v1/employees')->assertOk()->json('meta.summary');
+        $this->assertSame(1, $summary['intern_count']);
+
+        // กดการ์ด = status ของการ์ดนั้น · จำนวนแถวตรงกับตัวเลขบนการ์ดทุกใบ
+        foreach (['active', 'probation', 'intern', 'foreign', 'pending_verification'] as $card) {
+            $key = $card === 'active' ? 'active_count' : "{$card}_count";
+            $this->as('hr')->getJson("/api/v1/employees?status={$card}")->assertOk()->assertJsonPath('meta.total', $summary[$key]);
+        }
+        $this->as('hr')->getJson('/api/v1/employees?status=intern')
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $this->employeeId('intern'));
+
+        // แปลงพนักงานเป็นนักศึกษาฝึกงาน: การ์ดเพิ่มเป็น 2 · แปลงกลับ: เหลือ 1 · ค่าที่ไม่รู้จักได้ 422
+        $this->convert('hr', 'emp', ['to' => 'intern'])->assertOk();
+        $this->as('hr')->getJson('/api/v1/employees')->assertJsonPath('meta.summary.intern_count', 2);
+        $this->as('hr')->getJson('/api/v1/employees?status=intern')->assertJsonPath('meta.total', 2);
+        $this->convert('hr', 'emp', ['to' => 'regular', 'employee_type' => 'permanent'])->assertOk();
+        $this->as('hr')->getJson('/api/v1/employees?status=intern')->assertJsonPath('meta.total', 1);
+        $this->as('hr')->getJson('/api/v1/employees?status=unknown')->assertStatus(422);
     }
 
     public function test_in33_per_person_alert_days_override_the_company_value(): void

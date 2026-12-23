@@ -18,7 +18,7 @@
 
 | Role | code | เทียบตำแหน่ง | สิทธิ์หลัก |
 | --- | --- | --- | --- |
-| Super admin | SA | ผู้บังคับบัญชา / CEO | ครอบคลุมทุกอย่างบนแอป รวมสิทธิ์ของ Admin และ HR · อนุมัติคำขอลาและแก้เวลา (เพียงผู้เดียว ยกเว้นใบลาของ Intern ที่อนุมัติ 2 ขั้น · 21 ธ.ค.) · จัดการบัญชีและ role · ตั้งค่าระบบ · ดูได้ทั้งหมดรวมถึงส่วนลึกข้อมูลของทุกคน |
+| Super admin | SA | ประธานเจ้าหน้าที่บริหาร / CEO | ครอบคลุมทุกอย่างบนแอป รวมสิทธิ์ของ Admin และ HR · อนุมัติคำขอลาและแก้เวลา (เพียงผู้เดียว ยกเว้นใบลาของ Intern ที่อนุมัติ 2 ขั้น · 21 ธ.ค.) · จัดการบัญชีและ role · ตั้งค่าระบบ · ดูได้ทั้งหมดรวมถึงส่วนลึกข้อมูลของทุกคน |
 | Admin | ADMIN | ผู้อำนวยการ / Director | สิทธิ์สูงกว่า HR ทำได้ทุกอย่างที่ HR ทำได้ (จัดการพนักงาน บัญชีและ role Employee / Lead อนุมัติคำขอทรัพย์สิน) · ดู Dashboard และรายงานทั้งบริษัทของตน · ดูข้อมูลส่วนลึกของพนักงาน · ไม่มีสิทธิ์หน้า "องค์กร" และ "ตั้งค่าระบบองค์กร" |
 | HR | HR | ผู้จัดการ / Manager | จัดการพนักงาน โควตา ทดลองงาน วันหยุด ทรัพย์สิน และการแจ้งเตือน · สร้างบัญชี เปลี่ยน role และเปิด/ปิดบัญชี เฉพาะ role Employee, Lead และ Intern (เพราะเป็นฝ่ายจัดหาบุคคล) · อนุมัติใบลาของ Intern ขั้นที่ 2 (21 ธ.ค.) · เห็นเฉพาะบริษัทของตน · ดูรายงานและ Dashboard · อนุมัติคำขอทรัพย์สิน |
 | Lead | LEAD | หัวหน้าทีม / Team Lead | ทุกอย่างของ Employee + ดูการลงเวลา การลา และ Dashboard ของทีมตัวเอง · อนุมัติใบลาของ Intern ในทีมที่ตนเป็นหัวหน้า (ขั้นที่ 1 · 21 ธ.ค.) · คำขออื่นอนุมัติไม่ได้ |
@@ -407,7 +407,7 @@
 | location\_id | int | FK → OFFICE\_LOCATION · ไม่ใช้ผูกจุดรายคนแล้ว (11 ธ.ค. 2569) เก็บเป็น NULL | NULL |
 | work\_place | varchar(10) | สถานที่ทำงาน: office (บริษัทที่สังกัด · ค่าเริ่มต้น) / wfh (Work From Home · ไม่ต้องลงเวลา ตั้งแต่ 17 ธ.ค. 2569 แทนข้อตกลง 11 ธ.ค. ที่ให้ check in โดยไม่ตรวจจุด) | office |
 | require\_attendance | boolean | ต้องลงเวลาเข้า-ออกงานหรือไม่ · DEFAULT true · false = ยกเว้นการลงเวลา (check in ไม่ได้ ไม่นับสายหรือขาด Dashboard ไม่นับเป็นยังไม่ check in) · wfh ไม่ต้องลงเวลาเสมอไม่ว่าค่านี้เป็นอะไร **(เพิ่ม 17 ธ.ค. 2569 ผู้ดูแลโครงการตัดสิน)** | true |
-| job\_level | varchar | ระดับตำแหน่ง เลือก 1 ใน 5 ระดับเดียวกับตาราง Role ใน Feature 1: ผู้บังคับบัญชา / CEO · ผู้อำนวยการ / Director · ผู้จัดการ / Manager · หัวหน้าทีม / Team Lead · พนักงาน | หัวหน้าทีม / Team Lead |
+| job\_level | varchar | ระดับตำแหน่ง เลือก 1 ใน 5 ระดับเดียวกับตาราง Role ใน Feature 1: ประธานเจ้าหน้าที่บริหาร / CEO · ผู้อำนวยการ / Director · ผู้จัดการ / Manager · หัวหน้าทีม / Team Lead · พนักงาน | หัวหน้าทีม / Team Lead |
 | start\_date | date | วันเริ่มงาน · ใช้นับทดลองงานและอายุงาน | 2027-01-04 |
 
 #### EMPLOYMENT · หมวด C
@@ -418,7 +418,7 @@
 | --- | --- | --- | --- |
 | employment\_id | int | PRIMARY KEY | 23 |
 | employee\_id | int | FK → EMPLOYEE · UNIQUE | 23 |
-| supervisor\_id | int | FK → EMPLOYEE · ผู้บังคับบัญชา / CEO | 2 |
+| supervisor\_id | int | FK → EMPLOYEE · ประธานเจ้าหน้าที่บริหาร / CEO | 2 |
 | calendar\_id | int | FK → HOLIDAY\_CALENDAR · ปฏิทินวันหยุดที่ใช้ | 1 |
 | employee\_type | varchar | ประเภทพนักงาน (พนักงานประจำ/พนักงานพาร์ตไทม์/พนักงานทดลองงาน/นักศึกษาฝึกงาน/พนักงานสัญญาจ้าง) · พนักงานทดลองงานใช้คู่กับตาราง PROBATION เพื่อเก็บช่วงทดลองงานและแจ้งเตือน | พนักงานประจำ |
 | employment\_type | varchar | ประเภทการจ้าง (รายชั่วโมง/รายวัน/รายเดือน) | รายเดือน |
@@ -451,7 +451,7 @@
 
 EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อมูลรอบปัจจุบัน ส่วน `EMPLOYEE_ORG.start_date` ต้องตรงกับ `start_date` ของรอบที่ `end_date` เป็น NULL
 
-### หมวด D · ลงเวลาและการลา (8 ตาราง)
+### หมวด D · ลงเวลาและการลา (9 ตาราง · ATTENDANCE\_PURGE\_RANGE เพิ่ม 22 ธ.ค.)
 
 #### ATTENDANCE · หมวด D
 
@@ -589,6 +589,20 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | comment | text | ความเห็น · NULL ได้ | อนุมัติ |
 | acted\_at | timestamp | DEFAULT now() | 2027-03-09 16:20 |
 
+#### ATTENDANCE\_PURGE\_RANGE · หมวด D **(เพิ่ม 22 ธ.ค.)**
+
+*ช่วงที่ Super admin ล้างข้อมูลการลงเวลา วันในช่วงนี้ไม่นับขาดงานทั้งวัน (test-plan AP8–AP10)*
+
+| Column / Field | Type | Constraint / Notes | Example |
+| --- | --- | --- | --- |
+| id | int | PRIMARY KEY | 1 |
+| company\_id | int | FK → COMPANY cascadeOnDelete · NULL = ทุกบริษัท | 1 |
+| employee\_ids | json | id พนักงานที่เลือกตอนล้าง · NULL = ทุกคน | [12, 15] |
+| date\_from | date | NULL = ตั้งแต่แรก (ล้างทุกช่วงเวลา) | 2027-03-01 |
+| date\_to | date | ไม่เกินวันที่ล้าง วันหลังจากนั้นยังนับขาดงาน · index | 2027-03-05 |
+| purged\_by | int | FK → USER\_ACCOUNT nullOnDelete · NULL ได้ | 1 |
+| purged\_at | timestamp | เวลาที่ล้าง | 2027-03-10 10:00 |
+
 ### หมวด E · ทรัพย์สิน แจ้งเตือน ประวัติระบบ และรายงาน (7 ตาราง)
 
 #### ASSET · หมวด E
@@ -620,7 +634,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | approver\_id | int | FK → USER\_ACCOUNT · NULL ระหว่างรออนุมัติ | 3 |
 | type | varchar | borrow / return / change (เปลี่ยน = คืนชิ้นเดิมแล้วยืมชิ้นใหม่ · API แสดง change เป็น replace) | change |
 | reason | text | เหตุผล | จอเดิมเสีย |
-| status | varchar | pending / approved / rejected | pending |
+| status | varchar | pending / approved / rejected / cancelled · cancelled = ผู้ยื่นยกเลิกเองก่อนพิจารณา **(เพิ่ม 22 ธ.ค. 2569 แก้บัคปุ่มยกเลิก · ไม่ต้องมี migration เพราะเป็น varchar)** | pending |
 | replacement\_asset\_id | int | FK → ASSET · ชิ้นใหม่ที่จ่ายแทน (คำขอเปลี่ยน) · NULL ได้ (A8 · ตกลง 11 ธ.ค. 2569) | 57 |
 | returned\_status | varchar | available / repair / retired · สถานะของชิ้นที่รับคืน บันทึกตอนอนุมัติคืนหรือเปลี่ยน · NULL ได้ (A8) | repair |
 | returned\_condition | varchar | สภาพของชิ้นที่รับคืน · NULL ได้ (A8) | จอมีจุดสีเพี้ยน |
@@ -817,6 +831,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้แก้สัญชาติและระบุสัญชาติของชาวต่างชาติได้ EMPLOYEE_PROFILE เพิ่ม `nationality` (varchar 100 NULL · คนไทยเป็น NULL) · migration `2026_12_22_110000_add_nationality_to_employee_profiles` (test-plan E13)
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้กำหนดวันสิ้นสุดการฝึกงานรายคนได้ และเว้นว่างไว้ได้หากยังไม่ทราบ EMPLOYMENT เพิ่ม `internship_end_mode` (varchar 10 · default `auto` แถวเดิมทำงานเหมือนเดิม · `custom` + `internship_end_date` NULL = ยังไม่ทราบ ไม่คำนวณจากจำนวนวันของบริษัทและไม่แจ้งเตือน) · migration `2026_12_22_120000_add_internship_end_mode_to_employments` (test-plan IN26–IN30)
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้แก้ช่วงฝึกงานรายคนได้ที่หน้าทดลองงาน EMPLOYMENT เพิ่ม `internship_alert_days` (smallint unsigned NULL · จำนวนวันแจ้งเตือนก่อนครบกำหนดรายคน NULL = ใช้ `SYSTEM_SETTING.internship_alert_days` ของบริษัท) · ไม่มีตารางใหม่ แปลงพนักงานทดลองงานเป็นนักศึกษาฝึกงานใช้วันเริ่มจาก PROBATION ของรอบการจ้าง · migration `2026_12_22_130000_add_internship_alert_days_to_employments` (test-plan IN31–IN33)
+- เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้ช่วงที่ล้างข้อมูลการลงเวลาไม่นับขาดงาน (เดิมหลังล้าง วันเหล่านั้นกลายเป็นขาดงานทั้งช่วงเพราะขาดงานคำนวณจากการไม่มีการลงเวลา) เพิ่มตาราง ATTENDANCE\_PURGE\_RANGE ในหมวด D (รวมเป็น 40 ตาราง) · ไม่แตะข้อเสนอ จ.1 ข้อ A1 (ยังไม่เพิ่ม `absent` ใน ATTENDANCE) · migration `2026_12_22_150000_create_attendance_purge_ranges_table` (test-plan AP8–AP10)
 - เพิ่ม (21 ธ.ค.): ผู้ใช้สั่งให้ตัวเลขบนเมนูข้อเสนอแนะหายเมื่อเปิดอ่าน เพิ่มตาราง FEEDBACK_POST_READ ในหมวด F (รวมเป็น 39 ตาราง) · นับเฉพาะกระทู้ open ที่บัญชีนั้นยังไม่เคยเปิด อ่านแล้วไม่นับอีกแม้มีคำตอบใหม่ · ผู้ตั้งกระทู้ถือว่าอ่านแล้ว · กระทู้เดิมทั้งหมดถือว่าทุกบัญชีอ่านแล้ว · migration `2026_12_21_120000_create_feedback_post_reads_table`
 
 ภาพรายหมวด A–E ในเอกสารต้นฉบับอัปเดตเป็น 32 ตารางแล้ว (3 ธ.ค.) เหลือภาพรวมทั้งระบบที่ยังเป็นฉบับ 29 ตาราง
