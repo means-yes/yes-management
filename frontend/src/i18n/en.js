@@ -1541,6 +1541,10 @@ export default {
     },
     detailModal: {
       internshipPeriod: 'Internship Period',
+      tenure: 'Length of Service',
+      tenureYears: '{count} yr',
+      tenureMonths: '{count} mo',
+      tenureDays: '{count} d',
       tabPersonal: 'Personal Info',
       tabContact: 'Contact & Address',
       tabOrg: 'Organization & Employment',

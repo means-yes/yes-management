@@ -1407,6 +1407,8 @@ function toUiDetail(d) {
       job_level: e.job_level_label || '',
       start_date: e.start_date,
       tenure_label: tenureLabel(e.start_date),
+      // อายุงาน { years, months, days } จาก Backend · null = ไม่ใช่พนักงานประจำหรือยังไม่ถึงวันเริ่มงาน (23 ธ.ค. 2569)
+      tenure: e.tenure ?? null,
     },
     employment: {
       supervisor_id: e.supervisor_id,

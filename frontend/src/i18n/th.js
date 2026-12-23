@@ -1551,6 +1551,10 @@ export default {
     },
     detailModal: {
       internshipPeriod: 'ช่วงฝึกงาน',
+      tenure: 'อายุงาน',
+      tenureYears: '{count} ปี',
+      tenureMonths: '{count} เดือน',
+      tenureDays: '{count} วัน',
       tabPersonal: 'ข้อมูลส่วนตัว',
       tabContact: 'การติดต่อและที่อยู่',
       tabOrg: 'องค์กรและการจ้างงาน',

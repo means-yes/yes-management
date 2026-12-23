@@ -34,6 +34,16 @@ const BASE_DETAIL_TABS = [
 
 const ADDRESS_KEYS = ['country', 'address_line', 'subdistrict', 'district', 'province', 'postal_code']
 
+/** อายุงาน เช่น "5 ปี 3 เดือน 12 วัน" · ตัดหน่วยที่เป็น 0 (เริ่มงานวันแรก = "0 วัน") */
+function tenureText({ years, months, days }, t) {
+  const parts = [
+    years > 0 && t('employees.detailModal.tenureYears', { count: years }),
+    months > 0 && t('employees.detailModal.tenureMonths', { count: months }),
+    days > 0 && t('employees.detailModal.tenureDays', { count: days }),
+  ].filter(Boolean)
+  return parts.length > 0 ? parts.join(' ') : t('employees.detailModal.tenureDays', { count: 0 })
+}
+
 function buildFormFromDetail(detail) {
   const form = buildFormFields(detail)
   // ติ๊ก "เหมือนที่อยู่ตามทะเบียนบ้าน" ให้เองเมื่อที่อยู่ปัจจุบันตรงกับที่อยู่ตามทะเบียนทุกช่อง (เหมือนฟอร์มเพิ่มพนักงาน)
@@ -705,6 +715,13 @@ function EmployeeDetailModalContent({
                   .filter(Boolean)
                   .join(' · ')}
               </p>
+            )}
+            {/* อายุงานของพนักงานประจำ เห็นได้ทุกแท็บ (ผู้ใช้สั่ง 23 ธ.ค. 2569) */}
+            {detail?.org?.tenure && (
+              <div className="emp-tenure">
+                <span className="emp-tenure__label">{t('employees.detailModal.tenure')}</span>
+                <strong className="emp-tenure__value">{tenureText(detail.org.tenure, t)}</strong>
+              </div>
             )}
             {/* จำนวนวันที่เหลือของการฝึกงานแสดงที่นี่ ไม่แสดงในรายชื่อ (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
             {isIntern && (

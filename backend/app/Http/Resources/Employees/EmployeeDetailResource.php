@@ -9,6 +9,7 @@ use App\Support\Employees\EmployeeOptions;
 use App\Support\Employees\EmployeeTypeConverter;
 use App\Support\Employees\InternshipPeriod;
 use App\Support\Employees\SensitiveNumber;
+use App\Support\Employees\Tenure;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -108,6 +109,8 @@ class EmployeeDetailResource extends JsonResource
                 'job_level' => $org?->job_level,
                 'job_level_label' => EmployeeOptions::label(EmployeeOptions::JOB_LEVELS, $org?->job_level),
                 'start_date' => $org?->start_date?->format('Y-m-d'),
+                // อายุงาน {years, months, days} เฉพาะพนักงานประจำ (23 ธ.ค. 2569 · test-plan TN1, TN2)
+                'tenure' => Tenure::of($this->resource),
                 'supervisor_id' => $employment?->supervisor_id,
                 'supervisor_name' => $employment?->supervisor?->labelName(),
                 'calendar_id' => $employment?->calendar_id,
