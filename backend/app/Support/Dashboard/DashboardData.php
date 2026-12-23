@@ -169,45 +169,66 @@ class DashboardData
     /**
      * อัตรามาตรงเวลารายเดือน (%) = รายการลงเวลาที่ตรงเวลาหรือได้รับการยกเว้นสาย ÷ รายการลงเวลาทั้งหมดของเดือน
      * เดือนที่ไม่มีการลงเวลาเป็น 0 และ records = 0 ให้หน้าจอแยกออกจากเดือนที่มาสายทั้งหมด
+     * ทุกช่วงสิ้นสุดที่วันที่ดู ($today) · 1 เดือน = รายวันตั้งแต่ต้นเดือนถึงวันที่ดู ข้ามวันที่ไม่มีการลงเวลา เส้นกราฟจึงไม่ตกเป็น 0 ในวันหยุด (test-plan HD1, HD2)
      *
      * @param  list<int>  $employeeIds
      */
     public static function history(array $employeeIds, CarbonInterface $today, int $months): array
     {
+        $daily = $months === 1;
         $start = $today->copy()->startOfMonth()->subMonths($months - 1);
         $records = Attendance::whereIn('employee_id', $employeeIds)->whereNotNull('check_in')
             ->whereDate('work_date', '>=', $start->toDateString())->whereDate('work_date', '<=', $today->toDateString())
             ->get(['work_date', 'status', 'exception_note'])
-            ->groupBy(fn (Attendance $a) => $a->work_date->format('Y-m'));
+            ->groupBy(fn (Attendance $a) => $a->work_date->format($daily ? 'Y-m-d' : 'Y-m'));
 
-        return collect(range(0, $months - 1))->map(function (int $i) use ($start, $records) {
-            $month = $start->copy()->addMonths($i);
-            /** @var Collection<int, Attendance> $items */
-            $items = $records->get($month->format('Y-m'), collect());
+        /** @param  Collection<int, Attendance>  $items */
+        $rate = function (Collection $items): array {
             $onTime = $items->filter(fn (Attendance $a) => $a->status === Attendance::ON_TIME || $a->isExempt())->count();
+
+            return [
+                'attendance_rate' => $items->isEmpty() ? 0 : round($onTime * 100 / $items->count(), 1),
+                'records' => $items->count(),
+            ];
+        };
+
+        if ($daily) {
+            return $records->sortKeys()->map(function (Collection $items, string $date) use ($rate) {
+                $day = $items->first()->work_date;
+
+                return [
+                    'month' => $day->format('Y-m'),
+                    'date' => $date,
+                    'month_label' => $day->day.' '.ThaiDate::month($day->month),
+                    ...$rate($items),
+                ];
+            })->values()->all();
+        }
+
+        return collect(range(0, $months - 1))->map(function (int $i) use ($start, $records, $rate) {
+            $month = $start->copy()->addMonths($i);
 
             return [
                 'month' => $month->format('Y-m'),
                 'month_label' => ThaiDate::month($month->month),
-                'attendance_rate' => $items->isEmpty() ? 0 : round($onTime * 100 / $items->count(), 1),
-                'records' => $items->count(),
+                ...$rate($records->get($month->format('Y-m'), collect())),
             ];
         })->all();
     }
 
     /**
-     * เฝ้าระวังการสาย: นับสายที่ไม่ได้รับการยกเว้นของปีปฏิทิน แสดงคนที่สายตั้งแต่ (late_count_limit − 1) ครั้งขึ้นไป
+     * เฝ้าระวังการสาย: นับสายที่ไม่ได้รับการยกเว้นตั้งแต่ต้นปีปฏิทินถึงวันที่ดู แสดงคนที่สายตั้งแต่ (late_count_limit − 1) ครั้งขึ้นไป
      * พร้อมยอดสายสะสมทั้งปีและจำนวนขาดครึ่งเช้าที่แปลงจากสาย (ทุก late_count_limit ครั้ง = 1)
      * เกณฑ์อ่านจาก SYSTEM_SETTING ของบริษัทพนักงานแต่ละคน
      *
      * @param  Collection<int, Employee>  $employees
      * @param  Collection<int, SystemSetting>  $settings  keyBy company_id
      */
-    public static function watchlist(Collection $employees, int $year, Collection $settings): array
+    public static function watchlist(Collection $employees, CarbonInterface $asOf, Collection $settings): array
     {
         $lates = Attendance::with('location')
             ->whereIn('employee_id', $employees->pluck('id')->all())
-            ->whereYear('work_date', $year)
+            ->whereYear('work_date', $asOf->year)->whereDate('work_date', '<=', $asOf->toDateString())
             ->where('status', Attendance::LATE)
             ->orderByDesc('work_date')
             ->get()

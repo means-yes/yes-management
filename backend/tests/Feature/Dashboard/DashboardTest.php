@@ -394,6 +394,70 @@ class DashboardTest extends EmployeeTestCase
             ->assertOk()->assertJsonPath('data.history.1.records', 2);
     }
 
+    public function test_hd1_one_month_history_is_daily_and_skips_days_without_records(): void
+    {
+        $this->attend('emp', '2027-02-26 09:20:00', Attendance::ON_TIME); // เดือนก่อน ไม่นับ
+        $this->attend('lead', '2027-03-10 09:35:00', Attendance::LATE);
+        $this->attend('emp', '2027-03-01 09:20:00', Attendance::ON_TIME);
+        $this->attend('lead', '2027-03-01 09:35:00', Attendance::LATE);
+        $this->attend('emp', '2027-03-03 09:35:00', Attendance::LATE, 'ยกเว้น');
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?period_months=1')->assertOk()
+            ->assertJsonPath('data.scope.period_months', 1)
+            ->assertJsonPath('data.history', [
+                ['month' => '2027-03', 'date' => '2027-03-01', 'month_label' => '1 มี.ค.', 'attendance_rate' => 50, 'records' => 2],
+                ['month' => '2027-03', 'date' => '2027-03-03', 'month_label' => '3 มี.ค.', 'attendance_rate' => 100, 'records' => 1],
+                ['month' => '2027-03', 'date' => '2027-03-10', 'month_label' => '10 มี.ค.', 'attendance_rate' => 0, 'records' => 1],
+            ]);
+    }
+
+    public function test_hd2_one_month_history_is_empty_without_records_this_month(): void
+    {
+        $this->attend('emp', '2027-02-26 09:20:00', Attendance::ON_TIME);
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?period_months=1')->assertOk()->assertJsonPath('data.history', []);
+    }
+
+    public function test_hd3_chart_and_watchlist_end_on_selected_date(): void
+    {
+        foreach (['2027-02-08', '2027-02-09', '2027-02-10', '2027-03-10'] as $day) {
+            $this->attend('emp', "{$day} 09:35:00", Attendance::LATE);
+        }
+
+        $past = $this->as('hr')->getJson('/api/v1/dashboard/admin?date=2027-02-09')->assertOk()
+            ->assertJsonPath('data.watchlist.0.late_count', 2);
+        $this->assertSame(['2027-02-08', '2027-02-09'], array_column($past->json('data.history'), 'date'));
+
+        $this->as('hr')->getJson('/api/v1/dashboard/admin?date=2027-02-09&period_months=3')
+            ->assertJsonPath('data.history.2.month', '2027-02')->assertJsonPath('data.history.2.records', 2);
+        // ไม่ส่งช่วงเวลา = 1 เดือน
+        $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertJsonPath('data.watchlist.0.late_count', 4)
+            ->assertJsonPath('data.scope.period_months', 1);
+    }
+
+    public function test_hd4_chart_team_filters_only_the_chart(): void
+    {
+        foreach (['2027-03-08', '2027-03-09', '2027-03-10'] as $day) {
+            $this->attend('hr', "{$day} 09:35:00", Attendance::LATE); // HR อยู่นอกทีม A
+            $this->attend('emp', "{$day} 09:35:00", Attendance::LATE);
+        }
+        $url = '/api/v1/dashboard/admin?chart_scope=all';
+
+        $all = $this->as('hr')->getJson($url)->assertOk()->assertJsonPath('data.history.0.records', 2);
+        $team = $this->as('hr')->getJson("{$url}&chart_team_id={$this->teamA->id}")->assertOk()
+            ->assertJsonPath('data.history.0.records', 1);
+        foreach (['today_status', 'watchlist', 'leave_quotas', 'workforce'] as $section) {
+            $this->assertSame($all->json("data.{$section}"), $team->json("data.{$section}"));
+        }
+
+        // ทีมนอกบริษัทที่เลือก หรือทีมที่ Lead ไม่ได้ดูแล ขอไม่ได้
+        $same = Team::factory()->create(['company_id' => $this->companyA->id]);
+        $other = Team::factory()->create(['company_id' => $this->companyB->id]);
+        $this->as('hr')->getJson("{$url}&chart_team_id={$other->id}")->assertNotFound()->assertJsonPath('code', 'TEAM_NOT_FOUND');
+        $this->as('sa')->getJson("{$url}&company_ids[]={$this->companyA->id}&chart_team_id={$other->id}")->assertNotFound();
+        $this->as('lead')->getJson("{$url}&chart_team_id={$same->id}")->assertNotFound();
+    }
+
     public function test_history_excludes_resigned_by_default(): void
     {
         $this->attend('emp', '2027-02-02 09:35:00', Attendance::LATE);

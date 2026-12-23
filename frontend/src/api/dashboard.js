@@ -234,8 +234,9 @@ export async function getAdminDashboard({
   company_id = '',
   company_ids = [],
   date = '',
-  period_months = 6,
+  period_months = 1,
   chart_scope = 'all',
+  chart_team_id = '',
   include_resigned = false,
   employee_group = 'all',
   team_id = '',
@@ -251,6 +252,7 @@ export async function getAdminDashboard({
     if (date) params.set('date', date)
     if (period_months) params.set('period_months', String(period_months))
     if (chart_scope) params.set('chart_scope', chart_scope)
+    if (chart_team_id) params.set('chart_team_id', String(chart_team_id))
     if (include_resigned) params.set('include_resigned', '1')
     if (employee_group && employee_group !== 'all') params.set('employee_group', employee_group)
     if (team_id) params.set('team_id', String(team_id))
@@ -362,10 +364,22 @@ export async function getAdminDashboard({
     .slice(12 - safePeriod)
     .map((v) => (include_resigned ? Math.max(80, v - 2) : v))
 
-  const history = sliceMonths.map((label, idx) => ({
-    month_label: label,
-    attendance_rate: sliceVals[idx],
-  }))
+  // 1 เดือน = รายวันของเดือนนี้ถึงวันนี้ ข้ามเสาร์และอาทิตย์ (รูปแบบเดียวกับ DashboardData::history)
+  const today = new Date()
+  const history =
+    Number(period_months) === 1
+      ? Array.from({ length: today.getDate() }, (_, i) => new Date(today.getFullYear(), today.getMonth(), i + 1))
+          .filter((d) => d.getDay() !== 0 && d.getDay() !== 6)
+          .map((d, idx) => ({
+            month_label: `${d.getDate()} ${MONTHS_12[d.getMonth()]}`,
+            attendance_rate: include_resigned
+              ? Math.max(80, baseSeries[idx % 12] - 2)
+              : baseSeries[idx % 12],
+          }))
+      : sliceMonths.map((label, idx) => ({
+          month_label: label,
+          attendance_rate: sliceVals[idx],
+        }))
 
   let workforce = null
   if (!isLead) {

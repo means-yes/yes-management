@@ -10,7 +10,12 @@ import { matchesEmployeeSearch } from '../../utils/employeeName.js'
 import { formatDate } from '../attendanceFormat.js'
 import './dashboard.css'
 
-const PERIOD_OPTIONS = [3, 6, 9, 12]
+const PERIOD_OPTIONS = [1, 3, 6, 9, 12]
+// กราฟที่มีจุดมากกว่านี้ (รายวัน) แสดงป้ายบางจุดเพื่อไม่ให้ตัวอักษรซ้อนกัน
+const CHART_MAX_FULL_LABELS = 12
+const CHART_THIN_LABELS = 8
+// ความกว้างต่อ 1 ป้าย (px) จอแคบจึงแสดงป้ายน้อยลง
+const CHART_LABEL_WIDTH = 44
 const PAGE_SIZE = 5
 // เฝ้าระวังการสายแสดงหน้าละ 3 คน เพื่อไม่ให้รายการยาวดันส่วนด้านล่าง (ผู้ใช้สั่ง 23 ธ.ค. 2569)
 const WATCHLIST_PAGE_SIZE = 3
@@ -554,15 +559,23 @@ function CompanyDropdown({ companies, selected, onSelectAll, onToggle, label, t,
 
 function AttendanceAreaChart({ history, ariaLabel }) {
   const gradId = useId()
-  if (!history || history.length === 0) return null
+  const wrapRef = useRef(null)
+  // วาดตามขนาดจริงของกรอบ กราฟจึงเต็มพื้นที่การ์ดและตัวอักษรไม่ย่อขยายตาม
+  const [{ width: vbW, height: vbH }, setSize] = useState({ width: 560, height: 240 })
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      if (width > 0 && height > 0) setSize({ width: Math.round(width), height: Math.round(height) })
+    })
+    observer.observe(wrapRef.current)
+    return () => observer.disconnect()
+  }, [])
 
-  const vbW = 560
-  const vbH = 210
-  const padL = 46
-  const padR = 24
+  const padL = 44
+  const padR = 8
   const padT = 26
-  const padB = 30
-  const plotPadX = 16
+  const padB = 28
+  const plotPadX = 18
   const chartW = vbW - padL - padR - plotPadX * 2
   const chartH = vbH - padT - padB
   const yTicks = [100, 80, 60, 40, 20, 0]
@@ -577,11 +590,19 @@ function AttendanceAreaChart({ history, ariaLabel }) {
     return { x, y, rate, label: item.month_label }
   })
 
+  // นับจากจุดล่าสุดย้อนกลับ วันล่าสุดจึงมีป้ายเสมอ · จุดที่ไม่มีป้ายดูค่าได้จาก title ตอนชี้
+  const fitLabels = Math.max(2, Math.floor(chartW / CHART_LABEL_WIDTH))
+  const labelStep =
+    pts.length > Math.min(CHART_MAX_FULL_LABELS, fitLabels)
+      ? Math.ceil(pts.length / Math.min(CHART_THIN_LABELS, fitLabels))
+      : 1
+  const hasLabel = (idx) => (pts.length - 1 - idx) % labelStep === 0
+
   const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
   const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + chartH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + chartH).toFixed(1)} Z`
 
   return (
-    <div className="dash-area-wrap">
+    <div className="dash-area-wrap" ref={wrapRef}>
       <svg
         className="dash-area-svg"
         viewBox={`0 0 ${vbW} ${vbH}`}
@@ -616,20 +637,48 @@ function AttendanceAreaChart({ history, ariaLabel }) {
         <path d={areaPath} fill={`url(#${gradId})`} />
         <path d={linePath} fill="none" className="dash-area-line" />
 
-        {pts.map((p) => (
+        {pts.map((p, idx) => (
           <g key={`${p.label}-${p.x}`}>
             <circle cx={p.x} cy={p.y} r="4.5" className="dash-area-dot">
               <title>{`${p.label}: ${p.rate}%`}</title>
             </circle>
-            <text x={p.x} y={Math.max(13, p.y - 11)} textAnchor="middle" className="dash-area-val">
-              {p.rate}%
-            </text>
-            <text x={p.x} y={vbH - 8} textAnchor="middle" className="dash-area-xlabel">
-              {p.label}
-            </text>
+            {hasLabel(idx) && (
+              <>
+                <text x={p.x} y={Math.max(13, p.y - 11)} textAnchor="middle" className="dash-area-val">
+                  {p.rate}%
+                </text>
+                <text x={p.x} y={vbH - 8} textAnchor="middle" className="dash-area-xlabel">
+                  {p.label}
+                </text>
+              </>
+            )}
           </g>
         ))}
       </svg>
+    </div>
+  )
+}
+
+const ALL_TEAMS = { id: '', name: '' }
+
+/** ตัวกรองทีมของแต่ละการ์ด · ทีมที่เลือกไว้ยังอยู่ในรายการแม้วันที่หรือกลุ่มพนักงานใหม่ไม่มีคนของทีมนั้น */
+function TeamFilter({ value, options, onChange, label, allLabel }) {
+  const items = value.id && !options.some((o) => o.id === value.id) ? [...options, value] : options
+  if (items.length < 2 && !value.id) return null
+  return (
+    <div className="dash-team-filter">
+      <SelectDropdown
+        value={value.id}
+        aria-label={label}
+        onChange={(e) => onChange(items.find((o) => o.id === String(e.target.value)) || ALL_TEAMS)}
+      >
+        <option value="">{allLabel}</option>
+        {items.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.name}
+          </option>
+        ))}
+      </SelectDropdown>
     </div>
   )
 }
@@ -688,8 +737,6 @@ export default function DashboardPage() {
   const canViewWorkforce = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
 
   const dateInputId = useId()
-  const chartScopeId = useId()
-  const resignedChkId = useId()
   const quotaTeamId = useId()
   const quotaEligibilityId = useId()
   const quotaRoleId = useId()
@@ -697,9 +744,11 @@ export default function DashboardPage() {
   const [selectedCompanies, setSelectedCompanies] = useState([])
   const [selectedDate, setSelectedDate] = useState('')
   const [employeeGroup, setEmployeeGroup] = useState('all')
-  const [periodMonths, setPeriodMonths] = useState(6)
-  const [chartScope, setChartScope] = useState('all')
-  const [includeResigned, setIncludeResigned] = useState(false)
+  const [periodMonths, setPeriodMonths] = useState(1)
+  // ตัวกรองทีมของกราฟและเฝ้าระวังการสาย แยกกันคนละการ์ด (ผู้ใช้สั่ง 23 ธ.ค. 2569)
+  const [chartTeam, setChartTeam] = useState(ALL_TEAMS)
+  const [watchTeam, setWatchTeam] = useState(ALL_TEAMS)
+  const [showRateHelp, setShowRateHelp] = useState(false)
   const [activeKpiFilter, setActiveKpiFilter] = useState('ALL')
   const [rankingPeriod, setRankingPeriod] = useState('day')
 
@@ -727,8 +776,7 @@ export default function DashboardPage() {
           date: selectedDate,
           employee_group: employeeGroup,
           period_months: periodMonths,
-          chart_scope: chartScope,
-          include_resigned: includeResigned,
+          chart_team_id: chartTeam.id,
           actorRole: role,
           actorCompanyId: user?.company_id ?? 1,
           actorTeamId: user?.team_id ?? 1,
@@ -746,8 +794,7 @@ export default function DashboardPage() {
       selectedDate,
       employeeGroup,
       periodMonths,
-      chartScope,
-      includeResigned,
+      chartTeam.id,
       role,
       user,
     ],
@@ -782,6 +829,15 @@ export default function DashboardPage() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [teamStatusTarget])
 
+  useEffect(() => {
+    if (!showRateHelp) return undefined
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setShowRateHelp(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showRateHelp])
+
   useAutoRefresh(() => loadDashboard({ silent: true }))
 
   const toggleKpiFilter = useCallback((key) => {
@@ -804,7 +860,10 @@ export default function DashboardPage() {
   const isDailyRanking = rankingPeriod === 'day'
   const rankingPeriodLabel = t(RANKING_PERIODS.find((p) => p.id === rankingPeriod)?.labelKey || 'dashboard.rankingWeek')
   const history = data?.history || []
-  const watchlist = data?.watchlist || []
+  // 1 เดือน = กราฟรายวันของเดือนของวันที่ดู ช่วงอื่นเป็นรายเดือน
+  const isDailyHistory = periodMonths === 1
+  const historyTitle = t(isDailyHistory ? 'dashboard.historyDailyTitle' : 'dashboard.historyTitle')
+  const watchlist = (data?.watchlist || []).filter((w) => !watchTeam.id || String(w.team_id) === watchTeam.id)
   const watchPaged = paginate(watchlist, watchPage, WATCHLIST_PAGE_SIZE)
   // แถวว่างในหน้าสุดท้ายที่มีไม่ครบ ให้ความสูงของตารางและตำแหน่งปุ่มเลื่อนคงที่
   const watchFillerCount = watchPaged.totalPages > 1 ? WATCHLIST_PAGE_SIZE - watchPaged.rows.length : 0
@@ -1035,12 +1094,40 @@ export default function DashboardPage() {
   const updatedAt = String(data?.generated_at || '').slice(11, 19)
   const companies = data?.companies || []
 
+  // เปลี่ยนบริษัทแล้วทีมที่เลือกไว้อาจไม่อยู่ในบริษัทใหม่
+  const resetTeamFilters = () => {
+    setChartTeam(ALL_TEAMS)
+    setWatchTeam(ALL_TEAMS)
+    setWatchPage(1)
+  }
+
   const toggleCompany = (id) => {
     setSelectedCompanies((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].sort((a, b) => a - b),
     )
-    setWatchPage(1)
+    resetTeamFilters()
   }
+
+  // ตัวเลือกทีมมาจากบริษัทที่เลือกด้านบน · มีหลายบริษัทต่อท้ายด้วยชื่อบริษัท เพราะชื่อทีมซ้ำกันได้
+  const companyTeams = teams.filter((team) => team.team_id)
+  const multiCompany = new Set(companyTeams.map((team) => team.company_id)).size > 1
+  const cardTeamOptions = companyTeams.map((team) => ({
+    id: String(team.team_id),
+    name: multiCompany ? `${team.team_name} · ${team.company_name}` : team.team_name,
+  }))
+
+  // ข้อความใต้ชื่อกราฟ เช่น "ภาพรวมบริษัท (ทุกบริษัท)"
+  const selectedCompanyName =
+    selectedCompanies.length === 0
+      ? t('dashboard.allCompanies')
+      : selectedCompanies.length === 1
+        ? companyDisplayName(companies.find((c) => c.id === selectedCompanies[0]) || { name: '' }, lang)
+        : t('dashboard.companiesSelected', { count: selectedCompanies.length })
+  const overviewLabel = isLead
+    ? t('dashboard.scopeMyTeams')
+    : isSA
+      ? `${t('dashboard.scopeAll')} (${selectedCompanyName})`
+      : t('dashboard.scopeAll')
 
   return (
     <div className="dash-page">
@@ -1169,7 +1256,7 @@ export default function DashboardPage() {
                 selected={selectedCompanies}
                 onSelectAll={() => {
                   setSelectedCompanies([])
-                  setWatchPage(1)
+                  resetTeamFilters()
                 }}
                 onToggle={toggleCompany}
                 label={t('dashboard.companyLabel')}
@@ -1370,39 +1457,32 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <section className="dash-grid-split" aria-label={t('dashboard.historyTitle')}>
+      <section className="dash-grid-split" aria-label={historyTitle}>
         <div className="dash-card">
           <div className="dash-card__head">
             <div>
-              <h2 className="dash-card__title">{t('dashboard.historyTitle')}</h2>
-              <p className="dash-muted">
-                {t('dashboard.historySub', {
-                  months: periodMonths,
-                  resigned: includeResigned
-                    ? t('dashboard.includeResignedText')
-                    : t('dashboard.excludeResignedText'),
-                })}
-              </p>
-            </div>
-            <div className="dash-ctrl-row">
-              <label htmlFor={chartScopeId} className="dash-filter-label">
-                {t('dashboard.viewMode')}
-              </label>
-              <SelectDropdown
-                id={chartScopeId}
-                className="dash-select"
-                value={chartScope}
-                onChange={(e) => setChartScope(e.target.value)}
-              >
-                {!isLead && <option value="all">{t('dashboard.scopeAll')}</option>}
-                <option value="team">{t('dashboard.scopeTeam')}</option>
-                <option value="person">{t('dashboard.scopePerson')}</option>
-              </SelectDropdown>
+              <div className="dash-title-group">
+                <h2 className="dash-card__title">{historyTitle}</h2>
+                <button
+                  type="button"
+                  className="dash-info-btn"
+                  onClick={() => setShowRateHelp(true)}
+                  aria-label={t('dashboard.historyHelpBtn')}
+                  title={t('dashboard.historyHelpBtn')}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9.5" />
+                    <line x1="12" y1="11" x2="12" y2="16" />
+                    <circle cx="12" cy="7.75" r="1" fill="currentColor" stroke="none" />
+                  </svg>
+                </button>
+              </div>
+              <p className="dash-muted">{chartTeam.name || overviewLabel}</p>
             </div>
           </div>
 
           <div className="dash-history-controls">
-            <div className="dash-ctrl-row" role="group" aria-label={t('dashboard.historyTitle')}>
+            <div className="dash-ctrl-row" role="group" aria-label={historyTitle}>
               {PERIOD_OPTIONS.map((m) => (
                 <button
                   key={m}
@@ -1415,27 +1495,40 @@ export default function DashboardPage() {
                 </button>
               ))}
             </div>
-            <label htmlFor={resignedChkId} className="dash-chk-label">
-              <input
-                id={resignedChkId}
-                type="checkbox"
-                checked={includeResigned}
-                onChange={(e) => setIncludeResigned(e.target.checked)}
-              />
-              <span>{t('dashboard.includeResignedChk')}</span>
-            </label>
+            <TeamFilter
+              value={chartTeam}
+              options={cardTeamOptions}
+              onChange={setChartTeam}
+              label={`${historyTitle} · ${t('dashboard.colTeam')}`}
+              allLabel={t('dashboard.allTeams')}
+            />
           </div>
 
-          <AttendanceAreaChart history={history} ariaLabel={t('dashboard.historyTitle')} />
+          {history.length > 0 && <AttendanceAreaChart history={history} ariaLabel={historyTitle} />}
+          {isDailyHistory && !loading && !error && history.length === 0 && (
+            <p className="dash-empty-cell">{t('dashboard.historyEmpty')}</p>
+          )}
         </div>
 
         <div className="dash-card dash-card--watchlist">
           <div className="dash-card__head dash-watch-head">
             <div className="dash-watch-head__row">
-              <h2 className="dash-card__title">{t('dashboard.watchlistTitle')}</h2>
-              <StatusBadge
-                variant="danger"
-                label={t('dashboard.peopleUnit', { count: watchlist.length })}
+              <div className="dash-title-group">
+                <h2 className="dash-card__title">{t('dashboard.watchlistTitle')}</h2>
+                <StatusBadge
+                  variant="danger"
+                  label={t('dashboard.peopleUnit', { count: watchlist.length })}
+                />
+              </div>
+              <TeamFilter
+                value={watchTeam}
+                options={cardTeamOptions}
+                onChange={(team) => {
+                  setWatchTeam(team)
+                  setWatchPage(1)
+                }}
+                label={`${t('dashboard.watchlistTitle')} · ${t('dashboard.colTeam')}`}
+                allLabel={t('dashboard.allTeams')}
               />
             </div>
             <p className="dash-muted">
@@ -1800,6 +1893,26 @@ export default function DashboardPage() {
             </div>
           )}
         </section>
+      )}
+
+      {showRateHelp && (
+        <div
+          className="dialog-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowRateHelp(false)
+          }}
+        >
+          <div className="dialog-panel" role="dialog" aria-modal="true" aria-label={t('dashboard.historyHelpBtn')}>
+            <h2 className="dialog-panel__title">{t('dashboard.historyHelpBtn')}</h2>
+            <p className="dialog-panel__description">{t('dashboard.historyHelp')}</p>
+            <div className="dialog-panel__actions">
+              <button type="button" className="btn btn-secondary" autoFocus onClick={() => setShowRateHelp(false)}>
+                {t('common.close')}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {inspectTarget && (

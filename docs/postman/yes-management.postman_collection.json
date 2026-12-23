@@ -13705,9 +13705,15 @@
                   "description": "ไม่บังคับ · ทีมนอกขอบเขตได้ 404 TEAM_NOT_FOUND"
                 },
                 {
+                  "key": "chart_team_id",
+                  "value": "",
+                  "description": "ไม่บังคับ (23 ธ.ค. 2569 · test-plan HD4) · กรองทีมเฉพาะกราฟ history · ทีมนอกขอบเขตได้ 404 TEAM_NOT_FOUND",
+                  "disabled": true
+                },
+                {
                   "key": "period_months",
                   "value": "6",
-                  "description": "ไม่บังคับ · 3, 6, 9, 12"
+                  "description": "ไม่บังคับ · 1 (รายวันของเดือนของวันที่ดู · ค่าเริ่มต้น), 3, 6, 9, 12"
                 },
                 {
                   "key": "chart_scope",
@@ -13797,7 +13803,7 @@
                     {
                       "key": "period_months",
                       "value": "6",
-                      "description": "ไม่บังคับ · 3, 6, 9, 12"
+                      "description": "ไม่บังคับ · 1 (รายวันของเดือนของวันที่ดู · ค่าเริ่มต้น), 3, 6, 9, 12"
                     },
                     {
                       "key": "chart_scope",

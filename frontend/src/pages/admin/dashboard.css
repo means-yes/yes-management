@@ -250,15 +250,6 @@
   gap: 10px;
 }
 
-.dash-chk-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  font-size: 13px;
-  cursor: pointer;
-}
-
 /* แถบตัวกรองส่วนหัว: วันที่ที่ดู + บริษัท (ใช้ token ของธีม) */
 /* กลุ่มตัวกรองภายในแถบส่วนหัว (กรอบอยู่ที่ .dash-header--bar แล้ว) */
 .dash-filterbar {
@@ -1655,16 +1646,91 @@
   color: var(--text-inverse);
 }
 
+/* ชื่อการ์ดกับไอคอนคำอธิบาย รูปแบบเดียวกับ .ci-info-btn ของหน้าลงเวลา */
+.dash-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dash-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dash-info-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--color-secondary-2);
+}
+
+.dash-info-btn:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.dash-info-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ช่องเลือกทีมในการ์ด กว้างคงที่และสูงเท่าปุ่มช่วงเดือน ชื่อยาวตัดด้วย … ไม่ดันส่วนอื่น */
+.dash-team-filter {
+  flex: 0 1 150px;
+  min-width: 0;
+}
+
+.dash-team-filter .ui-select__btn {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: var(--text-xs);
+}
+
+/* ชื่อทีมซ้ำกันได้คนละบริษัท ในเมนูจึงแสดงชื่อเต็ม */
+.dash-team-filter .ui-select__opt {
+  height: auto;
+  white-space: normal;
+  overflow: visible;
+}
+
+.dash-watch-head__row .dash-title-group {
+  flex-shrink: 0;
+}
+
+@media (max-width: 767px) {
+  .dash-team-filter .ui-select__btn {
+    min-height: var(--touch-target-min);
+  }
+}
+
+/* กราฟยืดเต็มความสูงที่เหลือของการ์ด · svg เป็น absolute เพื่อไม่ให้ดันความสูงกรอบที่ใช้วัดขนาด */
 .dash-area-wrap {
+  position: relative;
+  flex: 1 1 240px;
+  min-height: 240px;
   width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 .dash-area-svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  min-width: 320px;
-  height: auto;
+  height: 100%;
   display: block;
 }
 
@@ -1688,14 +1754,14 @@
 
 .dash-area-val {
   fill: var(--text-primary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .dash-area-ylabel,
 .dash-area-xlabel {
   fill: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 
