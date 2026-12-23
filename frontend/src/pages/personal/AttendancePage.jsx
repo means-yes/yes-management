@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   cancelTimeCorrection,
@@ -19,6 +19,7 @@ import {
   ConfirmDialog,
   DataTable,
   ErrorMessage,
+  FormModal,
   StatusBadge,
   Toast,
 } from '../../components/common/index.js'
@@ -131,9 +132,13 @@ export default function AttendancePage() {
   const [correctionError, setCorrectionError] = useState(null)
 
   const [modalState, setModalState] = useState({ open: false, record: null, key: 0 })
+  const [detailCorrection, setDetailCorrection] = useState(null)
   const [cancelTarget, setCancelTarget] = useState(null)
   const [canceling, setCanceling] = useState(false)
   const [successBanner, setSuccessBanner] = useState('')
+  const [reqTab, setReqTab] = useState('correction')
+  const [earlyLeavePendingCount, setEarlyLeavePendingCount] = useState(0)
+  const earlyLeaveRef = useRef(null)
 
   const todayIsoDate = useMemo(() => {
     if (today?.work_date) return today.work_date.slice(0, 10)
@@ -160,6 +165,10 @@ export default function AttendancePage() {
   const calendarEvents = useMyCalendarEvents(
     activeCalendarMonth ? Number(activeCalendarMonth.slice(0, 4)) : null,
     activeCalendarMonth ? Number(activeCalendarMonth.slice(5, 7)) : null,
+  )
+  const prevCalendarEvents = useMyCalendarEvents(
+    prevWeekMonth ? Number(prevWeekMonth.slice(0, 4)) : null,
+    prevWeekMonth ? Number(prevWeekMonth.slice(5, 7)) : null,
   )
 
   const loadToday = useCallback(async () => {
@@ -443,7 +452,10 @@ export default function AttendancePage() {
       if (r.work_date) rowByDate.set(r.work_date.slice(0, 10), r)
     }
     putToday(rowByDate, today)
-    const eventsByDate = groupEventsByDate(calendarEvents.events)
+    const eventsByDate = groupEventsByDate([
+      ...prevCalendarEvents.events,
+      ...calendarEvents.events,
+    ])
 
     const items = []
     for (let offset = -6; offset <= 0; offset += 1) {
@@ -464,7 +476,11 @@ export default function AttendancePage() {
       let lbl = t('checkInCard.weekNoRecord')
       let tip = `${dateStr} · ${t('attendance.tipNoRecord')}`
 
-      if (rec && rec.status !== 'not_checked_in') {
+      if (holiday && (!rec?.check_in_at || rec.status === 'absent' || rec.status === 'not_checked_in')) {
+        cls = isToday ? 'wk-hol wk-today-hol' : 'wk-hol'
+        lbl = t('checkInCard.weekOff')
+        tip = `${dateStr} · ${t('calendarEvents.holidayTip', { name: holiday.name })}`
+      } else if (rec && rec.status !== 'not_checked_in') {
         const hasOut = Boolean(rec.check_out_at)
         if (rec.status === 'on_leave') {
           cls = 'wk-leave'
@@ -491,10 +507,6 @@ export default function AttendancePage() {
           lbl = t('checkInCard.weekOnTime')
           tip = `${dateStr} · ${t(`attendance.status.${rec.status === 'exempted' ? 'exempted' : 'on_time'}`)} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
         }
-      } else if (holiday) {
-        cls = isToday ? 'wk-hol wk-today-hol' : 'wk-hol'
-        lbl = t('checkInCard.weekOff')
-        tip = `${dateStr} · ${t('calendarEvents.holidayTip', { name: holiday.name })}`
       } else if (isToday) {
         cls = 'wk-today'
         lbl = t('checkInCard.weekToday')
@@ -508,7 +520,7 @@ export default function AttendancePage() {
       items.push({ iso, dowLabel: dowHeaders[dow], day: d, cls, lbl, tip })
     }
     return items
-  }, [todayIsoDate, prevMonthRows, calendarRows, calendarEvents.events, today, dowHeaders, t])
+  }, [todayIsoDate, prevMonthRows, calendarRows, prevCalendarEvents.events, calendarEvents.events, today, dowHeaders, t])
 
   // ค่ากติกาอ่านจาก Backend เท่านั้น ไม่มีค่าสำรองแบบ hard-code
   const lateThreshold = rules?.late_threshold_count ?? '-'
@@ -538,6 +550,7 @@ export default function AttendancePage() {
       {
         key: 'reason_detail',
         label: t('attendance.colReason'),
+        className: 'att-col-hide-mobile',
         render: (row) => row.reason_detail || '-',
       },
       {
@@ -551,24 +564,34 @@ export default function AttendancePage() {
       {
         key: 'approver_comment',
         label: t('attendance.colApproverComment'),
+        className: 'att-col-hide-mobile',
         render: (row) => row.approver_comment || '-',
       },
       {
         key: 'actions',
         label: t('attendance.colAction'),
         align: 'right',
-        render: (row) =>
-          row.status === 'pending' ? (
+        render: (row) => (
+          <div className="att-row-actions">
             <button
               type="button"
-              className="att-btn att-btn--danger att-btn--sm"
-              onClick={() => setCancelTarget(row)}
+              className="att-btn att-btn--secondary att-btn--sm att-btn-mobile-only"
+              onClick={() => setDetailCorrection(row)}
             >
-              {t('attendance.cancelRequestBtn')}
+              {t('attendance.viewMoreBtn')}
             </button>
-          ) : (
-            '-'
-          ),
+            {row.status === 'pending' && (
+              <button
+                type="button"
+                className="att-btn att-btn--danger att-btn--sm"
+                onClick={() => setCancelTarget(row)}
+              >
+                {t('attendance.cancelRequestBtn')}
+              </button>
+            )}
+            {row.status !== 'pending' && <span className="att-col-hide-mobile">-</span>}
+          </div>
+        ),
       },
     ],
     [t],
@@ -712,50 +735,109 @@ export default function AttendancePage() {
         </section>
       )}
 
-      {/* Time Correction Requests */}
-      <section className="att-card" aria-label={t('attendance.tabCorrections')}>
-        <div className="att-card__header">
-          <div>
-            <h2 className="att-card__title">
-              {t('attendance.tabCorrections')}
-              {pendingCount > 0 && (
-                <span className="att-tab__badge" style={{ marginLeft: '8px' }}>
-                  {t('attendance.pendingBadge', { count: pendingCount })}
-                </span>
+      {/* คำขอแก้เวลา & คำขอออกก่อนเวลา: Mobile รวมเป็น Segmented Tabs + ปุ่มยื่นคำขอปุ่มเดียว · Desktop/Tablet แสดง 2 การ์ดแยกตามเดิม */}
+      <div className="att-requests-wrap">
+        <div className="att-req-mobile-bar">
+          <div
+            className="att-req-tabs"
+            role="tablist"
+            aria-label={t('attendance.reqTabsAria')}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault()
+                setReqTab((prev) => (prev === 'correction' ? 'earlyLeave' : 'correction'))
+              }
+            }}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={reqTab === 'correction'}
+              className={`att-req-tab ${reqTab === 'correction' ? 'is-active' : ''}`}
+              onClick={() => setReqTab('correction')}
+            >
+              <span>{t('attendance.reqTabCorrection')}</span>
+              {pendingCount > 0 && <span className="att-req-tab__count">{pendingCount}</span>}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={reqTab === 'earlyLeave'}
+              className={`att-req-tab ${reqTab === 'earlyLeave' ? 'is-active' : ''}`}
+              onClick={() => setReqTab('earlyLeave')}
+            >
+              <span>{t('attendance.reqTabEarlyLeave')}</span>
+              {earlyLeavePendingCount > 0 && (
+                <span className="att-req-tab__count">{earlyLeavePendingCount}</span>
               )}
-            </h2>
-            <p className="att-card__desc">
-              {t('attendance.historyMovedPrefix')}
-              <Link to="/profile#attendance-history">{t('attendance.historyMovedLink')}</Link>
-            </p>
+            </button>
           </div>
           <button
             type="button"
-            className="att-btn att-btn--primary"
-            onClick={() => openCorrectionModal(null)}
+            className="att-btn att-btn--primary att-req-submit-btn"
+            onClick={() => {
+              if (reqTab === 'correction') {
+                openCorrectionModal(null)
+              } else {
+                earlyLeaveRef.current?.openModal()
+              }
+            }}
           >
-            {t('attendance.requestCorrectionBtn')}
+            {t('attendance.submitRequestShort')}
           </button>
         </div>
 
-        {correctionError && (
-          <ErrorMessage error={correctionError} onRetry={loadCorrections} showCode />
-        )}
+        {/* Time Correction Requests */}
+        <section
+          className={`att-card att-req-panel ${reqTab === 'correction' ? 'is-active' : ''}`}
+          aria-label={t('attendance.tabCorrections')}
+        >
+          <div className="att-card__header att-req-desktop-head">
+            <div>
+              <h2 className="att-card__title">
+                {t('attendance.tabCorrections')}
+                {pendingCount > 0 && (
+                  <span className="att-tab__badge" style={{ marginLeft: '8px' }}>
+                    {t('attendance.pendingBadge', { count: pendingCount })}
+                  </span>
+                )}
+              </h2>
+              <p className="att-card__desc">
+                {t('attendance.historyMovedPrefix')}
+                <Link to="/profile#attendance-history">{t('attendance.historyMovedLink')}</Link>
+              </p>
+            </div>
+            <button
+              type="button"
+              className="att-btn att-btn--primary"
+              onClick={() => openCorrectionModal(null)}
+            >
+              {t('attendance.requestCorrectionBtn')}
+            </button>
+          </div>
 
-        <DataTable
-          columns={correctionColumns}
-          rows={correctionRows}
-          loading={loadingCorrections}
-          emptyMessage={t('attendance.emptyCorrections')}
+          {correctionError && (
+            <ErrorMessage error={correctionError} onRetry={loadCorrections} showCode />
+          )}
+
+          <DataTable
+            columns={correctionColumns}
+            rows={correctionRows}
+            loading={loadingCorrections}
+            emptyMessage={t('attendance.emptyCorrections')}
+          />
+        </section>
+
+        {/* คำขอออกก่อนเวลา (16 ธ.ค. 2569) · HR, Admin, Super admin อนุมัติ */}
+        <EarlyLeaveRequestsSection
+          ref={earlyLeaveRef}
+          defaultDate={todayIsoDate}
+          workOutTime={rules?.work_out_time || ''}
+          onNotify={setSuccessBanner}
+          onPendingCountChange={setEarlyLeavePendingCount}
+          className={`att-req-panel ${reqTab === 'earlyLeave' ? 'is-active' : ''}`}
         />
-      </section>
-
-      {/* คำขอออกก่อนเวลา (16 ธ.ค. 2569) · HR, Admin, Super admin อนุมัติ */}
-      <EarlyLeaveRequestsSection
-        defaultDate={todayIsoDate}
-        workOutTime={rules?.work_out_time || ''}
-        onNotify={setSuccessBanner}
-      />
+      </div>
 
       <TimeCorrectionModal
         key={modalState.key}
@@ -765,6 +847,72 @@ export default function AttendancePage() {
         onClose={closeCorrectionModal}
         onSubmitted={handleCorrectionSubmitted}
       />
+
+      <FormModal
+        open={Boolean(detailCorrection)}
+        title={t('attendance.correctionDetailTitle')}
+        size="sm"
+        onClose={() => setDetailCorrection(null)}
+      >
+        {detailCorrection && (
+          <>
+            <dl className="att-detail-list">
+              <div className="att-detail-row">
+                <dt>{t('attendance.colReqDate')}</dt>
+                <dd>{formatDate(detailCorrection.work_date)}</dd>
+              </div>
+              <div className="att-detail-row">
+                <dt>{t('attendance.original')}</dt>
+                <dd>{detailCorrection.original_in_time || '-'} – {detailCorrection.original_out_time || '-'}</dd>
+              </div>
+              <div className="att-detail-row">
+                <dt>{t('attendance.requested')}</dt>
+                <dd>{detailCorrection.requested_in_time || '-'} – {detailCorrection.requested_out_time || '-'}</dd>
+              </div>
+              <div className="att-detail-row">
+                <dt>{t('attendance.colReason')}</dt>
+                <dd>{detailCorrection.reason_detail || '-'}</dd>
+              </div>
+              <div className="att-detail-row">
+                <dt>{t('attendance.statusLabel')}</dt>
+                <dd>
+                  <StatusBadge
+                    variant={CORRECTION_VARIANTS[detailCorrection.status] || 'warning'}
+                    label={t(`attendance.correctionStatus.${CORRECTION_VARIANTS[detailCorrection.status] ? detailCorrection.status : 'pending'}`)}
+                  />
+                </dd>
+              </div>
+              <div className="att-detail-row">
+                <dt>{t('attendance.colApproverComment')}</dt>
+                <dd>{detailCorrection.approver_comment || '-'}</dd>
+              </div>
+            </dl>
+
+            <div className="dialog-panel__actions">
+              {detailCorrection.status === 'pending' && (
+                <button
+                  type="button"
+                  className="att-btn att-btn--danger att-btn--sm"
+                  onClick={() => {
+                    const target = detailCorrection
+                    setDetailCorrection(null)
+                    setCancelTarget(target)
+                  }}
+                >
+                  {t('attendance.cancelRequestBtn')}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setDetailCorrection(null)}
+              >
+                {t('common.close')}
+              </button>
+            </div>
+          </>
+        )}
+      </FormModal>
 
       <ConfirmDialog
         open={Boolean(cancelTarget)}

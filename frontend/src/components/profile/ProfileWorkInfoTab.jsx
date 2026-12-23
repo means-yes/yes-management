@@ -205,13 +205,36 @@ export default function ProfileWorkInfoTab() {
         render: (row) => formatDate(row.work_date),
       },
       {
+        key: 'check_in_out',
+        label: t('attendance.colCheckInOut'),
+        className: 'att-col-mobile-only',
+        render: (row) => (
+          <div className="att-cell-stack">
+            <span className="att-time-pair">
+              {row.check_in_at || '-'} – {row.check_out_at || '-'}
+            </span>
+            {row.is_early_leave && (
+              <span title={row.early_leave_reason ? t('attendance.earlyLeaveWithReason', { reason: row.early_leave_reason }) : t('attendance.earlyLeave')}>
+                <StatusBadge
+                  variant={row.early_leave_approved ? 'info' : 'warning'}
+                  label={t(row.early_leave_approved ? 'attendance.earlyLeaveApproved' : 'attendance.earlyLeave')}
+                  showDot={false}
+                />
+              </span>
+            )}
+          </div>
+        ),
+      },
+      {
         key: 'check_in_at',
         label: t('attendance.colCheckIn'),
+        className: 'att-col-hide-mobile',
         render: (row) => row.check_in_at || '-',
       },
       {
         key: 'check_out_at',
         label: t('attendance.colCheckOut'),
+        className: 'att-col-hide-mobile',
         // ออกก่อนเวลา (15 ธ.ค. 2569) แสดงป้ายพร้อมเหตุผลเมื่อชี้
         render: (row) => (
           <>
@@ -232,6 +255,7 @@ export default function ProfileWorkInfoTab() {
       {
         key: 'location_label',
         label: t('attendance.colLocation'),
+        className: 'att-col-hide-mobile',
         render: (row) => row.location_label || '-',
       },
       {
@@ -245,6 +269,7 @@ export default function ProfileWorkInfoTab() {
       {
         key: 'late_exemption_reason',
         label: t('attendance.colExemption'),
+        className: 'att-col-hide-mobile',
         render: (row) => row.late_exemption_reason || '-',
       },
     ],
@@ -373,7 +398,7 @@ export default function ProfileWorkInfoTab() {
           <ErrorMessage error={historyError} onRetry={() => loadHistory(1)} showCode />
         )}
 
-        <div className="att-filter-bar" style={{ marginBottom: 'var(--space-4)' }}>
+        <div className="att-filter-bar att-filter-bar--profile" style={{ marginBottom: 'var(--space-4)' }}>
           <div className="att-filter-item">
             <label className="att-filter-label" htmlFor={monthFilterId}>
               {t('attendance.month')}
