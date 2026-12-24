@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\ResignationRequest;
+use App\Notifications\Concerns\TracksDelivery;
 use App\Support\Employees\EmployeeOptions;
 use App\Support\Mail\BrandedMail;
 use Illuminate\Bus\Queueable;
@@ -13,7 +14,7 @@ use Illuminate\Notifications\Notification;
 /** แจ้ง Super admin (CEO) เมื่อมีคำขอลาออกรออนุมัติ (Feature 3 · 18 ธ.ค. 2569) */
 class ResignationRequestedNotification extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, TracksDelivery;
 
     public function __construct(public readonly ResignationRequest $request) {}
 

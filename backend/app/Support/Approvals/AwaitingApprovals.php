@@ -21,10 +21,14 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class AwaitingApprovals
 {
-    /** @return list<array{type: string, count: int}> เฉพาะประเภทที่มีคำขอค้าง */
-    public static function for(User $actor): array
+    /**
+     * @param  int|null  $companyId  จำกัดเฉพาะบริษัทเดียว (Feature 11 ส่งแจ้งเตือนแยกบริษัท) · null = ทุกบริษัทที่เห็น
+     * @return list<array{type: string, count: int}> เฉพาะประเภทที่มีคำขอค้าง
+     */
+    public static function for(User $actor, ?int $companyId = null): array
     {
-        $visible = fn (Builder $q) => $q->visibleTo($actor);
+        $inCompany = fn (Builder $q) => $q->when($companyId !== null, fn (Builder $w) => $w->whereHas('org', fn (Builder $o) => $o->where('company_id', $companyId)));
+        $visible = fn (Builder $q) => $inCompany($q->visibleTo($actor));
 
         if ($actor->isSuperAdmin()) {
             $counts = [
@@ -43,10 +47,10 @@ class AwaitingApprovals
             return [];
         }
 
-        $counts['early_leave'] = EarlyLeaveRequest::query()->visibleTo($actor)->where('status', EarlyLeaveRequest::PENDING)->count();
-        $counts['asset'] = AssetRequest::query()->visibleTo($actor)->where('status', AssetRequest::PENDING)->count();
+        $counts['early_leave'] = EarlyLeaveRequest::query()->visibleTo($actor)->whereHas('employee', $inCompany)->where('status', EarlyLeaveRequest::PENDING)->count();
+        $counts['asset'] = AssetRequest::query()->visibleTo($actor)->whereHas('employee', $inCompany)->where('status', AssetRequest::PENDING)->count();
         if ($actor->isSuperAdmin()) {
-            $counts['resignation'] = ResignationRequest::query()->visibleTo($actor)->where('status', ResignationRequest::PENDING)->count();
+            $counts['resignation'] = ResignationRequest::query()->visibleTo($actor)->whereHas('employee', $inCompany)->where('status', ResignationRequest::PENDING)->count();
         }
 
         return collect($counts)->filter()->map(fn (int $count, string $type) => ['type' => $type, 'count' => $count])->values()->all();

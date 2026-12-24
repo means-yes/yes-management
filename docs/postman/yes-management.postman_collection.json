@@ -13768,6 +13768,117 @@
       ]
     },
     {
+      "name": "F11 การแจ้งเตือน",
+      "item": [
+        {
+          "name": "ประวัติการแจ้งเตือน",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/notifications?status=sent&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "notifications"],
+              "query": [
+                { "key": "status", "value": "sent" },
+                { "key": "page", "value": "1" }
+              ]
+            },
+            "description": "SA ทุกบริษัท · ADMIN, HR เฉพาะบริษัทตน (บริษัทอื่น 404) · กรองได้ด้วย company_id, event, channel (email / slack), status (queued / sent / failed), from, to, search · recipient = null คือส่งเข้าช่อง Slack ของบริษัท"
+          },
+          "response": []
+        },
+        {
+          "name": "กติกาและช่องทางของบริษัท",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/notification-settings/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "notification-settings", "1"]
+            },
+            "description": "SA, ADMIN, HR (บริษัทอื่น 404) · lead.editable = false อ่านจากตั้งค่าระบบ · slack ส่งเฉพาะ has_token ไม่ส่ง token"
+          },
+          "response": []
+        },
+        {
+          "name": "แก้กติกา",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/notification-settings/1/birthday",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "notification-settings", "1", "birthday"]
+            },
+            "description": "SA, ADMIN, HR · event: check_in_reminder, pending_approval, request_result, approval_deadline, pre_probation_due, probation_due, internship_due, birthday · lead_time ใช้กับ birthday เท่านั้น · recipient_roles ใช้ไม่ได้กับ check_in_reminder และ request_result · บันทึก AUDIT_LOG",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": true,\n  \"channels\": [\"email\"],\n  \"recipient_roles\": [\"HR\", \"SA\"],\n  \"lead_time\": 2\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ตั้งการเชื่อมต่อ Slack",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/notification-channels/1/slack",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "notification-channels", "1", "slack"]
+            },
+            "description": "SA เท่านั้น · target: group / individual · ใส่ access_token (xoxb-) ในเครื่องตนเองเท่านั้น ห้าม Export กลับเข้า repo · ไม่ส่ง access_token = คงค่าเดิม · remove_token = true ลบ token",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false,\n  \"target\": \"group\",\n  \"destination_id\": \"C0123456789\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ทดสอบส่ง Slack",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/notification-channels/1/slack/test",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "notification-channels", "1", "slack", "test"]
+            },
+            "description": "SA เท่านั้น · ใช้ค่าที่บันทึกไว้ รายบุคคลส่งถึงผู้กดเอง · 422 SLACK_NOT_CONFIGURED / SLACK_SEND_FAILED · จำกัด 10 ครั้งต่อนาที"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "F12 Dashboard",
       "item": [
         {

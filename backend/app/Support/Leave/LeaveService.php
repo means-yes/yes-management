@@ -3,6 +3,7 @@
 namespace App\Support\Leave;
 
 use App\Exceptions\ApiException;
+use App\Models\ApprovalLog;
 use App\Models\Attachment;
 use App\Models\Employee;
 use App\Models\Holiday;
@@ -14,6 +15,7 @@ use App\Models\Team;
 use App\Support\Approvals\InternLeaveFlow;
 use App\Support\LeaveQuota\QuotaManager;
 use App\Support\LeaveQuota\QuotaRule;
+use App\Support\Notifications\RequestAlerts;
 use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -235,6 +237,7 @@ class LeaveService
             if ($certificate !== null) {
                 self::storeCertificate($leave, $certificate);
             }
+            RequestAlerts::submitted(ApprovalLog::TYPE_LEAVE, $leave->id);
 
             return $leave;
         });
@@ -254,6 +257,7 @@ class LeaveService
             'reason_edit_count' => $leave->reason_edit_count + 1,
             'status' => LeaveRequest::PENDING,
         ]);
+        RequestAlerts::submitted(ApprovalLog::TYPE_LEAVE, $leave->id);
 
         return $leave;
     }

@@ -3,13 +3,13 @@
 namespace App\Support\Probation;
 
 use App\Models\Employee;
+use App\Models\NotificationSetting;
 use App\Models\Probation;
-use App\Models\Role;
-use App\Models\User;
 use App\Notifications\ProbationDueNotification;
+use App\Support\Notifications\NotificationMessage;
+use App\Support\Notifications\Notifier;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Notification;
 
 /**
  * ส่งอีเมลแจ้ง HR ของบริษัทเมื่อถึงวันแจ้งเตือน (Feature 8) · คนไทยก่อนครบ 20 วัน คนต่างชาติช่วงแรกก่อนครบ 5 วัน
@@ -31,23 +31,44 @@ final class ProbationAlerts
             ->get();
 
         foreach ($due as $probation) {
-            $recipients = User::query()
-                ->where('is_active', true)
-                ->whereNotNull('password')
-                ->whereHas('role', fn (Builder $r) => $r->where('code', Role::HR))
-                ->whereHas('employee.org', fn (Builder $o) => $o->where('company_id', $probation->period->company_id))
-                ->get();
+            $companyId = $probation->period->company_id;
+            $employee = $probation->employee;
+            $isPre = $probation->stage === Probation::STAGE_PRE;
+            $event = $isPre ? NotificationSetting::PRE_PROBATION_DUE : NotificationSetting::PROBATION_DUE;
+            // กติกาของบริษัท (Feature 11) · ปิดอยู่จะไม่ตั้ง alerted_at เพื่อให้ส่งเมื่อเปิดอีกครั้ง
+            $rule = NotificationSetting::rule($companyId, $event);
+            if (! $rule->enabled) {
+                $lines[] = "ข้าม {$employee->employee_code}: บริษัทปิดการแจ้งเตือนนี้";
 
-            // ไม่มี HR ที่ใช้งานได้: ยังไม่ตั้ง alerted_at เพื่อให้ส่งอีกครั้งเมื่อมี HR
+                continue;
+            }
+            $recipients = Notifier::usersWithRoles($companyId, $rule->recipient_roles);
+
+            // ไม่มีผู้รับที่ใช้งานได้: ยังไม่ตั้ง alerted_at เพื่อให้ส่งอีกครั้งเมื่อมีผู้รับ
             if ($recipients->isEmpty()) {
-                $lines[] = "ข้าม {$probation->employee->employee_code}: บริษัทยังไม่มี HR ที่ใช้งานได้";
+                $lines[] = "ข้าม {$probation->employee->employee_code}: บริษัทยังไม่มีผู้รับที่ใช้งานได้";
 
                 continue;
             }
 
-            Notification::send($recipients, new ProbationDueNotification($probation));
+            $stage = $isPre ? 'ช่วงทดลองแรก' : 'การทดลองงาน';
+            $sent = Notifier::send($event, $companyId, $recipients, new NotificationMessage(
+                subject: "แจ้งเตือนครบกำหนด{$stage} {$employee->employee_code}",
+                summary: "{$employee->employee_code} {$employee->displayName()} จะครบกำหนด{$stage}ในวันที่ {$probation->end_date->format('d/m/Y')}",
+                details: ['กรุณาประเมินและบันทึกผลในหน้าทดลองงาน'],
+                actionLabel: 'เปิดหน้าทดลองงาน',
+                path: '/admin/probation',
+                refType: 'PROBATION',
+                refId: $probation->id,
+                employeeId: $employee->id,
+            ), fn () => new ProbationDueNotification($probation));
+            if ($sent === 0) {
+                $lines[] = "ข้าม {$employee->employee_code}: ยังไม่มีช่องทางที่พร้อมส่ง";
+
+                continue;
+            }
             $probation->update(['alerted_at' => now()]);
-            $lines[] = "แจ้งเตือน {$probation->employee->employee_code} ({$probation->stage}) ถึง HR {$recipients->count()} คน";
+            $lines[] = "แจ้งเตือน {$probation->employee->employee_code} ({$probation->stage}) ถึงผู้รับ {$recipients->count()} คน";
         }
 
         return $lines === [] ? ['ไม่มีทดลองงานที่ถึงวันแจ้งเตือน'] : $lines;

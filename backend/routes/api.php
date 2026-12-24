@@ -26,6 +26,8 @@ use App\Http\Controllers\Api\V1\Holidays\HolidayController;
 use App\Http\Controllers\Api\V1\Holidays\ThaiHolidayController;
 use App\Http\Controllers\Api\V1\Leave\LeaveController;
 use App\Http\Controllers\Api\V1\LeaveQuota\LeaveQuotaController;
+use App\Http\Controllers\Api\V1\Notifications\NotificationController;
+use App\Http\Controllers\Api\V1\Notifications\NotificationSettingController;
 use App\Http\Controllers\Api\V1\Organization\CompanyController;
 use App\Http\Controllers\Api\V1\Organization\LeadCandidateController;
 use App\Http\Controllers\Api\V1\Organization\OfficeLocationController;
@@ -38,6 +40,7 @@ use App\Http\Controllers\Api\V1\Settings\LeaveTypeController;
 use App\Http\Controllers\Api\V1\Settings\SystemSettingController;
 use App\Http\Controllers\Api\V1\System\AuditLogController;
 use App\Http\Middleware\DevTimeTravel;
+use App\Models\NotificationSetting;
 use Illuminate\Support\Facades\Route;
 
 // ADR-0003: ทุก endpoint อยู่ใต้ /api/v1 ชื่อ resource เป็นพหูพจน์ kebab-case
@@ -312,6 +315,21 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/asset-requests', [AssetRequestController::class, 'index'])->name('asset-requests.index');
         Route::post('/approvals/asset/{id}/approve', [AssetRequestController::class, 'approve'])->whereNumber('id')->name('approvals.asset.approve');
         Route::post('/approvals/asset/{id}/reject', [AssetRequestController::class, 'reject'])->whereNumber('id')->name('approvals.asset.reject');
+    });
+
+    // Feature 11 · การแจ้งเตือน: ประวัติและกติกา HR, Admin (บริษัทตน ตรวจใน controller) และ Super admin (ADR-0008)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::get('/notification-settings/{company}', [NotificationSettingController::class, 'show'])->whereNumber('company')->name('notification-settings.show');
+        Route::put('/notification-settings/{company}/{event}', [NotificationSettingController::class, 'update'])
+            ->whereNumber('company')->whereIn('event', NotificationSetting::events())->name('notification-settings.update');
+    });
+
+    // Feature 11 · การเชื่อมต่อ Slack ของบริษัท: Super admin เท่านั้น เพราะมี Bot token
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->group(function () {
+        Route::put('/notification-channels/{company}/slack', [NotificationSettingController::class, 'updateSlack'])->whereNumber('company')->name('notification-channels.slack.update');
+        Route::post('/notification-channels/{company}/slack/test', [NotificationSettingController::class, 'testSlack'])
+            ->whereNumber('company')->middleware('throttle:10,1')->name('notification-channels.slack.test');
     });
 
     // Feature 12 · Dashboard: หน้าแรกของทุก role (ภาพรวมบริษัท · Lead ภาพรวมทีม) ส่งเฉพาะตัวเลขรวม ไม่ส่งรายชื่อ

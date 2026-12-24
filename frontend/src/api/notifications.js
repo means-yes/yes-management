@@ -1,0 +1,114 @@
+import { isDevMockEnabled } from './auth.js'
+import { api, ApiError } from './client.js'
+
+/**
+ * การแจ้งเตือน (Feature 11 · ADR-0008)
+ * - ประวัติและกติกา: Super admin ทุกบริษัท · Admin และ HR เฉพาะบริษัทตน
+ * - การเชื่อมต่อ Slack: Super admin เท่านั้น · Backend ไม่ส่ง token กลับ ส่งเฉพาะ has_token
+ */
+
+export const NOTIFICATION_EVENTS = [
+  'check_in_reminder',
+  'pending_approval',
+  'request_result',
+  'approval_deadline',
+  'pre_probation_due',
+  'probation_due',
+  'internship_due',
+  'birthday',
+]
+export const NOTIFICATION_CHANNELS = ['email', 'slack']
+export const NOTIFICATION_STATUSES = ['queued', 'sent', 'failed']
+
+/** ส่งเหตุการณ์นี้ทาง Slack ได้หรือไม่ · เรื่องส่วนตัวไม่ส่งเข้าช่องของบริษัท (บังคับที่ Backend ด้วย) */
+export function canUseSlack(slack, rule) {
+  if (!slack?.enabled || !slack.has_token) return false
+  return slack.target === 'group' ? Boolean(slack.destination_id) && !rule.personal : true
+}
+
+// ================= Dev mock (in-memory · ข้อมูลสมมติ) =================
+const APPROVER_ROLES = ['SA', 'ADMIN', 'HR']
+
+function mockRule(event, roles, selectable, lead, personal = false) {
+  return { event, enabled: true, channels: ['email'], recipient_roles: roles, selectable_roles: selectable, personal, lead }
+}
+
+const mockSettings = {
+  company: { id: 1, name: 'บริษัท ตัวอย่าง หนึ่ง' },
+  rules: [
+    mockRule('check_in_reminder', [], [], { value: 10, unit: 'minutes', editable: false }, true),
+    mockRule('pending_approval', [...APPROVER_ROLES, 'LEAD'], [...APPROVER_ROLES, 'LEAD'], null),
+    mockRule('request_result', [], [], null, true),
+    mockRule('approval_deadline', APPROVER_ROLES, APPROVER_ROLES, { value: 3, unit: 'days', editable: false }),
+    mockRule('pre_probation_due', ['HR'], APPROVER_ROLES, { value: 5, unit: 'days', editable: false }),
+    mockRule('probation_due', ['HR'], APPROVER_ROLES, { value: 20, unit: 'days', editable: false }),
+    mockRule('internship_due', ['HR'], APPROVER_ROLES, { value: 20, unit: 'days', editable: false }),
+    mockRule('birthday', ['HR', 'SA'], APPROVER_ROLES, { value: 2, unit: 'days', editable: true }),
+  ],
+  slack: { enabled: false, target: 'group', destination_id: null, has_token: false },
+}
+
+const mockLogs = [
+  {
+    id: 2, event: 'pending_approval', channel: 'email', subject: 'มีใบลารอพิจารณา', status: 'sent', error: null,
+    recipient: { name: 'ฝ่ายบุคคล ทดสอบ', email: 'hr@example.com' }, company: mockSettings.company,
+    created_at: '2027-03-01T10:00:00+07:00', sent_at: '2027-03-01T10:00:05+07:00',
+  },
+  {
+    id: 1, event: 'birthday', channel: 'slack', subject: 'วันเกิดพนักงาน', status: 'failed', error: 'not_in_channel',
+    recipient: null, company: mockSettings.company, created_at: '2027-03-01T08:10:00+07:00', sent_at: null,
+  },
+]
+
+const mockSnapshot = () => JSON.parse(JSON.stringify(mockSettings))
+
+// ================= API =================
+
+export async function listNotifications(filters = {}) {
+  if (isDevMockEnabled) {
+    const data = mockLogs.filter((row) => ['event', 'channel', 'status'].every((key) => !filters[key] || row[key] === filters[key]))
+    return { data, meta: { current_page: 1, last_page: 1, per_page: 25, total: data.length } }
+  }
+  const params = new URLSearchParams()
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== '' && value !== null && value !== undefined) params.set(key, value)
+  })
+  return api.get(`/v1/notifications?${params.toString()}`)
+}
+
+export async function getNotificationSettings(companyId) {
+  if (isDevMockEnabled) return { data: mockSnapshot() }
+  return api.get(`/v1/notification-settings/${Number(companyId)}`)
+}
+
+export async function updateNotificationRule(companyId, event, payload) {
+  if (isDevMockEnabled) {
+    const { lead_time: leadTime, ...fields } = payload
+    const rule = mockSettings.rules.find((item) => item.event === event)
+    Object.assign(rule, fields)
+    if (leadTime !== undefined) rule.lead.value = leadTime
+    return { data: mockSnapshot() }
+  }
+  return api.put(`/v1/notification-settings/${Number(companyId)}/${event}`, payload)
+}
+
+export async function updateSlackChannel(companyId, payload) {
+  if (isDevMockEnabled) {
+    const { access_token: token, remove_token: removeToken, ...fields } = payload
+    Object.assign(mockSettings.slack, fields)
+    if (token) mockSettings.slack.has_token = true
+    if (removeToken) mockSettings.slack.has_token = false
+    return { data: mockSnapshot() }
+  }
+  return api.put(`/v1/notification-channels/${Number(companyId)}/slack`, payload)
+}
+
+export async function testSlackChannel(companyId) {
+  if (isDevMockEnabled) {
+    if (!mockSettings.slack.has_token) {
+      throw new ApiError({ status: 422, code: 'SLACK_NOT_CONFIGURED', message: 'กรุณาบันทึกการเชื่อมต่อ Slack ให้ครบก่อนทดสอบส่ง' })
+    }
+    return { message: '' }
+  }
+  return api.post(`/v1/notification-channels/${Number(companyId)}/slack/test`)
+}

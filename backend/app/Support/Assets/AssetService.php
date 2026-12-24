@@ -8,6 +8,7 @@ use App\Models\Asset;
 use App\Models\AssetRequest;
 use App\Models\Employee;
 use App\Models\User;
+use App\Support\Notifications\RequestAlerts;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,7 +40,7 @@ class AssetService
                 $replacementId = $replacement->id;
             }
 
-            return AssetRequest::create([
+            $request = AssetRequest::create([
                 'asset_id' => $asset->id,
                 'employee_id' => $employee->id,
                 'type' => $type,
@@ -47,6 +48,9 @@ class AssetService
                 'status' => AssetRequest::PENDING,
                 'replacement_asset_id' => $replacementId,
             ]);
+            RequestAlerts::submitted(ApprovalLog::TYPE_ASSET, $request->id);
+
+            return $request;
         });
     }
 
@@ -205,5 +209,6 @@ class AssetService
             'comment' => $comment !== null && trim($comment) !== '' ? trim($comment) : null,
             'acted_at' => now(),
         ]);
+        RequestAlerts::decided(ApprovalLog::TYPE_ASSET, $requestId, $action);
     }
 }

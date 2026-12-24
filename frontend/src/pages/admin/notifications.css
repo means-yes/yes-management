@@ -1,0 +1,43 @@
+/* หน้าการแจ้งเตือน (Feature 11) · ใช้โครงแท็บ ตาราง และ popup จาก settings.css */
+.notification-modal {
+  max-width: 520px;
+}
+
+.notification-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.notification-check {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: var(--touch-target-min);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.notification-check input {
+  width: 18px;
+  height: 18px;
+}
+
+.notification-check:has(input:disabled) {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.notification-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 767px) {
+  .notification-actions {
+    flex-direction: column-reverse;
+  }
+}

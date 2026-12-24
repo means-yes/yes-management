@@ -3,6 +3,7 @@
 namespace App\Support\Attendance;
 
 use App\Exceptions\ApiException;
+use App\Models\ApprovalLog;
 use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\Holiday;
@@ -11,6 +12,7 @@ use App\Models\SystemSetting;
 use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\AuditTrail;
+use App\Support\Notifications\RequestAlerts;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -418,6 +420,8 @@ class AttendanceRecorder
             if ($evidence !== null) {
                 CorrectionEvidence::store($correction, $evidence);
             }
+
+            RequestAlerts::submitted(ApprovalLog::TYPE_TIME_CORRECTION, $correction->id);
 
             return $correction;
         });

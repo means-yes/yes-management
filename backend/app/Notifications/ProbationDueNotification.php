@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Probation;
+use App\Notifications\Concerns\TracksDelivery;
 use App\Support\Mail\BrandedMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -15,7 +16,7 @@ use Illuminate\Notifications\Notification;
  */
 class ProbationDueNotification extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, TracksDelivery;
 
     public function __construct(public readonly Probation $probation) {}
 

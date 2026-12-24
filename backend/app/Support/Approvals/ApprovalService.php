@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\Attendance\AttendanceRecorder;
 use App\Support\Leave\LeaveService;
 use App\Support\LeaveQuota\QuotaManager;
+use App\Support\Notifications\RequestAlerts;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -178,5 +179,6 @@ class ApprovalService
             'comment' => $comment !== null && trim($comment) !== '' ? trim($comment) : null,
             'acted_at' => now(),
         ]);
+        RequestAlerts::decided($type, $id, $action);
     }
 }

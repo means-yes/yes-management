@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Employment;
+use App\Notifications\Concerns\TracksDelivery;
 use App\Support\Mail\BrandedMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -14,7 +15,7 @@ use Illuminate\Notifications\Notification;
  */
 class InternshipDueNotification extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, TracksDelivery;
 
     public function __construct(public readonly Employment $employment) {}
 

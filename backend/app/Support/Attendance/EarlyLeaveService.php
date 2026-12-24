@@ -7,6 +7,7 @@ use App\Models\ApprovalLog;
 use App\Models\EarlyLeaveRequest;
 use App\Models\Employee;
 use App\Models\User;
+use App\Support\Notifications\RequestAlerts;
 use App\Support\RoleCatalog;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -58,13 +59,16 @@ class EarlyLeaveService
                 throw new ApiException(409, 'EARLY_LEAVE_REQUEST_EXISTS', 'วันที่เลือกมีคำขอออกก่อนเวลาที่รออนุมัติหรืออนุมัติแล้ว');
             }
 
-            return EarlyLeaveRequest::create([
+            $request = EarlyLeaveRequest::create([
                 'employee_id' => $employee->id,
                 'work_date' => $workDate,
                 'leave_time' => $leaveTime.':00',
                 'reason' => trim($reason),
                 'status' => EarlyLeaveRequest::PENDING,
             ]);
+            RequestAlerts::submitted(ApprovalLog::TYPE_EARLY_LEAVE, $request->id);
+
+            return $request;
         });
     }
 
@@ -106,6 +110,7 @@ class EarlyLeaveService
                 'comment' => $comment !== null && trim($comment) !== '' ? trim($comment) : null,
                 'acted_at' => now(),
             ]);
+            RequestAlerts::decided(ApprovalLog::TYPE_EARLY_LEAVE, $locked->id, $action);
 
             return $locked;
         });

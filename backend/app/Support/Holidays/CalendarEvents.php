@@ -272,7 +272,7 @@ class CalendarEvents
     }
 
     /** วันเกิดในปีที่ระบุ · เกิด 29 ก.พ. ในปีที่ไม่ใช่ปีอธิกสุรทินใช้ 28 ก.พ. */
-    private static function birthdayIn(int $year, CarbonInterface $birth): Carbon
+    public static function birthdayIn(int $year, CarbonInterface $birth): Carbon
     {
         $first = Carbon::create($year, $birth->month, 1)->startOfDay();
 
