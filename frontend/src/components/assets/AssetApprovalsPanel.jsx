@@ -259,6 +259,7 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
         rowKey={(r) => r.id}
         loading={loading}
         emptyMessage={t('assets.approvals.empty')}
+        mobileStack
         filters={
           <div className="att-filters apr-panel-filters">
             <SelectDropdown

@@ -155,7 +155,13 @@ const EarlyLeaveRequestsSection = forwardRef(function EarlyLeaveRequestsSection(
 
       {error && <ErrorMessage error={error} onRetry={load} showCode />}
 
-      <DataTable columns={columns} rows={rows} loading={loading} emptyMessage={t('earlyLeave.empty')} />
+      <DataTable
+        columns={columns}
+        rows={rows}
+        loading={loading}
+        emptyMessage={t('earlyLeave.empty')}
+        mobileStack
+      />
 
       <EarlyLeaveRequestModal
         key={modal.key}

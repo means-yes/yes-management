@@ -447,6 +447,7 @@ export default function MyAssetsPage() {
           rowKey={(r) => r.id}
           loading={loading}
           emptyMessage={t('assets.my.heldEmpty')}
+          mobileStack
         />
       </section>
 
@@ -466,6 +467,7 @@ export default function MyAssetsPage() {
           rowKey={(r) => r.id}
           loading={loading}
           emptyMessage={t('assets.my.requestsEmpty')}
+          mobileStack
         />
       </section>
 

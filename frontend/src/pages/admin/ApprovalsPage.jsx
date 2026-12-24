@@ -1138,6 +1138,7 @@ export default function ApprovalsPage() {
             rowKey={(r) => `${r.type}-${r.id}`}
             loading={activeTab === 'all' ? !isAllDataReady : loading}
             emptyMessage={t('approvals.emptyList')}
+            mobileStack
             filters={
               <div className="att-filters">
                 <input

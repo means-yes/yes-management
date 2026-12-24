@@ -15,6 +15,7 @@ export default function DataTable({
   filters,
   pagination,
   mobileCardView = true,
+  mobileStack = false,
 }) {
   const { t } = useLang()
   const searchInputId = useId()
@@ -23,7 +24,9 @@ export default function DataTable({
   const resolvedSearchPlaceholder = searchPlaceholder ?? t('common.search')
 
   return (
-    <div className={`data-table ${mobileCardView ? 'data-table--mobile-cards' : ''}`}>
+    <div
+      className={`data-table ${mobileCardView ? 'data-table--mobile-cards' : ''} ${mobileStack ? 'data-table--mobile-stack' : ''}`.trim()}
+    >
       {showToolbar && (
         <div className="data-table__toolbar">
           {typeof onSearchChange === 'function' && (
