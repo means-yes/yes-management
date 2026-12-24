@@ -82,7 +82,7 @@ class NotificationSetting extends Model
     {
         return match (true) {
             in_array($event, self::PERSONAL_EVENTS, true) => [],
-            $event === self::PENDING_APPROVAL => [Role::SUPER_ADMIN, Role::ADMIN, Role::HR, Role::LEAD],
+            in_array($event, [self::PENDING_APPROVAL, self::APPROVAL_DEADLINE], true) => [Role::SUPER_ADMIN, Role::ADMIN, Role::HR, Role::LEAD],
             default => [Role::SUPER_ADMIN, Role::ADMIN, Role::HR],
         };
     }

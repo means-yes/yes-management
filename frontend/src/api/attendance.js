@@ -11,6 +11,7 @@ if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('yes.devNow
 const api = {
   get: (path) => apiRequest(path, { headers: testClockHeaders() }),
   post: (path, body) => apiRequest(path, { method: 'POST', body, headers: testClockHeaders() }),
+  patch: (path, body) => apiRequest(path, { method: 'PATCH', body, headers: testClockHeaders() }),
   delete: (path) => apiRequest(path, { method: 'DELETE', headers: testClockHeaders() }),
 }
 
@@ -240,6 +241,7 @@ const ATTENDANCE_ERROR_MAP = {
   WORK_HOURS_MISSING: 'ยังไม่มีเวลาเข้างานของท่านในข้อมูลการจ้างงาน กรุณาติดต่อฝ่ายบุคคล',
   NO_EMPLOYEE_RECORD: 'บัญชีนี้ยังไม่ผูกกับข้อมูลพนักงาน กรุณาติดต่อฝ่ายบุคคล',
   CORRECTION_ALREADY_DECIDED: 'คำขอนี้ได้รับการพิจารณาแล้ว จึงยกเลิกไม่ได้',
+  CORRECTION_NOT_EDITABLE: 'แก้เหตุผลได้เฉพาะคำขอที่ผู้อนุมัติขอเหตุผลเพิ่ม',
   CANNOT_DECIDE_SELF: 'ไม่สามารถยกเว้นการสายของตนเองได้',
   NOT_LATE: 'รายการนี้ไม่ได้สายหรือขาดครึ่งเช้า จึงไม่ต้องยกเว้น',
   ALREADY_EXEMPT: 'รายการนี้ได้รับการยกเว้นแล้ว',
@@ -759,6 +761,9 @@ function mapCorrection(row) {
     reason_category: category || 'other',
     reason_detail: match ? match[2] : row.reason,
     status: row.status,
+    // ขั้นที่คำขอรออยู่: lead / hr / sa (24 ธ.ค. 2569) · can_cancel = ยังไม่มีผู้พิจารณา (Backend ตัดสิน)
+    approval_step: row.approval_step ?? null,
+    can_cancel: Boolean(row.can_cancel),
     approver_comment: row.approver_comment ?? null,
     // รูปหลักฐาน [{ id, name }] · ผู้ยื่นเห็นเฉพาะชื่อไฟล์ เปิดรูปได้เฉพาะผู้อนุมัติ (Backend · test-plan TC2)
     attachments: row.attachments ?? [],
@@ -1024,7 +1029,7 @@ export async function listMyAttendance({ month = '', status = '', page = 1, per_
 export async function listMyTimeCorrections({ status = '', page = 1, per_page = 10 } = {}) {
   if (isDevMockEnabled) {
     await delay(110)
-    let filtered = [...mockMyCorrections]
+    let filtered = mockMyCorrections.map((c) => ({ ...c, can_cancel: c.status === 'pending' }))
     if (status) {
       filtered = filtered.filter((item) => item.status === status)
     }
@@ -1051,8 +1056,22 @@ export async function listMyTimeCorrections({ status = '', page = 1, per_page = 
   const pageResult = paginate(filtered, page, per_page)
   return {
     data: pageResult.data,
-    meta: { ...pageResult.meta, pending_count: all.filter((c) => c.status === 'pending').length },
+    // คำขอที่ผู้อนุมัติขอเหตุผลเพิ่มยังไม่จบ จึงนับเป็นคำขอค้างด้วย (เกณฑ์เดียวกับหน้าใบลา)
+    meta: { ...pageResult.meta, pending_count: all.filter((c) => c.status === 'pending' || c.status === 'need_reason').length },
   }
+}
+
+/** ชี้แจงเหตุผลเพิ่มเมื่อผู้อนุมัติขอ (PATCH /time-corrections/{id}/reason · 24 ธ.ค. 2569) · คงหมวดเหตุผลเดิมไว้หน้าข้อความ */
+export async function editTimeCorrectionReason(correction, reasonDetail) {
+  const detail = String(reasonDetail || '').trim()
+  if (isDevMockEnabled) {
+    await delay(140)
+    mockMyCorrections = mockMyCorrections.map((c) => (c.id === correction.id ? { ...c, reason_detail: detail, status: 'pending' } : c))
+    return { data: mockMyCorrections.find((c) => c.id === correction.id), message: 'ส่งเหตุผลเพิ่มเติมแล้ว รอการอนุมัติ' }
+  }
+  const label = CORRECTION_CATEGORY_LABELS[correction.reason_category] || CORRECTION_CATEGORY_LABELS.other
+  const res = await api.patch(`/v1/time-corrections/${Number(correction.id)}/reason`, { reason: `[${label}] ${detail}` })
+  return { data: mapCorrection(res.data), message: res.message }
 }
 
 export async function createTimeCorrection(payload) {

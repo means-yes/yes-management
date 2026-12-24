@@ -243,6 +243,57 @@ class LeaveRequestTest extends EmployeeTestCase
         $this->as('emp')->getJson('/api/v1/me/leaves')->assertJsonMissingPath('data.0.file_url');
     }
 
+    /** แนบใบรับรองแพทย์ย้อนหลัง (24 ธ.ค. 2569 · test-plan MC1–MC3) */
+    private function attach(string $key, int $id, ?UploadedFile $file = null)
+    {
+        return $this->as($key)->post("/api/v1/leaves/{$id}/attachments", [
+            'medical_cert' => $file ?? UploadedFile::fake()->createWithContent('cert.pdf', '%PDF-1.4 test'),
+        ], ['Accept' => 'application/json']);
+    }
+
+    private function sickLeave(): int
+    {
+        return $this->submit('emp', ['leave_type_id' => $this->types['ลาป่วย'], 'start_date' => '2027-03-02'])->assertCreated()->json('data.id');
+    }
+
+    public function test_mc1_certificate_can_be_attached_after_submitting(): void
+    {
+        $id = $this->sickLeave();
+        $this->as('emp')->getJson('/api/v1/me/leaves')->assertJsonPath('data.0.has_attachment', false);
+        // อนุมัติแล้วยังแนบย้อนหลังได้
+        $this->as('sa')->postJson("/api/v1/approvals/leave/{$id}/approve")->assertOk();
+
+        $this->attach('emp', $id)->assertSuccessful()->assertJsonPath('data.has_attachment', true)->assertJsonPath('data.status', 'approved');
+        $attachment = Attachment::sole();
+        $this->assertStringNotContainsString('%PDF', Storage::disk('local')->get($attachment->file_url));
+        $this->as('sa')->getJson("/api/v1/approvals/leave/{$id}")->assertJsonPath('data.detail.attachments.0.id', $attachment->id);
+        $this->assertSame('%PDF-1.4 test', $this->as('sa')->get("/api/v1/approvals/attachments/{$attachment->id}")->assertOk()->getContent());
+    }
+
+    public function test_mc2_certificate_attach_is_refused_when_not_allowed(): void
+    {
+        $id = $this->sickLeave();
+        $this->attach('lead', $id)->assertNotFound()->assertJsonPath('code', 'LEAVE_NOT_FOUND');
+        $this->attach('emp', $id)->assertSuccessful();
+        $this->attach('emp', $id)->assertStatus(409)->assertJsonPath('code', 'LEAVE_CANNOT_ATTACH');
+
+        foreach ([LeaveRequest::REJECTED, LeaveRequest::CANCELLED] as $status) {
+            Attachment::query()->delete();
+            LeaveRequest::whereKey($id)->update(['status' => $status]);
+            $this->attach('emp', $id)->assertStatus(409)->assertJsonPath('code', 'LEAVE_CANNOT_ATTACH');
+        }
+        $this->assertCount(1, Storage::disk('local')->allFiles());
+    }
+
+    public function test_mc3_certificate_file_is_validated(): void
+    {
+        $id = $this->sickLeave();
+        $this->attach('emp', $id, UploadedFile::fake()->create('cert.exe', 10, 'application/x-msdownload'))->assertStatus(422)->assertJsonValidationErrors('medical_cert');
+        $this->attach('emp', $id, UploadedFile::fake()->create('cert.pdf', 5121, 'application/pdf'))->assertStatus(422)->assertJsonValidationErrors('medical_cert');
+        $this->as('emp')->postJson("/api/v1/leaves/{$id}/attachments")->assertStatus(422)->assertJsonValidationErrors('medical_cert');
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
     public function test_q11_reason_can_be_edited_once_after_need_reason(): void
     {
         $id = $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02'])->json('data.id');

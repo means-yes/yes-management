@@ -315,15 +315,29 @@ class DashboardController extends Controller
             ];
         }
 
-        $pendingCorrections = TimeCorrection::where('status', TimeCorrection::PENDING)
-            ->whereHas('attendance', fn (Builder $a) => $a->where('employee_id', $employee->id))->count();
+        $corrections = TimeCorrection::with('attendance')->whereIn('status', TimeCorrection::OPEN_STATUSES)
+            ->whereHas('attendance', fn (Builder $a) => $a->where('employee_id', $employee->id))->orderBy('id')->get();
+        foreach ($corrections->where('status', TimeCorrection::NEED_REASON) as $correction) {
+            $workDate = $correction->attendance->work_date;
+            $actions[] = [
+                'id' => "time-correction-need-reason-{$correction->id}",
+                'type' => 'time_correction_need_reason',
+                'params' => ['work_date' => $workDate->toDateString()],
+                'title' => 'คำขอแก้เวลาถูกขอเหตุผลเพิ่มเติม',
+                'subtitle' => ThaiDate::short($workDate),
+                'badge_label' => 'ต้องดำเนินการ',
+                'badge_variant' => 'warning',
+                'to' => RecentlyApproved::HISTORY_PAGES[ApprovalLog::TYPE_TIME_CORRECTION],
+            ];
+        }
+        $pendingCorrections = $corrections->where('status', TimeCorrection::PENDING)->count();
         if ($pendingCorrections > 0) {
             $actions[] = [
                 'id' => 'time-correction-pending',
                 'type' => 'time_correction_pending',
                 'params' => ['count' => $pendingCorrections],
                 'title' => 'คำขอแก้เวลารออนุมัติ',
-                'subtitle' => 'อยู่ระหว่างรอประธานเจ้าหน้าที่บริหารพิจารณา',
+                'subtitle' => 'อยู่ระหว่างรอผู้อนุมัติพิจารณา',
                 'badge_label' => "{$pendingCorrections} รายการ",
                 'badge_variant' => 'info',
                 'to' => RecentlyApproved::HISTORY_PAGES[ApprovalLog::TYPE_TIME_CORRECTION],

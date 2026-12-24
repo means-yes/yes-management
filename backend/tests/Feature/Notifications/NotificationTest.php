@@ -313,6 +313,45 @@ class NotificationTest extends EmployeeTestCase
         $this->assertSame(0, ScheduledAlerts::approvalDeadline(now()));
     }
 
+    public function test_nt10_lead_is_reminded_only_of_requests_at_own_step(): void
+    {
+        $team = $this->org[$this->companyA->id]['team'];
+        $this->users['intern'] = User::factory()->withRole(Role::INTERN)->forCompany($this->companyA)->create(['email' => 'intern@example.com']);
+        $this->assignOrg('intern', ['team_id' => $team]);
+        $this->assignOrg('emp', ['team_id' => $team]);
+        $this->at('2027-03-28 08:10:00');
+
+        // ใบลาทั่วไป และทีมที่ Lead ไม่ได้เป็นหัวหน้า: Lead ตัดสินไม่ได้ จึงไม่ถูกเตือน
+        $this->leaveOf('emp');
+        ScheduledAlerts::approvalDeadline(now());
+        $this->assertSame(['sa'], $this->recipients('approval_deadline'));
+
+        // ใบลา Intern 1 + คำขอแก้เวลา 1 ที่รอขั้น 1 · HR และ Admin ยังไม่ถึงขั้น จึงไม่ถูกเตือน
+        NotificationLog::query()->delete();
+        DB::table('teams')->where('id', $team)->update(['lead_employee_id' => $this->employeeId('lead')]);
+        $this->leaveOf('intern', ['approval_step' => LeaveRequest::STEP_LEAD]);
+        $attendance = Attendance::create(['employee_id' => $this->employeeId('emp'), 'work_date' => '2027-03-02']);
+        $attendance->corrections()->create(['new_check_in' => '2027-03-02 09:20:00', 'reason' => 'x', 'status' => 'pending', 'approval_step' => 'lead']);
+        ScheduledAlerts::approvalDeadline(now());
+        $this->assertSame(['lead', 'sa'], $this->recipients('approval_deadline'));
+        $this->assertSame('คำขอค้างอนุมัติก่อนสิ้นเดือน 2 รายการ', NotificationLog::where('user_id', $this->users['lead']->id)->value('subject'));
+
+        // หน้าตั้งค่าเลือก Lead เข้าหรือออกได้ · นำออกแล้วไม่ส่ง
+        NotificationLog::query()->delete();
+        $url = "/api/v1/notification-settings/{$this->companyA->id}/approval_deadline";
+        $this->as('hr')->putJson($url, ['enabled' => true, 'channels' => ['email'], 'recipient_roles' => ['LEAD']])->assertOk();
+        $this->putJson($url, ['enabled' => true, 'channels' => ['email'], 'recipient_roles' => ['SA', 'HR']])->assertOk();
+        ScheduledAlerts::approvalDeadline(now());
+        $this->assertSame(['sa'], $this->recipients('approval_deadline'));
+
+        // migration เติม Lead ให้กติกาเดิมโดยคงผู้รับอื่นไว้ และรันซ้ำไม่ซ้ำแถว
+        $migration = require database_path('migrations/2026_12_24_140000_add_lead_to_approval_deadline_rules.php');
+        $migration->up();
+        $migration->up();
+        $this->assertSame(['SA', 'HR', 'LEAD'], NotificationSetting::rule($this->companyA->id, 'approval_deadline')->recipient_roles);
+        $this->assertSame(['HR', 'SA'], NotificationSetting::rule($this->companyA->id, 'birthday')->recipient_roles);
+    }
+
     // ---------- NT11 Slack: ปลายทางและความเป็นส่วนตัว ----------
 
     public function test_nt11_slack_target_and_group_privacy(): void

@@ -10,6 +10,7 @@ import {
 } from '../../api/attendance.js'
 import CheckInCard from '../../components/attendance/CheckInCard.jsx'
 import EarlyLeaveRequestsSection from '../../components/attendance/EarlyLeaveRequestsSection.jsx'
+import EditCorrectionReasonModal from '../../components/attendance/EditCorrectionReasonModal.jsx'
 import useScrollToHash from '../../hooks/useScrollToHash.js'
 import TimeCorrectionModal from '../../components/attendance/TimeCorrectionModal.jsx'
 import CalendarIcon from '../../components/calendar/CalendarIcon.jsx'
@@ -29,7 +30,15 @@ import { formatDate } from '../attendanceFormat.js'
 import '../admin/attendance.css'
 
 // ชื่อสถานะคำขออ่านจาก i18n attendance.correctionStatus.<status>
-const CORRECTION_VARIANTS = { pending: 'warning', approved: 'success', rejected: 'danger' }
+const CORRECTION_VARIANTS = { pending: 'warning', need_reason: 'info', approved: 'success', rejected: 'danger' }
+
+/** สถานะคำขอแก้เวลา · ระหว่างรออนุมัติบอกขั้นที่รออยู่ (หัวหน้าทีม → HR → CEO · 24 ธ.ค. 2569) */
+function CorrectionStatus({ row }) {
+  const { t } = useLang()
+  const status = CORRECTION_VARIANTS[row.status] ? row.status : 'pending'
+  const key = status === 'pending' && row.approval_step ? `pending_${row.approval_step}` : status
+  return <StatusBadge variant={CORRECTION_VARIANTS[status]} label={t(`attendance.correctionStatus.${key}`)} />
+}
 
 const MONTHS_SHORT = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -135,6 +144,7 @@ export default function AttendancePage() {
   const [modalState, setModalState] = useState({ open: false, record: null, key: 0 })
   const [detailCorrection, setDetailCorrection] = useState(null)
   const [cancelTarget, setCancelTarget] = useState(null)
+  const [reasonTarget, setReasonTarget] = useState(null)
   const [canceling, setCanceling] = useState(false)
   const [successBanner, setSuccessBanner] = useState('')
   // ลิงก์ /attendance#early-leave จากแจ้งเตือนส่วนตัวเปิดแท็บออกก่อนเวลาบน Mobile
@@ -240,7 +250,7 @@ export default function AttendancePage() {
       const pending =
         typeof res?.meta?.pending_count === 'number'
           ? res.meta.pending_count
-          : rows.filter((item) => item.status === 'pending').length
+          : rows.filter((item) => item.status === 'pending' || item.status === 'need_reason').length
       setPendingCount(pending)
     } catch (err) {
       setCorrectionError(toMappedError(err))
@@ -559,10 +569,7 @@ export default function AttendancePage() {
       {
         key: 'status',
         label: t('attendance.statusLabel'),
-        render: (row) => {
-          const key = CORRECTION_VARIANTS[row.status] ? row.status : 'pending'
-          return <StatusBadge variant={CORRECTION_VARIANTS[key]} label={t(`attendance.correctionStatus.${key}`)} />
-        },
+        render: (row) => <CorrectionStatus row={row} />,
       },
       {
         key: 'approver_comment',
@@ -588,7 +595,16 @@ export default function AttendancePage() {
             >
               {t('attendance.viewMoreBtn')}
             </button>
-            {row.status === 'pending' && (
+            {row.status === 'need_reason' && (
+              <button
+                type="button"
+                className="att-btn att-btn--primary att-btn--sm"
+                onClick={() => setReasonTarget(row)}
+              >
+                {t('leave.page.editReasonBtn')}
+              </button>
+            )}
+            {row.can_cancel && (
               <button
                 type="button"
                 className="att-btn att-btn--danger att-btn--sm"
@@ -597,7 +613,7 @@ export default function AttendancePage() {
                 {t('attendance.cancelRequestBtn')}
               </button>
             )}
-            {row.status !== 'pending' && <span className="att-col-hide-mobile">-</span>}
+            {!row.can_cancel && row.status !== 'need_reason' && <span className="att-col-hide-mobile">-</span>}
           </div>
         ),
       },
@@ -886,10 +902,7 @@ export default function AttendancePage() {
               <div className="att-detail-row">
                 <dt>{t('attendance.statusLabel')}</dt>
                 <dd>
-                  <StatusBadge
-                    variant={CORRECTION_VARIANTS[detailCorrection.status] || 'warning'}
-                    label={t(`attendance.correctionStatus.${CORRECTION_VARIANTS[detailCorrection.status] ? detailCorrection.status : 'pending'}`)}
-                  />
+                  <CorrectionStatus row={detailCorrection} />
                 </dd>
               </div>
               <div className="att-detail-row">
@@ -904,7 +917,22 @@ export default function AttendancePage() {
               )}
             </dl>
 
-            {detailCorrection.status === 'pending' && (
+            {detailCorrection.status === 'need_reason' && (
+              <div className="dialog-panel__actions">
+                <button
+                  type="button"
+                  className="att-btn att-btn--primary att-btn--sm"
+                  onClick={() => {
+                    const target = detailCorrection
+                    setDetailCorrection(null)
+                    setReasonTarget(target)
+                  }}
+                >
+                  {t('leave.page.editReasonBtn')}
+                </button>
+              </div>
+            )}
+            {detailCorrection.can_cancel && (
               <div className="dialog-panel__actions">
                 <button
                   type="button"
@@ -922,6 +950,16 @@ export default function AttendancePage() {
           </>
         )}
       </FormModal>
+
+      <EditCorrectionReasonModal
+        correction={reasonTarget}
+        onClose={() => setReasonTarget(null)}
+        onSaved={() => {
+          setReasonTarget(null)
+          setSuccessBanner(t('timeCorrection.reasonSaved'))
+          loadCorrections()
+        }}
+      />
 
       <ConfirmDialog
         open={Boolean(cancelTarget)}

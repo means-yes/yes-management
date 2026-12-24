@@ -180,8 +180,26 @@ export const internLeavesApi = {
 }
 
 /**
+ * คำขอแก้เวลาขั้นที่ 1 (Lead ของทีม) และขั้นที่ 2 (HR / Admin) (24 ธ.ค. 2569) · ขั้นที่ 3 ของ Super admin ใช้ approvalsApi เดิม
+ * list และ meta.awaiting_me_count ใช้แบบเดียวกับ internLeavesApi
+ */
+export const TIME_CORRECTION_APPROVALS_BASE = '/v1/approvals/time-corrections'
+
+export const timeCorrectionApprovalsApi = {
+  list: async (params = {}) => {
+    if (isDevMockEnabled) return { data: [], meta: { total: 0, awaiting_me_count: 0 } }
+    return api.get(`${TIME_CORRECTION_APPROVALS_BASE}${qs(params)}`)
+  },
+  show: (id) => api.get(`${TIME_CORRECTION_APPROVALS_BASE}/${id}`),
+  approve: (id, comment) => api.post(`${TIME_CORRECTION_APPROVALS_BASE}/${id}/approve`, { comment: comment || null }),
+  reject: (id, comment) => api.post(`${TIME_CORRECTION_APPROVALS_BASE}/${id}/reject`, { comment }),
+  askReason: (id, comment) => api.post(`${TIME_CORRECTION_APPROVALS_BASE}/${id}/ask-reason`, { comment }),
+}
+
+/**
  * ดึงเนื้อไฟล์แนบเป็น Blob
- * basePath: กล่องรวมของ Super admin ใช้ค่าเริ่มต้น · ใบลา Intern ใช้ '/v1/approvals/intern-leaves' เพื่อให้ Lead, HR และ Admin เปิดได้
+ * basePath: กล่องรวมของ Super admin ใช้ค่าเริ่มต้น · ใบลา Intern ใช้ '/v1/approvals/intern-leaves'
+ * และคำขอแก้เวลาใช้ TIME_CORRECTION_APPROVALS_BASE เพื่อให้ Lead, HR และ Admin เปิดได้
  * ใช้ fetch (ส่ง cookie และ Referer ให้ Sanctum ใช้ session เดิม)
  */
 export async function fetchAttachment(id, { basePath = '/v1/approvals', signal } = {}) {

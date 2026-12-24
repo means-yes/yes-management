@@ -39,7 +39,7 @@ const mockSettings = {
     mockRule('check_in_reminder', [], [], { value: 10, unit: 'minutes', editable: false }, true),
     mockRule('pending_approval', [...APPROVER_ROLES, 'LEAD'], [...APPROVER_ROLES, 'LEAD'], null),
     mockRule('request_result', [], [], null, true),
-    mockRule('approval_deadline', APPROVER_ROLES, APPROVER_ROLES, { value: 3, unit: 'days', editable: false }),
+    mockRule('approval_deadline', [...APPROVER_ROLES, 'LEAD'], [...APPROVER_ROLES, 'LEAD'],{ value: 3, unit: 'days', editable: false }),
     mockRule('pre_probation_due', ['HR'], APPROVER_ROLES, { value: 5, unit: 'days', editable: false }),
     mockRule('probation_due', ['HR'], APPROVER_ROLES, { value: 20, unit: 'days', editable: false }),
     mockRule('internship_due', ['HR'], APPROVER_ROLES, { value: 20, unit: 'days', editable: false }),

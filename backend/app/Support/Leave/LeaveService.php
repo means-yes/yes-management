@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * ยื่นใบลาและตรวจเงื่อนไขก่อนส่ง (Feature 5 · test-plan Q6–Q14)
@@ -353,11 +354,30 @@ class LeaveService
         }
     }
 
+    /** แนบใบรับรองแพทย์ภายหลัง: ใบที่รออนุมัติ รอชี้แจง หรืออนุมัติแล้ว และยังไม่มีไฟล์ (1 ใบแนบได้ 1 ไฟล์) */
+    public static function attachCertificate(LeaveRequest $leave, UploadedFile $certificate): void
+    {
+        DB::transaction(function () use ($leave, $certificate) {
+            // ล็อกใบลา เพื่อไม่ให้กดส่งซ้ำแล้วได้ 2 ไฟล์
+            $leave = LeaveRequest::lockForUpdate()->findOrFail($leave->id);
+            if (! in_array($leave->status, LeaveRequest::ACTIVE_STATUSES, true)) {
+                throw new ApiException(409, 'LEAVE_CANNOT_ATTACH', 'แนบใบรับรองแพทย์ไม่ได้ เพราะใบลานี้ถูกปฏิเสธหรือยกเลิกแล้ว');
+            }
+            if ($leave->attachments()->exists()) {
+                throw new ApiException(409, 'LEAVE_CANNOT_ATTACH', 'ใบลานี้มีไฟล์แนบอยู่แล้ว');
+            }
+            self::storeCertificate($leave, $certificate);
+        });
+    }
+
     /** เก็บใน disk local (ไม่เปิดเป็น URL สาธารณะ) และเข้ารหัสเนื้อไฟล์ด้วย APP_KEY ตามข้อกำหนดข้อมูลส่วนบุคคล */
     private static function storeCertificate(LeaveRequest $leave, UploadedFile $file): void
     {
         $path = 'leave-certificates/'.$leave->id.'/'.Str::uuid().'.enc';
-        Storage::disk('local')->put($path, Crypt::encrypt($file->get()));
+        if (! Storage::disk('local')->put($path, Crypt::encrypt($file->get()))) {
+            // disk local ไม่โยน exception เอง หากปล่อยผ่านจะได้ใบลาที่อ้างถึงไฟล์ซึ่งไม่มีอยู่จริง
+            throw new RuntimeException('บันทึกใบรับรองแพทย์ของใบลาไม่สำเร็จ');
+        }
 
         Attachment::create([
             'leave_request_id' => $leave->id,

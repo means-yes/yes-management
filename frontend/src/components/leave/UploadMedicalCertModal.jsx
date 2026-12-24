@@ -10,7 +10,7 @@ const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'application/pdf']
 const MAX_BYTES = 5 * 1024 * 1024
 
 /**
- * Popup แนบใบรับรองแพทย์เพิ่มเติมเข้าใบลาป่วยเดิม (Branch 3 · เตรียม UI พร้อมต่อ POST /v1/leaves/{id}/attachments)
+ * Popup แนบใบรับรองแพทย์เพิ่มเติมเข้าใบลาป่วยเดิม (POST /v1/leaves/{id}/attachments · 24 ธ.ค. 2569)
  */
 export default function UploadMedicalCertModal(props) {
   if (!props.open || !props.leave) return null
@@ -137,10 +137,6 @@ function UploadMedicalCertModalContent({ leave, onClose, onUploaded }) {
                 onChange={handleFileChange}
               />
             </FormField>
-
-            <div className="lq-banner lq-banner--info" role="note">
-              {t('leave.medCertModal.pendingApiNote')}
-            </div>
           </div>
 
           <div className="lq-modal__foot">

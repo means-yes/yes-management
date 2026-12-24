@@ -5,6 +5,7 @@ namespace App\Http\Resources\Attendance;
 use App\Models\ApprovalLog;
 use App\Models\Attachment;
 use App\Models\TimeCorrection;
+use App\Support\Approvals\TimeCorrectionFlow;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -27,8 +28,12 @@ class TimeCorrectionResource extends JsonResource
             'attachments' => $this->whenLoaded('attachments', fn () => $this->attachments
                 ->map(fn (Attachment $a) => ['id' => $a->id, 'name' => $a->original_name])->all()),
             'status' => $this->status,
+            // ขั้นอนุมัติที่รออยู่ lead / hr / sa (24 ธ.ค. 2569) · คำขอที่จบแล้วเป็นขั้นสุดท้ายที่พิจารณา
+            'approval_step' => in_array($this->status, TimeCorrection::OPEN_STATUSES, true)
+                ? TimeCorrectionFlow::currentStep($this->resource) : $this->approval_step,
+            'can_cancel' => $this->resource->canBeWithdrawn(),
             'approver_id' => $this->approver_id,
-            // เหตุผลที่ผู้อนุมัติปฏิเสธ (Feature 7 · APPROVAL_LOG)
+            // เหตุผลที่ผู้อนุมัติปฏิเสธหรือขอเพิ่ม (Feature 7 · APPROVAL_LOG)
             'approver_comment' => ApprovalLog::latestComment(ApprovalLog::TYPE_TIME_CORRECTION, $this->id),
             'created_at' => $this->created_at?->toIso8601String(),
         ];

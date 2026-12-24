@@ -75,14 +75,25 @@ class TimeCorrectionEvidenceTest extends EmployeeTestCase
         $this->assertStringContainsString('no-store', $file->headers->get('Cache-Control'));
 
         // อนุมัติแล้วยังเปิดดูหลักฐานย้อนหลังได้
+        $this->as('hr')->postJson("/api/v1/approvals/time-corrections/{$id}/approve")->assertOk();
         $this->as('sa')->postJson("/api/v1/approvals/time_correction/{$id}/approve")->assertOk()->assertJsonPath('data.detail.attachments.0.id', $attachment->id);
         $this->as('sa')->get("/api/v1/approvals/attachments/{$attachment->id}")->assertOk();
     }
 
-    public function test_tc2_only_super_admin_can_open_evidence(): void
+    public function test_tc2_only_approvers_can_open_evidence(): void
     {
         $this->submitted('emp');
         $id = Attachment::sole()->id;
+
+        // ช่องทางของผู้อนุมัติขั้น 1 และ 2: HR / Admin เฉพาะบริษัทตน · Lead เฉพาะทีมที่ตนเป็นหัวหน้า
+        $url = "/api/v1/approvals/time-corrections/attachments/{$id}";
+        foreach (['sa', 'admin', 'hr'] as $key) {
+            $this->assertSame(base64_decode(self::PNG), $this->as($key)->get($url)->assertOk()->getContent());
+        }
+        foreach (['hrB', 'lead'] as $key) {
+            $this->as($key)->getJson($url)->assertNotFound();
+        }
+        $this->as('emp')->getJson($url)->assertForbidden();
 
         foreach (['admin', 'hr', 'lead', 'emp'] as $key) {
             $this->as($key)->getJson("/api/v1/approvals/attachments/{$id}")->assertForbidden();
@@ -93,12 +104,11 @@ class TimeCorrectionEvidenceTest extends EmployeeTestCase
         }
     }
 
-    public function test_tc3_evidence_is_optional(): void
+    public function test_tc3_evidence_is_required(): void
     {
         $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_in' => '09:25', 'reason' => 'ลืม'])
-            ->assertCreated()->assertJsonPath('data.attachments', []);
-        $this->assertSame(0, Attachment::count());
-        $this->as('sa')->getJson('/api/v1/approvals?type=time_correction')->assertJsonPath('data.0.detail.attachments', []);
+            ->assertStatus(422)->assertJsonPath('errors.evidence.0', 'กรุณาแนบรูปหลักฐานประกอบคำขอแก้เวลา');
+        $this->assertSame([0, 0], [TimeCorrection::count(), Attendance::count()]);
     }
 
     public function test_tc4_rejects_non_image_and_oversized_file(): void

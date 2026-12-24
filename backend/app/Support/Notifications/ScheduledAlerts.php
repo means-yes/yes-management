@@ -95,7 +95,7 @@ class ScheduledAlerts
             $roles = NotificationSetting::rule($company->id, NotificationSetting::APPROVAL_DEADLINE)->recipient_roles;
             // ผู้ที่เห็นคำขอมากที่สุดก่อน เพื่อให้ข้อความเข้าช่องของบริษัท (ส่งครั้งเดียว) ใช้ยอดเต็ม
             $pending = Notifier::usersWithRoles($company->id, $roles)
-                ->map(fn ($user) => [$user, array_sum(array_column(AwaitingApprovals::for($user, $company->id), 'count'))])
+                ->map(fn ($user) => [$user, AwaitingApprovals::totalFor($user, $company->id)])
                 ->filter(fn (array $row) => $row[1] > 0)->sortByDesc(fn (array $row) => $row[1]);
             foreach ($pending as [$user, $total]) {
                 $sent += Notifier::send(NotificationSetting::APPROVAL_DEADLINE, $company->id, [$user], new NotificationMessage(

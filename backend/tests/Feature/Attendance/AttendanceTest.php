@@ -16,7 +16,10 @@ use App\Models\SystemSetting;
 use App\Models\Team;
 use App\Models\TimeCorrection;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Tests\Feature\Employees\EmployeeTestCase;
 
 /** Feature 4 · ลงเวลาและแก้เวลา (test-plan L5, L7–L9, L13, L14, L16, C1–C6, R1, R2, R6, R7, RA1, RA2) */
@@ -917,10 +920,18 @@ class AttendanceTest extends EmployeeTestCase
             ->assertJsonPath("meta.absent_half_morning_ytd.{$this->employeeId('emp')}", 1);
     }
 
+    /** ยื่นคำขอแก้เวลาของ emp พร้อมรูปหลักฐาน (บังคับแนบ 24 ธ.ค. 2569) */
+    private function requestCorrection(array $body): TestResponse
+    {
+        Storage::fake('local');
+
+        return $this->as('emp')->postJson('/api/v1/time-corrections', $body + ['evidence' => UploadedFile::fake()->image('evidence.png')]);
+    }
+
     public function test_employee_withdraws_pending_time_correction(): void
     {
         $this->at('2027-03-02 10:00:00');
-        $id = $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_in' => '09:20', 'reason' => 'ลืม'])->json('data.id');
+        $id = $this->requestCorrection(['work_date' => '2027-03-01', 'new_check_in' => '09:20', 'reason' => 'ลืม'])->assertCreated()->json('data.id');
 
         $this->as('lead')->deleteJson("/api/v1/time-corrections/{$id}")->assertNotFound();
         $this->as('emp')->deleteJson("/api/v1/time-corrections/{$id}")->assertOk();
@@ -932,7 +943,7 @@ class AttendanceTest extends EmployeeTestCase
     public function test_decided_time_correction_cannot_be_withdrawn(): void
     {
         $this->at('2027-03-02 10:00:00');
-        $id = $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_in' => '09:20', 'reason' => 'ลืม'])->json('data.id');
+        $id = $this->requestCorrection(['work_date' => '2027-03-01', 'new_check_in' => '09:20', 'reason' => 'ลืม'])->assertCreated()->json('data.id');
         TimeCorrection::whereKey($id)->update(['status' => TimeCorrection::REJECTED]);
 
         $this->as('emp')->deleteJson("/api/v1/time-corrections/{$id}")->assertStatus(409)->assertJsonPath('code', 'CORRECTION_ALREADY_DECIDED');
@@ -1016,7 +1027,7 @@ class AttendanceTest extends EmployeeTestCase
     {
         $this->at('2027-03-02 10:00:00');
 
-        $this->as('emp')->postJson('/api/v1/time-corrections', [
+        $this->requestCorrection([
             'work_date' => '2027-03-01', 'new_check_in' => '09:25', 'new_check_out' => '18:40', 'reason' => 'ลืมบันทึก check in',
         ])->assertCreated()
             ->assertJsonPath('data.status', 'pending')
@@ -1039,19 +1050,19 @@ class AttendanceTest extends EmployeeTestCase
         $this->at('2027-03-01 09:00:00');
         $this->checkIn()->assertCreated();
 
-        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'reason' => 'x'])
+        $this->requestCorrection(['work_date' => '2027-03-01', 'reason' => 'x'])
             ->assertStatus(422)->assertJsonValidationErrors(['new_check_in']);
-        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-02', 'new_check_in' => '09:00', 'reason' => 'x'])
+        $this->requestCorrection(['work_date' => '2027-03-02', 'new_check_in' => '09:00', 'reason' => 'x'])
             ->assertStatus(422)->assertJsonValidationErrors(['work_date']);
-        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_out' => '08:50', 'reason' => 'x'])
+        $this->requestCorrection(['work_date' => '2027-03-01', 'new_check_out' => '08:50', 'reason' => 'x'])
             ->assertStatus(422)->assertJsonValidationErrors(['new_check_out']);
-        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_out' => '18:30', 'reason' => 'x'])
+        $this->requestCorrection(['work_date' => '2027-03-01', 'new_check_out' => '18:30', 'reason' => 'x'])
             ->assertStatus(422)->assertJsonPath('errors.new_check_out.0', 'ขอแก้เป็นเวลาในอนาคตไม่ได้');
 
         $this->at('2027-03-01 18:45:00');
-        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_out' => '18:30', 'reason' => 'ลืม check out'])
+        $this->requestCorrection(['work_date' => '2027-03-01', 'new_check_out' => '18:30', 'reason' => 'ลืม check out'])
             ->assertCreated()->assertJsonPath('data.current_check_in', Carbon::parse('2027-03-01 09:00', 'Asia/Bangkok')->toIso8601String());
-        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_out' => '18:35', 'reason' => 'ซ้ำ'])
+        $this->requestCorrection(['work_date' => '2027-03-01', 'new_check_out' => '18:35', 'reason' => 'ซ้ำ'])
             ->assertStatus(409)->assertJsonPath('code', 'CORRECTION_PENDING');
         $this->assertSame(1, TimeCorrection::count());
     }
@@ -1059,7 +1070,7 @@ class AttendanceTest extends EmployeeTestCase
     public function test_check_in_fills_row_created_by_correction_request(): void
     {
         $this->at('2027-03-01 08:45:00');
-        $this->as('emp')->postJson('/api/v1/time-corrections', ['work_date' => '2027-03-01', 'new_check_in' => '08:40', 'reason' => 'ระบบขัดข้อง'])->assertCreated();
+        $this->requestCorrection(['work_date' => '2027-03-01', 'new_check_in' => '08:40', 'reason' => 'ระบบขัดข้อง'])->assertCreated();
 
         $this->at('2027-03-01 09:00:00');
         $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'on_time');

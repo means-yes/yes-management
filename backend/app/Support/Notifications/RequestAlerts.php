@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Notifications\ResignationRequestedNotification;
 use App\Support\Approvals\InternLeaveFlow;
 use App\Support\Approvals\RecentlyApproved;
+use App\Support\Approvals\TimeCorrectionFlow;
 use App\Support\RoleCatalog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -51,8 +52,9 @@ class RequestAlerts
     {
         self::later(function () use ($type, $id, $action) {
             $request = self::MODELS[$type]::query()->find($id);
-            // หัวหน้าทีมอนุมัติใบลา Intern แล้ว คำขอยังไม่จบ จึงแจ้งผู้อนุมัติขั้นถัดไปแทนการแจ้งผล
-            if ($action === ApprovalLog::APPROVE && $request instanceof LeaveRequest && $request->status === LeaveRequest::PENDING) {
+            // อนุมัติขั้นต้นของใบลา Intern หรือคำขอแก้เวลาแล้ว คำขอยังไม่จบ จึงแจ้งผู้อนุมัติขั้นถัดไปแทนการแจ้งผล
+            $isMultiStep = $request instanceof LeaveRequest || $request instanceof TimeCorrection;
+            if ($action === ApprovalLog::APPROVE && $isMultiStep && $request->status === $request::PENDING) {
                 self::notifyApprovers($type, $id);
             } elseif ($request !== null) {
                 self::notifyResult($type, $request, $action);
@@ -106,7 +108,12 @@ class RequestAlerts
      */
     private static function approvers(string $type, Model $request, Employee $employee, int $companyId, array $roles): Collection
     {
-        if ($request instanceof LeaveRequest && InternLeaveFlow::currentStep($request) === LeaveRequest::STEP_LEAD) {
+        $step = match (true) {
+            $request instanceof LeaveRequest => InternLeaveFlow::currentStep($request),
+            $request instanceof TimeCorrection => TimeCorrectionFlow::currentStep($request),
+            default => null,
+        };
+        if ($step === LeaveRequest::STEP_LEAD) {
             // หัวหน้าทีมมี role ใดก็ได้ จึงเทียบกับตัวเลือก "Lead" ของกติกา
             return in_array(Role::LEAD, $roles, true)
                 ? Notifier::usable()->where('employee_id', InternLeaveFlow::teamLeadIdOf($employee))->get()
@@ -115,7 +122,9 @@ class RequestAlerts
 
         $targetRole = $employee->user?->roleCode();
         $canDecide = match (true) {
-            $request instanceof LeaveRequest && InternLeaveFlow::currentStep($request) === LeaveRequest::STEP_HR,
+            // ขั้น 2 ของคำขอแก้เวลาเป็นของ HR และ Admin เท่านั้น (Super admin ตัดสินขั้น 3)
+            $request instanceof TimeCorrection && $step === TimeCorrection::STEP_HR => [Role::ADMIN, Role::HR],
+            $request instanceof LeaveRequest && $step === LeaveRequest::STEP_HR,
             $type === ApprovalLog::TYPE_ASSET => [Role::SUPER_ADMIN, Role::ADMIN, Role::HR],
             // HR และ Admin ตัดสินคำขอออกก่อนเวลาได้เฉพาะ role ทั่วไป (EarlyLeaveService::ensureCanDecide)
             $type === ApprovalLog::TYPE_EARLY_LEAVE && ($targetRole === null || in_array($targetRole, RoleCatalog::GENERAL_ROLES, true)) => [Role::SUPER_ADMIN, Role::ADMIN, Role::HR],

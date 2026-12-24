@@ -17,12 +17,15 @@ import { useLang } from '../../contexts/languageContextValue.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { getLeavePeriodLabel, getLeaveTypeDisplayName } from '../../utils/leaveTypeDisplay.js'
 import { matchesEmployeeSearch } from '../../utils/employeeName.js'
-import { formatDate, formatDateTime, formatTime } from '../attendanceFormat.js'
+import { displayTime, timeCorrectionParts } from '../../utils/timeCorrectionDisplay.js'
+import { formatDate, formatDateTime } from '../attendanceFormat.js'
 import { Kpi, Toast } from '../attendanceShared.jsx'
 import AssetApprovalsPanel from '../../components/assets/AssetApprovalsPanel.jsx'
 import EarlyLeaveApprovalsPanel from '../../components/attendance/EarlyLeaveApprovalsPanel.jsx'
+import TimeCorrectionApprovalsPanel from '../../components/attendance/TimeCorrectionApprovalsPanel.jsx'
 import InternLeaveApprovalsPanel from '../../components/leave/InternLeaveApprovalsPanel.jsx'
 import AttachmentThumb from '../../components/approvals/AttachmentThumb.jsx'
+import CorrectionStep from '../../components/approvals/CorrectionStep.jsx'
 import RequestSummary from '../../components/approvals/RequestSummary.jsx'
 import './approvals.css'
 
@@ -45,16 +48,6 @@ const STATUS_VARIANTS = {
   approved: 'success',
   rejected: 'danger',
   cancelled: 'neutral',
-}
-
-function displayTime(value) {
-  if (!value || typeof value !== 'string') return '-'
-  const trimmed = value.trim()
-  if (/^\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
-    return trimmed.slice(0, 5)
-  }
-  const formatted = formatTime(trimmed)
-  return formatted === 'Invalid Date' ? trimmed : formatted
 }
 
 function normalizeAssetRow(r) {
@@ -145,7 +138,7 @@ export default function ApprovalsPage() {
   const updateNavBadge = outletCtx?.updateNavBadge
   const isSuperAdmin = role === 'SA'
   const isAssetApprover = role === 'HR' || role === 'ADMIN'
-  // Lead เปิดหน้านี้ได้เฉพาะใบลานักศึกษาฝึกงานในทีมที่ตนเป็นหัวหน้า (21 ธ.ค. 2569)
+  // Lead เปิดหน้านี้ได้เฉพาะใบลานักศึกษาฝึกงาน (21 ธ.ค. 2569) และคำขอแก้เวลา (24 ธ.ค. 2569) ในทีมที่ตนเป็นหัวหน้า
   const isLead = role === 'LEAD'
 
   const searchInputId = useId()
@@ -175,6 +168,8 @@ export default function ApprovalsPage() {
   const [resignationLoaded, setResignationLoaded] = useState(false)
   const [internAwaitingCount, setInternAwaitingCount] = useState(0)
   const [internLoaded, setInternLoaded] = useState(false)
+  // คำขอแก้เวลาที่รอ Lead หรือ HR / Admin คนนี้ตัดสิน (null = แผงยังโหลดไม่เสร็จ) · Super admin นับจาก meta.gate
+  const [timeAwaitingCount, setTimeAwaitingCount] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -206,22 +201,9 @@ export default function ApprovalsPage() {
     return !Number.isNaN(submitted) && submitted > previousSeenAt
   }
 
-  // คำขอแก้เวลา: แยกเข้างาน / ออกงาน ให้เห็นชัดว่าเดิมเป็นอะไรและขอแก้เป็นอะไร (ผู้ใช้สั่ง 22 ธ.ค. 2569)
-  // ไม่มีเวลาเดิม = "ไม่มีบันทึก" · ไม่ขอแก้ช่องนั้น = "คงเดิม"
-  function timeCorrectionParts(d) {
-    return [
-      { key: 'in', label: t('approvals.checkInLabel'), from: d?.current_check_in, to: d?.new_check_in },
-      { key: 'out', label: t('approvals.checkOutLabel'), from: d?.current_check_out, to: d?.new_check_out },
-    ].map((p) => ({
-      ...p,
-      fromText: p.from ? displayTime(p.from) : t('approvals.noTimeRecorded'),
-      toText: p.to ? displayTime(p.to) : t('approvals.unchanged'),
-      changed: Boolean(p.to),
-    }))
-  }
   function timeCorrectionSummary(d) {
-    return timeCorrectionParts(d)
-      .map((p) => (p.changed ? `${p.label} ${p.fromText} → ${p.toText}` : `${p.label} ${p.toText} (${p.fromText})`))
+    return timeCorrectionParts(d, t)
+      .map((p) => p.text)
       .join(' · ')
   }
   const [toast, setToast] = useState(null)
@@ -304,15 +286,6 @@ export default function ApprovalsPage() {
       const reqTypeLabel = t(reqTypeKey) !== reqTypeKey ? t(reqTypeKey) : d.request_type
       const assetInfo = [d.asset_code, d.asset_name].filter(Boolean).join(' · ')
       return [reqTypeLabel, assetInfo, d.reason].filter(Boolean).join(' — ') || '-'
-    }
-    if (item?.type === 'early_leave') {
-      const dateText = d.work_date ? formatDate(d.work_date) : '-'
-      const timeText = d.leave_time
-        ? /^\d{2}:\d{2}$/.test(d.leave_time)
-          ? d.leave_time
-          : formatTime(d.leave_time)
-        : '-'
-      return [dateText, timeText, d.reason].filter(Boolean).join(' · ')
     }
     if (item?.type === 'early_leave') {
       const dateText = d.work_date ? formatDate(d.work_date) : '-'
@@ -494,8 +467,8 @@ export default function ApprovalsPage() {
   useEffect(() => {
     if (!updateNavBadge) return
     if (isLead) {
-      if (!internLoaded) return
-      updateNavBadge('/admin/approvals', internAwaitingCount)
+      if (!internLoaded || timeAwaitingCount === null) return
+      updateNavBadge('/admin/approvals', internAwaitingCount + timeAwaitingCount)
     } else if (isSuperAdmin) {
       if (loading || !assetLoaded || !earlyLeaveLoaded || !resignationLoaded) return
       if (filters.company_id || filters.month) return
@@ -509,8 +482,8 @@ export default function ApprovalsPage() {
         leaveCnt + timeCnt + earlyLeavePendingCount + assetPendingCount + resignationPendingCount,
       )
     } else if (isAssetApprover) {
-      if (!assetLoaded || !earlyLeaveLoaded || !internLoaded) return
-      updateNavBadge('/admin/approvals', earlyLeavePendingCount + assetPendingCount + internAwaitingCount)
+      if (!assetLoaded || !earlyLeaveLoaded || !internLoaded || timeAwaitingCount === null) return
+      updateNavBadge('/admin/approvals', earlyLeavePendingCount + assetPendingCount + internAwaitingCount + timeAwaitingCount)
     }
   }, [
     isLead,
@@ -518,6 +491,7 @@ export default function ApprovalsPage() {
     isAssetApprover,
     internLoaded,
     internAwaitingCount,
+    timeAwaitingCount,
     meta,
     rows,
     filters.company_id,
@@ -643,6 +617,7 @@ export default function ApprovalsPage() {
           </div>
           <StatusBadge variant="info" label={t('approvals.intern.leadScopeBadge')} />
         </div>
+        <TimeCorrectionApprovalsPanel onChanged={setTimeAwaitingCount} />
         <InternLeaveApprovalsPanel onChanged={handleInternChanged} />
       </div>
     )
@@ -669,7 +644,8 @@ export default function ApprovalsPage() {
           </div>
           <StatusBadge variant="info" label={user?.company_name || t('approvals.assignedCompany')} />
         </div>
-        {/* HR และ Admin อนุมัติได้เฉพาะคำขอทรัพย์สิน (Feature 10) คำขอออกก่อนเวลา (16 ธ.ค. 2569) และใบลานักศึกษาฝึกงานขั้นที่ 2 (21 ธ.ค. 2569) */}
+        {/* HR และ Admin อนุมัติได้เฉพาะคำขอทรัพย์สิน (Feature 10) คำขอออกก่อนเวลา (16 ธ.ค. 2569) ใบลานักศึกษาฝึกงานขั้นที่ 2 (21 ธ.ค. 2569) และคำขอแก้เวลาขั้นที่ 2 (24 ธ.ค. 2569) */}
+        <TimeCorrectionApprovalsPanel onChanged={setTimeAwaitingCount} />
         <InternLeaveApprovalsPanel onChanged={handleInternChanged} />
         <EarlyLeaveApprovalsPanel onChanged={() => setRefreshKey((k) => k + 1)} />
         <AssetApprovalsPanel />
@@ -777,9 +753,7 @@ export default function ApprovalsPage() {
             <RequestSummary
               title={typeLabel(r.type)}
               highlight={formatDate(d.work_date)}
-              lines={timeCorrectionParts(d).map((p) =>
-                p.changed ? `${p.label} ${p.fromText} → ${p.toText}` : `${p.label} ${p.toText} (${p.fromText})`,
-              )}
+              lines={timeCorrectionParts(d, t).map((p) => p.text)}
             />
           )
         }
@@ -840,7 +814,16 @@ export default function ApprovalsPage() {
     {
       key: 'status',
       label: t('approvals.colStatus'),
-      render: (r) => renderStatusBadge(r.status),
+      // คำขอแก้เวลา 3 ขั้น: แสดงขั้นที่รออยู่ใต้สถานะ เพราะ Super admin ตัดสินได้เฉพาะขั้นที่ 3
+      render: (r) =>
+        r.type === 'time_correction' && r.is_open ? (
+          <div className="att-cell">
+            <span>{renderStatusBadge(r.status)}</span>
+            <CorrectionStep row={r} />
+          </div>
+        ) : (
+          renderStatusBadge(r.status)
+        ),
     },
     {
       key: 'open',
@@ -870,7 +853,7 @@ export default function ApprovalsPage() {
   const DetailPanel = panelRequest ? DETAIL_PANELS[panelRequest.type] : null
   const d = detail?.detail
   const isOwn = Boolean(detail?.employee?.is_own)
-  // ใบลา Intern ที่ยังรอหัวหน้าทีม: Backend ส่ง can_decide = false จึงไม่แสดงปุ่มตัดสิน (คำขอแก้เวลาไม่มีค่านี้)
+  // ใบลา Intern และคำขอแก้เวลาที่ยังรอผู้อนุมัติขั้นก่อนหน้า: Backend ส่ง can_decide = false จึงไม่แสดงปุ่มตัดสิน
   const isOtherStep = !isOwn && Boolean(detail?.is_open) && detail?.can_decide === false
   const canDecide = !isOwn && !isOtherStep && detail?.status === 'pending'
   const canReject =
@@ -1332,7 +1315,7 @@ export default function ApprovalsPage() {
                         </dd>
                       </div>
                       {/* แยกเข้างาน / ออกงาน: เวลาเดิม → ขอแก้เป็น (ไม่ขอแก้ช่องนั้น = คงเดิม) */}
-                      {timeCorrectionParts(d).map((p) => (
+                      {timeCorrectionParts(d, t).map((p) => (
                         <div key={p.key} className="apr-leave-facts__row">
                           <dt>{p.label}</dt>
                           <dd>
@@ -1353,6 +1336,12 @@ export default function ApprovalsPage() {
                         <dd>
                           {d.current_status ? t(`attendance.status.${d.current_status}`) : t('approvals.noCheckIn')}
                           <span className="att-cell__sub apr-leave-facts__note">{t('approvals.recalcNote')}</span>
+                        </dd>
+                      </div>
+                      <div className="apr-leave-facts__row">
+                        <dt>{t('approvals.intern.colStep')}</dt>
+                        <dd>
+                          <CorrectionStep row={detail} />
                         </dd>
                       </div>
                     </dl>
@@ -1411,7 +1400,7 @@ export default function ApprovalsPage() {
                 )}
 
                 <div className="apr-modal__foot">
-                  {canDecide && detail.type === 'leave' && (
+                  {canDecide && (
                     <button
                       type="button"
                       className="btn btn-secondary apr-touch-btn"
