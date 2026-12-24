@@ -681,6 +681,9 @@ Lead และ Employee อนุมัติคำขอไม่ได้
 | ตั้งค่ากติกา (Notification Rule Settings) | กำหนดว่าส่งให้ role ใด ล่วงหน้ากี่วันหรือกี่นาที และเปิดหรือปิดได้ | HR, Admin |
 | ประวัติการแจ้งเตือน (เมนูใหม่) / Notification History (new menu) | ดูย้อนหลังว่าระบบแจ้งเรื่องใดให้ใครเมื่อใด | HR, Admin, SA |
 
+- การส่งอีเมลที่ค้างใน queue (24 ธ.ค. 2569 · test-plan QW1, QW2): อีเมลทั้งระบบส่งผ่าน queue นอกจาก queue worker แล้ว scheduler รัน `queue:work --stop-when-empty` ทุกนาที อีเมลจึงยังออกได้เมื่อ worker หยุด โดยช้าไม่เกินราว 1 นาที · เซิร์ฟเวอร์ต้องมี cron `php artisan schedule:run` ทุกนาที
+  - ค้างทำตอน sync ไป yes-attendence: เพิ่มขั้นตรวจ queue worker ท้าย `scripts/deploy.sh` และอัปเดต `docs/deploy.md` (ไฟล์มีเฉพาะใน repo นั้น) · ยังไม่ได้ยืนยันสาเหตุที่อีเมลตั้งรหัสผ่านไม่ออกบน production ต้องดู `queue:monitor` และ `queue:failed` บนเซิร์ฟเวอร์
+
 ## Feature 12 · Dashboard (Dashboard)
 
 เป็นหน้าภาพรวมที่เปิดมาแล้วเห็นสถานะคนในบริษัททันที ไม่มีตารางของตนเอง แต่อ่านข้อมูลจากการลงเวลา ใบลา และพนักงานมาแสดง
