@@ -15,6 +15,7 @@ use App\Models\OfficeLocation;
 use App\Models\SystemSetting;
 use App\Models\Team;
 use App\Models\TimeCorrection;
+use App\Support\Attendance\AttendanceRecorder;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -453,6 +454,185 @@ class AttendanceTest extends EmployeeTestCase
         // กรองเดือน: ได้เฉพาะวันในเดือนนั้น · ไม่มีใบลา = รายการว่าง
         $this->assertSame(['2027-01-01'], array_column($this->as('emp')->getJson('/api/v1/attendances/me?year=2027&month=1')->json('meta.leave_days'), 'date'));
         $this->as('hr')->getJson('/api/v1/attendances/me?year=2027')->assertOk()->assertJsonCount(0, 'meta.leave_days');
+    }
+
+    private function morningLeave(string $date, string $status = LeaveRequest::PENDING, string $period = 'am'): LeaveRequest
+    {
+        $type = LeaveType::firstOrCreate(['name' => 'ลาทดสอบ'], ['name_en' => 'Test leave', 'default_days' => 10, 'max_days' => 10, 'counts_holidays' => false, 'team_overlap_ok' => true, 'probation_exempt' => true, 'intern_only' => false]);
+
+        return LeaveRequest::forceCreate([
+            'employee_id' => $this->employeeId('emp'), 'leave_type_id' => $type->id, 'start_date' => $date, 'end_date' => $date,
+            'period' => $period, 'days' => $period === 'full' ? 1 : 0.5, 'reason' => 'ทดสอบ', 'status' => $status,
+        ]);
+    }
+
+    private function yearSummary(): array
+    {
+        return $this->as('emp')->getJson('/api/v1/attendances/me?year=2027')->assertOk()->json('meta.year_summary');
+    }
+
+    /** ML3 ลาครึ่งเช้าแล้วเข้าช่วงบ่าย: ขาดครึ่งเช้าก่อนจนกว่าใบลาจะอนุมัติ แล้วเปลี่ยนเป็นลาครึ่งเช้า ไม่นับสายและขาด */
+    public function test_ml3_morning_leave_counts_as_half_absence_until_approved(): void
+    {
+        EmploymentPeriod::updateOrCreate(['employee_id' => $this->employeeId('emp')], ['company_id' => $this->companyA->id, 'start_date' => '2026-01-05']);
+        $decide = fn (LeaveRequest $leave, string $action) => $this->as('sa')->postJson("/api/v1/approvals/leave/{$leave->id}/{$action}", ['comment' => 'ทดสอบ'])->assertOk();
+        $statusOf = fn (string $date) => Attendance::where('employee_id', $this->employeeId('emp'))->whereDate('work_date', $date)->value('status');
+
+        // อังคาร 2 มี.ค.: ใบลารออนุมัติ เข้า 13:30 = ขาดครึ่งเช้า · อนุมัติแล้วเปลี่ยนเป็นลาครึ่งเช้า
+        $leave = $this->morningLeave('2027-03-02');
+        $this->at('2027-03-02 13:30:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'absent_half_morning');
+        $this->assertSame(1, $this->yearSummary()['total_half_morning_absences']);
+        $decide($leave, 'approve');
+        $this->assertSame('leave_half_morning', $statusOf('2027-03-02'));
+        $this->assertSame([0, 0], [$this->yearSummary()['late_count'], $this->yearSummary()['total_half_morning_absences']]);
+
+        // Dashboard นับเป็นลา ไม่ใช่สายหรือขาด และไม่อยู่ในอันดับมาเช้าหรือมาสาย
+        $dash = $this->as('hr')->getJson('/api/v1/dashboard/admin')->assertOk();
+        $kpi = $dash->json('data.today_status.kpi');
+        $this->assertSame([1, 0, 0], [$kpi['on_leave'], $kpi['late'], $kpi['absent_half_morning']]);
+        $this->assertSame([[], []], [$dash->json('data.attendance_ranking.day.early'), $dash->json('data.attendance_ranking.day.late')]);
+        // กรองสถานะในหน้าลงเวลาพนักงานได้
+        $this->as('hr')->getJson('/api/v1/attendances?status=leave_half_morning')->assertOk()->assertJsonCount(1, 'data');
+
+        // พุธ 3 มี.ค.: ไม่อนุมัติ = ยังเป็นขาดครึ่งเช้า
+        $rejected = $this->morningLeave('2027-03-03');
+        $this->at('2027-03-03 13:30:00');
+        $this->checkIn()->assertCreated();
+        $decide($rejected, 'reject');
+        $this->assertSame('absent_half_morning', $statusOf('2027-03-03'));
+
+        // พฤหัสบดี 4 มี.ค.: อนุมัติก่อนแล้ว เข้า 14:30 ก็ไม่นับสาย · ศุกร์ 5 มี.ค. เข้า 09:20 = ตรงเวลาตามปกติ
+        $this->morningLeave('2027-03-04', LeaveRequest::APPROVED);
+        $this->at('2027-03-04 14:30:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'leave_half_morning');
+        $this->morningLeave('2027-03-05', LeaveRequest::APPROVED);
+        $this->at('2027-03-05 09:20:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'on_time');
+
+        // จันทร์ 8 มี.ค.: ลาครึ่งบ่ายไม่คลุมช่วงเช้า เข้า 09:35 ยังนับสาย
+        $this->morningLeave('2027-03-08', LeaveRequest::APPROVED, 'pm');
+        $this->at('2027-03-08 09:35:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'late');
+
+        // ใบเต็มวันใหม่แทนใบครึ่งเช้าที่อนุมัติแล้ว: กลับเป็นขาดครึ่งเช้าจนกว่าใบใหม่จะอนุมัติ
+        $this->at('2027-03-08 10:00:00');
+        $full = $this->as('emp')->postJson('/api/v1/leaves', [
+            'leave_type_id' => $leave->leave_type_id, 'period' => 'full', 'start_date' => '2027-03-02', 'end_date' => '2027-03-02',
+            'reason' => 'กลับไม่ทัน', 'period_change_reason' => 'กลับไม่ทัน', 'replaces_leave_id' => $leave->id,
+        ])->assertCreated()->json('data.id');
+        $this->assertSame('absent_half_morning', $statusOf('2027-03-02'));
+        $decide(LeaveRequest::findOrFail($full), 'approve');
+        $this->assertSame('leave_half_morning', $statusOf('2027-03-02'));
+    }
+
+    /** ML3 ล้างข้อมูลเฉพาะใบลา: วันลาครึ่งเช้าที่ยังมีการลงเวลากลับไปนับขาดครึ่งเช้า */
+    public function test_ml3_purging_leave_recounts_attendance(): void
+    {
+        $this->morningLeave('2027-03-02', LeaveRequest::APPROVED);
+        $this->at('2027-03-02 13:30:00');
+        $this->checkIn()->assertCreated()->assertJsonPath('data.status', 'leave_half_morning');
+
+        $this->as('sa')->postJson('/api/v1/attendances/purge', [
+            'date_from' => '2027-03-02', 'date_to' => '2027-03-02', 'types' => ['leave_requests'], 'confirm' => true,
+        ])->assertOk()->assertJsonPath('data.leave_requests', 1);
+        $this->assertSame('absent_half_morning', Attendance::sole()->status);
+    }
+
+    /** ML4 migration ปรับแถวเดิม: เสาร์-อาทิตย์และวันที่ลาครึ่งเช้าไม่นับสายและขาด · วันอื่นคงเดิม · รันซ้ำไม่มีผล */
+    public function test_ml4_migration_fixes_existing_rows(): void
+    {
+        $empId = $this->employeeId('emp');
+        $row = fn (string $at, string $status) => Attendance::forceCreate(['employee_id' => $empId, 'work_date' => substr($at, 0, 10), 'check_in' => $at, 'status' => $status])->id;
+        $ids = [
+            $row('2027-03-02 13:30:00', Attendance::ABSENT_HALF_MORNING), // ลาครึ่งเช้าอนุมัติแล้ว
+            $row('2027-03-03 13:30:00', Attendance::ABSENT_HALF_MORNING), // ใบลารออนุมัติ
+            $row('2027-03-04 09:35:00', Attendance::LATE),                // ลาครึ่งบ่าย
+            $row('2027-03-06 10:00:00', Attendance::ABSENT_HALF_MORNING), // เสาร์
+            $row('2027-03-07 09:35:00', Attendance::LATE),                // อาทิตย์
+        ];
+        $this->morningLeave('2027-03-02', LeaveRequest::APPROVED);
+        $this->morningLeave('2027-03-03');
+        $this->morningLeave('2027-03-04', LeaveRequest::APPROVED, 'pm');
+        $audits = AuditLog::count();
+
+        $migration = require database_path('migrations/2026_12_24_160000_exclude_weekend_and_morning_leave_from_late.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertSame(
+            ['leave_half_morning', 'absent_half_morning', 'late', 'on_time', 'on_time'],
+            array_map(fn (int $id) => Attendance::findOrFail($id)->status, $ids),
+        );
+        $this->assertSame($audits + 3, AuditLog::count());
+    }
+
+    /** L22 เสาร์-อาทิตย์ปิด check in และ check out เหมือนวันหยุด · คำขอแก้เวลาของวันนั้นไม่นับสาย */
+    public function test_l22_weekend_closes_attendance_and_never_counts_late(): void
+    {
+        foreach (['2027-03-06 10:00:00', '2027-03-07 10:00:00'] as $at) {
+            $this->at($at);
+            $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()
+                ->assertJsonPath('meta.is_holiday', true)->assertJsonPath('meta.holiday_name', null);
+            $this->checkIn()->assertStatus(422)->assertJsonPath('code', 'HOLIDAY_NO_ATTENDANCE');
+            $this->checkOut()->assertStatus(422)->assertJsonPath('code', 'HOLIDAY_NO_ATTENDANCE');
+        }
+        $this->assertSame(0, Attendance::count());
+
+        $emp = $this->users['emp']->employee->load(['org', 'employment']);
+        $setting = SystemSetting::forCompany($this->companyA->id);
+        $this->assertSame('on_time', AttendanceRecorder::statusFor($emp, Carbon::parse('2027-03-06 11:00:00', 'Asia/Bangkok'), $setting));
+
+        // จันทร์เปิดตามปกติ
+        $this->at('2027-03-08 09:20:00');
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertJsonPath('meta.is_holiday', false);
+        $this->checkIn()->assertCreated();
+    }
+
+    /** ML2 ลาเต็มวันที่อนุมัติแล้วปิด check in · ใบรออนุมัติและครึ่งวันไม่ปิด */
+    public function test_ml2_approved_full_day_leave_closes_check_in(): void
+    {
+        $type = LeaveType::create(['name' => 'ลาทดสอบ', 'name_en' => 'Test leave', 'default_days' => 10, 'max_days' => 10, 'counts_holidays' => false, 'team_overlap_ok' => true, 'probation_exempt' => true, 'intern_only' => false]);
+        $leave = fn (string $start, string $end, string $status, string $period = 'full') => LeaveRequest::forceCreate([
+            'employee_id' => $this->employeeId('emp'), 'leave_type_id' => $type->id, 'start_date' => $start, 'end_date' => $end,
+            'period' => $period, 'days' => 1, 'reason' => 'เหตุผลส่วนตัว', 'status' => $status,
+        ]);
+        $today = fn () => $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk();
+
+        // พฤ. 4 – จ. 8 มี.ค. 2027 อนุมัติแล้ว
+        $leave('2027-03-04', '2027-03-08', LeaveRequest::APPROVED);
+        $this->at('2027-03-04 09:20:00');
+        $res = $today()->assertJsonPath('data', null)->assertJsonPath('meta.full_day_leave', ['leave_type' => 'ลาทดสอบ']);
+        $this->assertStringNotContainsString('เหตุผลส่วนตัว', json_encode($res->json(), JSON_UNESCAPED_UNICODE));
+        $this->checkIn()->assertStatus(422)->assertJsonPath('code', 'LEAVE_NO_ATTENDANCE');
+        $this->assertSame(0, Attendance::count());
+
+        // เสาร์ 6 มี.ค. ไม่นับเป็นวันลา แต่ปิดเพราะเป็นวันหยุดประจำสัปดาห์ (L22)
+        $this->at('2027-03-06 09:20:00');
+        $today()->assertJsonPath('meta.full_day_leave', null)->assertJsonPath('meta.is_holiday', true);
+        $this->checkIn()->assertStatus(422)->assertJsonPath('code', 'HOLIDAY_NO_ATTENDANCE');
+
+        // ใบรออนุมัติ 9 มี.ค. · ครึ่งเช้า 10 มี.ค. ยัง check in ได้
+        $leave('2027-03-09', '2027-03-09', LeaveRequest::PENDING);
+        $leave('2027-03-10', '2027-03-10', LeaveRequest::APPROVED, 'am');
+        foreach (['2027-03-09', '2027-03-10'] as $day) {
+            $this->at("{$day} 09:20:00");
+            $today()->assertJsonPath('meta.full_day_leave', null);
+            $this->checkIn()->assertCreated();
+        }
+
+        // check in ก่อนแล้วใบลาจึงอนุมัติ ยัง check out ได้
+        $this->at('2027-03-11 09:20:00');
+        $this->checkIn()->assertCreated();
+        $leave('2027-03-11', '2027-03-11', LeaveRequest::APPROVED);
+        $this->at('2027-03-11 18:35:00');
+        $this->checkOut()->assertOk();
+
+        // คนที่ไม่ต้องลงเวลาแม้มีใบลา ได้ผลของ "ไม่ต้องลงเวลา" ก่อน
+        $this->assignOrg('emp', ['work_place' => 'wfh']);
+        $this->users['emp']->refresh();
+        $this->at('2027-03-08 09:20:00');
+        $this->checkIn()->assertStatus(422)->assertJsonPath('code', 'ATTENDANCE_NOT_REQUIRED');
     }
 
     public function test_ab1_admin_list_includes_full_day_absences_without_any_attendance(): void

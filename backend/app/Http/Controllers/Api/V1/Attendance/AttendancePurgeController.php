@@ -14,6 +14,7 @@ use App\Models\LeaveQuota;
 use App\Models\LeaveRequest;
 use App\Models\TimeCorrection;
 use App\Models\User;
+use App\Support\Attendance\AttendanceRecorder;
 use App\Support\Attendance\CorrectionEvidence;
 use App\Support\AuditTrail;
 use App\Support\Leave\LeaveService;
@@ -211,7 +212,11 @@ class AttendancePurgeController extends Controller
             ->when($filters['employee_ids'] !== [], fn (Builder $w) => $w->whereIn('employee_id', $filters['employee_ids']));
 
         // null = ไม่กรองสถานะ · เลือกเฉพาะขาดงานหรือลา = ไม่มีแถวการลงเวลาที่ตรง (whereIn ค่าว่างไม่คืนแถว)
-        $attendanceStatuses = $filters['statuses'] === [] ? null : array_values(array_intersect(self::ATTENDANCE_STATUSES, $filters['statuses']));
+        // แถว "ลาครึ่งเช้า" (ลาแล้วมาทำงานช่วงบ่าย · 24 ธ.ค. 2569) อยู่ในตัวเลือกลา
+        $attendanceStatuses = $filters['statuses'] === [] ? null : [
+            ...array_values(array_intersect(self::ATTENDANCE_STATUSES, $filters['statuses'])),
+            ...(in_array(self::STATUS_LEAVE, $filters['statuses'], true) ? [Attendance::LEAVE_HALF_MORNING] : []),
+        ];
 
         $attendanceQuery = $scope(Attendance::query())
             ->when($attendanceStatuses !== null, fn (Builder $w) => $w->whereIn('status', $attendanceStatuses));
@@ -265,7 +270,7 @@ class AttendancePurgeController extends Controller
         $files = Attachment::whereIn('leave_request_id', $leaveIds)->pluck('file_url')->all();
         $folders = $leaveIds->map(fn ($id) => 'leave-certificates/'.$id)->all();
 
-        LeaveRequest::with(['employee.employment', 'leaveType'])->whereIn('id', $leaveIds)
+        $approved = LeaveRequest::with(['employee.employment', 'leaveType'])->whereIn('id', $leaveIds)
             ->where('status', LeaveRequest::APPROVED)->get()
             ->each(function (LeaveRequest $leave) {
                 $quota = LeaveQuota::where('employee_id', $leave->employee_id)->where('leave_type_id', $leave->leave_type_id)
@@ -275,6 +280,8 @@ class AttendancePurgeController extends Controller
         foreach ($leaveIds->chunk(500) as $chunk) {
             LeaveRequest::whereIn('id', $chunk)->delete();
         }
+        // ใบลาถูกลบแล้ว วัน "ลาครึ่งเช้า" ที่ยังมีการลงเวลาอยู่กลับไปนับตามกติกา (test-plan ML3)
+        $approved->each(fn (LeaveRequest $leave) => AttendanceRecorder::refreshStatusesFor($leave));
 
         return ['files' => $files, 'folders' => $folders];
     }

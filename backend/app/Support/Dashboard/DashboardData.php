@@ -105,6 +105,8 @@ class DashboardData
             $attendance = $attendances->get($e->id);
             $exempt = $attendance?->isExempt() ?? false;
             $status = match (true) {
+                // ลาครึ่งเช้าแล้วมาทำงานช่วงบ่าย นับเป็นลา ไม่ใช่สายหรือขาด (24 ธ.ค. 2569 · test-plan ML3)
+                $attendance?->status === Attendance::LEAVE_HALF_MORNING => self::ON_LEAVE,
                 $attendance !== null => $exempt ? Attendance::ON_TIME : ($attendance->status ?? Attendance::ON_TIME),
                 // แถวการลงเวลาที่มีอยู่ก่อนถูกยกเว้นยังนับตามปกติ (สาขาบน)
                 ! ($e->org?->requiresAttendance() ?? true) => self::NOT_REQUIRED,
@@ -188,7 +190,8 @@ class DashboardData
 
         /** @param  Collection<int, Attendance>  $items */
         $rate = function (Collection $items): array {
-            $onTime = $items->filter(fn (Attendance $a) => $a->status === Attendance::ON_TIME || $a->isExempt())->count();
+            // ลาครึ่งเช้าไม่ใช่การมาสาย จึงไม่ฉุดอัตราตรงเวลา (แบบเดียวกับรายการที่ยกเว้นสาย)
+            $onTime = $items->filter(fn (Attendance $a) => in_array($a->status, [Attendance::ON_TIME, Attendance::LEAVE_HALF_MORNING], true) || $a->isExempt())->count();
 
             return [
                 'attendance_rate' => $items->isEmpty() ? 0 : round($onTime * 100 / $items->count(), 1),

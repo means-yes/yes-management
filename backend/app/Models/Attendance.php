@@ -19,7 +19,10 @@ class Attendance extends Model
 
     public const ABSENT_HALF_MORNING = 'absent_half_morning';
 
-    public const STATUSES = [self::ON_TIME, self::LATE, self::ABSENT_HALF_MORNING];
+    /** เข้าหลังเวลาในวันที่มีใบลาครึ่งเช้า (หรือเต็มวัน) อนุมัติแล้ว ไม่นับสายและไม่นับขาด (ผู้ใช้กำหนด 24 ธ.ค. 2569 · test-plan ML3) */
+    public const LEAVE_HALF_MORNING = 'leave_half_morning';
+
+    public const STATUSES = [self::ON_TIME, self::LATE, self::ABSENT_HALF_MORNING, self::LEAVE_HALF_MORNING];
 
     protected $fillable = ['employee_id', 'location_id', 'work_date', 'check_in', 'check_out', 'is_early_leave', 'early_leave_reason', 'ip_address', 'status', 'exception_note'];
 

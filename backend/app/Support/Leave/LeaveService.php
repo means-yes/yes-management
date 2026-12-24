@@ -13,6 +13,7 @@ use App\Models\LeaveType;
 use App\Models\SystemSetting;
 use App\Models\Team;
 use App\Support\Approvals\InternLeaveFlow;
+use App\Support\Attendance\AttendanceRecorder;
 use App\Support\LeaveQuota\QuotaManager;
 use App\Support\LeaveQuota\QuotaRule;
 use App\Support\Notifications\RequestAlerts;
@@ -306,6 +307,8 @@ class LeaveService
             $quota?->update(['used_days' => max(0, $quota->used_days - self::paidDaysOf($old))]);
         }
         $old->update(['status' => LeaveRequest::CANCELLED]);
+        // ใบเดิมไม่มีผลแล้ว: วันที่ check in ไว้กลับไปนับตามกติกาจนกว่าใบใหม่จะอนุมัติ (ML3)
+        AttendanceRecorder::refreshStatusesFor($old);
 
         return $old;
     }

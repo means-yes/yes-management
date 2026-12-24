@@ -3,7 +3,7 @@ import { StatusBadge, Toast as CommonToast } from '../components/common/index.js
 import { useLang } from '../contexts/languageContextValue.js'
 import './attendance.css'
 
-const STATUS_VARIANTS = { on_time: 'success', late: 'warning', absent_half_morning: 'orange' }
+const STATUS_VARIANTS = { on_time: 'success', late: 'warning', absent_half_morning: 'orange', leave_half_morning: 'info' }
 const CORRECTION_VARIANTS = { pending: 'info', approved: 'success', rejected: 'danger' }
 
 export function AttendanceStatusBadge({ row }) {

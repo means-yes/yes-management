@@ -28,6 +28,7 @@ const STATUS_VARIANTS = {
   absent: 'danger',
   exempted: 'info',
   on_leave: 'info',
+  leave_half_morning: 'info',
   not_required: 'purple',
   not_checked_in: 'neutral',
 }
@@ -43,7 +44,7 @@ const KPI_CARDS = [
   { key: 'absent_half', label: 'adminAttendance.kpiAbsentHalf', tone: 'half', icon: 'half', statuses: ['absent_half_morning'] },
   // ขาดงานทั้งวัน แยกจากขาดครึ่งเช้า (ผู้ใช้กำหนด 22 ธ.ค. 2569)
   { key: 'absent', label: 'adminAttendance.kpiAbsent', tone: 'bad', icon: 'bad', statuses: ['absent'] },
-  { key: 'leave_or_exempted', label: 'adminAttendance.kpiLeaveExempted', tone: 'leave', icon: 'leave', statuses: ['on_leave', 'exempted'] },
+  { key: 'leave_or_exempted', label: 'adminAttendance.kpiLeaveExempted', tone: 'leave', icon: 'leave', statuses: ['on_leave', 'leave_half_morning', 'exempted'] },
   // Work From Home หรือยกเว้นการลงเวลา (ผู้ใช้สั่ง 23 ธ.ค. 2569) สีม่วงเดียวกับ Dashboard
   { key: 'not_required', label: 'attendance.status.not_required', tone: 'hol', icon: 'notRequired', statuses: ['not_required'] },
 ]

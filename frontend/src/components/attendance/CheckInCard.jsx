@@ -70,7 +70,9 @@ const STATUS_VARIANTS = {
   absent: 'danger',
   exempted: 'info',
   on_leave: 'info',
+  leave_half_morning: 'info',
   not_checked_in: 'neutral',
+  not_required: 'neutral',
 }
 
 /** เวลา 'HH:MM' จากค่า ISO หรือ 'HH:MM(:SS)' · ใช้แสดงในสรุปเวลาเข้า-ออก (UI ใหม่จาก feat/phase1-attendance-profile-frontend) */
@@ -114,13 +116,14 @@ export default function CheckInCard({
     today?.require_attendance === false ||
     today?.attendance_exempt === true
   // วันหยุดตามปฏิทิน: ระบบปิด check in / check out (Backend ตรวจซ้ำ) จึงไม่ต้องขอตำแหน่ง
-  const holidayName = today?.holiday_name || rules?.holiday_name || ''
   const isHoliday = Boolean(today?.is_holiday || today?.holiday_name || rules?.is_holiday)
+  // ลาเต็มวันที่อนุมัติแล้ว: Backend ปิด check in (LEAVE_NO_ATTENDANCE) จึงไม่ต้องขอตำแหน่งและไม่เตือน Wi-Fi
+  const isOnLeave = today?.status === 'on_leave'
   // สวิตช์รายจุด: ไม่มีจุดใดเปิดตรวจ GPS = ไม่ต้องขอตำแหน่ง · ยังไม่มีจุดเลยยังขอตำแหน่ง (Backend แจ้ง NO_CHECKIN_LOCATION)
   const locations = rules?.checkin_locations ?? NO_LOCATIONS
   const gpsRequired = locations.length === 0 || gpsLocationsOf(locations).length > 0
   const ipRequired = locations.length === 0 || locations.some((loc) => loc.require_ip !== false)
-  const needsGpsCheck = !today?.check_in_at && !isAttendanceExempt && !isHoliday && gpsRequired
+  const needsGpsCheck = !today?.check_in_at && !isAttendanceExempt && !isHoliday && !isOnLeave && gpsRequired
   // แจ้งเตือนยังไม่ได้เชื่อมต่อ Wi-Fi บริษัท (22 ธ.ค. 2569): Backend ส่ง ip_match ต่อจุด (null = จุดปิดตรวจ IP)
   // เตือนเมื่อทุกจุดตรวจ IP แล้วไม่ตรง ตรงกับเงื่อนไข OUTSIDE_NETWORK ของ Backend · จุดที่ปิดตรวจ IP ทำให้ไม่เตือน
   // Backend รุ่นเก่าไม่มี ip_match (undefined) จึงไม่เตือน · ผลตรวจใหม่จากปุ่ม "ตรวจอีกครั้ง" หรือเมื่อเครื่องกลับมาออนไลน์ใช้แทนค่าเดิม
@@ -130,7 +133,7 @@ export default function CheckInCard({
   const [showWifiPopup, setShowWifiPopup] = useState(false)
   // ใช้ผลตรวจใหม่เฉพาะเมื่อยังเป็นข้อมูลจุดชุดเดิม (หน้าโหลดข้อมูลวันนี้ใหม่แล้ว ใช้ค่าใหม่จากหน้า)
   const networkCheckLocations = networkLocations?.base === locations ? networkLocations.list : locations
-  const needsNetworkCheck = !today?.check_in_at && !isAttendanceExempt && !isHoliday
+  const needsNetworkCheck = !today?.check_in_at && !isAttendanceExempt && !isHoliday && !isOnLeave
   // เตือนล่วงหน้าเฉพาะช่วงเช้าตามนาฬิกาเซิร์ฟเวอร์ (ผู้ใช้สั่ง 24 ธ.ค. 2569) · นอกช่วงนี้แจ้งเมื่อกด check in แล้วไม่ผ่านเท่านั้น
   const wifiClockSec = clock ? clock.hours * 3600 + clock.minutes * 60 + clock.seconds : null
   // ช่วงเตือน = wifi_alert_from ถึง work_in_time ของบริษัท ตามที่ CEO ตั้งในหน้าตั้งค่า
@@ -522,7 +525,7 @@ export default function CheckInCard({
       return { mode: 'mode-holiday', icon: 'holiday', label: t('checkInCard.holidayBadge'), disabled: true, title: undefined }
     }
     if (isAttendanceExempt) {
-      return { mode: 'mode-lock', icon: 'lock', label: t('checkInCard.heroExempt'), disabled: true, title: undefined }
+      return { mode: 'mode-lock', icon: 'lock', label: t(isWfh ? 'checkInCard.exemptWfh' : 'checkInCard.heroExempt'), disabled: true, title: undefined }
     }
     if (!hasCheckedIn && statusKey === 'on_leave') {
       return { mode: 'mode-leave', icon: 'leave', label: t('attendance.status.on_leave'), disabled: true, title: undefined }
@@ -591,16 +594,6 @@ export default function CheckInCard({
       {checkOutBeforeCheckIn && (
         <div className="att-banner att-banner--warning" role="status">
           <span>{t('checkInCard.checkOutBeforeCheckInTitle', { time: checkInHm })}</span>
-        </div>
-      )}
-
-      {isHoliday && (
-        <div className="att-banner att-banner--info" role="status">
-          <span>
-            {holidayName
-              ? t('checkInCard.holidayNoticeNamed', { name: holidayName })
-              : t('checkInCard.holidayNotice')}
-          </span>
         </div>
       )}
 

@@ -21,6 +21,7 @@ const STATUS_VARIANTS = {
   absent: 'danger',
   exempted: 'info',
   on_leave: 'info',
+  leave_half_morning: 'info',
   not_checked_in: 'neutral',
 }
 

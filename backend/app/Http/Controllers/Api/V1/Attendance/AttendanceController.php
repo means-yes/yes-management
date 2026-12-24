@@ -52,12 +52,16 @@ class AttendanceController extends Controller
 
         $attendance = Attendance::with('location')->where('employee_id', $employee->id)->whereDate('work_date', $now->toDateString())->first();
         $holiday = AttendanceRecorder::holidayOn($employee, $now);
+        $leave = AttendanceRecorder::fullDayLeaveOn($employee, $now);
         $meta = [
             'date' => $now->toDateString(),
             'server_time' => $now->toIso8601String(),
             // วันหยุดปิด check in และ check out หน้าจอใช้ค่านี้ปิดปุ่มและแจ้งชื่อวันหยุด
-            'is_holiday' => $holiday !== null,
+            // เสาร์-อาทิตย์ถือเป็นวันหยุดด้วย (24 ธ.ค. 2569 · test-plan L22) โดย holiday_name เป็น null
+            'is_holiday' => AttendanceRecorder::isDayOff($employee, $now),
             'holiday_name' => $holiday?->name,
+            // ลาเต็มวันที่อนุมัติแล้วของวันนี้ปิด check in หน้าจอแสดงสถานะ "ลา" (test-plan ML2) · ไม่ส่งเหตุผลการลา
+            'full_day_leave' => $leave === null ? null : ['leave_type' => $leave->leaveType?->name],
             // เวลาเข้า-เลิกงานของบริษัทที่ Super admin ตั้ง ใช้กับทุกคน (ไม่ใช้ EMPLOYMENT.work_in_time · ตัดสินใจ 10 ธ.ค. 2569)
             'work_in_time' => substr($setting->work_start, 0, 5),
             'work_out_time' => substr($setting->work_end, 0, 5),
@@ -112,6 +116,7 @@ class AttendanceController extends Controller
         $message = match ($attendance->status) {
             Attendance::LATE => 'check in สำเร็จ (สาย)',
             Attendance::ABSENT_HALF_MORNING => 'check in สำเร็จ (นับเป็นขาดครึ่งเช้า)',
+            Attendance::LEAVE_HALF_MORNING => 'check in สำเร็จ (ลาครึ่งเช้า)',
             default => 'check in สำเร็จ',
         };
 
@@ -263,7 +268,7 @@ class AttendanceController extends Controller
         ], [
             'date_from.*' => 'วันที่เริ่มต้องเป็นรูปแบบ YYYY-MM-DD',
             'date_to.*' => 'วันที่สิ้นสุดต้องเป็นรูปแบบ YYYY-MM-DD และไม่ก่อนวันที่เริ่ม',
-            'status.in' => 'สถานะต้องเป็น on_time, late หรือ absent_half_morning',
+            'status.in' => 'สถานะต้องเป็น on_time, late, absent_half_morning หรือ leave_half_morning',
         ]);
 
         // ไม่ระบุช่วงวันที่ ใช้วันนี้ เพื่อไม่ดึงข้อมูลทั้งปีโดยไม่ตั้งใจ

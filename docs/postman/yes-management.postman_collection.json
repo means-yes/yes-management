@@ -8546,7 +8546,7 @@
                 "today"
               ]
             },
-            "description": "ทุก role · data เป็น null ถ้ายังไม่ check in · meta มี is_holiday, holiday_name (ชื่อวันหยุดหรือ null), work_in_time, checkin_open_time, late_threshold, reminder_at (work_in_time ลบ reminder_minutes), wifi_alert_from (เริ่มแจ้งเตือน Wi-Fi ถึง work_in_time · null = ไม่เตือนล่วงหน้า) และ year_summary · 409 ATTENDANCE_RULES_MISSING / WORK_HOURS_MISSING"
+            "description": "ทุก role · data เป็น null ถ้ายังไม่ check in · meta มี is_holiday (วันหยุดในปฏิทินหรือเสาร์-อาทิตย์), holiday_name (ชื่อวันหยุด · เสาร์-อาทิตย์เป็น null), full_day_leave (leave_type ของใบลาเต็มวันที่อนุมัติแล้วของวันนี้ หรือ null), work_in_time, checkin_open_time, late_threshold, reminder_at (work_in_time ลบ reminder_minutes), wifi_alert_from (เริ่มแจ้งเตือน Wi-Fi ถึง work_in_time · null = ไม่เตือนล่วงหน้า) และ year_summary · 409 ATTENDANCE_RULES_MISSING / WORK_HOURS_MISSING"
           },
           "response": []
         },
@@ -8584,7 +8584,7 @@
                 "check-in"
               ]
             },
-            "description": "ทุก role · ใช้เวลาเซิร์ฟเวอร์เท่านั้น ช่องเวลาที่ส่งมาถูกละเลย · ตรวจ IP สาธารณะ + พิกัด + รัศมี ของจุดที่กำหนดให้พนักงาน (ไม่กำหนด ใช้ทุกจุดของบริษัท) · ตอบ 201 · check in ได้ทุกเวลา ไม่ล็อกด้วย checkin_open_time (16 ธ.ค. 2569) · error: 422 HOLIDAY_NO_ATTENDANCE (วันหยุดตามปฏิทินของพนักงาน ปิดการลงเวลา), LOCATION_REQUIRED, OUTSIDE_NETWORK, OUTSIDE_RADIUS · 409 ALREADY_CHECKED_IN, NO_CHECKIN_LOCATION",
+            "description": "ทุก role · ใช้เวลาเซิร์ฟเวอร์เท่านั้น ช่องเวลาที่ส่งมาถูกละเลย · ตรวจ IP สาธารณะ + พิกัด + รัศมี ของจุดที่กำหนดให้พนักงาน (ไม่กำหนด ใช้ทุกจุดของบริษัท) · ตอบ 201 · check in ได้ทุกเวลา ไม่ล็อกด้วย checkin_open_time (16 ธ.ค. 2569) · error: 422 ATTENDANCE_NOT_REQUIRED (Work From Home หรือยกเว้นการลงเวลา), HOLIDAY_NO_ATTENDANCE (เสาร์-อาทิตย์ หรือวันหยุดตามปฏิทินของพนักงาน ปิดการลงเวลา), LEAVE_NO_ATTENDANCE (มีใบลาเต็มวันที่อนุมัติแล้ว), LOCATION_REQUIRED, OUTSIDE_NETWORK, OUTSIDE_RADIUS · 409 ALREADY_CHECKED_IN, NO_CHECKIN_LOCATION",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"latitude\": 13.7563,\n  \"longitude\": 100.5018\n}",
@@ -8790,7 +8790,7 @@
                 }
               ]
             },
-            "description": "SA, ADMIN, HR (บริษัทตน) และ LEAD (ทีมตน) · Employee ได้ 403 · ไม่ระบุวันที่ใช้วันนี้ · ตัวกรอง status (on_time / late / absent_half_morning), exempt (1 = ยกเว้นแล้ว, 0 = ยังไม่ยกเว้น), employee_id, company_id, team_id, q (รหัสหรือชื่อ) · meta.late_count_ytd = { employee_id: สายสะสมที่ไม่ยกเว้นของปี }, meta.absent_half_morning_ytd = { employee_id: ขาดครึ่งเช้าจากการเข้าตั้งแต่ late_threshold ที่ไม่ยกเว้นของปี } และ meta.late_count_limit · meta.not_required (test-plan RA6): วันทำงานของพนักงานที่ไม่ต้องลงเวลา [{ id, employee, work_date }] ส่งเมื่อไม่กรอง status และ exempt"
+            "description": "SA, ADMIN, HR (บริษัทตน) และ LEAD (ทีมตน) · Employee ได้ 403 · ไม่ระบุวันที่ใช้วันนี้ · ตัวกรอง status (on_time / late / absent_half_morning / leave_half_morning), exempt (1 = ยกเว้นแล้ว, 0 = ยังไม่ยกเว้น), employee_id, company_id, team_id, q (รหัสหรือชื่อ) · meta.late_count_ytd = { employee_id: สายสะสมที่ไม่ยกเว้นของปี }, meta.absent_half_morning_ytd = { employee_id: ขาดครึ่งเช้าจากการเข้าตั้งแต่ late_threshold ที่ไม่ยกเว้นของปี } และ meta.late_count_limit · meta.not_required (test-plan RA6): วันทำงานของพนักงานที่ไม่ต้องลงเวลา [{ id, employee, work_date }] ส่งเมื่อไม่กรอง status และ exempt"
           },
           "response": []
         },
@@ -9238,7 +9238,7 @@
                 "purge"
               ]
             },
-            "description": "Super admin เท่านั้น (role อื่น 403 FORBIDDEN) · ใช้ได้ทุกเซิร์ฟเวอร์ · throttle 10 ครั้ง/นาที · date_from, date_to บังคับ (YYYY-MM-DD) เว้นแต่ส่ง all_dates = true (ทุกช่วงเวลา) · company_id เว้นว่าง = ทุกบริษัท · ตัวกรองเพิ่ม (test-plan AP5–AP7): statuses [on_time, late, absent_half_morning] · employee_ids [id พนักงาน] · types [attendances, time_corrections, early_leave_requests] (ว่าง = ทั้งหมด · มี attendances แล้ว time_corrections รวมเสมอ) · dry_run = true คืนจำนวน attendances, time_corrections, early_leave_requests โดยไม่ลบ · การลบจริงส่ง confirm = true (ไม่ส่ง 422 VALIDATION_FAILED) · ลบจริงทุกสถานะพร้อมคำขอแก้เวลา คำขอออกก่อนเวลาของช่วงนั้น และ APPROVAL_LOG ของคำขอเหล่านั้น · บันทึก AUDIT_LOG ATTENDANCE action delete 1 รายการ (target_id 0) · ลบการลงเวลาโดยไม่กรองสถานะ บันทึก ATTENDANCE_PURGE_RANGE ให้ช่วงนั้นไม่นับขาดงาน (test-plan AP8–AP10 · วันที่สิ้นสุดไม่เกินวันที่ล้าง) · response และ dry_run ส่ง absence_range { from, to } หรือ null · statuses เพิ่ม absent (ไม่นับขาดงานในช่วง) และ leave (ลบใบลา) · types เพิ่ม leave_requests: ลบใบลาทุกสถานะที่มีวันในช่วงทั้งใบ ใบที่อนุมัติแล้วคืนโควตา (test-plan AP11) · response มี leave_requests · ย้อนกลับไม่ได้ ให้เรียก dry_run ก่อนเสมอ",
+            "description": "Super admin เท่านั้น (role อื่น 403 FORBIDDEN) · ใช้ได้ทุกเซิร์ฟเวอร์ · throttle 10 ครั้ง/นาที · date_from, date_to บังคับ (YYYY-MM-DD) เว้นแต่ส่ง all_dates = true (ทุกช่วงเวลา) · company_id เว้นว่าง = ทุกบริษัท · ตัวกรองเพิ่ม (test-plan AP5–AP7): statuses [on_time, late, absent_half_morning] · employee_ids [id พนักงาน] · types [attendances, time_corrections, early_leave_requests] (ว่าง = ทั้งหมด · มี attendances แล้ว time_corrections รวมเสมอ) · dry_run = true คืนจำนวน attendances, time_corrections, early_leave_requests โดยไม่ลบ · การลบจริงส่ง confirm = true (ไม่ส่ง 422 VALIDATION_FAILED) · ลบจริงทุกสถานะพร้อมคำขอแก้เวลา คำขอออกก่อนเวลาของช่วงนั้น และ APPROVAL_LOG ของคำขอเหล่านั้น · บันทึก AUDIT_LOG ATTENDANCE action delete 1 รายการ (target_id 0) · ลบการลงเวลาโดยไม่กรองสถานะ บันทึก ATTENDANCE_PURGE_RANGE ให้ช่วงนั้นไม่นับขาดงาน (test-plan AP8–AP10 · วันที่สิ้นสุดไม่เกินวันที่ล้าง) · response และ dry_run ส่ง absence_range { from, to } หรือ null · statuses เพิ่ม absent (ไม่นับขาดงานในช่วง) และ leave (ลบใบลา และแถวการลงเวลาสถานะ leave_half_morning) · types เพิ่ม leave_requests: ลบใบลาทุกสถานะที่มีวันในช่วงทั้งใบ ใบที่อนุมัติแล้วคืนโควตา (test-plan AP11) · response มี leave_requests · ย้อนกลับไม่ได้ ให้เรียก dry_run ก่อนเสมอ",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"date_from\": \"2027-03-01\",\n  \"date_to\": \"2027-03-05\",\n  \"company_id\": 1,\n  \"dry_run\": true\n}",

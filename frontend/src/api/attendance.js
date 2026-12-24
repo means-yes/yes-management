@@ -222,6 +222,7 @@ const ATTENDANCE_ERROR_MAP = {
     'ไม่ได้เชื่อมต่อผ่านเครือข่าย Wi-Fi ของสำนักงาน กรุณาปิดอินเทอร์เน็ตมือถือและเชื่อมต่อ Wi-Fi บริษัท',
   ALREADY_CHECKED_IN: 'ท่านได้บันทึกเวลาเข้างานของวันนี้เรียบร้อยแล้ว',
   ATTENDANCE_NOT_REQUIRED: 'ท่านได้รับการยกเว้นการลงเวลาเข้า-ออกงาน จึงไม่ต้อง check in',
+  LEAVE_NO_ATTENDANCE: 'วันนี้ท่านมีใบลาเต็มวันที่อนุมัติแล้ว จึงไม่ต้อง check in',
   NOT_CHECKED_IN: 'ไม่พบข้อมูลการลงเวลาเข้างานของวันนี้ จึงไม่สามารถบันทึกเวลาออกงานได้',
   TIME_CORRECTION_DUPLICATE: 'มีคำขอแก้ไขเวลาที่อยู่ระหว่างรออนุมัติสำหรับวันที่นี้แล้ว',
   EXEMPTION_REASON_REQUIRED: 'กรุณาระบุเหตุผลเหตุสุดวิสัยสำหรับการยกเว้นการสายรายการนี้',
@@ -533,7 +534,7 @@ function computeAdminKpi(rows) {
     late: rows.filter((r) => r.status === 'late').length,
     absent_half: rows.filter((r) => r.status === 'absent_half_morning').length,
     absent: rows.filter((r) => r.status === 'absent').length,
-    leave_or_exempted: rows.filter((r) => r.status === 'exempted' || r.status === 'on_leave').length,
+    leave_or_exempted: rows.filter((r) => ['exempted', 'on_leave', 'leave_half_morning'].includes(r.status)).length,
     not_required: rows.filter((r) => r.status === 'not_required').length,
   }
 }
@@ -656,6 +657,17 @@ function mergeLeaveRows(records, extra) {
 
 function emptyToday(workDate) {
   return { ...mapRecord({}), id: null, work_date: workDate, status: 'not_checked_in' }
+}
+
+/**
+ * สถานะของวันนี้ตามที่ระบุไว้เมื่อยังไม่ check in (24 ธ.ค. 2569 · test-plan ML2, RA7) ให้ปุ่มและปฏิทินหน้าลงเวลาขึ้นตรงกัน
+ * ลำดับเดียวกับปุ่ม: วันหยุด (หน้าจออ่านจาก rules) → ไม่ต้องลงเวลา → ลาเต็มวันที่อนุมัติแล้ว
+ */
+function withDesignatedStatus(record, meta) {
+  if (record.check_in_at || meta.is_holiday) return record
+  if (meta.require_attendance === false) return { ...record, status: 'not_required' }
+  if (meta.full_day_leave) return { ...record, status: 'on_leave', leave_type: meta.full_day_leave.leave_type ?? null }
+  return record
 }
 
 /** นับสรุปรายปีจากประวัติจริง (ตรงตามกติกา: นับเฉพาะรายการที่ไม่ยกเว้น) */
@@ -817,7 +829,7 @@ export async function getTodayAttendance() {
   // สรุปรายปีนับจากประวัติจริงของปีนั้น (ตรงยอดกับหน้าประวัติ)
   const records = year ? await fetchMyYear(year) : []
   return {
-    data: res?.data ? mapRecord(res.data) : emptyToday(meta.date || null),
+    data: withDesignatedStatus(res?.data ? mapRecord(res.data) : emptyToday(meta.date || null), meta),
     meta: {
       server_time: meta.server_time,
       calendar_year: year,
@@ -1254,6 +1266,10 @@ export async function listAdminAttendance({
   } else if (BACKEND_STATUSES.includes(status)) {
     listParams.set('status', status)
     listParams.set('exempt', '0')
+  } else if (status === 'on_leave') {
+    // ลาครึ่งเช้าแล้วมาทำงานช่วงบ่ายเป็นแถวการลงเวลา แสดงรวมกับตัวกรอง "ลา" (24 ธ.ค. 2569 · test-plan ML3)
+    listParams.set('status', 'leave_half_morning')
+    listParams.set('exempt', '0')
   }
   if (all) {
     listParams.set('all', '1')
@@ -1264,7 +1280,7 @@ export async function listAdminAttendance({
   // ลา (ผู้ใช้สั่ง 22 ธ.ค. 2569): ใช้ meta.leaves ของคำขอ KPI (ไม่กรองสถานะ) จึงไม่ต้องเรียกรายการแยก
   // ขาดงานทั้งวันไม่อยู่ใน ATTENDANCE (er-diagram.md จ.1 ข้อ A1) ใช้ meta.absences ของคำขอ KPI เช่นเดียวกับลา
   const leaveOnly = status === 'on_leave'
-  const unsupported = Boolean(status) && status !== 'exempted' && !BACKEND_STATUSES.includes(status)
+  const unsupported = Boolean(status) && status !== 'exempted' && !leaveOnly && !BACKEND_STATUSES.includes(status)
 
   const kpiParams = new URLSearchParams(base)
   // KPI นับจากทุกแถวในช่วงวันที่ (เดิมนับได้แค่ 100 แถวแรก)
@@ -1310,8 +1326,8 @@ export async function listAdminAttendance({
         late: kpiRows.filter((r) => r.status === 'late').length,
         absent_half: kpiRows.filter((r) => r.status === 'absent_half_morning').length,
         absent: absentRows.length,
-        // ลา (วันลาที่อนุมัติแล้วและไม่ได้ลงเวลา) + ได้รับยกเว้นสาย
-        leave_or_exempted: kpiRows.filter((r) => r.status === 'exempted').length + leaveRows.length,
+        // ลา (วันลาที่อนุมัติแล้วและไม่ได้ลงเวลา + ลาครึ่งเช้าที่มาทำงานช่วงบ่าย) + ได้รับยกเว้นสาย
+        leave_or_exempted: kpiRows.filter((r) => r.status === 'exempted' || r.status === 'leave_half_morning').length + leaveRows.length,
         not_required: notRequiredRows.length,
       },
       rules: {

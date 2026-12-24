@@ -376,10 +376,21 @@ export default function AttendancePage() {
               }`
             : ''
         }`
-        if (rec.status === 'on_leave') {
+        if (rec.status === 'not_required') {
+          // วันนี้ของ Work From Home หรือผู้ที่ยกเว้นการลงเวลา ให้ตรงกับปุ่มด้านบน (24 ธ.ค. 2569)
+          cls = 'today'
+          tip = `${dateStr} (${t('attendance.todayTag')}) · ${t('attendance.status.not_required')}`
+          tags = [{ cls: 't-today', icon: 'notRequired', tip: t('attendance.status.not_required') }]
+        } else if (rec.status === 'on_leave') {
           cls = 'leave'
           tip = `${dateStr} · ${t('attendance.status.on_leave')}${rec.leave_type ? ` (${rec.leave_type})` : ''}`
           tags = [{ cls: 't-leave', icon: 'leave', tip: rec.leave_type || t('attendance.status.on_leave') }]
+        } else if (rec.status === 'leave_half_morning') {
+          // ลาครึ่งเช้าที่อนุมัติแล้วและมาทำงานช่วงบ่าย (24 ธ.ค. 2569 · test-plan ML3)
+          const label = t('attendance.status.leave_half_morning')
+          cls = 'leave'
+          tip = `${dateStr} · ${label} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
+          tags = [{ cls: 't-leave', icon: 'leave', tip: `${label} · ${t('attendance.colCheckIn')} ${rec.check_in_at || ''}` }]
         } else if (rec.status === 'absent' || rec.status === 'absent_half_morning') {
           const isHalf = rec.status === 'absent_half_morning'
           // ขาดครึ่งเช้า = ส้ม (half) · ขาดงาน = แดง (bad) ไล่ระดับต่อจากเหลืองของสาย (21 ธ.ค. 2569)
@@ -414,6 +425,10 @@ export default function AttendancePage() {
         cls = 'hol'
         tip = `${dateStr} · ${t('calendarEvents.holidayTip', { name: holiday.name })}`
         tags = [{ cls: 't-hol', icon: 'holiday', tip: t('calendarEvents.holidayTip', { name: holiday.name }) }]
+      } else if (isToday && isWknd) {
+        // เสาร์-อาทิตย์ปิด check in เหมือนวันหยุด (24 ธ.ค. 2569 · test-plan L22) จึงไม่ใช่ "รอเช็คอิน"
+        cls = 'today'
+        tip = `${dateStr} (${t('attendance.todayTag')}) · ${t('attendance.tipWeekend')}`
       } else if (isToday) {
         cls = 'today'
         tip = `${dateStr} (${t('attendance.todayTag')}) · ${t('attendance.tipPendingCheckIn')}`
@@ -495,10 +510,18 @@ export default function AttendancePage() {
         tip = `${dateStr} · ${t('calendarEvents.holidayTip', { name: holiday.name })}`
       } else if (rec && rec.status !== 'not_checked_in') {
         const hasOut = Boolean(rec.check_out_at)
-        if (rec.status === 'on_leave') {
+        if (rec.status === 'not_required') {
+          cls = 'wk-today'
+          lbl = t('checkInCard.weekToday')
+          tip = `${dateStr} (${t('attendance.todayTag')}) · ${t('attendance.status.not_required')}`
+        } else if (rec.status === 'on_leave') {
           cls = 'wk-leave'
           lbl = t('checkInCard.weekLeave')
           tip = `${dateStr} · ${t('attendance.status.on_leave')}${rec.leave_type ? ` (${rec.leave_type})` : ''}`
+        } else if (rec.status === 'leave_half_morning') {
+          cls = isToday && hasOut ? 'wk-today-done' : 'wk-leave'
+          lbl = isToday && hasOut ? t('checkInCard.weekDone') : t('checkInCard.weekLeave')
+          tip = `${dateStr} · ${t('attendance.status.leave_half_morning')} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
         } else if (rec.status === 'absent') {
           cls = 'wk-bad'
           lbl = t('checkInCard.weekAbsent')
@@ -520,6 +543,10 @@ export default function AttendancePage() {
           lbl = t('checkInCard.weekOnTime')
           tip = `${dateStr} · ${t(`attendance.status.${rec.status === 'exempted' ? 'exempted' : 'on_time'}`)} (${rec.check_in_at || '-'}${hasOut ? ` – ${rec.check_out_at}` : ''})`
         }
+      } else if (isToday && isWknd) {
+        cls = 'wk-today'
+        lbl = t('checkInCard.weekOff')
+        tip = `${dateStr} (${t('attendance.todayTag')}) · ${t('attendance.tipWeekend')}`
       } else if (isToday) {
         cls = 'wk-today'
         lbl = t('checkInCard.weekToday')

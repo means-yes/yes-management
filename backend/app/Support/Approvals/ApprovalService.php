@@ -156,6 +156,8 @@ class ApprovalService
 
         $quota->update(['used_days' => $quota->used_days + $paid]);
         $leave->update(['status' => LeaveRequest::APPROVED, 'approver_id' => $actor->id, 'paid_days' => $paid, 'unpaid_days' => $unpaid]);
+        // วันที่ check in ไว้ก่อนใบลาอนุมัติเปลี่ยนจากขาดครึ่งเช้าเป็นลาครึ่งเช้า (24 ธ.ค. 2569 · ML3)
+        AttendanceRecorder::refreshStatusesFor($leave);
     }
 
     /** ขอเหตุผลเพิ่มได้เมื่อพนักงานยังมีสิทธิ์แก้เหตุผล มิฉะนั้นพนักงานจะแก้ไม่ได้และคำขอค้าง */

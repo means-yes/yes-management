@@ -7,12 +7,15 @@ use App\Models\ApprovalLog;
 use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\Holiday;
+use App\Models\LeaveRequest;
 use App\Models\OfficeLocation;
 use App\Models\SystemSetting;
 use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\Approvals\TimeCorrectionFlow;
 use App\Support\AuditTrail;
+use App\Support\Leave\LeaveDays;
+use App\Support\Leave\LeaveService;
 use App\Support\Notifications\RequestAlerts;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -28,6 +31,9 @@ use Illuminate\Support\Facades\DB;
  */
 class AttendanceRecorder
 {
+    /** ช่วงของใบลาที่คลุมช่วงเช้า */
+    private const MORNING_PERIODS = ['am', 'full'];
+
     /** @return array{setting: SystemSetting} */
     public static function rulesFor(Employee $employee): array
     {
@@ -40,14 +46,48 @@ class AttendanceRecorder
     }
 
     /**
-     * สถานะสายของเวลาเข้างานตามกติกาปัจจุบันของบริษัท · วันหยุดไม่นับสาย (L8)
+     * สถานะสายของเวลาเข้างานตามกติกาปัจจุบันของบริษัท · วันหยุดและเสาร์-อาทิตย์ไม่นับสาย (L8, L22)
      * check in วันหยุดถูกปิดแล้ว (ensureNotHoliday) แต่ยังใช้กับคำขอแก้เวลาที่อนุมัติย้อนหลัง
+     * มีใบลาที่คลุมช่วงเช้าและอนุมัติแล้ว: ไม่นับสายและขาด เป็น "ลาครึ่งเช้า" (24 ธ.ค. 2569 · ML3)
      */
     public static function statusFor(Employee $employee, CarbonInterface $checkIn, SystemSetting $setting): string
     {
-        return self::isHoliday($employee, $checkIn)
-            ? Attendance::ON_TIME
-            : LateRule::classify($checkIn, $setting->work_start, $setting->late_threshold, (int) $setting->late_grace_seconds);
+        if (self::isDayOff($employee, $checkIn)) {
+            return Attendance::ON_TIME;
+        }
+        $status = LateRule::classify($checkIn, $setting->work_start, $setting->late_threshold, (int) $setting->late_grace_seconds);
+
+        return $status !== Attendance::ON_TIME && self::approvedLeaveOn($employee, $checkIn, self::MORNING_PERIODS) !== null
+            ? Attendance::LEAVE_HALF_MORNING
+            : $status;
+    }
+
+    /**
+     * คำนวณสถานะของวันที่ใบลาคลุมใหม่ เมื่อใบลาได้รับอนุมัติ ถูกแทน หรือถูกลบ (ML3) · ขาดครึ่งเช้าก่อนจนกว่าใบลาจะอนุมัติ
+     * แตะเฉพาะแถวที่นับสาย ขาดครึ่งเช้า หรือลาครึ่งเช้า แถวที่ตรงเวลาคงเดิม
+     */
+    public static function refreshStatusesFor(LeaveRequest $leave): void
+    {
+        if (! in_array($leave->period, self::MORNING_PERIODS, true)) {
+            return;
+        }
+        $rows = Attendance::where('employee_id', $leave->employee_id)
+            ->whereDate('work_date', '>=', $leave->start_date->toDateString())->whereDate('work_date', '<=', $leave->end_date->toDateString())
+            ->whereNotNull('check_in')
+            ->whereIn('status', [Attendance::LATE, Attendance::ABSENT_HALF_MORNING, Attendance::LEAVE_HALF_MORNING])
+            ->lockForUpdate()->get();
+        if ($rows->isEmpty()) {
+            return;
+        }
+        $employee = $leave->employee->loadMissing(['org', 'employment']);
+        ['setting' => $setting] = self::rulesFor($employee);
+        $rows->each(fn (Attendance $row) => $row->update(['status' => self::statusFor($employee, $row->check_in, $setting)]));
+    }
+
+    /** วันที่บริษัทไม่ทำงาน: เสาร์-อาทิตย์ หรือวันหยุดตามปฏิทินของพนักงาน (ผู้ใช้กำหนด 24 ธ.ค. 2569 · test-plan L22) */
+    public static function isDayOff(Employee $employee, CarbonInterface $date): bool
+    {
+        return $date->isWeekend() || self::isHoliday($employee, $date);
     }
 
     /** วันหยุดตามปฏิทินของพนักงาน (test-plan L8) */
@@ -66,14 +106,45 @@ class AttendanceRecorder
             : Holiday::where('calendar_id', $calendarId)->whereDate('holiday_date', $date->toDateString())->first();
     }
 
-    /** วันหยุดปิดระบบ check in และ check out การลงเวลาของวันหยุดไม่มีผลในระบบ (test-plan L8) */
+    /** วันหยุดและเสาร์-อาทิตย์ปิดระบบ check in และ check out การลงเวลาของวันหยุดไม่มีผลในระบบ (test-plan L8, L22) */
     private static function ensureNotHoliday(Employee $employee, CarbonInterface $date): void
     {
+        if ($date->isWeekend()) {
+            throw new ApiException(422, 'HOLIDAY_NO_ATTENDANCE', 'วันนี้เป็นวันหยุดประจำสัปดาห์ (เสาร์-อาทิตย์) ระบบปิดการ check in และ check out');
+        }
         $holiday = self::holidayOn($employee, $date);
         if ($holiday !== null) {
             throw new ApiException(422, 'HOLIDAY_NO_ATTENDANCE',
                 "วันนี้เป็นวันหยุด ({$holiday->name}) ระบบปิดการ check in และ check out เนื่องจากวันหยุดไม่มีผลในระบบลงเวลา");
         }
+    }
+
+    /**
+     * ใบลาเต็มวันที่อนุมัติแล้วของวันนั้น (test-plan ML2 · 24 ธ.ค. 2569) · นับวันแบบเดียวกับการหักโควตา (LeaveDays::chargeableDates)
+     * ใบรออนุมัติและใบไม่ถึงวัน (ครึ่งวัน รายชั่วโมง) ไม่นับ เพราะพนักงานยังต้องลงเวลาของวันนั้น
+     */
+    public static function fullDayLeaveOn(Employee $employee, CarbonInterface $date): ?LeaveRequest
+    {
+        return self::approvedLeaveOn($employee, $date, ['full']);
+    }
+
+    /** @param  list<string>  $periods  ช่วงของใบลาที่สนใจ (LeaveRequest::PERIODS) */
+    private static function approvedLeaveOn(Employee $employee, CarbonInterface $date, array $periods): ?LeaveRequest
+    {
+        $leaves = LeaveRequest::with('leaveType')
+            ->where('employee_id', $employee->id)
+            ->where('status', LeaveRequest::APPROVED)
+            ->whereIn('period', $periods)
+            ->where('start_date', '<=', $date->toDateString())
+            ->where('end_date', '>=', $date->toDateString())
+            ->orderBy('id')
+            ->get();
+        if ($leaves->isEmpty()) {
+            return null;
+        }
+        $holidays = LeaveService::holidays($employee, $date, $date);
+
+        return $leaves->first(fn (LeaveRequest $leave) => LeaveDays::chargeableDates($date, $date, $holidays, (bool) $leave->leaveType?->counts_holidays) !== []);
     }
 
     public static function checkIn(User $user, ?float $lat, ?float $lng, ?string $ip): Attendance
@@ -104,7 +175,7 @@ class AttendanceRecorder
 
     /**
      * ตรวจทุกเงื่อนไขของ check in โดยไม่บันทึก (ใช้ร่วมกับเครื่องมือทดสอบ เพื่อให้ผลทดสอบตรงกับการ check in จริง)
-     * ลำดับ: ไม่ต้องลงเวลา → วันหยุด → check in ซ้ำ → จุด check in
+     * ลำดับ: ไม่ต้องลงเวลา → วันหยุด → check in ซ้ำ → ลาเต็มวันที่อนุมัติแล้ว → จุด check in
      * check in ได้ทุกเวลาของวัน ไม่ล็อกด้วย checkin_open_time แล้ว (ผู้ดูแลโครงการตัดสิน 16 ธ.ค. 2569) เกณฑ์สายคงเดิม
      *
      * @return array{existing: ?Attendance, location: ?OfficeLocation}
@@ -122,6 +193,11 @@ class AttendanceRecorder
         $existing = Attendance::where('employee_id', $employee->id)->whereDate('work_date', $now->toDateString())->first();
         if ($existing?->check_in !== null) {
             throw new ApiException(409, 'ALREADY_CHECKED_IN', 'ท่าน check in ของวันนี้แล้ว');
+        }
+
+        // ลาเต็มวันที่อนุมัติแล้วไม่ต้อง check in (24 ธ.ค. 2569) · มาทำงานจริงในวันลาให้ยื่นขอแก้เวลา · check out ไม่ถูกปิด
+        if (self::fullDayLeaveOn($employee, $now) !== null) {
+            throw new ApiException(422, 'LEAVE_NO_ATTENDANCE', 'วันนี้ท่านมีใบลาเต็มวันที่อนุมัติแล้ว จึงไม่ต้อง check in');
         }
 
         $location = self::verifyLocation(self::checkinLocations($employee), $lat, $lng, $ip);
