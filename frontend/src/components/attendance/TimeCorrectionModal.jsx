@@ -80,6 +80,7 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
     if (!requestedIn) nextErrors.requested_in_time = t('timeCorrection.errIn')
     if (!reasonCategory) nextErrors.reason_category = t('timeCorrection.errCat')
     if (!reasonDetail.trim()) nextErrors.reason_detail = t('timeCorrection.errDetail')
+    if (!attachmentFile) nextErrors.attachment = t('timeCorrection.errAttachmentRequired')
 
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors)
@@ -250,6 +251,7 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
             <FormField
               label={t('timeCorrection.attachmentLabel')}
               htmlFor={attachmentId}
+              required
               helperText={t('timeCorrection.attachmentHint')}
               error={fieldErrors.attachment}
             >
