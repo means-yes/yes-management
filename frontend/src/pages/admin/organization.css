@@ -770,6 +770,70 @@
   background-color: var(--bg-subtle);
 }
 
+.org-branding-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* ช่องชื่อบริษัท: พิมพ์ได้และเลือกจากเมนูแบบ .ui-select */
+.org-name-combo .input-control {
+  padding-right: 34px;
+}
+
+.org-name-combo .ui-select__chev {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.org-name-combo .ui-select__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+}
+
+/* ช่องปรับแต่งซ้าย ตัวอย่างอีเมลขวาและเลื่อนตามจอ (24 ธ.ค. 2569) · จอแคบเรียงบนลงล่าง */
+.org-branding-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.org-branding-layout .org-email-canvas {
+  position: sticky;
+  top: 0;
+}
+
+@media (max-width: 1023px) {
+  .org-branding-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .org-branding-layout .org-email-canvas {
+    position: static;
+  }
+}
+
+/* พื้นหลังรอบการ์ดอีเมลในตัวอย่าง */
+.org-email-canvas {
+  padding: var(--space-4);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.org-email-preview__multiline {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .org-branding-block__title {
   margin: 0;
   font-size: var(--text-sm);
@@ -836,8 +900,6 @@
 }
 
 .org-email-preview__logo {
-  max-height: 36px;
-  max-width: 140px;
   object-fit: contain;
 }
 
@@ -871,7 +933,6 @@
 
 .org-email-preview__body p {
   margin: 0;
-  color: var(--text-muted);
   line-height: 1.5;
 }
 

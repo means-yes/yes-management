@@ -53,7 +53,7 @@ final class ProbationAlerts
 
             $stage = $isPre ? 'ช่วงทดลองแรก' : 'การทดลองงาน';
             $sent = Notifier::send($event, $companyId, $recipients, new NotificationMessage(
-                subject: "แจ้งเตือนครบกำหนด{$stage} {$employee->employee_code}",
+                subject: "แจ้งเตือนครบกำหนด{$stage} {$employee->employee_code} {$employee->subjectName()}",
                 summary: "{$employee->employee_code} {$employee->displayName()} จะครบกำหนด{$stage}ในวันที่ {$probation->end_date->format('d/m/Y')}",
                 details: ['กรุณาประเมินและบันทึกผลในหน้าทดลองงาน'],
                 actionLabel: 'เปิดหน้าทดลองงาน',

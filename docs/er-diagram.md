@@ -176,6 +176,15 @@
 | phone | varchar | เบอร์บริษัท ใช้กรอกข้อมูลติดต่อที่ทำงาน | 02-123-4567 |
 | email | varchar | อีเมลบริษัท · ไม่บังคับกรอก NULL ได้ · กรอกแล้วต้องเป็นรูปแบบอีเมล **(เพิ่ม 18 ธ.ค.)** | contact@company.example |
 | email\_primary\_color | varchar(7) | สีหัวอีเมลและปุ่มในอีเมลของบริษัท รูปแบบ `#RRGGBB` · NULL ได้ = ใช้สีเริ่มต้นของแม่แบบ **(เพิ่ม 23 ธ.ค.)** | #0A7D55 |
+| email\_button\_color, email\_button\_text\_color, email\_header\_text\_color, email\_background\_color, email\_text\_color | varchar(7) | สีส่วนต่าง ๆ ของอีเมล รูปแบบ `#RRGGBB` · NULL = ค่าเริ่มต้นของแม่แบบ (สีปุ่ม NULL = ตาม email\_primary\_color) **(เพิ่ม 24 ธ.ค.)** | #101010 |
+| email\_header\_align | varchar(10) | `left`, `center`, `right` · NULL = center **(เพิ่ม 24 ธ.ค.)** | left |
+| email\_header\_content | varchar(10) | `logo`, `name`, `both` · NULL = both **(เพิ่ม 24 ธ.ค.)** | logo |
+| email\_logo\_size, email\_font\_size | varchar(10) | `small`, `medium`, `large` · NULL = medium **(เพิ่ม 24 ธ.ค.)** | large |
+| email\_button\_shape | varchar(10) | `square`, `rounded`, `pill` · NULL = rounded **(เพิ่ม 24 ธ.ค.)** | pill |
+| email\_button\_width | varchar(10) | `auto`, `full` · NULL = auto **(เพิ่ม 24 ธ.ค.)** | full |
+| email\_contact | varchar(10) | แสดงข้อมูลติดต่อบริษัทท้ายอีเมล `hide`, `show` · NULL = hide **(เพิ่ม 24 ธ.ค.)** | show |
+| email\_sender\_name | varchar(100) | ชื่อผู้ส่ง · NULL = ชื่อผู้ส่งของระบบ **(เพิ่ม 24 ธ.ค.)** | ฝ่ายบุคคล ตัวอย่าง |
+| email\_signature, email\_footer\_text | varchar(500) | คำลงท้ายและข้อความท้ายอีเมล · NULL = ข้อความเริ่มต้น **(เพิ่ม 24 ธ.ค.)** | ขอบคุณค่ะ ฝ่ายบุคคล |
 
 #### COMPANY\_LOGO · หมวด A **(เพิ่ม 23 ธ.ค.)**
 
@@ -725,7 +734,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | employee\_id | int | FK → EMPLOYEE cascade · พนักงานในเรื่องที่แจ้ง · NULL ได้ **(เพิ่ม 24 ธ.ค.)** | 23 |
 | setting\_id | int | FK → NOTIFICATION\_SETTING · NULL ได้ | 4 |
 | event | varchar | เหตุการณ์ **(เพิ่ม 24 ธ.ค.)** | birthday |
-| subject | varchar | หัวข้อข้อความ | อีก 2 วันวันเกิดคุณสมชาย |
+| subject | varchar | หัวข้อข้อความ | อีก 2 วันวันเกิด นายสมชาย ใจดี (ชาย) ตำแหน่ง Developer |
 | ref\_type | varchar | ตารางที่เกี่ยวข้อง · NULL ได้ | EMPLOYEE |
 | ref\_id | int | id ที่เกี่ยวข้อง · NULL ได้ | 23 |
 | status | varchar | queued / sent / failed · DEFAULT queued **(เพิ่ม 24 ธ.ค.)** | sent |
@@ -881,6 +890,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้กำหนดวันสิ้นสุดการฝึกงานรายคนได้ และเว้นว่างไว้ได้หากยังไม่ทราบ EMPLOYMENT เพิ่ม `internship_end_mode` (varchar 10 · default `auto` แถวเดิมทำงานเหมือนเดิม · `custom` + `internship_end_date` NULL = ยังไม่ทราบ ไม่คำนวณจากจำนวนวันของบริษัทและไม่แจ้งเตือน) · migration `2026_12_22_120000_add_internship_end_mode_to_employments` (test-plan IN26–IN30)
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้แก้ช่วงฝึกงานรายคนได้ที่หน้าทดลองงาน EMPLOYMENT เพิ่ม `internship_alert_days` (smallint unsigned NULL · จำนวนวันแจ้งเตือนก่อนครบกำหนดรายคน NULL = ใช้ `SYSTEM_SETTING.internship_alert_days` ของบริษัท) · ไม่มีตารางใหม่ แปลงพนักงานทดลองงานเป็นนักศึกษาฝึกงานใช้วันเริ่มจาก PROBATION ของรอบการจ้าง · migration `2026_12_22_130000_add_internship_alert_days_to_employments` (test-plan IN31–IN33)
 - เพิ่ม (24 ธ.ค.): ผู้ใช้สั่งทำ Feature 11 ทางอีเมลและ Slack (พัก LINE) สร้าง NOTIFICATION\_SETTING และ NOTIFICATION พร้อมกติกาแยกตามบริษัท สถานะการส่ง และเพิ่มตาราง NOTIFICATION\_CHANNEL ในหมวด E (รวมเป็น 43 ตาราง) · migration `2026_12_24_120000_create_notification_tables` (ADR-0008 · test-plan NT1–NT13)
+- เพิ่ม (24 ธ.ค.): ผู้ใช้สั่งให้ปรับแต่งอีเมลส่งออกได้หลากหลายขึ้น COMPANY เพิ่ม 15 คอลัมน์ `email_*` ทุกคอลัมน์ NULL ได้ = ค่าเริ่มต้นของแม่แบบ (จำนวนตารางเท่าเดิม) · migration `2026_12_24_130000_add_email_theme_to_companies` (test-plan EB10–EB13)
 - เพิ่ม (23 ธ.ค.): ผู้ใช้สั่งให้ตกแต่งอีเมลที่ระบบส่งออกได้จากหน้าองค์กร COMPANY เพิ่ม `email_primary_color` (varchar 7 NULL) และเพิ่มตาราง COMPANY\_LOGO ในหมวด A (รวมเป็น 42 ตาราง) · แยกตารางเพราะแถว COMPANY ถูกโหลดในหลายหน้า · migration `2026_12_23_120000_add_email_branding_to_companies` (test-plan EB1–EB9)
 - เพิ่ม (23 ธ.ค.): ผู้ใช้สั่งให้ทุกคนตั้งรูปโปรไฟล์ได้ เพิ่มตาราง USER\_AVATAR ในหมวด B (รวมเป็น 41 ตาราง) · เก็บตัวรูปแบบเข้ารหัสในฐานข้อมูล ไม่เก็บเป็นไฟล์ · migration `2026_12_23_110000_create_user_avatars_table` (test-plan AV1–AV4)
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้ช่วงที่ล้างข้อมูลการลงเวลาไม่นับขาดงาน (เดิมหลังล้าง วันเหล่านั้นกลายเป็นขาดงานทั้งช่วงเพราะขาดงานคำนวณจากการไม่มีการลงเวลา) เพิ่มตาราง ATTENDANCE\_PURGE\_RANGE ในหมวด D (รวมเป็น 40 ตาราง) · ไม่แตะข้อเสนอ จ.1 ข้อ A1 (ยังไม่เพิ่ม `absent` ใน ATTENDANCE) · migration `2026_12_22_150000_create_attendance_purge_ranges_table` (test-plan AP8–AP10)

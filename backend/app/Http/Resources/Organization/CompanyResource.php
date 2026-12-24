@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Organization;
 
+use App\Support\Mail\EmailTheme;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,6 +20,7 @@ class CompanyResource extends JsonResource
             'phone' => $this->phone,
             'email' => $this->email,
             'email_primary_color' => $this->email_primary_color,
+            ...$this->resource->only(EmailTheme::fields()),
             'logo_url' => $this->logo?->url(),
             'employees_count' => (int) ($this->employee_orgs_count ?? $this->employeeOrgs()->count()),
             'created_at' => $this->created_at?->toIso8601String(),

@@ -15,6 +15,12 @@
 {!! $line !!}
 
 @endforeach
-{!! $salutation !!}
+{!! $brand['signature'] ?? $salutation !!}
 
 อีเมลฉบับนี้ส่งจากระบบอัตโนมัติ กรุณาอย่าตอบกลับ
+@foreach ($brand['contact'] as $line)
+{!! $line !!}
+@endforeach
+@if ($brand['footerText'] !== null)
+{!! $brand['footerText'] !!}
+@endif

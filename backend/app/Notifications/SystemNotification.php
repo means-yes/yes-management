@@ -47,7 +47,7 @@ class SystemNotification extends Notification implements ShouldQueue
         }
 
         return $mail->action($this->message->actionLabel, $this->message->url())
-            ->salutation('ขอแสดงความนับถือ ระบบ Yes Web Management');
+            ->salutation('ขอแสดงความนับถือ ระบบ Yes Attendance');
     }
 
     /** ข้อความ Slack · ส่งเข้าช่องของบริษัทมีเฉพาะบรรทัดสรุป */

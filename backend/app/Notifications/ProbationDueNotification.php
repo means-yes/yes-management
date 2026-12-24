@@ -33,11 +33,11 @@ class ProbationDueNotification extends Notification implements ShouldQueue
         $endDate = $this->probation->end_date->format('d/m/Y');
 
         return BrandedMail::for($employee->org?->company)
-            ->subject("แจ้งเตือนครบกำหนด{$stage} {$employee->employee_code}")
+            ->subject("แจ้งเตือนครบกำหนด{$stage} {$employee->employee_code} {$employee->subjectName()}")
             ->greeting('เรียน ฝ่ายบุคคล')
             ->line("พนักงาน {$employee->employee_code} {$employee->displayName()} จะครบกำหนด{$stage} ({$this->probation->days} วัน) ในวันที่ {$endDate}")
             ->line('กรุณาประเมินและบันทึกผลผ่านหรือไม่ผ่านในหน้าทดลองงาน')
             ->action('เปิดหน้าทดลองงาน', rtrim((string) config('app.frontend_url'), '/').'/admin/probation')
-            ->salutation('ขอแสดงความนับถือ ระบบ Yes Web Management');
+            ->salutation('ขอแสดงความนับถือ ระบบ Yes Attendance');
     }
 }

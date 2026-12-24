@@ -119,7 +119,7 @@ class NotificationSettingController extends Controller
         }
 
         try {
-            SlackClient::send($config, $request->user()->email, 'ข้อความทดสอบจากระบบ Yes Web Management');
+            SlackClient::send($config, $request->user()->email, 'ข้อความทดสอบจากระบบ Yes Attendance');
         } catch (SlackException $e) {
             throw new ApiException(422, 'SLACK_SEND_FAILED', self::slackMessage($e->reason));
         }

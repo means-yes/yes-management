@@ -31,12 +31,12 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
         $minutes = (int) config('auth.passwords.users.expire');
 
         return BrandedMail::for($notifiable->employee?->org?->company)
-            ->subject('ตั้งรหัสผ่านใหม่ Yes Web Management')
+            ->subject('ตั้งรหัสผ่านใหม่ Yes Attendance')
             ->greeting('เรียน ผู้ใช้งาน')
             ->line('ระบบได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชีของท่าน')
             ->action('ตั้งรหัสผ่านใหม่', $url)
             ->line("ลิงก์นี้ใช้ได้ครั้งเดียวและหมดอายุใน {$minutes} นาที")
             ->line('หากท่านไม่ได้ขอตั้งรหัสผ่านใหม่ ไม่ต้องดำเนินการใด ๆ รหัสผ่านเดิมยังใช้ได้ตามปกติ')
-            ->salutation('ขอแสดงความนับถือ ระบบ Yes Web Management');
+            ->salutation('ขอแสดงความนับถือ ระบบ Yes Attendance');
     }
 }

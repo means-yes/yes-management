@@ -1,5 +1,6 @@
 import { isDevMockEnabled } from './auth.js'
 import { api, ApiError } from './client.js'
+import { emailThemePayload } from '../config/emailTheme.js'
 
 // ================= Dev Mock Store (ข้อมูลสมมติในหน่วยความจำเท่านั้น) =================
 
@@ -170,7 +171,7 @@ export async function createCompany(payload) {
       address: payload.address.trim(),
       phone: payload.phone.trim(),
       email: payload.email?.trim() || null,
-      email_primary_color: payload.email_primary_color?.trim() || null,
+      ...emailThemePayload(payload),
       logo_url: payload.logo ? URL.createObjectURL(payload.logo) : null,
       employees_count: 0,
     }
@@ -184,7 +185,7 @@ export async function createCompany(payload) {
     fd.append('phone', payload.phone.trim())
     fd.append('address', payload.address.trim())
     if (payload.email?.trim()) fd.append('email', payload.email.trim())
-    if (payload.email_primary_color?.trim()) fd.append('email_primary_color', payload.email_primary_color.trim())
+    for (const [key, value] of Object.entries(emailThemePayload(payload))) if (value) fd.append(key, value)
     fd.append('logo', payload.logo)
     return api.post('/v1/companies', fd)
   }
@@ -220,7 +221,7 @@ export async function updateCompany(id, payload) {
       address: payload.address.trim(),
       phone: payload.phone.trim(),
       email: payload.email?.trim() || null,
-      email_primary_color: payload.email_primary_color?.trim() || null,
+      ...emailThemePayload(payload),
       logo_url: payload.remove_logo
         ? null
         : payload.logo
@@ -239,7 +240,7 @@ export async function updateCompany(id, payload) {
     fd.append('address', payload.address.trim())
     // ส่งค่าว่างไปด้วยเพื่อล้างค่าเดิม เพราะ Backend ถือว่าช่องที่ไม่ส่งมาคือคงค่าเดิม
     fd.append('email', payload.email?.trim() ?? '')
-    fd.append('email_primary_color', payload.email_primary_color?.trim() ?? '')
+    for (const [key, value] of Object.entries(emailThemePayload(payload))) fd.append(key, value ?? '')
     fd.append('logo', payload.logo)
     return api.post(`/v1/companies/${id}`, fd)
   }

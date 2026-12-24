@@ -31,11 +31,11 @@ class InternshipDueNotification extends Notification implements ShouldQueue
         $endDate = $this->employment->internship_end_date->format('d/m/Y');
 
         return BrandedMail::for($employee->org?->company)
-            ->subject("แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code}")
+            ->subject("แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code} {$employee->subjectName()}")
             ->greeting('เรียน ฝ่ายบุคคล')
             ->line("นักศึกษาฝึกงาน {$employee->employee_code} {$employee->displayName()} จะครบกำหนดฝึกงานในวันที่ {$endDate}")
             ->line('กรุณาตรวจสอบและบันทึกสิ้นสุดการจ้างที่หน้ารายชื่อพนักงานเมื่อครบกำหนด หรือแปลงเป็นพนักงานประจำหากได้รับเข้าทำงานต่อ')
             ->action('เปิดหน้ารายชื่อพนักงาน', rtrim((string) config('app.frontend_url'), '/').'/admin/employees')
-            ->salutation('ขอแสดงความนับถือ ระบบ Yes Web Management');
+            ->salutation('ขอแสดงความนับถือ ระบบ Yes Attendance');
     }
 }

@@ -25,10 +25,10 @@ class PasswordChangedNotification extends Notification implements ShouldQueue
     public function toMail(User $notifiable): MailMessage
     {
         return BrandedMail::for($notifiable->employee?->org?->company)
-            ->subject('รหัสผ่านของท่านถูกเปลี่ยนแล้ว Yes Web Management')
+            ->subject('รหัสผ่านของท่านถูกเปลี่ยนแล้ว Yes Attendance')
             ->greeting('เรียน ผู้ใช้งาน')
             ->line("รหัสผ่านของบัญชีท่านถูกเปลี่ยนเมื่อ {$this->changedAt} และระบบได้ออกจากระบบในอุปกรณ์อื่นทั้งหมดแล้ว")
             ->line('หากท่านไม่ได้เปลี่ยนรหัสผ่านเอง กรุณาใช้เมนูลืมรหัสผ่านทันที และแจ้งฝ่ายบุคคล')
-            ->salutation('ขอแสดงความนับถือ ระบบ Yes Web Management');
+            ->salutation('ขอแสดงความนับถือ ระบบ Yes Attendance');
     }
 }

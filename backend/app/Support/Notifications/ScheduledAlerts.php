@@ -131,7 +131,7 @@ class ScheduledAlerts
             $employees = Employee::query()->where('status', Employee::STATUS_ACTIVE)
                 ->whereHas('org', fn (Builder $o) => $o->where('company_id', $companyId))
                 ->whereHas('profile', fn (Builder $p) => $p->whereNotNull('birth_date'))
-                ->with(['profile', 'user'])->get();
+                ->with(['profile', 'user', 'org.position'])->get();
 
             foreach ($employees as $employee) {
                 // ช่วงล่วงหน้าคร่อมสิ้นปีได้ จึงดูวันเกิดทั้งปีนี้และปีหน้า
@@ -145,7 +145,7 @@ class ScheduledAlerts
                 $when = $days === 0 ? 'วันนี้' : "อีก {$days} วัน";
 
                 $sent += Notifier::send(NotificationSetting::BIRTHDAY, $companyId, $users->where('employee_id', '!=', $employee->id), new NotificationMessage(
-                    subject: "{$when}วันเกิด {$employee->displayName()}",
+                    subject: "{$when}วันเกิด {$employee->subjectName()}",
                     summary: "{$when}เป็นวันเกิดของ {$employee->displayName()} (วันที่ {$date->format('d/m')})",
                     details: [],
                     actionLabel: 'เปิดปฏิทิน',

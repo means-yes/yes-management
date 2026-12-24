@@ -3276,7 +3276,7 @@
                 "3"
               ]
             },
-            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · มีไฟล์ต้องส่ง POST แบบ multipart พร้อม _method=PUT · logo เป็น PNG หรือ JPG ไม่เกิน 2 MB · ลบโลโก้ส่ง remove_logo=1 โดยไม่ส่ง logo · ผลลัพธ์มี email_primary_color และ logo_url",
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · มีไฟล์ต้องส่ง POST แบบ multipart พร้อม _method=PUT · logo เป็น PNG หรือ JPG ไม่เกิน 2 MB · ลบโลโก้ส่ง remove_logo=1 โดยไม่ส่ง logo · ผลลัพธ์มี email_primary_color และ logo_url · ช่องปรับแต่งอีเมล email_* ทั้งหมดอยู่ใน feature-summary.md Feature 2 ส่งค่าว่าง = ค่าเริ่มต้น",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -3308,6 +3308,26 @@
                 {
                   "key": "email_primary_color",
                   "value": "#0A7D55",
+                  "type": "text"
+                },
+                {
+                  "key": "email_button_color",
+                  "value": "#E08A00",
+                  "type": "text"
+                },
+                {
+                  "key": "email_header_align",
+                  "value": "left",
+                  "type": "text"
+                },
+                {
+                  "key": "email_button_shape",
+                  "value": "pill",
+                  "type": "text"
+                },
+                {
+                  "key": "email_signature",
+                  "value": "ขอแสดงความนับถือ ฝ่ายบุคคล",
                   "type": "text"
                 },
                 {

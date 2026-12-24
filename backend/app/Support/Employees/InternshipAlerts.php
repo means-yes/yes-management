@@ -88,7 +88,7 @@ final class InternshipAlerts
             }
 
             $sent = Notifier::send(NotificationSetting::INTERNSHIP_DUE, $companyId, $recipients, new NotificationMessage(
-                subject: "แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code}",
+                subject: "แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code} {$employee->subjectName()}",
                 summary: "{$employee->employee_code} {$employee->displayName()} จะครบกำหนดฝึกงานในวันที่ {$employment->internship_end_date->format('d/m/Y')}",
                 details: ['กรุณาบันทึกสิ้นสุดการจ้าง หรือแปลงเป็นพนักงานประจำหากได้รับเข้าทำงานต่อ'],
                 actionLabel: 'เปิดหน้ารายชื่อพนักงาน',

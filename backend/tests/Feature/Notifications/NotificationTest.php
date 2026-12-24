@@ -212,6 +212,45 @@ class NotificationTest extends EmployeeTestCase
         $this->assertSame(['hr'], $this->recipients('request_result'));
     }
 
+    // ---------- NT14 หัวข้ออีเมลมีชื่อ ชื่อเล่น และตำแหน่ง ----------
+
+    public function test_nt14_subject_has_name_nickname_and_position(): void
+    {
+        $this->at('2027-05-10 10:00:00');
+        $employee = $this->createEmployee();
+        $position = $employee->org->position;
+        $position->update(['name' => 'Developer']);
+        $name = $employee->displayName();
+        $who = "{$employee->employee_code} {$name} (มุด) ตำแหน่ง Developer";
+        $leave = fn () => LeaveRequest::create(['employee_id' => $employee->id, 'leave_type_id' => LeaveType::firstOrCreate(['name' => 'ลาป่วย'], ['default_days' => 30, 'team_overlap_ok' => true])->id,
+            'start_date' => '2027-05-12', 'end_date' => '2027-05-12', 'period' => 'full', 'days' => 1, 'paid_days' => 1, 'unpaid_days' => 0, 'reason' => 'x', 'status' => 'pending']);
+        $subject = fn (string $event) => NotificationLog::where('event', $event)->latest('id')->value('subject');
+
+        RequestAlerts::submitted(ApprovalLog::TYPE_LEAVE, $leave()->id);
+        $this->assertSame("ใบลารออนุมัติ {$who}", $subject('pending_approval'));
+
+        // บัญชีที่ตั้งรหัสผ่านแล้วจึงได้รับผลคำขอ
+        $employee->user->forceFill(['password' => 'test-only-password', 'is_active' => true])->save();
+        RequestAlerts::decided(ApprovalLog::TYPE_LEAVE, tap($leave())->update(['status' => 'approved'])->id, ApprovalLog::APPROVE);
+        $this->assertSame("ใบลาได้รับการอนุมัติแล้ว {$who}", $subject('request_result'));
+
+        ScheduledAlerts::birthdays(now());
+        $this->assertSame("อีก 2 วันวันเกิด {$name} (มุด) ตำแหน่ง Developer", $subject('birthday'));
+
+        // อีเมลลาออกสร้างหัวข้อเอง ต้องตรงกับประวัติ
+        $this->as('hr')->postJson("/api/v1/employees/{$employee->id}/resign", ['end_date' => '2027-05-31', 'end_reason' => 'resigned'])->assertStatus(202);
+        Notification::assertSentTo($this->users['sa'], ResignationRequestedNotification::class,
+            fn ($n) => $n->toMail($this->users['sa'])->subject === "คำขอลาออกรออนุมัติ {$who}");
+        $this->assertSame("คำขอลาออกรออนุมัติ {$who}", $subject('pending_approval'));
+
+        // ชื่อตำแหน่งยาวมากต้องไม่เกินคอลัมน์ · ไม่มีชื่อเล่นและตำแหน่งข้ามส่วนนั้น
+        $position->update(['name' => str_repeat('ก', 250)]);
+        $this->assertLessThanOrEqual(183, mb_strlen($employee->fresh()->subjectName()));
+        $employee->org->update(['position_id' => null]);
+        $employee->profile->update(['nickname_th' => null]);
+        $this->assertSame($name, $employee->fresh()->subjectName());
+    }
+
     // ---------- NT7 เตือน check in ----------
 
     public function test_nt7_check_in_reminder_window_and_exclusions(): void

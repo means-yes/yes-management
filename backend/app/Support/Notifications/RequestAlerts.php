@@ -83,7 +83,7 @@ class RequestAlerts
         $label = self::LABELS[$type];
         $isResignation = $type === ApprovalLog::TYPE_RESIGNATION;
         $message = new NotificationMessage(
-            subject: "{$label}รออนุมัติ {$employee->employee_code}",
+            subject: "{$label}รออนุมัติ {$employee->employee_code} {$employee->subjectName()}",
             summary: "มี{$label}ของ {$employee->employee_code} {$employee->displayName()} รอการพิจารณาอนุมัติ",
             details: self::details($request),
             actionLabel: 'เปิดหน้าอนุมัติ',
@@ -144,7 +144,7 @@ class RequestAlerts
         $of = $request instanceof ResignationRequest ? "{$label}ของ {$employee->employee_code} {$employee->displayName()}" : "{$label}ของท่าน";
 
         Notifier::send(NotificationSetting::REQUEST_RESULT, $companyId, Notifier::usable()->whereKey($recipientId)->get(), new NotificationMessage(
-            subject: "{$label}{$result}",
+            subject: "{$label}{$result} {$employee->employee_code} {$employee->subjectName()}",
             summary: "{$of}{$result}",
             details: self::details($request),
             actionLabel: 'ดูรายละเอียด',
