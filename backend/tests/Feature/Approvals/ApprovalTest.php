@@ -55,6 +55,7 @@ class ApprovalTest extends EmployeeTestCase
     {
         return $this->as('emp')->postJson('/api/v1/time-corrections', array_merge([
             'work_date' => '2027-02-26', 'new_check_in' => '09:35', 'new_check_out' => '18:40', 'reason' => 'ลืม check in',
+            'evidence' => UploadedFile::fake()->image('evidence.png'),
         ], $body))->assertCreated()->json('data.id');
     }
 
@@ -210,6 +211,7 @@ class ApprovalTest extends EmployeeTestCase
     public function test_approving_time_correction_updates_attendance_and_late_status(): void
     {
         $id = $this->correction();
+        $this->as('hr')->postJson("/api/v1/approvals/time-corrections/{$id}/approve")->assertOk();
 
         $this->as('sa')->postJson("/api/v1/approvals/time_correction/{$id}/approve")->assertOk()
             ->assertJsonPath('data.status', 'approved')
@@ -224,8 +226,7 @@ class ApprovalTest extends EmployeeTestCase
     public function test_rejecting_time_correction_keeps_attendance(): void
     {
         $id = $this->correction();
-        $this->as('sa')->postJson("/api/v1/approvals/time_correction/{$id}/ask-reason", ['comment' => 'x'])
-            ->assertStatus(422)->assertJsonPath('code', 'ACTION_NOT_SUPPORTED');
+        $this->as('hr')->postJson("/api/v1/approvals/time-corrections/{$id}/approve")->assertOk();
 
         $this->as('sa')->postJson("/api/v1/approvals/time_correction/{$id}/reject", ['comment' => 'ไม่มีหลักฐาน'])->assertOk();
         $this->assertNull(Attendance::sole()->check_in);

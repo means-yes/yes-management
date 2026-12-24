@@ -11,6 +11,7 @@ use App\Models\OfficeLocation;
 use App\Models\SystemSetting;
 use App\Models\TimeCorrection;
 use App\Models\User;
+use App\Support\Approvals\TimeCorrectionFlow;
 use App\Support\AuditTrail;
 use App\Support\Notifications\RequestAlerts;
 use Carbon\CarbonInterface;
@@ -380,7 +381,7 @@ class AttendanceRecorder
     }
 
     /** ยื่นขอแก้เวลา ส่งต่อไปอนุมัติที่ Feature 7 · วันที่ยังไม่มีการลงเวลา ระบบสร้างแถวว่างให้ เพราะ attendance_id ต้องมีค่าตาม ER */
-    public static function requestCorrection(User $user, string $workDate, ?string $newIn, ?string $newOut, string $reason, ?UploadedFile $evidence = null): TimeCorrection
+    public static function requestCorrection(User $user, string $workDate, ?string $newIn, ?string $newOut, string $reason, UploadedFile $evidence): TimeCorrection
     {
         $employee = self::employeeOf($user);
         $date = Carbon::parse($workDate)->startOfDay();
@@ -399,7 +400,7 @@ class AttendanceRecorder
             $attendance = Attendance::where('employee_id', $employee->id)->whereDate('work_date', $date->toDateString())->lockForUpdate()->first()
                 ?? Attendance::create(['employee_id' => $employee->id, 'work_date' => $date->toDateString()]);
 
-            if ($attendance->corrections()->where('status', TimeCorrection::PENDING)->exists()) {
+            if ($attendance->corrections()->whereIn('status', TimeCorrection::OPEN_STATUSES)->exists()) {
                 throw new ApiException(409, 'CORRECTION_PENDING', 'วันนี้มีคำขอแก้เวลาที่รออนุมัติอยู่แล้ว');
             }
 
@@ -416,11 +417,30 @@ class AttendanceRecorder
                 'new_check_out' => $newCheckOut,
                 'reason' => trim($reason),
                 'status' => TimeCorrection::PENDING,
+                'approval_step' => TimeCorrectionFlow::resolve(TimeCorrection::STEP_LEAD, $employee),
             ]);
-            if ($evidence !== null) {
-                CorrectionEvidence::store($correction, $evidence);
+            CorrectionEvidence::store($correction, $evidence);
+
+            RequestAlerts::submitted(ApprovalLog::TYPE_TIME_CORRECTION, $correction->id);
+
+            return $correction;
+        });
+    }
+
+    /** ผู้ยื่นตอบเหตุผลเพิ่มเมื่อผู้อนุมัติขอ (24 ธ.ค. 2569) · คำขอกลับไปรออนุมัติที่ขั้นเดิม แก้ได้เท่ากับใบลา */
+    public static function editCorrectionReason(TimeCorrection $correction, string $reason): TimeCorrection
+    {
+        return DB::transaction(function () use ($correction, $reason) {
+            $correction = TimeCorrection::lockForUpdate()->findOrFail($correction->id);
+            if ($correction->status !== TimeCorrection::NEED_REASON) {
+                throw new ApiException(409, 'CORRECTION_NOT_EDITABLE', 'แก้เหตุผลได้เฉพาะคำขอที่ผู้อนุมัติขอเหตุผลเพิ่ม');
             }
 
+            $correction->update([
+                'reason' => trim($reason),
+                'reason_edit_count' => $correction->reason_edit_count + 1,
+                'status' => TimeCorrection::PENDING,
+            ]);
             RequestAlerts::submitted(ApprovalLog::TYPE_TIME_CORRECTION, $correction->id);
 
             return $correction;

@@ -14,6 +14,7 @@ use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\Approvals\ApprovalService;
 use App\Support\Approvals\InternLeaveFlow;
+use App\Support\Approvals\TimeCorrectionFlow;
 use App\Support\Leave\LeaveService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -25,7 +26,8 @@ use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * กล่องรออนุมัติ (Feature 7) · ตอนนี้มีใบลา (Feature 5) และคำขอแก้เวลา (Feature 4) ซึ่งอนุมัติได้เฉพาะ Super admin
+ * กล่องรออนุมัติของ Super admin (Feature 7) · ใบลา (Feature 5) และคำขอแก้เวลา (Feature 4)
+ * Super admin เห็นคำขอแก้เวลาทุกขั้น แต่ตัดสินได้เฉพาะขั้น 3 · ขั้นของ Lead, HR และ Admin อยู่ที่ TimeCorrectionApprovalController
  * คำขอทรัพย์สิน (HR, Admin, Super admin อนุมัติ) จะเพิ่มเป็น request_type = asset เมื่อทำ Feature 10
  */
 class ApprovalController extends Controller
@@ -37,7 +39,7 @@ class ApprovalController extends Controller
     /** พนักงานของผู้ที่เปิดดู ใช้ตั้ง is_own เพื่อให้หน้าจอซ่อนปุ่มของคำขอตนเอง (ห้ามตัดสินคำขอของตนเอง) */
     protected ?int $viewerEmployeeId = null;
 
-    /** ผู้ที่เปิดดู ใช้ตั้ง can_decide ของใบลา Intern ที่อนุมัติ 2 ขั้น */
+    /** ผู้ที่เปิดดู ใช้ตั้ง can_decide ของใบลา Intern และคำขอแก้เวลาที่อนุมัติหลายขั้น */
     protected ?User $viewer = null;
 
     public function index(Request $request): array
@@ -61,7 +63,7 @@ class ApprovalController extends Controller
         if (($data['type'] ?? ApprovalLog::TYPE_LEAVE) === ApprovalLog::TYPE_LEAVE) {
             $items = $items->merge($this->leaves($actor, $status, $data)->map(fn (LeaveRequest $l) => $this->leaveItem($l)));
         }
-        if (($data['type'] ?? ApprovalLog::TYPE_TIME_CORRECTION) === ApprovalLog::TYPE_TIME_CORRECTION && $status !== 'need_reason') {
+        if (($data['type'] ?? ApprovalLog::TYPE_TIME_CORRECTION) === ApprovalLog::TYPE_TIME_CORRECTION) {
             $items = $items->merge($this->corrections($actor, $status, $data)->map(fn (TimeCorrection $c) => $this->correctionItem($c)));
         }
 
@@ -166,8 +168,7 @@ class ApprovalController extends Controller
         $record = match ($type) {
             ApprovalLog::TYPE_LEAVE => LeaveRequest::with(['employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS), 'leaveType', 'attachments'])
                 ->whereHas('employee', $visible)->find($id),
-            ApprovalLog::TYPE_TIME_CORRECTION => TimeCorrection::with(['attendance.employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS), 'attachments'])
-                ->whereHas('attendance.employee', $visible)->find($id),
+            ApprovalLog::TYPE_TIME_CORRECTION => $this->correctionQuery($actor)->find($id),
             default => null,
         };
 
@@ -196,7 +197,7 @@ class ApprovalController extends Controller
 
     /**
      * เงื่อนไขออกรายงานประจำเดือน (Feature 13 · test-plan A4): คำขอที่ยังเปิดอยู่ทุกประเภทของเดือนที่เลือก (ไม่เลือก = ทุกเดือน)
-     * ไม่ขึ้นกับแท็บประเภทและสถานะที่หน้าจอเลือก เพราะรายงานออกไม่ได้ถ้ายังมีคำขอใดค้าง · ใบลาที่รอพนักงานชี้แจงนับเป็นค้าง
+     * ไม่ขึ้นกับแท็บประเภทและสถานะที่หน้าจอเลือก เพราะรายงานออกไม่ได้ถ้ายังมีคำขอใดค้าง · คำขอที่รอพนักงานชี้แจงนับเป็นค้าง
      *
      * @param  array<string, mixed>  $data
      */
@@ -204,7 +205,7 @@ class ApprovalController extends Controller
     {
         $filters = array_intersect_key($data, array_flip(['company_id', 'month']));
         $leaves = $this->leaves($actor, [LeaveRequest::PENDING, LeaveRequest::NEED_REASON], $filters)->toBase()->map(fn (LeaveRequest $l) => $this->leaveItem($l));
-        $corrections = $this->corrections($actor, [TimeCorrection::PENDING], $filters)->toBase()->map(fn (TimeCorrection $c) => $this->correctionItem($c));
+        $corrections = $this->corrections($actor, TimeCorrection::OPEN_STATUSES, $filters)->toBase()->map(fn (TimeCorrection $c) => $this->correctionItem($c));
         $earlyLeaves = $this->pendingEarlyLeaves($actor, $filters);
         $total = $leaves->count() + $corrections->count() + $earlyLeaves->count();
 
@@ -229,11 +230,18 @@ class ApprovalController extends Controller
         return $companyId !== null ? SystemSetting::forCompany($companyId)?->approval_deadline_days : null;
     }
 
-    /** @param array<string, mixed> $filters @return Collection<int, TimeCorrection> */
-    private function corrections(User $actor, string|array $status, array $filters): Collection
+    /** คำขอแก้เวลาที่ผู้ใช้คนนี้มองเห็น พร้อมข้อมูลที่ correctionItem ใช้ */
+    protected function correctionQuery(User $actor): Builder
     {
-        return TimeCorrection::with(['attendance.employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS), 'attachments'])
-            ->whereHas('attendance.employee', fn (Builder $q) => $q->visibleTo($actor))
+        return TimeCorrection::with(['attendance.employee' => fn ($q) => $q->with(self::EMPLOYEE_RELATIONS), 'attachments',
+            'leadApprover.employee.profile', 'hrApprover.employee.profile'])
+            ->whereHas('attendance.employee', fn (Builder $q) => $q->visibleTo($actor));
+    }
+
+    /** @param array<string, mixed> $filters @return Collection<int, TimeCorrection> */
+    protected function corrections(User $actor, string|array $status, array $filters): Collection
+    {
+        return $this->correctionQuery($actor)
             ->when($status !== 'all', fn (Builder $q) => $q->whereIn('status', (array) $status))
             ->when(isset($filters['company_id']), fn (Builder $q) => $q->whereHas('attendance.employee.org', fn (Builder $o) => $o->where('company_id', $filters['company_id'])))
             ->when(isset($filters['month']), fn (Builder $q) => $q->whereHas('attendance', fn (Builder $a) => $a
@@ -317,16 +325,25 @@ class ApprovalController extends Controller
         ];
     }
 
-    private function correctionItem(TimeCorrection $correction): array
+    protected function correctionItem(TimeCorrection $correction): array
     {
         $attendance = $correction->attendance;
+        $open = in_array($correction->status, TimeCorrection::OPEN_STATUSES, true);
 
         return [
             'type' => ApprovalLog::TYPE_TIME_CORRECTION,
             'id' => $correction->id,
             'employee' => $this->employee($attendance->employee),
             'status' => $correction->status,
-            'is_open' => $correction->status === TimeCorrection::PENDING,
+            'is_open' => $open,
+            // อนุมัติ 3 ขั้น (24 ธ.ค. 2569) · approval_step = lead / hr / sa · can_decide = ผู้เปิดดูตัดสินได้ตอนนี้
+            'approval_step' => $open ? TimeCorrectionFlow::currentStep($correction) : $correction->approval_step,
+            'lead_approver' => $correction->leadApprover?->employee?->labelName() ?? $correction->leadApprover?->email,
+            'lead_approved_at' => $correction->lead_approved_at?->toIso8601String(),
+            'hr_approver' => $correction->hrApprover?->employee?->labelName() ?? $correction->hrApprover?->email,
+            'hr_approved_at' => $correction->hr_approved_at?->toIso8601String(),
+            'can_decide' => $open && $attendance->employee_id !== $this->viewerEmployeeId
+                && $this->viewer !== null && TimeCorrectionFlow::canDecide($correction, $this->viewer),
             'submitted_at' => $correction->created_at?->toIso8601String(),
             'deadline' => ApprovalService::deadline($attendance->work_date, $attendance->employee->org?->company_id),
             'detail' => [
@@ -337,6 +354,7 @@ class ApprovalController extends Controller
                 'new_check_in' => $correction->new_check_in?->toIso8601String(),
                 'new_check_out' => $correction->new_check_out?->toIso8601String(),
                 'reason' => $correction->reason,
+                'reason_edit_count' => $correction->reason_edit_count,
                 'attachments' => $correction->attachments->map(fn (Attachment $a) => ['id' => $a->id, 'name' => $a->original_name])->all(),
             ],
         ];

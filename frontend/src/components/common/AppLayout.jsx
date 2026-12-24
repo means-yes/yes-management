@@ -6,7 +6,7 @@ import {
   getPageMetaByPath,
   ROLES,
 } from '../../config/navigation.js'
-import { approvalsApi, internLeavesApi } from '../../api/approvals.js'
+import { approvalsApi, internLeavesApi, timeCorrectionApprovalsApi } from '../../api/approvals.js'
 import { listAllAssetRequests } from '../../api/assets.js'
 import { listUsers } from '../../api/auth.js'
 import { getAdminDashboard } from '../../api/dashboard.js'
@@ -279,33 +279,36 @@ export default function AppLayout({ title, subtitle, children }) {
           }
         })
       } else {
-        // HR/Admin นับใบลานักศึกษาฝึกงานที่รอตนอนุมัติขั้นที่ 2 รวมด้วย (21 ธ.ค. 2569 · ตรงกับหน้ารออนุมัติ)
+        // HR/Admin นับใบลานักศึกษาฝึกงาน (21 ธ.ค. 2569) และคำขอแก้เวลา (24 ธ.ค. 2569) ที่รอตนอนุมัติขั้นที่ 2 รวมด้วย ตรงกับหน้ารออนุมัติ
         Promise.all([
           listEarlyLeaveApprovals({ status: 'pending' }).catch(() => null),
           listAllAssetRequests({ status: 'pending' }).catch(() => null),
           internLeavesApi.list({ status: 'pending' }).catch(() => null),
-        ]).then(([elRes, assetRes, internRes]) => {
+          timeCorrectionApprovalsApi.list({ status: 'pending' }).catch(() => null),
+        ]).then(([elRes, assetRes, internRes, timeRes]) => {
           if (!active) return
           const earlyPending = elRes?.meta?.pending_count ?? (Array.isArray(elRes?.data) ? elRes.data.length : 0)
           const assetItems = assetRes?.data ?? []
           const assetPending = Array.isArray(assetItems) ? assetItems.length : 0
           const internPending = internRes?.meta?.awaiting_me_count ?? 0
-          if (elRes || assetRes || internRes) {
-            updateNavBadge('/admin/approvals', earlyPending + assetPending + internPending)
+          const timePending = timeRes?.meta?.awaiting_me_count ?? 0
+          if (elRes || assetRes || internRes || timeRes) {
+            updateNavBadge('/admin/approvals', earlyPending + assetPending + internPending + timePending)
             updateNavBadge('/admin/assets', assetPending)
           }
         })
       }
     }
 
-    // Lead: รออนุมัติ = ใบลานักศึกษาฝึกงานในทีมที่ตนเป็นหัวหน้าซึ่งรอตนอนุมัติขั้นที่ 1 (21 ธ.ค. 2569)
+    // Lead: รออนุมัติ = ใบลานักศึกษาฝึกงาน (21 ธ.ค. 2569) + คำขอแก้เวลา (24 ธ.ค. 2569) ในทีมที่ตนเป็นหัวหน้าซึ่งรอตนอนุมัติขั้นที่ 1
     if (role === ROLES.LEAD) {
-      internLeavesApi
-        .list({ status: 'pending' })
-        .then((res) => {
-          if (active) updateNavBadge('/admin/approvals', res?.meta?.awaiting_me_count ?? 0)
-        })
-        .catch(() => {})
+      Promise.all([
+        internLeavesApi.list({ status: 'pending' }).catch(() => null),
+        timeCorrectionApprovalsApi.list({ status: 'pending' }).catch(() => null),
+      ]).then(([internRes, timeRes]) => {
+        if (!active || (!internRes && !timeRes)) return
+        updateNavBadge('/admin/approvals', (internRes?.meta?.awaiting_me_count ?? 0) + (timeRes?.meta?.awaiting_me_count ?? 0))
+      })
     }
 
     return () => {

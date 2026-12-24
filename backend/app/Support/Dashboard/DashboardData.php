@@ -482,7 +482,7 @@ class DashboardData
     {
         $items = [];
 
-        // ใบลาและคำขอแก้เวลาอนุมัติได้เฉพาะ Super admin (ใบที่ถูกขอเหตุผลรอพนักงานแก้ จึงไม่นับ)
+        // ใบลาและคำขอแก้เวลาที่ Super admin ต้องให้ครบก่อนออกรายงาน นับทุกขั้นอนุมัติ (คำขอที่ถูกขอเหตุผลรอพนักงานแก้ จึงไม่นับ)
         if ($actor->isSuperAdmin()) {
             $leaves = LeaveRequest::whereIn('employee_id', $employeeIds)->where('status', LeaveRequest::PENDING)->count();
             $corrections = TimeCorrection::where('status', TimeCorrection::PENDING)

@@ -8946,7 +8946,7 @@
                 "time-corrections"
               ]
             },
-            "description": "ทุก role · กรอกเวลาเข้าหรือออกอย่างน้อย 1 ช่อง (HH:MM) · ขอแก้วันในอนาคตหรือเวลาในอนาคตไม่ได้ · วันที่ยังไม่มีการลงเวลา ระบบสร้างแถว ATTENDANCE ว่างให้ · 409 CORRECTION_PENDING เมื่อมีคำขอรออนุมัติของวันนั้นอยู่แล้ว · evidence = รูปหลักฐาน 1 รูป ไม่บังคับ (ไม่แนบรูปส่งเป็น JSON ได้) · ตอบ 201 พร้อม attachments [{ id, name }]",
+            "description": "ทุก role · กรอกเวลาเข้าหรือออกอย่างน้อย 1 ช่อง (HH:MM) · ขอแก้วันในอนาคตหรือเวลาในอนาคตไม่ได้ · วันที่ยังไม่มีการลงเวลา ระบบสร้างแถว ATTENDANCE ว่างให้ · 409 CORRECTION_PENDING เมื่อมีคำขอรออนุมัติของวันนั้นอยู่แล้ว · evidence = รูปหลักฐาน 1 รูป บังคับแนบ (422 VALIDATION_FAILED · 24 ธ.ค. 2569) · ตอบ 201 พร้อม attachments [{ id, name }], approval_step (lead / hr / sa) และ can_cancel",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -8975,7 +8975,7 @@
                   "key": "evidence",
                   "type": "file",
                   "src": "",
-                  "description": "รูปหลักฐาน JPG หรือ PNG ไม่เกิน 5 MB (ไม่บังคับ)"
+                  "description": "รูปหลักฐาน JPG หรือ PNG ไม่เกิน 5 MB (บังคับ)"
                 }
               ]
             }
@@ -9016,7 +9016,31 @@
                 "1"
               ]
             },
-            "description": "เจ้าของคำขอ · เฉพาะสถานะ pending (409 CORRECTION_ALREADY_DECIDED) · ลบคำขอและแถวลงเวลาว่างของคำขอนั้น · คำขอของคนอื่นได้ 404"
+            "description": "เจ้าของคำขอ · เฉพาะคำขอที่ยังไม่มีผู้พิจารณาขั้นใด (can_cancel = true · มิฉะนั้น 409 CORRECTION_ALREADY_DECIDED) · ลบคำขอและแถวลงเวลาว่างของคำขอนั้น · คำขอของคนอื่นได้ 404"
+          },
+          "response": []
+        },
+        {
+          "name": "แก้เหตุผลคำขอแก้เวลา",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/time-corrections/1/reason",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "time-corrections", "1", "reason"]
+            },
+            "description": "เจ้าของคำขอ · เฉพาะสถานะ need_reason (สถานะอื่น 409 CORRECTION_NOT_EDITABLE) · แก้ได้ 1 ครั้งต่อคำขอ แล้วกลับเป็น pending ที่ขั้นเดิม · คำขอของคนอื่นได้ 404 (24 ธ.ค. 2569)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"ประชุมกับลูกค้าช่วงเช้า จึงลืมบันทึก check in\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
           },
           "response": []
         },
@@ -9460,6 +9484,30 @@
           "response": []
         },
         {
+          "name": "แนบใบรับรองแพทย์ภายหลัง",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/leaves/1/attachments",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "leaves", "1", "attachments"]
+            },
+            "description": "เจ้าของใบลา · สถานะ pending, need_reason หรือ approved ที่ยังไม่มีไฟล์แนบ (มิฉะนั้น 409 LEAVE_CANNOT_ATTACH) · 1 ใบแนบได้ 1 ไฟล์ · ใบของคนอื่นได้ 404 LEAVE_NOT_FOUND (24 ธ.ค. 2569)",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "medical_cert", "type": "file", "src": "", "description": "PDF, JPG หรือ PNG ไม่เกิน 5 MB (บังคับ)" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
           "name": "การลาของเพื่อนร่วมทีม",
           "request": {
             "method": "GET",
@@ -9848,7 +9896,7 @@
                 "1"
               ]
             },
-            "description": "Super admin · type = leave หรือ time_correction · เพิ่ม history: [{ id, action (approve / reject / ask_reason), comment, actor, acted_at }] · ไม่พบได้ 404 REQUEST_NOT_FOUND"
+            "description": "Super admin · type = leave หรือ time_correction (มี approval_step, lead_approver, hr_approver, can_decide · 24 ธ.ค. 2569) · เพิ่ม history: [{ id, action (approve / reject / ask_reason), comment, actor, acted_at }] · ไม่พบได้ 404 REQUEST_NOT_FOUND"
           },
           "response": []
         },
@@ -9986,7 +10034,7 @@
                 "ask-reason"
               ]
             },
-            "description": "Super admin · เฉพาะใบลาสถานะ pending (แก้เวลาได้ 422 ACTION_NOT_SUPPORTED) · ต้องมีความเห็น · สถานะเป็น need_reason · พนักงานแก้เหตุผลครบแล้วได้ 409 REASON_EDIT_LIMIT_REACHED",
+            "description": "Super admin · type = leave หรือ time_correction (แก้เวลาเฉพาะขั้น sa · 24 ธ.ค. 2569) · เฉพาะสถานะ pending · ต้องมีความเห็น · สถานะเป็น need_reason · พนักงานแก้เหตุผลครบแล้วได้ 409 REASON_EDIT_LIMIT_REACHED",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"comment\": \"กรุณาระบุรายละเอียดธุระเพิ่มเติม\"\n}",
@@ -10293,6 +10341,138 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"comment\": \"ขอเอกสารจากมหาวิทยาลัย\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "คำขอแก้เวลา (Lead, HR, Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/time-corrections?status=pending&awaiting_me=1&company_id=&month=2027-03",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "time-corrections"],
+              "query": [
+                { "key": "status", "value": "pending" },
+                { "key": "awaiting_me", "value": "1" },
+                { "key": "company_id", "value": "" },
+                { "key": "month", "value": "2027-03" }
+              ]
+            },
+            "description": "SA, Admin, HR, Lead (Employee และ Intern 403) · Lead เห็นเฉพาะทีมที่ตนเป็นหัวหน้า · HR และ Admin เห็นบริษัทตน · status = pending (ค่าเริ่มต้น) / need_reason / approved / rejected / all · awaiting_me ค่าเริ่มต้น true เมื่อ status = pending · meta = { total, awaiting_me_count, server_date } · แต่ละแถวรูปแบบเดียวกับกล่อง /approvals และมี approval_step (lead / hr / sa), lead_approver, hr_approver, can_decide (24 ธ.ค. 2569)"
+          },
+          "response": []
+        },
+        {
+          "name": "ดูคำขอแก้เวลา (Lead, HR, Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/time-corrections/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "time-corrections", "1"]
+            },
+            "description": "SA, Admin, HR, Lead · นอกทีมหรือนอกบริษัท 404 REQUEST_NOT_FOUND · มี history จาก APPROVAL_LOG ทุกขั้น (24 ธ.ค. 2569)"
+          },
+          "response": []
+        },
+        {
+          "name": "รูปหลักฐานคำขอแก้เวลา (Lead, HR, Admin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/time-corrections/attachments/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "time-corrections", "attachments", "1"]
+            },
+            "description": "SA, Admin, HR, Lead ตามขอบเขตเดียวกับรายการ · ไฟล์ของใบลาหรือนอกขอบเขต 404 · Cache-Control: no-store (24 ธ.ค. 2569)"
+          },
+          "response": []
+        },
+        {
+          "name": "อนุมัติคำขอแก้เวลาตามขั้น",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/time-corrections/1/approve",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "time-corrections", "1", "approve"]
+            },
+            "description": "ขั้น lead: หัวหน้าทีมของผู้ยื่น → ขั้น hr: HR / Admin บริษัทเดียวกัน → ขั้น sa: Super admin → approved และเปลี่ยนเวลาใน ATTENDANCE · ขั้น 1 และ 2 สถานะยัง pending · ขั้นที่ไม่มีผู้อนุมัติถูกข้าม · ไม่ใช่ผู้อนุมัติของขั้น 403 NOT_CURRENT_APPROVER · คำขอของตนเอง 403 CANNOT_DECIDE_SELF · ตัดสินแล้ว 409 REQUEST_ALREADY_DECIDED (24 ธ.ค. 2569)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ปฏิเสธคำขอแก้เวลาตามขั้น",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/time-corrections/1/reject",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "time-corrections", "1", "reject"]
+            },
+            "description": "ผู้อนุมัติของขั้นปัจจุบัน · comment บังคับ (422) · ปฏิเสธขั้นใดจบที่ rejected · ความเห็นแสดงที่ approver_comment ใน GET /time-corrections (24 ธ.ค. 2569)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"หลักฐานไม่ชัดเจน\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "ขอเหตุผลเพิ่มคำขอแก้เวลาตามขั้น",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/time-corrections/1/ask-reason",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "time-corrections", "1", "ask-reason"]
+            },
+            "description": "ผู้อนุมัติของขั้นปัจจุบัน · comment บังคับ · status = need_reason · พนักงานแก้เหตุผลแล้วกลับเป็น pending ที่ขั้นเดิม · แก้เหตุผลครบ 1 ครั้งแล้วได้ 409 REASON_EDIT_LIMIT_REACHED (24 ธ.ค. 2569)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"comment\": \"ขอทราบสถานที่ประชุม\"\n}",
               "options": { "raw": { "language": "json" } }
             }
           },

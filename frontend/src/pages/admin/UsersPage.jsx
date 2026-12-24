@@ -676,27 +676,27 @@ export default function UsersPage() {
       position_equivalent: 'Executive / CEO',
       scope: 'All Companies',
       permissions_summary:
-        'Manage organization, system settings, assign Admin/Super Admin roles, approve all leave, time correction, and asset requests',
+        'Manage organization, system settings, assign Admin/Super Admin roles, approve all leave and asset requests, approve time correction requests (Step 3)',
     },
     ADMIN: {
       position_equivalent: 'Director',
       scope: 'Assigned Company Only',
       permissions_summary:
-        'Manage employees, assign Employee/Lead roles, activate/deactivate accounts, approve asset requests, view Dashboard and export reports for own company',
+        'Manage employees, assign Employee/Lead roles, activate/deactivate accounts, approve asset requests, approve time correction requests (Step 2), view Dashboard and export reports for own company',
     },
     // แปลจาก RoleCatalog::table() ของ Backend (role HR)
     HR: {
       position_equivalent: 'Manager',
       scope: 'Assigned Company Only',
       permissions_summary:
-        'Manage employees, leave quotas, probation, holidays, assets and notifications · Create accounts, change roles and activate/deactivate accounts for Employee and Lead only · Approve asset requests',
+        'Manage employees, leave quotas, probation, holidays, assets and notifications · Create accounts, change roles and activate/deactivate accounts for Employee and Lead only · Approve asset requests · Approve time correction requests (Step 2)',
     },
-    // Lead อนุมัติคำขอไม่ได้ (CLAUDE.md และ RoleCatalog) · แปลให้ตรงสิทธิ์จริง
+    // Lead อนุมัติได้เฉพาะขั้นที่ 1 ของใบลา Intern และคำขอแก้เวลา (CLAUDE.md และ RoleCatalog) · แปลให้ตรงสิทธิ์จริง
     LEAD: {
       position_equivalent: 'Team Lead',
       scope: 'Own Data and Own Team',
       permissions_summary:
-        'Everything an Employee can do · View own team attendance, leave and Dashboard · Approve intern leave requests (Step 1)',
+        'Everything an Employee can do · View own team attendance, leave and Dashboard · Approve intern leave and time correction requests (Step 1)',
     },
     // ชื่อ role ในฐานข้อมูลเป็น "Employee (พนักงาน)" จึงใช้ชื่อภาษาอังกฤษแทนเมื่ออยู่หน้าภาษาอังกฤษ
     EMP: {

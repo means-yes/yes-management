@@ -20,8 +20,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * อนุมัติ ปฏิเสธ และขอเหตุผลเพิ่ม (Feature 7) · ทุกการดำเนินการบันทึกลง APPROVAL_LOG (test-plan A3)
- * ใบลาและคำขอแก้เวลาอนุมัติได้เฉพาะ Super admin (ตรวจที่ route · test-plan A1) และห้ามตัดสินคำขอของตนเอง
- * ยกเว้นใบลาของ Intern ที่อนุมัติ 2 ขั้น Lead → HR (InternLeaveFlow · ตรวจผู้อนุมัติของขั้นที่นี่ ไม่พึ่ง route อย่างเดียว)
+ * ใบลาทั่วไปอนุมัติได้เฉพาะ Super admin (ตรวจที่ route · test-plan A1) และห้ามตัดสินคำขอของตนเอง
+ * คำขอหลายขั้นตรวจผู้อนุมัติของขั้นที่นี่ ไม่พึ่ง route อย่างเดียว: ใบลาของ Intern Lead → HR (InternLeaveFlow)
+ * และคำขอแก้เวลา Lead → HR / Admin → Super admin (TimeCorrectionFlow)
  */
 class ApprovalService
 {
@@ -77,31 +78,54 @@ class ApprovalService
 
     public static function decideCorrection(TimeCorrection $correction, string $action, ?string $comment, User $actor): TimeCorrection
     {
-        if ($action === ApprovalLog::ASK_REASON) {
-            // TIME_CORRECTION.status มีเพียง pending / approved / rejected ตาม ER
-            throw new ApiException(422, 'ACTION_NOT_SUPPORTED', 'คำขอแก้เวลาไม่มีขั้นขอเหตุผลเพิ่ม กรุณาอนุมัติหรือปฏิเสธ');
-        }
-
         return DB::transaction(function () use ($correction, $action, $comment, $actor) {
-            $correction = TimeCorrection::with('attendance')->lockForUpdate()->findOrFail($correction->id);
+            $correction = TimeCorrection::with('attendance.employee')->lockForUpdate()->findOrFail($correction->id);
             self::ensureNotSelf($correction->attendance->employee_id, $actor);
 
-            if ($correction->status !== TimeCorrection::PENDING) {
+            $allowed = $action === ApprovalLog::REJECT ? TimeCorrection::OPEN_STATUSES : [TimeCorrection::PENDING];
+            if (! in_array($correction->status, $allowed, true)) {
                 throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'คำขอนี้ไม่อยู่ในสถานะที่ดำเนินการได้แล้ว');
             }
 
-            if ($action === ApprovalLog::APPROVE) {
-                self::applyCorrection($correction);
+            // 3 ขั้น Lead → HR / Admin → Super admin (24 ธ.ค. 2569): ตัดสินได้เฉพาะผู้อนุมัติของขั้นปัจจุบัน
+            $step = TimeCorrectionFlow::currentStep($correction);
+            if (! TimeCorrectionFlow::canDecide($correction, $actor)) {
+                throw new ApiException(403, 'NOT_CURRENT_APPROVER', match ($step) {
+                    TimeCorrection::STEP_LEAD => 'คำขอนี้รอหัวหน้าทีมของพนักงานอนุมัติก่อน ท่านจึงยังดำเนินการไม่ได้',
+                    TimeCorrection::STEP_HR => 'คำขอนี้รอฝ่ายบุคคลของบริษัทอนุมัติ ท่านจึงดำเนินการไม่ได้',
+                    default => 'คำขอนี้รอประธานเจ้าหน้าที่บริหารอนุมัติ ท่านจึงดำเนินการไม่ได้',
+                });
             }
-            $correction->update([
-                'status' => $action === ApprovalLog::APPROVE ? TimeCorrection::APPROVED : TimeCorrection::REJECTED,
-                'approver_id' => $actor->id,
-            ]);
+            $correction->fill(['approval_step' => $step]);
+
+            match ($action) {
+                ApprovalLog::APPROVE => self::approveCorrection($correction, $step, $actor),
+                ApprovalLog::REJECT => $correction->update(['status' => TimeCorrection::REJECTED, 'approver_id' => $actor->id]),
+                ApprovalLog::ASK_REASON => self::askReason($correction),
+            };
 
             self::log($actor, ApprovalLog::TYPE_TIME_CORRECTION, $correction->id, $action, $comment);
 
             return $correction;
         });
+    }
+
+    /** อนุมัติขั้น 1 และ 2 = ส่งต่อขั้นถัดไปที่มีผู้อนุมัติ โดยยังไม่เปลี่ยนเวลา · ขั้น Super admin จึงใช้เวลาที่ขอแก้กับ ATTENDANCE */
+    private static function approveCorrection(TimeCorrection $correction, string $step, User $actor): void
+    {
+        if ($step === TimeCorrection::STEP_SA) {
+            self::applyCorrection($correction);
+            $correction->update(['status' => TimeCorrection::APPROVED, 'approver_id' => $actor->id]);
+
+            return;
+        }
+
+        $next = $step === TimeCorrection::STEP_LEAD ? TimeCorrection::STEP_HR : TimeCorrection::STEP_SA;
+        $correction->update([
+            'approval_step' => TimeCorrectionFlow::resolve($next, $correction->attendance->employee),
+            "{$step}_approver_id" => $actor->id,
+            "{$step}_approved_at" => now(),
+        ]);
     }
 
     /** อนุมัติแล้วหักโควตาของปีที่เริ่มลา · ตรวจคงเหลืออีกครั้ง เพราะ HR อาจปรับยอดหลังยื่น */
@@ -135,12 +159,12 @@ class ApprovalService
     }
 
     /** ขอเหตุผลเพิ่มได้เมื่อพนักงานยังมีสิทธิ์แก้เหตุผล มิฉะนั้นพนักงานจะแก้ไม่ได้และคำขอค้าง */
-    private static function askReason(LeaveRequest $leave): void
+    private static function askReason(LeaveRequest|TimeCorrection $request): void
     {
-        if ($leave->reason_edit_count >= LeaveRequest::REASON_EDIT_LIMIT) {
+        if ($request->reason_edit_count >= LeaveRequest::REASON_EDIT_LIMIT) {
             throw new ApiException(409, 'REASON_EDIT_LIMIT_REACHED', 'พนักงานแก้เหตุผลครบจำนวนครั้งแล้ว กรุณาอนุมัติหรือปฏิเสธ');
         }
-        $leave->update(['status' => LeaveRequest::NEED_REASON]);
+        $request->update(['status' => $request::NEED_REASON]);
     }
 
     /** ใช้เวลาที่ขอแก้กับ ATTENDANCE และคำนวณสถานะสายใหม่จากกติกาปัจจุบัน */

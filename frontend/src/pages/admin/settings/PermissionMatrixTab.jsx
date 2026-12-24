@@ -58,6 +58,18 @@ function buildPermissionRows(t) {
       EMP: { variant: 'neutral', label: t('settings.permLabelDenied') },
       INTERN: { variant: 'neutral', label: t('settings.permLabelDenied') },
     },
+    // คำขอแก้เวลา 3 ขั้น: Lead ของทีม → HR / Admin → Super admin (24 ธ.ค. 2569)
+    {
+      id: 'approve_time_correction',
+      module: t('settings.permRowApproveTimeModule'),
+      desc: t('settings.permRowApproveTimeDesc'),
+      SA: { variant: 'success', label: t('settings.permLabelStep', { step: 3 }) },
+      ADMIN: { variant: 'success', label: t('settings.permLabelStep', { step: 2 }) },
+      HR: { variant: 'success', label: t('settings.permLabelStep', { step: 2 }) },
+      LEAD: { variant: 'success', label: t('settings.permLabelStep', { step: 1 }) },
+      EMP: { variant: 'neutral', label: t('settings.permLabelDenied') },
+      INTERN: { variant: 'neutral', label: t('settings.permLabelDenied') },
+    },
     {
       id: 'approve_asset',
       module: t('settings.permRowApproveAssetModule'),

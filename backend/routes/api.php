@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Accounts\AvatarController;
 use App\Http\Controllers\Api\V1\Accounts\RoleController;
 use App\Http\Controllers\Api\V1\Approvals\ApprovalController;
 use App\Http\Controllers\Api\V1\Approvals\InternLeaveApprovalController;
+use App\Http\Controllers\Api\V1\Approvals\TimeCorrectionApprovalController;
 use App\Http\Controllers\Api\V1\Assets\AssetController;
 use App\Http\Controllers\Api\V1\Assets\AssetRequestController;
 use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
@@ -163,6 +164,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/team/leaves', [LeaveController::class, 'team'])->name('team.leaves');
         Route::post('/leaves', [LeaveController::class, 'store'])->middleware('throttle:20,1')->name('leaves.store');
         Route::patch('/leaves/{leave}/reason', [LeaveController::class, 'updateReason'])->whereNumber('leave')->name('leaves.reason');
+        // แนบใบรับรองแพทย์ภายหลัง (24 ธ.ค. 2569) · เฉพาะใบลาของตนเองที่ยังไม่มีไฟล์
+        Route::post('/leaves/{leave}/attachments', [LeaveController::class, 'attach'])->whereNumber('leave')->middleware('throttle:20,1')->name('leaves.attachments');
         Route::post('/leaves/{leave}/cancel', [LeaveController::class, 'cancel'])->whereNumber('leave')->name('leaves.cancel');
     });
 
@@ -193,6 +196,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/attendances/check-out', [AttendanceController::class, 'checkOut'])->middleware('throttle:20,1')->name('attendances.check-out');
         Route::get('/time-corrections', [TimeCorrectionController::class, 'index'])->name('time-corrections.index');
         Route::post('/time-corrections', [TimeCorrectionController::class, 'store'])->name('time-corrections.store');
+        Route::patch('/time-corrections/{correction}/reason', [TimeCorrectionController::class, 'updateReason'])->whereNumber('correction')->name('time-corrections.reason');
         Route::delete('/time-corrections/{correction}', [TimeCorrectionController::class, 'destroy'])->whereNumber('correction')->name('time-corrections.destroy');
         // คำขอออกก่อนเวลาของตนเอง (16 ธ.ค. 2569) · ยื่นล่วงหน้าหรือย้อนหลังได้
         Route::get('/early-leave-requests', [EarlyLeaveRequestController::class, 'index'])->name('early-leave-requests.index');
@@ -231,7 +235,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/attendances/test', [AttendanceController::class, 'test'])->middleware('throttle:30,1')->name('attendances.test');
     });
 
-    // Feature 7 · กล่องรออนุมัติ: ใบลาและคำขอแก้เวลาอนุมัติได้เฉพาะ Super admin (test-plan A1)
+    // Feature 7 · กล่องรออนุมัติของ Super admin: ใบลา และคำขอแก้เวลาซึ่ง Super admin ตัดสินขั้น 3 (test-plan A1, TF1)
     // คำขอทรัพย์สิน (Feature 10) อนุมัติได้ทั้ง HR, Admin และ SA จึงแยก route ไว้ที่ /approvals/asset ในกลุ่ม Feature 10
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->prefix('approvals')->name('approvals.')->group(function () {
         $type = 'leave|time_correction';
@@ -252,6 +256,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/{id}/approve', [InternLeaveApprovalController::class, 'approveIntern'])->whereNumber('id')->name('approve');
         Route::post('/{id}/reject', [InternLeaveApprovalController::class, 'rejectIntern'])->whereNumber('id')->name('reject');
         Route::post('/{id}/ask-reason', [InternLeaveApprovalController::class, 'askReasonIntern'])->whereNumber('id')->name('ask-reason');
+    });
+
+    // Feature 7 · คำขอแก้เวลา อนุมัติ 3 ขั้น Lead ของทีม → HR / Admin → Super admin (ผู้ใช้สั่ง 24 ธ.ค. 2569)
+    // Super admin ตัดสินขั้น 3 ผ่าน /approvals/time_correction · ผู้ตัดสินของแต่ละขั้นตรวจใน ApprovalService (TimeCorrectionFlow)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD'])->prefix('approvals/time-corrections')->name('approvals.time-corrections.')->group(function () {
+        Route::get('/', [TimeCorrectionApprovalController::class, 'index'])->name('index');
+        Route::get('/attachments/{attachment}', [TimeCorrectionApprovalController::class, 'attachment'])->whereNumber('attachment')->name('attachment');
+        Route::get('/{id}', [TimeCorrectionApprovalController::class, 'showCorrection'])->whereNumber('id')->name('show');
+        Route::post('/{id}/approve', [TimeCorrectionApprovalController::class, 'approveCorrection'])->whereNumber('id')->name('approve');
+        Route::post('/{id}/reject', [TimeCorrectionApprovalController::class, 'rejectCorrection'])->whereNumber('id')->name('reject');
+        Route::post('/{id}/ask-reason', [TimeCorrectionApprovalController::class, 'askReasonCorrection'])->whereNumber('id')->name('ask-reason');
     });
 
     // Feature 8 · ทดลองงาน: SA, ADMIN, HR ดูรายการและบันทึกผล (Admin และ HR เฉพาะบริษัทตน ตรวจใน Probation::visibleTo)

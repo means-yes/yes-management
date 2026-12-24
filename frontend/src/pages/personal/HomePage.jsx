@@ -69,10 +69,16 @@ function personalActionText(item, t) {
         subtitle: t('home.actions.awaitingReview'),
         badge: t('home.actions.requestsCount', { count: p.count }),
       }
+    case 'time_correction_need_reason':
+      return {
+        title: t('home.actions.timeCorrectionNeedReasonTitle'),
+        subtitle: formatDate(p.work_date),
+        badge: t('home.actions.actionRequired'),
+      }
     case 'time_correction_pending':
       return {
         title: t('home.actions.timeCorrectionPendingTitle'),
-        subtitle: t('home.actions.awaitingReview'),
+        subtitle: t('home.actions.awaitingApprover'),
         badge: t('home.actions.itemsCount', { count: p.count }),
       }
     case 'early_leave_pending':
