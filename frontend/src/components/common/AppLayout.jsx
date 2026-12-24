@@ -428,7 +428,8 @@ export default function AppLayout({ title, subtitle, children }) {
     )
   }
 
-  const bottomNavItems = isMgmtRole
+  const showApprovalsInBottomNav = isMgmtRole || role === ROLES.LEAD
+  const bottomNavItems = showApprovalsInBottomNav
     ? [
         { path: '/leave', label: t('nav.bottom.leave'), icon: 'file', mode: 'personal' },
         { path: '/my-assets', label: t('nav.bottom.assets'), icon: 'monitor', mode: 'personal' },

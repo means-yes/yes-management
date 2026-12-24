@@ -14,6 +14,7 @@ import {
 import { listLeaveTypes } from '../../api/settings.js'
 import { ConfirmDialog, DataTable, ErrorMessage, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import EditLeaveReasonModal from '../../components/leave/EditLeaveReasonModal.jsx'
+import UploadMedicalCertModal from '../../components/leave/UploadMedicalCertModal.jsx'
 import LeavePolicyModal from '../../components/leave/LeavePolicyModal.jsx'
 import LeaveQuotaCards from '../../components/leave/LeaveQuotaCards.jsx'
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
@@ -79,6 +80,7 @@ export default function LeavePage() {
   const [formDraft, setFormDraft] = useState(null)
 
   const [editingLeave, setEditingLeave] = useState(null)
+  const [attachingLeave, setAttachingLeave] = useState(null)
   const [cancellingLeave, setCancellingLeave] = useState(null)
   const [cancelLoading, setCancelLoading] = useState(false)
   const [actionBanner, setActionBanner] = useState('')
@@ -190,6 +192,13 @@ export default function LeavePage() {
   function handleReasonSaved(_updated, message) {
     setEditingLeave(null)
     setActionBanner(message || t('leave.page.reasonSavedFallback'))
+    setLeavesLoading(true)
+    setLeavesReloadTick((tick) => tick + 1)
+  }
+
+  function handleMedCertUploaded(_updated, message) {
+    setAttachingLeave(null)
+    setActionBanner(message || t('leave.medCertModal.savedFallback'))
     setLeavesLoading(true)
     setLeavesReloadTick((tick) => tick + 1)
   }
@@ -306,13 +315,24 @@ export default function LeavePage() {
         render: (row) => {
           const canEditReason =
             row.status === 'need_reason' && Number(row.edit_count || 0) < reasonEditLimit
+          const hasAttachment = Boolean(
+            row.has_attachment || (Array.isArray(row.attachments) && row.attachments.length > 0),
+          )
+          const leaveTypeRule = leaveTypes.find((lt) => Number(lt.id) === Number(row.leave_type_id))
+          const isSickLeave =
+            /ป่วย|sick/i.test(String(row.leave_type_name || '')) ||
+            Number(leaveTypeRule?.cert_required_days || 0) > 0
+          const canAttachMedCert =
+            isSickLeave &&
+            !hasAttachment &&
+            !['cancelled', 'rejected'].includes(row.status)
           const canCancel =
             LEAVE_CANCEL_ENABLED && (row.status === 'pending' || row.status === 'need_reason')
           const canRequestFullDay =
             row.period !== 'full' &&
             (row.status === 'rejected' || REPLACEABLE_STATUSES.includes(row.status))
 
-          if (!canEditReason && !canCancel && !canRequestFullDay) {
+          if (!canEditReason && !canAttachMedCert && !canCancel && !canRequestFullDay) {
             return <span className="lq-sub-note">-</span>
           }
 
@@ -325,6 +345,15 @@ export default function LeavePage() {
                   onClick={() => setEditingLeave(row)}
                 >
                   {t('leave.page.editReasonBtn')}
+                </button>
+              )}
+              {canAttachMedCert && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm lq-action-btn"
+                  onClick={() => setAttachingLeave(row)}
+                >
+                  {t('leave.page.attachMedCertBtn')}
                 </button>
               )}
               {canRequestFullDay && (
@@ -350,7 +379,7 @@ export default function LeavePage() {
         },
       },
     ],
-    [reasonEditLimit, handlePrefillFullDay, t],
+    [reasonEditLimit, handlePrefillFullDay, leaveTypes, t],
   )
 
   return (
@@ -521,6 +550,13 @@ export default function LeavePage() {
         reasonEditLimit={reasonEditLimit}
         onClose={() => setEditingLeave(null)}
         onSaved={handleReasonSaved}
+      />
+
+      <UploadMedicalCertModal
+        open={Boolean(attachingLeave)}
+        leave={attachingLeave}
+        onClose={() => setAttachingLeave(null)}
+        onUploaded={handleMedCertUploaded}
       />
 
       <ConfirmDialog
