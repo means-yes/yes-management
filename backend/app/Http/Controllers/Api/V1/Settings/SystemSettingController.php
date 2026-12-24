@@ -8,6 +8,7 @@ use App\Http\Resources\Settings\SystemSettingResource;
 use App\Models\Company;
 use App\Models\SystemSetting;
 use App\Support\AuditTrail;
+use Database\Seeders\SettingsSeeder;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 
@@ -17,9 +18,17 @@ use Illuminate\Support\Facades\DB;
  */
 class SystemSettingController extends Controller
 {
+    /**
+     * meta.template = กติกาเริ่มต้นจาก SettingsSeeder ให้หน้าจอเติมในช่องที่ยังว่าง (ผู้ใช้สั่ง 24 ธ.ค. 2569 · test-plan S5)
+     * data ยังเป็นค่าจริงในฐานข้อมูลเสมอ (null = ยังไม่ตั้ง) เพราะหน้าอื่นใช้ข้อมูลชุดเดียวกันนี้
+     */
     public function index(): AnonymousResourceCollection
     {
-        return SystemSettingResource::collection(Company::query()->with('systemSetting')->orderBy('id')->get());
+        return SystemSettingResource::collection(Company::query()->with('systemSetting')->orderBy('id')->get())
+            ->additional(['meta' => ['template' => array_map(
+                fn ($value) => is_string($value) ? substr($value, 0, 5) : $value,
+                SettingsSeeder::RULE_DEFAULTS,
+            )]]);
     }
 
     /** บันทึกกติกาของบริษัท ถ้าบริษัทยังไม่มีชุดค่า (เช่นบริษัทที่เพิ่มใหม่) จะสร้างให้ */

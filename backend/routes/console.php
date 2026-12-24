@@ -55,3 +55,7 @@ Artisan::command('resignations:complete', function () {
 })->purpose('บันทึกลาออกและปิดบัญชีของคำขอลาออกที่อนุมัติแล้วและพ้นวันที่มีผล');
 
 Schedule::command('resignations:complete')->everyMinute()->withoutOverlapping();
+
+// อีเมลทั้งระบบส่งผ่าน queue: ส่งงานที่ค้างทุกนาที เพื่อให้อีเมลยังออกแม้ queue worker ของเซิร์ฟเวอร์หยุด เช่น หลัง queue:restart ตอน deploy (24 ธ.ค. 2569 · test-plan QW1, QW2)
+// ทำงานคู่กับ worker ปกติได้ เพราะ queue แบบ database ล็อกงานทีละตัว · runInBackground เพื่อไม่ให้ SMTP ที่ช้าถ่วงงานตามเวลาอื่น
+Schedule::command('queue:work --stop-when-empty --tries=3 --max-time=50')->everyMinute()->withoutOverlapping(5)->runInBackground();

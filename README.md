@@ -214,7 +214,7 @@ npm install
 | ดูอีเมลที่ระบบส่ง (ตอน `MAIL_MAILER=log`) | เปิด `storage/logs/laravel.log` | `backend/` |
 | ส่งลิงก์ยืนยันอีเมลและตั้งรหัสผ่านให้บัญชีที่ยังไม่ตั้งรหัส | `php artisan account:send-setup-link <อีเมล>` | `backend/` |
 | ส่งอีเมลที่ค้างใน queue (ถ้าไม่ได้เปิดผ่าน dev.bat) · หลังแก้ `.env` ต้องปิดแล้วรันใหม่ | `php artisan queue:listen` | `backend/` |
-| เปิดงานตามเวลา (ปฏิทินวันหยุด: สร้างร่างปีหน้าในเดือนธันวาคม และขึ้นปีใหม่ 1 ม.ค. · ADR-0007 · ทดลองงาน: แจ้ง HR ทุกวัน 08:00) | `php artisan schedule:work` | `backend/` |
+| เปิดงานตามเวลา (ปฏิทินวันหยุด: สร้างร่างปีหน้าในเดือนธันวาคม และขึ้นปีใหม่ 1 ม.ค. · ADR-0007 · ทดลองงาน: แจ้ง HR ทุกวัน 08:00 · ส่งอีเมลที่ค้างใน queue ทุกนาที) | `php artisan schedule:work` | `backend/` |
 | สั่งงานปฏิทินวันหยุดทันทีโดยไม่รอเวลา | `php artisan holidays:prepare-next-year` / `php artisan holidays:rollover` | `backend/` |
 | ส่งอีเมลแจ้ง HR ก่อนครบทดลองงานทันทีโดยไม่รอเวลา (Feature 8) | `php artisan probation:send-alerts` | `backend/` |
 | จัดรูปแบบโค้ด PHP ก่อนเปิด pull request | `./vendor/bin/pint` | `backend/` |

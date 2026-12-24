@@ -446,13 +446,14 @@ export async function getSystemSettings(companyId) {
     return { data: { ...found } }
   }
   // Backend ส่งกติกาของทุกบริษัทในครั้งเดียว (GET /v1/system-settings) จึงเลือกบริษัทที่ต้องการที่นี่
-  // บริษัทที่ยังไม่ตั้งค่ามี configured = false และค่าเป็น null หน้าจอจึงแสดงช่องว่างให้กรอก
+  // บริษัทที่ยังไม่ตั้งค่ามี configured = false และค่าเป็น null · template = กติกาเริ่มต้นให้หน้าตั้งค่าเติมในช่องที่ว่าง
+  // แยก template ออกจาก data เพราะหน้าพนักงานใช้ data เป็นค่าจริงของบริษัท
   const response = await api.get('/v1/system-settings')
   const found = (response?.data || []).find((item) => item.company_id === Number(companyId))
   if (!found) {
     throw new ApiError({ status: 404, code: 'NOT_FOUND', message: 'ไม่พบบริษัทที่เลือก' })
   }
-  return { data: found }
+  return { data: found, template: response?.meta?.template ?? {} }
 }
 
 export async function updateSystemSettings(payload) {

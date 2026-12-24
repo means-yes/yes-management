@@ -13,26 +13,41 @@ use Illuminate\Database\Seeder;
  */
 class SettingsSeeder extends Seeder
 {
+    /**
+     * กติกาเริ่มต้นของบริษัท · ใช้ตอน seed และเป็น template ที่หน้าตั้งค่าเติมในช่องที่ยังว่าง (GET /system-settings ส่งใน meta.template · 24 ธ.ค. 2569)
+     * ห้ามใช้ค่านี้คำนวณ การคำนวณต้องอ่านจากฐานข้อมูลเท่านั้น
+     */
+    public const RULE_DEFAULTS = [
+        'work_start' => '09:30:00',
+        'work_end' => '18:30:00',
+        'late_threshold' => '09:40:00',
+        'late_count_limit' => 3,
+        'reminder_minutes' => 10,
+        'checkin_open_time' => '08:30:00',
+        'half_day_split' => '12:30:00',
+        'approval_deadline_days' => 3,
+        // Feature 8 (er-diagram.md จ.1 ข้อ A5)
+        'pre_probation_days' => 15,
+        'pre_probation_alert_days' => 5,
+        'probation_days' => 119,
+        'probation_alert_days' => 20,
+        // Feature 5 · ลารายชั่วโมง: 8 ชั่วโมงต่อวัน (ตกลง 11 ธ.ค. 2569)
+        'leave_hours_per_day' => 8,
+        // Feature 9 · ปฏิทินรวม: แจ้งเตือนวันหยุดและวันเกิดล่วงหน้า 7 วัน (ตกลง 14 ธ.ค. 2569)
+        'upcoming_alert_days' => 7,
+        // นักศึกษาฝึกงาน · ระยะฝึกงาน 120 วัน แจ้งเตือนก่อนครบ 20 วัน นับแบบเดียวกับทดลองงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 แทนจำนวนเดือนเดิม)
+        'internship_days' => 120,
+        'internship_alert_days' => 20,
+        // ช่วงผ่อนผันก่อนนับสาย 59 วินาที: 09:30:59 ตรงเวลา · 09:31:00 สาย · 09:40:59 สาย · 09:41:00 ขาดครึ่งเช้า (ผู้ใช้กำหนด 22 ธ.ค. 2569)
+        'late_grace_seconds' => 59,
+    ];
+
     public function run(): void
     {
         foreach (Company::all() as $company) {
-            SystemSetting::firstOrCreate(['company_id' => $company->id], [
-                'work_start' => '09:30:00',
-                'work_end' => '18:30:00',
-                'late_threshold' => '09:40:00',
-                'late_count_limit' => 3,
-                'reminder_minutes' => 10,
-                'checkin_open_time' => '08:30:00',
-                'half_day_split' => '12:30:00',
-                'approval_deadline_days' => 3,
-            ]);
-            // Feature 8 (er-diagram.md จ.1 ข้อ A5): เติมเฉพาะแถวที่ยังว่าง จึงไม่ทับค่าที่ Super admin แก้ไว้
-            $setting = SystemSetting::forCompany($company->id);
-            // Feature 5 · ลารายชั่วโมง: 8 ชั่วโมงต่อวัน (ตกลง 11 ธ.ค. 2569)
-            // Feature 9 · ปฏิทินรวม: แจ้งเตือนวันหยุดและวันเกิดล่วงหน้า 7 วัน (ตกลง 14 ธ.ค. 2569)
-            // นักศึกษาฝึกงาน · ระยะฝึกงาน 120 วัน แจ้งเตือนก่อนครบ 20 วัน นับแบบเดียวกับทดลองงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 แทนจำนวนเดือนเดิม)
-            // ช่วงผ่อนผันก่อนนับสาย 59 วินาที: 09:30:59 ตรงเวลา · 09:31:00 สาย · 09:40:59 สาย · 09:41:00 ขาดครึ่งเช้า (ผู้ใช้กำหนด 22 ธ.ค. 2569)
-            foreach (['pre_probation_days' => 15, 'pre_probation_alert_days' => 5, 'probation_days' => 119, 'probation_alert_days' => 20, 'leave_hours_per_day' => 8, 'upcoming_alert_days' => 7, 'internship_days' => 120, 'internship_alert_days' => 20, 'late_grace_seconds' => 59] as $field => $value) {
+            $setting = SystemSetting::firstOrCreate(['company_id' => $company->id], self::RULE_DEFAULTS);
+            // เติมเฉพาะช่องที่ยังว่าง จึงไม่ทับค่าที่ Super admin แก้ไว้
+            foreach (self::RULE_DEFAULTS as $field => $value) {
                 $setting->{$field} ??= $value;
             }
             $setting->save();
