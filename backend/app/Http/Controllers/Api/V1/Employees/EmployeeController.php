@@ -252,7 +252,7 @@ class EmployeeController extends Controller
 
     /**
      * แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน หรือแปลงกลับเป็นพนักงานประจำ (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN11–IN18)
-     * เปลี่ยนประเภทพนักงานและ role ของบัญชี (Employee ↔ Intern) ในครั้งเดียว · วันสิ้นสุดการฝึกงานคำนวณจากวันที่แปลง
+     * เปลี่ยนประเภทพนักงานและ role ของบัญชี (Employee ↔ Intern) ในครั้งเดียว · วันสิ้นสุดการฝึกงานคำนวณจากวันเริ่มฝึกงาน ซึ่งเป็นวันเดียวกับวันเริ่มงานเสมอ (IN39)
      */
     public function convertType(Request $request, int $employee): EmployeeDetailResource
     {

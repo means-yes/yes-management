@@ -2361,7 +2361,7 @@ export async function rehireEmployee(id, form) {
 
 /**
  * แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน หรือแปลงกลับเป็นพนักงานประจำ (POST /v1/employees/{id}/convert-type · 21 ธ.ค. 2569)
- * to = 'intern' | 'regular' · เป็น Intern: internship_start_date (ว่าง = วันนี้) กับ employment_type (paid / unpaid)
+ * to = 'intern' | 'regular' · เป็น Intern: internship_start_date (ว่าง = วันเริ่มงานเดิม · วันเริ่มงานเปลี่ยนตามเสมอ) กับ employment_type (paid / unpaid)
  * แปลงกลับ: employee_type เป็นชื่อตัวเลือกภาษาไทยเหมือนฟอร์มเพิ่มพนักงาน · Backend เปลี่ยน role ของบัญชี (Employee ↔ Intern) พร้อมกัน
  * internship_end_mode (22 ธ.ค. 2569): 'auto' = ตามจำนวนวันของบริษัท · 'custom' = ใช้ internship_end_date ว่าง = ยังไม่ทราบ
  */

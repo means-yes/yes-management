@@ -90,6 +90,7 @@ final class EmployeeTypeConverter
             $old = [
                 'employee_type' => $employment->employee_type,
                 'employment_type' => $employment->employment_type,
+                'start_date' => $org->start_date?->format('Y-m-d'),
                 'internship_start_date' => $employment->internship_start_date?->format('Y-m-d'),
                 'internship_end_date' => $employment->internship_end_date?->format('Y-m-d'),
                 'internship_end_mode' => $employment->internship_end_mode,
@@ -97,9 +98,10 @@ final class EmployeeTypeConverter
             ];
 
             if ($toIntern) {
-                // ไม่ส่งวันเริ่ม: พนักงานทดลองงานอิงวันเริ่มรอบทดลองงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569 · IN31) คนอื่นนับจากวันที่แปลง
+                // ไม่ส่งวันเริ่ม: พนักงานทดลองงานอิงวันเริ่มรอบทดลองงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569 · IN31) คนอื่นใช้วันเริ่มงานเดิม (24 ธ.ค. 2569 · IN39)
                 $start = $data['internship_start_date']
                     ?? self::probationStart($employee, $period->id)
+                    ?? $org->start_date?->format('Y-m-d')
                     ?? now('Asia/Bangkok')->toDateString();
                 // วันเริ่มฝึกงานก่อนวันเริ่มงานเดิมได้ (ผู้ใช้ยกเลิกเงื่อนไข 22 ธ.ค. 2569 · test-plan IN36)
                 if ($customEnd) {
@@ -111,6 +113,9 @@ final class EmployeeTypeConverter
                 } else {
                     $endDate = InternshipPeriod::window($start, (int) $setting->internship_days, (int) $setting->internship_alert_days)['end_date'];
                 }
+
+                // วันเริ่มงานเป็นวันเดียวกับวันเริ่มฝึกงานเสมอ (ผู้ใช้สั่ง 24 ธ.ค. 2569 · IN39)
+                EmployeeWriter::alignStartDate($employee, $start);
 
                 // รอบทดลองงานที่ยังไม่บันทึกผลถูกยกเลิก ไม่ใช่ "ผ่าน" เพราะ ProbationPassed จะสร้างโควตาลากิจและพักร้อนให้นักศึกษาฝึกงาน
                 foreach (Probation::where('period_id', $period->id)->where('status', Probation::STATUS_IN)->get() as $probation) {
@@ -164,6 +169,7 @@ final class EmployeeTypeConverter
                 ['employee_code' => $employee->employee_code] + [
                     'employee_type' => $employment->employee_type,
                     'employment_type' => $employment->employment_type,
+                    'start_date' => $org->start_date?->format('Y-m-d'),
                     'internship_start_date' => $employment->internship_start_date?->format('Y-m-d'),
                     'internship_end_date' => $employment->internship_end_date?->format('Y-m-d'),
                     'internship_end_mode' => $employment->internship_end_mode,

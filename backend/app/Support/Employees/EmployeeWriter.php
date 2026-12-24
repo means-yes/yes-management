@@ -149,6 +149,34 @@ class EmployeeWriter
     }
 
     /**
+     * ตั้งวันเริ่มงานของนักศึกษาฝึกงานให้ตรงกับวันเริ่มฝึกงาน (ผู้ใช้สั่ง 24 ธ.ค. 2569 · test-plan IN39)
+     * เขียน EMPLOYEE_ORG.start_date และ start_date ของรอบการจ้างปัจจุบันพร้อมกัน เรียกภายใน transaction ของผู้เรียก
+     * ใช้เมื่อวันเริ่มฝึกงานถูกกำหนดจากที่อื่นนอกจากฟอร์มแก้ไขพนักงาน (แปลงประเภท · หน้าทดลองงาน)
+     *
+     * @return bool วันเริ่มงานเปลี่ยนหรือไม่
+     */
+    public static function alignStartDate(Employee $employee, string $start): bool
+    {
+        $org = $employee->org;
+        $period = $employee->currentPeriod;
+        if ($org?->start_date?->format('Y-m-d') === $start && ($period === null || $period->start_date->format('Y-m-d') === $start)) {
+            return false;
+        }
+
+        // รอบการจ้างต้องไม่ทับกับรอบก่อน กติกาเดียวกับการรับกลับเข้าทำงาน (rehire)
+        $lastEnd = $employee->periods()->max('end_date');
+        if ($lastEnd !== null && $start <= substr((string) $lastEnd, 0, 10)) {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
+                ['internship_start_date' => ['วันเริ่มฝึกงานต้องหลังวันสิ้นสุดการจ้างรอบก่อน']]);
+        }
+
+        $org?->update(['start_date' => $start]);
+        $period?->update(['start_date' => $start]);
+
+        return true;
+    }
+
+    /**
      * บันทึกการลาออก: ปิดรอบการจ้าง ปิดบัญชี และออกจากระบบทุกอุปกรณ์ทันที (test-plan R11)
      *
      * @param  array{end_date: string, end_reason: string, note?: string|null}  $data

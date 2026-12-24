@@ -123,7 +123,7 @@ class EmployeeDetailResource extends JsonResource
                 'manpower_type_label' => EmployeeOptions::label(EmployeeOptions::MANPOWER_TYPES, $employment?->manpower_type),
                 'contract_end_date' => $employment?->contract_end_date?->format('Y-m-d'),
                 // นักศึกษาฝึกงาน (21 ธ.ค. 2569) · is_intern ใช้เลือกฟอร์มตอนแก้
-                // วันเริ่มฝึกงาน = internship_start_date (พนักงานที่แปลงมานับจากวันที่แปลง) · ไม่มีค่าใช้วันเริ่มงาน
+                // วันเริ่มฝึกงาน = internship_start_date ซึ่งตรงกับวันเริ่มงานเสมอ (24 ธ.ค. 2569 · IN39) · ไม่มีค่าใช้วันเริ่มงาน
                 // internship_duration = {total_days, months, days, label} คำนวณจากวันเริ่มถึงวันสิ้นสุด นับรวมทั้งสองวัน
                 'is_intern' => $this->isIntern(),
                 'internship_start_date' => $this->isIntern()

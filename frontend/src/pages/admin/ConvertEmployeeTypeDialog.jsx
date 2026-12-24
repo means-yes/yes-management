@@ -10,7 +10,7 @@ const todayInBangkok = () => new Date().toLocaleDateString('en-CA', { timeZone: 
 
 /**
  * แปลงพนักงานเดิมเป็นนักศึกษาฝึกงาน หรือแปลงกลับเป็นพนักงานประจำ (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN11–IN14)
- * แปลงเป็นนักศึกษาฝึกงาน: วันเริ่มฝึกงานนับจากวันที่แปลง (ค่าเริ่มต้นวันนี้) วันสิ้นสุดคำนวณอัตโนมัติจากจำนวนวันฝึกงานของบริษัท
+ * แปลงเป็นนักศึกษาฝึกงาน: วันเริ่มฝึกงานตั้งต้นเป็นวันเริ่มงานเดิม แก้แล้ววันเริ่มงานเปลี่ยนตาม วันสิ้นสุดคำนวณอัตโนมัติจากจำนวนวันฝึกงานของบริษัท
  * หรือเลือกกำหนดเอง (22 ธ.ค. 2569 · IN28) เลือกวันเอง หรือเว้นว่างไว้ถ้ายังไม่ทราบ
  * Backend เปลี่ยน role ของบัญชี (Employee ↔ Intern) พร้อมกัน และตรวจเงื่อนไข (role อื่น หัวหน้าทีม ใบลาค้าง) แล้วส่งข้อความกลับมา
  */
@@ -46,7 +46,8 @@ function ConvertEmployeeTypeDialogContent({ employee, companySettings, regularTy
 
   // พนักงานทดลองงาน: เริ่มฝึกงานจากวันเริ่มรอบทดลองงาน เพื่อนับเวลาที่ทดลองงานไปแล้วต่อ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · IN31) แก้ได้
   const probationStart = employee.employment?.probation_start_date || ''
-  const [startDate, setStartDate] = useState(() => probationStart || todayInBangkok())
+  // คนอื่นใช้วันเริ่มงานเดิม · Backend ตั้งวันเริ่มงานให้ตรงกับวันที่เลือกเสมอ (ผู้ใช้สั่ง 24 ธ.ค. 2569 · IN39)
+  const [startDate, setStartDate] = useState(() => probationStart || employee.org?.start_date || todayInBangkok())
   const [employmentType, setEmploymentType] = useState('unpaid')
   // วันสิ้นสุดการฝึกงาน (22 ธ.ค. 2569): auto = ตามจำนวนวันของบริษัท · custom = เลือกเอง ว่างได้ (ยังไม่ทราบ แก้ทีหลังที่หน้ารายละเอียด)
   const [endMode, setEndMode] = useState('auto')
