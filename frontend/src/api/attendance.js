@@ -284,6 +284,7 @@ const MOCK_RULES = {
   work_in_time: '09:30',
   work_out_time: '18:30',
   checkin_open_time: '08:30',
+  wifi_alert_from: '07:00',
   late_cutoff_time: '09:40',
   late_threshold_count: 3,
   late_cycle: 'calendar_year',
@@ -691,6 +692,8 @@ function rulesFromMeta(meta) {
     late_threshold_count: meta?.year_summary?.late_count_limit ?? null,
     late_cycle: 'calendar_year',
     reminder_at: meta?.reminder_at ?? null,
+    // เริ่มแจ้งเตือน Wi-Fi ล่วงหน้าตั้งแต่เวลานี้ถึง work_in_time (24 ธ.ค. 2569) · null = ไม่เตือนล่วงหน้า
+    wifi_alert_from: meta?.wifi_alert_from ?? null,
     // วันหยุดตามปฏิทินของพนักงาน: Backend ปิด check in และ check out (HOLIDAY_NO_ATTENDANCE)
     is_holiday: Boolean(meta?.is_holiday),
     holiday_name: meta?.holiday_name ?? null,

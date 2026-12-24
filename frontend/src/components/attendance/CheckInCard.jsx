@@ -23,6 +23,8 @@ const LIVE_POSITION_MAX_AGE_MS = 30000
 // ระหว่างที่ยังติดตามตำแหน่งอยู่ พิกัดที่คลาดไม่เกินค่านี้ใช้ได้แม้อายุเกิน LIVE_POSITION_MAX_AGE_MS
 // เพราะเครื่องที่วางนิ่ง (โดยเฉพาะ iPhone) ไม่ส่งพิกัดใหม่เมื่อตำแหน่งไม่เปลี่ยน เดิมจึงต้องอ่านพิกัดใหม่ทุกครั้งที่กด (แก้ความหน่วง 18 ธ.ค. 2569)
 const LIVE_POSITION_MAX_ACCURACY_M = 50
+// รหัสหลัง toMappedError ของ OUTSIDE_NETWORK จาก Backend
+const WIFI_ERROR_CODE = 'INVALID_OFFICE_IP'
 
 /** 'HH:MM' หรือ 'HH:MM:SS' → วินาทีนับจากเที่ยงคืน · ใช้เทียบกับนาฬิกาเซิร์ฟเวอร์เพื่อเปิดปิดปุ่มตามกติกาบริษัท */
 function toSeconds(time) {
@@ -123,18 +125,35 @@ export default function CheckInCard({
   // Backend รุ่นเก่าไม่มี ip_match (undefined) จึงไม่เตือน · ผลตรวจใหม่จากปุ่ม "ตรวจอีกครั้ง" หรือเมื่อเครื่องกลับมาออนไลน์ใช้แทนค่าเดิม
   const [networkLocations, setNetworkLocations] = useState(null)
   const [checkingNetwork, setCheckingNetwork] = useState(false)
+  const [actionError, setActionError] = useState(null)
+  const [showWifiPopup, setShowWifiPopup] = useState(false)
   // ใช้ผลตรวจใหม่เฉพาะเมื่อยังเป็นข้อมูลจุดชุดเดิม (หน้าโหลดข้อมูลวันนี้ใหม่แล้ว ใช้ค่าใหม่จากหน้า)
   const networkCheckLocations = networkLocations?.base === locations ? networkLocations.list : locations
   const needsNetworkCheck = !today?.check_in_at && !isAttendanceExempt && !isHoliday
+  // เตือนล่วงหน้าเฉพาะช่วงเช้าตามนาฬิกาเซิร์ฟเวอร์ (ผู้ใช้สั่ง 24 ธ.ค. 2569) · นอกช่วงนี้แจ้งเมื่อกด check in แล้วไม่ผ่านเท่านั้น
+  const wifiClockSec = clock ? clock.hours * 3600 + clock.minutes * 60 + clock.seconds : null
+  // ช่วงเตือน = wifi_alert_from ถึง work_in_time ของบริษัท ตามที่ CEO ตั้งในหน้าตั้งค่า
+  const wifiFromSec = toSeconds(rules?.wifi_alert_from)
+  const workInSec = toSeconds(rules?.work_in_time)
+  const isWifiAlertTime =
+    wifiClockSec !== null && wifiFromSec !== null && workInSec !== null && wifiClockSec >= wifiFromSec && wifiClockSec <= workInSec
   const offCompanyWifi =
+    isWifiAlertTime &&
     needsNetworkCheck &&
     networkCheckLocations.length > 0 &&
     networkCheckLocations.every((loc) => loc.ip_match === false)
+  // เช็คอินไม่ผ่านเพราะ Wi-Fi: ใช้ปุ่มทางลัดและ popup แทนกล่องแจ้งปัญหาสีแดง (ผู้ใช้สั่ง 24 ธ.ค. 2569)
+  const wifiBlocked = needsNetworkCheck && actionError?.code === WIFI_ERROR_CODE
   const recheckNetwork = useCallback(async () => {
     setCheckingNetwork(true)
     try {
       const list = await getCheckinNetworkStatus()
       setNetworkLocations({ base: locations, list })
+      // ต่อ Wi-Fi บริษัทแล้ว: ล้าง error Wi-Fi จากการกดเช็คอินครั้งก่อนและปิด popup
+      if (!list.every((loc) => loc.ip_match === false)) {
+        setActionError((prev) => (prev?.code === WIFI_ERROR_CODE ? null : prev))
+        setShowWifiPopup(false)
+      }
     } catch {
       // ตรวจไม่สำเร็จ (เช่น ยังไม่มีเน็ต) คงผลเดิมไว้ ผู้ใช้กดตรวจอีกครั้งได้
     } finally {
@@ -153,11 +172,9 @@ export default function CheckInCard({
     pos: null,
     errorMessage: null,
   }))
-  const [actionError, setActionError] = useState(null)
   // เงื่อนไข check in แสดงในหน้าต่าง popup (UI ใหม่)
   const [showConditionsModal, setShowConditionsModal] = useState(false)
   const [showCheckOutConfirm, setShowCheckOutConfirm] = useState(false)
-  const [showWifiPopup, setShowWifiPopup] = useState(false)
   const [checkOutSec, setCheckOutSec] = useState(0)
   const checkOutTimerRef = useRef(null)
   const checkOutTickRef = useRef(null)
@@ -409,7 +426,9 @@ export default function CheckInCard({
       if (['GPS_PERMISSION_DENIED', 'GPS_UNAVAILABLE', 'GPS_TIMEOUT'].includes(err?.code)) {
         setGpsState({ status: 'error', pos: null, errorMessage: toMappedError(err).message })
       }
-      setActionError(toMappedError(err))
+      const mapped = toMappedError(err)
+      setActionError(mapped)
+      if (mapped.code === WIFI_ERROR_CODE) setShowWifiPopup(true)
     } finally {
       setSubmitting(false)
     }
@@ -706,7 +725,7 @@ export default function CheckInCard({
         </div>
       </div>
 
-      {actionError && (
+      {actionError && !wifiBlocked && (
         <div className="att-recovery-box" role="alert">
           <p className="att-recovery-box__title">{t('checkInCard.errorTitle', { code: actionError.code })}</p>
           <p className="att-recovery-box__msg">{actionError.message}</p>
@@ -742,6 +761,20 @@ export default function CheckInCard({
 
       {/* 3 ปุ่มทางลัด: ขอลา · ขอแก้เวลา · ประวัติ */}
       <div className="ci-quick-row">
+        {(offCompanyWifi || wifiBlocked) && (
+          <button
+            type="button"
+            className="ci-quick-btn ci-quick-btn--wifi"
+            aria-haspopup="dialog"
+            onClick={() => setShowWifiPopup(true)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 8.5a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.3a5 5 0 0 1 6 0" />
+              <circle cx="12" cy="20" r="1" fill="currentColor" />
+            </svg>
+            <span>{t('checkInCard.wifiShortcut')}</span>
+          </button>
+        )}
         <Link className="ci-quick-btn" to="/leave">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="3" y="4" width="18" height="18" rx="2" />

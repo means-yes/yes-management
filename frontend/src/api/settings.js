@@ -481,6 +481,7 @@ export async function updateSystemSettings(payload) {
       late_grace_seconds: payload.late_grace_seconds === '' || payload.late_grace_seconds == null ? previous?.late_grace_seconds ?? null : Number(payload.late_grace_seconds),
       late_count_limit: Number(payload.late_count_limit),
       reminder_minutes: Number(payload.reminder_minutes),
+      wifi_alert_from: payload.wifi_alert_from,
       approval_deadline_days: Number(payload.approval_deadline_days),
       leave_hours_per_day: Number(payload.leave_hours_per_day || 8),
       upcoming_alert_days: Number(payload.upcoming_alert_days),
@@ -522,6 +523,8 @@ export async function updateSystemSettings(payload) {
     ...(payload.late_grace_seconds === '' || payload.late_grace_seconds == null ? {} : { late_grace_seconds: Number(payload.late_grace_seconds) }),
     late_count_limit: Number(payload.late_count_limit),
     reminder_minutes: Number(payload.reminder_minutes),
+    // เวลาเริ่มแจ้งเตือน Wi-Fi ในหน้าลงเวลา (24 ธ.ค. 2569)
+    wifi_alert_from: payload.wifi_alert_from,
     approval_deadline_days: Number(payload.approval_deadline_days),
     // Feature 5 · ชั่วโมงทำงานต่อวันสำหรับลารายชั่วโมง
     leave_hours_per_day: Number(payload.leave_hours_per_day),

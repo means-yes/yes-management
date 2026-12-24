@@ -71,7 +71,7 @@ class SystemSettingTest extends OrganizationTestCase
         $template = $response->json('meta.template');
 
         $this->assertEqualsCanonicalizing(SystemSetting::RULE_FIELDS, array_keys($template));
-        foreach ($this->rules(['late_grace_seconds' => 59, 'internship_days' => 120, 'internship_alert_days' => 20]) as $field => $value) {
+        foreach ($this->rules(['late_grace_seconds' => 59, 'internship_days' => 120, 'internship_alert_days' => 20, 'wifi_alert_from' => '07:00']) as $field => $value) {
             $this->assertSame($value, $template[$field], $field);
         }
         $this->assertSame(0, SystemSetting::count());
@@ -165,5 +165,22 @@ class SystemSettingTest extends OrganizationTestCase
         $this->as('sa')->putJson($url, $this->rules(['late_grace_seconds' => 600]))->assertStatus(422)->assertJsonValidationErrors(['late_grace_seconds']);
 
         $this->as('sa')->putJson($url, $this->rules(['late_count_limit' => 4]))->assertOk()->assertJsonPath('data.late_grace_seconds', 59);
+    }
+
+    /** S6 · เวลาเริ่มแจ้งเตือน Wi-Fi (24 ธ.ค. 2569): ต้องก่อนเวลาเข้างาน · ไม่ส่งมา = คงค่าเดิม · หน้าลงเวลาได้ค่าใหม่ทันที */
+    public function test_s6_wifi_alert_from_is_validated_saved_and_sent_to_check_in_page(): void
+    {
+        $url = "/api/v1/system-settings/{$this->companyA->id}";
+        $this->as('sa')->putJson($url, $this->rules())->assertOk()->assertJsonPath('data.wifi_alert_from', null);
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()->assertJsonPath('meta.wifi_alert_from', null);
+
+        $this->as('sa')->putJson($url, $this->rules(['wifi_alert_from' => '07:30']))->assertOk()->assertJsonPath('data.wifi_alert_from', '07:30');
+        $this->as('emp')->getJson('/api/v1/attendances/today')->assertOk()->assertJsonPath('meta.wifi_alert_from', '07:30');
+
+        foreach (['09:30', '10:00', '7.30', ''] as $bad) {
+            $this->as('sa')->putJson($url, $this->rules(['wifi_alert_from' => $bad]))->assertStatus(422)->assertJsonValidationErrors(['wifi_alert_from']);
+        }
+
+        $this->as('sa')->putJson($url, $this->rules(['late_count_limit' => 4]))->assertOk()->assertJsonPath('data.wifi_alert_from', '07:30');
     }
 }

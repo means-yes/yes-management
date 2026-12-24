@@ -8526,7 +8526,7 @@
                 "today"
               ]
             },
-            "description": "ทุก role · data เป็น null ถ้ายังไม่ check in · meta มี is_holiday, holiday_name (ชื่อวันหยุดหรือ null), work_in_time, checkin_open_time, late_threshold, reminder_at (work_in_time ลบ reminder_minutes) และ year_summary · 409 ATTENDANCE_RULES_MISSING / WORK_HOURS_MISSING"
+            "description": "ทุก role · data เป็น null ถ้ายังไม่ check in · meta มี is_holiday, holiday_name (ชื่อวันหยุดหรือ null), work_in_time, checkin_open_time, late_threshold, reminder_at (work_in_time ลบ reminder_minutes), wifi_alert_from (เริ่มแจ้งเตือน Wi-Fi ถึง work_in_time · null = ไม่เตือนล่วงหน้า) และ year_summary · 409 ATTENDANCE_RULES_MISSING / WORK_HOURS_MISSING"
           },
           "response": []
         },
@@ -14199,10 +14199,10 @@
                 "1"
               ]
             },
-            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน · late_grace_seconds (22 ธ.ค. 2569 · test-plan S4) ช่วงผ่อนผันก่อนนับสาย 0–600 วินาที ไม่ส่ง = คงค่าเดิม · เข้างาน + ผ่อนผัน ต้องก่อนเกณฑ์ขาดครึ่งเช้า",
+            "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน · late_grace_seconds (22 ธ.ค. 2569 · test-plan S4) ช่วงผ่อนผันก่อนนับสาย 0–600 วินาที ไม่ส่ง = คงค่าเดิม · เข้างาน + ผ่อนผัน ต้องก่อนเกณฑ์ขาดครึ่งเช้า · wifi_alert_from (24 ธ.ค. 2569 · test-plan S6) เวลาเริ่มแจ้งเตือน Wi-Fi ในหน้าลงเวลา ต้องก่อนเวลาเข้างาน ไม่ส่ง = คงค่าเดิม",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"late_grace_seconds\": 59,\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20,\n  \"upcoming_alert_days\": 7\n}",
+              "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"late_grace_seconds\": 59,\n  \"wifi_alert_from\": \"07:00\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20,\n  \"upcoming_alert_days\": 7\n}",
               "options": {
                 "raw": {
                   "language": "json"

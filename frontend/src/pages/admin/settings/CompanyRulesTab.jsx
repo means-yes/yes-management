@@ -18,6 +18,7 @@ const EMPTY_FORM = {
   late_grace_seconds: '',
   late_count_limit: '',
   reminder_minutes: '',
+  wifi_alert_from: '',
   approval_deadline_days: '',
   leave_hours_per_day: '',
   pre_probation_days: '',
@@ -98,6 +99,11 @@ function validateForm(values, t) {
     errors.reminder_minutes = t('settings.rulesErrReminderMinutes')
   }
 
+  // ช่วงแจ้งเตือน Wi-Fi สิ้นสุดที่เวลาเข้างาน จึงต้องเริ่มก่อน (ตรงกับ SystemSettingRequest)
+  if (!TIME_PATTERN.test(values.wifi_alert_from) || (!errors.work_start && values.wifi_alert_from >= values.work_start)) {
+    errors.wifi_alert_from = t('settings.rulesErrWifiAlertFrom')
+  }
+
   const deadline = Number(values.approval_deadline_days)
   if (!values.approval_deadline_days || !Number.isInteger(deadline) || deadline < 1) {
     errors.approval_deadline_days = t('settings.rulesErrApprovalDeadline')
@@ -140,7 +146,7 @@ function validateForm(values, t) {
   return errors
 }
 
-/** ช่องในแต่ละการ์ด ปรับด้วยปุ่ม − / + (24 ธ.ค. 2569) การ์ดละ 8 ช่องเพื่อให้สูงเท่ากัน · min / max ตรงกับ SystemSettingRequest · step ของเวลาเป็นนาที */
+/** ช่องในแต่ละการ์ด ปรับด้วยปุ่ม − / + (24 ธ.ค. 2569) · min / max ตรงกับ SystemSettingRequest · step ของเวลาเป็นนาที */
 const WORK_FIELDS = [
   { name: 'work_start', labelKey: 'settings.rulesWorkStart', type: 'time', step: 5 },
   { name: 'work_end', labelKey: 'settings.rulesWorkEnd', type: 'time', step: 5 },
@@ -160,6 +166,8 @@ const WORK_FIELDS = [
   },
   { name: 'late_count_limit', labelKey: 'settings.rulesLateCountLimit', min: 1, max: 31 },
   { name: 'reminder_minutes', labelKey: 'settings.rulesReminderMinutes', step: 5, max: 120 },
+  // หน้าลงเวลาแจ้งเตือน Wi-Fi ตั้งแต่เวลานี้ถึงเวลาเข้างาน (ผู้ใช้สั่ง 24 ธ.ค. 2569)
+  { name: 'wifi_alert_from', labelKey: 'settings.rulesWifiAlertFrom', type: 'time', step: 5 },
   // Feature 5 · ลารายชั่วโมงหักโควตา = ชั่วโมงที่ลา ÷ ค่านี้
   { name: 'leave_hours_per_day', labelKey: 'settings.leaveHoursLabel', step: 0.5, min: 1, max: 24, helper: (t) => t('settings.leaveHoursHelper') },
 ]
@@ -339,6 +347,7 @@ export default function CompanyRulesTab({ onSuccess }) {
         late_grace_seconds: form.late_grace_seconds,
         late_count_limit: Number(form.late_count_limit),
         reminder_minutes: Number(form.reminder_minutes),
+        wifi_alert_from: form.wifi_alert_from,
         approval_deadline_days: Number(form.approval_deadline_days),
         leave_hours_per_day: Number(form.leave_hours_per_day),
         pre_probation_days: Number(form.pre_probation_days),

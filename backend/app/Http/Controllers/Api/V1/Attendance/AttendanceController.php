@@ -69,6 +69,8 @@ class AttendanceController extends Controller
             // check out กดได้ทุกเวลาหลัง check in (15 ธ.ค. 2569) ก่อน work_out_time ต้องกรอกเหตุผลออกก่อนเวลา
             // test-plan L12: แจ้งเตือนก่อนเวลาเข้างานของบริษัทตาม reminder_minutes (ช่องทางส่งอยู่ใน Feature 11)
             'reminder_at' => LateRule::reminderTime($setting->work_start, $setting->reminder_minutes),
+            // หน้าจอแจ้งเตือน Wi-Fi ล่วงหน้าตั้งแต่เวลานี้ถึง work_in_time (24 ธ.ค. 2569) · null = ไม่เตือนล่วงหน้า
+            'wifi_alert_from' => $setting->wifi_alert_from === null ? null : substr($setting->wifi_alert_from, 0, 5),
             'year_summary' => AttendanceRecorder::yearSummary($employee, $now->year, $setting),
             'work_place' => $employee->org?->work_place ?? 'office',
             // false = Work From Home หรือยกเว้นการลงเวลา: หน้าจอซ่อนปุ่ม check in และ Backend ปิด check in (17 ธ.ค. 2569)
