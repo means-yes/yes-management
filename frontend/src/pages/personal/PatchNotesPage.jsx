@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useLocation, useOutletContext } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import {
   createPatchNote,
   deletePatchNote,
   listPatchNotes,
   markPatchNotesRead,
-  PATCH_NOTE_AUDIENCES,
-  PATCH_NOTE_MENUS,
-  PATCH_NOTE_TYPES,
+  PATCH_NOTE_STAFF_ROLES,
   toPatchNoteError,
   updatePatchNote,
 } from '../../api/patchNotes.js'
@@ -15,29 +13,28 @@ import {
   ConfirmDialog,
   ErrorMessage,
   FormField,
+  FormModal,
   LoadingState,
-  SelectDropdown,
   StatusBadge,
   Toast,
 } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
-import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { activeLocale } from '../../i18n/index.js'
 import { formatTime } from '../attendanceFormat.js'
 import './patchNotes.css'
 
 /**
  * อัปเดตระบบ (Feature 16 · Patch Notes · ผู้ใช้สั่งเพิ่ม 18 ธ.ค. 2569)
- * - /patch-notes (มุมมองส่วนตัว ทุก role): เฉพาะอัปเดตส่วนตัว
- * - /admin/patch-notes (มุมมองผู้ดูแล SA, Admin, HR): อัปเดตทั้งส่วนตัวและผู้ดูแล กรองกลุ่มได้ · SA เพิ่ม แก้ ลบ
+ * - รายการเดียวเรียงตามวัน ไม่จำแนกประเภทงาน เมนู หรือกลุ่มผู้ใช้ (ผู้ใช้สั่ง 24 ธ.ค. 2569)
+ * - /patch-notes และ /admin/patch-notes แสดงรายการเดียวกัน ขอบเขตขึ้นกับ role ไม่ขึ้นกับมุมมอง
+ *   SA, Admin, HR เห็นทุกรายการ · role อื่นไม่เห็นอัปเดตเดิมของผู้ดูแล (Backend กรอง) · SA เพิ่ม แก้ ลบ
  * - โหลดรายการก่อนแล้วจึงทำเครื่องหมายอ่านแล้ว รายการที่ยังไม่ได้อ่านจึงมีป้าย "ใหม่" ในการเปิดครั้งนี้
  */
 
-const TYPE_VARIANTS = { feature: 'info', improvement: 'success', fix: 'warning' }
 const PER_PAGE = 20
 
-const EMPTY_FORM = { audience: 'personal', type: 'feature', menu: 'general', title: '', body: '', published_at: '' }
+const EMPTY_FORM = { title: '', body: '', published_at: '' }
 
 /** วันที่ (YYYY-MM-DD) ตามเขต Asia/Bangkok ใช้จัดกลุ่มรายการตามวัน */
 function bangkokYmd(iso) {
@@ -60,27 +57,34 @@ function formatDayHeading(ymd) {
   })
 }
 
+/** กระดิ่งแบบเดียวกับเมนูการแจ้งเตือน (AppLayout) · ความหมายอยู่ที่ป้าย "ใหม่" ข้างกันแล้ว จึงซ่อนจากโปรแกรมอ่านหน้าจอ */
+function BellIcon() {
+  return (
+    <svg
+      className="pn-new-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+  )
+}
+
 export default function PatchNotesPage() {
   const { role } = useAuth()
   const { t } = useLang()
-  const location = useLocation()
-  const outletCtx = useOutletContext() || {}
-  const updateNavBadge = outletCtx.updateNavBadge
-  const formId = useId()
+  const { setHeaderActions, updateNavBadge } = useOutletContext() || {}
 
-  const scope = location.pathname.startsWith('/admin') ? 'all' : 'personal'
+  const scope = PATCH_NOTE_STAFF_ROLES.includes(role) ? 'all' : 'personal'
 
   const [notes, setNotes] = useState([])
-  const [meta, setMeta] = useState({
-    current_page: 1,
-    last_page: 1,
-    total: 0,
-    counts: { all: 0, feature: 0, improvement: 0, fix: 0 },
-    can_manage: false,
-  })
-  const [typeFilter, setTypeFilter] = useState('')
-  const [menuFilter, setMenuFilter] = useState('')
-  const [audienceFilter, setAudienceFilter] = useState('')
+  const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0, can_manage: false })
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -94,28 +98,21 @@ export default function PatchNotesPage() {
   const [saving, setSaving] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
-  const canManage = scope === 'all' && Boolean(meta.can_manage)
+  const canManage = Boolean(meta.can_manage)
 
-  // ตัวเลขบนเมนู: อัปเดตทั้ง 2 เมนูจากผลล่าสุดของ Backend
-  const applyUnread = useCallback(
-    (unread) => {
-      if (!unread) return
-      updateNavBadge?.('/patch-notes', unread.personal ?? 0)
-      if (unread.all !== null && unread.all !== undefined) updateNavBadge?.('/admin/patch-notes', unread.all)
-    },
-    [updateNavBadge],
-  )
-
+  // ตัวเลขบนเมนูทั้ง 2 มุมมองเป็นค่าเดียวกัน เพราะแสดงรายการเดียวกัน
   const markRead = useCallback(async () => {
     try {
       const res = await markPatchNotesRead(scope, role)
-      applyUnread(res?.data)
+      if (!res?.data) return
+      const unread = res.data.all ?? res.data.personal ?? 0
+      updateNavBadge?.('/patch-notes', unread)
+      updateNavBadge?.('/admin/patch-notes', unread)
     } catch {
       // ทำเครื่องหมายไม่สำเร็จไม่กระทบการแสดงรายการ ตัวเลขจะถูกนับใหม่ในการเปิดครั้งถัดไป
     }
-  }, [scope, role, applyUnread])
+  }, [scope, role, updateNavBadge])
 
-  // 2 route ใช้ key ต่างกันใน App.jsx สลับมุมมองแล้วหน้านี้ถูกสร้างใหม่ ตัวกรองจึงเริ่มใหม่เอง
   const markedRef = useRef(false)
 
   useEffect(() => {
@@ -124,13 +121,14 @@ export default function PatchNotesPage() {
       setLoading(true)
       setError(null)
       try {
-        const res = await listPatchNotes(
-          { scope, audience: audienceFilter, type: typeFilter, menu: menuFilter, page, per_page: PER_PAGE },
-          role,
-        )
+        const res = await listPatchNotes({ scope, page, per_page: PER_PAGE }, role)
         if (!active) return
         setNotes(res?.data || [])
-        if (res?.meta) setMeta((prev) => ({ ...prev, ...res.meta, counts: res.meta.counts || prev.counts }))
+        if (res?.meta) {
+          setMeta((prev) => ({ ...prev, ...res.meta }))
+          // ลบรายการสุดท้ายของหน้าสุดท้ายแล้ว: กลับไปหน้าที่ยังมีรายการ
+          if (page > res.meta.last_page) setPage(res.meta.last_page)
+        }
         // ทำเครื่องหมายอ่านแล้วครั้งเดียวต่อการเปิดหน้า (หลังได้รายการพร้อมป้าย "ใหม่" แล้ว)
         if (!markedRef.current) {
           markedRef.current = true
@@ -146,7 +144,27 @@ export default function PatchNotesPage() {
     return () => {
       active = false
     }
-  }, [scope, audienceFilter, typeFilter, menuFilter, page, refreshTick, role, markRead, t])
+  }, [scope, page, refreshTick, role, markRead, t])
+
+  // ปุ่มเพิ่มอยู่ที่ส่วนหัวของหน้าเหมือนหน้าพนักงานและทรัพย์สิน
+  useEffect(() => {
+    if (!setHeaderActions || !canManage) return undefined
+    setHeaderActions(
+      <button
+        type="button"
+        className="btn btn-primary"
+        onClick={() => {
+          setEditingId(null)
+          setForm(EMPTY_FORM)
+          setFormError(null)
+          setFormOpen(true)
+        }}
+      >
+        {t('patchNotes.addBtn')}
+      </button>,
+    )
+    return () => setHeaderActions(null)
+  }, [setHeaderActions, canManage, t])
 
   const groups = useMemo(() => {
     const byDay = []
@@ -159,31 +177,9 @@ export default function PatchNotesPage() {
     return byDay
   }, [notes])
 
-  const tabs = useMemo(
-    () => [
-      { key: '', label: t('patchNotes.types.all'), count: meta.counts?.all ?? 0 },
-      ...PATCH_NOTE_TYPES.map((type) => ({
-        key: type,
-        label: t(`patchNotes.types.${type}`),
-        count: meta.counts?.[type] ?? 0,
-      })),
-    ],
-    [meta.counts, t],
-  )
-
-  function openCreate() {
-    setEditingId(null)
-    setForm(EMPTY_FORM)
-    setFormError(null)
-    setFormOpen(true)
-  }
-
   function openEdit(note) {
     setEditingId(note.id)
     setForm({
-      audience: note.audience,
-      type: note.type,
-      menu: note.menu,
       title: note.title,
       body: note.body,
       published_at: toLocalInput(note.published_at),
@@ -237,207 +233,103 @@ export default function PatchNotesPage() {
   const fieldErrors = formError?.errors || {}
 
   return (
-    <div className="pn-page">
+    <div className="page-stack">
       {toast && <Toast variant={toast.variant} message={toast.message} onClose={() => setToast(null)} />}
 
-      <section className="pn-card">
-        <div className="pn-tabs-wrap">
-          <div className="pn-tabs" role="tablist" aria-label={t('patchNotes.typeTabsAria')}>
-            {tabs.map((tab) => {
-              const active = typeFilter === tab.key
-              return (
-                <button
-                  key={tab.key || 'all'}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`pn-tab${active ? ' pn-tab--active' : ''}`}
-                  onClick={() => {
-                    setTypeFilter(tab.key)
-                    setPage(1)
-                  }}
-                >
-                  <span>{tab.label}</span>
-                  <span className="pn-tab__count">{tab.count}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
+      {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
 
-        <div className="pn-toolbar">
-          <div className="pn-toolbar__filters">
-            <SelectDropdown
-              value={menuFilter}
-              onChange={(e) => {
-                setMenuFilter(e.target.value)
-                setPage(1)
-              }}
-              aria-label={t('patchNotes.menuFilterAria')}
-            >
-              <option value="">{t('patchNotes.allMenus')}</option>
-              {PATCH_NOTE_MENUS.map((menu) => (
-                <option key={menu} value={menu}>
-                  {t(`patchNotes.menus.${menu}`)}
-                </option>
-              ))}
-            </SelectDropdown>
-            {scope === 'all' && (
-              <SelectDropdown
-                value={audienceFilter}
-                onChange={(e) => {
-                  setAudienceFilter(e.target.value)
-                  setPage(1)
-                }}
-                aria-label={t('patchNotes.audienceFilterAria')}
-              >
-                <option value="">{t('patchNotes.allAudiences')}</option>
-                {PATCH_NOTE_AUDIENCES.map((audience) => (
-                  <option key={audience} value={audience}>
-                    {t(`patchNotes.audiences.${audience}`)}
-                  </option>
-                ))}
-              </SelectDropdown>
-            )}
-          </div>
-          {canManage && (
-            <button type="button" className="btn btn-primary" onClick={openCreate}>
-              {t('patchNotes.addBtn')}
-            </button>
-          )}
-        </div>
-
-        {error && (
-          <div className="pn-error">
-            <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />
-          </div>
-        )}
-
+      <section className="data-table" aria-label={t('nav.items.patchNotes')}>
         {loading ? (
-          <LoadingState />
+          <div className="data-table__state">
+            <LoadingState compact />
+          </div>
         ) : notes.length === 0 ? (
-          <div className="pn-empty">
-            <p className="pn-empty__title">{t('patchNotes.emptyTitle')}</p>
-            <p className="pn-empty__desc">{t('patchNotes.emptyDesc')}</p>
-          </div>
+          <div className="data-table__state">{t('patchNotes.emptyTitle')}</div>
         ) : (
-          <div className="pn-timeline">
-            {groups.map((group) => (
-              <section key={group.ymd} className="pn-day" aria-label={formatDayHeading(group.ymd)}>
-                <h3 className="pn-day__heading">{formatDayHeading(group.ymd)}</h3>
-                <ul className="pn-day__list">
-                  {group.items.map((note) => (
-                    <li key={note.id} className={`pn-item${note.is_read ? '' : ' pn-item--new'}`}>
-                      <div className="pn-item__top">
-                        <div className="pn-item__badges">
-                          {!note.is_read && !note.is_scheduled && <span className="pn-new">{t('patchNotes.newBadge')}</span>}
-                          <StatusBadge
-                            variant={TYPE_VARIANTS[note.type] || 'neutral'}
-                            label={t(`patchNotes.types.${note.type}`)}
-                            showDot={false}
-                          />
-                          <span className="pn-tag">{t(`patchNotes.menus.${note.menu}`)}</span>
-                          {scope === 'all' && (
-                            <span className={`pn-tag pn-tag--${note.audience}`}>
-                              {t(`patchNotes.audiences.${note.audience}`)}
-                            </span>
-                          )}
-                          {note.is_scheduled && <span className="pn-tag pn-tag--scheduled">{t('patchNotes.scheduledBadge')}</span>}
-                        </div>
-                        <time className="pn-item__time" dateTime={note.published_at}>
-                          {t('patchNotes.timeAt', { time: formatTime(note.published_at) })}
-                        </time>
+          groups.map((group) => (
+            <section key={group.ymd} className="pn-day" aria-label={formatDayHeading(group.ymd)}>
+              <h2 className="pn-day__heading">{formatDayHeading(group.ymd)}</h2>
+              <ul className="pn-day__list">
+                {group.items.map((note) => (
+                  <li key={note.id} className="pn-item">
+                    <div className="pn-item__top">
+                      <h3 className="pn-item__title">
+                        {/* ป้ายเดียวกับหน้ารออนุมัติ อยู่ในหัวข้อเพื่อให้หัวข้อยาวตัดบรรทัดต่อจากป้าย */}
+                        {!note.is_read && !note.is_scheduled && (
+                          <>
+                            <BellIcon />
+                            <span className="pn-new-badge">{t('patchNotes.newBadge')}</span>
+                          </>
+                        )}
+                        {note.title}
+                      </h3>
+                      {note.is_scheduled && (
+                        <StatusBadge variant="neutral" label={t('patchNotes.scheduledBadge')} showDot={false} />
+                      )}
+                      <time className="pn-item__time" dateTime={note.published_at}>
+                        {t('patchNotes.timeAt', { time: formatTime(note.published_at) })}
+                      </time>
+                    </div>
+                    {note.items?.length > 0 && (
+                      <ul className="pn-item__changes">
+                        {note.items.map((line, index) => (
+                          <li key={index}>{line}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {canManage && (
+                      <div className="pn-item__actions">
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(note)}>
+                          {t('patchNotes.editBtn')}
+                        </button>
+                        <button type="button" className="btn btn-danger btn-sm" onClick={() => setDeleteTarget(note)}>
+                          {t('patchNotes.deleteBtn')}
+                        </button>
                       </div>
-                      <h4 className="pn-item__title">{note.title}</h4>
-                      {note.items?.length > 0 && (
-                        <ul className="pn-item__changes">
-                          {note.items.map((line, index) => (
-                            <li key={index}>{line}</li>
-                          ))}
-                        </ul>
-                      )}
-                      {canManage && (
-                        <div className="pn-item__actions">
-                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEdit(note)}>
-                            {t('patchNotes.editBtn')}
-                          </button>
-                          <button type="button" className="btn btn-danger btn-sm" onClick={() => setDeleteTarget(note)}>
-                            {t('patchNotes.deleteBtn')}
-                          </button>
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))
         )}
 
-        {!loading && meta.total > 0 && meta.last_page > 1 && (
-          <div className="pn-pagination">
-            <span className="pn-pagination__info">
-              {t('patchNotes.pageInfo', { current: meta.current_page, last: meta.last_page, total: meta.total })}
+        {meta.last_page > 1 && (
+          <div className="data-table__pagination">
+            <span>
+              {t('common.pageInfo', { page: meta.current_page, totalPages: meta.last_page })}
+              {t('common.totalItems', { total: meta.total })}
             </span>
-            <div className="pn-pagination__actions">
+            <div className="data-table__page-actions">
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                disabled={meta.current_page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={loading || meta.current_page <= 1}
+                onClick={() => setPage(meta.current_page - 1)}
               >
-                {t('patchNotes.prevPage')}
+                {t('common.previous')}
               </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                disabled={meta.current_page >= meta.last_page}
-                onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
+                disabled={loading || meta.current_page >= meta.last_page}
+                onClick={() => setPage(meta.current_page + 1)}
               >
-                {t('patchNotes.nextPage')}
+                {t('common.next')}
               </button>
             </div>
           </div>
         )}
       </section>
 
-      <PatchNoteDialog
+      <FormModal
         open={formOpen}
         title={editingId ? t('patchNotes.editTitle') : t('patchNotes.addTitle')}
         busy={saving}
         onClose={closeForm}
       >
-        {formError && <ErrorMessage error={formError} showCode />}
-        <form id={formId} className="pn-form" onSubmit={handleSubmit} noValidate>
-          <div className="pn-form__row">
-            <FormField label={t('patchNotes.form.audience')} htmlFor="pn-audience" required error={fieldErrors.audience}>
-              <SelectDropdown id="pn-audience" value={form.audience} onChange={(e) => updateForm('audience', e.target.value)}>
-                {PATCH_NOTE_AUDIENCES.map((audience) => (
-                  <option key={audience} value={audience}>
-                    {t(`patchNotes.audiences.${audience}`)}
-                  </option>
-                ))}
-              </SelectDropdown>
-            </FormField>
-            <FormField label={t('patchNotes.form.type')} htmlFor="pn-type" required error={fieldErrors.type}>
-              <SelectDropdown id="pn-type" value={form.type} onChange={(e) => updateForm('type', e.target.value)}>
-                {PATCH_NOTE_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {t(`patchNotes.types.${type}`)}
-                  </option>
-                ))}
-              </SelectDropdown>
-            </FormField>
-            <FormField label={t('patchNotes.form.menu')} htmlFor="pn-menu" required error={fieldErrors.menu}>
-              <SelectDropdown id="pn-menu" value={form.menu} onChange={(e) => updateForm('menu', e.target.value)}>
-                {PATCH_NOTE_MENUS.map((menu) => (
-                  <option key={menu} value={menu}>
-                    {t(`patchNotes.menus.${menu}`)}
-                  </option>
-                ))}
-              </SelectDropdown>
-            </FormField>
-          </div>
+        <form onSubmit={handleSubmit} noValidate>
+          {formError && <ErrorMessage error={formError} showCode />}
           <FormField label={t('patchNotes.form.title')} htmlFor="pn-title" required error={fieldErrors.title}>
             <input
               id="pn-title"
@@ -458,7 +350,8 @@ export default function PatchNotesPage() {
           >
             <textarea
               id="pn-body"
-              className="input-control pn-textarea"
+              className="input-control"
+              rows={6}
               maxLength={5000}
               value={form.body}
               onChange={(e) => updateForm('body', e.target.value)}
@@ -479,16 +372,16 @@ export default function PatchNotesPage() {
               onChange={(e) => updateForm('published_at', e.target.value)}
             />
           </FormField>
+          <div className="dialog-panel__actions">
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={closeForm}>
+              {t('patchNotes.cancelBtn')}
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? t('patchNotes.savingBtn') : t('patchNotes.saveBtn')}
+            </button>
+          </div>
         </form>
-        <div className="dialog-panel__actions">
-          <button type="button" className="btn btn-secondary" disabled={saving} onClick={closeForm}>
-            {t('patchNotes.cancelBtn')}
-          </button>
-          <button type="submit" form={formId} className="btn btn-primary" disabled={saving}>
-            {saving ? t('patchNotes.savingBtn') : t('patchNotes.saveBtn')}
-          </button>
-        </div>
-      </PatchNoteDialog>
+      </FormModal>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
@@ -500,59 +393,6 @@ export default function PatchNotesPage() {
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
       />
-    </div>
-  )
-}
-
-/**
- * Pop up ฟอร์มเพิ่ม / แก้ไขอัปเดต (สไตล์ dialog-backdrop / dialog-panel เดียวกับ ConfirmDialog)
- * ปิดด้วยพื้นหลังเฉพาะเมื่อกดและปล่อยเมาส์บนพื้นหลังทั้งคู่ · ระหว่างบันทึกปิดไม่ได้
- */
-function PatchNoteDialog({ open, title, busy, onClose, children }) {
-  const titleId = useId()
-  const pressedOnBackdropRef = useRef(false)
-  useBodyScrollLock(Boolean(open))
-
-  useEffect(() => {
-    if (!open) return undefined
-    function handleKeyDown(event) {
-      if (event.key === 'Escape' && !busy) onClose?.()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, busy, onClose])
-
-  if (!open) return null
-  return (
-    <div
-      className="dialog-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        pressedOnBackdropRef.current = event.target === event.currentTarget
-      }}
-      onClick={(event) => {
-        const pressedOnBackdrop = pressedOnBackdropRef.current
-        pressedOnBackdropRef.current = false
-        if (pressedOnBackdrop && event.target === event.currentTarget && !busy) onClose?.()
-      }}
-    >
-      <div className="dialog-panel pn-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <div className="dialog-panel__head">
-          <h2 id={titleId} className="dialog-panel__title">
-            {title}
-          </h2>
-          <button
-            type="button"
-            className="dialog-panel__close"
-            onClick={onClose}
-            disabled={busy}
-            aria-label={t('common.close')}
-          >
-            ×
-          </button>
-        </div>
-        {children}
-      </div>
     </div>
   )
 }

@@ -199,16 +199,16 @@ class PatchNoteController extends Controller
     private function validateNote(Request $request, ?PatchNote $existing = null): array
     {
         $data = $request->validate([
-            'audience' => ['required', Rule::in(PatchNote::AUDIENCES)],
-            'type' => ['required', Rule::in(PatchNote::TYPES)],
-            'menu' => ['required', Rule::in(PatchNote::MENUS)],
+            'audience' => ['nullable', Rule::in(PatchNote::AUDIENCES)],
+            'type' => ['nullable', Rule::in(PatchNote::TYPES)],
+            'menu' => ['nullable', Rule::in(PatchNote::MENUS)],
             'title' => ['required', 'string', 'max:'.self::TITLE_MAX],
             'body' => ['required', 'string', 'max:'.self::BODY_MAX],
             'published_at' => ['nullable', 'date'],
         ], [
-            'audience.*' => 'กรุณาเลือกกลุ่มผู้ใช้ (personal หรือ admin)',
-            'type.*' => 'กรุณาเลือกประเภท (feature, improvement หรือ fix)',
-            'menu.*' => 'กรุณาเลือกเมนูที่เกี่ยวข้อง',
+            'audience.*' => 'กลุ่มผู้ใช้ต้องเป็น personal หรือ admin',
+            'type.*' => 'ประเภทต้องเป็น feature, improvement หรือ fix',
+            'menu.*' => 'ไม่พบเมนูที่เลือก',
             'title.required' => 'กรุณากรอกหัวข้อ',
             'title.max' => 'หัวข้อยาวได้ไม่เกิน '.self::TITLE_MAX.' ตัวอักษร',
             'body.required' => 'กรุณากรอกรายการที่แก้ไขหรือเพิ่ม',
@@ -217,6 +217,11 @@ class PatchNoteController extends Controller
         ]);
         $data['title'] = $this->requireText($data['title'], 'title', 'กรุณากรอกหัวข้อ');
         $data['body'] = $this->requireText($data['body'], 'body', 'กรุณากรอกรายการที่แก้ไขหรือเพิ่ม');
+        // หน้าจอไม่จำแนกกลุ่มผู้ใช้ ประเภทงาน และเมนูแล้ว (ผู้ใช้สั่ง 24 ธ.ค. 2569)
+        // ไม่ส่งตอนเพิ่ม = ทุกคนเห็นและใช้ค่าเริ่มต้น · ไม่ส่งตอนแก้ = คงเดิม (อัปเดตเดิมของผู้ดูแลยังซ่อนจากพนักงาน)
+        $data['audience'] = $data['audience'] ?? $existing?->audience ?? PatchNote::PERSONAL;
+        $data['type'] = $data['type'] ?? $existing?->type ?? PatchNote::DEFAULT_TYPE;
+        $data['menu'] = $data['menu'] ?? $existing?->menu ?? PatchNote::DEFAULT_MENU;
         // ค่าที่ส่งมาตีความเป็นเวลา Asia/Bangkok (timezone ของแอป) · ไม่ส่งตอนเพิ่ม = เผยแพร่ทันที · ไม่ส่งตอนแก้ = คงเดิม
         $data['published_at'] = match (true) {
             isset($data['published_at']) => Carbon::parse($data['published_at'], config('app.timezone'))->startOfMinute(),
