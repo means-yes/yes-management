@@ -4,10 +4,11 @@ import { createTimeCorrection, toMappedError } from '../../api/attendance.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
 import { DateInput, ErrorMessage, FormField } from '../common/index.js'
+import '../leave/leave-quota.css'
 
 // ชื่อเหตุผลอ่านจาก i18n timeCorrection.reasons.<value> · ส่งเฉพาะรหัสไป Backend
 const REASON_CATEGORIES = ['forgot_checkin', 'wrong_time', 'wifi_gps_issue', 'offsite_work', 'other']
-const ALLOWED_ATTACHMENT_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const ALLOWED_ATTACHMENT_TYPES = ['image/jpeg', 'image/png']
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 
 export default function TimeCorrectionModal({ open, record, defaultDate, onClose, onSubmitted }) {
@@ -22,7 +23,6 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
 
   const closeBtnRef = useRef(null)
   const previousFocusRef = useRef(null)
-  const fileInputRef = useRef(null)
 
   const [workDate, setWorkDate] = useState(record?.work_date || defaultDate || '')
   const [requestedIn, setRequestedIn] = useState(record?.check_in_at || '')
@@ -30,45 +30,23 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
   const [reasonCategory, setReasonCategory] = useState('forgot_checkin')
   const [reasonDetail, setReasonDetail] = useState('')
   const [attachmentFile, setAttachmentFile] = useState(null)
-  const [attachmentPreview, setAttachmentPreview] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [submitError, setSubmitError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    return () => {
-      if (attachmentPreview) URL.revokeObjectURL(attachmentPreview)
-    }
-  }, [attachmentPreview])
-
+  // ไฟล์ที่ไม่ผ่านถูกล้างออกจากช่อง ชื่อไฟล์บนหน้าจอจึงตรงกับไฟล์ที่จะส่งเสมอ
   function handleAttachmentChange(event) {
     const file = event.target.files?.[0] || null
-    if (!file) return
-    if (!ALLOWED_ATTACHMENT_TYPES.includes(file.type)) {
-      setFieldErrors((prev) => ({ ...prev, attachment: t('timeCorrection.errAttachmentType') }))
-      event.target.value = ''
-      return
-    }
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-      setFieldErrors((prev) => ({ ...prev, attachment: t('timeCorrection.errAttachmentSize') }))
-      event.target.value = ''
-      return
-    }
-    if (attachmentPreview) URL.revokeObjectURL(attachmentPreview)
-    setAttachmentFile(file)
-    setAttachmentPreview(URL.createObjectURL(file))
+    let error = null
+    if (file && !ALLOWED_ATTACHMENT_TYPES.includes(file.type)) error = t('timeCorrection.errAttachmentType')
+    else if (file && file.size > MAX_ATTACHMENT_BYTES) error = t('timeCorrection.errAttachmentSize')
+    if (error) event.target.value = ''
+    setAttachmentFile(error ? null : file)
     setFieldErrors((prev) => {
       const next = { ...prev }
       delete next.attachment
-      return next
+      return error ? { ...next, attachment: error } : next
     })
-  }
-
-  function handleRemoveAttachment() {
-    if (attachmentPreview) URL.revokeObjectURL(attachmentPreview)
-    setAttachmentFile(null)
-    setAttachmentPreview('')
-    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   useEffect(() => {
@@ -255,35 +233,18 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
             <FormField
               label={t('timeCorrection.attachmentLabel')}
               htmlFor={attachmentId}
-              helper={t('timeCorrection.attachmentHint')}
+              helperText={t('timeCorrection.attachmentHint')}
               error={fieldErrors.attachment}
             >
+              {/* ช่องแนบไฟล์แบบเดียวกับฟอร์มยื่นใบลา (ผู้ใช้สั่ง 24 ธ.ค. 2569) */}
               <input
-                ref={fileInputRef}
                 id={attachmentId}
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="att-input"
+                accept=".jpg,.jpeg,.png"
+                className="input-control lq-file-input"
                 disabled={submitting}
                 onChange={handleAttachmentChange}
               />
-              {attachmentPreview && (
-                <div className="att-attach-preview">
-                  <img
-                    src={attachmentPreview}
-                    alt={t('timeCorrection.attachmentPreviewAlt')}
-                    className="att-attach-preview__img"
-                  />
-                  <button
-                    type="button"
-                    className="att-btn att-btn--danger att-btn--sm"
-                    disabled={submitting}
-                    onClick={handleRemoveAttachment}
-                  >
-                    {t('timeCorrection.attachmentRemove')}
-                  </button>
-                </div>
-              )}
             </FormField>
           </div>
 
