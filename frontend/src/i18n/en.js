@@ -1104,7 +1104,7 @@ export default {
     deniedBadge: 'Access Denied',
     deniedTitle: 'Your current role cannot approve requests',
     deniedDesc: 'There are no requests for this account to review.',
-    hrScopeTitle: 'Approve asset requests',
+    hrScopeTitle: 'Approve company requests',
     leadScopeTitle: 'Intern leave requests awaiting team lead approval',
     assignedCompany: 'Assigned Company',
     assetPendingTitle: 'Pending Asset Requests',

@@ -539,7 +539,7 @@ HR และ Admin เห็นเฉพาะพนักงานของบ�
 | อนุมัติ ปฏิเสธ ขอเหตุผลเพิ่ม | เสร็จ มีเทสต์ A1, A3 (`POST /api/v1/approvals/{type}/{id}/approve`, `/reject`, `/ask-reason`) | ต่อแล้ว |
 | คำขอแก้เวลา 3 ขั้น (24 ธ.ค. 2569) | เสร็จ มีเทสต์ TF1–TF9 (`/api/v1/approvals/time-corrections` สำหรับ Lead, HR และ Admin · Super admin ใช้ `/api/v1/approvals/time_correction/{id}` เดิม) | ต่อแล้ว · แผง `TimeCorrectionApprovalsPanel` ในหน้ารออนุมัติของ Lead, HR และ Admin · Super admin เห็นขั้นอนุมัติในตารางรวม |
 | กำหนดอนุมัติ | แสดงวันกำหนดและจำนวนที่เลยกำหนด | แสดงแล้ว |
-| เตือนก่อนถึงกำหนด | เสร็จ มีเทสต์ NT10 (Feature 11 เหตุการณ์ `approval_deadline`) | — |
+| เตือนก่อนถึงกำหนด | เสร็จ มีเทสต์ NT10 (Feature 11 เหตุการณ์ `approval_deadline`) · ส่งถึง Super admin, Admin, HR และ Lead ที่ยังมีคำขอค้างในขั้นของตน (เพิ่ม Lead 24 ธ.ค. 2569 นับคำขอแก้เวลาและใบลา Intern ของทีมที่เป็นหัวหน้า) | เลือกผู้รับได้ที่หน้าการแจ้งเตือน |
 | ผูกกับรายงาน | ยังไม่ทำ (Feature 13 · test-plan A4) | — |
 | คำขอทรัพย์สิน | ยังไม่ทำ (Feature 10 · HR, Admin, SA อนุมัติ) | หน้า `/admin/approvals` ของ HR และ Admin แสดงข้อความรอ Feature 10 |
 

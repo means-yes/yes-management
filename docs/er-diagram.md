@@ -709,7 +709,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | setting\_id | int | PRIMARY KEY | 4 |
 | company\_id | int | FK → COMPANY · UNIQUE คู่กับ event **(เพิ่ม 24 ธ.ค.)** | 1 |
 | event | varchar | check\_in\_reminder / pending\_approval / request\_result **(เพิ่ม 24 ธ.ค.)** / approval\_deadline **(เพิ่ม 3 ธ.ค.)** / probation\_due / pre\_probation\_due **(เพิ่ม 3 ธ.ค.)** / internship\_due **(เพิ่ม 24 ธ.ค.)** / birthday | birthday |
-| recipient\_roles | json | role ที่ได้รับ · ว่างเมื่อผู้รับตายตัว (check\_in\_reminder, request\_result) | ["HR", "SA"] |
+| recipient\_roles | json | role ที่ได้รับ · ว่างเมื่อผู้รับตายตัว (check\_in\_reminder, request\_result) · LEAD เลือกได้เฉพาะ pending\_approval และ approval\_deadline **(เพิ่ม approval\_deadline 24 ธ.ค. migration `2026_12_24_140000_add_lead_to_approval_deadline_rules`)** | ["HR", "SA"] |
 | lead\_time | int | ส่งล่วงหน้า (วัน) ใช้กับ birthday เท่านั้น · event อื่นเป็น NULL และอ่านจาก SYSTEM\_SETTING | 2 |
 | enabled | boolean | เปิด / ปิด · DEFAULT true | true |
 | channels | json | ช่องทางที่ส่ง · email / slack **(เพิ่ม 24 ธ.ค.)** | ["email"] |

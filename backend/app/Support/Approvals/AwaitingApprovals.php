@@ -39,9 +39,7 @@ class AwaitingApprovals
             ];
         } elseif ($actor->hasRole(Role::ADMIN, Role::HR)) {
             $counts = [
-                'intern_leave' => LeaveRequest::with('employee.org')->whereNotNull('approval_step')
-                    ->whereHas('employee', $visible)->where('status', LeaveRequest::PENDING)->get()
-                    ->filter(fn (LeaveRequest $l) => $l->employee_id !== $actor->employee_id && InternLeaveFlow::canDecide($l, $actor))->count(),
+                'intern_leave' => self::internLeavesAtStep($actor, $visible),
                 'time_correction' => self::correctionsAtStep($actor, $visible),
             ];
         } elseif ($actor->hasRole(Role::LEAD)) {
@@ -59,6 +57,28 @@ class AwaitingApprovals
         }
 
         return collect($counts)->filter()->map(fn (int $count, string $type) => ['type' => $type, 'count' => $count])->values()->all();
+    }
+
+    /** จำนวนรวมของบริษัทเดียว สำหรับอีเมลเตือนก่อนถึงกำหนดอนุมัติ · ของ Lead รวมใบลา Intern ที่หน้าแรกแยกเป็นแบนเนอร์ (24 ธ.ค. 2569) */
+    public static function totalFor(User $actor, int $companyId): int
+    {
+        $total = array_sum(array_column(self::for($actor, $companyId), 'count'));
+
+        return $actor->hasRole(Role::LEAD)
+            ? $total + self::internLeavesAtStep($actor, fn (Builder $q) => $q->visibleTo($actor)->whereHas('org', fn (Builder $o) => $o->where('company_id', $companyId)))
+            : $total;
+    }
+
+    /**
+     * ใบลา Intern ที่ถึงขั้นของผู้ใช้คนนี้ (InternLeaveFlow)
+     *
+     * @param  \Closure(Builder): Builder  $visible
+     */
+    private static function internLeavesAtStep(User $actor, \Closure $visible): int
+    {
+        return LeaveRequest::with('employee.org')->whereNotNull('approval_step')
+            ->whereHas('employee', $visible)->where('status', LeaveRequest::PENDING)->get()
+            ->filter(fn (LeaveRequest $l) => $l->employee_id !== $actor->employee_id && InternLeaveFlow::canDecide($l, $actor))->count();
     }
 
     /**
