@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\NotificationLog;
 use App\Models\NotificationSetting;
+use App\Support\Notifications\NotificationDetails;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -46,22 +47,7 @@ class NotificationController extends Controller
             ->paginate(25);
 
         return response()->json([
-            'data' => collect($page->items())->map(fn (NotificationLog $log) => [
-                'id' => $log->id,
-                'event' => $log->event,
-                'channel' => $log->channel,
-                'subject' => $log->subject,
-                'status' => $log->status,
-                'error' => $log->error,
-                // null = ส่งเข้าช่องของบริษัท
-                'recipient' => $log->user === null ? null : [
-                    'name' => $log->user->employee?->displayName() ?? $log->user->email,
-                    'email' => $log->user->email,
-                ],
-                'company' => ['id' => $log->company_id, 'name' => $log->company?->name],
-                'created_at' => $log->created_at?->toIso8601String(),
-                'sent_at' => $log->sent_at?->toIso8601String(),
-            ])->all(),
+            'data' => collect($page->items())->map(fn (NotificationLog $log) => $this->row($log))->all(),
             'meta' => [
                 'current_page' => $page->currentPage(),
                 'last_page' => $page->lastPage(),
@@ -69,5 +55,36 @@ class NotificationController extends Controller
                 'total' => $page->total(),
             ],
         ]);
+    }
+
+    /** รายละเอียด 1 รายการ: ข้อมูลการส่งและข้อมูลของเรื่องที่แจ้ง (24 ธ.ค. 2569 · test-plan NT15) */
+    public function show(Request $request, int $notification): JsonResponse
+    {
+        $log = NotificationLog::query()->with(['user.employee.profile', 'company'])
+            ->whereIn('company_id', Company::query()->visibleTo($request->user())->select('id'))
+            ->findOrFail($notification);
+
+        return response()->json(['data' => $this->row($log) + ['details' => NotificationDetails::for($log, $request->user())]]);
+    }
+
+    /** @return array<string, mixed> */
+    private function row(NotificationLog $log): array
+    {
+        return [
+            'id' => $log->id,
+            'event' => $log->event,
+            'channel' => $log->channel,
+            'subject' => $log->subject,
+            'status' => $log->status,
+            'error' => $log->error,
+            // null = ส่งเข้าช่องของบริษัท
+            'recipient' => $log->user === null ? null : [
+                'name' => $log->user->employee?->displayName() ?? $log->user->email,
+                'email' => $log->user->email,
+            ],
+            'company' => ['id' => $log->company_id, 'name' => $log->company?->name],
+            'created_at' => $log->created_at?->toIso8601String(),
+            'sent_at' => $log->sent_at?->toIso8601String(),
+        ];
     }
 }

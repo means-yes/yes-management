@@ -251,6 +251,56 @@ class NotificationTest extends EmployeeTestCase
         $this->assertSame($name, $employee->fresh()->subjectName());
     }
 
+    // ---------- NT15 อ่านรายละเอียดจากประวัติ ----------
+
+    public function test_nt15_detail_shows_delivery_and_subject_matter(): void
+    {
+        $detail = function (string $as, NotificationLog $log): array {
+            $data = $this->as($as)->getJson("/api/v1/notifications/{$log->id}")->assertOk()->assertJsonPath('data.subject', $log->subject)->json('data');
+
+            return array_column($data['details'], 'value', 'key');
+        };
+        $leave = $this->leaveOf('emp');
+        RequestAlerts::submitted(ApprovalLog::TYPE_LEAVE, $leave->id);
+        $log = NotificationLog::where('event', 'pending_approval')->firstOrFail();
+
+        // เหตุผลของใบลาทั่วไปเห็นเฉพาะ Super admin เหมือนหน้าอนุมัติ
+        $sa = $detail('sa', $log);
+        $this->assertSame(['ลาป่วย', '2027-03-02', '2027-03-02', 'full', 'เหตุผลลับ', 'pending'],
+            [$sa['leave_type'], $sa['start_date'], $sa['end_date'], $sa['period'], $sa['reason'], $sa['request_status']]);
+        $hr = $detail('hr', $log);
+        $this->assertSame('ลาป่วย', $hr['leave_type']);
+        $this->assertArrayNotHasKey('reason', $hr);
+        $leave->update(['approval_step' => LeaveRequest::STEP_HR]); // ใบลา Intern: HR เป็นผู้อนุมัติ
+        $this->assertSame('เหตุผลลับ', $detail('hr', $log)['reason']);
+
+        // สิทธิ์: Lead, Employee ไม่ได้ · บริษัทอื่นไม่พบ
+        foreach (['lead' => 403, 'emp' => 403, 'hrB' => 404] as $key => $status) {
+            $this->as($key)->getJson("/api/v1/notifications/{$log->id}")->assertStatus($status);
+        }
+
+        // คำขอแบบอื่น
+        $early = EarlyLeaveRequest::create(['employee_id' => $this->employeeId('emp'), 'work_date' => '2027-03-02', 'leave_time' => '16:00:00', 'reason' => 'x', 'status' => 'pending']);
+        $attendance = Attendance::create(['employee_id' => $this->employeeId('emp'), 'work_date' => '2027-03-02']);
+        $correction = $attendance->corrections()->create(['new_check_in' => '2027-03-02 09:20:00', 'reason' => 'ลืมกด', 'status' => 'pending', 'approval_step' => 'hr']);
+        $of = fn (string $type, int $id) => NotificationLog::create(['company_id' => $this->companyA->id, 'event' => 'request_result', 'channel' => 'email', 'subject' => 'x', 'ref_type' => $type, 'ref_id' => $id]);
+        $row = $detail('hr', $of('EARLY_LEAVE_REQUESTS', $early->id));
+        $this->assertSame(['2027-03-02', '16:00', 'x'], [$row['work_date'], $row['leave_time'], $row['reason']]);
+        $row = $detail('hr', $of('TIME_CORRECTIONS', $correction->id));
+        $this->assertStringStartsWith('2027-03-02T09:20:00', $row['new_check_in']);
+
+        // วันเกิดไม่ส่งปีเกิด
+        $this->setGender('emp', 'male'); // เกิด 1 ม.ค.
+        $birthday = $of('EMPLOYEE', $this->employeeId('emp'));
+        $birthday->update(['event' => 'birthday']);
+        $this->assertSame('01/01', $detail('hr', $birthday)['birthday']);
+
+        // ไม่มีเรื่องอ้างอิง หรือเรื่องถูกลบแล้ว: ยังเปิดดูข้อมูลการส่งได้
+        $this->assertSame([], $detail('hr', $of('COMPANY', $this->companyA->id)));
+        $leave->delete();
+        $this->assertSame([], $detail('sa', $log));
+    }
+
     // ---------- NT7 เตือน check in ----------
 
     public function test_nt7_check_in_reminder_window_and_exclusions(): void

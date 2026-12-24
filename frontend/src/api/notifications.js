@@ -60,7 +60,22 @@ const mockLogs = [
   },
 ]
 
-const mockSnapshot = () => JSON.parse(JSON.stringify(mockSettings))
+const mockDetails = {
+  2: [
+    { key: 'employee', value: 'YES501 นายสมมติ ทดสอบ' },
+    { key: 'leave_type', value: 'ลาพักร้อน' },
+    { key: 'start_date', value: '2027-03-02' },
+    { key: 'end_date', value: '2027-03-02' },
+    { key: 'period', value: 'full' },
+    { key: 'request_status', value: 'pending' },
+  ],
+  1: [
+    { key: 'employee', value: 'YES501 นายสมมติ ทดสอบ' },
+    { key: 'birthday', value: '03/03' },
+  ],
+}
+
+const mockSnapshot =() => JSON.parse(JSON.stringify(mockSettings))
 
 // ================= API =================
 
@@ -74,6 +89,14 @@ export async function listNotifications(filters = {}) {
     if (value !== '' && value !== null && value !== undefined) params.set(key, value)
   })
   return api.get(`/v1/notifications?${params.toString()}`)
+}
+
+/** รายละเอียด 1 รายการ · details = ข้อมูลปัจจุบันของเรื่องที่แจ้ง [{ key, value }] (ว่าง = ไม่มีเรื่องอ้างอิงหรือถูกลบแล้ว) */
+export async function getNotification(id) {
+  if (isDevMockEnabled) {
+    return { data: { ...mockLogs.find((row) => row.id === id), details: mockDetails[id] ?? [] } }
+  }
+  return api.get(`/v1/notifications/${Number(id)}`)
 }
 
 export async function getNotificationSettings(companyId) {
