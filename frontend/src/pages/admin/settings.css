@@ -315,6 +315,10 @@
 }
 
 .settings-modal__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-card);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -791,6 +795,9 @@
 }
 
 .diff-modal__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   padding: 16px 20px;
   border-bottom: 1px solid var(--border-color);
   display: flex;

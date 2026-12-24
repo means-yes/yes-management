@@ -359,7 +359,7 @@
   max-height: 90vh;
   overflow-y: auto;
   box-shadow: var(--shadow-lg);
-  padding: 20px 22px;
+  padding: 0 22px 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -391,12 +391,18 @@
 }
 
 .emp-modal-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -22px;
+  padding: 14px 16px 12px 22px;
+  background: var(--color-secondary-1);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 16%, transparent);
-  padding-bottom: 12px;
+  border-radius: 12px 12px 0 0;
 }
 
 .emp-modal-head > div:first-child {
@@ -661,9 +667,14 @@
   .emp-modal-panel--narrow {
     max-width: 100%;
     max-height: 100%;
-    padding: 16px;
+    padding: 0 16px 16px;
     border-radius: 12px;
     overscroll-behavior: contain;
+  }
+
+  .emp-modal-head {
+    margin: 0 -16px;
+    padding: 12px 12px 10px 16px;
   }
 
   .emp-modal-foot {

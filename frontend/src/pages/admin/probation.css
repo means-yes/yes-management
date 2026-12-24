@@ -668,6 +668,10 @@
 }
 
 .prb-modal__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-card);
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--border-color);
   display: flex;
