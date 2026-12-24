@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
+import { listAdminAttendance } from '../../api/attendance.js'
 import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
 import { DataTable, DateInput, EmployeeAvatar, ErrorMessage, InternTag, LoadingState, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
@@ -37,18 +38,25 @@ const RANKING_LATE_VARIANT = 'danger'
 const RANKING_VISIBLE_ROWS = 3
 
 /** แท่น 3 อันดับแรก: อันดับ 2 ซ้าย · อันดับ 1 กลาง · อันดับ 3 ขวา (จัดตำแหน่งด้วย CSS order) */
-function RankingPodium({ items, isDaily, t }) {
+function RankingPodium({ items, isDaily, onSelectEmployee, t }) {
   return (
     <ol className="dash-podium">
       {items.slice(0, RANKING_MEDALS.length).map((item, idx) => (
         <li key={item.employee_id || idx} className={`dash-podium__item dash-podium__item--${RANKING_MEDALS[idx]}`}>
-          <div className="dash-podium__avatar">
-            <EmployeeAvatar employeeId={item.employee_id} name={item.full_name} size="fill" />
-            <span className="dash-podium__rank" aria-label={t('dashboard.rankingRankLabel', { rank: idx + 1 })}>
-              {idx + 1}
-            </span>
-          </div>
-          <span className="dash-podium__name">{item.full_name}</span>
+          <button
+            type="button"
+            className="dash-ranking-person-btn dash-ranking-person-btn--podium"
+            onClick={() => onSelectEmployee?.(item)}
+            aria-label={t('dashboard.rankingViewHistoryAria', { name: item.full_name })}
+          >
+            <div className="dash-podium__avatar">
+              <EmployeeAvatar employeeId={item.employee_id} name={item.full_name} size="fill" />
+              <span className="dash-podium__rank" aria-label={t('dashboard.rankingRankLabel', { rank: idx + 1 })}>
+                {idx + 1}
+              </span>
+            </div>
+            <span className="dash-podium__name">{item.full_name}</span>
+          </button>
           {item.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
           {!isDaily && (
             <span className="dash-podium__value">{t('dashboard.rankingTimesCount', { count: item.count ?? 0 })}</span>
@@ -67,20 +75,21 @@ function RankingPodium({ items, isDaily, t }) {
  * รายการอันดับการเข้างาน 1 การ์ด (มาเช้าหรือมาสาย): แท่น 3 อันดับแรก และรายการอันดับ 4–10 ที่เลื่อนดูได้
  * เวลาเข้างานแสดงเด่นด้านขวาของแต่ละคน: รายวัน = เวลา check in ของวันนั้น · รายสัปดาห์/รายเดือน = เวลาเข้าเฉลี่ย พร้อมจำนวนครั้ง
  */
-function RankingList({ items, variant, isDaily, label, t }) {
+function RankingList({ items, variant, isDaily, label, onSelectEmployee, t }) {
   if (!items?.length) {
     return <p className="dash-muted">{t('dashboard.rankingEmpty')}</p>
   }
 
   return (
     <>
-      <RankingPodium items={items} isDaily={isDaily} t={t} />
+      <RankingPodium items={items} isDaily={isDaily} onSelectEmployee={onSelectEmployee} t={t} />
       {items.length > RANKING_MEDALS.length && (
         <RankingRows
           items={items.slice(RANKING_MEDALS.length)}
           variant={variant}
           isDaily={isDaily}
           label={label}
+          onSelectEmployee={onSelectEmployee}
           t={t}
         />
       )}
@@ -88,7 +97,7 @@ function RankingList({ items, variant, isDaily, label, t }) {
   )
 }
 
-function RankingRows({ items, variant, isDaily, label, t }) {
+function RankingRows({ items, variant, isDaily, label, onSelectEmployee, t }) {
   return (
     <ol
       className="dash-ranking-list"
@@ -107,16 +116,23 @@ function RankingRows({ items, variant, isDaily, label, t }) {
               <span className="dash-ranking-rank" aria-label={t('dashboard.rankingRankLabel', { rank })}>
                 {rank}
               </span>
-              <span className="dash-ranking-avatar">
-                <EmployeeAvatar employeeId={item.employee_id} name={item.full_name} size="fill" />
-              </span>
-              <div className="dash-ranking-row__meta">
-                <span className="dash-ranking-row__name">{item.full_name}</span>
-                {item.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
-                <span className="dash-ranking-row__sub">
-                  {[item.employee_code, item.company_name, item.team_name].filter(Boolean).join(' · ')}
+              <button
+                type="button"
+                className="dash-ranking-person-btn dash-ranking-person-btn--row"
+                onClick={() => onSelectEmployee?.(item)}
+                aria-label={t('dashboard.rankingViewHistoryAria', { name: item.full_name })}
+              >
+                <span className="dash-ranking-avatar">
+                  <EmployeeAvatar employeeId={item.employee_id} name={item.full_name} size="fill" />
                 </span>
-              </div>
+                <div className="dash-ranking-row__meta">
+                  <span className="dash-ranking-row__name">{item.full_name}</span>
+                  {item.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
+                  <span className="dash-ranking-row__sub">
+                    {[item.employee_code, item.company_name, item.team_name].filter(Boolean).join(' · ')}
+                  </span>
+                </div>
+              </button>
             </div>
             <div className="dash-ranking-row__right">
               <div className="dash-ranking-time">
@@ -823,7 +839,40 @@ export default function DashboardPage() {
   const [inspectTarget, setInspectTarget] = useState(null)
   // หน้าต่างรายชื่อพนักงานของทีมตามสถานะที่กดในตารางสถานะรายทีม: { companyId, teamId, teamName, statusKey, label }
   const [teamStatusTarget, setTeamStatusTarget] = useState(null)
-  useBodyScrollLock(Boolean(showRateHelp || inspectTarget || teamStatusTarget))
+  const [rankingHistoryTarget, setRankingHistoryTarget] = useState(null)
+  const [rankingHistoryRows, setRankingHistoryRows] = useState([])
+  const [rankingHistoryLoading, setRankingHistoryLoading] = useState(false)
+  const [rankingHistoryError, setRankingHistoryError] = useState(null)
+  useBodyScrollLock(Boolean(showRateHelp || inspectTarget || teamStatusTarget || rankingHistoryTarget))
+
+  const handleOpenRankingHistory = useCallback(
+    async (item) => {
+      if (!item) return
+      setRankingHistoryTarget(item)
+      setRankingHistoryRows([])
+      setRankingHistoryError(null)
+      setRankingHistoryLoading(true)
+      try {
+        const res = await listAdminAttendance({
+          q: item.employee_code || item.full_name || '',
+          per_page: 20,
+          page: 1,
+          actorRole: role,
+          actorCompanyId: user?.company_id || null,
+        })
+        const raw = Array.isArray(res?.data) ? res.data : []
+        const matched = item.employee_id
+          ? raw.filter((r) => !r.employee_id || Number(r.employee_id) === Number(item.employee_id))
+          : raw
+        setRankingHistoryRows(matched.length > 0 ? matched : raw)
+      } catch (err) {
+        setRankingHistoryError(mapDashboardError(err))
+      } finally {
+        setRankingHistoryLoading(false)
+      }
+    },
+    [role, user],
+  )
 
   const loadDashboard = useCallback(
     async ({ silent = false } = {}) => {
@@ -1548,9 +1597,17 @@ export default function DashboardPage() {
           </div>
 
           <div className="dash-ranking-grid">
-            <div className="dash-ranking-card">
+            <div className="dash-ranking-card dash-ranking-card--early">
               <h4 className="dash-ranking-card__title">
-                <span>{t(isDailyRanking ? 'dashboard.topEarlyDayTitle' : 'dashboard.topEarlyTitle')}</span>
+                <span className="dash-ranking-card__title-main">
+                  <span className="dash-ranking-card__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="9" />
+                      <polyline points="12 7 12 12 15.5 14" />
+                    </svg>
+                  </span>
+                  <span>{t(isDailyRanking ? 'dashboard.topEarlyDayTitle' : 'dashboard.topEarlyTitle')}</span>
+                </span>
                 <StatusBadge variant={RANKING_EARLY_VARIANT} label={rankingPeriodLabel} showDot={false} />
               </h4>
               <RankingList
@@ -1559,13 +1616,23 @@ export default function DashboardPage() {
                 variant={RANKING_EARLY_VARIANT}
                 isDaily={isDailyRanking}
                 label={t(isDailyRanking ? 'dashboard.topEarlyDayTitle' : 'dashboard.topEarlyTitle')}
+                onSelectEmployee={handleOpenRankingHistory}
                 t={t}
               />
             </div>
 
-            <div className="dash-ranking-card">
+            <div className="dash-ranking-card dash-ranking-card--late">
               <h4 className="dash-ranking-card__title">
-                <span>{t(isDailyRanking ? 'dashboard.topLateDayTitle' : 'dashboard.topLateTitle')}</span>
+                <span className="dash-ranking-card__title-main">
+                  <span className="dash-ranking-card__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                      <line x1="12" y1="9" x2="12" y2="13" />
+                      <line x1="12" y1="17" x2="12.01" y2="17" />
+                    </svg>
+                  </span>
+                  <span>{t(isDailyRanking ? 'dashboard.topLateDayTitle' : 'dashboard.topLateTitle')}</span>
+                </span>
                 <StatusBadge variant={RANKING_LATE_VARIANT} label={rankingPeriodLabel} showDot={false} />
               </h4>
               <RankingList
@@ -1574,6 +1641,7 @@ export default function DashboardPage() {
                 variant={RANKING_LATE_VARIANT}
                 isDaily={isDailyRanking}
                 label={t(isDailyRanking ? 'dashboard.topLateDayTitle' : 'dashboard.topLateTitle')}
+                onSelectEmployee={handleOpenRankingHistory}
                 t={t}
               />
             </div>
@@ -2221,6 +2289,89 @@ export default function DashboardPage() {
                 {t('dashboard.closeModal')}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {rankingHistoryTarget && (
+        <div
+          className="dash-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dash-ranking-history-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setRankingHistoryTarget(null)
+          }}
+        >
+          <div className="dash-modal">
+            <div className="dash-modal__head">
+              <div>
+                <h2 id="dash-ranking-history-title" className="dash-card__title">
+                  <EmployeeAvatar
+                    employeeId={rankingHistoryTarget.employee_id}
+                    name={rankingHistoryTarget.full_name}
+                    size="sm"
+                  />
+                  {t('dashboard.rankingHistoryTitle', { name: rankingHistoryTarget.full_name })}
+                </h2>
+                <p className="dash-muted">
+                  {[
+                    rankingHistoryTarget.employee_code,
+                    rankingHistoryTarget.company_name,
+                    rankingHistoryTarget.team_name,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                onClick={() => setRankingHistoryTarget(null)}
+                aria-label={t('common.close')}
+              >
+                ×
+              </button>
+            </div>
+
+            {rankingHistoryError && <ErrorMessage error={rankingHistoryError} showCode />}
+
+            {rankingHistoryLoading ? (
+              <LoadingState compact />
+            ) : rankingHistoryRows.length === 0 ? (
+              <p className="dash-muted">{t('dashboard.rankingHistoryEmpty')}</p>
+            ) : (
+              <div className="dash-inspect-list">
+                {rankingHistoryRows.map((rec) => {
+                  const statusVariant =
+                    rec.status === 'on_time'
+                      ? 'success'
+                      : rec.status === 'late'
+                        ? 'warning'
+                        : rec.status === 'absent'
+                          ? 'danger'
+                          : 'info'
+                  return (
+                    <div key={rec.id || rec.work_date} className="dash-inspect-item">
+                      <div>
+                        <strong>{formatDate(rec.work_date)}</strong> ·{' '}
+                        <span>{rec.check_in_at || '-'}</span>
+                        {rec.check_out_at && <span> – {rec.check_out_at}</span>}
+                        {(rec.location_name || rec.check_in_ip) && (
+                          <div className="dash-muted">
+                            {[rec.location_name, rec.check_in_ip].filter(Boolean).join(' · ')}
+                          </div>
+                        )}
+                      </div>
+                      <StatusBadge
+                        variant={statusVariant}
+                        label={t(`attendance.status.${rec.status || 'on_time'}`)}
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

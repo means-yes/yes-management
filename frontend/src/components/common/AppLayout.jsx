@@ -354,8 +354,7 @@ export default function AppLayout({ title, subtitle, children }) {
   }, [role, isMgmtRole, updateNavBadge])
 
   // ตัวเลขบนแท็บ "เมนู" ของมือถือ = อัปเดตระบบ + ข้อเสนอแนะที่ยังไม่ได้อ่าน (ผู้ใช้เลือก 24 ธ.ค. 2569)
-  // เมนูอัปเดตระบบ 2 มุมมองเป็นรายการเดียวกัน จึงนับครั้งเดียว
-  const newsCount = (navBadges['/patch-notes'] || 0) + (navBadges['/admin/feedback'] || 0)
+  // เมนูอัปเดตระบบ 2 มุมมองเป็นรายการเดียวกัน จึงนับครั้งเดียว (ย้ายไปรวมใน menuBadgeCount ของปุ่มเมนูแล้ว)
 
   const logoTarget =
     viewMode === 'admin' && canSwitchView
@@ -463,6 +462,11 @@ export default function AppLayout({ title, subtitle, children }) {
 
   const bottomPaths = bottomNavItems.map((it) => it.path)
   const isMenuTabActive = !bottomPaths.includes(location.pathname)
+  // ยอดรวมแจ้งเตือนทั้งหมดของเมนูที่อยู่ภายใน Drawer (ไม่นับซ้ำกับปุ่มบน Bottom Nav)
+  const menuBadgeCount = Object.entries(navBadges).reduce((sum, [path, cnt]) => {
+    if (bottomPaths.includes(path)) return sum
+    return sum + (Number(cnt) || 0)
+  }, 0)
 
   return (
     <div className="app-shell">
@@ -496,10 +500,21 @@ export default function AppLayout({ title, subtitle, children }) {
             </div>
           </Link>
           {user && (
-            <div className="user-chip app-sidebar__user">
+            <Link
+              to="/profile"
+              className="user-chip user-chip--link app-sidebar__user"
+              onClick={() => {
+                setViewMode('personal')
+                setDrawerOpen(false)
+              }}
+              aria-label={t('nav.items.profile')}
+            >
               <EmployeeAvatar employeeId={user.employee_id} src={user.avatar_url} name={displayUserName} />
-              <span>{displayUserName}</span>
-            </div>
+              <span className="user-chip__text">
+                <span className="user-chip__name">{displayUserName}</span>
+                {user.email && <span className="user-chip__email">{user.email}</span>}
+              </span>
+            </Link>
           )}
           <button
             type="button"
@@ -618,10 +633,15 @@ export default function AppLayout({ title, subtitle, children }) {
           <div className="app-topbar__right">
             {headerActions}
             {user && (
-              <div className="user-chip">
+              <Link
+                to="/profile"
+                className="user-chip user-chip--link"
+                onClick={() => setViewMode('personal')}
+                aria-label={t('nav.items.profile')}
+              >
                 <EmployeeAvatar employeeId={user.employee_id} src={user.avatar_url} name={displayUserName} />
                 <span>{displayUserName}</span>
-              </div>
+              </Link>
             )}
           </div>
         </header>
@@ -649,6 +669,10 @@ export default function AppLayout({ title, subtitle, children }) {
               </button>
             )
           }
+          const badgeCount =
+            item.path === '/admin/approvals' || item.path === '/leave'
+              ? Number(navBadges[item.path] || 0)
+              : 0
           return (
             <button
               key={item.path}
@@ -656,8 +680,16 @@ export default function AppLayout({ title, subtitle, children }) {
               className={`mbn-item ${isActive ? 'mbn-item--active' : ''}`}
               onClick={() => handleBottomNavClick(item.path, item.mode)}
             >
-              <NavIcon name={item.icon} />
+              <span className="mbn-icon">
+                <NavIcon name={item.icon} />
+                {badgeCount > 0 && (
+                  <span className="mbn-badge" aria-hidden="true">
+                    {badgeCount > 99 ? '99+' : badgeCount}
+                  </span>
+                )}
+              </span>
               <span>{item.label}</span>
+              {badgeCount > 0 && <span className="sr-only">{String(badgeCount)}</span>}
             </button>
           )
         })}
@@ -670,14 +702,14 @@ export default function AppLayout({ title, subtitle, children }) {
         >
           <span className="mbn-icon">
             <NavIcon name="menu" />
-            {newsCount > 0 && (
+            {menuBadgeCount > 0 && (
               <span className="mbn-badge" aria-hidden="true">
-                {newsCount > 99 ? '99+' : newsCount}
+                {menuBadgeCount > 99 ? '99+' : menuBadgeCount}
               </span>
             )}
           </span>
           <span>{t('nav.menu')}</span>
-          {newsCount > 0 && <span className="sr-only">{t('nav.badges.news', { count: newsCount })}</span>}
+          {menuBadgeCount > 0 && <span className="sr-only">{t('nav.badges.news', { count: menuBadgeCount })}</span>}
         </button>
       </nav>
       <ConfirmDialog

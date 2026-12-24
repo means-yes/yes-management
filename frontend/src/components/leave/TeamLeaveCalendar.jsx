@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import {
   expandDateRange,
   formatIsoDate,
@@ -7,9 +7,22 @@ import {
   parseIsoDate,
   shiftYearMonth,
 } from '../../api/leaves.js'
+import { ROLES } from '../../config/navigation.js'
+import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
+import { EmployeeAvatar, StatusBadge } from '../common/index.js'
 import './leave-quota.css'
+
+const MAX_CAL_AVATARS = 3
+const STATUS_VARIANT_MAP = {
+  approved: 'success',
+  pending: 'warning',
+  need_reason: 'info',
+  rejected: 'danger',
+  cancelled: 'neutral',
+}
 
 const DOW_LABELS = {
   en: [
@@ -71,9 +84,23 @@ export default function TeamLeaveCalendar({
   onSelectDate = null,
 }) {
   const { lang, t } = useLang()
+  const { user } = useAuth()
+  const canViewTeamDetails = user?.role === ROLES.LEAD || [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(user?.role)
   const initialParsed = parseIsoDate(serverDate)
   const [viewYear, setViewYear] = useState(initialParsed?.year ?? 0)
   const [viewMonth, setViewMonth] = useState(initialParsed?.month ?? 1)
+  const [selectedTeamDay, setSelectedTeamDay] = useState(null)
+  const modalTitleId = useId()
+  useBodyScrollLock(Boolean(selectedTeamDay))
+
+  useEffect(() => {
+    if (!selectedTeamDay) return undefined
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setSelectedTeamDay(null)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [selectedTeamDay])
 
   const myLeaveDateMap = useMemo(() => {
     const map = new Map()
@@ -92,7 +119,7 @@ export default function TeamLeaveCalendar({
       if (leave.status === 'rejected' || leave.status === 'cancelled') continue
       for (const iso of expandDateRange(leave.start_date, leave.end_date)) {
         const current = map.get(iso) || []
-        current.push(leave.employee_label || 'Teammate')
+        current.push(leave)
         map.set(iso, current)
       }
     }
@@ -233,7 +260,12 @@ export default function TeamLeaveCalendar({
           else if (cell.myLeaveName) classNames.push('lq-cal-cell--me')
           else if (cell.teamList.length > 0) classNames.push('lq-cal-cell--team')
 
-          const isClickable = !cell.isWeekend && typeof onSelectDate === 'function'
+          const hasTeamLeaves = cell.teamList.length > 0
+          const canOpenTeamPopup = hasTeamLeaves && canViewTeamDetails
+          const isClickable = canOpenTeamPopup || (!cell.isWeekend && typeof onSelectDate === 'function')
+          if (hasTeamLeaves) classNames.push('lq-cal-cell--has-team')
+          const visibleTeam = cell.teamList.slice(0, MAX_CAL_AVATARS)
+          const extraTeamCount = Math.max(0, cell.teamList.length - MAX_CAL_AVATARS)
 
           return (
             <button
@@ -241,7 +273,13 @@ export default function TeamLeaveCalendar({
               type="button"
               className={classNames.join(' ')}
               disabled={!isClickable}
-              onClick={() => isClickable && onSelectDate(cell.iso)}
+              onClick={() => {
+                if (canOpenTeamPopup) {
+                  setSelectedTeamDay({ iso: cell.iso, list: cell.teamList })
+                } else if (!cell.isWeekend && typeof onSelectDate === 'function') {
+                  onSelectDate(cell.iso)
+                }
+              }}
               title={[
                 formatDate(cell.iso),
                 cell.holidayName ? t('leave.calendar.tipHoliday', { name: cell.holidayName }) : null,
@@ -258,6 +296,24 @@ export default function TeamLeaveCalendar({
                 {cell.isToday && <span className="lq-cal-today-pill">{t('leave.calendar.today')}</span>}
               </div>
 
+              {hasTeamLeaves && (
+                <div className="lq-cal-avatars" aria-hidden="true">
+                  {visibleTeam.map((leave, idx) => (
+                    <span key={leave.id ?? `${cell.iso}-${idx}`} className="lq-cal-avatars__item">
+                      <EmployeeAvatar
+                        employeeId={leave.employee_id}
+                        code={leave.employee_code}
+                        name={leave.employee_label || leave.employee_name || 'Teammate'}
+                        size="xs"
+                      />
+                    </span>
+                  ))}
+                  {extraTeamCount > 0 && (
+                    <span className="lq-cal-avatars__more">+{extraTeamCount}</span>
+                  )}
+                </div>
+              )}
+
               <div className="lq-cal-cell__tags">
                 {cell.holidayName && (
                   <span className="lq-cal-chip lq-cal-chip--holiday">
@@ -269,7 +325,7 @@ export default function TeamLeaveCalendar({
                     {t('leave.calendar.myLeaveChip')}
                   </span>
                 )}
-                {cell.teamList.length > 0 && (
+                {hasTeamLeaves && (
                   <span className="lq-cal-chip lq-cal-chip--team">
                     {t('leave.calendar.teamChip', { count: cell.teamList.length })}
                   </span>
@@ -290,6 +346,96 @@ export default function TeamLeaveCalendar({
                 <span className="lq-holiday-chip__date">{formatDate(h.date)}</span>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {selectedTeamDay && (
+        <div
+          className="lq-modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedTeamDay(null)
+          }}
+        >
+          <div
+            className="lq-modal lq-modal--sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={modalTitleId}
+          >
+            <div className="lq-modal__head">
+              <div>
+                <h2 id={modalTitleId} className="lq-modal__title">
+                  {t('leave.calendar.teamModalTitle', { date: formatDate(selectedTeamDay.iso) })}
+                </h2>
+                <p className="lq-modal__sub">
+                  {t('leave.calendar.teamModalSub', { count: selectedTeamDay.list.length })}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                onClick={() => setSelectedTeamDay(null)}
+                aria-label={t('common.close')}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="lq-modal__body">
+              <ul className="lq-cal-team-list">
+                {selectedTeamDay.list.map((leave, idx) => {
+                  const status = leave.status || 'approved'
+                  const label = leave.employee_label || leave.employee_name || 'Teammate'
+                  const dateText =
+                    leave.end_date && leave.end_date !== leave.start_date
+                      ? `${formatDate(leave.start_date)} – ${formatDate(leave.end_date)}`
+                      : formatDate(leave.start_date)
+                  return (
+                    <li key={leave.id ?? `${selectedTeamDay.iso}-${idx}`} className="lq-cal-team-item">
+                      <div className="lq-cal-team-item__left">
+                        <EmployeeAvatar
+                          employeeId={leave.employee_id}
+                          code={leave.employee_code}
+                          name={label}
+                          size="sm"
+                        />
+                        <div className="lq-cal-team-item__meta">
+                          <strong>{label}</strong>
+                          <span className="lq-sub-note">
+                            {[leave.leave_type_name, dateText].filter(Boolean).join(' · ')}
+                          </span>
+                          {leave.reason && (
+                            <span className="lq-cal-team-item__reason">{leave.reason}</span>
+                          )}
+                        </div>
+                      </div>
+                      <StatusBadge
+                        variant={STATUS_VARIANT_MAP[status] || 'neutral'}
+                        label={t(`leave.status.${status}`)}
+                      />
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+
+            {typeof onSelectDate === 'function' && (
+              <div className="lq-modal__foot">
+                <button
+                  type="button"
+                  className="btn btn-primary lq-touch-btn"
+                  onClick={() => {
+                    const targetIso = selectedTeamDay.iso
+                    setSelectedTeamDay(null)
+                    onSelectDate(targetIso)
+                  }}
+                >
+                  {t('leave.calendar.selectDateBtn')}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

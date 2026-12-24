@@ -173,6 +173,7 @@ export default function ApprovalsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [sortBy, setSortBy] = useState('submitted_desc')
 
   // ป้าย "ใหม่" (ผู้ใช้สั่ง 22 ธ.ค. 2569): คำขอที่ยื่นหลังการเปิดหน้านี้ครั้งก่อนของบัญชีนี้
   // อ่านเวลาเปิดครั้งก่อนครั้งเดียวตอนเข้าหน้า แล้วบันทึกเวลานี้แทน กลับเข้ามาอีกครั้งป้ายของรายการที่เห็นแล้วจึงหายไป
@@ -195,11 +196,14 @@ export default function ApprovalsPage() {
       // โหมดส่วนตัวของบางเบราว์เซอร์เขียน localStorage ไม่ได้ · ไม่มีป้าย "ใหม่" แต่หน้ายังใช้งานได้
     }
   }, [lastSeenKey])
-  const isNewRequest = (r) => {
-    if (previousSeenAt === null || !r?.submitted_at) return false
-    const submitted = Date.parse(String(r.submitted_at).replace(' ', 'T'))
-    return !Number.isNaN(submitted) && submitted > previousSeenAt
-  }
+  const isNewRequest = useCallback(
+    (r) => {
+      if (previousSeenAt === null || !r?.submitted_at) return false
+      const submitted = Date.parse(String(r.submitted_at).replace(' ', 'T'))
+      return !Number.isNaN(submitted) && submitted > previousSeenAt
+    },
+    [previousSeenAt],
+  )
 
   function timeCorrectionSummary(d) {
     return timeCorrectionParts(d, t)
@@ -550,14 +554,46 @@ export default function ApprovalsPage() {
           })
         : []
 
-    return [...rows, ...extraRows].filter((r) => {
+    const parseTs = (val) => {
+      if (!val) return null
+      const ms = Date.parse(String(val).replace(' ', 'T'))
+      return Number.isNaN(ms) ? null : ms
+    }
+    const detailDateTs = (r) =>
+      parseTs(r.work_date || r.detail?.start_date || r.detail?.work_date || r.submitted_at)
+
+    const result = [...rows, ...extraRows].filter((r) => {
       if (activeTab === 'history' && r.is_open) return false
       if (activeTab !== 'history' && filters.status === 'all' && r.is_open === false) return false
       if (!q) return true
       // ชื่อทั้งไทยและอังกฤษ ชื่อเล่น รหัสพนักงาน และเลขคำขอ (test-plan NS2)
       return matchesEmployeeSearch(q, r.employee, [r.employee?.employee_code, r.detail?.request_code || r.id])
     })
-  }, [rows, assetRows, earlyLeaveRows, resignationRows, searchQuery, activeTab, filters.status, filters.month])
+
+    result.sort((a, b) => {
+      // รายการใหม่ (isNewRequest) ขึ้นอันดับแรกเสมอ
+      const aNew = isNewRequest(a) ? 1 : 0
+      const bNew = isNewRequest(b) ? 1 : 0
+      if (aNew !== bNew) return bNew - aNew
+
+      if (sortBy === 'submitted_asc') {
+        return (parseTs(a.submitted_at) ?? Infinity) - (parseTs(b.submitted_at) ?? Infinity)
+      }
+      if (sortBy === 'detail_date_desc') {
+        return (detailDateTs(b) ?? 0) - (detailDateTs(a) ?? 0)
+      }
+      if (sortBy === 'detail_date_asc') {
+        return (detailDateTs(a) ?? Infinity) - (detailDateTs(b) ?? Infinity)
+      }
+      if (sortBy === 'deadline_asc') {
+        return (parseTs(a.deadline) ?? Infinity) - (parseTs(b.deadline) ?? Infinity)
+      }
+      // default: submitted_desc (ล่าสุดไปเก่าสุด)
+      return (parseTs(b.submitted_at) ?? 0) - (parseTs(a.submitted_at) ?? 0)
+    })
+
+    return result
+  }, [rows, assetRows, earlyLeaveRows, resignationRows, searchQuery, activeTab, filters.status, filters.month, sortBy, isNewRequest])
 
   function closeDetailModal() {
     setSelected(null)
@@ -795,19 +831,22 @@ export default function ApprovalsPage() {
       },
     },
     {
-      key: 'deadline',
-      label: t('approvals.colDeadline'),
+      key: 'submitted_at',
+      label: t('approvals.colSubmittedAt'),
       render: (r) => {
         const overdue =
           r.is_open && r.deadline && meta?.server_date && r.deadline < meta.server_date
-        return r.deadline ? (
-          <StatusBadge
-            variant={overdue ? 'danger' : 'neutral'}
-            showDot={Boolean(overdue)}
-            label={`${formatDate(r.deadline)}${overdue ? t('approvals.overdueTag') : ''}`}
-          />
-        ) : (
-          '-'
+        return (
+          <div className="att-cell-stack">
+            <span>{r.submitted_at ? formatDateTime(r.submitted_at) : '-'}</span>
+            {overdue && (
+              <StatusBadge
+                variant="danger"
+                showDot
+                label={`${t('approvals.colDeadline')} ${formatDate(r.deadline)}${t('approvals.overdueTag')}`}
+              />
+            )}
+          </div>
         )
       },
     },
@@ -1157,6 +1196,18 @@ export default function ApprovalsPage() {
                   value={filters.month}
                   onChange={setFilter('month')}
                 />
+                <SelectDropdown
+                  className="input-control apr-touch-input"
+                  aria-label={t('approvals.sortLabel')}
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                >
+                  <option value="submitted_desc">{t('approvals.sort.submittedDesc')}</option>
+                  <option value="submitted_asc">{t('approvals.sort.submittedAsc')}</option>
+                  <option value="detail_date_desc">{t('approvals.sort.detailDateDesc')}</option>
+                  <option value="detail_date_asc">{t('approvals.sort.detailDateAsc')}</option>
+                  <option value="deadline_asc">{t('approvals.sort.deadlineAsc')}</option>
+                </SelectDropdown>
               </div>
             }
           />
@@ -1238,6 +1289,13 @@ export default function ApprovalsPage() {
                       deadline: formatDate(detail.deadline),
                     })}
                   </span>
+                  {detail.deadline && meta?.server_date && detail.deadline < meta.server_date && ['pending', 'need_reason'].includes(detail.status) && (
+                    <StatusBadge
+                      variant="danger"
+                      showDot
+                      label={`${t('approvals.colDeadline')} ${formatDate(detail.deadline)}${t('approvals.overdueTag')}`}
+                    />
+                  )}
                   {renderStatusBadge(detail.status)}
                 </div>
 

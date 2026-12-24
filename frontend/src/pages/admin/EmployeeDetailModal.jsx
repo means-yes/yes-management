@@ -1430,71 +1430,6 @@ function EmployeeDetailModalContent({
                     </SelectDropdown>
                   </FormField>
 
-                  {/* แปลงเป็นนักศึกษาฝึกงาน / แปลงกลับเป็นพนักงานประจำ (ผู้ใช้สั่ง 21 ธ.ค. 2569) · Intern แสดงช่วงฝึกงานที่คำนวณไว้ */}
-                  <FormField
-                    label={isIntern ? t('employees.detailModal.internshipPeriod') : t('employees.convert.sectionLabel')}
-                    helperText={isIntern ? t('employees.convert.internHelper') : t('employees.convert.regularHelper')}
-                  >
-                    {isIntern && (
-                      <p className="emp-detail-text">
-                        {internship.start
-                          ? `${formatDate(internship.start)} – ${
-                              !internship.end && form.internship_end_mode === 'custom'
-                                ? t('employees.internshipEnd.unknown')
-                                : formatDate(internship.end)
-                            }`
-                          : '-'}
-                        {internshipDuration ? ` (${durationText(roundInternship(internshipDuration), t)})` : ''}
-                      </p>
-                    )}
-                    {canManage && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        disabled={isBusy}
-                        onClick={() => setShowConvert(true)}
-                      >
-                        {isIntern ? t('employees.convert.toRegularBtn') : t('employees.convert.toInternBtn')}
-                      </button>
-                    )}
-                  </FormField>
-
-                  {/* วันสิ้นสุดการฝึกงานแก้ทีหลังได้ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan IN30): ตามค่าบริษัท หรือกำหนดเอง (ว่าง = ยังไม่ทราบ) บันทึกด้วยปุ่มบันทึกของฟอร์ม */}
-                  {isIntern && (
-                    <FormField
-                      label={t('employees.internshipEnd.mode')}
-                      htmlFor={`${baseId}-o-intern-end-mode`}
-                      error={fieldErrors['employment.internship_end_date'] || fieldErrors['employment.internship_end_mode']}
-                      helperText={
-                        form.internship_end_mode === 'custom'
-                          ? t('employees.internshipEnd.customHelperDetail')
-                          : t('employees.internshipEnd.autoHelper')
-                      }
-                    >
-                      <SelectDropdown
-                        id={`${baseId}-o-intern-end-mode`}
-                        className="input-control"
-                        value={form.internship_end_mode}
-                        disabled={!canManage}
-                        aria-label={t('employees.internshipEnd.mode')}
-                        onChange={(e) => updateField('internship_end_mode', e.target.value)}
-                      >
-                        <option value="auto">{t('employees.internshipEnd.modeAuto')}</option>
-                        <option value="custom">{t('employees.internshipEnd.modeCustom')}</option>
-                      </SelectDropdown>
-                      {form.internship_end_mode === 'custom' && (
-                        <DateInput
-                          id={`${baseId}-o-intern-end`}
-                          value={form.internship_end_date}
-                          min={internship.start || undefined}
-                          disabled={!canManage}
-                          aria-label={t('employees.createForm.internshipEndDate')}
-                          onChange={(e) => updateField('internship_end_date', e.target.value)}
-                        />
-                      )}
-                    </FormField>
-                  )}
-
                   <FormField label={t('employees.detailModal.employmentType')} htmlFor={`${baseId}-o-empmode`}>
                     <SelectDropdown
                       id={`${baseId}-o-empmode`}
@@ -1551,26 +1486,114 @@ function EmployeeDetailModalContent({
                     </SelectDropdown>
                   </FormField>
 
-                  <FormField
-                    label={t('employees.createForm.requireAttendanceLabel')}
-                    htmlFor={`${baseId}-o-req-att`}
-                    helperText={
-                      form.work_place === 'wfh'
-                        ? t('employees.createForm.requireAttendanceWfhNote')
-                        : t('employees.createForm.requireAttendanceHelper')
-                    }
-                  >
-                    <SelectDropdown
-                      id={`${baseId}-o-req-att`}
-                      className="input-control"
-                      value={form.work_place === 'wfh' ? 'no' : form.require_attendance ? 'yes' : 'no'}
-                      disabled={!canManage || form.work_place === 'wfh'}
-                      onChange={(e) => updateField('require_attendance', e.target.value === 'yes')}
+                  {/* แปลงเป็นนักศึกษาฝึกงาน / แปลงกลับเป็นพนักงานประจำ (ผู้ใช้สั่ง 21 ธ.ค. 2569) · Intern แสดงช่วงฝึกงานและวิธีกำหนดวันสิ้นสุดในกล่องเดียวกัน */}
+                  <div className="emp-form-grid__full">
+                    <div className="emp-sec-box emp-intern-box">
+                      <div className="emp-sec-box__head">
+                        <div className="emp-intern-box__info">
+                          <h4 className="emp-sec-box__title">
+                            {isIntern ? t('employees.detailModal.internshipPeriod') : t('employees.convert.sectionLabel')}
+                          </h4>
+                          {isIntern && (
+                            <p className="emp-detail-text">
+                              {internship.start
+                                ? `${formatDate(internship.start)} – ${
+                                    !internship.end && form.internship_end_mode === 'custom'
+                                      ? t('employees.internshipEnd.unknown')
+                                      : formatDate(internship.end)
+                                  }`
+                                : '-'}
+                              {internshipDuration ? ` (${durationText(roundInternship(internshipDuration), t)})` : ''}
+                            </p>
+                          )}
+                          <p className="form-field__helper">
+                            {isIntern ? t('employees.convert.internHelper') : t('employees.convert.regularHelper')}
+                          </p>
+                        </div>
+                        {canManage && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={isBusy}
+                            onClick={() => setShowConvert(true)}
+                          >
+                            {isIntern ? t('employees.convert.toRegularBtn') : t('employees.convert.toInternBtn')}
+                          </button>
+                        )}
+                      </div>
+
+                      {/* วันสิ้นสุดการฝึกงานแก้ทีหลังได้ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan IN30): ตามค่าบริษัท หรือกำหนดเอง (ว่าง = ยังไม่ทราบ) บันทึกด้วยปุ่มบันทึกของฟอร์ม */}
+                      {isIntern && (
+                        <div className="emp-form-grid">
+                          <div className={form.internship_end_mode === 'custom' ? undefined : 'emp-form-grid__full'}>
+                            <FormField
+                              label={t('employees.internshipEnd.mode')}
+                              htmlFor={`${baseId}-o-intern-end-mode`}
+                              error={fieldErrors['employment.internship_end_mode']}
+                              helperText={
+                                form.internship_end_mode === 'custom'
+                                  ? undefined
+                                  : t('employees.internshipEnd.autoHelper')
+                              }
+                            >
+                              <SelectDropdown
+                                id={`${baseId}-o-intern-end-mode`}
+                                className="input-control"
+                                value={form.internship_end_mode}
+                                disabled={!canManage}
+                                aria-label={t('employees.internshipEnd.mode')}
+                                onChange={(e) => updateField('internship_end_mode', e.target.value)}
+                              >
+                                <option value="auto">{t('employees.internshipEnd.modeAuto')}</option>
+                                <option value="custom">{t('employees.internshipEnd.modeCustom')}</option>
+                              </SelectDropdown>
+                            </FormField>
+                          </div>
+
+                          {form.internship_end_mode === 'custom' && (
+                            <FormField
+                              label={t('employees.createForm.internshipEndDate')}
+                              htmlFor={`${baseId}-o-intern-end`}
+                              error={fieldErrors['employment.internship_end_date']}
+                              helperText={t('employees.internshipEnd.customHelperDetail')}
+                            >
+                              <DateInput
+                                id={`${baseId}-o-intern-end`}
+                                value={form.internship_end_date}
+                                min={internship.start || undefined}
+                                disabled={!canManage}
+                                aria-label={t('employees.createForm.internshipEndDate')}
+                                onChange={(e) => updateField('internship_end_date', e.target.value)}
+                              />
+                            </FormField>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="emp-form-grid__full">
+                    <FormField
+                      label={t('employees.createForm.requireAttendanceLabel')}
+                      htmlFor={`${baseId}-o-req-att`}
+                      helperText={
+                        form.work_place === 'wfh'
+                          ? t('employees.createForm.requireAttendanceWfhNote')
+                          : t('employees.createForm.requireAttendanceHelper')
+                      }
                     >
-                      <option value="yes">{t('employees.createForm.requireAttendanceYes')}</option>
-                      <option value="no">{t('employees.createForm.requireAttendanceNo')}</option>
-                    </SelectDropdown>
-                  </FormField>
+                      <SelectDropdown
+                        id={`${baseId}-o-req-att`}
+                        className="input-control"
+                        value={form.work_place === 'wfh' ? 'no' : form.require_attendance ? 'yes' : 'no'}
+                        disabled={!canManage || form.work_place === 'wfh'}
+                        onChange={(e) => updateField('require_attendance', e.target.value === 'yes')}
+                      >
+                        <option value="yes">{t('employees.createForm.requireAttendanceYes')}</option>
+                        <option value="no">{t('employees.createForm.requireAttendanceNo')}</option>
+                      </SelectDropdown>
+                    </FormField>
+                  </div>
 
                   <FormField
                     label={t('employees.detailModal.workInTime')}
