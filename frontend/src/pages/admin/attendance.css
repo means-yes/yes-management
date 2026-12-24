@@ -564,6 +564,10 @@
   padding-right: 36px;
 }
 
+.ui-select__btn.att-select {
+  padding: 0 12px;
+}
+
 .att-textarea {
   min-height: 96px;
   resize: vertical;
@@ -2597,19 +2601,35 @@
   .att-filter-bar--profile .att-filter-item,
   .att-filter-bar--profile .att-input,
   .att-filter-bar--profile .ui-select,
-  .att-filter-bar--profile .ui-select__trigger {
+  .att-filter-bar--profile .ui-select__btn {
     width: 100%;
     max-width: 100%;
     min-width: 0;
     box-sizing: border-box;
   }
 
-  .att-filter-bar--profile input[type='month'].att-input {
-    -webkit-appearance: none;
-    appearance: none;
-    min-height: var(--touch-target-min);
+  .att-filter-bar--profile .ui-select__btn {
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+  }
+
+  .att-filter-bar--profile input[type='month'].att-input {
+    display: block;
+    width: 100%;
+    min-height: var(--touch-target-min);
+    font-size: 16px;
+    padding-right: 12px;
+  }
+
+  .att-filter-bar--profile input[type='month'].att-input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
+  .att-filter-bar--profile input[type='month'].att-input::-webkit-calendar-picker-indicator {
+    margin-left: auto;
+    cursor: pointer;
   }
 }
 

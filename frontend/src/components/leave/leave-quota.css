@@ -902,6 +902,117 @@
   gap: var(--space-1);
 }
 
+.lq-cal-cell--has-team:not(:disabled) {
+  cursor: pointer;
+}
+
+.lq-cal-cell--has-team:not(:disabled):hover {
+  border-color: var(--color-warning);
+  transform: translateY(-1px);
+}
+
+.lq-cal-avatars {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.lq-cal-avatars__item {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--bg-card);
+  margin-left: -6px;
+  background: var(--bg-card);
+  flex-shrink: 0;
+}
+
+.lq-cal-avatars__item:first-child {
+  margin-left: 0;
+}
+
+.lq-cal-avatars__item .avatar {
+  width: 100%;
+  height: 100%;
+  font-size: 9px;
+}
+
+.lq-cal-avatars__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  margin-left: -4px;
+  border-radius: 999px;
+  border: 2px solid var(--bg-card);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lq-cal-team-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.lq-cal-team-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+.lq-cal-team-item__left {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1;
+}
+
+.lq-cal-team-item__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lq-cal-team-item__reason {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .lq-cal-avatars__item,
+  .lq-cal-avatars__more {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    border-width: 1.5px;
+    font-size: 8px;
+  }
+
+  .lq-cal-avatars__item:nth-child(n + 3) {
+    margin-left: -7px;
+  }
+}
+
 .lq-cal-chip {
   font-size: 10px;
   font-weight: 600;

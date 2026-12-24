@@ -263,6 +263,30 @@
   color: var(--color-secondary-2-dark);
 }
 
+.emp-intern-box__info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.emp-detail-text {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.emp-intern-box .emp-form-grid {
+  gap: 12px 14px;
+}
+
+.emp-intern-box .form-field {
+  margin-bottom: 0;
+}
+
 .emp-warn-note {
   background-color: var(--color-warning-soft);
   border: 1px solid var(--color-warning-border);
@@ -653,6 +677,10 @@
   }
 
   .emp-modal-foot__actions .btn {
+    width: 100%;
+  }
+
+  .emp-intern-box .emp-sec-box__head .btn {
     width: 100%;
   }
 
