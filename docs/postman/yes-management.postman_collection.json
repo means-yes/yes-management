@@ -13993,6 +13993,24 @@
           "response": []
         },
         {
+          "name": "รายละเอียดการแจ้งเตือน",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/notifications/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "notifications", "1"]
+            },
+            "description": "SA ทุกบริษัท · ADMIN, HR เฉพาะบริษัทตน (บริษัทอื่น 404) · ได้ข้อมูลเดียวกับแถวในประวัติ พร้อม details = [{ key, value }] ข้อมูลปัจจุบันของเรื่องที่แจ้ง (ว่างเมื่อไม่มีเรื่องอ้างอิงหรือถูกลบแล้ว) · reason ของใบลาทั่วไปส่งให้ SA เท่านั้น · test-plan NT15"
+          },
+          "response": []
+        },
+        {
           "name": "กติกาและช่องทางของบริษัท",
           "request": {
             "method": "GET",

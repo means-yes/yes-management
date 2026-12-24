@@ -3,6 +3,12 @@
   max-width: 520px;
 }
 
+.notification-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .notification-checks {
   display: flex;
   flex-wrap: wrap;

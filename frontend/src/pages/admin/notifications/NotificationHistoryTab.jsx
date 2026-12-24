@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   listNotifications,
   NOTIFICATION_CHANNELS,
@@ -8,6 +8,7 @@ import {
 import { DataTable, DateInput, ErrorMessage, SelectDropdown, StatusBadge } from '../../../components/common/index.js'
 import { useLang } from '../../../contexts/languageContextValue.js'
 import { formatDateTime } from '../../attendanceFormat.js'
+import NotificationDetailDialog from './NotificationDetailDialog.jsx'
 
 const INITIAL_FILTERS = { search: '', from: '', to: '', company_id: '', event: '', channel: '', status: '' }
 const STATUS_VARIANT = { queued: 'warning', sent: 'success', failed: 'danger' }
@@ -31,6 +32,8 @@ export default function NotificationHistoryTab({ companies }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [selected, setSelected] = useState(null)
+  const triggerRef = useRef(null)
 
   useEffect(() => {
     let cancelled = false
@@ -78,6 +81,14 @@ export default function NotificationHistoryTab({ companies }) {
     )
   }
 
+  const reasonText = (row) =>
+    row.error && (KNOWN_REASONS.includes(row.error) ? t(`notifications.reasons.${row.error}`) : row.error)
+
+  const closeDetail = useCallback(() => {
+    setSelected(null)
+    triggerRef.current?.focus()
+  }, [])
+
   const columns = [
     { key: 'created_at', label: t('notifications.col.time'), render: (row) => formatDateTime(row.created_at) },
     {
@@ -113,12 +124,24 @@ export default function NotificationHistoryTab({ companies }) {
       render: (row) => (
         <div>
           <StatusBadge variant={STATUS_VARIANT[row.status]} label={t(`notifications.statuses.${row.status}`)} />
-          {row.error && (
-            <div className="audit-cell-sub">
-              {KNOWN_REASONS.includes(row.error) ? t(`notifications.reasons.${row.error}`) : row.error}
-            </div>
-          )}
+          {row.error && <div className="audit-cell-sub">{reasonText(row)}</div>}
         </div>
+      ),
+    },
+    {
+      key: 'actions',
+      label: t('notifications.col.actions'),
+      render: (row) => (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={(event) => {
+            triggerRef.current = event.currentTarget
+            setSelected(row)
+          }}
+        >
+          {t('notifications.detail.open')}
+        </button>
       ),
     },
   ]
@@ -179,6 +202,15 @@ export default function NotificationHistoryTab({ companies }) {
           },
         }}
       />
+
+      {selected && (
+        <NotificationDetailDialog
+          row={selected}
+          statusVariant={STATUS_VARIANT[selected.status]}
+          reasonText={reasonText(selected)}
+          onClose={closeDetail}
+        />
+      )}
     </div>
   )
 }
