@@ -26,6 +26,7 @@ import {
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { formatDate, formatTime } from '../attendanceFormat.js'
 import './feedback.css'
 
@@ -88,6 +89,7 @@ export default function FeedbackPage() {
 
   // Detail Modal state
   const [selectedId, setSelectedId] = useState(null)
+  useBodyScrollLock(createOpen || selectedId !== null)
   const [detailPost, setDetailPost] = useState(null)
   const [replies, setReplies] = useState([])
   const [repliesMeta, setRepliesMeta] = useState({ current_page: 1, last_page: 1, total: 0 })
@@ -557,9 +559,20 @@ export default function FeedbackPage() {
         >
           <form className="fb-modal" onSubmit={handleCreateSubmit}>
             <div className="fb-modal__header">
-              <h2 id="fb-create-title" className="fb-modal__title">
-                {t('feedback.createModal.title')}
-              </h2>
+              <div>
+                <h2 id="fb-create-title" className="fb-modal__title">
+                  {t('feedback.createModal.title')}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                disabled={createSubmitting}
+                onClick={() => setCreateOpen(false)}
+                aria-label={t('common.close')}
+              >
+                ×
+              </button>
             </div>
 
             <div className="fb-modal__body">
@@ -615,14 +628,6 @@ export default function FeedbackPage() {
             </div>
 
             <div className="fb-modal__footer">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={createSubmitting}
-                onClick={() => setCreateOpen(false)}
-              >
-                {t('feedback.createModal.cancelBtn')}
-              </button>
               <button type="submit" className="btn btn-primary" disabled={createSubmitting}>
                 {createSubmitting
                   ? t('feedback.createModal.submittingBtn')
@@ -646,49 +651,59 @@ export default function FeedbackPage() {
         >
           <div className="fb-modal fb-modal--detail">
             <div className="fb-modal__header">
-              {detailPost ? (
-                <>
-                  <div className="fb-item__top" style={{ marginBottom: 'var(--space-2)' }}>
-                    <div className="fb-item__badges">
-                      {detailPost.is_pinned && (
-                        <span className="fb-pin-tag">{t('feedback.pinnedBadge')}</span>
-                      )}
-                      <span className={`fb-cat fb-cat--${detailPost.category || 'general'}`}>
-                        {t(`feedback.categories.${detailPost.category || 'general'}`)}
+              <div>
+                {detailPost ? (
+                  <>
+                    <div className="fb-item__top" style={{ marginBottom: 'var(--space-2)' }}>
+                      <div className="fb-item__badges">
+                        {detailPost.is_pinned && (
+                          <span className="fb-pin-tag">{t('feedback.pinnedBadge')}</span>
+                        )}
+                        <span className={`fb-cat fb-cat--${detailPost.category || 'general'}`}>
+                          {t(`feedback.categories.${detailPost.category || 'general'}`)}
+                        </span>
+                      </div>
+                      <StatusBadge
+                        variant={STATUS_VARIANTS[detailPost.status] || 'neutral'}
+                        label={t(`feedback.statuses.${detailPost.status || 'open'}`)}
+                      />
+                    </div>
+                    <h2 id="fb-detail-title" className="fb-modal__title">
+                      {detailPost.title}
+                    </h2>
+                    <div className="fb-item__meta" style={{ marginTop: 'var(--space-2)' }}>
+                      <span className="fb-item__author">
+                        <EmployeeAvatar src={detailPost.author?.avatar_url} name={authorNameOf(detailPost.author)} size="sm" />
+                        <span>
+                          {t('feedback.detail.postedBy', {
+                            name: authorNameOf(detailPost.author),
+                          })}
+                          <InternTag show={detailPost.author?.role === 'INTERN'} />
+                        </span>
+                        {ADMIN_ROLES.includes(detailPost.author?.role) && (
+                          <span className="fb-role-tag">{t('feedback.adminBadge')}</span>
+                        )}
+                        {detailPost.author?.company_name && (
+                          <span>· {detailPost.author.company_name}</span>
+                        )}
+                        <span>· {formatDateTime(detailPost.created_at)}</span>
                       </span>
                     </div>
-                    <StatusBadge
-                      variant={STATUS_VARIANTS[detailPost.status] || 'neutral'}
-                      label={t(`feedback.statuses.${detailPost.status || 'open'}`)}
-                    />
-                  </div>
+                  </>
+                ) : (
                   <h2 id="fb-detail-title" className="fb-modal__title">
-                    {detailPost.title}
+                    {t('feedback.detail.loading')}
                   </h2>
-                  <div className="fb-item__meta" style={{ marginTop: 'var(--space-2)' }}>
-                    <span className="fb-item__author">
-                      <EmployeeAvatar src={detailPost.author?.avatar_url} name={authorNameOf(detailPost.author)} size="sm" />
-                      <span>
-                        {t('feedback.detail.postedBy', {
-                          name: authorNameOf(detailPost.author),
-                        })}
-                        <InternTag show={detailPost.author?.role === 'INTERN'} />
-                      </span>
-                      {ADMIN_ROLES.includes(detailPost.author?.role) && (
-                        <span className="fb-role-tag">{t('feedback.adminBadge')}</span>
-                      )}
-                      {detailPost.author?.company_name && (
-                        <span>· {detailPost.author.company_name}</span>
-                      )}
-                      <span>· {formatDateTime(detailPost.created_at)}</span>
-                    </span>
-                  </div>
-                </>
-              ) : (
-                <h2 id="fb-detail-title" className="fb-modal__title">
-                  {t('feedback.detail.loading')}
-                </h2>
-              )}
+                )}
+              </div>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                onClick={handleCloseDetail}
+                aria-label={t('common.close')}
+              >
+                ×
+              </button>
             </div>
 
             <div className="fb-modal__body">

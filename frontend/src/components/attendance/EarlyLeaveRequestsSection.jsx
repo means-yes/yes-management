@@ -211,8 +211,8 @@ const EarlyLeaveRequestsSection = forwardRef(function EarlyLeaveRequestsSection(
               </div>
             </dl>
 
-            <div className="dialog-panel__actions">
-              {detailTarget.status === 'pending' && (
+            {detailTarget.status === 'pending' && (
+              <div className="dialog-panel__actions">
                 <button
                   type="button"
                   className="att-btn att-btn--danger att-btn--sm"
@@ -224,15 +224,8 @@ const EarlyLeaveRequestsSection = forwardRef(function EarlyLeaveRequestsSection(
                 >
                   {t('attendance.cancelRequestBtn')}
                 </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setDetailTarget(null)}
-              >
-                {t('common.close')}
-              </button>
-            </div>
+              </div>
+            )}
           </>
         )}
       </FormModal>

@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom'
 import { listAuditLogs, normalizeSettingsError } from '../../api/settings.js'
 import { DataTable, DateInput, ErrorMessage, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import './settings.css'
 
 const THAI_SHORT_MONTHS = [
@@ -251,6 +252,7 @@ export default function AuditLogPage() {
   const [successMessage, setSuccessMessage] = useState('')
 
   const [selectedLog, setSelectedLog] = useState(null)
+  useBodyScrollLock(Boolean(selectedLog))
   const [reloadKey, setReloadKey] = useState(0)
   const triggerBtnRef = useRef(null)
   const closeModalBtnRef = useRef(null)
@@ -829,6 +831,15 @@ export default function AuditLogPage() {
                   {translateAuditText(selectedLog.reason || selectedLog.summary, lang) || t('auditLog.noReasonFallback')}
                 </p>
               </div>
+              <button
+                ref={closeModalBtnRef}
+                type="button"
+                className="dialog-panel__close"
+                onClick={handleCloseDiff}
+                aria-label={t('common.close')}
+              >
+                ×
+              </button>
             </div>
 
             <div className="diff-modal__body">
@@ -897,17 +908,6 @@ export default function AuditLogPage() {
                   </pre>
                 </div>
               </div>
-            </div>
-
-            <div className="diff-modal__foot">
-              <button
-                ref={closeModalBtnRef}
-                type="button"
-                className="btn btn-secondary"
-                onClick={handleCloseDiff}
-              >
-                {t('common.cancel')}
-              </button>
             </div>
           </div>
         </div>

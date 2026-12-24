@@ -12,6 +12,7 @@ import { DataTable, EmployeeAvatar, ErrorMessage, InternTag, StatusBadge } from 
 import RequestSummary from '../approvals/RequestSummary.jsx'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { Toast } from '../../pages/attendanceShared.jsx'
 import '../../pages/admin/assets.css'
 // รูปแบบหน้ารายละเอียดคำขอ (กล่องประเภทคำขอ ตารางข้อมูล ชื่อผู้ยื่น) ใช้ร่วมกับหน้าอนุมัติใบลา
@@ -51,6 +52,8 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
 
   const [selected, setSelected] = useState(request)
   const [returnedStatus, setReturnedStatus] = useState(request && request.type !== 'replace' ? 'available' : 'repair')
+
+  useBodyScrollLock(Boolean(selected))
   const [returnedCondition, setReturnedCondition] = useState(request?.asset_condition || '')
   const [replacementId, setReplacementId] = useState('')
   const [comment, setComment] = useState('')
@@ -278,7 +281,7 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
 
   const dialog = selected && (
         <div
-          className="ast-modal-backdrop"
+          className="apr-modal-backdrop"
           role="dialog"
           aria-modal="true"
           aria-label={t('assets.approvals.detailAria')}
@@ -286,10 +289,10 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
             if (e.target === e.currentTarget) closeDetail()
           }}
         >
-          <div className="ast-modal">
-            <div className="ast-modal__head">
+          <div className="apr-modal">
+            <div className="apr-modal__head">
               <div>
-                <h2 className="ast-card__title">
+                <h2 className="att-card__title">
                   {t('assets.approvals.detailTitle', { code: selected.request_code })}
                 </h2>
                 {/* ผู้ยื่นคำขอแสดงชื่อตัวใหญ่แบบเดียวกับหน้ารายละเอียดใบลา (approvals.css) */}
@@ -305,6 +308,19 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
                 </p>
                 <InternTag code={selected.employee_code} />
               </div>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                disabled={saving}
+                onClick={closeDetail}
+                aria-label={t('common.close')}
+                title={t('common.close')}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
             </div>
 
             {actionError && <ErrorMessage error={actionError} showCode />}
@@ -399,36 +415,26 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
                 />
               </div>
             )}
-            <div className="ast-form-foot">
-              <button
-                type="button"
-                className="ast-btn ast-btn--secondary"
-                disabled={saving}
-                onClick={closeDetail}
-              >
-                {t('common.cancel')}
-              </button>
-              {selected.status === 'pending' && (
-                <>
-                  <button
-                    type="button"
-                    className="ast-btn ast-btn--secondary"
-                    disabled={saving}
-                    onClick={handleReject}
-                  >
-                    {t('assets.approvals.rejectBtn')}
-                  </button>
-                  <button
-                    type="button"
-                    className="ast-btn ast-btn--primary"
-                    disabled={saving || (Boolean(request) && loading)}
-                    onClick={handleApprove}
-                  >
-                    {saving ? t('assets.approvals.processing') : t('assets.approvals.approveBtn')}
-                  </button>
-                </>
-              )}
-            </div>
+            {selected.status === 'pending' && (
+              <div className="apr-modal__foot">
+                <button
+                  type="button"
+                  className="btn btn-danger apr-touch-btn"
+                  disabled={saving}
+                  onClick={handleReject}
+                >
+                  {t('assets.approvals.rejectBtn')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary apr-touch-btn"
+                  disabled={saving || (Boolean(request) && loading)}
+                  onClick={handleApprove}
+                >
+                  {saving ? t('assets.approvals.processing') : t('assets.approvals.approveBtn')}
+                </button>
+              </div>
+            )}
           </div>
         </div>
   )

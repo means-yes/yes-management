@@ -6,6 +6,7 @@ import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useAutoRefresh from '../../hooks/useAutoRefresh.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { matchesEmployeeSearch } from '../../utils/employeeName.js'
 import { formatDate } from '../attendanceFormat.js'
 import './dashboard.css'
@@ -822,6 +823,7 @@ export default function DashboardPage() {
   const [inspectTarget, setInspectTarget] = useState(null)
   // หน้าต่างรายชื่อพนักงานของทีมตามสถานะที่กดในตารางสถานะรายทีม: { companyId, teamId, teamName, statusKey, label }
   const [teamStatusTarget, setTeamStatusTarget] = useState(null)
+  useBodyScrollLock(Boolean(showRateHelp || inspectTarget || teamStatusTarget))
 
   const loadDashboard = useCallback(
     async ({ silent = false } = {}) => {
@@ -2030,13 +2032,19 @@ export default function DashboardPage() {
           }}
         >
           <div className="dialog-panel" role="dialog" aria-modal="true" aria-label={t('dashboard.historyHelpBtn')}>
-            <h2 className="dialog-panel__title">{t('dashboard.historyHelpBtn')}</h2>
-            <p className="dialog-panel__description">{t('dashboard.historyHelp')}</p>
-            <div className="dialog-panel__actions">
-              <button type="button" className="btn btn-secondary" autoFocus onClick={() => setShowRateHelp(false)}>
-                {t('common.close')}
+            <div className="dialog-panel__head">
+              <h2 className="dialog-panel__title">{t('dashboard.historyHelpBtn')}</h2>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                autoFocus
+                onClick={() => setShowRateHelp(false)}
+                aria-label={t('common.close')}
+              >
+                ×
               </button>
             </div>
+            <p className="dialog-panel__description">{t('dashboard.historyHelp')}</p>
           </div>
         </div>
       )}
@@ -2065,10 +2073,11 @@ export default function DashboardPage() {
               </div>
               <button
                 type="button"
-                className="dash-btn dash-btn--secondary dash-btn--sm"
+                className="dialog-panel__close"
                 onClick={() => setInspectTarget(null)}
+                aria-label={t('common.close')}
               >
-                {t('common.close')}
+                ×
               </button>
             </div>
 
@@ -2097,8 +2106,8 @@ export default function DashboardPage() {
               ))}
             </div>
 
-            <div className="dash-modal__foot">
-              {canViewWorkforce && (
+            {canViewWorkforce && (
+              <div className="dash-modal__foot">
                 <Link
                   to="/admin/attendance"
                   className="dash-btn dash-btn--secondary dash-btn--sm"
@@ -2106,15 +2115,8 @@ export default function DashboardPage() {
                 >
                   {t('dashboard.goToExemptions')}
                 </Link>
-              )}
-              <button
-                type="button"
-                className="dash-btn dash-btn--primary dash-btn--sm"
-                onClick={() => setInspectTarget(null)}
-              >
-                {t('dashboard.closeModal')}
-              </button>
-            </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -2146,11 +2148,12 @@ export default function DashboardPage() {
               </div>
               <button
                 type="button"
-                className="dash-btn dash-btn--secondary dash-btn--sm"
+                className="dialog-panel__close"
                 onClick={() => setTeamStatusTarget(null)}
                 autoFocus
+                aria-label={t('common.close')}
               >
-                {t('common.close')}
+                ×
               </button>
             </div>
 

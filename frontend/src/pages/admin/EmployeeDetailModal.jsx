@@ -19,6 +19,7 @@ import { ConfirmDialog, DateInput, EmployeeAvatar, ErrorMessage, FormField, Stat
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import ConvertEmployeeTypeDialog from './ConvertEmployeeTypeDialog.jsx'
 import EmployeeQuickFillDialog from './EmployeeQuickFillDialog.jsx'
 import { parseEmployeeText } from './employeeQuickFill.js'
@@ -176,6 +177,7 @@ function EmployeeDetailModalContent({
   const baseId = useId()
   const titleId = `${baseId}-title`
   const closeBtnRef = useRef(null)
+  useBodyScrollLock(true)
   // ปิดเมื่อกดและปล่อยเมาส์ที่พื้นหลังเท่านั้น · ลากเลือกข้อความจากในกรอบแล้วปล่อยนอกกรอบต้องไม่ปิด (18 ธ.ค. 2569)
   const pressedOnBackdropRef = useRef(false)
 
@@ -749,42 +751,52 @@ function EmployeeDetailModalContent({
                       : t('employees.internOverdue', { days: Math.abs(detail.employment.internship_days_left) })}
               </span>
             )}
+            {!loading && !loadError && detail && (canManage || canTransfer || canForceDelete) && (
+              <div className="emp-actions emp-modal-head__actions">
+                {canManage && form && activeTab !== 'leave-quota' && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setShowQuickFill(true)}
+                    aria-haspopup="dialog"
+                    disabled={isBusy}
+                  >
+                    {t('employees.createForm.quickFillBtn')}
+                  </button>
+                )}
+                {canTransfer && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => onRequestTransfer(detail)}
+                    disabled={isBusy}
+                  >
+                    {t('employees.transferBtn')}
+                  </button>
+                )}
+                {canForceDelete && (
+                  <button
+                    type="button"
+                    className="btn btn-danger-solid btn-sm"
+                    onClick={() => onRequestForceDelete(detail)}
+                    disabled={isBusy}
+                  >
+                    {t('employees.forceDeleteBtn')}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-          {!loading && !loadError && detail && (
-            <div className="emp-actions">
-              {canManage && form && activeTab !== 'leave-quota' && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setShowQuickFill(true)}
-                  aria-haspopup="dialog"
-                  disabled={isBusy}
-                >
-                  {t('employees.createForm.quickFillBtn')}
-                </button>
-              )}
-              {canTransfer && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => onRequestTransfer(detail)}
-                  disabled={isBusy}
-                >
-                  {t('employees.transferBtn')}
-                </button>
-              )}
-              {canForceDelete && (
-                <button
-                  type="button"
-                  className="btn btn-danger-solid btn-sm"
-                  onClick={() => onRequestForceDelete(detail)}
-                  disabled={isBusy}
-                >
-                  {t('employees.forceDeleteBtn')}
-                </button>
-              )}
-            </div>
-          )}
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="dialog-panel__close"
+            onClick={requestClose}
+            disabled={isBusy}
+            aria-label={t('common.close')}
+          >
+            ×
+          </button>
         </div>
 
         {loading && (
@@ -1688,14 +1700,6 @@ function EmployeeDetailModalContent({
                   : t('employees.detailModal.readonlyLeadNote')}
               </div>
               <div className="emp-modal-foot__actions">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={onClose}
-                  disabled={saving}
-                >
-                  {t('common.cancel')}
-                </button>
                 {canManage && (
                   <button type="submit" className="btn btn-primary" disabled={saving}>
                     {saving ? t('employees.detailModal.saving') : t('employees.detailModal.saveBtn')}
@@ -1902,16 +1906,6 @@ function EmployeeDetailModalContent({
                   <div className="emp-modal-foot">
                     <div className="mut">
                       {t('employees.detailModal.adjustFooterAudit')}
-                    </div>
-                    <div className="emp-modal-foot__actions">
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={onClose}
-                        disabled={adjustSaving}
-                      >
-                        {t('common.cancel')}
-                      </button>
                     </div>
                   </div>
                 </div>

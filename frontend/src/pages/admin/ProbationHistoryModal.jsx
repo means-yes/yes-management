@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { getProbationDetail, normalizeProbationError } from '../../api/probation.js'
 import { EmployeeAvatar, ErrorMessage, StatusBadge } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 
 const STATUS_BADGE_MAP = {
   in_probation: { variant: 'info', labelKey: 'probation.historyModal.statusInProbation' },
@@ -26,6 +27,7 @@ export default function ProbationHistoryModal({ item, onClose }) {
   const { t } = useLang()
   const titleId = useId()
   const closeBtnRef = useRef(null)
+  useBodyScrollLock(Boolean(item))
 
   const [detail, setDetail] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -106,6 +108,15 @@ export default function ProbationHistoryModal({ item, onClose }) {
               {item.employee_code} · {item.company_name} · {item.team_name} · {t('probation.historyModal.currentPeriod')}
             </p>
           </div>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="dialog-panel__close"
+            onClick={onClose}
+            aria-label={t('common.close')}
+          >
+            ×
+          </button>
         </div>
 
         <div className="prb-modal__body">
@@ -175,11 +186,6 @@ export default function ProbationHistoryModal({ item, onClose }) {
           )}
         </div>
 
-        <div className="prb-modal__footer">
-          <button type="button" className="prb-btn" onClick={onClose}>
-            {t('probation.historyModal.closeWindow')}
-          </button>
-        </div>
       </div>
     </div>
   )

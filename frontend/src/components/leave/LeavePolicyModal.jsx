@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { listLeaveTypes } from '../../api/settings.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import {
   getLeaveTypeDisplayName,
   isUnlimitedLeaveMax,
@@ -15,6 +16,8 @@ export default function LeavePolicyModal({ open, onClose }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [reloadTick, setReloadTick] = useState(0)
+
+  useBodyScrollLock(open)
 
   useEffect(() => {
     if (!open) return undefined
@@ -192,6 +195,18 @@ export default function LeavePolicyModal({ open, onClose }) {
             </h2>
             <p className="lq-modal__sub">{t('leave.policy.sub')}</p>
           </div>
+          <button
+            type="button"
+            className="dialog-panel__close"
+            onClick={onClose}
+            aria-label={t('common.close')}
+            title={t('common.close')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
         </div>
 
         <div className="lq-modal__body">
@@ -210,12 +225,6 @@ export default function LeavePolicyModal({ open, onClose }) {
             loading={loading}
             emptyMessage={t('leave.policy.empty')}
           />
-        </div>
-
-        <div className="lq-modal__foot">
-          <button type="button" className="btn btn-secondary btn-sm lq-touch-btn" onClick={onClose}>
-            {t('common.cancel')}
-          </button>
         </div>
       </div>
     </div>

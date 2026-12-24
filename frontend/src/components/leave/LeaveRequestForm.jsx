@@ -10,6 +10,7 @@ import {
 } from '../../api/leaves.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import {
   getLeaveTypeDisplayName,
   isUnlimitedLeaveMax,
@@ -123,6 +124,7 @@ export default function LeaveRequestForm({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
   const [successMsg, setSuccessMsg] = useState('')
+  useBodyScrollLock(Boolean(successMsg))
 
   const activeLeaveTypeId =
     availableLeaveTypes.some((lt) => String(lt.id) === String(leaveTypeId))

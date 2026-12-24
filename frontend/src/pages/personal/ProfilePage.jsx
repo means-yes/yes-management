@@ -219,9 +219,16 @@ export default function ProfilePage() {
       <section className="hero-card">
         <div className="hero-card__top">
           <div className="avatar-wrap">
-            <div className="avatar-lg">
+            <button
+              type="button"
+              className="avatar-lg avatar-lg--btn"
+              disabled={avatarUploading}
+              onClick={() => avatarInputRef.current?.click()}
+              aria-label={t('profile.changeAvatar')}
+              title={t('profile.changeAvatar')}
+            >
               <EmployeeAvatar employeeId={user?.employee_id} src={displayedAvatar} name={displayName} size="fill" />
-            </div>
+            </button>
             <button
               type="button"
               className="avatar-camera-badge"

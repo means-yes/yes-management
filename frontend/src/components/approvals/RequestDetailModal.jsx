@@ -1,5 +1,6 @@
 import { useEffect, useId } from 'react'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { EmployeeAvatar, ErrorMessage, InternTag } from '../common/index.js'
 import '../../pages/admin/approvals.css'
 
@@ -25,6 +26,8 @@ export default function RequestDetailModal({
 }) {
   const { t } = useLang()
   const titleId = useId()
+
+  useBodyScrollLock(true)
 
   useEffect(() => {
     if (!closeOnEscape) return undefined
@@ -60,6 +63,18 @@ export default function RequestDetailModal({
             </p>
             <InternTag employeeId={employee?.id} />
           </div>
+          <button
+            type="button"
+            className="dialog-panel__close"
+            onClick={onClose}
+            aria-label={t('common.close')}
+            title={t('common.close')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
         </div>
 
         {error && (
@@ -88,12 +103,7 @@ export default function RequestDetailModal({
 
           {children}
 
-          <div className="apr-modal__foot">
-            <button type="button" className="btn btn-secondary apr-touch-btn" onClick={onClose}>
-              {t('common.cancel')}
-            </button>
-            {actions}
-          </div>
+          {actions && <div className="apr-modal__foot">{actions}</div>}
         </div>
       </div>
     </div>

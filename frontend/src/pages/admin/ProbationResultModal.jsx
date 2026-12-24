@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { normalizeProbationError, submitProbationResult } from '../../api/probation.js'
 import { EmployeeAvatar, ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 
 function getStageTitle(stage, rules, t) {
   const preDays = rules?.pre_probation_days ?? '-'
@@ -16,6 +17,8 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
   const { t } = useLang()
   const titleId = useId()
   const noteFieldId = useId()
+
+  useBodyScrollLock(true)
   const closeBtnRef = useRef(null)
   const noteInputRef = useRef(null)
 
@@ -116,6 +119,19 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
               })}
             </p>
           </div>
+          <button
+            type="button"
+            className="dialog-panel__close"
+            onClick={onClose}
+            disabled={submitting}
+            aria-label={t('common.cancel')}
+            title={t('common.cancel')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
         </div>
 
         <div className="prb-modal__body">
@@ -268,15 +284,6 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
         </div>
 
         <div className="prb-modal__footer">
-          <button
-            type="button"
-            className="prb-btn"
-            onClick={onClose}
-            disabled={submitting}
-          >
-            {t('common.cancel')}
-          </button>
-
           <button
             type="button"
             className="prb-btn prb-btn--danger"

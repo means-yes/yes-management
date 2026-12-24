@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { FormField } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 
 /**
  * Pop up วางข้อมูลรวมของฟอร์มเพิ่มพนักงาน (16 ธ.ค. 2569)
@@ -19,6 +20,7 @@ function QuickFillContent({ onApply, onClose }) {
   const textRef = useRef(null)
   const [text, setText] = useState('')
   const [noMatch, setNoMatch] = useState(false)
+  useBodyScrollLock(true)
   // ปิดเมื่อกดและปล่อยเมาส์ที่พื้นหลังเท่านั้น · ลากเลือกข้อความจากในกรอบแล้วปล่อยนอกกรอบต้องไม่ปิด (18 ธ.ค. 2569)
   const pressedOnBackdropRef = useRef(false)
 
@@ -50,9 +52,14 @@ function QuickFillContent({ onApply, onClose }) {
       }}
     >
       <div className="dialog-panel dialog-panel--md" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <h2 id={titleId} className="dialog-panel__title">
-          {t('employees.createForm.quickFillTitle')}
-        </h2>
+        <div className="dialog-panel__head">
+          <h2 id={titleId} className="dialog-panel__title">
+            {t('employees.createForm.quickFillTitle')}
+          </h2>
+          <button type="button" className="dialog-panel__close" onClick={onClose} aria-label={t('common.close')}>
+            ×
+          </button>
+        </div>
         <p className="dialog-panel__description">{t('employees.createForm.quickFillHelper')}</p>
 
         <FormField label={t('employees.createForm.quickFillLabel')} htmlFor={textId}>
@@ -79,9 +86,6 @@ function QuickFillContent({ onApply, onClose }) {
         <div className="dialog-panel__actions">
           <button type="button" className="btn btn-ghost" onClick={() => setText('')} disabled={!text}>
             {t('employees.createForm.quickFillClear')}
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
-            {t('common.cancel')}
           </button>
           <button type="button" className="btn btn-primary" onClick={handleApply} disabled={!text.trim()}>
             {t('employees.createForm.quickFillApply')}

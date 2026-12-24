@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { toMappedError } from '../../api/attendance.js'
 import { createEarlyLeaveRequest } from '../../api/earlyLeave.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { DateInput, ErrorMessage, FormField } from '../common/index.js'
 
 /**
@@ -23,6 +24,8 @@ export default function EarlyLeaveRequestModal({ open, defaultDate, workOutTime,
   const [reason, setReason] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [submitError, setSubmitError] = useState(null)
+
+  useBodyScrollLock(open)
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -87,11 +90,16 @@ export default function EarlyLeaveRequestModal({ open, defaultDate, workOutTime,
           <button
             ref={closeBtnRef}
             type="button"
-            className="att-btn att-btn--secondary att-btn--sm"
+            className="dialog-panel__close"
             disabled={submitting}
             onClick={onClose}
+            aria-label={t('common.close')}
+            title={t('common.close')}
           >
-            {t('common.close')}
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
         </div>
 
@@ -139,9 +147,6 @@ export default function EarlyLeaveRequestModal({ open, defaultDate, workOutTime,
           </div>
 
           <div className="att-modal__footer">
-            <button type="button" className="att-btn att-btn--secondary" disabled={submitting} onClick={onClose}>
-              {t('common.cancel')}
-            </button>
             <button type="submit" className="att-btn att-btn--primary" disabled={submitting}>
               {submitting ? t('earlyLeave.submitting') : t('earlyLeave.submitBtn')}
             </button>

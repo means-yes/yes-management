@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { exemptLate, toMappedError } from '../../api/attendance.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
 import { EmployeeAvatar, ErrorMessage, FormField, InternTag, StatusBadge } from '../common/index.js'
 
@@ -14,6 +15,7 @@ export default function LateExemptionModal({ open, record, onClose, onExempted }
 
   const closeBtnRef = useRef(null)
   const previousFocusRef = useRef(null)
+  useBodyScrollLock(Boolean(open && record))
 
   const [reason, setReason] = useState('')
   const [fieldError, setFieldError] = useState('')
@@ -88,6 +90,16 @@ export default function LateExemptionModal({ open, record, onClose, onExempted }
           <h2 id={titleId} className="att-modal__title">
             {t('lateExemption.title')}
           </h2>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="dialog-panel__close"
+            disabled={submitting}
+            onClick={onClose}
+            aria-label={t('common.close')}
+          >
+            ×
+          </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>
@@ -144,14 +156,6 @@ export default function LateExemptionModal({ open, record, onClose, onExempted }
           </div>
 
           <div className="att-modal__footer">
-            <button
-              type="button"
-              className="att-btn att-btn--secondary"
-              disabled={submitting}
-              onClick={onClose}
-            >
-              {t('lateExemption.cancel')}
-            </button>
             <button type="submit" className="att-btn att-btn--primary" disabled={submitting}>
               {submitting ? t('lateExemption.saving') : t('lateExemption.confirm')}
             </button>

@@ -22,6 +22,7 @@ import {
 } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { activeLocale } from '../../i18n/index.js'
 import { formatTime } from '../attendanceFormat.js'
 import './patchNotes.css'
@@ -510,6 +511,7 @@ export default function PatchNotesPage() {
 function PatchNoteDialog({ open, title, busy, onClose, children }) {
   const titleId = useId()
   const pressedOnBackdropRef = useRef(false)
+  useBodyScrollLock(Boolean(open))
 
   useEffect(() => {
     if (!open) return undefined
@@ -535,9 +537,20 @@ function PatchNoteDialog({ open, title, busy, onClose, children }) {
       }}
     >
       <div className="dialog-panel pn-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <h2 id={titleId} className="dialog-panel__title">
-          {title}
-        </h2>
+        <div className="dialog-panel__head">
+          <h2 id={titleId} className="dialog-panel__title">
+            {title}
+          </h2>
+          <button
+            type="button"
+            className="dialog-panel__close"
+            onClick={onClose}
+            disabled={busy}
+            aria-label={t('common.close')}
+          >
+            ×
+          </button>
+        </div>
         {children}
       </div>
     </div>

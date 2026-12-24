@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { convertEmployeeType, normalizeEmployeeError } from '../../api/employees.js'
 import { DateInput, EmployeeAvatar, ErrorMessage, FormField, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { calculateInternshipDuration, internshipEndDate } from '../../utils/internshipDuration.js'
 import { formatDate } from '../attendanceFormat.js'
 
@@ -41,6 +42,7 @@ function ConvertEmployeeTypeDialogContent({ employee, companySettings, regularTy
   const titleId = `${baseId}-title`
   const panelRef = useRef(null)
   const toIntern = !employee.employment?.is_intern
+  useBodyScrollLock(true)
 
   // พนักงานทดลองงาน: เริ่มฝึกงานจากวันเริ่มรอบทดลองงาน เพื่อนับเวลาที่ทดลองงานไปแล้วต่อ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · IN31) แก้ได้
   const probationStart = employee.employment?.probation_start_date || ''
@@ -121,9 +123,20 @@ function ConvertEmployeeTypeDialogContent({ employee, companySettings, regularTy
         aria-labelledby={titleId}
         onSubmit={handleSubmit}
       >
-        <h2 id={titleId} className="dialog-panel__title">
-          {toIntern ? t('employees.convert.titleToIntern') : t('employees.convert.titleToRegular')}
-        </h2>
+        <div className="dialog-panel__head">
+          <h2 id={titleId} className="dialog-panel__title">
+            {toIntern ? t('employees.convert.titleToIntern') : t('employees.convert.titleToRegular')}
+          </h2>
+          <button
+            type="button"
+            className="dialog-panel__close"
+            onClick={onCancel}
+            disabled={saving}
+            aria-label={t('common.close')}
+          >
+            ×
+          </button>
+        </div>
         <p className="dialog-panel__description">
           <EmployeeAvatar code={employee.employee_code} name={employee.full_name_th} size="sm" />
           {t('employees.convert.subject', { code: employee.employee_code, name: employee.full_name_th })}
@@ -238,9 +251,6 @@ function ConvertEmployeeTypeDialogContent({ employee, companySettings, regularTy
         {error && <ErrorMessage error={error} showCode />}
 
         <div className="dialog-panel__actions">
-          <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={saving}>
-            {t('common.cancel')}
-          </button>
           <button type="submit" className="btn btn-primary" disabled={saving || missingDays}>
             {saving ? t('common.processing') : t('employees.convert.confirm')}
           </button>

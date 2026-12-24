@@ -19,6 +19,7 @@ import { ConfirmDialog,
 import { ROLE_LABELS, ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import './users.css'
 
 const GENERAL_ROLE_OPTIONS = [ROLES.INTERN, ROLES.EMP, ROLES.LEAD]
@@ -50,6 +51,7 @@ function PrivilegedRoleModal({ users, loadingUsers, initialUserId, onClose, onSa
   const scopeId = useId()
   const reasonId = useId()
   const guardId = useId()
+  useBodyScrollLock(true)
 
   const activeUsers = users
     .filter((u) => u.is_active)
@@ -133,6 +135,15 @@ function PrivilegedRoleModal({ users, loadingUsers, initialUserId, onClose, onSa
               {t('users.privModal.sub')}
             </div>
           </div>
+          <button
+            type="button"
+            className="dialog-panel__close"
+            onClick={onClose}
+            disabled={submitting}
+            aria-label={t('common.close')}
+          >
+            ×
+          </button>
         </div>
 
         <form className="priv-modal-body" onSubmit={handleSubmit} noValidate>
@@ -317,14 +328,6 @@ function PrivilegedRoleModal({ users, loadingUsers, initialUserId, onClose, onSa
           </label>
 
           <div className="modal-foot">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={onClose}
-              disabled={submitting}
-            >
-              {t('users.cancelBtn')}
-            </button>
             <button
               type="submit"
               className="btn btn-primary btn-sm"
@@ -782,7 +785,7 @@ export default function UsersPage() {
       <Toast message={successMessage} onClose={() => setSuccessMessage('')} closeLabel={t('users.closeBtn')} />
 
       {/* Accounts Table Card */}
-      <section className="card card-stack">
+      <section className="card card-stack users-dir-card">
         <div className="card-head">
           <div>
             <h2 className="h2">{t('users.listTitle')}</h2>

@@ -15,6 +15,7 @@ import {
 } from '../../api/attendance.js'
 import { clearTestClock, isTestClockActive, setTestClock, testClockIso, testClockNow } from '../../api/testClock.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
 import { DateInput, FormField, StatusBadge, Toast } from '../common/index.js'
 
@@ -228,6 +229,7 @@ export default function CheckInCard({
   const testToolsOn = Boolean(rules?.test_tools)
   const testActive = testToolsOn && isTestClockActive()
   const [showTestModal, setShowTestModal] = useState(false)
+  useBodyScrollLock(showConditionsModal || showCheckOutConfirm || showWifiPopup || (testToolsOn && showTestModal))
   const [testDate, setTestDate] = useState('')
   const [testTime, setTestTime] = useState('')
   const [testError, setTestError] = useState('')
@@ -513,7 +515,7 @@ export default function CheckInCard({
       return {
         mode: '',
         icon: 'in',
-        label: locating ? t('checkInCard.locating') : submitting ? t('checkInCard.saving') : t('checkInCard.heroCheckIn'),
+        label: t('checkInCard.heroCheckIn'),
         disabled: submitting || locating,
         title: undefined,
       }
@@ -522,11 +524,7 @@ export default function CheckInCard({
       return {
         mode: 'mode-out',
         icon: 'out',
-        label: submitting
-          ? t('checkInCard.saving')
-          : isEarlyLeaveNow
-            ? t('checkInCard.heroCheckOutEarly')
-            : t('checkInCard.heroCheckOut'),
+        label: isEarlyLeaveNow ? t('checkInCard.heroCheckOutEarly') : t('checkInCard.heroCheckOut'),
         disabled: submitting || checkOutBeforeCheckIn,
         title: checkOutBeforeCheckIn
           ? t('checkInCard.checkOutBeforeCheckInTitle', { time: checkInHm })
@@ -637,7 +635,11 @@ export default function CheckInCard({
               )}
               <button
                 type="button"
-                className={`ci-circle-btn ${heroState.mode}${locating || submitting ? ' is-pressing' : ''}`}
+                className={`ci-circle-btn ${heroState.mode}${
+                  locating || submitting || (hasCheckedIn && !hasCheckedOut && showCheckOutConfirm)
+                    ? ' is-pressing'
+                    : ''
+                }`}
                 disabled={heroState.disabled}
                 onClick={
                   isHoliday || isAttendanceExempt
@@ -782,7 +784,21 @@ export default function CheckInCard({
           }}
         >
           <div className="dialog-panel" role="dialog" aria-modal="true" aria-label={t('checkInCard.conditionsTitle')}>
-            <h2 className="dialog-panel__title">{t('checkInCard.conditionsTitle')}</h2>
+            <div className="dialog-panel__head">
+              <h2 className="dialog-panel__title">{t('checkInCard.conditionsTitle')}</h2>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                onClick={() => setShowConditionsModal(false)}
+                aria-label={t('common.close')}
+                title={t('common.close')}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
             <p className="dialog-panel__description">{t('checkInCard.conditionsDesc')}</p>
 
             <div className="att-cond-grid">
@@ -833,12 +849,6 @@ export default function CheckInCard({
                   })
                 : t('checkInCard.footerFallback')}
             </p>
-
-            <div className="dialog-panel__actions">
-              <button type="button" className="btn btn-secondary" onClick={() => setShowConditionsModal(false)}>
-                {t('common.cancel')}
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -853,7 +863,22 @@ export default function CheckInCard({
           }}
         >
           <div className="dialog-panel" role="dialog" aria-modal="true" aria-label={t('checkInCard.testTitle')}>
-            <h2 className="dialog-panel__title">{t('checkInCard.testTitle')}</h2>
+            <div className="dialog-panel__head">
+              <h2 className="dialog-panel__title">{t('checkInCard.testTitle')}</h2>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                disabled={testBusy}
+                onClick={() => setShowTestModal(false)}
+                aria-label={t('common.close')}
+                title={t('common.close')}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
             <p className="dialog-panel__description">{t('checkInCard.testDesc')}</p>
 
             <div className="att-cond-grid">
@@ -925,12 +950,6 @@ export default function CheckInCard({
                 {testError}
               </p>
             )}
-
-            <div className="dialog-panel__actions">
-              <button type="button" className="btn btn-primary" disabled={testBusy} onClick={() => setShowTestModal(false)}>
-                {t('common.close')}
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -944,19 +963,30 @@ export default function CheckInCard({
           }}
         >
           <div className="dialog-panel" role="alertdialog" aria-modal="true" aria-label={t('checkInCard.wifiPopupTitle')}>
-            <h2 className="dialog-panel__title">{t('checkInCard.wifiPopupTitle')}</h2>
+            <div className="dialog-panel__head">
+              <h2 className="dialog-panel__title">{t('checkInCard.wifiPopupTitle')}</h2>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                onClick={() => setShowWifiPopup(false)}
+                aria-label={t('common.close')}
+                title={t('common.close')}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
             <p className="dialog-panel__description">{t('checkInCard.wifiNotConnectedBanner')}</p>
             <div className="dialog-panel__actions">
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="btn btn-primary"
                 onClick={recheckNetwork}
                 disabled={checkingNetwork}
               >
                 {checkingNetwork ? t('checkInCard.wifiRechecking') : t('checkInCard.wifiRecheck')}
-              </button>
-              <button type="button" className="btn btn-primary" onClick={() => setShowWifiPopup(false)}>
-                {t('checkInCard.wifiPopupClose')}
               </button>
             </div>
           </div>
@@ -972,7 +1002,22 @@ export default function CheckInCard({
           }}
         >
           <div className="dialog-panel" role="alertdialog" aria-modal="true" aria-label={t('checkInCard.checkOutConfirmTitle')}>
-            <h2 className="dialog-panel__title">{t('checkInCard.checkOutConfirmTitle')}</h2>
+            <div className="dialog-panel__head">
+              <h2 className="dialog-panel__title">{t('checkInCard.checkOutConfirmTitle')}</h2>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                disabled={submitting}
+                onClick={closeCheckOutPopup}
+                aria-label={t('checkInCard.checkOutCancelBtn')}
+                title={t('checkInCard.checkOutCancelBtn')}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
             <p className="dialog-panel__description">
               {t('checkInCard.checkOutConfirmDesc', {
                 now: formatServerClock(clock).slice(0, 5),
@@ -980,14 +1025,6 @@ export default function CheckInCard({
               })}
             </p>
             <div className="dialog-panel__actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={submitting}
-                onClick={closeCheckOutPopup}
-              >
-                {t('checkInCard.checkOutCancelBtn')}
-              </button>
               <button
                 type="button"
                 className={`btn btn-primary ci-confirm-btn ${checkOutSec > 0 ? 'is-counting' : ''}`}
