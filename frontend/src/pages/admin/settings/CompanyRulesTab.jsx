@@ -8,6 +8,7 @@ import {
 } from '../../../api/settings.js'
 import { UPCOMING_ALERTS_ENABLED } from '../../../components/calendar/useCalendarEvents.js'
 import { ConfirmDialog, ErrorMessage, FormField, SelectDropdown } from '../../../components/common/index.js'
+import StepperInput from './StepperInput.jsx'
 
 const EMPTY_FORM = {
   work_start: '',
@@ -27,6 +28,13 @@ const EMPTY_FORM = {
   internship_alert_days: '',
   upcoming_alert_days: '',
   carry_over_until: '',
+}
+
+/** ค่าของบริษัทมาก่อนเสมอ ช่องที่ยังไม่ตั้งเติมจาก template กติกาเริ่มต้น (24 ธ.ค. 2569) มีผลเมื่อกดบันทึกเท่านั้น */
+function toForm(data, template) {
+  return Object.fromEntries(
+    Object.keys(EMPTY_FORM).map((field) => [field, String(data?.[field] ?? template?.[field] ?? '')]),
+  )
 }
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -132,16 +140,67 @@ function validateForm(values, t) {
   return errors
 }
 
+/** ช่องในแต่ละการ์ด ปรับด้วยปุ่ม − / + (24 ธ.ค. 2569) การ์ดละ 8 ช่องเพื่อให้สูงเท่ากัน · min / max ตรงกับ SystemSettingRequest · step ของเวลาเป็นนาที */
+const WORK_FIELDS = [
+  { name: 'work_start', labelKey: 'settings.rulesWorkStart', type: 'time', step: 5 },
+  { name: 'work_end', labelKey: 'settings.rulesWorkEnd', type: 'time', step: 5 },
+  { name: 'half_day_split', labelKey: 'settings.rulesHalfDaySplit', type: 'time', step: 5 },
+  { name: 'late_threshold', labelKey: 'settings.rulesLateThreshold', type: 'time', step: 5 },
+  // ช่วงผ่อนผันก่อนนับสาย (ผู้ใช้กำหนด 22 ธ.ค. 2569) ใช้กับทั้งเวลาเข้างานและเกณฑ์ขาดครึ่งเช้า
+  {
+    name: 'late_grace_seconds',
+    labelKey: 'settings.rulesLateGrace',
+    optional: true,
+    max: 600,
+    helper: (t, form) =>
+      t('settings.rulesLateGraceHelp', {
+        onTime: graceExample(form.work_start, form.late_grace_seconds, 0),
+        half: graceExample(form.late_threshold, form.late_grace_seconds, 1),
+      }),
+  },
+  { name: 'late_count_limit', labelKey: 'settings.rulesLateCountLimit', min: 1, max: 31 },
+  { name: 'reminder_minutes', labelKey: 'settings.rulesReminderMinutes', step: 5, max: 120 },
+  // Feature 5 · ลารายชั่วโมงหักโควตา = ชั่วโมงที่ลา ÷ ค่านี้
+  { name: 'leave_hours_per_day', labelKey: 'settings.leaveHoursLabel', step: 0.5, min: 1, max: 24, helper: (t) => t('settings.leaveHoursHelper') },
+]
+
+const POLICY_FIELDS = [
+  { name: 'approval_deadline_days', labelKey: 'settings.rulesApprovalDeadline', min: 1, max: 28 },
+  // Feature 8 · ทดลองงาน: นับทุกวันรวมวันหยุด ค่าใหม่มีผลกับรอบทดลองงานที่เริ่มหลังบันทึก
+  { name: 'pre_probation_days', labelKey: 'settings.rulesPreProbationDays', min: 1, max: 365 },
+  { name: 'pre_probation_alert_days', labelKey: 'settings.rulesPreProbationAlert', max: 364 },
+  { name: 'probation_days', labelKey: 'settings.rulesProbationDays', min: 1, max: 365 },
+  { name: 'probation_alert_days', labelKey: 'settings.rulesProbationAlert', max: 364 },
+  { name: 'internship_days', labelKey: 'settings.rulesInternshipDays', min: 1, max: 365, helper: (t) => t('settings.rulesInternshipDaysHelper') },
+  { name: 'internship_alert_days', labelKey: 'settings.rulesInternshipAlert', max: 364 },
+  // พักไว้ก่อนจนกว่าจะทำระบบ notification (UPCOMING_ALERTS_ENABLED) · ค่าเดิมยังส่งกลับไปตอนบันทึก
+  ...(UPCOMING_ALERTS_ENABLED
+    ? [{ name: 'upcoming_alert_days', labelKey: 'settings.rulesUpcomingAlertDays', max: 60, helper: (t) => t('settings.rulesUpcomingAlertDaysHelper') }]
+    : []),
+]
+
+/** ตัวเลือกวันสิ้นสุดการยกยอด = วันสิ้นเดือน (MM-DD) */
+const MONTH_ENDS = ['01-31', '02-28', '03-31', '04-30', '05-31', '06-30', '07-31', '08-31', '09-30', '10-31', '11-30', '12-31']
+
+function formatMonthDay(value, lang) {
+  const [month, day] = value.split('-').map(Number)
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'th-TH', { day: 'numeric', month: 'long' }).format(new Date(2024, month - 1, day))
+}
+
+const sameForm = (a, b) => Object.keys(EMPTY_FORM).every((field) => a[field] === b[field])
+
 function formatCompanyOption(company) {
   if (!company) return ''
   return company.branch ? `${company.name} — ${company.branch}` : company.name
 }
 
 export default function CompanyRulesTab({ onSuccess }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const [companies, setCompanies] = useState([])
   const [selectedCompanyId, setSelectedCompanyId] = useState('')
   const [form, setForm] = useState(EMPTY_FORM)
+  // ค่าที่โหลดหรือบันทึกล่าสุดของบริษัทที่เลือก ใช้กับปุ่มคืนค่าเดิม
+  const [savedForm, setSavedForm] = useState(EMPTY_FORM)
   const [fieldErrors, setFieldErrors] = useState({})
   const [loadingCompanies, setLoadingCompanies] = useState(true)
   const [loadingSettings, setLoadingSettings] = useState(false)
@@ -195,27 +254,9 @@ export default function CompanyRulesTab({ onSuccess }) {
       try {
         const response = await getSystemSettings(selectedCompanyId)
         if (cancelled) return
-        const data = response?.data || {}
-        setForm({
-          work_start: data.work_start ?? '',
-          work_end: data.work_end ?? '',
-          half_day_split: data.half_day_split ?? '',
-          late_threshold: data.late_threshold ?? '',
-          late_grace_seconds: data.late_grace_seconds != null ? String(data.late_grace_seconds) : '',
-          late_count_limit: data.late_count_limit != null ? String(data.late_count_limit) : '',
-          reminder_minutes: data.reminder_minutes != null ? String(data.reminder_minutes) : '',
-          approval_deadline_days:
-            data.approval_deadline_days != null ? String(data.approval_deadline_days) : '',
-          leave_hours_per_day: data.leave_hours_per_day != null ? String(data.leave_hours_per_day) : '',
-          pre_probation_days: data.pre_probation_days != null ? String(data.pre_probation_days) : '',
-          pre_probation_alert_days: data.pre_probation_alert_days != null ? String(data.pre_probation_alert_days) : '',
-          probation_days: data.probation_days != null ? String(data.probation_days) : '',
-          probation_alert_days: data.probation_alert_days != null ? String(data.probation_alert_days) : '',
-          internship_days: data.internship_days != null ? String(data.internship_days) : '',
-          internship_alert_days: data.internship_alert_days != null ? String(data.internship_alert_days) : '',
-          upcoming_alert_days: data.upcoming_alert_days != null ? String(data.upcoming_alert_days) : '',
-          carry_over_until: data.carry_over_until ?? '',
-        })
+        const loaded = toForm(response?.data, response?.template)
+        setForm(loaded)
+        setSavedForm(loaded)
         setFieldErrors({})
         setError(null)
       } catch (err) {
@@ -239,6 +280,9 @@ export default function CompanyRulesTab({ onSuccess }) {
     if (nextId === selectedCompanyIdRef.current) return
     selectedCompanyIdRef.current = nextId
     setSelectedCompanyId(nextId)
+    // ล้างค่าของบริษัทเดิม ถ้าโหลดบริษัทใหม่ไม่สำเร็จจะได้ไม่บันทึกค่าผิดบริษัท
+    setForm(EMPTY_FORM)
+    setSavedForm(EMPTY_FORM)
     setLoadingSettings(true)
     setFieldErrors({})
     setError(null)
@@ -306,6 +350,7 @@ export default function CompanyRulesTab({ onSuccess }) {
         upcoming_alert_days: Number(form.upcoming_alert_days),
         carry_over_until: form.carry_over_until.trim() || null,
       })
+      setSavedForm(form)
       setConfirmOpen(false)
       onSuccess?.(t('settings.rulesSaveSuccess'))
     } catch (err) {
@@ -323,6 +368,33 @@ export default function CompanyRulesTab({ onSuccess }) {
   const selectedCompany = companies.find((c) => String(c.id) === String(selectedCompanyId))
   const selectedCompanyLabel = selectedCompany ? formatCompanyOption(selectedCompany) : t('settings.rulesSelectedCompanyFallback')
   const isBusy = loadingCompanies || loadingSettings || saving
+  const carryOverOptions =
+    form.carry_over_until && !MONTH_ENDS.includes(form.carry_over_until) ? [form.carry_over_until, ...MONTH_ENDS] : MONTH_ENDS
+
+  /** คืนค่าบนหน้าจอเป็นค่าที่โหลดหรือบันทึกล่าสุดของบริษัทนี้ */
+  function handleRestore() {
+    setForm(savedForm)
+    setFieldErrors({})
+    setError(null)
+  }
+
+  function renderField({ name, labelKey, optional, helper, ...stepper }) {
+    const id = `${idPrefix}-${name}`
+    const label = t(labelKey)
+    return (
+      <FormField key={name} label={label} htmlFor={id} required={!optional} helperText={helper?.(t, form)} error={fieldErrors[name]}>
+        <StepperInput
+          {...stepper}
+          id={id}
+          label={label}
+          value={form[name]}
+          onChange={(value) => handleFieldChange(name, value)}
+          disabled={saving}
+          invalid={Boolean(fieldErrors[name])}
+        />
+      </FormField>
+    )
+  }
 
   return (
     <form className="settings-card-stack" onSubmit={handleRequestSave} noValidate>
@@ -357,6 +429,14 @@ export default function CompanyRulesTab({ onSuccess }) {
           </label>
 
           <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleRestore}
+            disabled={isBusy || sameForm(form, savedForm)}
+          >
+            {t('settings.rulesRestore')}
+          </button>
+          <button
             type="submit"
             className="btn btn-primary"
             disabled={isBusy || !selectedCompanyId}
@@ -387,118 +467,7 @@ export default function CompanyRulesTab({ onSuccess }) {
               {t('settings.rulesWorkHeading')}
             </h3>
 
-            <div className="settings-form-grid settings-form-grid--aligned">
-              <FormField
-                label={t('settings.rulesWorkStart')}
-                htmlFor={`${idPrefix}-work-start`}
-                required
-                error={fieldErrors.work_start}
-              >
-                <input
-                  id={`${idPrefix}-work-start`}
-                  type="time"
-                  className="input-control"
-                  value={form.work_start}
-                  onChange={(event) => handleFieldChange('work_start', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.work_start)}
-                />
-              </FormField>
-
-              <FormField
-                label={t('settings.rulesWorkEnd')}
-                htmlFor={`${idPrefix}-work-end`}
-                required
-                error={fieldErrors.work_end}
-              >
-                <input
-                  id={`${idPrefix}-work-end`}
-                  type="time"
-                  className="input-control"
-                  value={form.work_end}
-                  onChange={(event) => handleFieldChange('work_end', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.work_end)}
-                />
-              </FormField>
-
-              <FormField
-                label={t('settings.rulesHalfDaySplit')}
-                htmlFor={`${idPrefix}-half-day`}
-                required
-                error={fieldErrors.half_day_split}
-              >
-                <input
-                  id={`${idPrefix}-half-day`}
-                  type="time"
-                  className="input-control"
-                  value={form.half_day_split}
-                  onChange={(event) => handleFieldChange('half_day_split', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.half_day_split)}
-                />
-              </FormField>
-
-              <FormField
-                label={t('settings.rulesLateThreshold')}
-                htmlFor={`${idPrefix}-late-threshold`}
-                required
-                error={fieldErrors.late_threshold}
-              >
-                <input
-                  id={`${idPrefix}-late-threshold`}
-                  type="time"
-                  className="input-control"
-                  value={form.late_threshold}
-                  onChange={(event) => handleFieldChange('late_threshold', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.late_threshold)}
-                />
-              </FormField>
-
-              {/* ช่วงผ่อนผันก่อนนับสาย (ผู้ใช้กำหนด 22 ธ.ค. 2569) ใช้กับทั้งเวลาเข้างานและเกณฑ์ขาดครึ่งเช้า */}
-              <FormField
-                label={t('settings.rulesLateGrace')}
-                htmlFor={`${idPrefix}-late-grace`}
-                error={fieldErrors.late_grace_seconds}
-                helperText={t('settings.rulesLateGraceHelp', {
-                  onTime: graceExample(form.work_start, form.late_grace_seconds, 0),
-                  half: graceExample(form.late_threshold, form.late_grace_seconds, 1),
-                })}
-              >
-                <input
-                  id={`${idPrefix}-late-grace`}
-                  type="number"
-                  min="0"
-                  max="600"
-                  step="1"
-                  className="input-control"
-                  value={form.late_grace_seconds}
-                  onChange={(event) => handleFieldChange('late_grace_seconds', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.late_grace_seconds)}
-                />
-              </FormField>
-
-              <FormField
-                label={t('settings.rulesLateCountLimit')}
-                htmlFor={`${idPrefix}-late-limit`}
-                required
-                error={fieldErrors.late_count_limit}
-              >
-                <input
-                  id={`${idPrefix}-late-limit`}
-                  type="number"
-                  min="1"
-                  step="1"
-                  className="input-control"
-                  value={form.late_count_limit}
-                  onChange={(event) => handleFieldChange('late_count_limit', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.late_count_limit)}
-                />
-              </FormField>
-            </div>
+            <div className="settings-rule-list">{WORK_FIELDS.map(renderField)}</div>
 
             {form.work_start && form.work_end && (
               <div className="settings-info-note">
@@ -519,228 +488,30 @@ export default function CompanyRulesTab({ onSuccess }) {
               {t('settings.rulesPolicyHeading')}
             </h3>
 
-            <div className="settings-form-grid settings-form-grid--aligned">
-              <FormField
-                label={t('settings.rulesReminderMinutes')}
-                htmlFor={`${idPrefix}-reminder`}
-                required
-                error={fieldErrors.reminder_minutes}
-              >
-                <input
-                  id={`${idPrefix}-reminder`}
-                  type="number"
-                  min="0"
-                  step="1"
-                  className="input-control"
-                  value={form.reminder_minutes}
-                  onChange={(event) => handleFieldChange('reminder_minutes', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.reminder_minutes)}
-                />
-              </FormField>
+            <div className="settings-rule-list">
+              {POLICY_FIELDS.map(renderField)}
 
               <FormField
-                label={t('settings.rulesApprovalDeadline')}
-                htmlFor={`${idPrefix}-deadline`}
-                required
-                error={fieldErrors.approval_deadline_days}
+                label={t('settings.rulesCarryOverUntil')}
+                htmlFor={`${idPrefix}-carry_over_until`}
+                error={fieldErrors.carry_over_until}
               >
-                <input
-                  id={`${idPrefix}-deadline`}
-                  type="number"
-                  min="1"
-                  step="1"
+                <SelectDropdown
+                  id={`${idPrefix}-carry_over_until`}
                   className="input-control"
-                  value={form.approval_deadline_days}
-                  onChange={(event) =>
-                    handleFieldChange('approval_deadline_days', event.target.value)
-                  }
+                  value={form.carry_over_until}
+                  onChange={(event) => handleFieldChange('carry_over_until', event.target.value)}
                   disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.approval_deadline_days)}
-                />
-              </FormField>
-
-              {/* Feature 5 · ลารายชั่วโมงหักโควตา = ชั่วโมงที่ลา ÷ ค่านี้ */}
-              <FormField
-                label={t('settings.leaveHoursLabel')}
-                htmlFor={`${idPrefix}-leave-hours`}
-                required
-                helperText={t('settings.leaveHoursHelper')}
-                error={fieldErrors.leave_hours_per_day}
-              >
-                <input
-                  id={`${idPrefix}-leave-hours`}
-                  type="number"
-                  min="1"
-                  max="24"
-                  step="0.5"
-                  className="input-control"
-                  value={form.leave_hours_per_day}
-                  onChange={(event) => handleFieldChange('leave_hours_per_day', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.leave_hours_per_day)}
-                />
-              </FormField>
-
-              {/* Feature 8 · ทดลองงาน: นับทุกวันรวมวันหยุด ค่าใหม่มีผลกับรอบทดลองงานที่เริ่มหลังบันทึก */}
-              <FormField
-                label={t('settings.rulesPreProbationDays')}
-                htmlFor={`${idPrefix}-pre-probation-days`}
-                required
-                error={fieldErrors.pre_probation_days}
-              >
-                <input
-                  id={`${idPrefix}-pre-probation-days`}
-                  type="number"
-                  min="1"
-                  step="1"
-                  className="input-control"
-                  value={form.pre_probation_days}
-                  onChange={(event) => handleFieldChange('pre_probation_days', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.pre_probation_days)}
-                />
-              </FormField>
-
-              <FormField
-                label={t('settings.rulesPreProbationAlert')}
-                htmlFor={`${idPrefix}-pre-probation-alert-days`}
-                required
-                error={fieldErrors.pre_probation_alert_days}
-              >
-                <input
-                  id={`${idPrefix}-pre-probation-alert-days`}
-                  type="number"
-                  min="0"
-                  step="1"
-                  className="input-control"
-                  value={form.pre_probation_alert_days}
-                  onChange={(event) => handleFieldChange('pre_probation_alert_days', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.pre_probation_alert_days)}
-                />
-              </FormField>
-
-              <FormField
-                label={t('settings.rulesProbationDays')}
-                htmlFor={`${idPrefix}-probation-days`}
-                required
-                error={fieldErrors.probation_days}
-              >
-                <input
-                  id={`${idPrefix}-probation-days`}
-                  type="number"
-                  min="1"
-                  step="1"
-                  className="input-control"
-                  value={form.probation_days}
-                  onChange={(event) => handleFieldChange('probation_days', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.probation_days)}
-                />
-              </FormField>
-
-              <FormField
-                label={t('settings.rulesProbationAlert')}
-                htmlFor={`${idPrefix}-probation-alert-days`}
-                required
-                error={fieldErrors.probation_alert_days}
-              >
-                <input
-                  id={`${idPrefix}-probation-alert-days`}
-                  type="number"
-                  min="0"
-                  step="1"
-                  className="input-control"
-                  value={form.probation_alert_days}
-                  onChange={(event) => handleFieldChange('probation_alert_days', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.probation_alert_days)}
-                />
-              </FormField>
-
-              <FormField
-                label={t('settings.rulesInternshipDays')}
-                htmlFor={`${idPrefix}-internship-days`}
-                helperText={t('settings.rulesInternshipDaysHelper')}
-                required
-                error={fieldErrors.internship_days}
-              >
-                <input
-                  id={`${idPrefix}-internship-days`}
-                  type="number"
-                  min="1"
-                  step="1"
-                  className="input-control"
-                  value={form.internship_days}
-                  onChange={(event) => handleFieldChange('internship_days', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.internship_days)}
-                />
-              </FormField>
-
-              <FormField
-                label={t('settings.rulesInternshipAlert')}
-                htmlFor={`${idPrefix}-internship-alert-days`}
-                required
-                error={fieldErrors.internship_alert_days}
-              >
-                <input
-                  id={`${idPrefix}-internship-alert-days`}
-                  type="number"
-                  min="0"
-                  step="1"
-                  className="input-control"
-                  value={form.internship_alert_days}
-                  onChange={(event) => handleFieldChange('internship_alert_days', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.internship_alert_days)}
-                />
-              </FormField>
-
-              {/* พักไว้ก่อนจนกว่าจะทำระบบ notification (UPCOMING_ALERTS_ENABLED) · ค่าเดิมยังส่งกลับไปตอนบันทึก */}
-              {UPCOMING_ALERTS_ENABLED && (
-              <FormField
-                label={t('settings.rulesUpcomingAlertDays')}
-                htmlFor={`${idPrefix}-upcoming-alert-days`}
-                helperText={t('settings.rulesUpcomingAlertDaysHelper')}
-                required
-                error={fieldErrors.upcoming_alert_days}
-              >
-                <input
-                  id={`${idPrefix}-upcoming-alert-days`}
-                  type="number"
-                  min="0"
-                  max="60"
-                  step="1"
-                  className="input-control"
-                  value={form.upcoming_alert_days}
-                  onChange={(event) => handleFieldChange('upcoming_alert_days', event.target.value)}
-                  disabled={saving}
-                  aria-invalid={Boolean(fieldErrors.upcoming_alert_days)}
-                />
-              </FormField>
-              )}
-
-              <div className="settings-field-full">
-                <FormField
-                  label={t('settings.rulesCarryOverUntil')}
-                  htmlFor={`${idPrefix}-carry-over`}
-                  helperText={t('settings.rulesCarryOverHelper')}
-                  error={fieldErrors.carry_over_until}
+                  aria-invalid={Boolean(fieldErrors.carry_over_until)}
                 >
-                  <input
-                    id={`${idPrefix}-carry-over`}
-                    type="text"
-                    className="input-control"
-                    placeholder={t('settings.rulesCarryOverPlaceholder')}
-                    value={form.carry_over_until}
-                    onChange={(event) => handleFieldChange('carry_over_until', event.target.value)}
-                    disabled={saving}
-                    aria-invalid={Boolean(fieldErrors.carry_over_until)}
-                  />
-                </FormField>
-              </div>
+                  <option value="">{t('settings.rulesCarryOverNone')}</option>
+                  {carryOverOptions.map((value) => (
+                    <option key={value} value={value}>
+                      {formatMonthDay(value, lang)}
+                    </option>
+                  ))}
+                </SelectDropdown>
+              </FormField>
             </div>
 
             <div className="settings-info-note">

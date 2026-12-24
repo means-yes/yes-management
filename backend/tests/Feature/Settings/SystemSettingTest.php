@@ -62,6 +62,26 @@ class SystemSettingTest extends OrganizationTestCase
         $this->assertNull(SystemSetting::forCompany($this->companyB->id));
     }
 
+    /** S5 · template กติกาเริ่มต้น (24 ธ.ค. 2569): ส่งครบทุกช่อง บันทึกได้ทันที และการเปิดดูไม่สร้างค่าให้บริษัทเอง */
+    public function test_s5_template_is_complete_and_can_be_saved_as_is(): void
+    {
+        $response = $this->as('sa')->getJson('/api/v1/system-settings')->assertOk()
+            ->assertJsonPath('data.0.configured', false)
+            ->assertJsonPath('data.0.late_grace_seconds', null);
+        $template = $response->json('meta.template');
+
+        $this->assertEqualsCanonicalizing(SystemSetting::RULE_FIELDS, array_keys($template));
+        foreach ($this->rules(['late_grace_seconds' => 59, 'internship_days' => 120, 'internship_alert_days' => 20]) as $field => $value) {
+            $this->assertSame($value, $template[$field], $field);
+        }
+        $this->assertSame(0, SystemSetting::count());
+
+        $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyB->id}", $template)->assertOk()
+            ->assertJsonPath('data.configured', true)
+            ->assertJsonPath('data.probation_days', 119);
+        $this->assertNull(SystemSetting::forCompany($this->companyA->id));
+    }
+
     public function test_s1_updated_value_is_used_immediately(): void
     {
         $this->as('sa')->putJson("/api/v1/system-settings/{$this->companyA->id}", $this->rules())->assertOk();

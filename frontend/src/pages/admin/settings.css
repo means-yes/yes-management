@@ -101,6 +101,10 @@
   font-weight: 500;
 }
 
+.settings-company-picker > span {
+  white-space: nowrap;
+}
+
 .settings-company-picker .input-control {
   width: auto;
   min-width: 240px;
@@ -147,24 +151,111 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-/*
- * แท็บกติกาบริษัท: ช่องกรอกในแถวเดียวกันอยู่ระดับเดียวกัน แม้ชื่อช่องยาวไม่เท่ากัน (ผู้ใช้สั่ง 22 ธ.ค. 2569)
- * แต่ละ FormField ใช้แถวย่อยร่วมกับช่องข้างเคียง 3 แถว (ชื่อช่อง · ช่องกรอก · คำอธิบายหรือ error) และชื่อช่องชิดล่าง
- */
-.settings-form-grid--aligned > .form-field {
+/* แท็บกติกาบริษัท: 1 กติกาต่อ 1 แถว ชื่ออยู่ซ้าย ปุ่ม − / + อยู่ขวา คำอธิบายหรือ error อยู่ใต้ชื่อ (ผู้ใช้สั่ง 24 ธ.ค. 2569) */
+.settings-rule-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-rule-list > .form-field {
   display: grid;
-  grid-row: span 3;
-  grid-template-rows: subgrid;
-  row-gap: 5px;
+  grid-template-columns: minmax(0, 1fr) 196px;
+  /* ยืดแถวให้เต็มความสูงการ์ด ไม่เหลือพื้นที่ว่างเมื่อการ์ดข้างกันสูงกว่า */
+  flex: 1 0 auto;
+  align-content: center;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-color);
 }
 
-.settings-form-grid--aligned > .form-field > .form-field__label {
-  align-self: end;
+.settings-rule-list > .form-field:first-child {
+  padding-top: 0;
 }
 
-.settings-field-full {
+.settings-rule-list > .form-field:last-child {
+  border-bottom: 0;
+}
+
+.settings-rule-list > .form-field > .form-field__label {
+  margin: 0;
+}
+
+.settings-rule-list > .form-field > .form-field__helper,
+.settings-rule-list > .form-field > .form-field__error {
   grid-column: 1 / -1;
+  margin: 0;
 }
+
+.settings-stepper {
+  display: flex;
+  min-height: var(--touch-target-min);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-card);
+  overflow: hidden;
+}
+
+.settings-stepper:focus-within {
+  border-color: var(--color-secondary-2);
+}
+
+.settings-stepper--invalid {
+  border-color: var(--color-danger);
+}
+
+.settings-stepper__btn {
+  flex: 0 0 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.settings-stepper__btn:hover:not(:disabled) {
+  background-color: var(--border-color);
+}
+
+.settings-stepper__btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.settings-stepper__btn:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.settings-stepper__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  outline: none;
+  appearance: textfield;
+}
+
+.settings-stepper__input::-webkit-inner-spin-button,
+.settings-stepper__input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
 
 .settings-info-note {
   background-color: var(--color-secondary-2-tint);
@@ -848,6 +939,11 @@
   .settings-form-grid,
   .settings-form-grid--3 {
     grid-template-columns: 1fr;
+  }
+
+  .settings-rule-list > .form-field {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
   }
 
   .audit-kpi-grid {
