@@ -14,6 +14,7 @@ use App\Models\LeaveQuota;
 use App\Models\LeaveRequest;
 use App\Models\TimeCorrection;
 use App\Models\User;
+use App\Support\Attendance\CorrectionEvidence;
 use App\Support\AuditTrail;
 use App\Support\Leave\LeaveService;
 use Illuminate\Database\Eloquent\Builder;
@@ -111,8 +112,10 @@ class AttendancePurgeController extends Controller
         }
 
         $files = [];
-        $counts = DB::transaction(function () use ($filters, $actor, $absenceRange, &$files) {
+        $correctionIds = [];
+        $counts = DB::transaction(function () use ($filters, $actor, $absenceRange, &$files, &$correctionIds) {
             $ids = $this->targetIds($filters, lock: true);
+            $correctionIds = $ids['time_corrections'];
 
             foreach ([
                 ApprovalLog::TYPE_TIME_CORRECTION => $ids['time_corrections'],
@@ -157,6 +160,7 @@ class AttendancePurgeController extends Controller
         foreach ($files['folders'] ?? [] as $folder) {
             Storage::disk('local')->deleteDirectory($folder);
         }
+        CorrectionEvidence::deleteFiles($correctionIds);
 
         $message = in_array('attendances', $filters['types'], true)
             ? "ล้างข้อมูลการลงเวลาแล้ว {$counts['attendances']} รายการ"

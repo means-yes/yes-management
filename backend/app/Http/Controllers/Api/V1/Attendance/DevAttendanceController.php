@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Attendance;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\User;
+use App\Support\Attendance\CorrectionEvidence;
 use App\Support\Attendance\TestClock;
 use App\Support\AuditTrail;
 use Illuminate\Http\Request;
@@ -31,8 +32,10 @@ class DevAttendanceController extends Controller
                 'check_out' => $attendance->check_out?->toDateTimeString(),
                 'status' => $attendance->status,
             ], null, $user->employee?->org?->company_id, 'รีเซตการลงเวลาด้วยเครื่องมือทดสอบเวลา');
-            // คำขอแก้เวลาถูกลบตาม cascadeOnDelete ของ time_corrections
+            // คำขอแก้เวลาถูกลบตาม cascadeOnDelete ของ time_corrections แต่ไฟล์รูปหลักฐานต้องลบเอง
+            $correctionIds = $attendance->corrections()->pluck('id');
             $attendance->delete();
+            CorrectionEvidence::deleteFiles($correctionIds);
         }
 
         return [

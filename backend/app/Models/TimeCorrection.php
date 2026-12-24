@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** ER: TIME_CORRECTION · Feature 4 ยื่นคำขอ ส่วนการอนุมัติ (เฉพาะ Super admin) อยู่ใน Feature 7 */
 class TimeCorrection extends Model
@@ -32,5 +33,11 @@ class TimeCorrection extends Model
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approver_id');
+    }
+
+    /** รูปหลักฐานประกอบคำขอ (ไม่บังคับ) */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(Attachment::class);
     }
 }

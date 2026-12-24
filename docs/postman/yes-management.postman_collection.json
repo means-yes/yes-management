@@ -8907,10 +8907,6 @@
                 "value": "application/json"
               },
               {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
                 "key": "Origin",
                 "value": "{{base_url}}"
               },
@@ -8930,15 +8926,38 @@
                 "time-corrections"
               ]
             },
-            "description": "ทุก role · กรอกเวลาเข้าหรือออกอย่างน้อย 1 ช่อง (HH:MM) · ขอแก้วันในอนาคตหรือเวลาในอนาคตไม่ได้ · วันที่ยังไม่มีการลงเวลา ระบบสร้างแถว ATTENDANCE ว่างให้ · 409 CORRECTION_PENDING เมื่อมีคำขอรออนุมัติของวันนั้นอยู่แล้ว · ตอบ 201",
+            "description": "ทุก role · กรอกเวลาเข้าหรือออกอย่างน้อย 1 ช่อง (HH:MM) · ขอแก้วันในอนาคตหรือเวลาในอนาคตไม่ได้ · วันที่ยังไม่มีการลงเวลา ระบบสร้างแถว ATTENDANCE ว่างให้ · 409 CORRECTION_PENDING เมื่อมีคำขอรออนุมัติของวันนั้นอยู่แล้ว · evidence = รูปหลักฐาน 1 รูป ไม่บังคับ (ไม่แนบรูปส่งเป็น JSON ได้) · ตอบ 201 พร้อม attachments [{ id, name }]",
             "body": {
-              "mode": "raw",
-              "raw": "{\n  \"work_date\": \"2027-03-01\",\n  \"new_check_in\": \"09:25\",\n  \"new_check_out\": null,\n  \"reason\": \"ลืมบันทึก check in\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "work_date",
+                  "type": "text",
+                  "value": "2027-03-01"
+                },
+                {
+                  "key": "new_check_in",
+                  "type": "text",
+                  "value": "09:25"
+                },
+                {
+                  "key": "new_check_out",
+                  "type": "text",
+                  "value": "",
+                  "description": "เว้นว่างได้เมื่อกรอก new_check_in"
+                },
+                {
+                  "key": "reason",
+                  "type": "text",
+                  "value": "ลืมบันทึก check in"
+                },
+                {
+                  "key": "evidence",
+                  "type": "file",
+                  "src": "",
+                  "description": "รูปหลักฐาน JPG หรือ PNG ไม่เกิน 5 MB (ไม่บังคับ)"
                 }
-              }
+              ]
             }
           },
           "response": []
@@ -9961,7 +9980,7 @@
           "response": []
         },
         {
-          "name": "ไฟล์แนบของใบลา",
+          "name": "ไฟล์แนบของใบลาและคำขอแก้เวลา",
           "request": {
             "method": "GET",
             "header": [
