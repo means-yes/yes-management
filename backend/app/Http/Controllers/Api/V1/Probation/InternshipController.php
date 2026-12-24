@@ -9,6 +9,7 @@ use App\Models\Employment;
 use App\Models\SystemSetting;
 use App\Support\AuditTrail;
 use App\Support\Employees\EmployeeOptions;
+use App\Support\Employees\EmployeeWriter;
 use App\Support\Employees\InternshipPeriod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -138,6 +139,7 @@ class InternshipController extends Controller
     /**
      * แก้ช่วงฝึกงานรายคนจากหน้าทดลองงาน แท็บนักศึกษาฝึกงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan IN32)
      * แก้วันเริ่มฝึกงาน วิธีกำหนดวันสิ้นสุด วันสิ้นสุด (custom) และจำนวนวันแจ้งเตือนรายคน · ข้อมูลเดียวกับหน้ารายละเอียดพนักงาน
+     * วันเริ่มงานเปลี่ยนตามวันเริ่มฝึกงานด้วย (24 ธ.ค. 2569 · IN39)
      * auto คำนวณวันสิ้นสุดจากวันเริ่มฝึกงาน + internship_days ของบริษัท · เปลี่ยนค่าใดแล้วล้าง internship_alerted_at ให้แจ้งเตือนใหม่
      */
     public function update(Request $request, int $employee): JsonResponse
@@ -184,7 +186,7 @@ class InternshipController extends Controller
         }
 
         $fields = ['internship_start_date', 'internship_end_date', 'internship_end_mode', 'internship_alert_days'];
-        $old = ['employee_code' => $target->employee_code] + collect($fields)
+        $old = ['employee_code' => $target->employee_code, 'start_date' => $target->org->start_date?->format('Y-m-d')] + collect($fields)
             ->mapWithKeys(fn ($f) => [$f => $employment->{$f} instanceof Carbon ? $employment->{$f}->format('Y-m-d') : $employment->{$f}])->all();
 
         DB::transaction(function () use ($employment, $data, $end, $actor, $target, $old, $companyId) {
@@ -194,7 +196,9 @@ class InternshipController extends Controller
                 'internship_end_mode' => $data['internship_end_mode'],
                 'internship_alert_days' => $data['internship_alert_days'] ?? null,
             ]);
-            if (! $employment->isDirty()) {
+            // วันเริ่มงานเป็นวันเดียวกับวันเริ่มฝึกงานเสมอ (ผู้ใช้สั่ง 24 ธ.ค. 2569 · IN39)
+            $aligned = EmployeeWriter::alignStartDate($target, $data['internship_start_date']);
+            if (! $employment->isDirty() && ! $aligned) {
                 return;
             }
             // วันหรือจำนวนวันแจ้งเตือนเปลี่ยน ให้แจ้ง HR ได้อีกครั้งตามค่าใหม่ แบบเดียวกับ ProbationManager::reschedule
@@ -202,6 +206,7 @@ class InternshipController extends Controller
             $employment->save();
             AuditTrail::record($actor, AuditTrail::UPDATE, 'EMPLOYEE', $target->id, $old, [
                 'employee_code' => $target->employee_code,
+                'start_date' => $target->org->start_date?->format('Y-m-d'),
                 'internship_start_date' => $employment->internship_start_date?->format('Y-m-d'),
                 'internship_end_date' => $employment->internship_end_date?->format('Y-m-d'),
                 'internship_end_mode' => $employment->internship_end_mode,

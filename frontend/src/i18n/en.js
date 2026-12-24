@@ -1765,7 +1765,7 @@ export default {
       titleToRegular: 'Convert back to Regular Employee',
       subject: 'Employee {code} {name}',
       startDate: 'Internship Start Date',
-      startDateHelper: 'The internship end date is counted from the conversion date, not the original hire date (the hire date is not changed)',
+      startDateHelper: 'The internship end date is counted from the selected date, and the hire date is changed to the same date',
       startDateProbationHelper: 'The probation start date {date} is used as the internship start date, and the end date is counted from it. You can change this date',
       reasonPlaceholder: 'Reason for converting (optional), saved in the audit log',
       convertWarnRole: 'The account role changes from Employee to Intern and only intern leave types can be used',

@@ -89,8 +89,8 @@ class EmployeeValidator
      *
      * วันสิ้นสุดการฝึกงานคำนวณเองเสมอ (ผู้ใช้สั่ง 21 ธ.ค. 2569) ค่าที่หน้าจอส่งมาไม่ถูกใช้:
      * วันเริ่มฝึกงาน + (internship_days − 1) ด้วยสูตรเดียวกับทดลองงาน (InternshipPeriod → ProbationSchedule)
-     * ตอนแก้ข้อมูล Intern เดิมคงวันเริ่มและวันสิ้นสุดที่บันทึกไว้ ยกเว้นแก้วันเริ่มงาน ให้ช่วงฝึกงานเริ่มที่วันเริ่มงานใหม่ทุกคน
-     * รวมพนักงานที่แปลงมา (ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan IN15) · แก้ช่องอื่นโดยไม่แก้วันเริ่มงาน ช่วงฝึกงานไม่เลื่อน
+     * วันเริ่มฝึกงาน = วันเริ่มงานเสมอ รวมพนักงานที่แปลงมา (ผู้ใช้สั่ง 24 ธ.ค. 2569 · test-plan IN15, IN39)
+     * เทียบกับวันเริ่มฝึกงานที่เก็บไว้ ไม่ใช่ดูว่าวันเริ่มงานถูกแก้หรือไม่ แถวที่สองวันไม่ตรงกันอยู่ก่อนจึงถูกปรับให้ตรงเมื่อบันทึก
      */
     private static function applyInternFields(array $input, string $mode = self::MODE_CREATE, ?Employee $existing = null): array
     {
@@ -122,12 +122,11 @@ class EmployeeValidator
         $endMode = $sent ? $requested : $storedMode;
         data_set($input, 'employment.internship_end_mode', $endMode);
 
-        // วันเริ่มฝึกงาน: แก้ไขคงค่าเดิม ยกเว้นวันเริ่มงานถูกแก้ ให้ใช้วันเริ่มงานใหม่
+        // วันเริ่มฝึกงานใช้วันเริ่มงานเสมอ · $moved = ต่างจากวันเริ่มฝึกงานที่เก็บไว้ จึงต้องคำนวณวันสิ้นสุดใหม่ (auto)
         $moved = false;
         if ($stored !== null) {
-            $orgStart = $existing->org?->start_date?->format('Y-m-d');
-            $internStart = $stored->internship_start_date?->format('Y-m-d') ?? $orgStart;
-            $moved = is_string($start) && $start !== $orgStart;
+            $internStart = $stored->internship_start_date?->format('Y-m-d') ?? $existing->org?->start_date?->format('Y-m-d');
+            $moved = is_string($start) && $start !== $internStart;
             $internStart = $moved ? $start : $internStart;
         } else {
             $internStart = is_string($start) ? $start : null;

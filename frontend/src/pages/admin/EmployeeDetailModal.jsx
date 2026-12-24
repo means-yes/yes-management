@@ -39,14 +39,14 @@ const ADDRESS_KEYS = ['country', 'address_line', 'subdistrict', 'district', 'pro
 
 /**
  * ช่วงฝึกงานตามค่าที่กำลังแก้ในฟอร์ม ให้ตัวเลขเปลี่ยนทันทีก่อนกดบันทึก (ผู้ใช้สั่ง 23 ธ.ค. 2569)
- * กติกาเดียวกับ Backend (EmployeeValidator::applyInternFields): แก้วันเริ่มงานแล้ววันเริ่มฝึกงานเป็นวันเดียวกันทุกคน
- * รวมคนที่แปลงมา · แบบตามค่าบริษัทคำนวณวันสิ้นสุดใหม่เมื่อวันเริ่มเลื่อนหรือเปลี่ยนวิธีกำหนด
+ * กติกาเดียวกับ Backend (EmployeeValidator::applyInternFields): วันเริ่มฝึกงานเป็นวันเดียวกับวันเริ่มงานเสมอ
+ * รวมคนที่แปลงมา (ผู้ใช้สั่ง 24 ธ.ค. 2569 · IN39) · แบบตามค่าบริษัทคำนวณวันสิ้นสุดใหม่เมื่อวันเริ่มเลื่อนหรือเปลี่ยนวิธีกำหนด
  */
 function internshipFromForm(detail, form, companyDays) {
   const stored = detail?.employment || {}
   const storedStart = stored.internship_start_date || ''
   if (!form) return { start: storedStart, end: stored.internship_end_date || '' }
-  const moved = Boolean(form.start_date) && form.start_date !== detail.org?.start_date
+  const moved = Boolean(form.start_date) && form.start_date !== storedStart
   const start = moved ? form.start_date : storedStart
   if (form.internship_end_mode === 'custom') return { start, end: form.internship_end_date || '' }
   const recalculated = moved || stored.internship_end_mode === 'custom'
