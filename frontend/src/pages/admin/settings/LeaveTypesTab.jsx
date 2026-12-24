@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useLang } from '../../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../../hooks/useBodyScrollLock.js'
 import {
   createLeaveType,
   deleteLeaveType,
@@ -87,6 +88,7 @@ export default function LeaveTypesTab({ onSuccess }) {
   const [error, setError] = useState(null)
 
   const [formOpen, setFormOpen] = useState(false)
+  useBodyScrollLock(formOpen)
   const [editingItem, setEditingItem] = useState(null)
   const [form, setForm] = useState(EMPTY_LEAVE_FORM)
   const [fieldErrors, setFieldErrors] = useState({})
@@ -444,6 +446,15 @@ export default function LeaveTypesTab({ onSuccess }) {
                       })
                     : t('settings.leaveFormAddTitle')}
                 </h2>
+                <button
+                  type="button"
+                  className="dialog-panel__close"
+                  onClick={handleCancelForm}
+                  disabled={saving}
+                  aria-label={t('common.close')}
+                >
+                  ×
+                </button>
               </div>
 
               <div className="settings-modal__body">
@@ -636,14 +647,6 @@ export default function LeaveTypesTab({ onSuccess }) {
               </div>
 
               <div className="settings-modal__footer">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={handleCancelForm}
-                  disabled={saving}
-                >
-                  {t('settings.leaveCancelBtn')}
-                </button>
                 <button type="submit" className="btn btn-primary" disabled={saving}>
                   {saving ? t('settings.leaveSaving') : t('settings.leaveSaveBtn')}
                 </button>

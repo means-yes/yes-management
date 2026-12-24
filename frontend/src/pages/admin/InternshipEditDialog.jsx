@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { normalizeProbationError, updateInternship } from '../../api/probation.js'
 import { DateInput, EmployeeAvatar, ErrorMessage, FormField, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { calculateInternshipDuration, internshipEndDate } from '../../utils/internshipDuration.js'
 
 /**
@@ -19,6 +20,7 @@ function InternshipEditDialogContent({ row, internshipDays, onCancel, onSaved })
   const baseId = useId()
   const titleId = `${baseId}-title`
   const panelRef = useRef(null)
+  useBodyScrollLock(true)
 
   const [startDate, setStartDate] = useState(row.start_date || '')
   const [endMode, setEndMode] = useState(row.end_mode === 'custom' ? 'custom' : 'auto')
@@ -86,9 +88,20 @@ function InternshipEditDialogContent({ row, internshipDays, onCancel, onSaved })
         aria-labelledby={titleId}
         onSubmit={handleSubmit}
       >
-        <h2 id={titleId} className="dialog-panel__title">
-          {t('probation.internships.editTitle')}
-        </h2>
+        <div className="dialog-panel__head">
+          <h2 id={titleId} className="dialog-panel__title">
+            {t('probation.internships.editTitle')}
+          </h2>
+          <button
+            type="button"
+            className="dialog-panel__close"
+            onClick={onCancel}
+            disabled={saving}
+            aria-label={t('common.close')}
+          >
+            ×
+          </button>
+        </div>
         <p className="dialog-panel__description">
           <EmployeeAvatar code={row.employee_code} name={row.full_name_th} size="sm" />
           {t('employees.convert.subject', { code: row.employee_code, name: row.full_name_th || '' })}
@@ -171,9 +184,6 @@ function InternshipEditDialogContent({ row, internshipDays, onCancel, onSaved })
         {error && <ErrorMessage error={error} showCode />}
 
         <div className="dialog-panel__actions">
-          <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={saving}>
-            {t('common.cancel')}
-          </button>
           <button type="submit" className="btn btn-primary" disabled={saving || !startDate}>
             {saving ? t('common.processing') : t('common.save')}
           </button>

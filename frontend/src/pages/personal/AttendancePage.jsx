@@ -903,8 +903,8 @@ export default function AttendancePage() {
               )}
             </dl>
 
-            <div className="dialog-panel__actions">
-              {detailCorrection.status === 'pending' && (
+            {detailCorrection.status === 'pending' && (
+              <div className="dialog-panel__actions">
                 <button
                   type="button"
                   className="att-btn att-btn--danger att-btn--sm"
@@ -916,15 +916,8 @@ export default function AttendancePage() {
                 >
                   {t('attendance.cancelRequestBtn')}
                 </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setDetailCorrection(null)}
-              >
-                {t('common.close')}
-              </button>
-            </div>
+              </div>
+            )}
           </>
         )}
       </FormModal>

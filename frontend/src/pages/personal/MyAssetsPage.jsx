@@ -22,6 +22,7 @@ import {
 } from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
+import useBodyScrollLock from "../../hooks/useBodyScrollLock.js";
 import useScrollToHash from "../../hooks/useScrollToHash.js";
 import { formatDate } from "../attendanceFormat.js";
 import { Toast } from "../attendanceShared.jsx";
@@ -114,6 +115,7 @@ export default function MyAssetsPage() {
   const [scanLoading, setScanLoading] = useState(false);
 
   const [reqModal, setReqModal] = useState(null); // { type: 'borrow'|'return'|'replace', asset?: object }
+  useBodyScrollLock(Boolean(qrAsset || scanOpen || reqModal));
   const [selectedAssetId, setSelectedAssetId] = useState("");
   const [replacementAssetId, setReplacementAssetId] = useState("");
   const [reason, setReason] = useState("");
@@ -488,6 +490,14 @@ export default function MyAssetsPage() {
                   {t("assets.my.scanSub")}
                 </p>
               </div>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                onClick={() => setScanOpen(false)}
+                aria-label={t('common.close')}
+              >
+                ×
+              </button>
             </div>
 
             <form onSubmit={handleScanSubmit} className="ast-controls">
@@ -571,15 +581,6 @@ export default function MyAssetsPage() {
                 )}
               </div>
             )}
-            <div className="ast-form-foot" style={{ marginTop: "var(--space-3)" }}>
-              <button
-                type="button"
-                className="ast-btn ast-btn--secondary"
-                onClick={() => setScanOpen(false)}
-              >
-                {t('assets.my.cancel')}
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -605,6 +606,14 @@ export default function MyAssetsPage() {
                   {t('assets.my.requestSub')}
                 </p>
               </div>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                onClick={() => setReqModal(null)}
+                aria-label={t('common.close')}
+              >
+                ×
+              </button>
             </div>
 
             {formError && <ErrorMessage error={formError} showCode />}
@@ -684,13 +693,6 @@ export default function MyAssetsPage() {
 
               <div className="ast-form-foot">
                 <button
-                  type="button"
-                  className="ast-btn ast-btn--secondary"
-                  onClick={() => setReqModal(null)}
-                >
-                  {t('assets.my.cancel')}
-                </button>
-                <button
                   type="submit"
                   className="ast-btn ast-btn--primary"
                   disabled={submitting || !selectedAssetId}
@@ -720,6 +722,14 @@ export default function MyAssetsPage() {
                 <h2 className="ast-card__title">{t('assets.my.qrAria')}</h2>
                 <p className="ast-muted">{qrAsset.name}</p>
               </div>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                onClick={() => setQrAsset(null)}
+                aria-label={t('common.close')}
+              >
+                ×
+              </button>
             </div>
             <div className="ast-qr-box">
               <AssetQrSvg code={qrAsset.asset_code} label={t("assets.my.qrTitle")} />
@@ -727,15 +737,6 @@ export default function MyAssetsPage() {
               <p className="ast-muted">
                 {t("assets.my.qrHolder", { company: qrAsset.company_name, holder: qrAsset.holder_name || t("assets.my.inStock") })}
               </p>
-            </div>
-            <div className="ast-form-foot">
-              <button
-                type="button"
-                className="ast-btn ast-btn--secondary"
-                onClick={() => setQrAsset(null)}
-              >
-                {t('assets.my.cancel')}
-              </button>
             </div>
           </div>
         </div>

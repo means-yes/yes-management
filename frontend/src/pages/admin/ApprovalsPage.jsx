@@ -14,6 +14,7 @@ import { ConfirmDialog,
   StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { getLeavePeriodLabel, getLeaveTypeDisplayName } from '../../utils/leaveTypeDisplay.js'
 import { matchesEmployeeSearch } from '../../utils/employeeName.js'
 import { formatDate, formatDateTime, formatTime } from '../attendanceFormat.js'
@@ -229,6 +230,8 @@ export default function ApprovalsPage() {
   const closePanelRequest = useCallback(() => setPanelRequest(null), [])
   const [selected, setSelected] = useState(null)
   const [detail, setDetail] = useState(null)
+
+  useBodyScrollLock(Boolean(selected))
   const [detailError, setDetailError] = useState(null)
   const [action, setAction] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -1215,6 +1218,18 @@ export default function ApprovalsPage() {
                 )}
                 {detail && <InternTag code={detail.employee.employee_code} />}
               </div>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                onClick={closeDetailModal}
+                aria-label={t('common.close')}
+                title={t('common.close')}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
             </div>
 
             {detailError && (
@@ -1395,13 +1410,6 @@ export default function ApprovalsPage() {
                 )}
 
                 <div className="apr-modal__foot">
-                  <button
-                    type="button"
-                    className="btn btn-secondary apr-touch-btn"
-                    onClick={closeDetailModal}
-                  >
-                    {t('common.cancel')}
-                  </button>
                   {canDecide && detail.type === 'leave' && (
                     <button
                       type="button"

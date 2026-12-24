@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import FormField from './FormField.jsx'
 import './common.css'
 
@@ -28,6 +29,8 @@ function ConfirmDialogContent({
   const titleId = useId()
   const reasonId = useId()
   const cancelBtnRef = useRef(null)
+
+  useBodyScrollLock(true)
 
   useEffect(() => {
     cancelBtnRef.current?.focus()
@@ -65,9 +68,25 @@ function ConfirmDialogContent({
       }}
     >
       <div className="dialog-panel" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <h2 id={titleId} className="dialog-panel__title">
-          {title}
-        </h2>
+        <div className="dialog-panel__head">
+          <h2 id={titleId} className="dialog-panel__title">
+            {title}
+          </h2>
+          <button
+            ref={cancelBtnRef}
+            type="button"
+            className="dialog-panel__close"
+            onClick={onCancel}
+            disabled={loading}
+            aria-label={cancelLabel ?? t('common.cancel')}
+            title={cancelLabel ?? t('common.cancel')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
 
         {description && <p className="dialog-panel__description">{description}</p>}
 
@@ -94,15 +113,6 @@ function ConfirmDialogContent({
         )}
 
         <div className="dialog-panel__actions">
-          <button
-            ref={cancelBtnRef}
-            type="button"
-            className="btn btn-secondary"
-            onClick={onCancel}
-            disabled={loading}
-          >
-            {cancelLabel ?? t('common.cancel')}
-          </button>
           <button
             type="button"
             className={confirmClass}

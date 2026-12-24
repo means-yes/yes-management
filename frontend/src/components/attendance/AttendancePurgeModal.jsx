@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { purgeAttendance, toMappedError } from '../../api/attendance.js'
 import { listEmployees } from '../../api/employees.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
 import { formatEmployeeDisplayName } from '../../utils/employeeName.js'
 import { DateInput, EmployeeAvatar, ErrorMessage, FormField, InternTag, SelectDropdown } from '../common/index.js'
@@ -32,6 +33,7 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
   const baseId = useId()
   const titleId = `${baseId}-title`
   const cancelBtnRef = useRef(null)
+  useBodyScrollLock(true)
 
   const [dateFrom, setDateFrom] = useState(defaults.date_from || defaults.date_to || todayIso())
   const [dateTo, setDateTo] = useState(defaults.date_to || defaults.date_from || todayIso())
@@ -189,6 +191,16 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
           <h2 id={titleId} className="att-modal__title">
             {t('adminAttendance.purge.title')}
           </h2>
+          <button
+            ref={cancelBtnRef}
+            type="button"
+            className="dialog-panel__close"
+            disabled={submitting}
+            onClick={onClose}
+            aria-label={t('common.close')}
+          >
+            ×
+          </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>
@@ -381,9 +393,6 @@ function PurgeModalContent({ companies, defaults, onClose, onPurged }) {
           </div>
 
           <div className="att-modal__footer">
-            <button ref={cancelBtnRef} type="button" className="att-btn att-btn--secondary" disabled={submitting} onClick={onClose}>
-              {t('common.cancel')}
-            </button>
             <button
               type="submit"
               className="att-btn att-btn--danger"

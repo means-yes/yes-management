@@ -26,6 +26,7 @@ import {
 } from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
+import useBodyScrollLock from "../../hooks/useBodyScrollLock.js";
 import { formatDate } from "../attendanceFormat.js";
 import { Toast } from "../attendanceShared.jsx";
 import "./assets.css";
@@ -444,6 +445,7 @@ export default function AdminAssetsPage() {
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState(null);
   const [qrAsset, setQrAsset] = useState(null);
+  useBodyScrollLock(Boolean(editAsset || qrAsset));
   // ลบทรัพย์สินรายชิ้น (17 ธ.ค. 2569) · Backend ตรวจซ้ำ: ถูกยืมอยู่หรือมีคำขอรออนุมัติลบไม่ได้ (409)
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -1096,7 +1098,7 @@ export default function AdminAssetsPage() {
           )}
 
           {/* Asset Registry Table */}
-          <section className="ast-card" aria-label={t('assets.admin.registryTitle')}>
+          <section className="ast-card ast-registry-card" aria-label={t('assets.admin.registryTitle')}>
             <div className="ast-card__head">
               <div>
                 <h2 className="ast-card__title">{t('assets.admin.registryTitle')}</h2>
@@ -1232,6 +1234,14 @@ export default function AdminAssetsPage() {
                   {editAsset.company_name} · {getTypeLabel(editAsset.type, t)}
                 </p>
               </div>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                onClick={() => setEditAsset(null)}
+                aria-label={t('common.close')}
+              >
+                ×
+              </button>
             </div>
 
             {editError && <ErrorMessage error={editError} showCode />}
@@ -1328,13 +1338,6 @@ export default function AdminAssetsPage() {
 
               <div className="ast-form-foot">
                 <button
-                  type="button"
-                  className="ast-btn ast-btn--secondary"
-                  onClick={() => setEditAsset(null)}
-                >
-                  {t('assets.admin.cancel')}
-                </button>
-                <button
                   type="submit"
                   className="ast-btn ast-btn--primary"
                   disabled={editSaving}
@@ -1364,6 +1367,14 @@ export default function AdminAssetsPage() {
                 <h2 className="ast-card__title">{t('assets.admin.qrTitle')}</h2>
                 <p className="ast-muted">{qrAsset.name}</p>
               </div>
+              <button
+                type="button"
+                className="dialog-panel__close"
+                onClick={() => setQrAsset(null)}
+                aria-label={t('common.close')}
+              >
+                ×
+              </button>
             </div>
             <div className="ast-qr-box">
               <AssetQrSvg code={qrAsset.asset_code} label={t("assets.my.qrTitle")} />
@@ -1381,15 +1392,6 @@ export default function AdminAssetsPage() {
                   : ""}
                 {qrAsset.holder_name && <InternTag code={qrAsset.holder_employee_code} />}
               </p>
-            </div>
-            <div className="ast-form-foot">
-              <button
-                type="button"
-                className="ast-btn ast-btn--secondary"
-                onClick={() => setQrAsset(null)}
-              >
-                {t('assets.admin.cancel')}
-              </button>
             </div>
           </div>
         </div>

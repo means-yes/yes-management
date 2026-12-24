@@ -2,6 +2,7 @@ import { SelectDropdown } from '../common/index.js'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createTimeCorrection, toMappedError } from '../../api/attendance.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
 import { DateInput, ErrorMessage, FormField } from '../common/index.js'
 import '../leave/leave-quota.css'
@@ -33,6 +34,8 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
   const [fieldErrors, setFieldErrors] = useState({})
   const [submitError, setSubmitError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+
+  useBodyScrollLock(open)
 
   // ไฟล์ที่ไม่ผ่านถูกล้างออกจากช่อง ชื่อไฟล์บนหน้าจอจึงตรงกับไฟล์ที่จะส่งเสมอ
   function handleAttachmentChange(event) {
@@ -128,6 +131,20 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
           <h2 id={titleId} className="att-modal__title">
             {t('timeCorrection.title')}
           </h2>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="dialog-panel__close"
+            disabled={submitting}
+            onClick={onClose}
+            aria-label={t('common.cancel')}
+            title={t('common.cancel')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>
@@ -249,14 +266,6 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
           </div>
 
           <div className="att-modal__footer">
-            <button
-              type="button"
-              className="att-btn att-btn--secondary"
-              disabled={submitting}
-              onClick={onClose}
-            >
-              {t('common.cancel')}
-            </button>
             <button type="submit" className="att-btn att-btn--primary" disabled={submitting}>
               {submitting ? t('timeCorrection.submittingBtn') : t('timeCorrection.submitBtn')}
             </button>

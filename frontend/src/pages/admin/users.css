@@ -159,6 +159,47 @@
   color: var(--text-muted);
 }
 
+.users-dir-card .data-table__toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+.users-dir-card .data-table__search {
+  flex: none;
+  width: 100%;
+  max-width: none;
+}
+
+.users-dir-card .data-table__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--space-2);
+  width: 100%;
+  align-items: center;
+}
+
+.users-dir-card .data-table__filters .ui-select,
+.users-dir-card .data-table__filters .ui-select .input-control,
+.users-dir-card .data-table__filters .filter-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.users-dir-card .data-table__filters .ui-select__btn {
+  overflow: hidden;
+}
+
+.users-dir-card .data-table__filters .ui-select__btn > span,
+.users-dir-card .data-table__filters .ui-select__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .filter-select {
   min-height: 38px;
   padding: 0 10px;
@@ -510,7 +551,7 @@
   height: 68px;
   border-radius: 50%;
   background-color: var(--color-secondary-2-soft);
-  border: 2px solid var(--color-secondary-2-border);
+  border: none;
   color: var(--color-secondary-2);
   font-weight: 700;
   font-size: 26px;
@@ -518,6 +559,28 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.avatar-lg--btn {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.15s ease;
+}
+
+.avatar-lg--btn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.avatar-lg--btn:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.avatar-lg--btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .avatar-camera-badge {
@@ -863,11 +926,19 @@
     height: var(--touch-target-min);
   }
 
+  .users-dir-card .data-table__search .input-control {
+    font-size: 16px;
+  }
+
+  .users-dir-card .data-table__filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .priv-modal {
     max-width: 100%;
-    max-height: 90dvh;
-    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-    border-bottom: none;
+    max-height: 100%;
+    border-radius: 12px;
+    overscroll-behavior: contain;
   }
 }
 

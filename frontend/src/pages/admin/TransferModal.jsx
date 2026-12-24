@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { listTransferCompanies, normalizeEmployeeError, transferEmployee } from '../../api/employees.js'
 import { EmployeeAvatar, ErrorMessage, FormField, InternTag, SelectDropdown, StatusBadge } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 
 /**
  * ย้ายพนักงานไปบริษัทอื่น นับอายุงานต่อเนื่อง (ตกลง 17 ธ.ค. 2569 · test-plan TR1–TR5)
@@ -25,6 +26,8 @@ function TransferModalContent({ employee, isSuperAdmin, onClose, onTransferred }
   const baseId = useId()
   const titleId = `${baseId}-title`
   const cancelBtnRef = useRef(null)
+
+  useBodyScrollLock(true)
 
   const [companies, setCompanies] = useState([])
   const [loadError, setLoadError] = useState(null)
@@ -110,6 +113,20 @@ function TransferModalContent({ employee, isSuperAdmin, onClose, onTransferred }
               <InternTag code={employee.employee_code} />
             </p>
           </div>
+          <button
+            ref={cancelBtnRef}
+            type="button"
+            className="dialog-panel__close"
+            onClick={onClose}
+            disabled={submitting}
+            aria-label={t('common.cancel')}
+            title={t('common.cancel')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
         </div>
 
         {(submitError || loadError) && (
@@ -171,9 +188,6 @@ function TransferModalContent({ employee, isSuperAdmin, onClose, onTransferred }
           <div className="emp-modal-foot">
             <span className="mut">{t('employees.transferModal.auditNote')}</span>
             <div className="emp-modal-foot__actions">
-              <button ref={cancelBtnRef} type="button" className="btn btn-secondary" onClick={onClose} disabled={submitting}>
-                {t('common.cancel')}
-              </button>
               <button type="submit" className="btn btn-primary" disabled={submitting}>
                 {submitting ? t('common.processing') : t('employees.transferModal.confirmBtn')}
               </button>

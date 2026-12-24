@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { editLeaveReason, mapLeaveError } from '../../api/leaves.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
 import { ErrorMessage } from '../common/index.js'
 import './leave-quota.css'
@@ -23,6 +24,7 @@ function EditLeaveReasonModalContent({
   const { t } = useLang()
   const textareaId = useId()
   const titleId = useId()
+  useBodyScrollLock(true)
 
   const [reason, setReason] = useState(leave.reason || '')
   const [submitting, setSubmitting] = useState(false)
@@ -85,6 +87,15 @@ function EditLeaveReasonModalContent({
               {t('leave.editReason.remaining', { count: remainingEdits })}
             </p>
           </div>
+          <button
+            type="button"
+            className="dialog-panel__close"
+            onClick={onClose}
+            disabled={submitting}
+            aria-label={t('common.close')}
+          >
+            ×
+          </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>
@@ -122,14 +133,6 @@ function EditLeaveReasonModalContent({
           </div>
 
           <div className="lq-modal__foot">
-            <button
-              type="button"
-              className="btn btn-secondary lq-touch-btn"
-              onClick={onClose}
-              disabled={submitting}
-            >
-              {t('leave.editReason.cancel')}
-            </button>
             <button
               type="submit"
               className="btn btn-primary lq-touch-btn"

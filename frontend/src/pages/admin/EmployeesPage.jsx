@@ -717,7 +717,7 @@ export default function EmployeesPage() {
         />
       </FormModal>
 
-      <section className="card card-stack">
+      <section className="card card-stack emp-dir-card">
         <div className="card-head">
           <div>
             <h2 className="h2">{t('employees.dirTitle')}</h2>

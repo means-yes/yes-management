@@ -82,6 +82,47 @@
 }
 
 /* ================= Filter Controls & Checkboxes ================= */
+.emp-dir-card .data-table__toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+.emp-dir-card .data-table__search {
+  flex: none;
+  width: 100%;
+  max-width: none;
+}
+
+.emp-dir-card .data-table__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--space-2);
+  width: 100%;
+  align-items: center;
+}
+
+.emp-dir-card .data-table__filters .ui-select,
+.emp-dir-card .data-table__filters .ui-select .input-control,
+.emp-dir-card .data-table__filters .filter-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.emp-dir-card .data-table__filters .ui-select__btn {
+  overflow: hidden;
+}
+
+.emp-dir-card .data-table__filters .ui-select__btn > span,
+.emp-dir-card .data-table__filters .ui-select__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .emp-chk-wrap {
   display: inline-flex;
   align-items: center;
@@ -284,12 +325,17 @@
   color: var(--text-muted);
 }
 
-/* ================= Modals (Detail & Resign) ================= */
+/* ================= Modals (Detail & Resign) — ใช้รูปแบบเดียวกับ .apr-modal ================= */
 .emp-modal-panel {
+  background: var(--color-secondary-1);
+  border: 1px solid color-mix(in srgb, var(--text-muted) 22%, transparent);
+  border-radius: 12px;
   width: 100%;
-  max-width: 740px;
-  max-height: 92vh;
+  max-width: 680px;
+  max-height: 90vh;
   overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+  padding: 20px 22px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -299,11 +345,43 @@
   max-width: 520px;
 }
 
+.emp-modal-panel .ui-select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.emp-modal-panel .ui-select__btn {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.emp-modal-panel .ui-select__btn > span,
+.emp-modal-panel .ui-select__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .emp-modal-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 16%, transparent);
+  padding-bottom: 12px;
+}
+
+.emp-modal-head > div:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.emp-modal-head__actions {
+  margin-top: 10px;
 }
 
 .emp-modal-title {
@@ -359,8 +437,8 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  border-top: 1px solid var(--border-color);
-  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--text-muted) 16%, transparent);
+  padding-top: 14px;
 }
 
 .emp-modal-foot__actions {
@@ -543,21 +621,39 @@
     min-height: var(--touch-target-min);
   }
 
+  .emp-dir-card .data-table__search .input-control {
+    font-size: 16px;
+  }
+
+  .emp-dir-card .data-table__filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .emp-dir-card .emp-chk-wrap {
+    grid-column: 1 / -1;
+  }
+
   .emp-modal-panel,
   .emp-modal-panel--narrow {
     max-width: 100%;
-    max-height: 90dvh;
-    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    max-height: 100%;
+    padding: 16px;
+    border-radius: 12px;
+    overscroll-behavior: contain;
   }
 
   .emp-modal-foot {
-    flex-direction: column;
+    flex-direction: column-reverse;
     align-items: stretch;
   }
 
   .emp-modal-foot__actions {
     width: 100%;
-    justify-content: flex-end;
+    flex-direction: column-reverse;
+  }
+
+  .emp-modal-foot__actions .btn {
+    width: 100%;
   }
 
   .step-form__nav {

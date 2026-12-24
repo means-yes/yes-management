@@ -317,6 +317,48 @@
   gap: 8px;
 }
 
+/* Registry Card Toolbar (match Employees/Probation clean toolbar layout) */
+.ast-registry-card .ast-card__head {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.ast-registry-card .ast-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  width: 100%;
+  align-items: center;
+}
+
+.ast-registry-card .ast-controls .ast-input[type="search"] {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.ast-registry-card .ast-controls .ui-select,
+.ast-registry-card .ast-controls .ui-select .input-control,
+.ast-registry-card .ast-controls .ast-select,
+.ast-registry-card .ast-controls .ast-chk {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ast-registry-card .ast-controls .ui-select__btn {
+  overflow: hidden;
+}
+
+.ast-registry-card .ast-controls .ui-select__btn > span,
+.ast-registry-card .ast-controls .ui-select__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ast-input,
 .ast-select,
 .ast-textarea {
@@ -459,7 +501,22 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 95;
+  z-index: var(--z-modal);
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 767px) {
+  .ast-modal-backdrop {
+    padding-top: calc(56px + env(safe-area-inset-top, 0px) + 12px);
+    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px) + 12px);
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .ast-modal {
+    max-height: 100%;
+    overscroll-behavior: contain;
+  }
 }
 
 .ast-modal {
@@ -567,6 +624,18 @@
   .ast-controls .ast-chk,
   .ast-form-foot .ast-btn {
     width: 100%;
+  }
+
+  .ast-registry-card .ast-controls .ast-input[type="search"] {
+    font-size: 16px;
+  }
+
+  .ast-registry-card .ast-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ast-registry-card .ast-controls .ast-chk {
+    grid-column: 1 / -1;
   }
 }
 

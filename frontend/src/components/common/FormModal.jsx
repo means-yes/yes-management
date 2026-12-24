@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef } from 'react'
+import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 
 /**
  * Modal Popup มาตรฐานกลางสำหรับฟอร์มเพิ่ม / แก้ไขทั้งระบบ
  * - size: 'sm' (480px) | 'md' (640px) | 'lg' (860px) | 'xl' (1040px)
- * - busy / loading: ล็อกไม่ให้ปิดด้วย Backdrop หรือปุ่ม Escape ขณะบันทึก
- * - ไม่มีปุ่ม Close / ✕ มุมขวาบน (ใช้ปุ่ม Cancel ใน Footer, ปุ่ม Esc หรือคลิก Backdrop แทน)
+ * - busy / loading: ล็อกไม่ให้ปิดด้วย Backdrop, ปุ่ม Escape หรือปุ่ม × ขณะบันทึก
+ * - มีปุ่ม × (Cancel/Close) มุมขวาบนเป็นมาตรฐานกลางของระบบ
  */
 export default function FormModal({
   open,
@@ -33,11 +35,14 @@ export default function FormModal({
 }
 
 function FormModalContent({ title, description, size, busy, className, onClose, children }) {
+  const { t } = useLang()
   const titleId = useId()
   const panelRef = useRef(null)
   const pressedOnBackdropRef = useRef(false)
   const busyRef = useRef(busy)
   const onCloseRef = useRef(onClose)
+
+  useBodyScrollLock(true)
 
   useEffect(() => {
     busyRef.current = busy
@@ -75,11 +80,28 @@ function FormModalContent({ title, description, size, busy, className, onClose, 
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
       >
-        {title && (
-          <h2 id={titleId} className="dialog-panel__title">
-            {title}
-          </h2>
-        )}
+        <div className="dialog-panel__head">
+          {title ? (
+            <h2 id={titleId} className="dialog-panel__title">
+              {title}
+            </h2>
+          ) : (
+            <span />
+          )}
+          <button
+            type="button"
+            className="dialog-panel__close"
+            onClick={onClose}
+            disabled={busy}
+            aria-label={t('common.close')}
+            title={t('common.close')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
         {description && <p className="dialog-panel__description">{description}</p>}
         {children}
       </div>

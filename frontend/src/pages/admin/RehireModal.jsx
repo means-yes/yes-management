@@ -9,6 +9,7 @@ import {
 import { getSystemSettings } from '../../api/settings.js'
 import { DateInput, EmployeeAvatar, ErrorMessage, FormField, InternTag, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 
 /**
@@ -38,6 +39,7 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
   const baseId = useId()
   const titleId = `${baseId}-title`
   const cancelBtnRef = useRef(null)
+  useBodyScrollLock(true)
   const { t } = useLang()
   const { options, error: optionsError, retry: retryOptions } = useEmployeeOptions()
 
@@ -195,6 +197,16 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
               <InternTag code={employee.employee_code} />
             </p>
           </div>
+          <button
+            ref={cancelBtnRef}
+            type="button"
+            className="dialog-panel__close"
+            onClick={onClose}
+            disabled={submitting}
+            aria-label={t('common.close')}
+          >
+            ×
+          </button>
         </div>
 
         {loadError && <ErrorMessage error={loadError} showCode />}
@@ -286,9 +298,6 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
             <div className="emp-modal-foot">
               <span className="mut">{t('employees.rehire.historyNote')}</span>
               <div className="emp-modal-foot__actions">
-                <button type="button" className="btn btn-secondary" onClick={onClose} disabled={submitting}>
-                  {t('employees.rehire.cancel')}
-                </button>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
                   {submitting ? t('employees.rehire.saving') : t('employees.rehire.confirm')}
                 </button>
