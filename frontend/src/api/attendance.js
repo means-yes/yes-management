@@ -1162,6 +1162,8 @@ export async function cancelTimeCorrection(id) {
 
 export async function listAdminAttendance({
   q = '',
+  // employee_id: เฉพาะพนักงานคนเดียว (หน้าต่างประวัติการเช็คอินของอันดับใน Dashboard)
+  employee_id = '',
   company_id = '',
   team_id = '',
   status = '',
@@ -1197,6 +1199,9 @@ export async function listAdminAttendance({
           r.full_name.toLowerCase().includes(lower) ||
           r.employee_code.toLowerCase().includes(lower),
       )
+    }
+    if (employee_id) {
+      filtered = filtered.filter((r) => Number(r.employee_id) === Number(employee_id))
     }
     if (team_id) {
       filtered = filtered.filter((r) => Number(r.team_id) === Number(team_id))
@@ -1237,6 +1242,7 @@ export async function listAdminAttendance({
   void actorCompanyId
   const base = new URLSearchParams()
   if (q) base.set('q', q)
+  if (employee_id) base.set('employee_id', String(employee_id))
   if (company_id) base.set('company_id', String(company_id))
   if (team_id) base.set('team_id', String(team_id))
   if (date_from) base.set('date_from', date_from)

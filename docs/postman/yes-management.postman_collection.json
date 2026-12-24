@@ -9551,7 +9551,7 @@
                 }
               ]
             },
-            "description": "ทุก role · เฉพาะเพื่อนในทีมที่สังกัดและทีมที่เป็น Lead ไม่รวมตนเอง · สถานะ pending / need_reason / approved · data: [{ id, employee_label, leave_type_name, start_date, end_date, period, status }]"
+            "description": "ทุก role · เฉพาะเพื่อนในทีมที่สังกัดและทีมที่เป็น Lead ไม่รวมตนเอง · สถานะ pending / need_reason / approved · data: [{ id, employee_id, employee_label, leave_type_name, start_date, end_date, period, status }] · ไม่ส่งเหตุผลการลา"
           },
           "response": []
         }
@@ -15412,7 +15412,7 @@
                 }
               ]
             },
-            "description": "Super admin เท่านั้น · กรอง from / to (YYYY-MM-DD), target_table (ชื่อตารางตาม ER), action (create / update / delete) · หน้าละ 50 แถว ใหม่สุดก่อน · search ค้นจากอีเมลผู้แก้ไข เหตุผล และค่าก่อน–หลัง"
+            "description": "Super admin เท่านั้น · กรอง from / to (YYYY-MM-DD), target_table (ชื่อตารางตาม ER), action (create / update / delete) · หน้าละ 50 แถว ใหม่สุดก่อน · search ค้นจากอีเมลผู้แก้ไข ชื่อบริษัท ตาราง รหัสเป้าหมาย (ตรงทั้งเลข) เหตุผล และค่าก่อน–หลัง ไม่สนตัวพิมพ์เล็กใหญ่"
           },
           "response": [
             {

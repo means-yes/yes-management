@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\System;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AuditLogResource;
 use App\Models\AuditLog;
+use App\Models\EmployeeProfile;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
@@ -34,11 +35,17 @@ class AuditLogController extends Controller
             ->when($request->filled('to'), fn ($q) => $q->where('acted_at', '<=', $request->date('to')->endOfDay()))
             ->when($request->filled('target_table'), fn ($q) => $q->where('target_table', $request->string('target_table')->value()))
             ->when($request->filled('action'), fn ($q) => $q->where('action', $request->string('action')->value()))
-            // ค้นจากอีเมลผู้แก้ไข เหตุผล และค่าก่อน–หลัง (ประวัติระบบไม่เก็บเลขบัตร จึงค้นใน json ได้)
+            // ค้นจากอีเมลผู้แก้ไข บริษัท ตาราง รหัสเป้าหมาย เหตุผล และค่าก่อน–หลัง (ประวัติระบบไม่เก็บเลขบัตร จึงค้นใน json ได้)
             ->when($request->filled('search'), function ($q) use ($request) {
-                $term = '%'.$request->string('search')->trim()->value().'%';
+                $text = $request->string('search')->trim()->value();
+                $term = EmployeeProfile::likeTerm($text);
+                // คอลัมน์ json เทียบแบบสนตัวพิมพ์เล็กใหญ่ จึงแปลงเป็นตัวเล็กทั้งสองฝั่ง
+                $lower = mb_strtolower($term);
                 $q->where(fn ($w) => $w->where('reason', 'like', $term)
-                    ->orWhere('old_values', 'like', $term)->orWhere('new_values', 'like', $term)
+                    ->orWhere('target_table', 'like', $term)
+                    ->when(ctype_digit($text), fn ($id) => $id->orWhere('target_id', $text))
+                    ->orWhereRaw('LOWER(old_values) LIKE ?', [$lower])->orWhereRaw('LOWER(new_values) LIKE ?', [$lower])
+                    ->orWhereHas('company', fn ($c) => $c->where('name', 'like', $term))
                     ->orWhereHas('user', fn ($u) => $u->where('email', 'like', $term)));
             })
             ->orderByDesc('acted_at')

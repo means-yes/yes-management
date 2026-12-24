@@ -20,4 +20,21 @@ class AuditLogSearchTest extends OrganizationTestCase
         $this->assertCount(1, $search('admin@example'));
         $this->assertCount(0, $search('ไม่มีคำนี้'));
     }
+
+    public function test_search_matches_target_company_and_ignores_case(): void
+    {
+        AuditTrail::record($this->users['hr'], AuditTrail::UPDATE, 'EMPLOYEE', 98765, ['role' => 'EMP'], ['role' => 'Lead'], $this->companyA->id);
+        AuditTrail::record($this->users['hr'], AuditTrail::UPDATE, 'TEAM', 987, null, ['name' => 'Dev 50%'], $this->companyB->id);
+
+        $search = fn (string $term) => array_column(
+            $this->as('sa')->getJson('/api/v1/audit-logs?search='.urlencode($term))->assertOk()->json('data'), 'target_id');
+
+        // รหัสเป้าหมายต้องตรงทั้งเลข · ตารางและค่าใน json ไม่สนตัวพิมพ์ · % เป็นตัวอักษรธรรมดา
+        $this->assertSame([987], $search('987'));
+        $this->assertSame([98765], $search('employee'));
+        $this->assertSame([98765], $search('LEAD'));
+        $this->assertSame([987], $search('50%'));
+        $this->assertSame([], $search('9%5'));
+        $this->assertSame([987], $search($this->companyB->name));
+    }
 }

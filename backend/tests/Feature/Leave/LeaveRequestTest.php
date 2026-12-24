@@ -424,7 +424,9 @@ class LeaveRequestTest extends EmployeeTestCase
         $this->as('emp')->getJson('/api/v1/team/leaves?year=2027&month=3')->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.leave_type_name', 'พักร้อน')
-            ->assertJsonPath('data.0.start_date', '2027-03-02');
+            ->assertJsonPath('data.0.start_date', '2027-03-02')
+            ->assertJsonPath('data.0.employee_id', $this->users['lead']->employee_id)
+            ->assertJsonMissingPath('data.0.reason');
         $this->as('lead')->getJson('/api/v1/team/leaves')->assertJsonCount(0, 'data');
     }
 }
