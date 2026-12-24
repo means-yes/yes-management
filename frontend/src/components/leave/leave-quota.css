@@ -408,6 +408,10 @@
 }
 
 .lq-modal__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-card);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;

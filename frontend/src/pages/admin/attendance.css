@@ -725,6 +725,10 @@
 }
 
 .att-modal__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-card);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2579,7 +2583,12 @@
   }
 
   .data-table--mobile-cards .att-col-mobile-only {
-    display: flex;
+    display: table-cell;
+  }
+
+  .att-history-anchor .data-table--mobile-cards .data-table__table {
+    min-width: 0;
+    width: 100%;
   }
 
   .att-btn-mobile-only {

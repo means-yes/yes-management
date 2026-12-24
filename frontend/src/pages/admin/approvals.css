@@ -441,19 +441,25 @@ button.apr-gate__item:focus-visible {
   max-height: 90vh;
   overflow-y: auto;
   box-shadow: var(--shadow-lg);
-  padding: 20px 22px;
+  padding: 0 22px 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
 .apr-modal__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -22px;
+  padding: 14px 16px 12px 22px;
+  background: var(--color-secondary-1);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 16%, transparent);
-  padding-bottom: 12px;
+  border-radius: 12px 12px 0 0;
 }
 
 .apr-modal__meta {
@@ -702,7 +708,11 @@ button.apr-gate__item:focus-visible {
 
 @media (max-width: 767px) {
   .apr-modal {
-    padding: 16px;
+    padding: 0 16px 16px;
+  }
+  .apr-modal__head {
+    margin: 0 -16px;
+    padding: 12px 12px 10px 16px;
   }
   .apr-modal__foot {
     flex-direction: column-reverse;
