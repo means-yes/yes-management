@@ -243,6 +243,8 @@ export default function AuditLogPage() {
   const setHeaderActions = outletContext?.setHeaderActions
 
   const [filters, setFilters] = useState(INITIAL_FILTERS)
+  // คำค้นที่ส่งไป Backend หลังหยุดพิมพ์ 300 ms
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [page, setPage] = useState(1)
   const [rows, setRows] = useState([])
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 })
@@ -261,6 +263,17 @@ export default function AuditLogPage() {
   const dateRangeInvalid = Boolean(filters.from && filters.to && filters.to < filters.from)
 
   useEffect(() => {
+    const term = filters.search.trim()
+    if (term === debouncedSearch) return undefined
+    const timer = setTimeout(() => {
+      setDebouncedSearch(term)
+      setPage(1)
+      if (!dateRangeInvalid) setLoading(true)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [filters.search, debouncedSearch, dateRangeInvalid])
+
+  useEffect(() => {
     if (dateRangeInvalid) return undefined
     let cancelled = false
 
@@ -271,6 +284,7 @@ export default function AuditLogPage() {
           to: filters.to,
           target_table: filters.target_table,
           action: filters.action,
+          search: debouncedSearch,
           page,
         })
         if (cancelled) return
@@ -299,7 +313,7 @@ export default function AuditLogPage() {
     return () => {
       cancelled = true
     }
-  }, [filters.from, filters.to, filters.target_table, filters.action, page, reloadKey, dateRangeInvalid])
+  }, [filters.from, filters.to, filters.target_table, filters.action, debouncedSearch, page, reloadKey, dateRangeInvalid])
 
   const displayError = dateRangeInvalid
     ? {
@@ -315,36 +329,17 @@ export default function AuditLogPage() {
     setReloadKey((prev) => prev + 1)
   }, [dateRangeInvalid])
 
-  // กรองคำค้นหาเสริมฝั่ง Client เพื่อให้ใช้งานได้ทันทีระหว่างรอ Backend เพิ่ม query param search
-  const visibleRows = useMemo(() => {
-    const q = filters.search.trim().toLowerCase()
-    if (!q) return rows
-    return rows.filter((item) => {
-      const hay = [
-        item.actor?.email || t('auditLog.systemActor'),
-        item.company?.name || t('auditLog.systemWide'),
-        item.target_table || '',
-        String(item.target_id ?? ''),
-        item.summary || '',
-        item.reason || '',
-      ]
-        .join(' ')
-        .toLowerCase()
-      return hay.includes(q)
-    })
-  }, [rows, filters.search, t])
-
   // KPI นับจากรายการที่แสดงผล
   let createCount = 0
   let updateCount = 0
   let deleteCount = 0
-  for (const row of visibleRows) {
+  for (const row of rows) {
     if (row.action === 'create') createCount += 1
     else if (row.action === 'update') updateCount += 1
     else if (row.action === 'delete') deleteCount += 1
   }
   const kpiCounts = {
-    total: filters.search.trim() ? visibleRows.length : meta.total,
+    total: meta.total,
     create: createCount,
     update: updateCount,
     delete: deleteCount,
@@ -354,14 +349,14 @@ export default function AuditLogPage() {
   const anchorDate = useMemo(() => {
     if (filters.to) return filters.to
     let latest = ''
-    for (const row of visibleRows) {
+    for (const row of rows) {
       const parsed = parseIsoToBangkok(row.acted_at)
       if (parsed && parsed.dateKey > latest) {
         latest = parsed.dateKey
       }
     }
     return latest
-  }, [filters.to, visibleRows])
+  }, [filters.to, rows])
 
   const chartDays = useMemo(() => {
     if (!anchorDate) return []
@@ -380,7 +375,7 @@ export default function AuditLogPage() {
       }
     }
 
-    for (const row of visibleRows) {
+    for (const row of rows) {
       const parsed = parseIsoToBangkok(row.acted_at)
       if (!parsed) continue
       const bucket = buckets.get(parsed.dateKey)
@@ -394,11 +389,11 @@ export default function AuditLogPage() {
     const list = Array.from(buckets.values())
     const maxTotal = list.reduce((max, item) => Math.max(max, item.total), 0)
     return list.map((item) => ({ ...item, maxTotal }))
-  }, [anchorDate, visibleRows, lang])
+  }, [anchorDate, rows, lang])
 
   const handleExportCsv = useCallback(() => {
-    if (visibleRows.length === 0) return
-    const csvContent = buildAuditCsvContent(visibleRows, t, lang)
+    if (rows.length === 0) return
+    const csvContent = buildAuditCsvContent(rows, t, lang)
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -408,8 +403,8 @@ export default function AuditLogPage() {
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
-    setSuccessMessage(t('auditLog.exportSuccess', { count: visibleRows.length }))
-  }, [visibleRows, anchorDate, t, lang])
+    setSuccessMessage(t('auditLog.exportSuccess', { count: rows.length }))
+  }, [rows, anchorDate, t, lang])
 
   // ส่งปุ่ม Export CSV ไปวางบน Topbar ขวาบนผ่าน AppLayout context
   useEffect(() => {
@@ -419,13 +414,13 @@ export default function AuditLogPage() {
         type="button"
         className="btn btn-secondary"
         onClick={handleExportCsv}
-        disabled={loading || visibleRows.length === 0}
+        disabled={loading || rows.length === 0}
       >
         Export CSV
       </button>,
     )
     return () => setHeaderActions(null)
-  }, [setHeaderActions, handleExportCsv, loading, visibleRows.length])
+  }, [setHeaderActions, handleExportCsv, loading, rows.length])
 
   // จัดการคีย์บอร์ดและโฟกัสของ Diff Detail Modal
   useEffect(() => {
@@ -471,9 +466,10 @@ export default function AuditLogPage() {
 
   function handleResetFilters() {
     const willRefetch = Boolean(
-      filters.from || filters.to || filters.target_table || filters.action || page !== 1,
+      debouncedSearch || filters.from || filters.to || filters.target_table || filters.action || page !== 1,
     )
     setFilters(INITIAL_FILTERS)
+    setDebouncedSearch('')
     setPage(1)
     setError(null)
     if (willRefetch) {
@@ -731,6 +727,7 @@ export default function AuditLogPage() {
             placeholder={t('auditLog.searchPlaceholder')}
             aria-label={t('auditLog.searchAria')}
             value={filters.search}
+            maxLength={100}
             onChange={(event) => handleFilterChange('search', event.target.value)}
           />
 
@@ -777,7 +774,7 @@ export default function AuditLogPage() {
 
         <DataTable
           columns={columns}
-          rows={visibleRows}
+          rows={rows}
           rowKey="id"
           loading={loading}
           emptyMessage={

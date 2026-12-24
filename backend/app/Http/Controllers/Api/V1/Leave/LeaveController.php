@@ -172,6 +172,8 @@ class LeaveController extends Controller
         return [
             'data' => $leaves->map(fn (LeaveRequest $l) => [
                 'id' => $l->id,
+                // ให้หน้าจอหารูปโปรไฟล์ของเพื่อนร่วมทีม · ไม่ส่งเหตุผลการลา เพราะทุก role เรียก endpoint นี้ได้
+                'employee_id' => $l->employee_id,
                 'employee_label' => $l->employee->labelName(),
                 'leave_type_name' => $l->leaveType?->name,
                 'start_date' => $l->start_date->format('Y-m-d'),

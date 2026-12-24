@@ -845,33 +845,38 @@ export default function DashboardPage() {
   const [rankingHistoryError, setRankingHistoryError] = useState(null)
   useBodyScrollLock(Boolean(showRateHelp || inspectTarget || teamStatusTarget || rankingHistoryTarget))
 
+  // ประวัติของคนที่กดในช่วงเดียวกับอันดับที่ดูอยู่ (from–to ของวัน สัปดาห์ หรือเดือนที่ Backend ใช้จัดอันดับ)
+  const rankingRange = data?.attendance_ranking?.[rankingPeriod]
+  const rankingFrom = rankingRange?.from || ''
+  const rankingTo = rankingRange?.to || ''
+  const rankingHistorySeqRef = useRef(0)
   const handleOpenRankingHistory = useCallback(
     async (item) => {
       if (!item) return
+      // seq: ทิ้งผลของคนก่อนหน้าที่กลับมาช้ากว่าคนที่กดล่าสุด
+      const seq = ++rankingHistorySeqRef.current
+      const isStale = () => seq !== rankingHistorySeqRef.current
       setRankingHistoryTarget(item)
       setRankingHistoryRows([])
       setRankingHistoryError(null)
       setRankingHistoryLoading(true)
       try {
         const res = await listAdminAttendance({
-          q: item.employee_code || item.full_name || '',
-          per_page: 20,
-          page: 1,
+          employee_id: item.employee_id,
+          date_from: rankingFrom,
+          date_to: rankingTo,
+          all: true,
           actorRole: role,
           actorCompanyId: user?.company_id || null,
         })
-        const raw = Array.isArray(res?.data) ? res.data : []
-        const matched = item.employee_id
-          ? raw.filter((r) => !r.employee_id || Number(r.employee_id) === Number(item.employee_id))
-          : raw
-        setRankingHistoryRows(matched.length > 0 ? matched : raw)
+        if (!isStale()) setRankingHistoryRows(res?.data || [])
       } catch (err) {
-        setRankingHistoryError(mapDashboardError(err))
+        if (!isStale()) setRankingHistoryError(mapDashboardError(err))
       } finally {
-        setRankingHistoryLoading(false)
+        if (!isStale()) setRankingHistoryLoading(false)
       }
     },
-    [role, user],
+    [role, user, rankingFrom, rankingTo],
   )
 
   const loadDashboard = useCallback(
@@ -2357,9 +2362,9 @@ export default function DashboardPage() {
                         <strong>{formatDate(rec.work_date)}</strong> ·{' '}
                         <span>{rec.check_in_at || '-'}</span>
                         {rec.check_out_at && <span> – {rec.check_out_at}</span>}
-                        {(rec.location_name || rec.check_in_ip) && (
+                        {(rec.location_label || rec.wifi_ip_masked) && (
                           <div className="dash-muted">
-                            {[rec.location_name, rec.check_in_ip].filter(Boolean).join(' · ')}
+                            {[rec.location_label, rec.wifi_ip_masked].filter(Boolean).join(' · ')}
                           </div>
                         )}
                       </div>
