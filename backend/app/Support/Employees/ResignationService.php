@@ -7,11 +7,10 @@ use App\Models\ApprovalLog;
 use App\Models\Employee;
 use App\Models\ResignationRequest;
 use App\Models\User;
-use App\Notifications\ResignationRequestedNotification;
 use App\Support\AuditTrail;
+use App\Support\Notifications\RequestAlerts;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 
 /**
  * คำขอลาออกที่ต้องให้ Super admin (CEO) อนุมัติก่อนมีผล (Feature 3 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569 · test-plan RS1–RS6)
@@ -58,11 +57,7 @@ class ResignationService
         });
 
         // แจ้ง Super admin ทุกคนทางอีเมล (ผ่าน queue หลัง commit) ยกเว้นผู้ยื่นเอง
-        $recipients = User::query()->where('is_active', true)->whereKeyNot($actor->id)
-            ->whereHas('role', fn ($r) => $r->where('code', 'SA'))->get();
-        if ($recipients->isNotEmpty()) {
-            Notification::send($recipients, (new ResignationRequestedNotification($row))->afterCommit());
-        }
+        RequestAlerts::submitted(ApprovalLog::TYPE_RESIGNATION, $row->id);
 
         return $row;
     }
@@ -93,6 +88,7 @@ class ResignationService
                 'comment' => $comment !== null && trim($comment) !== '' ? trim($comment) : null,
                 'acted_at' => now(),
             ]);
+            RequestAlerts::decided(ApprovalLog::TYPE_RESIGNATION, $locked->id, $action);
 
             return $locked;
         });

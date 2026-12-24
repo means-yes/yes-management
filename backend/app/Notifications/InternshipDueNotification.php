@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Employment;
+use App\Notifications\Concerns\TracksDelivery;
 use App\Support\Mail\BrandedMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -14,7 +15,7 @@ use Illuminate\Notifications\Notification;
  */
 class InternshipDueNotification extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, TracksDelivery;
 
     public function __construct(public readonly Employment $employment) {}
 
@@ -30,11 +31,11 @@ class InternshipDueNotification extends Notification implements ShouldQueue
         $endDate = $this->employment->internship_end_date->format('d/m/Y');
 
         return BrandedMail::for($employee->org?->company)
-            ->subject("แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code}")
+            ->subject("แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code} {$employee->subjectName()}")
             ->greeting('เรียน ฝ่ายบุคคล')
             ->line("นักศึกษาฝึกงาน {$employee->employee_code} {$employee->displayName()} จะครบกำหนดฝึกงานในวันที่ {$endDate}")
             ->line('กรุณาตรวจสอบและบันทึกสิ้นสุดการจ้างที่หน้ารายชื่อพนักงานเมื่อครบกำหนด หรือแปลงเป็นพนักงานประจำหากได้รับเข้าทำงานต่อ')
             ->action('เปิดหน้ารายชื่อพนักงาน', rtrim((string) config('app.frontend_url'), '/').'/admin/employees')
-            ->salutation('ขอแสดงความนับถือ ระบบ Yes Web Management');
+            ->salutation('ขอแสดงความนับถือ ระบบ Yes Attendance');
     }
 }

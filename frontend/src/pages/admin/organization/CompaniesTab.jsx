@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createCompany, deleteCompany, updateCompany } from '../../../api/organization.js'
 import { ROLES } from '../../../config/navigation.js'
 import { useAuth } from '../../../contexts/authContextValue.js'
@@ -10,7 +10,12 @@ import {
   FormField,
   StatusBadge,
 } from '../../../components/common/index.js'
+import { EMPTY_EMAIL_THEME, emailThemePayload, pickEmailTheme } from '../../../config/emailTheme.js'
+import CompanyNameInput from './CompanyNameInput.jsx'
+import EmailPreview from './EmailPreview.jsx'
+import EmailThemeFields from './EmailThemeFields.jsx'
 import OrgFormDialog from './OrgFormDialog.jsx'
+import '../../../components/leave/leave-quota.css'
 import '../organization.css'
 import '../users.css'
 
@@ -20,11 +25,10 @@ const EMPTY_FORM = {
   phone: '',
   email: '',
   address: '',
-  email_primary_color: '',
+  ...EMPTY_EMAIL_THEME,
 }
 const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg']
 const MAX_LOGO_BYTES = 2 * 1024 * 1024
-const DEFAULT_PREVIEW_COLOR = '#F11712'
 
 /**
  * แท็บ 1: บริษัทและสาขา (COMPANY — ORG-01) อิงจาก organization.html
@@ -57,12 +61,8 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
     }
   }, [logoPreview])
 
-  const datalistId = useId()
   const uniqueCompanyNames = [...new Set(companies.map((c) => c.name))]
   const fieldErrors = formError?.errors || {}
-  const activePreviewColor = /^#[0-9A-Fa-f]{6}$/.test(form.email_primary_color)
-    ? form.email_primary_color
-    : DEFAULT_PREVIEW_COLOR
   const previewBrandName = form.name.trim() || t('organization.companyNamePlaceholder')
 
   function resetLogoState(nextUrl = '') {
@@ -119,7 +119,7 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
       phone: company.phone || '',
       email: company.email || '',
       address: company.address || '',
-      email_primary_color: company.email_primary_color || '',
+      ...pickEmailTheme(company),
     })
     resetLogoState(company.logo_url || '')
     setFormError(null)
@@ -142,7 +142,7 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
       const payload = {
         ...form,
         email: form.email.trim() || null,
-        email_primary_color: form.email_primary_color.trim() || null,
+        ...emailThemePayload(form),
         ...(logoFile ? { logo: logoFile } : {}),
         ...(removeLogo ? { remove_logo: true } : {}),
       }
@@ -252,6 +252,7 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
       <OrgFormDialog
         open={formOpen}
         title={editingId ? t('organization.editCompanyTitle') : t('organization.addCompanyTitle')}
+        size="xl"
         busy={saving}
         onClose={closeForm}
       >
@@ -266,22 +267,15 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
               helperText={t('organization.companyNameHelper')}
               error={fieldErrors.name}
             >
-              <input
+              <CompanyNameInput
                 id="cf-company-name"
-                type="text"
-                list={datalistId}
-                className="input-control"
                 value={form.name}
-                onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
+                names={uniqueCompanyNames}
+                onChange={(name) => setForm((prev) => ({ ...prev, name }))}
                 placeholder={t('organization.companyNamePlaceholder')}
                 disabled={saving}
-                aria-invalid={Boolean(fieldErrors.name)}
+                invalid={Boolean(fieldErrors.name)}
               />
-              <datalist id={datalistId}>
-                {uniqueCompanyNames.map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
             </FormField>
 
             <FormField label={t('organization.branchNameLabel')} htmlFor="cf-branch" required error={fieldErrors.branch}>
@@ -356,102 +350,58 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
             </div>
 
             <div className="org-branding-block">
-              <h3 className="org-branding-block__title">{t('organization.brandingSectionTitle')}</h3>
-              <div className="org-branding-grid">
-                <FormField
-                  label={t('organization.logoLabel')}
-                  htmlFor="cf-logo"
-                  helperText={t('organization.logoHelper')}
-                  error={logoError || fieldErrors.logo}
+              <div className="org-branding-block__head">
+                <h3 className="org-branding-block__title">{t('organization.brandingSectionTitle')}</h3>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={saving}
+                  onClick={() => setForm((prev) => ({ ...prev, ...EMPTY_EMAIL_THEME }))}
                 >
-                  <input
-                    ref={logoInputRef}
-                    id="cf-logo"
-                    type="file"
-                    accept="image/png,image/jpeg"
-                    className="input-control"
-                    disabled={saving}
-                    onChange={handleLogoChange}
-                  />
-                  {logoPreview && (
-                    <div className="org-logo-preview">
-                      <img src={logoPreview} alt={previewBrandName} className="org-logo-preview__img" />
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        disabled={saving}
-                        onClick={handleRemoveLogo}
-                      >
-                        {t('organization.logoRemoveBtn')}
-                      </button>
-                    </div>
-                  )}
-                </FormField>
-
-                <FormField
-                  label={t('organization.emailColorLabel')}
-                  htmlFor="cf-email-color"
-                  helperText={t('organization.emailColorHelper')}
-                  error={fieldErrors.email_primary_color}
-                >
-                  <div className="org-color-row">
-                    <input
-                      type="color"
-                      aria-label={t('organization.emailColorLabel')}
-                      className="org-color-picker"
-                      value={activePreviewColor}
-                      disabled={saving}
-                      onChange={(event) =>
-                        setForm((prev) => ({ ...prev, email_primary_color: event.target.value }))
-                      }
-                    />
-                    <input
-                      id="cf-email-color"
-                      type="text"
-                      className="input-control"
-                      value={form.email_primary_color}
-                      placeholder={DEFAULT_PREVIEW_COLOR}
-                      disabled={saving}
-                      onChange={(event) =>
-                        setForm((prev) => ({ ...prev, email_primary_color: event.target.value }))
-                      }
-                    />
-                  </div>
-                </FormField>
+                  {t('organization.emailResetBtn')}
+                </button>
               </div>
+              <div className="org-branding-layout">
+                <div className="org-branding-grid">
+                  <FormField
+                    label={t('organization.logoLabel')}
+                    htmlFor="cf-logo"
+                    helperText={t('organization.logoHelper')}
+                    error={logoError || fieldErrors.logo}
+                  >
+                    <input
+                      ref={logoInputRef}
+                      id="cf-logo"
+                      type="file"
+                      accept="image/png,image/jpeg"
+                      className="input-control lq-file-input"
+                      disabled={saving}
+                      onChange={handleLogoChange}
+                    />
+                    {logoPreview && (
+                      <div className="org-logo-preview">
+                        <img src={logoPreview} alt={previewBrandName} className="org-logo-preview__img" />
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          disabled={saving}
+                          onClick={handleRemoveLogo}
+                        >
+                          {t('organization.logoRemoveBtn')}
+                        </button>
+                      </div>
+                    )}
+                  </FormField>
 
-              <div className="org-email-preview" aria-label={t('organization.emailPreviewLabel')}>
-                <div
-                  className="org-email-preview__hero"
-                  style={{ backgroundColor: activePreviewColor }}
-                >
-                  {logoPreview ? (
-                    <img src={logoPreview} alt={previewBrandName} className="org-email-preview__logo" />
-                  ) : (
-                    <span className="org-email-preview__hero-title">{previewBrandName}</span>
-                  )}
+                  <EmailThemeFields
+                    form={form}
+                    errors={fieldErrors}
+                    disabled={saving}
+                    onChange={(name, value) => setForm((prev) => ({ ...prev, [name]: value }))}
+                  />
                 </div>
-                <div className="org-email-preview__strip">
-                  EMAIL VERIFICATION &bull; ยืนยันตัวตน
-                </div>
-                <div className="org-email-preview__body">
-                  <strong>{t('organization.emailPreviewGreeting')}</strong>
-                  <p>{t('organization.emailPreviewBody')}</p>
-                  <div className="org-email-preview__cta-wrap">
-                    <span
-                      className="org-email-preview__btn"
-                      style={{ backgroundColor: activePreviewColor }}
-                    >
-                      {t('organization.emailPreviewBtn')}
-                    </span>
-                  </div>
-                  <div className="org-email-preview__note">
-                    {t('organization.emailPreviewFooter')}
-                  </div>
-                </div>
-                <div className="org-email-preview__foot">
-                  &copy; {new Date().getFullYear()} {previewBrandName}. All rights reserved.
-                </div>
+
+                <EmailPreview form={form} logoUrl={logoPreview} />
               </div>
             </div>
           </div>

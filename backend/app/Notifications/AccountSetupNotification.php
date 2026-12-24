@@ -26,11 +26,11 @@ class AccountSetupNotification extends Notification implements ShouldQueue
         $hours = intdiv((int) config('auth.verification.expire'), 60);
 
         return BrandedMail::for($notifiable->employee?->org?->company, 'EMAIL VERIFICATION • ยืนยันตัวตน')
-            ->subject('ยืนยันอีเมลและตั้งรหัสผ่าน Yes Web Management')
+            ->subject('ยืนยันอีเมลและตั้งรหัสผ่าน Yes Attendance')
             ->greeting('เรียน ผู้ใช้งาน')
-            ->line('ฝ่ายบุคคลได้สร้างบัญชี Yes Web Management ให้ท่านแล้ว กรุณายืนยันอีเมลและตั้งรหัสผ่านเพื่อเริ่มใช้งาน')
+            ->line('ฝ่ายบุคคลได้สร้างบัญชี Yes Attendance ให้ท่านแล้ว กรุณายืนยันอีเมลและตั้งรหัสผ่านเพื่อเริ่มใช้งาน')
             ->action('ยืนยันอีเมลและตั้งรหัสผ่าน', AccountSetupLink::frontendUrl($notifiable))
             ->line("ลิงก์นี้ใช้ได้ครั้งเดียวและหมดอายุใน {$hours} ชั่วโมง หากลิงก์หมดอายุ กรุณาติดต่อฝ่ายบุคคลเพื่อขอลิงก์ใหม่")
-            ->salutation('ขอแสดงความนับถือ ระบบ Yes Web Management');
+            ->salutation('ขอแสดงความนับถือ ระบบ Yes Attendance');
     }
 }

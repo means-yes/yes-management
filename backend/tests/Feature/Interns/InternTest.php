@@ -484,7 +484,7 @@ class InternTest extends EmployeeTestCase
         // ครบ 2027-03-20 แจ้งเตือนก่อน 20 วัน = 2027-02-28 (ถึงแล้วเมื่อวันนี้ 2027-03-01)
         Employment::where('employee_id', $id)->update(['internship_start_date' => '2026-11-21', 'internship_end_date' => '2027-03-20', 'internship_alerted_at' => null]);
 
-        $this->assertSame(['แจ้งเตือนครบกำหนดฝึกงาน '.Employee::find($id)->employee_code.' ถึง HR 1 คน'], InternshipAlerts::send(now()));
+        $this->assertSame(['แจ้งเตือนครบกำหนดฝึกงาน '.Employee::find($id)->employee_code.' ถึงผู้รับ 1 คน'], InternshipAlerts::send(now()));
         Notification::assertSentTo($this->users['hr'], InternshipDueNotification::class);
         Notification::assertNotSentTo($this->users['hrB'], InternshipDueNotification::class);
         $this->assertNotNull(Employment::where('employee_id', $id)->first()->internship_alerted_at);

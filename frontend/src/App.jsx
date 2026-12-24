@@ -17,6 +17,7 @@ const ApprovalsPage = lazy(() => import('./pages/admin/ApprovalsPage.jsx'))
 const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage.jsx'))
 const EmployeesPage = lazy(() => import('./pages/admin/EmployeesPage.jsx'))
 const HolidaysPage = lazy(() => import('./pages/admin/HolidaysPage.jsx'))
+const NotificationsPage = lazy(() => import('./pages/admin/NotificationsPage.jsx'))
 const OrganizationPage = lazy(() => import('./pages/admin/OrganizationPage.jsx'))
 const ProbationPage = lazy(() => import('./pages/admin/ProbationPage.jsx'))
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage.jsx'))
@@ -288,7 +289,7 @@ export default function App() {
                 path="/admin/notifications"
                 element={
                   <RequireRole allowedRoles={HR_UP}>
-                    <PendingPage path="/admin/notifications" feature="F11" />
+                    <NotificationsPage />
                   </RequireRole>
                 }
               />

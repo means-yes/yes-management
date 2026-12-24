@@ -81,9 +81,9 @@
 
 ### Feature 11 · การแจ้งเตือน (Notifications) · NTF
 
-- **ความหมาย:** ตัวส่งอีเมลแจ้งเตือนของทั้งระบบ ทำงานอัตโนมัติตามเวลาและเหตุการณ์ เช่น เตือน check in ก่อนเข้างาน 10 นาที (ไม่เตือน check out) แจ้งผู้อนุมัติเมื่อมีคำขอใหม่ เตือนใกล้ครบทดลองงาน และแจ้ง HR กับ Super admin (CEO) เรื่องวันเกิดพนักงานล่วงหน้า 2 วัน แต่ละเรื่องตั้งได้ว่าส่งให้ role ใด ล่วงหน้ากี่วันหรือกี่นาที และเปิดหรือปิดได้ ตอนนี้ส่งทางอีเมล ในอนาคตอาจเพิ่มช่องทางผ่าน API เช่น LINE และ Slack จึงเก็บช่องทางที่ส่งไว้ในช่อง channel ของตาราง NOTIFICATION เพิ่มช่องทางใหม่ได้โดยไม่จำเป็นต้องแก้โครงสร้างตาราง
+- **ความหมาย:** ตัวส่งอีเมลแจ้งเตือนของทั้งระบบ ทำงานอัตโนมัติตามเวลาและเหตุการณ์ เช่น เตือน check in ก่อนเข้างาน 10 นาที (ไม่เตือน check out) แจ้งผู้อนุมัติเมื่อมีคำขอใหม่ เตือนใกล้ครบทดลองงาน และแจ้ง HR กับ Super admin (CEO) เรื่องวันเกิดพนักงานล่วงหน้า 2 วัน แต่ละเรื่องตั้งได้ว่าส่งให้ role ใด ล่วงหน้ากี่วันหรือกี่นาที และเปิดหรือปิดได้ ส่งทางอีเมลและ Slack (24 ธ.ค. · ADR-0008) ส่วน LINE พักไว้ก่อน จึงเก็บช่องทางที่ส่งไว้ในช่อง channel ของตาราง NOTIFICATION เพิ่มช่องทางใหม่ได้โดยไม่จำเป็นต้องแก้โครงสร้างตาราง
 - **ผู้ใช้งาน:** ระบบส่งให้ทุกคนตาม role · HR และ Admin ตั้งค่ากติกา · HR, Admin และ Super admin ดูประวัติการแจ้งเตือน (เมนูใหม่) · เพิ่มการเตือนผู้อนุมัติก่อนกำหนดสิ้นเดือน 3 วัน
-- **ตารางใน ER:** NOTIFICATION, NOTIFICATION\_SETTING (หมวด E)
+- **ตารางใน ER:** NOTIFICATION, NOTIFICATION\_SETTING, NOTIFICATION\_CHANNEL (หมวด E)
 
 ### Feature 12 · Dashboard · DSH
 
@@ -117,13 +117,13 @@
 
 ## ภาพรวม ER Diagram
 
-ภาพนี้รวมตารางของระบบไว้ในภาพเดียว (ภาพต้นฉบับมี 29 ตาราง ยังไม่รวม 2 ตารางที่เพิ่มเมื่อ 3 ธ.ค. ปัจจุบันรวม 42 ตาราง หลังเพิ่ม EARLY\_LEAVE\_REQUEST เมื่อ 16 ธ.ค. หมวด F กระดานข้อเสนอแนะ 2 ตารางเมื่อ 17 ธ.ค. หมวด G อัปเดตระบบ 2 ตารางเมื่อ 18 ธ.ค. RESIGNATION\_REQUEST เมื่อ 18 ธ.ค. FEEDBACK\_POST\_READ เมื่อ 21 ธ.ค. ATTENDANCE\_PURGE\_RANGE เมื่อ 22 ธ.ค. และ USER\_AVATAR กับ COMPANY\_LOGO เมื่อ 23 ธ.ค. ซึ่งยังไม่ได้วาดในภาพ) เพื่อให้เห็นว่าข้อมูลทุกส่วนต่อกันอย่างไรก่อนจะลงรายละเอียด แต่ละกรอบสีคือหมวด A–E เดียวกับในหัวข้อ ER diagram ด้านล่าง หากต้องการดูทีละหมวดให้ไปที่รูปของหมวดนั้น หากต้องการทราบว่าแต่ละ field กรอกข้อมูลใดได้บ้างให้ดูหัวข้อ "รายละเอียด field ทุกตาราง"
+ภาพนี้รวมตารางของระบบไว้ในภาพเดียว (ภาพต้นฉบับมี 29 ตาราง ยังไม่รวม 2 ตารางที่เพิ่มเมื่อ 3 ธ.ค. ปัจจุบันรวม 43 ตาราง หลังเพิ่ม NOTIFICATION\_CHANNEL เมื่อ 24 ธ.ค. EARLY\_LEAVE\_REQUEST เมื่อ 16 ธ.ค. หมวด F กระดานข้อเสนอแนะ 2 ตารางเมื่อ 17 ธ.ค. หมวด G อัปเดตระบบ 2 ตารางเมื่อ 18 ธ.ค. RESIGNATION\_REQUEST เมื่อ 18 ธ.ค. FEEDBACK\_POST\_READ เมื่อ 21 ธ.ค. ATTENDANCE\_PURGE\_RANGE เมื่อ 22 ธ.ค. และ USER\_AVATAR กับ COMPANY\_LOGO เมื่อ 23 ธ.ค. ซึ่งยังไม่ได้วาดในภาพ) เพื่อให้เห็นว่าข้อมูลทุกส่วนต่อกันอย่างไรก่อนจะลงรายละเอียด แต่ละกรอบสีคือหมวด A–E เดียวกับในหัวข้อ ER diagram ด้านล่าง หากต้องการดูทีละหมวดให้ไปที่รูปของหมวดนั้น หากต้องการทราบว่าแต่ละ field กรอกข้อมูลใดได้บ้างให้ดูหัวข้อ "รายละเอียด field ทุกตาราง"
 
 - **หมวด A · องค์กรและการตั้งค่า (8 ตาราง):** บริษัท โลโก้บริษัท ทีม ตำแหน่ง สถานที่ทำงาน ปฏิทินวันหยุด และค่าตั้งต้นของระบบ
 - **หมวด B · พนักงานและบัญชี (9 ตาราง):** EMPLOYEE เป็นศูนย์กลาง (หัวตารางสีน้ำเงิน) ต่อกับข้อมูลส่วนตัว การติดต่อ ที่อยู่ ผู้ติดต่อฉุกเฉิน บัญชี login, รูปโปรไฟล์, role และการทดลองงาน มาจากฟอร์มหน้า 1–2
 - **หมวด C · การจ้างงาน (3 ตาราง):** สังกัดและการจ้างงาน (รวมเวลาเข้า–ออกงาน) มาจากฟอร์มหน้า 3 และประวัติการจ้างแต่ละรอบ
 - **หมวด D · ลงเวลาและการลา (8 ตาราง):** ลงเวลา คำขอแก้เวลา คำขอออกก่อนเวลา ประเภทลา โควตา ใบลา ไฟล์แนบ และประวัติการอนุมัติ
-- **หมวด E · ทรัพย์สิน แจ้งเตือน ประวัติระบบ และรายงาน (7 ตาราง):** ทรัพย์สินบริษัท คำขอยืม/คืน/เปลี่ยน ประวัติการใช้งานระบบ กติกาแจ้งเตือน แจ้งเตือนที่ส่งออก (อีเมล อนาคต LINE / Slack) template รายงาน และประวัติการออกรายงาน
+- **หมวด E · ทรัพย์สิน แจ้งเตือน ประวัติระบบ และรายงาน (8 ตาราง):** ทรัพย์สินบริษัท คำขอยืม/คืน/เปลี่ยน ประวัติการใช้งานระบบ กติกาแจ้งเตือน การเชื่อมต่อช่องทางแจ้งเตือน แจ้งเตือนที่ส่งออก (อีเมลและ Slack) template รายงาน และประวัติการออกรายงาน
 - **หมวด F · กระดานข้อเสนอแนะ (2 ตาราง · เพิ่ม 17 ธ.ค.):** กระทู้ข้อเสนอแนะและคำตอบในกระทู้ ใช้ร่วมกันทั้ง 2 บริษัท (ไม่มี company\_id)
 
 **วิธีอ่านภาพ:** เส้นที่มีขีดตั้งคือฝั่ง 1 ส่วนตีนกาคือฝั่งที่มีได้หลายแถวและเป็นตารางที่เก็บ FK สีของชื่อคอลัมน์บอกชนิด key คือ PK สีส้ม FK สีน้ำเงิน UK สีม่วง ส่วนเครื่องหมาย \* คือข้อมูลที่ต้องเข้ารหัส ภาพในเอกสารเป็น PNG ถ้าต้องการซูมดูให้คมทุกระดับให้เปิดไฟล์ YesWeb\_ER\_full.pdf หรือ .svg
@@ -176,6 +176,15 @@
 | phone | varchar | เบอร์บริษัท ใช้กรอกข้อมูลติดต่อที่ทำงาน | 02-123-4567 |
 | email | varchar | อีเมลบริษัท · ไม่บังคับกรอก NULL ได้ · กรอกแล้วต้องเป็นรูปแบบอีเมล **(เพิ่ม 18 ธ.ค.)** | contact@company.example |
 | email\_primary\_color | varchar(7) | สีหัวอีเมลและปุ่มในอีเมลของบริษัท รูปแบบ `#RRGGBB` · NULL ได้ = ใช้สีเริ่มต้นของแม่แบบ **(เพิ่ม 23 ธ.ค.)** | #0A7D55 |
+| email\_button\_color, email\_button\_text\_color, email\_header\_text\_color, email\_background\_color, email\_text\_color | varchar(7) | สีส่วนต่าง ๆ ของอีเมล รูปแบบ `#RRGGBB` · NULL = ค่าเริ่มต้นของแม่แบบ (สีปุ่ม NULL = ตาม email\_primary\_color) **(เพิ่ม 24 ธ.ค.)** | #101010 |
+| email\_header\_align | varchar(10) | `left`, `center`, `right` · NULL = center **(เพิ่ม 24 ธ.ค.)** | left |
+| email\_header\_content | varchar(10) | `logo`, `name`, `both` · NULL = both **(เพิ่ม 24 ธ.ค.)** | logo |
+| email\_logo\_size, email\_font\_size | varchar(10) | `small`, `medium`, `large` · NULL = medium **(เพิ่ม 24 ธ.ค.)** | large |
+| email\_button\_shape | varchar(10) | `square`, `rounded`, `pill` · NULL = rounded **(เพิ่ม 24 ธ.ค.)** | pill |
+| email\_button\_width | varchar(10) | `auto`, `full` · NULL = auto **(เพิ่ม 24 ธ.ค.)** | full |
+| email\_contact | varchar(10) | แสดงข้อมูลติดต่อบริษัทท้ายอีเมล `hide`, `show` · NULL = hide **(เพิ่ม 24 ธ.ค.)** | show |
+| email\_sender\_name | varchar(100) | ชื่อผู้ส่ง · NULL = ชื่อผู้ส่งของระบบ **(เพิ่ม 24 ธ.ค.)** | ฝ่ายบุคคล ตัวอย่าง |
+| email\_signature, email\_footer\_text | varchar(500) | คำลงท้ายและข้อความท้ายอีเมล · NULL = ข้อความเริ่มต้น **(เพิ่ม 24 ธ.ค.)** | ขอบคุณค่ะ ฝ่ายบุคคล |
 
 #### COMPANY\_LOGO · หมวด A **(เพิ่ม 23 ธ.ค.)**
 
@@ -630,7 +639,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | purged\_by | int | FK → USER\_ACCOUNT nullOnDelete · NULL ได้ | 1 |
 | purged\_at | timestamp | เวลาที่ล้าง | 2027-03-10 10:00 |
 
-### หมวด E · ทรัพย์สิน แจ้งเตือน ประวัติระบบ และรายงาน (7 ตาราง)
+### หมวด E · ทรัพย์สิน แจ้งเตือน ประวัติระบบ และรายงาน (8 ตาราง · NOTIFICATION\_CHANNEL เพิ่ม 24 ธ.ค.)
 
 #### ASSET · หมวด E
 
@@ -692,25 +701,47 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
 | setting\_id | int | PRIMARY KEY | 4 |
-| event | varchar | UNIQUE · check\_in\_reminder / pending\_approval / approval\_deadline **(เพิ่ม 3 ธ.ค.)** / probation\_due / pre\_probation\_due **(เพิ่ม 3 ธ.ค.)** / birthday | birthday |
-| recipient\_role | varchar | role ที่ได้รับ | HR, SA |
-| lead\_time | int | ส่งล่วงหน้า (วัน หรือนาทีตาม event) | 2 |
+| company\_id | int | FK → COMPANY · UNIQUE คู่กับ event **(เพิ่ม 24 ธ.ค.)** | 1 |
+| event | varchar | check\_in\_reminder / pending\_approval / request\_result **(เพิ่ม 24 ธ.ค.)** / approval\_deadline **(เพิ่ม 3 ธ.ค.)** / probation\_due / pre\_probation\_due **(เพิ่ม 3 ธ.ค.)** / internship\_due **(เพิ่ม 24 ธ.ค.)** / birthday | birthday |
+| recipient\_roles | json | role ที่ได้รับ · ว่างเมื่อผู้รับตายตัว (check\_in\_reminder, request\_result) | ["HR", "SA"] |
+| lead\_time | int | ส่งล่วงหน้า (วัน) ใช้กับ birthday เท่านั้น · event อื่นเป็น NULL และอ่านจาก SYSTEM\_SETTING | 2 |
 | enabled | boolean | เปิด / ปิด · DEFAULT true | true |
+| channels | json | ช่องทางที่ส่ง · email / slack **(เพิ่ม 24 ธ.ค.)** | ["email"] |
+
+#### NOTIFICATION\_CHANNEL · หมวด E **(เพิ่ม 24 ธ.ค.)**
+
+*การเชื่อมต่อช่องทางภายนอกของแต่ละบริษัท ตอนนี้มีเฉพาะ Slack (ADR-0008)*
+
+| Column / Field | Type | Constraint / Notes | Example |
+| --- | --- | --- | --- |
+| channel\_id | int | PRIMARY KEY | 1 |
+| company\_id | int | FK → COMPANY · UNIQUE คู่กับ channel | 1 |
+| channel | varchar | slack | slack |
+| enabled | boolean | เปิด / ปิด · DEFAULT false | true |
+| target | varchar | group (ช่องของบริษัท) / individual (รายบุคคล) · DEFAULT group | group |
+| access\_token \* | text | Bot token เข้ารหัส · NULL ได้ · API ไม่ส่งกลับ | (เข้ารหัส) |
+| destination\_id | varchar | Channel ID ของ Slack · NULL ได้ | C0123456789 |
 
 #### NOTIFICATION · หมวด E
 
-*แจ้งเตือนที่ส่งออกไปแล้ว ตอนนี้เป็นอีเมล อนาคตเพิ่ม LINE / Slack ได้*
+*ประวัติแจ้งเตือนที่ส่งออก ทางอีเมลและ Slack*
 
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
 | notification\_id | int | PRIMARY KEY | 9001 |
-| user\_id | int | FK → USER\_ACCOUNT · ผู้รับ | 3 |
-| setting\_id | int | FK → NOTIFICATION\_SETTING | 4 |
-| subject | varchar | หัวข้อข้อความ | อีก 2 วันวันเกิดคุณสมชาย |
-| ref\_type | varchar | ตารางที่เกี่ยวข้อง | EMPLOYEE |
-| ref\_id | int | id ที่เกี่ยวข้อง | 23 |
-| sent\_at | timestamp | เวลาส่ง | 2027-05-10 08:00 |
-| channel | varchar | ช่องทางที่ส่ง · email (ตอนนี้) · อนาคตเพิ่ม line / slack · DEFAULT email | email |
+| company\_id | int | FK → COMPANY **(เพิ่ม 24 ธ.ค.)** | 1 |
+| user\_id | int | FK → USER\_ACCOUNT · ผู้รับ · NULL = ส่งเข้าช่องของบริษัท | 3 |
+| employee\_id | int | FK → EMPLOYEE cascade · พนักงานในเรื่องที่แจ้ง · NULL ได้ **(เพิ่ม 24 ธ.ค.)** | 23 |
+| setting\_id | int | FK → NOTIFICATION\_SETTING · NULL ได้ | 4 |
+| event | varchar | เหตุการณ์ **(เพิ่ม 24 ธ.ค.)** | birthday |
+| subject | varchar | หัวข้อข้อความ | อีก 2 วันวันเกิด นายสมชาย ใจดี (ชาย) ตำแหน่ง Developer |
+| ref\_type | varchar | ตารางที่เกี่ยวข้อง · NULL ได้ | EMPLOYEE |
+| ref\_id | int | id ที่เกี่ยวข้อง · NULL ได้ | 23 |
+| status | varchar | queued / sent / failed · DEFAULT queued **(เพิ่ม 24 ธ.ค.)** | sent |
+| error | varchar | รหัสสาเหตุที่ส่งไม่สำเร็จ · NULL ได้ **(เพิ่ม 24 ธ.ค.)** | not\_in\_channel |
+| dedupe\_key | varchar | UNIQUE · กันส่งซ้ำ · NULL ได้ **(เพิ่ม 24 ธ.ค.)** | |
+| sent\_at | timestamp | เวลาส่งสำเร็จ · NULL ได้ | 2027-05-10 08:00 |
+| channel | varchar | ช่องทางที่ส่ง · email / slack (พัก line ไว้ก่อน) · DEFAULT email | email |
 
 #### REPORT\_TEMPLATE · หมวด E **(เพิ่ม 3 ธ.ค.)**
 
@@ -858,6 +889,8 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้แก้สัญชาติและระบุสัญชาติของชาวต่างชาติได้ EMPLOYEE_PROFILE เพิ่ม `nationality` (varchar 100 NULL · คนไทยเป็น NULL) · migration `2026_12_22_110000_add_nationality_to_employee_profiles` (test-plan E13)
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้กำหนดวันสิ้นสุดการฝึกงานรายคนได้ และเว้นว่างไว้ได้หากยังไม่ทราบ EMPLOYMENT เพิ่ม `internship_end_mode` (varchar 10 · default `auto` แถวเดิมทำงานเหมือนเดิม · `custom` + `internship_end_date` NULL = ยังไม่ทราบ ไม่คำนวณจากจำนวนวันของบริษัทและไม่แจ้งเตือน) · migration `2026_12_22_120000_add_internship_end_mode_to_employments` (test-plan IN26–IN30)
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้แก้ช่วงฝึกงานรายคนได้ที่หน้าทดลองงาน EMPLOYMENT เพิ่ม `internship_alert_days` (smallint unsigned NULL · จำนวนวันแจ้งเตือนก่อนครบกำหนดรายคน NULL = ใช้ `SYSTEM_SETTING.internship_alert_days` ของบริษัท) · ไม่มีตารางใหม่ แปลงพนักงานทดลองงานเป็นนักศึกษาฝึกงานใช้วันเริ่มจาก PROBATION ของรอบการจ้าง · migration `2026_12_22_130000_add_internship_alert_days_to_employments` (test-plan IN31–IN33)
+- เพิ่ม (24 ธ.ค.): ผู้ใช้สั่งทำ Feature 11 ทางอีเมลและ Slack (พัก LINE) สร้าง NOTIFICATION\_SETTING และ NOTIFICATION พร้อมกติกาแยกตามบริษัท สถานะการส่ง และเพิ่มตาราง NOTIFICATION\_CHANNEL ในหมวด E (รวมเป็น 43 ตาราง) · migration `2026_12_24_120000_create_notification_tables` (ADR-0008 · test-plan NT1–NT13)
+- เพิ่ม (24 ธ.ค.): ผู้ใช้สั่งให้ปรับแต่งอีเมลส่งออกได้หลากหลายขึ้น COMPANY เพิ่ม 15 คอลัมน์ `email_*` ทุกคอลัมน์ NULL ได้ = ค่าเริ่มต้นของแม่แบบ (จำนวนตารางเท่าเดิม) · migration `2026_12_24_130000_add_email_theme_to_companies` (test-plan EB10–EB13)
 - เพิ่ม (23 ธ.ค.): ผู้ใช้สั่งให้ตกแต่งอีเมลที่ระบบส่งออกได้จากหน้าองค์กร COMPANY เพิ่ม `email_primary_color` (varchar 7 NULL) และเพิ่มตาราง COMPANY\_LOGO ในหมวด A (รวมเป็น 42 ตาราง) · แยกตารางเพราะแถว COMPANY ถูกโหลดในหลายหน้า · migration `2026_12_23_120000_add_email_branding_to_companies` (test-plan EB1–EB9)
 - เพิ่ม (23 ธ.ค.): ผู้ใช้สั่งให้ทุกคนตั้งรูปโปรไฟล์ได้ เพิ่มตาราง USER\_AVATAR ในหมวด B (รวมเป็น 41 ตาราง) · เก็บตัวรูปแบบเข้ารหัสในฐานข้อมูล ไม่เก็บเป็นไฟล์ · migration `2026_12_23_110000_create_user_avatars_table` (test-plan AV1–AV4)
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้ช่วงที่ล้างข้อมูลการลงเวลาไม่นับขาดงาน (เดิมหลังล้าง วันเหล่านั้นกลายเป็นขาดงานทั้งช่วงเพราะขาดงานคำนวณจากการไม่มีการลงเวลา) เพิ่มตาราง ATTENDANCE\_PURGE\_RANGE ในหมวด D (รวมเป็น 40 ตาราง) · ไม่แตะข้อเสนอ จ.1 ข้อ A1 (ยังไม่เพิ่ม `absent` ใน ATTENDANCE) · migration `2026_12_22_150000_create_attendance_purge_ranges_table` (test-plan AP8–AP10)

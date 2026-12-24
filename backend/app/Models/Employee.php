@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
+use Illuminate\Support\Str;
 
 class Employee extends Model
 {
@@ -151,11 +152,22 @@ class Employee extends Model
      * ชื่อที่แสดงบนหน้าจอพร้อมชื่อเล่นในวงเล็บ เช่น "นายมุมิน มุมิน (มีน)" (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan NK1)
      * คนไทยใช้ชื่อเล่นไทยก่อน · ชาวต่างชาติใช้ชื่อเล่นอังกฤษก่อน (ผู้ใช้สั่ง 22 ธ.ค. 2569) · ไม่มีภาษาหลักใช้อีกภาษา
      * ไม่มีชื่อเล่น ชื่อเล่นซ้ำกับชื่อจริง หรือยังไม่มีชื่อ (แสดงอีเมล) ไม่ต่อวงเล็บ
-     * ใช้กับข้อมูลที่ API ส่งไปแสดงเท่านั้น อีเมลแจ้งเตือนและ Audit Log ใช้ displayName() ตามเดิม
+     * ใช้กับข้อมูลที่ API ส่งไปแสดงและหัวข้ออีเมล (subjectName) · เนื้อหาอีเมลและ Audit Log ใช้ displayName() ตามเดิม
      */
     public function labelName(): string
     {
         return self::withNickname($this->displayName(), $this->profile);
+    }
+
+    /**
+     * ชื่อในหัวข้ออีเมลแจ้งเตือน เช่น "นายมุมิน มุมิน (มีน) ตำแหน่ง Developer" (ผู้ใช้สั่ง 24 ธ.ค. 2569 · test-plan NT14)
+     * ไม่มีชื่อเล่นหรือตำแหน่งจะข้ามส่วนนั้น · จำกัดความยาวเพราะ notifications.subject เก็บได้ 255 ตัวอักษร
+     */
+    public function subjectName(): string
+    {
+        $position = trim((string) $this->org?->position?->name);
+
+        return Str::limit(Str::squish($this->labelName().($position === '' ? '' : " ตำแหน่ง {$position}")), 180);
     }
 
     /** ต่อชื่อเล่นท้ายชื่อที่ส่งมา (ใช้ร่วมกับชื่อแบบอื่น เช่น ชื่อจริงไม่มีคำนำหน้าในปฏิทิน) */

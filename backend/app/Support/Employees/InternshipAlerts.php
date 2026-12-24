@@ -4,14 +4,14 @@ namespace App\Support\Employees;
 
 use App\Models\Employee;
 use App\Models\Employment;
-use App\Models\Role;
+use App\Models\NotificationSetting;
 use App\Models\SystemSetting;
-use App\Models\User;
 use App\Notifications\InternshipDueNotification;
+use App\Support\Notifications\NotificationMessage;
+use App\Support\Notifications\Notifier;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Notification;
 
 /**
  * แจ้ง HR เมื่อนักศึกษาฝึกงานใกล้ครบกำหนดฝึกงาน (ผู้ใช้สั่ง 21 ธ.ค. 2569 · test-plan IN17)
@@ -71,23 +71,39 @@ final class InternshipAlerts
         foreach (self::due($today, null, true) as $employment) {
             $employee = $employment->employee;
             $companyId = $employee->org->company_id;
-            $recipients = User::query()
-                ->where('is_active', true)
-                ->whereNotNull('password')
-                ->whereHas('role', fn (Builder $r) => $r->where('code', Role::HR))
-                ->whereHas('employee.org', fn (Builder $o) => $o->where('company_id', $companyId))
-                ->get();
+            // กติกาของบริษัท (Feature 11) · ปิดอยู่จะไม่ตั้ง internship_alerted_at เพื่อให้ส่งเมื่อเปิดอีกครั้ง
+            $rule = NotificationSetting::rule($companyId, NotificationSetting::INTERNSHIP_DUE);
+            if (! $rule->enabled) {
+                $lines[] = "ข้าม {$employee->employee_code}: บริษัทปิดการแจ้งเตือนนี้";
 
-            // ไม่มี HR ที่ใช้งานได้: ยังไม่ตั้ง internship_alerted_at เพื่อให้ส่งอีกครั้งเมื่อมี HR
+                continue;
+            }
+            $recipients = Notifier::usersWithRoles($companyId, $rule->recipient_roles);
+
+            // ไม่มีผู้รับที่ใช้งานได้: ยังไม่ตั้ง internship_alerted_at เพื่อให้ส่งอีกครั้งเมื่อมีผู้รับ
             if ($recipients->isEmpty()) {
-                $lines[] = "ข้าม {$employee->employee_code}: บริษัทยังไม่มี HR ที่ใช้งานได้";
+                $lines[] = "ข้าม {$employee->employee_code}: บริษัทยังไม่มีผู้รับที่ใช้งานได้";
 
                 continue;
             }
 
-            Notification::send($recipients, new InternshipDueNotification($employment));
+            $sent = Notifier::send(NotificationSetting::INTERNSHIP_DUE, $companyId, $recipients, new NotificationMessage(
+                subject: "แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code} {$employee->subjectName()}",
+                summary: "{$employee->employee_code} {$employee->displayName()} จะครบกำหนดฝึกงานในวันที่ {$employment->internship_end_date->format('d/m/Y')}",
+                details: ['กรุณาบันทึกสิ้นสุดการจ้าง หรือแปลงเป็นพนักงานประจำหากได้รับเข้าทำงานต่อ'],
+                actionLabel: 'เปิดหน้ารายชื่อพนักงาน',
+                path: '/admin/employees',
+                refType: 'EMPLOYMENT',
+                refId: $employment->id,
+                employeeId: $employee->id,
+            ), fn () => new InternshipDueNotification($employment));
+            if ($sent === 0) {
+                $lines[] = "ข้าม {$employee->employee_code}: ยังไม่มีช่องทางที่พร้อมส่ง";
+
+                continue;
+            }
             $employment->update(['internship_alerted_at' => now()]);
-            $lines[] = "แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code} ถึง HR {$recipients->count()} คน";
+            $lines[] = "แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code} ถึงผู้รับ {$recipients->count()} คน";
         }
 
         return $lines === [] ? ['ไม่มีนักศึกษาฝึกงานที่ถึงวันแจ้งเตือน'] : $lines;

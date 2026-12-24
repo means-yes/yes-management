@@ -3,6 +3,7 @@
 use App\Support\Employees\InternshipAlerts;
 use App\Support\Employees\ResignationService;
 use App\Support\Holidays\CalendarRollover;
+use App\Support\Notifications\ScheduledAlerts;
 use App\Support\Probation\ProbationAlerts;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -55,6 +56,21 @@ Artisan::command('resignations:complete', function () {
 })->purpose('บันทึกลาออกและปิดบัญชีของคำขอลาออกที่อนุมัติแล้วและพ้นวันที่มีผล');
 
 Schedule::command('resignations:complete')->everyMinute()->withoutOverlapping();
+
+// Feature 11 · เตือน check in ก่อนเวลาเข้างาน ตรวจทุกนาทีเพราะเวลาเข้างานและนาทีล่วงหน้าแก้ได้รายบริษัท (กันส่งซ้ำด้วย dedupe_key)
+Artisan::command('notifications:check-in', function () {
+    $this->info('เตือน check in '.ScheduledAlerts::checkIn(now()).' รายการ');
+})->purpose('เตือนพนักงานที่ยังไม่ได้ check in ก่อนเวลาเข้างาน');
+
+Schedule::command('notifications:check-in')->everyMinute()->withoutOverlapping(5);
+
+// Feature 11 · วันเกิดล่วงหน้า และคำขอที่ค้างเมื่อถึงกำหนดอนุมัติสิ้นเดือน
+Artisan::command('notifications:daily', function () {
+    $this->info('แจ้งวันเกิด '.ScheduledAlerts::birthdays(now()).' รายการ');
+    $this->info('เตือนกำหนดอนุมัติ '.ScheduledAlerts::approvalDeadline(now()).' รายการ');
+})->purpose('แจ้งวันเกิดล่วงหน้า และเตือนคำขอค้างก่อนสิ้นเดือน');
+
+Schedule::command('notifications:daily')->dailyAt('08:10');
 
 // อีเมลทั้งระบบส่งผ่าน queue: ส่งงานที่ค้างทุกนาที เพื่อให้อีเมลยังออกแม้ queue worker ของเซิร์ฟเวอร์หยุด เช่น หลัง queue:restart ตอน deploy (24 ธ.ค. 2569 · test-plan QW1, QW2)
 // ทำงานคู่กับ worker ปกติได้ เพราะ queue แบบ database ล็อกงานทีละตัว · runInBackground เพื่อไม่ให้ SMTP ที่ช้าถ่วงงานตามเวลาอื่น
