@@ -573,19 +573,7 @@ export default function AttendancePage() {
       {
         key: 'evidence',
         label: t('attendance.colEvidence'),
-        render: (row) =>
-          row.attachment_url ? (
-            <a
-              href={row.attachment_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="att-btn att-btn--secondary att-btn--sm"
-            >
-              {t('attendance.viewEvidenceBtn')}
-            </a>
-          ) : (
-            '-'
-          ),
+        render: (row) => (row.attachments ?? []).map((a) => a.name).join(', ') || '-',
       },
       {
         key: 'actions',
@@ -907,18 +895,10 @@ export default function AttendancePage() {
                 <dt>{t('attendance.colApproverComment')}</dt>
                 <dd>{detailCorrection.approver_comment || '-'}</dd>
               </div>
-              {detailCorrection.attachment_url && (
+              {detailCorrection.attachments?.length > 0 && (
                 <div className="att-detail-row">
-                  <dt>{t('timeCorrection.attachmentLabel')}</dt>
-                  <dd>
-                    <a href={detailCorrection.attachment_url} target="_blank" rel="noopener noreferrer">
-                      <img
-                        src={detailCorrection.attachment_url}
-                        alt={t('timeCorrection.attachmentPreviewAlt')}
-                        className="att-attach-preview__img"
-                      />
-                    </a>
-                  </dd>
+                  <dt>{t('attendance.colEvidence')}</dt>
+                  <dd>{detailCorrection.attachments.map((a) => a.name).join(', ')}</dd>
                 </div>
               )}
             </dl>

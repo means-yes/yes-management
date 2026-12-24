@@ -180,28 +180,36 @@ export const internLeavesApi = {
 }
 
 /**
- * เปิดไฟล์แนบในแท็บใหม่
+ * ดึงเนื้อไฟล์แนบเป็น Blob
  * basePath: กล่องรวมของ Super admin ใช้ค่าเริ่มต้น · ใบลา Intern ใช้ '/v1/approvals/intern-leaves' เพื่อให้ Lead, HR และ Admin เปิดได้
- * ดึงไฟล์ด้วย fetch (ส่ง cookie และ Referer ให้ Sanctum ใช้ session เดิม) แล้วเปิดเป็น blob URL
+ * ใช้ fetch (ส่ง cookie และ Referer ให้ Sanctum ใช้ session เดิม)
+ */
+export async function fetchAttachment(id, { basePath = '/v1/approvals', signal } = {}) {
+  const response = await fetch(`${import.meta.env.VITE_API_URL || '/api'}${basePath}/attachments/${id}`, {
+    credentials: 'include',
+    headers: { Accept: '*/*' },
+    signal,
+  })
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    throw new ApiError({
+      status: response.status,
+      code: data?.code || 'UNKNOWN_ERROR',
+      message: data?.message || 'ไม่สามารถเปิดไฟล์แนบได้ กรุณาลองใหม่อีกครั้ง',
+    })
+  }
+  return response.blob()
+}
+
+/**
+ * เปิดไฟล์แนบในแท็บใหม่ด้วย blob URL
  * ไม่ใช้ลิงก์ตรง เพราะการเปิดแท็บใหม่แบบ noreferrer ไม่ส่ง Referer ทำให้ Sanctum ไม่ใช้ session และตอบว่ายังไม่เข้าสู่ระบบ
  * เปิดแท็บไว้ก่อนเรียก API เพื่อไม่ให้เบราว์เซอร์บล็อก pop-up ที่เปิดหลัง await
  */
 export async function openAttachment(id, basePath = '/v1/approvals') {
   const tab = window.open('', '_blank')
   try {
-    const response = await fetch(`${import.meta.env.VITE_API_URL || '/api'}${basePath}/attachments/${id}`, {
-      credentials: 'include',
-      headers: { Accept: '*/*' },
-    })
-    if (!response.ok) {
-      const data = await response.json().catch(() => null)
-      throw new ApiError({
-        status: response.status,
-        code: data?.code || 'UNKNOWN_ERROR',
-        message: data?.message || 'ไม่สามารถเปิดไฟล์แนบได้ กรุณาลองใหม่อีกครั้ง',
-      })
-    }
-    const url = URL.createObjectURL(await response.blob())
+    const url = URL.createObjectURL(await fetchAttachment(id, { basePath }))
     if (tab) {
       tab.location.href = url
     } else {

@@ -760,7 +760,8 @@ function mapCorrection(row) {
     reason_detail: match ? match[2] : row.reason,
     status: row.status,
     approver_comment: row.approver_comment ?? null,
-    attachment_url: row.attachment_url ?? null,
+    // รูปหลักฐาน [{ id, name }] · ผู้ยื่นเห็นเฉพาะชื่อไฟล์ เปิดรูปได้เฉพาะผู้อนุมัติ (Backend · test-plan TC2)
+    attachments: row.attachments ?? [],
   }
 }
 
@@ -1082,7 +1083,7 @@ export async function createTimeCorrection(payload) {
       reason_detail: payload.reason_detail,
       status: 'pending',
       approver_comment: null,
-      attachment_url: payload.attachment ? URL.createObjectURL(payload.attachment) : null,
+      attachments: payload.attachment ? [{ id: Date.now(), name: payload.attachment.name }] : [],
     }
     mockMyCorrections = [created, ...mockMyCorrections]
     return {
@@ -1101,7 +1102,7 @@ export async function createTimeCorrection(payload) {
       if (payload.requested_in_time) body.append('new_check_in', payload.requested_in_time)
       if (payload.requested_out_time) body.append('new_check_out', payload.requested_out_time)
       body.append('reason', reasonText)
-      body.append('attachment', payload.attachment)
+      body.append('evidence', payload.attachment)
     } else {
       body = {
         work_date: payload.work_date,
@@ -1124,6 +1125,7 @@ export async function createTimeCorrection(payload) {
         ...(e.new_check_in ? { requested_in_time: e.new_check_in } : {}),
         ...(e.new_check_out ? { requested_out_time: e.new_check_out } : {}),
         ...(e.reason ? { reason_detail: e.reason } : {}),
+        ...(e.evidence ? { attachment: e.evidence } : {}),
       },
     })
   }

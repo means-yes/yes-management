@@ -21,6 +21,7 @@ import { Kpi, Toast } from '../attendanceShared.jsx'
 import AssetApprovalsPanel from '../../components/assets/AssetApprovalsPanel.jsx'
 import EarlyLeaveApprovalsPanel from '../../components/attendance/EarlyLeaveApprovalsPanel.jsx'
 import InternLeaveApprovalsPanel from '../../components/leave/InternLeaveApprovalsPanel.jsx'
+import AttachmentThumb from '../../components/approvals/AttachmentThumb.jsx'
 import RequestSummary from '../../components/approvals/RequestSummary.jsx'
 import './approvals.css'
 
@@ -1342,26 +1343,10 @@ export default function ApprovalsPage() {
 
                     <section className="apr-leave-section">
                       <h3 className="apr-leave-section__title">{t('approvals.attachments')}</h3>
-                      {d.attachment_url ? (
-                        <a href={d.attachment_url} target="_blank" rel="noopener noreferrer">
-                          <img
-                            src={d.attachment_url}
-                            alt={t('timeCorrection.attachmentPreviewAlt')}
-                            className="att-attach-preview__img"
-                          />
-                        </a>
-                      ) : Array.isArray(d.attachments) && d.attachments.length > 0 ? (
+                      {d.attachments?.length > 0 ? (
                         <div className="apr-leave-section__files">
                           {d.attachments.map((a) => (
-                            <button
-                              key={a.id}
-                              type="button"
-                              className="btn btn-ghost btn-sm att-attachment apr-touch-btn"
-                              title={a.name}
-                              onClick={() => openAttachment(a.id).catch((e) => setDetailError(e))}
-                            >
-                              <span className="att-attachment__name">{a.name}</span>
-                            </button>
+                            <AttachmentThumb key={a.id} attachment={a} onError={setDetailError} />
                           ))}
                         </div>
                       ) : (
