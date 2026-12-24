@@ -834,6 +834,7 @@ export default function AttendancePage() {
             rows={correctionRows}
             loading={loadingCorrections}
             emptyMessage={t('attendance.emptyCorrections')}
+            mobileStack
           />
         </section>
 

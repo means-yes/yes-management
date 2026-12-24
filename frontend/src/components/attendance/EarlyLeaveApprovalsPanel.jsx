@@ -172,6 +172,7 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
         rowKey={(r) => r.id}
         loading={loading}
         emptyMessage={t('earlyLeave.approvalsEmpty')}
+        mobileStack
         filters={
           <div className="att-filters apr-panel-filters">
             <SelectDropdown

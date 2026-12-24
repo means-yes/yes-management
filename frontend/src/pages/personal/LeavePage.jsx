@@ -509,6 +509,7 @@ export default function LeavePage() {
             rowKey="id"
             loading={leavesLoading}
             emptyMessage={t('leave.page.emptyHistory')}
+            mobileStack
           />
         )}
       </section>

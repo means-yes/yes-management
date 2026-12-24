@@ -1119,6 +1119,102 @@
     white-space: nowrap;
   }
 
+  /* Mobile Stacked Key-Value Card View (reusable standard matching .att-requests-wrap) */
+  .data-table--mobile-stack .data-table__scroll {
+    overflow-x: hidden;
+    max-height: 560px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 2px;
+  }
+
+  .data-table--mobile-stack .data-table__table,
+  .data-table--mobile-stack .data-table__table tbody {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    gap: var(--space-3);
+  }
+
+  .data-table--mobile-stack .data-table__table thead {
+    display: none;
+  }
+
+  .data-table--mobile-stack .data-table__row {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: var(--space-2) var(--space-3);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .data-table--mobile-stack .data-table__td {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    width: 100%;
+    min-width: 0;
+    padding: 6px 0;
+    border: none;
+    text-align: right !important;
+    font-size: var(--text-sm);
+    color: var(--text-primary);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .data-table--mobile-stack .data-table__td::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .data-table--mobile-stack .data-table__td[data-label='']::before {
+    content: none;
+  }
+
+  .data-table--mobile-stack .data-table__td:first-child {
+    border-bottom: 1px solid var(--border-subtle);
+    padding-top: 4px;
+    padding-bottom: 9px;
+    margin-bottom: 3px;
+    font-weight: 700;
+  }
+
+  .data-table--mobile-stack .data-table__td.data-table__state {
+    display: block !important;
+    text-align: center !important;
+    padding: var(--space-4) var(--space-2);
+  }
+
+  .data-table--mobile-stack .data-table__td.data-table__state::before {
+    content: none;
+  }
+
+  .data-table--mobile-stack .person-cell,
+  .data-table--mobile-stack .apr-summary,
+  .data-table--mobile-stack .att-cell-stack {
+    align-items: flex-end;
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  .data-table--mobile-stack .att-row-actions,
+  .data-table--mobile-stack .ast-row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+
   /* Centered ConfirmDialog Modal on Mobile (<= 767px) */
   .dialog-backdrop {
     align-items: center;

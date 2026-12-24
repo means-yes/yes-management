@@ -252,6 +252,7 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
         rowKey={(r) => r.id}
         loading={loading}
         emptyMessage={t('approvals.intern.empty')}
+        mobileStack
         filters={
           <div className="att-filters apr-panel-filters">
             <SelectDropdown
