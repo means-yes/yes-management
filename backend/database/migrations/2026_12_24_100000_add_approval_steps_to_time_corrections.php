@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * คำขอแก้เวลาอนุมัติ 3 ขั้น Lead ของทีม → HR / Admin → Super admin (ผู้ใช้สั่ง 24 ธ.ค. 2569)
- * - approval_step = lead / hr / sa · NULL = คำขอที่ยื่นก่อนมีขั้นอนุมัติ ยังเป็นของ Super admin ขั้นเดียวตามเดิม
+ * - approval_step = lead / hr / sa · NULL = คำขอที่ยื่นก่อนมีขั้นอนุมัติ (ขั้นที่รออยู่ดู TimeCorrectionFlow::currentStep)
  * - lead_approver_id, hr_approver_id = ผู้อนุมัติขั้น 1 และ 2 · approver_id เดิม = ผู้ตัดสินคนสุดท้าย
  * - reason_edit_count = จำนวนครั้งที่ผู้ยื่นแก้เหตุผลหลังถูกขอเหตุผลเพิ่ม (status = need_reason) แบบเดียวกับ LEAVE_REQUEST
  */

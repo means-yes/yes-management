@@ -520,7 +520,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | reason | text | เหตุผล | ลืมบันทึก check in |
 | reason\_edit\_count | int | จำนวนครั้งที่ผู้ยื่นแก้เหตุผลหลังถูกขอเหตุผลเพิ่ม · ไม่เกิน 1 ครั้งต่อคำขอ · DEFAULT 0 **(เพิ่ม 24 ธ.ค.)** | 0 |
 | status | varchar | pending / need\_reason **(เพิ่ม 24 ธ.ค.)** / approved / rejected | pending |
-| approval\_step | varchar | lead / hr / sa ขั้นที่รออยู่ · NULL = คำขอที่ยื่นก่อนมีขั้นอนุมัติ (Super admin ขั้นเดียว) **(เพิ่ม 24 ธ.ค.)** | hr |
+| approval\_step | varchar | lead / hr / sa ขั้นที่รออยู่ · NULL = คำขอที่ยื่นก่อนมีขั้นอนุมัติ (เริ่มที่ lead · HR อนุมัติไปแล้วถือเป็น sa) **(เพิ่ม 24 ธ.ค.)** | hr |
 | lead\_approver\_id | int | FK → USER\_ACCOUNT · ผู้อนุมัติขั้น 1 · NULL ได้ **(เพิ่ม 24 ธ.ค.)** | 5 |
 | lead\_approved\_at | timestamp | เวลาที่อนุมัติขั้น 1 · NULL ได้ **(เพิ่ม 24 ธ.ค.)** | 2027-03-01 11:00 |
 | hr\_approver\_id | int | FK → USER\_ACCOUNT · ผู้อนุมัติขั้น 2 · NULL ได้ **(เพิ่ม 24 ธ.ค.)** | NULL |

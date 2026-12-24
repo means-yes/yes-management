@@ -666,7 +666,7 @@ class DashboardTest extends EmployeeTestCase
         $this->leave('emp', '2027-03-25', '2027-03-25', LeaveRequest::PENDING)->forceFill(['approval_step' => LeaveRequest::STEP_HR])->save();
 
         $attendance = Attendance::forceCreate(['employee_id' => $this->employeeId('emp'), 'work_date' => '2027-03-09', 'check_in' => null, 'status' => null]);
-        TimeCorrection::create(['attendance_id' => $attendance->id, 'new_check_in' => '2027-03-09 09:25:00', 'reason' => '[ลืม] ทดสอบ', 'status' => TimeCorrection::PENDING]);
+        TimeCorrection::create(['attendance_id' => $attendance->id, 'new_check_in' => '2027-03-09 09:25:00', 'reason' => '[ลืม] ทดสอบ', 'status' => TimeCorrection::PENDING, 'approval_step' => TimeCorrection::STEP_SA]);
         $this->earlyLeave('emp');
         ResignationRequest::create(['employee_id' => $this->employeeId('emp'), 'end_date' => '2027-04-30', 'end_reason' => 'resigned',
             'status' => ResignationRequest::PENDING, 'requested_by' => $this->users['hr']->id]);
@@ -709,7 +709,7 @@ class DashboardTest extends EmployeeTestCase
         // อนุมัติผ่าน API จริงทุกประเภท เพื่อให้ตรวจบันทึกการอนุมัติที่ระบบสร้างเอง
         $leave = $this->leave('lead', '2027-03-20', '2027-03-20', LeaveRequest::PENDING);
         $attendance = Attendance::forceCreate(['employee_id' => $this->employeeId('lead'), 'work_date' => '2027-03-09', 'check_in' => null, 'status' => null]);
-        $correction = TimeCorrection::create(['attendance_id' => $attendance->id, 'new_check_in' => '2027-03-09 09:25:00', 'reason' => '[ลืม] ทดสอบ', 'status' => TimeCorrection::PENDING]);
+        $correction = TimeCorrection::create(['attendance_id' => $attendance->id, 'new_check_in' => '2027-03-09 09:25:00', 'reason' => '[ลืม] ทดสอบ', 'status' => TimeCorrection::PENDING, 'approval_step' => TimeCorrection::STEP_SA]);
         $early = $this->earlyLeave('lead');
         $asset = $this->assetRequest('lead', $this->companyA->id, 'HP-OK');
         $rejected = $this->leave('lead', '2027-03-22', '2027-03-22', LeaveRequest::PENDING);

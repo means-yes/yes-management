@@ -18,7 +18,7 @@ use App\Support\RoleCatalog;
  * - ขั้นที่ไม่มีผู้อนุมัติถูกข้าม เพื่อไม่ให้คำขอค้าง และตรวจใหม่ทุกครั้ง (ปลดหัวหน้าหรือปิดบัญชีระหว่างรอก็ไม่ค้าง):
  *   lead ข้ามเมื่อไม่มีทีม ไม่มีหัวหน้าที่ยังทำงาน หรือผู้ยื่นเป็นหัวหน้าเอง
  *   hr ข้ามเมื่อบริษัทไม่มีบัญชี HR / Admin ที่ใช้งานได้ หรือผู้ยื่นเป็น HR, Admin, Super admin (กติกาเดียวกับคำขอออกก่อนเวลา)
- * - approval_step เป็น NULL = คำขอที่ยื่นก่อนมีขั้นอนุมัติ ถือเป็นขั้น sa
+ * - approval_step เป็น NULL = คำขอที่ยื่นก่อนมีขั้นอนุมัติ เริ่มที่ขั้น 1 เหมือนคำขอใหม่ · ถ้า HR อนุมัติไปแล้ว (hr_approved_at) ไปต่อที่ขั้น sa
  */
 class TimeCorrectionFlow
 {
@@ -38,7 +38,9 @@ class TimeCorrectionFlow
     /** ขั้นที่คำขอรออยู่จริง ณ ตอนนี้ */
     public static function currentStep(TimeCorrection $correction): string
     {
-        return self::resolve($correction->approval_step ?? TimeCorrection::STEP_SA, $correction->attendance->employee);
+        $step = $correction->approval_step ?? ($correction->hr_approved_at !== null ? TimeCorrection::STEP_SA : TimeCorrection::STEP_LEAD);
+
+        return self::resolve($step, $correction->attendance->employee);
     }
 
     /** ผู้ใช้คนนี้ตัดสินคำขอในขั้นปัจจุบันได้หรือไม่ (ไม่รวมกติกาห้ามตัดสินคำขอของตนเอง ซึ่งตรวจใน ApprovalService) */

@@ -201,15 +201,24 @@ class TimeCorrectionApprovalTest extends EmployeeTestCase
         $this->act('sa', $id, 'approve')->assertOk();
     }
 
-    public function test_tf6_requests_from_before_the_steps_existed_wait_for_super_admin(): void
+    public function test_tf6_requests_from_before_the_steps_existed_follow_the_same_order(): void
     {
         $id = $this->submit();
         TimeCorrection::whereKey($id)->update(['approval_step' => null]);
 
-        $this->act('lead', $id, 'approve')->assertForbidden()->assertJsonPath('code', 'NOT_CURRENT_APPROVER');
+        $this->act('sa', $id, 'approve')->assertForbidden()->assertJsonPath('code', 'NOT_CURRENT_APPROVER');
         $this->act('hr', $id, 'approve')->assertForbidden();
-        $this->as('sa')->getJson("/api/v1/approvals/time_correction/{$id}")->assertJsonPath('data.approval_step', 'sa')->assertJsonPath('data.can_decide', true);
+        $this->as('lead')->getJson(self::URL)->assertJsonPath('meta.awaiting_me_count', 1)->assertJsonPath('data.0.approval_step', 'lead');
+        $this->act('lead', $id, 'approve')->assertOk()->assertJsonPath('data.approval_step', 'hr');
+        $this->act('hr', $id, 'approve')->assertOk()->assertJsonPath('data.approval_step', 'sa');
         $this->act('sa', $id, 'approve')->assertOk()->assertJsonPath('data.status', 'approved');
+
+        // HR อนุมัติไปแล้วก่อนมีขั้นอนุมัติ: ไปต่อที่ Super admin ไม่ย้อนกลับไปขั้น 1
+        $approvedByHr = $this->submit('emp', '2027-02-26');
+        TimeCorrection::whereKey($approvedByHr)->update(['approval_step' => null, 'hr_approver_id' => $this->users['hr']->id, 'hr_approved_at' => now()]);
+        $this->act('lead', $approvedByHr, 'approve')->assertForbidden();
+        $this->act('hr', $approvedByHr, 'approve')->assertForbidden();
+        $this->act('sa', $approvedByHr, 'approve')->assertOk()->assertJsonPath('data.status', 'approved');
     }
 
     public function test_tf7_requester_can_withdraw_only_before_the_first_decision(): void
