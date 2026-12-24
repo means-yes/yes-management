@@ -114,6 +114,12 @@ class FeedbackTest extends OrganizationTestCase
             ->assertStatus(422)->assertJsonPath('code', 'VALIDATION_FAILED')->assertJsonValidationErrors('body');
         $this->assertSame(1, FeedbackPost::count());
 
+        // หน้าจอไม่ส่งหมวดหมู่แล้ว (24 ธ.ค. 2569): ไม่ส่งหรือส่ง null บันทึกเป็น general
+        $this->as('emp')->postJson('/api/v1/feedback', ['title' => 'ไม่มีหมวด', 'body' => 'ข'])
+            ->assertCreated()->assertJsonPath('data.category', 'general');
+        $this->as('emp')->postJson('/api/v1/feedback', ['category' => null, 'title' => 'หมวดว่าง', 'body' => 'ข'])
+            ->assertCreated()->assertJsonPath('data.category', 'general');
+
         // ยังไม่เข้าสู่ระบบ (ล้างผู้ใช้ที่ actingAs ไว้ก่อนหน้า)
         $this->app['auth']->forgetGuards();
         $this->flushSession();

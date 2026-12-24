@@ -189,7 +189,7 @@ export default function App() {
                 path="/patch-notes"
                 element={
                   <RequireRole allowedRoles={ALL_ROLES}>
-                    {/* key แยกมุมมอง: สลับส่วนตัว ↔ ผู้ดูแลแล้วสร้างหน้าใหม่ ตัวกรองและการทำเครื่องหมายอ่านเริ่มใหม่ */}
+                    {/* key แยกมุมมอง: สลับส่วนตัว ↔ ผู้ดูแลแล้วสร้างหน้าใหม่ การแบ่งหน้าและการทำเครื่องหมายอ่านเริ่มใหม่ */}
                     <PatchNotesPage key="personal" />
                   </RequireRole>
                 }

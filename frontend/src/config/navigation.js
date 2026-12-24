@@ -215,7 +215,7 @@ export const ADMIN_NAV_GROUPS = [
 // เมนูท้าย sidebar: แสดงล่างสุดเหนือปุ่มออกจากระบบ แยกตามมุมมองเหมือนกลุ่มเมนูด้านบน
 export const PERSONAL_FOOTER_NAV = [
   {
-    // Feature 16 · อัปเดตระบบ: มุมมองส่วนตัวแสดงเฉพาะอัปเดตส่วนตัว · ป้าย = อัปเดตที่ยังไม่ได้เปิดดู
+    // Feature 16 · อัปเดตระบบ: รายการเดียวกันทั้ง 2 มุมมอง (24 ธ.ค. 2569) · ป้าย = อัปเดตที่ยังไม่ได้เปิดดู
     path: '/patch-notes',
     label: 'Updates',
     labelKey: 'nav.items.patchNotes',
@@ -234,7 +234,7 @@ export const PERSONAL_FOOTER_NAV = [
 
 export const ADMIN_FOOTER_NAV = [
   {
-    // Feature 16 · อัปเดตระบบ: มุมมองผู้ดูแลแสดงทั้งอัปเดตส่วนตัวและผู้ดูแล (SA, Admin, HR · Lead ใช้มุมมองส่วนตัว)
+    // Feature 16 · อัปเดตระบบ: รายการเดียวกับมุมมองส่วนตัว (SA, Admin, HR · Lead ใช้มุมมองส่วนตัว)
     path: '/admin/patch-notes',
     label: 'Updates',
     labelKey: 'nav.items.patchNotes',
@@ -327,7 +327,7 @@ const PAGE_META = {
   },
   '/admin/patch-notes': {
     title: 'System Updates',
-    subtitle: 'All personal and admin updates, grouped by type and menu',
+    subtitle: 'What has been fixed or added, with the date and time of each update',
   },
   '/admin/organization': {
     title: 'Organization',

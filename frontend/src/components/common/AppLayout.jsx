@@ -212,7 +212,6 @@ export default function AppLayout({ title, subtitle, children }) {
   const pageSubtitle = subtitle || meta.subtitle
   const displayUserName = user ? formatEmployeeDisplayName(user, lang) : ''
   const isMgmtRole = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
-  const isAdminFeedbackRole = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
 
   useEffect(() => {
     if (!role) return undefined
@@ -309,48 +308,52 @@ export default function AppLayout({ title, subtitle, children }) {
         .catch(() => {})
     }
 
-    if (isAdminFeedbackRole) {
-      listFeedback({ page: 1, per_page: 1 })
-        .then((res) => {
-          // กระทู้ open ที่ผู้ใช้ยังไม่เคยเปิดอ่าน (21 ธ.ค. 2569) · เปิดอ่านแล้วไม่นับอีกแม้มีคำตอบใหม่
-          if (active && res?.meta?.counts?.unread !== undefined) {
-            updateNavBadge('/admin/feedback', res.meta.counts.unread)
-          }
-        })
-        .catch(() => {})
-    }
-
     return () => {
       active = false
     }
-  }, [role, user?.team_id, user?.company_id, isMgmtRole, isAdminFeedbackRole, updateNavBadge])
+  }, [role, user?.team_id, user?.company_id, isMgmtRole, updateNavBadge])
 
-// Feature 16 · อัปเดตระบบ: จำนวนอัปเดตที่ยังไม่ได้เปิดดู (personal = เมนูส่วนตัว · all = เมนูผู้ดูแล)
-  // โหลดตอนเข้าระบบ และโหลดใหม่เมื่อผู้ใช้กลับมาที่แท็บนี้ อัปเดตที่เพิ่งเผยแพร่จึงขึ้นตัวเลขโดยไม่ต้องรีเฟรชหน้า
+  // ข่าวสารใหม่ที่ยังไม่ได้เปิดดู: อัปเดตระบบ (ทุก role) และกระทู้ข้อเสนอแนะ (ผู้ดูแล)
+  // โหลดตอนเข้าระบบ และโหลดใหม่เมื่อผู้ใช้กลับมาที่แท็บนี้ รายการที่เพิ่งเข้ามาจึงขึ้นตัวเลขโดยไม่ต้องรีเฟรชหน้า
   useEffect(() => {
     if (!role) return undefined
     let active = true
-    function loadPatchNoteBadges() {
+    function loadNewsBadges() {
+      if (isMgmtRole) {
+        listFeedback({ page: 1, per_page: 1 })
+          .then((res) => {
+            // กระทู้ open ที่ผู้ใช้ยังไม่เคยเปิดอ่าน (21 ธ.ค. 2569) · เปิดอ่านแล้วไม่นับอีกแม้มีคำตอบใหม่
+            if (active && res?.meta?.counts?.unread !== undefined) {
+              updateNavBadge('/admin/feedback', res.meta.counts.unread)
+            }
+          })
+          .catch(() => {})
+      }
       getPatchNoteUnreadCount(role)
         .then((res) => {
           if (!active || !res?.data) return
-          updateNavBadge('/patch-notes', res.data.personal ?? 0)
-          if (res.data.all !== null && res.data.all !== undefined) {
-            updateNavBadge('/admin/patch-notes', res.data.all)
-          }
+          // ทั้ง 2 มุมมองแสดงรายการเดียวกัน (24 ธ.ค. 2569) · all เป็น null เมื่อ role ไม่เห็นอัปเดตเดิมของผู้ดูแล
+          const unread = res.data.all ?? res.data.personal ?? 0
+          updateNavBadge('/patch-notes', unread)
+          updateNavBadge('/admin/patch-notes', unread)
         })
         .catch(() => {})
     }
     function handleVisibility() {
-      if (document.visibilityState === 'visible') loadPatchNoteBadges()
+      if (document.visibilityState === 'visible') loadNewsBadges()
     }
-    loadPatchNoteBadges()
+    loadNewsBadges()
     document.addEventListener('visibilitychange', handleVisibility)
     return () => {
       active = false
       document.removeEventListener('visibilitychange', handleVisibility)
     }
-  }, [role, updateNavBadge])
+  }, [role, isMgmtRole, updateNavBadge])
+
+  // ตัวเลขบนแท็บ "เมนู" ของมือถือ = อัปเดตระบบ + ข้อเสนอแนะที่ยังไม่ได้อ่าน (ผู้ใช้เลือก 24 ธ.ค. 2569)
+  // เมนูอัปเดตระบบ 2 มุมมองเป็นรายการเดียวกัน จึงนับครั้งเดียว
+  const newsCount = (navBadges['/patch-notes'] || 0) + (navBadges['/admin/feedback'] || 0)
+
   const logoTarget =
     viewMode === 'admin' && canSwitchView
       ? '/admin/dashboard'
@@ -661,8 +664,16 @@ export default function AppLayout({ title, subtitle, children }) {
           onClick={() => setDrawerOpen(true)}
           aria-expanded={drawerOpen}
         >
-          <NavIcon name="menu" />
+          <span className="mbn-icon">
+            <NavIcon name="menu" />
+            {newsCount > 0 && (
+              <span className="mbn-badge" aria-hidden="true">
+                {newsCount > 99 ? '99+' : newsCount}
+              </span>
+            )}
+          </span>
           <span>{t('nav.menu')}</span>
+          {newsCount > 0 && <span className="sr-only">{t('nav.badges.news', { count: newsCount })}</span>}
         </button>
       </nav>
       <ConfirmDialog

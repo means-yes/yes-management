@@ -16,6 +16,9 @@ class FeedbackPost extends Model
 {
     public const CATEGORIES = ['bug', 'feature', 'ui', 'general'];
 
+    /** ค่าที่บันทึกเมื่อไม่ระบุหมวดหมู่ (หน้าจอไม่จำแนกแล้ว · ผู้ใช้สั่ง 24 ธ.ค. 2569) */
+    public const DEFAULT_CATEGORY = 'general';
+
     public const OPEN = 'open';
 
     public const IN_PROGRESS = 'in_progress';

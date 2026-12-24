@@ -44,6 +44,11 @@ class PatchNote extends Model
         'patch_notes',   // F16
     ];
 
+    /** ค่าที่บันทึกเมื่อไม่ระบุประเภทหรือเมนู (หน้าจอไม่จำแนกแล้ว · ผู้ใช้สั่ง 24 ธ.ค. 2569) */
+    public const DEFAULT_TYPE = 'improvement';
+
+    public const DEFAULT_MENU = 'general';
+
     /** ขอบเขตการดู: personal = เฉพาะอัปเดตส่วนตัว · all = ทั้งส่วนตัวและผู้ดูแล */
     public const SCOPE_PERSONAL = 'personal';
 

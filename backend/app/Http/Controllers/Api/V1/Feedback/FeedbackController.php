@@ -263,11 +263,11 @@ class FeedbackController extends Controller
     private function validatePost(Request $request): array
     {
         $data = $request->validate([
-            'category' => ['required', Rule::in(FeedbackPost::CATEGORIES)],
+            'category' => ['nullable', Rule::in(FeedbackPost::CATEGORIES)],
             'title' => ['required', 'string', 'max:'.self::TITLE_MAX],
             'body' => ['required', 'string', 'max:'.self::BODY_MAX],
         ], [
-            'category.*' => 'กรุณาเลือกหมวดหมู่ (bug, feature, ui หรือ general)',
+            'category.*' => 'หมวดหมู่ต้องเป็น bug, feature, ui หรือ general',
             'title.required' => 'กรุณากรอกหัวข้อกระทู้',
             'title.max' => 'หัวข้อยาวได้ไม่เกิน '.self::TITLE_MAX.' ตัวอักษร',
             'body.required' => 'กรุณากรอกรายละเอียด',
@@ -275,6 +275,7 @@ class FeedbackController extends Controller
         ]);
         $data['title'] = $this->requireText($data['title'], 'title', 'กรุณากรอกหัวข้อกระทู้');
         $data['body'] = $this->requireText($data['body'], 'body', 'กรุณากรอกรายละเอียด');
+        $data['category'] ??= FeedbackPost::DEFAULT_CATEGORY;
 
         return $data;
     }

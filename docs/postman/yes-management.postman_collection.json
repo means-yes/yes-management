@@ -15362,10 +15362,10 @@
                 "feedback"
               ]
             },
-            "description": "ทุก role · สถานะเริ่มต้น open · title ไม่เกิน 200 ตัวอักษร · body ไม่เกิน 5,000 ตัวอักษร · ตัดช่องว่างหัวท้าย ว่างได้ 422 VALIDATION_FAILED · จำกัด 20 ครั้งต่อนาที · ตอบ 201",
+            "description": "ทุก role · สถานะเริ่มต้น open · title ไม่เกิน 200 ตัวอักษร · body ไม่เกิน 5,000 ตัวอักษร · ตัดช่องว่างหัวท้าย ว่างได้ 422 VALIDATION_FAILED · category ไม่บังคับ ไม่ส่งบันทึกเป็น general · จำกัด 20 ครั้งต่อนาที · ตอบ 201",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"category\": \"bug\",\n  \"title\": \"หน้าลงเวลาโหลดช้าตอนเช้า\",\n  \"body\": \"กด check in แล้วรอนานกว่า 10 วินาที\"\n}",
+              "raw": "{\n  \"title\": \"หน้าลงเวลาโหลดช้าตอนเช้า\",\n  \"body\": \"กด check in แล้วรอนานกว่า 10 วินาที\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -15816,10 +15816,10 @@
                 "patch-notes"
               ]
             },
-            "description": "Super admin เท่านั้น (role อื่นได้ 403 FORBIDDEN) · title ไม่เกิน 200 ตัวอักษร · body ไม่เกิน 5,000 ตัวอักษร เขียนรายการละ 1 บรรทัด · ตัดช่องว่างหัวท้าย ว่างได้ 422 VALIDATION_FAILED · published_at รูปแบบ YYYY-MM-DDTHH:mm เวลาไทย ไม่ระบุหรือ null ใช้เวลาปัจจุบัน เวลาในอนาคตคือตั้งเวลาเผยแพร่ · บันทึก AUDIT_LOG PATCH_NOTE · ตอบ 201",
+            "description": "Super admin เท่านั้น (role อื่นได้ 403 FORBIDDEN) · title ไม่เกิน 200 ตัวอักษร · body ไม่เกิน 5,000 ตัวอักษร เขียนรายการละ 1 บรรทัด · ตัดช่องว่างหัวท้าย ว่างได้ 422 VALIDATION_FAILED · published_at รูปแบบ YYYY-MM-DDTHH:mm เวลาไทย ไม่ระบุหรือ null ใช้เวลาปัจจุบัน เวลาในอนาคตคือตั้งเวลาเผยแพร่ · audience type menu ไม่บังคับ ไม่ส่งบันทึกเป็น personal improvement general · บันทึก AUDIT_LOG PATCH_NOTE · ตอบ 201",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"audience\": \"personal\",\n  \"type\": \"improvement\",\n  \"menu\": \"attendance\",\n  \"title\": \"ปรับหน้าลงเวลาให้โหลดเร็วขึ้น\",\n  \"body\": \"แสดงปุ่ม check in ก่อนโหลดประวัติ\\nย่อตารางประวัติบนมือถือ\",\n  \"published_at\": null\n}",
+              "raw": "{\n  \"title\": \"ปรับหน้าลงเวลาให้โหลดเร็วขึ้น\",\n  \"body\": \"แสดงปุ่ม check in ก่อนโหลดประวัติ\\nย่อตารางประวัติบนมือถือ\",\n  \"published_at\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -15863,10 +15863,10 @@
                 "1"
               ]
             },
-            "description": "Super admin เท่านั้น · ส่งครบทุกช่องเหมือนตอนเพิ่ม · published_at ว่างหรือ null คงเวลาเดิม · ผู้ที่อ่านแล้วไม่กลับเป็นรายการใหม่ · AUDIT_LOG บันทึกเฉพาะค่าที่เปลี่ยนจริง · ไม่พบได้ 404 PATCH_NOTE_NOT_FOUND",
+            "description": "Super admin เท่านั้น · ส่ง title และ body ทุกครั้ง · audience type menu ไม่ส่งคงค่าเดิม · published_at ว่างหรือ null คงเวลาเดิม · ผู้ที่อ่านแล้วไม่กลับเป็นรายการใหม่ · AUDIT_LOG บันทึกเฉพาะค่าที่เปลี่ยนจริง · ไม่พบได้ 404 PATCH_NOTE_NOT_FOUND",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"audience\": \"personal\",\n  \"type\": \"improvement\",\n  \"menu\": \"attendance\",\n  \"title\": \"ปรับหน้าลงเวลาให้โหลดเร็วขึ้น\",\n  \"body\": \"แสดงปุ่ม check in ก่อนโหลดประวัติ\\nย่อตารางประวัติบนมือถือ\",\n  \"published_at\": null\n}",
+              "raw": "{\n  \"title\": \"ปรับหน้าลงเวลาให้โหลดเร็วขึ้น\",\n  \"body\": \"แสดงปุ่ม check in ก่อนโหลดประวัติ\\nย่อตารางประวัติบนมือถือ\",\n  \"published_at\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"

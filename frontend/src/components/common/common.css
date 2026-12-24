@@ -1255,6 +1255,32 @@
     stroke: currentColor;
   }
 
+  /* ตัวเลขข่าวสารใหม่ มุมขวาบนของไอคอนแท็บ "เมนู" · สีเดียวกับ .nav-item__badge ใน sidebar */
+  .mbn-icon {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .mbn-badge {
+    position: absolute;
+    top: -6px;
+    left: calc(100% - 8px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border: 2px solid var(--bg-card);
+    box-sizing: content-box;
+    border-radius: var(--radius-full);
+    background-color: var(--color-primary);
+    color: var(--text-inverse);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
   .mbn-item--active {
     color: var(--color-primary);
   }

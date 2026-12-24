@@ -4,7 +4,6 @@ import { api, ApiError } from './client.js'
 
 const USE_MOCK = import.meta.env.VITE_USE_DEV_MOCK === 'true'
 
-export const FEEDBACK_CATEGORIES = ['bug', 'feature', 'ui', 'general']
 export const FEEDBACK_STATUSES = ['open', 'in_progress', 'resolved', 'closed']
 
 // ─── Dev Mock Store (ใช้เมื่อ VITE_USE_DEV_MOCK=true เท่านั้น) ────────────────
@@ -15,7 +14,6 @@ let nextMockReplyId = 505
 let mockPosts = [
   {
     id: 101,
-    category: 'general',
     status: 'open',
     is_pinned: true,
     title: 'ยินดีต้อนรับสู่กระดานข้อเสนอแนะ Yes Attendance',
@@ -27,7 +25,6 @@ let mockPosts = [
   },
   {
     id: 102,
-    category: 'bug',
     status: 'in_progress',
     is_pinned: false,
     title: 'ปุ่มลงเวลาออกบนมือถือแสดงช้าเมื่อเปลี่ยนเครือข่าย Wi-Fi',
@@ -39,7 +36,6 @@ let mockPosts = [
   },
   {
     id: 103,
-    category: 'feature',
     status: 'resolved',
     is_pinned: false,
     title: 'ขอเพิ่มตัวกรองแยกบริษัทในหน้าจัดการองค์กร',
@@ -51,7 +47,6 @@ let mockPosts = [
   },
   {
     id: 104,
-    category: 'ui',
     status: 'closed',
     is_pinned: false,
     title: 'ปรับขนาดตัวอักษรในตารางประวัติการลาบนแท็บเล็ต',
@@ -121,12 +116,11 @@ function sortMockPosts(items) {
 
 // ─── API Functions ────────────────────────────────────────────────────────────
 
-export async function listFeedback({ q = '', category = '', status = '', page = 1, per_page = 10 } = {}) {
+export async function listFeedback({ q = '', page = 1, per_page = 10 } = {}) {
   if (USE_MOCK) {
     await mockDelay()
     const query = q.trim().toLowerCase()
     let base = mockPosts
-    if (category) base = base.filter((p) => p.category === category)
     if (query) {
       base = base.filter(
         (p) =>
@@ -140,8 +134,7 @@ export async function listFeedback({ q = '', category = '', status = '', page = 
       ...computeMockCounts(base),
       unread: mockPosts.filter((p) => p.status === 'open' && p.is_read === false).length,
     }
-    const filtered = status ? base.filter((p) => p.status === status) : base
-    const sorted = sortMockPosts(filtered)
+    const sorted = sortMockPosts(base)
     const perPage = Math.min(Math.max(Number(per_page) || 10, 1), 50)
     const total = sorted.length
     const lastPage = Math.max(1, Math.ceil(total / perPage))
@@ -161,8 +154,6 @@ export async function listFeedback({ q = '', category = '', status = '', page = 
 
   const params = new URLSearchParams()
   if (q && q.trim()) params.set('q', q.trim())
-  if (category) params.set('category', category)
-  if (status) params.set('status', status)
   params.set('page', String(page))
   params.set('per_page', String(per_page))
   return api.get(`/v1/feedback?${params.toString()}`)
@@ -177,13 +168,12 @@ export async function markFeedbackRead() {
   return api.post('/v1/feedback/read')
 }
 
-export async function createFeedback({ category, title, body }, currentUser = null) {
+export async function createFeedback({ title, body }, currentUser = null) {
   if (USE_MOCK) {
     await mockDelay()
     const nowIso = new Date().toISOString()
     const post = {
       id: nextMockPostId++,
-      category,
       status: 'open',
       is_pinned: false,
       title: title.trim(),
@@ -205,7 +195,6 @@ export async function createFeedback({ category, title, body }, currentUser = nu
   }
 
   return api.post('/v1/feedback', {
-    category,
     title: title.trim(),
     body: body.trim(),
   })

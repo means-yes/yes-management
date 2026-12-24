@@ -5,28 +5,6 @@ import { api, ApiError } from './client.js'
 
 const USE_MOCK = import.meta.env.VITE_USE_DEV_MOCK === 'true'
 
-export const PATCH_NOTE_AUDIENCES = ['personal', 'admin']
-export const PATCH_NOTE_TYPES = ['feature', 'improvement', 'fix']
-// ตรงกับ PatchNote::MENUS ฝั่ง Backend (อิงเลข Feature)
-export const PATCH_NOTE_MENUS = [
-  'general',
-  'accounts',
-  'organization',
-  'employees',
-  'attendance',
-  'leave',
-  'leave_quota',
-  'approvals',
-  'probation',
-  'holidays',
-  'assets',
-  'notifications',
-  'dashboard',
-  'reports',
-  'settings',
-  'feedback',
-  'patch_notes',
-]
 
 // role ที่เห็นอัปเดตของผู้ดูแล / role ที่เพิ่ม แก้ ลบได้ (ตรงกับ PatchNote::STAFF_ROLES / MANAGER_ROLES)
 export const PATCH_NOTE_STAFF_ROLES = ['SA', 'ADMIN', 'HR']
@@ -39,8 +17,6 @@ let mockNotes = [
   {
     id: 3,
     audience: 'admin',
-    type: 'feature',
-    menu: 'organization',
     title: 'อีเมลบริษัทและฟอร์มแบบ pop up ในหน้าองค์กร',
     body: 'เพิ่มช่องอีเมลบริษัท\nฟอร์มเพิ่มและแก้ไขเปิดเป็น pop up',
     published_at: '2026-12-18T14:50:00+07:00',
@@ -48,8 +24,6 @@ let mockNotes = [
   {
     id: 2,
     audience: 'personal',
-    type: 'feature',
-    menu: 'patch_notes',
     title: 'หน้าอัปเดตระบบ',
     body: 'เพิ่มเมนูอัปเดตระบบ\nตัวเลขบนเมนูบอกจำนวนอัปเดตที่ยังไม่ได้เปิดดู',
     published_at: '2026-12-18T15:30:00+07:00',
@@ -57,8 +31,6 @@ let mockNotes = [
   {
     id: 1,
     audience: 'personal',
-    type: 'feature',
-    menu: 'feedback',
     title: 'กระดานข้อเสนอแนะ',
     body: 'เพิ่มเมนูกระดานข้อเสนอแนะ',
     published_at: '2026-12-17T13:36:00+07:00',
@@ -109,43 +81,32 @@ function mockForbidden() {
 
 // ─── API Functions ────────────────────────────────────────────────────────────
 
-export async function listPatchNotes(
-  { scope = 'personal', audience = '', type = '', menu = '', page = 1, per_page = 20 } = {},
-  role = null,
-) {
+export async function listPatchNotes({ scope = 'personal', page = 1, per_page = 20 } = {}, role = null) {
   if (USE_MOCK) {
     await mockDelay()
     if (scope === 'all' && !PATCH_NOTE_STAFF_ROLES.includes(role)) throw mockForbidden()
     const isManager = PATCH_NOTE_MANAGER_ROLES.includes(role)
     const now = Date.now()
-    let base = mockNotes.filter(
-      (n) =>
-        (scope === 'all' || n.audience === 'personal') &&
-        (isManager && scope === 'all' ? true : new Date(n.published_at).getTime() <= now),
-    )
-    if (audience) base = base.filter((n) => n.audience === audience)
-    if (menu) base = base.filter((n) => n.menu === menu)
-    const counts = { all: base.length, feature: 0, improvement: 0, fix: 0 }
-    base.forEach((n) => {
-      counts[n.type] += 1
-    })
-    const filtered = (type ? base.filter((n) => n.type === type) : base).sort(
-      (a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime() || b.id - a.id,
-    )
+    const visible = mockNotes
+      .filter(
+        (n) =>
+          (scope === 'all' || n.audience === 'personal') &&
+          (isManager && scope === 'all' ? true : new Date(n.published_at).getTime() <= now),
+      )
+      .sort((a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime() || b.id - a.id)
     const perPage = Math.min(Math.max(Number(per_page) || 20, 1), 50)
-    const total = filtered.length
+    const total = visible.length
     const lastPage = Math.max(1, Math.ceil(total / perPage))
     const currentPage = Math.min(Math.max(Number(page) || 1, 1), lastPage)
     const start = (currentPage - 1) * perPage
     const unread = mockUnread(role)
     return {
-      data: filtered.slice(start, start + perPage).map(presentMock),
+      data: visible.slice(start, start + perPage).map(presentMock),
       meta: {
         current_page: currentPage,
         last_page: lastPage,
         per_page: perPage,
         total,
-        counts,
         unread: scope === 'all' ? unread.all : unread.personal,
         can_manage: isManager,
       },
@@ -154,9 +115,6 @@ export async function listPatchNotes(
 
   const params = new URLSearchParams()
   params.set('scope', scope)
-  if (audience) params.set('audience', audience)
-  if (type) params.set('type', type)
-  if (menu) params.set('menu', menu)
   params.set('page', String(page))
   params.set('per_page', String(per_page))
   return api.get(`/v1/patch-notes?${params.toString()}`)
@@ -184,9 +142,6 @@ export async function markPatchNotesRead(scope = 'personal', role = null) {
 
 function toPayload(form) {
   return {
-    audience: form.audience,
-    type: form.type,
-    menu: form.menu,
     title: String(form.title || '').trim(),
     body: String(form.body || '').trim(),
     // datetime-local (YYYY-MM-DDTHH:mm) ตีความเป็นเวลา Asia/Bangkok ที่ Backend · ว่าง = เผยแพร่ทันที
@@ -200,6 +155,7 @@ export async function createPatchNote(form) {
     await mockDelay()
     const note = {
       id: nextMockId++,
+      audience: 'personal',
       ...payload,
       published_at: payload.published_at ? `${payload.published_at}:00+07:00` : new Date().toISOString(),
     }

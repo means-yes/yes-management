@@ -105,14 +105,14 @@
 
 ### Feature 15 · กระดานข้อเสนอแนะ (Feedback Board) · FBK **(เพิ่ม 17 ธ.ค.)**
 
-- **ความหมาย:** กระดานกลางที่พนักงานทั้ง 2 บริษัทใช้ร่วมกัน ตั้งกระทู้แจ้งบั๊ก ขอฟีเจอร์ ปรับหน้าจอ หรือเรื่องทั่วไป และตอบกันในกระทู้ได้ ผู้ดูแลเปลี่ยนสถานะ (เปิด → กำลังดำเนินการ → แก้ไขแล้ว / ปิด) และปักหมุดกระทู้ได้ การลบเป็นการลบจริงพร้อมคำตอบ และบันทึกสิ่งที่ลบลง AUDIT\_LOG
+- **ความหมาย:** กระดานกลางที่พนักงานทั้ง 2 บริษัทใช้ร่วมกัน ตั้งกระทู้แจ้งบั๊ก ขอฟีเจอร์ ปรับหน้าจอ หรือเรื่องทั่วไป (รวมในรายการเดียว ไม่จำแนกหมวดตั้งแต่ 24 ธ.ค.) และตอบกันในกระทู้ได้ ผู้ดูแลเปลี่ยนสถานะ (เปิด → กำลังดำเนินการ → แก้ไขแล้ว / ปิด) และปักหมุดกระทู้ได้ การลบเป็นการลบจริงพร้อมคำตอบ และบันทึกสิ่งที่ลบลง AUDIT\_LOG
 - **ผู้ใช้งาน:** ทุก role ตั้งกระทู้ ตอบ และลบของตนเองได้ · Super admin, Admin และ HR เปลี่ยนสถานะ ปักหมุด ลบของผู้อื่น และตอบกระทู้ที่ปิดแล้วได้ (กระดานใช้ร่วมกัน จึงดูแลได้ทั้ง 2 บริษัท)
 - **ตารางใน ER:** FEEDBACK\_POST, FEEDBACK\_REPLY, FEEDBACK\_POST\_READ (หมวด F) · AUDIT\_LOG (หมวด E)
 
 ### Feature 16 · อัปเดตระบบ (Patch Notes) · PCH **(เพิ่ม 18 ธ.ค.)**
 
-- **ความหมาย:** ประวัติการแก้ไขและเพิ่มความสามารถของระบบ แต่ละรายการบอกหัวข้อ รายการที่แก้ (1 บรรทัดต่อ 1 ข้อ) ประเภทงาน (ฟีเจอร์ใหม่ ปรับปรุง แก้ไขข้อผิดพลาด) เมนูที่เกี่ยวข้อง กลุ่มผู้ใช้ (ส่วนตัว หรือ ผู้ดูแล) และวันเวลาที่อัปเดต เมนูอัปเดตระบบมีตัวเลขบอกจำนวนรายการที่บัญชีนั้นยังไม่ได้เปิดดู ใช้ร่วมกันทั้ง 2 บริษัท
-- **ผู้ใช้งาน:** ทุก role ดูอัปเดตกลุ่มส่วนตัว · Super admin, Admin และ HR ดูได้ทั้งหมด · Super admin เพิ่ม แก้ และลบ · ทีมพัฒนาเพิ่มผ่าน `PatchNoteSeeder`
+- **ความหมาย:** ประวัติการแก้ไขและเพิ่มความสามารถของระบบ แต่ละรายการบอกหัวข้อ รายการที่แก้ (1 บรรทัดต่อ 1 ข้อ) และวันเวลาที่อัปเดต แสดงเป็นรายการเดียว ไม่จำแนกประเภทงาน เมนู และกลุ่มผู้ใช้บนหน้าจอ (ผู้ใช้สั่ง 24 ธ.ค.) เมนูอัปเดตระบบมีตัวเลขบอกจำนวนรายการที่บัญชีนั้นยังไม่ได้เปิดดู ใช้ร่วมกันทั้ง 2 บริษัท
+- **ผู้ใช้งาน:** ทุก role ดูได้ ยกเว้นอัปเดตเดิมของผู้ดูแล (`audience` = admin) ซึ่งเห็นเฉพาะ Super admin, Admin และ HR · Super admin เพิ่ม แก้ และลบ · ทีมพัฒนาเพิ่มผ่าน `PatchNoteSeeder`
 - **ตารางใน ER:** PATCH\_NOTE, PATCH\_NOTE\_READ (หมวด G) · AUDIT\_LOG (หมวด E)
 
 ## ภาพรวม ER Diagram
@@ -782,7 +782,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | --- | --- | --- | --- |
 | post\_id | int | PRIMARY KEY | 101 |
 | author\_id | int | FK → USER\_ACCOUNT · ผู้ตั้งกระทู้ · NULL ได้ และเป็น NULL เมื่อบัญชีถูกลบถาวร (nullOnDelete) กระทู้ยังอยู่ | 7 |
-| category | varchar(20) | bug / feature / ui / general | bug |
+| category | varchar(20) | bug / feature / ui / general · หน้าจอไม่จำแนกหมวดแล้ว (24 ธ.ค.) ไม่ส่ง = general | general |
 | status | varchar(20) | open / in\_progress / resolved / closed · DEFAULT open · เปลี่ยนได้เฉพาะ Super admin, Admin และ HR · INDEX | open |
 | is\_pinned | boolean | ปักหมุด · DEFAULT false · INDEX คู่กับ created\_at | false |
 | title | varchar(200) | หัวข้อ · ตัดช่องว่างหัวท้าย ห้ามว่าง | หน้าลงเวลาโหลดช้าตอนเช้า |
@@ -826,9 +826,9 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | --- | --- | --- | --- |
 | patch\_note\_id | int | PRIMARY KEY | 1 |
 | slug | varchar(100) | รหัสของรายการที่ทีมพัฒนาเพิ่มผ่าน `PatchNoteSeeder` · UNIQUE · NULL = เพิ่มในระบบโดย Super admin · ใช้กันรายการซ้ำเมื่อรัน seed ซ้ำ | 2026-12-18-patch-notes |
-| audience | varchar(20) | personal (ทุก role เห็น) / admin (เฉพาะ Super admin, Admin, HR) · INDEX คู่กับ published\_at | personal |
-| type | varchar(20) | feature / improvement / fix | feature |
-| menu | varchar(30) | เมนูที่เกี่ยวข้อง general หรือรหัสเมนูตามเลข Feature (`PatchNote::MENUS`) | organization |
+| audience | varchar(20) | personal (ทุก role เห็น) / admin (เฉพาะ Super admin, Admin, HR) · INDEX คู่กับ published\_at · ฟอร์มไม่มีช่องนี้แล้ว (24 ธ.ค.) ไม่ส่งตอนเพิ่ม = personal ตอนแก้ = คงเดิม | personal |
+| type | varchar(20) | feature / improvement / fix · ไม่แสดงบนหน้าจอแล้ว (24 ธ.ค.) ไม่ส่งตอนเพิ่ม = improvement ตอนแก้ = คงเดิม | feature |
+| menu | varchar(30) | เมนูที่เกี่ยวข้อง general หรือรหัสเมนูตามเลข Feature (`PatchNote::MENUS`) · ไม่แสดงบนหน้าจอแล้ว (24 ธ.ค.) ไม่ส่งตอนเพิ่ม = general ตอนแก้ = คงเดิม | organization |
 | title | varchar(200) | หัวข้อ · ตัดช่องว่างหัวท้าย ห้ามว่าง | อีเมลบริษัทในหน้าองค์กร |
 | body | text | รายการที่แก้หรือเพิ่ม 1 บรรทัดต่อ 1 ข้อ ไม่เกิน 5,000 ตัวอักษร | เพิ่มช่องอีเมลบริษัท |
 | published\_at | datetime | วันเวลาที่อัปเดต (Asia/Bangkok) · ในอนาคต = ตั้งเวลาไว้ ผู้ใช้ทั่วไปยังไม่เห็น · INDEX | 2026-12-18 14:50 |
@@ -889,6 +889,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้แก้สัญชาติและระบุสัญชาติของชาวต่างชาติได้ EMPLOYEE_PROFILE เพิ่ม `nationality` (varchar 100 NULL · คนไทยเป็น NULL) · migration `2026_12_22_110000_add_nationality_to_employee_profiles` (test-plan E13)
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้กำหนดวันสิ้นสุดการฝึกงานรายคนได้ และเว้นว่างไว้ได้หากยังไม่ทราบ EMPLOYMENT เพิ่ม `internship_end_mode` (varchar 10 · default `auto` แถวเดิมทำงานเหมือนเดิม · `custom` + `internship_end_date` NULL = ยังไม่ทราบ ไม่คำนวณจากจำนวนวันของบริษัทและไม่แจ้งเตือน) · migration `2026_12_22_120000_add_internship_end_mode_to_employments` (test-plan IN26–IN30)
 - เพิ่ม (22 ธ.ค.): ผู้ใช้สั่งให้แก้ช่วงฝึกงานรายคนได้ที่หน้าทดลองงาน EMPLOYMENT เพิ่ม `internship_alert_days` (smallint unsigned NULL · จำนวนวันแจ้งเตือนก่อนครบกำหนดรายคน NULL = ใช้ `SYSTEM_SETTING.internship_alert_days` ของบริษัท) · ไม่มีตารางใหม่ แปลงพนักงานทดลองงานเป็นนักศึกษาฝึกงานใช้วันเริ่มจาก PROBATION ของรอบการจ้าง · migration `2026_12_22_130000_add_internship_alert_days_to_employments` (test-plan IN31–IN33)
+- ปรับ (24 ธ.ค.): ผู้ใช้สั่งให้หน้าอัปเดตระบบและข้อเสนอแนะไม่จำแนกประเภทแล้ว PATCH\_NOTE (`audience` `type` `menu`) และ FEEDBACK\_POST (`category`) คงคอลัมน์และค่าเดิมไว้ เปลี่ยนเป็นไม่บังคับส่งและใช้ค่าเริ่มต้น · ไม่มี migration (test-plan FB2, PN4, PN6)
 - เพิ่ม (24 ธ.ค.): ผู้ใช้สั่งทำ Feature 11 ทางอีเมลและ Slack (พัก LINE) สร้าง NOTIFICATION\_SETTING และ NOTIFICATION พร้อมกติกาแยกตามบริษัท สถานะการส่ง และเพิ่มตาราง NOTIFICATION\_CHANNEL ในหมวด E (รวมเป็น 43 ตาราง) · migration `2026_12_24_120000_create_notification_tables` (ADR-0008 · test-plan NT1–NT13)
 - เพิ่ม (24 ธ.ค.): ผู้ใช้สั่งให้ปรับแต่งอีเมลส่งออกได้หลากหลายขึ้น COMPANY เพิ่ม 15 คอลัมน์ `email_*` ทุกคอลัมน์ NULL ได้ = ค่าเริ่มต้นของแม่แบบ (จำนวนตารางเท่าเดิม) · migration `2026_12_24_130000_add_email_theme_to_companies` (test-plan EB10–EB13)
 - เพิ่ม (23 ธ.ค.): ผู้ใช้สั่งให้ตกแต่งอีเมลที่ระบบส่งออกได้จากหน้าองค์กร COMPANY เพิ่ม `email_primary_color` (varchar 7 NULL) และเพิ่มตาราง COMPANY\_LOGO ในหมวด A (รวมเป็น 42 ตาราง) · แยกตารางเพราะแถว COMPANY ถูกโหลดในหลายหน้า · migration `2026_12_23_120000_add_email_branding_to_companies` (test-plan EB1–EB9)

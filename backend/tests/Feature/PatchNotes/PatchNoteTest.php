@@ -176,6 +176,12 @@ class PatchNoteTest extends OrganizationTestCase
                 ->assertStatus(422)->assertJsonPath('code', 'VALIDATION_FAILED');
         }
         $this->assertSame(2, PatchNote::count());
+
+        // หน้าจอไม่ส่งกลุ่มผู้ใช้ ประเภท และเมนูแล้ว (24 ธ.ค. 2569): บันทึกค่าเริ่มต้น ทุกคนเห็น
+        $this->as('sa')->postJson('/api/v1/patch-notes', ['title' => 'ไม่จำแนก', 'body' => 'ข้อ 1'])->assertCreated()
+            ->assertJsonPath('data.audience', PatchNote::PERSONAL)
+            ->assertJsonPath('data.type', PatchNote::DEFAULT_TYPE)
+            ->assertJsonPath('data.menu', PatchNote::DEFAULT_MENU);
     }
 
     // ---------- PN5 role อื่นจัดการไม่ได้ ----------
@@ -200,13 +206,12 @@ class PatchNoteTest extends OrganizationTestCase
         PatchNoteRead::create(['patch_note_id' => $note->id, 'user_id' => $this->users['emp']->id, 'read_at' => now()]);
 
         $this->as('sa')->putJson("/api/v1/patch-notes/{$note->id}", [
-            'audience' => 'personal',
-            'type' => 'feature',
-            'menu' => 'attendance',
+            // ไม่ส่งกลุ่มผู้ใช้ ประเภท และเมนู (หน้าจอไม่จำแนกแล้ว): คงค่าเดิมและไม่ถูกบันทึกใน AUDIT_LOG
             'title' => 'ปรับหน้าลงเวลา (แก้ไข)',
             'body' => 'รายการที่ 1',
             'published_at' => '2027-03-09 09:00',
-        ])->assertOk()->assertJsonPath('data.title', 'ปรับหน้าลงเวลา (แก้ไข)');
+        ])->assertOk()->assertJsonPath('data.title', 'ปรับหน้าลงเวลา (แก้ไข)')
+            ->assertJsonPath('data.type', 'feature')->assertJsonPath('data.menu', 'attendance');
 
         $log = AuditLog::query()->where(['target_table' => 'PATCH_NOTE', 'target_id' => $note->id, 'action' => 'update'])->sole();
         $this->assertSame(['title' => 'ปรับหน้าลงเวลา'], $log->old_values);
@@ -217,6 +222,12 @@ class PatchNoteTest extends OrganizationTestCase
         // แก้โดยไม่ส่งวันเวลา: คงวันเวลาเดิม ไม่เลื่อนเป็นเวลาปัจจุบัน
         $this->as('sa')->putJson("/api/v1/patch-notes/{$note->id}", $this->validPayload(['audience' => 'personal']))->assertOk()
             ->assertJsonPath('data.published_at', '2027-03-09T09:00:00+07:00');
+
+        // แก้อัปเดตเดิมของผู้ดูแลโดยไม่ส่งกลุ่มผู้ใช้: พนักงานยังไม่เห็น
+        $adminNote = $this->makeNote(['audience' => PatchNote::ADMIN, 'title' => 'ของผู้ดูแล']);
+        $this->as('sa')->putJson("/api/v1/patch-notes/{$adminNote->id}", ['title' => 'ของผู้ดูแล (แก้ไข)', 'body' => 'ข้อ 1'])->assertOk()
+            ->assertJsonPath('data.audience', PatchNote::ADMIN);
+        $this->as('emp')->getJson('/api/v1/patch-notes')->assertOk()->assertJsonPath('meta.total', 1);
 
         $this->as('sa')->putJson('/api/v1/patch-notes/99999', $this->validPayload())->assertStatus(404)->assertJsonPath('code', 'PATCH_NOTE_NOT_FOUND');
 
