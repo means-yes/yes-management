@@ -51,6 +51,8 @@ class SystemSettingRequest extends FormRequest
             'internship_alert_days' => ['sometimes', 'required', 'integer', 'min:0', 'lt:internship_days'],
             // ช่วงผ่อนผันก่อนนับสาย (22 ธ.ค. 2569 · test-plan S4) 0–600 วินาที · ไม่ส่งมา = คงค่าเดิม
             'late_grace_seconds' => ['sometimes', 'required', 'integer', 'between:0,600'],
+            // เวลาเริ่มแจ้งเตือน Wi-Fi (24 ธ.ค. 2569 · test-plan S6) สิ้นสุดที่ work_start จึงต้องมาก่อน · ไม่ส่งมา = คงค่าเดิม
+            'wifi_alert_from' => ['sometimes', 'required', 'date_format:H:i', 'before:work_start'],
         ];
     }
 
@@ -76,6 +78,7 @@ class SystemSettingRequest extends FormRequest
             '*.required' => 'กรุณาระบุค่านี้',
             '*.date_format' => 'กรุณาระบุเวลาในรูปแบบ ชั่วโมง:นาที เช่น 09:30',
             'checkin_open_time.before' => 'เวลาเปิดรับ check in ต้องก่อนเวลาเข้างาน',
+            'wifi_alert_from.before' => 'เวลาเริ่มแจ้งเตือน Wi-Fi ต้องก่อนเวลาเข้างาน',
             'late_threshold.after' => 'เวลานับขาดครึ่งเช้าต้องหลังเวลาเข้างาน',
             'half_day_split.after' => 'เวลาแบ่งครึ่งวันต้องหลังเวลาเข้างาน',
             'half_day_split.before' => 'เวลาแบ่งครึ่งวันต้องก่อนเวลาเลิกงาน',

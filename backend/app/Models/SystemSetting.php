@@ -24,6 +24,8 @@ class SystemSetting extends Model
         'internship_days', 'internship_alert_days',
         // Feature 4 · ช่วงผ่อนผันก่อนนับสายและขาดครึ่งเช้า (วินาที) ใช้กับทั้ง work_start และ late_threshold (ผู้ใช้กำหนด 22 ธ.ค. 2569)
         'late_grace_seconds',
+        // Feature 4 · หน้าลงเวลาแจ้งเตือน Wi-Fi ตั้งแต่เวลานี้ถึง work_start (ผู้ใช้สั่ง 24 ธ.ค. 2569) · null = ไม่เตือนล่วงหน้า
+        'wifi_alert_from',
     ];
 
     /**

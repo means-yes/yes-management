@@ -2235,6 +2235,15 @@
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
+/* ทางลัดตรวจ Wi-Fi: เต็มแถวเหนือปุ่มทางลัดอื่น แสดงเฉพาะเมื่อยังไม่ได้ต่อ Wi-Fi บริษัท */
+.ci-quick-btn--wifi {
+  grid-column: 1 / -1;
+}
+
+.ci-quick-btn--wifi svg {
+  color: var(--color-danger);
+}
+
 .ci-quick-btn:hover {
   background: var(--bg-subtle);
   border-color: var(--color-secondary-2-border-strong);
