@@ -825,8 +825,8 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
           kind: 'birthday',
           date: e.date,
           event: e,
-          team: e.team || '',
-          searchText: `${e.name || ''} ${e.team || ''} ${e.lead_name || ''}`.toLowerCase(),
+          team: e.team_name || '',
+          searchText: `${e.name || ''} ${e.team_name || ''} ${e.team_lead_name || ''}`.toLowerCase(),
         })
       }
     }
@@ -837,9 +837,9 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
           kind: 'leave',
           date: e.date,
           event: e,
-          team: e.team || '',
-          leaveTypeName: e.leave_type_name || '',
-          searchText: `${e.name || ''} ${e.team || ''} ${e.lead_name || ''} ${e.leave_type_name || ''}`.toLowerCase(),
+          team: e.team_name || '',
+          leaveTypeName: e.leave_type || '',
+          searchText: `${e.name || ''} ${e.team_name || ''} ${e.team_lead_name || ''} ${e.leave_type || ''}`.toLowerCase(),
         })
       }
     }
@@ -945,7 +945,7 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
           />
           {activeTab !== 'holiday' && teamOptions.length > 0 && (
             <SelectDropdown
-              className="input-control hol-event-filters__select"
+              className="input-control"
               aria-label={t('holidays.eventFilter.allTeams')}
               value={teamFilter}
               onChange={(e) => {
@@ -961,7 +961,7 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
           )}
           {(activeTab === 'all' || activeTab === 'leave') && leaveTypeOptions.length > 1 && (
             <SelectDropdown
-              className="input-control hol-event-filters__select"
+              className="input-control"
               aria-label={t('holidays.eventFilter.allTypes')}
               value={leaveTypeFilter}
               onChange={(e) => {
@@ -992,7 +992,7 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
                   {formatDate(item.date, lang)}
                 </span>
                 <div className="hol-event-row__body">
-                  <strong>{item.name}</strong>
+                  <strong title={item.name}>{item.name}</strong>
                   <span className="mut hol-event-row__detail">{getTypeLabel(item.holidayType, t)}</span>
                 </div>
               </li>

@@ -1447,7 +1447,7 @@ function toUiDetail(d) {
       end_reason: period.end_reason,
       is_current: !period.end_date,
     })),
-    held_assets: [],
+    held_assets: (d.held_assets || []).map((a) => ({ id: a.id, asset_code: a.asset_code, name: a.name, category: a.type_label })),
   }
 }
 

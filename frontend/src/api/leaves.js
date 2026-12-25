@@ -328,8 +328,8 @@ function withMockFlags(item) {
 
 let mockAttachmentSeq = 700
 
-function mockAttachments(file) {
-  return file?.name ? [{ id: ++mockAttachmentSeq, name: file.name }] : []
+function mockAttachments(files) {
+  return files.filter((file) => file?.name).map((file) => ({ id: ++mockAttachmentSeq, name: file.name }))
 }
 
 // ================= API Functions =================
@@ -376,7 +376,7 @@ export async function createLeaveRequest(payload) {
     const endDate = String((isForm ? payload.get('end_date') : payload.end_date) || startDate)
     const reason = String((isForm ? payload.get('reason') : payload.reason) || '').trim()
     const totalDays = Number((isForm ? payload.get('total_days') : payload.total_days) || 0)
-    const medicalFile = isForm ? payload.get('medical_cert') : payload.medical_cert
+    const medicalFiles = isForm ? payload.getAll('medical_certs[]') : []
 
     if (!leaveTypeId || !startDate || !endDate || endDate < startDate || !reason) {
       throw new ApiError({
@@ -398,8 +398,8 @@ export async function createLeaveRequest(payload) {
       status: 'pending',
       ceo_comment: null,
       edit_count: 0,
-      medical_cert_name: medicalFile && medicalFile.name ? medicalFile.name : null,
-      attachments: mockAttachments(medicalFile),
+      medical_cert_name: medicalFiles[0]?.name ?? null,
+      attachments: mockAttachments(medicalFiles),
       created_at: `${MOCK_SERVER_DATE}T10:30:00+07:00`,
     }
 
@@ -510,10 +510,7 @@ export async function editLeaveRequest(leaveId, { reason, file = null, files = n
 
   const formData = new FormData()
   formData.append('reason', trimmed)
-  if (primaryFile) formData.append('medical_cert', primaryFile)
-  if (fileList.length > 1) {
-    for (const f of fileList) formData.append('medical_certs[]', f)
-  }
+  for (const f of fileList) formData.append('medical_certs[]', f)
   return api.post(`/v1/leaves/${Number(leaveId)}/edit`, formData)
 }
 
@@ -580,10 +577,7 @@ export async function uploadLeaveMedicalCert(leaveId, fileOrFiles) {
   }
 
   const formData = new FormData()
-  if (primaryFile) formData.append('medical_cert', primaryFile)
-  if (fileList.length > 1) {
-    for (const f of fileList) formData.append('medical_certs[]', f)
-  }
+  for (const f of fileList) formData.append('medical_certs[]', f)
   return api.post(`/v1/leaves/${Number(leaveId)}/attachments`, formData)
 }
 

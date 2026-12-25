@@ -1141,6 +1141,7 @@ function toCorrectionFormError(err) {
  * ช่องเวลาที่ว่างไม่ถูกส่ง = ไม่ขอแก้ฝั่งนั้น · ไม่ส่งรูป = ใช้รูปเดิม
  */
 export async function editTimeCorrection(id, form) {
+  const fileList = (form.attachments ?? []).filter(Boolean)
   if (isDevMockEnabled) {
     await delay(160)
     const target = mockMyCorrections.find((c) => c.id === Number(id))
@@ -1153,26 +1154,19 @@ export async function editTimeCorrection(id, form) {
       requested_out_time: form.requested_out_time || null,
       reason_category: form.reason_category,
       reason_detail: form.reason_detail,
-      attachments: form.attachment ? [{ id: Date.now(), name: form.attachment.name }] : (target.attachments ?? []),
+      attachments: fileList.length > 0
+        ? fileList.map((f, i) => ({ id: Date.now() + i, name: f.name }))
+        : (target.attachments ?? []),
       edited_at: MOCK_SERVER_ISO,
     }
     mockMyCorrections = mockMyCorrections.map((c) => (c.id === updated.id ? updated : c))
     return { data: updated, message: 'บันทึกการแก้ไขคำขอแล้ว' }
   }
-  const fileList = Array.isArray(form.attachments)
-    ? form.attachments.filter(Boolean)
-    : form.attachment
-      ? [form.attachment]
-      : []
-  const primaryFile = fileList[0] || null
   const body = new FormData()
   if (form.requested_in_time) body.append('new_check_in', form.requested_in_time)
   if (form.requested_out_time) body.append('new_check_out', form.requested_out_time)
   body.append('reason', correctionReasonText(form.reason_category, form.reason_detail))
-  if (primaryFile) body.append('evidence', primaryFile)
-  if (fileList.length > 1) {
-    for (const f of fileList) body.append('evidences[]', f)
-  }
+  for (const f of fileList) body.append('evidences[]', f)
   try {
     const res = await api.post(`/v1/time-corrections/${Number(id)}/edit`, body)
     return { data: mapCorrection(res.data), message: res.message }
@@ -1182,12 +1176,7 @@ export async function editTimeCorrection(id, form) {
 }
 
 export async function createTimeCorrection(payload) {
-  const fileList = Array.isArray(payload.attachments)
-    ? payload.attachments.filter(Boolean)
-    : payload.attachment
-      ? [payload.attachment]
-      : []
-  const primaryFile = fileList[0] || null
+  const fileList = (payload.attachments ?? []).filter(Boolean)
   if (isDevMockEnabled) {
     await delay(180)
     const duplicate = mockMyCorrections.find(
@@ -1226,16 +1215,13 @@ export async function createTimeCorrection(payload) {
   try {
     const reasonText = correctionReasonText(payload.reason_category, payload.reason_detail)
     let body
-    if (primaryFile) {
+    if (fileList.length > 0) {
       body = new FormData()
       body.append('work_date', payload.work_date)
       if (payload.requested_in_time) body.append('new_check_in', payload.requested_in_time)
       if (payload.requested_out_time) body.append('new_check_out', payload.requested_out_time)
       body.append('reason', reasonText)
-      body.append('evidence', primaryFile)
-      if (fileList.length > 1) {
-        for (const f of fileList) body.append('evidences[]', f)
-      }
+      for (const f of fileList) body.append('evidences[]', f)
     } else {
       body = {
         work_date: payload.work_date,

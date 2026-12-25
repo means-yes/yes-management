@@ -17,9 +17,11 @@ import EditCorrectionReasonModal from '../../components/attendance/EditCorrectio
 import useScrollToHash from '../../hooks/useScrollToHash.js'
 import TimeCorrectionModal from '../../components/attendance/TimeCorrectionModal.jsx'
 import CalendarIcon from '../../components/calendar/CalendarIcon.jsx'
+import TeamLeaveChip from '../../components/calendar/TeamLeaveChip.jsx'
+import TeamLeaveDayModal from '../../components/calendar/TeamLeaveDayModal.jsx'
 import UpcomingEventsBanner from '../../components/calendar/UpcomingEventsBanner.jsx'
 import { LoadingState } from '../../components/common/index.js'
-import { groupEventsByDate, useMyCalendarEvents } from '../../components/calendar/useCalendarEvents.js'
+import { groupEventsByDate, leaveText, useMyCalendarEvents } from '../../components/calendar/useCalendarEvents.js'
 import {
   ConfirmDialog,
   DataTable,
@@ -213,7 +215,8 @@ export default function AttendancePage() {
   }, [weekStartIso, activeCalendarMonth])
 
   // Feature 9 · ปฏิทินรวม: วันหยุดของตนเอง (แหล่งเดียวกับที่ปิด check in) ไม่เห็นวันหยุดของคนอื่น
-  // ยกเว้นหัวหน้าทีมเห็นวันหยุดเพิ่มเติมของสมาชิกทีม (team_holiday) และเหตุการณ์ใกล้ถึง
+  // ยกเว้นหัวหน้าทีมเห็นวันหยุดเพิ่มเติม (team_holiday) และวันลา (leave) ของสมาชิกทีม และเหตุการณ์ใกล้ถึง
+  const [teamLeaveDay, setTeamLeaveDay] = useState(null)
   const calendarEvents = useMyCalendarEvents(
     activeCalendarMonth ? Number(activeCalendarMonth.slice(0, 4)) : null,
     activeCalendarMonth ? Number(activeCalendarMonth.slice(5, 7)) : null,
@@ -503,8 +506,13 @@ export default function AttendancePage() {
         tip = `${tip} · ${teamTip}`
         tags.push({ cls: 't-team', icon: 'team', tip: teamTip })
       }
+      // หัวหน้าทีม: วันลาของสมาชิกทีม แสดงรูปและชื่อเล่นในช่อง กดเพื่อดูรายชื่อ (25 ธ.ค. 2569)
+      const teamLeaves = dayEvents.filter((e) => e.type === 'leave')
+      if (teamLeaves.length > 0) {
+        tip = `${tip} · ${t('calendarEvents.teamLeave')}: ${teamLeaves.map((e) => `${e.name} (${leaveText(e, t)})`).join(', ')}`
+      }
 
-      cells.push({ key: iso, type: 'day', day: d, cls, tip, tags })
+      cells.push({ key: iso, type: 'day', day: d, cls, tip, tags, teamLeaves })
     }
 
     const rem = (firstDow + daysInMonth) % 7
@@ -758,7 +766,12 @@ export default function AttendancePage() {
                     { cls: 't-bad', icon: 'bad', label: t('attendance.legendAbsent') },
                     { cls: 't-leave', icon: 'leave', label: t('attendance.legendLeave') },
                     { cls: 't-hol', icon: 'holiday', label: t('calendarEvents.holiday') },
-                    ...(calendarEvents.isTeamLead ? [{ cls: 't-team', icon: 'team', label: t('calendarEvents.teamHoliday') }] : []),
+                    ...(calendarEvents.isTeamLead
+                      ? [
+                          { cls: 't-team', icon: 'team', label: t('calendarEvents.teamHoliday') },
+                          { cls: 't-team', icon: 'leave', label: t('calendarEvents.teamLeave') },
+                        ]
+                      : []),
                   ].map((item) => (
                     <span key={item.label}>
                       <i className={`att-hm-legend-icon att-hm-tag--${item.cls}`}>
@@ -789,11 +802,22 @@ export default function AttendancePage() {
                     ) : (
                       <div
                         key={cell.key}
-                        className={`att-hm-cell att-hm-cell--${cell.cls}`}
+                        className={`att-hm-cell att-hm-cell--${cell.cls}${cell.teamLeaves.length > 0 ? ' att-hm-cell--clickable' : ''}`}
                         title={cell.tip}
+                        {...(cell.teamLeaves.length > 0 && {
+                          role: 'button',
+                          tabIndex: 0,
+                          'aria-label': cell.tip,
+                          onClick: () => setTeamLeaveDay({ iso: cell.key, leaves: cell.teamLeaves }),
+                          onKeyDown: (event) => {
+                            if (event.key !== 'Enter' && event.key !== ' ') return
+                            event.preventDefault()
+                            setTeamLeaveDay({ iso: cell.key, leaves: cell.teamLeaves })
+                          },
+                        })}
                       >
                         <span className="att-hm-num">{cell.day}</span>
-                        {cell.tags.length > 0 && (
+                        {(cell.tags.length > 0 || cell.teamLeaves.length > 0) && (
                           <span
                             className={`att-hm-tags ${cell.tags.length > 1 ? 'att-hm-tags--duo' : ''}`}
                           >
@@ -807,6 +831,7 @@ export default function AttendancePage() {
                                 <CalendarIcon type={tag.icon} />
                               </span>
                             ))}
+                            {cell.teamLeaves.length > 0 && <TeamLeaveChip leaves={cell.teamLeaves} />}
                           </span>
                         )}
                       </div>
@@ -1064,6 +1089,8 @@ export default function AttendancePage() {
         onConfirm={handleConfirmCancel}
         onCancel={() => setCancelTarget(null)}
       />
+
+      <TeamLeaveDayModal day={teamLeaveDay} onClose={() => setTeamLeaveDay(null)} />
     </div>
   )
 }

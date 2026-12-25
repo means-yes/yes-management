@@ -65,6 +65,27 @@ class Employee extends Model
         return $this->hasMany(EmploymentPeriod::class)->orderBy('start_date');
     }
 
+    /** Feature 10 · ทรัพย์สินที่ถือครองอยู่ */
+    public function heldAssets(): HasMany
+    {
+        return $this->hasMany(Asset::class, 'holder_id')->orderBy('asset_code');
+    }
+
+    /**
+     * ทรัพย์สินที่ถือครองแบบย่อ สำหรับหน้ารายละเอียดพนักงาน ลาออก และผลทดลองงาน (test-plan HA1)
+     *
+     * @return list<array{id: int, asset_code: string, name: string, type_label: string}>
+     */
+    public function heldAssetList(): array
+    {
+        return $this->heldAssets->map(fn (Asset $asset) => [
+            'id' => $asset->id,
+            'asset_code' => $asset->asset_code,
+            'name' => $asset->name,
+            'type_label' => Asset::TYPES[$asset->type] ?? $asset->type,
+        ])->values()->all();
+    }
+
     /** Feature 8 · ทดลองงานทุกรอบการจ้าง */
     public function probations(): HasMany
     {
@@ -174,14 +195,20 @@ class Employee extends Model
     public static function withNickname(string $name, ?EmployeeProfile $profile): string
     {
         $hasName = $profile !== null && trim("{$profile->first_name_th}{$profile->last_name_th}{$profile->first_name_en}{$profile->last_name_en}") !== '';
-        $nick = trim((string) ($profile?->nationality_type === EmployeeProfile::FOREIGN
-            ? ($profile->nickname_en ?: $profile->nickname_th)
-            : ($profile?->nickname_th ?: $profile?->nickname_en)));
+        $nick = self::nicknameOf($profile);
         if (! $hasName || $nick === '' || $name === '' || in_array($nick, [trim((string) $profile->first_name_th), trim((string) $profile->first_name_en)], true)) {
             return $name;
         }
 
         return "{$name} ({$nick})";
+    }
+
+    /** ชื่อเล่นที่ใช้แสดง: คนไทยใช้ชื่อเล่นไทยก่อน ชาวต่างชาติใช้ชื่อเล่นอังกฤษก่อน · ไม่มีได้ข้อความว่าง */
+    public static function nicknameOf(?EmployeeProfile $profile): string
+    {
+        return trim((string) ($profile?->nationality_type === EmployeeProfile::FOREIGN
+            ? ($profile->nickname_en ?: $profile->nickname_th)
+            : ($profile?->nickname_th ?: $profile?->nickname_en)));
     }
 
     /**

@@ -70,6 +70,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 $e instanceof HttpExceptionInterface && $e->getStatusCode() === 419 => [419, 'CSRF_TOKEN_MISMATCH', 'หน้าเว็บหมดอายุหรือไม่มีรหัสป้องกัน CSRF กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง', null],
                 $e instanceof ThrottleRequestsException => [429, 'TOO_MANY_REQUESTS', 'มีการเรียกใช้งานถี่เกินไป กรุณารอสักครู่แล้วลองใหม่', null],
                 $e instanceof HttpExceptionInterface && $e->getStatusCode() === 405 => [405, 'METHOD_NOT_ALLOWED', 'ไม่รองรับวิธีเรียกนี้สำหรับที่อยู่นี้', null],
+                // คำขอใหญ่กว่า post_max_size ของ PHP (เช่น แนบหลายไฟล์พร้อมกัน)
+                $e instanceof HttpExceptionInterface && $e->getStatusCode() === 413 => [413, 'PAYLOAD_TOO_LARGE', 'ไฟล์ที่ส่งมีขนาดรวมใหญ่เกินกำหนด กรุณาลดขนาดหรือจำนวนไฟล์แล้วลองอีกครั้ง', null],
                 // ข้อความของ HttpException อื่นเป็นภาษาอังกฤษจาก Laravel จึงใช้ข้อความภาษาไทยกลางแทน
                 $e instanceof HttpExceptionInterface => [$e->getStatusCode(), 'HTTP_ERROR', 'ระบบไม่สามารถดำเนินการได้ กรุณาลองใหม่อีกครั้ง', null],
                 default => [500, 'SERVER_ERROR', 'ระบบขัดข้อง กรุณาลองใหม่อีกครั้ง', null],

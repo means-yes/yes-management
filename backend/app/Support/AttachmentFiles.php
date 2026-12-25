@@ -9,6 +9,7 @@ use App\Models\LeaveRequest;
 use App\Models\TimeCorrection;
 use Closure;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -17,42 +18,44 @@ use RuntimeException;
 use Throwable;
 
 /**
- * ไฟล์แนบของคำขอทุกประเภท (ใบลา คำขอแก้เวลา คำขอออกก่อนเวลา) · คำขอหนึ่งมีได้ 1 ไฟล์
+ * ไฟล์แนบของคำขอทุกประเภท (ใบลา คำขอแก้เวลา คำขอออกก่อนเวลา) · คำขอหนึ่งมีได้หลายไฟล์ (AttachmentInput::MAX_FILES)
  * เก็บใน disk local (ไม่เปิดเป็น URL สาธารณะ) และเข้ารหัสเนื้อไฟล์ด้วย APP_KEY ตามข้อกำหนดข้อมูลส่วนบุคคล
  */
 class AttachmentFiles
 {
     /**
-     * บันทึกคำขอพร้อมไฟล์แนบใน transaction เดียว · มีไฟล์เดิมอยู่แล้วให้ไฟล์ใหม่แทน
-     * ไฟล์เดิมถูกลบหลัง commit เท่านั้น และหาก transaction ล้ม ไฟล์ใหม่ถูกลบ จึงไม่มีไฟล์ค้างหรือไฟล์หาย
+     * บันทึกคำขอพร้อมไฟล์แนบใน transaction เดียว · มีไฟล์เดิมอยู่แล้วให้ไฟล์ใหม่แทนทั้งชุด
+     * ไฟล์เดิมถูกลบหลัง commit เท่านั้น และหาก transaction ล้ม ไฟล์ใหม่ทุกไฟล์ที่เก็บไปแล้วถูกลบ จึงไม่มีไฟล์ค้างหรือไฟล์หาย
      *
      * @template T of LeaveRequest|TimeCorrection|EarlyLeaveRequest
      *
      * @param  Closure(): T  $write  ล็อก ตรวจ และบันทึกคำขอ
-     * @param  (Closure(T): array{file_url: string, original_name: string})|null  $put  เก็บไฟล์ใหม่ · null = ไม่เปลี่ยนไฟล์
+     * @param  list<UploadedFile>  $files  ไฟล์ใหม่ · [] = ไม่เปลี่ยนไฟล์
+     * @param  Closure(T, UploadedFile): array{file_url: string, original_name: string}  $put  เก็บไฟล์ใหม่ทีละไฟล์
      * @return T
      */
-    public static function save(Closure $write, ?Closure $put): LeaveRequest|TimeCorrection|EarlyLeaveRequest
+    public static function save(Closure $write, array $files, Closure $put): LeaveRequest|TimeCorrection|EarlyLeaveRequest
     {
-        $new = null;
+        $new = [];
         $old = [];
 
         try {
-            $request = DB::transaction(function () use ($write, $put, &$new, &$old) {
+            $request = DB::transaction(function () use ($write, $files, $put, &$new, &$old) {
                 $request = $write();
-                if ($put !== null) {
-                    $new = $put($request);
+                if ($files !== []) {
+                    // จดที่เก็บทันทีทีละไฟล์ หากไฟล์ถัดไปล้มเหลวจะได้ลบไฟล์ก่อนหน้าได้ครบ
+                    foreach ($files as $file) {
+                        $new[] = $put($request, $file);
+                    }
                     $old = $request->attachments()->pluck('file_url')->all();
                     $request->attachments()->delete();
-                    $request->attachments()->create([...$new, 'uploaded_at' => now()]);
+                    $request->attachments()->createMany(array_map(fn (array $file) => [...$file, 'uploaded_at' => now()], $new));
                 }
 
                 return $request;
             });
         } catch (Throwable $e) {
-            if ($new !== null) {
-                Storage::disk('local')->delete($new['file_url']);
-            }
+            Storage::disk('local')->delete(array_column($new, 'file_url'));
 
             throw $e;
         }

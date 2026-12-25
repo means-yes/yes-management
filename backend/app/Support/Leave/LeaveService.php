@@ -127,8 +127,9 @@ class LeaveService
 
     /**
      * @param  array{leave_type_id: int, period: string, start_date: string, end_date: string, start_time?: string|null, end_time?: string|null, reason: string, replaces_leave_id?: int|null, period_change_reason?: string|null}  $data
+     * @param  list<UploadedFile>  $certificates
      */
-    public static function submit(Employee $employee, array $data, ?UploadedFile $certificate): LeaveRequest
+    public static function submit(Employee $employee, array $data, array $certificates): LeaveRequest
     {
         $type = LeaveType::findOrFail($data['leave_type_id']);
         if (! QuotaRule::allows($type, $employee)) {
@@ -161,7 +162,7 @@ class LeaveService
         }
 
         // Q10: ลาติดกันถึงจำนวนวันที่กำหนดต้องแนบใบรับรองแพทย์
-        if ($type->cert_required_days !== null && $days >= $type->cert_required_days && $certificate === null) {
+        if ($type->cert_required_days !== null && $days >= $type->cert_required_days && $certificates === []) {
             throw new ApiException(422, 'MEDICAL_CERT_REQUIRED', 'ประเภทการลาและจำนวนวันที่เลือกจำเป็นต้องแนบไฟล์ใบรับรองแพทย์', [
                 'medical_cert' => ["ลาตั้งแต่ {$type->cert_required_days} วันขึ้นไปต้องแนบใบรับรองแพทย์"],
             ]);
@@ -235,11 +236,15 @@ class LeaveService
             RequestAlerts::submitted(ApprovalLog::TYPE_LEAVE, $leave->id);
 
             return $leave;
-        }, self::certificatePutter($certificate));
+        }, $certificates, self::putCertificate(...));
     }
 
-    /** ผู้ยื่นแก้เหตุผลและไฟล์แนบก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569 · test-plan LE1–LE5) · ประเภทและวันลาแก้ไม่ได้ และไม่แจ้งเตือนผู้อนุมัติ */
-    public static function edit(LeaveRequest $leave, string $reason, ?UploadedFile $certificate): void
+    /**
+     * ผู้ยื่นแก้เหตุผลและไฟล์แนบก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569 · test-plan LE1–LE5) · ประเภทและวันลาแก้ไม่ได้ และไม่แจ้งเตือนผู้อนุมัติ
+     *
+     * @param  list<UploadedFile>  $certificates  ไฟล์ใหม่แทนไฟล์เดิมทั้งชุด · [] = ใช้ไฟล์เดิม
+     */
+    public static function edit(LeaveRequest $leave, string $reason, array $certificates): void
     {
         AttachmentFiles::save(function () use ($leave, $reason) {
             // ล็อกแถวเดียวกับ ApprovalService::decideLeave เพื่อไม่ให้แก้ชนกับการอนุมัติ
@@ -250,7 +255,7 @@ class LeaveService
             $leave->update(['reason' => trim($reason), 'edited_at' => now()]);
 
             return $leave;
-        }, self::certificatePutter($certificate));
+        }, $certificates, self::putCertificate(...));
     }
 
     public static function editReason(LeaveRequest $leave, string $reason): LeaveRequest
@@ -366,11 +371,15 @@ class LeaveService
         }
     }
 
-    /** แนบไฟล์ภายหลัง (1 ใบแนบได้ 1 ไฟล์) · เกณฑ์เดียวกับ can_attach ที่หน้าจอใช้ (LeaveRequest::canAttachFile) */
-    public static function attachCertificate(LeaveRequest $leave, UploadedFile $certificate): void
+    /**
+     * แนบไฟล์ภายหลังได้ 1 ครั้ง (ครั้งละหลายไฟล์ได้) · เกณฑ์เดียวกับ can_attach ที่หน้าจอใช้ (LeaveRequest::canAttachFile)
+     *
+     * @param  list<UploadedFile>  $certificates
+     */
+    public static function attachCertificate(LeaveRequest $leave, array $certificates): void
     {
         AttachmentFiles::save(function () use ($leave) {
-            // ล็อกใบลา เพื่อไม่ให้กดส่งซ้ำแล้วได้ 2 ไฟล์
+            // ล็อกใบลา เพื่อไม่ให้กดส่งซ้ำแล้วไฟล์ชุดหลังแทนชุดแรก
             $leave = LeaveRequest::lockForUpdate()->findOrFail($leave->id);
             if (! $leave->canAttachFile()) {
                 throw new ApiException(409, 'LEAVE_CANNOT_ATTACH', match (true) {
@@ -382,13 +391,13 @@ class LeaveService
             $leave->update(['edited_at' => now()]);
 
             return $leave;
-        }, self::certificatePutter($certificate));
+        }, $certificates, self::putCertificate(...));
     }
 
-    /** @return (\Closure(LeaveRequest): array{file_url: string, original_name: string})|null */
-    private static function certificatePutter(?UploadedFile $file): ?\Closure
+    /** @return array{file_url: string, original_name: string} */
+    private static function putCertificate(LeaveRequest $leave, UploadedFile $file): array
     {
-        return $file === null ? null : fn (LeaveRequest $leave) => [
+        return [
             'file_url' => AttachmentFiles::putEncrypted('leave-certificates/'.$leave->id, $file->get()),
             'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
         ];

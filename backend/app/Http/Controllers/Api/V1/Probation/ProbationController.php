@@ -22,7 +22,7 @@ use Illuminate\Validation\Rule;
  */
 class ProbationController extends Controller
 {
-    private const RELATIONS = ['employee.profile', 'employee.user', 'employee.org.company', 'employee.org.team', 'employee.org.position'];
+    private const RELATIONS = ['employee.profile', 'employee.user', 'employee.org.company', 'employee.org.team', 'employee.org.position', 'employee.heldAssets'];
 
     public function index(Request $request): AnonymousResourceCollection
     {

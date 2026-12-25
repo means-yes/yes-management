@@ -322,6 +322,7 @@
 | last\_name\_en | varchar | นามสกุลภาษาอังกฤษ | Jaidee |
 | nickname\_th | varchar | ชื่อเล่นภาษาไทย · NULL ได้ | ชาย |
 | nickname\_en | varchar | ชื่อเล่นภาษาอังกฤษ · NULL ได้ | Chai |
+| university\_name | varchar(150) NULL | ชื่อมหาวิทยาลัยของนักศึกษาฝึกงาน **(เพิ่ม 25 ธ.ค.)** | มหาวิทยาลัยตัวอย่าง |
 | birth\_date | date | ใช้แจ้งเตือนวันเกิดล่วงหน้า 2 วัน | 1998-05-12 |
 | gender | varchar | male / female / other | male |
 | national\_id | varchar | เลขบัตรประชาชน 13 หลัก · เข้ารหัส · บังคับเมื่อ nationality\_type = thai | 1-1234-56789-01-2 |
@@ -618,7 +619,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | leave\_request\_id | int | FK → LEAVE\_REQUEST · NULL เมื่อเป็นไฟล์ของคำขอแก้เวลา **(แก้ 23 ธ.ค.)** · ลบใบลาแล้วลบตาม | 152 |
 | time\_correction\_id | int | FK → TIME\_CORRECTION · NULL เมื่อเป็นไฟล์ของใบลา · ลบคำขอแล้วลบตาม **(เพิ่ม 23 ธ.ค.)** | NULL |
 | early\_leave\_request\_id | int | FK → EARLY\_LEAVE\_REQUEST · NULL เมื่อเป็นไฟล์ของคำขออื่น · ลบคำขอแล้วลบตาม **(เพิ่ม 25 ธ.ค.)** | NULL |
-| file\_url | varchar | ที่เก็บไฟล์ · เข้ารหัสและจำกัดสิทธิ์ดู | …/medcert\_152.pdf |
+| file\_url | varchar | ที่เก็บไฟล์ · เข้ารหัสและจำกัดสิทธิ์ดู · 1 แถวต่อ 1 ไฟล์ คำขอหนึ่งมีได้สูงสุด 5 แถว **(แก้ 25 ธ.ค.)** | …/medcert\_152.pdf |
 | uploaded\_at | timestamp | เวลาอัปโหลด · DEFAULT now() | 2027-03-11 10:00 |
 
 #### APPROVAL\_LOG · หมวด D
@@ -672,6 +673,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | --- | --- | --- | --- |
 | asset\_id | int | PRIMARY KEY | 42 |
 | asset\_code | varchar | UNIQUE · เลขประจำทรัพย์สิน ใช้สร้าง QR | AST-0042 |
+| serial\_number | varchar(100) NULL | หมายเลขเครื่องจากผู้ผลิต (S/N) **(เพิ่ม 25 ธ.ค.)** | SN-TEST-0001 |
 | company\_id | int | FK → COMPANY | 1 |
 | holder\_id | int | FK → EMPLOYEE · ผู้ถือครอง · NULL = อยู่คลัง | 23 |
 | name | varchar | ชื่อทรัพย์สิน | MacBook Pro 14 |
@@ -927,6 +929,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - เพิ่ม (25 ธ.ค.): ผู้ใช้สั่งให้ผู้ยื่นแก้คำขอของตนเองได้ก่อนอนุมัติขั้นแรก และแนบรูปในคำขอออกก่อนเวลาได้ LEAVE\_REQUEST, TIME\_CORRECTION และ EARLY\_LEAVE\_REQUEST เพิ่ม `edited_at` · ATTACHMENT เพิ่ม `early_leave_request_id` (ไม่มีตารางใหม่) · migration `2026_12_25_100000_add_request_edit_and_early_leave_attachment` (test-plan RE, LE)
 - เพิ่ม (25 ธ.ค.): ผู้ใช้สั่งให้ Super admin ตั้งผู้อนุมัติและลำดับขั้นของคำขอแต่ละประเภทได้ เพิ่มตาราง APPROVAL\_FLOW ในหมวด D (รวมเป็น 44 ตาราง) · LEAVE\_REQUEST, TIME\_CORRECTION, EARLY\_LEAVE\_REQUEST, ASSET\_REQUEST และ RESIGNATION\_REQUEST เพิ่ม `step_approvals` · ตอบข้อ B4 เฉพาะผู้อนุมัติคำขอ (ADR-0009) · migration `2026_12_25_110000_create_approval_flows_table` (test-plan AF1–AF12)
 - เพิ่ม (25 ธ.ค.): ผู้ใช้สั่งให้ปิดไม่ส่งแจ้งเตือนให้บางคนได้แยกตามเหตุการณ์ NOTIFICATION\_SETTING เพิ่ม `excluded_user_ids` (json NULL · ไม่มีตารางใหม่) · migration `2026_12_25_120000_add_excluded_user_ids_to_notification_settings` (ADR-0008 · test-plan NT16–NT20)
+- เพิ่ม (25 ธ.ค.): ต่อช่องที่หน้าจอมีอยู่แล้วให้ครบ ASSET เพิ่ม `serial_number` (varchar 100 NULL · test-plan SN1–SN2) และ EMPLOYEE\_PROFILE เพิ่ม `university_name` (varchar 150 NULL · test-plan UN1) · ATTACHMENT เก็บได้สูงสุด 5 แถวต่อคำขอโดยไม่เปลี่ยน schema (test-plan MF1–MF8) · ไม่มีตารางใหม่ · migration `2026_12_25_130000_add_serial_number_to_assets` และ `2026_12_25_130100_add_university_name_to_employee_profiles`
 
 ภาพรายหมวด A–E ในเอกสารต้นฉบับอัปเดตเป็น 32 ตารางแล้ว (3 ธ.ค.) เหลือภาพรวมทั้งระบบที่ยังเป็นฉบับ 29 ตาราง
 

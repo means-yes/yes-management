@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class CorrectionEvidence
 {
-    /** กติกาของไฟล์รูป ใช้คู่กับ required หรือ nullable */
+    /** กติกาของรูปแต่ละรูป (ตรวจผ่าน AttachmentInput) */
     public const RULES = ['file', 'mimes:jpg,jpeg,png', 'max:5120'];
 
     public const MESSAGES = [

@@ -31,6 +31,8 @@ class ProbationResource extends JsonResource
                 'company' => $employee->org?->company?->label(),
                 'team' => $employee->org?->team?->name,
                 'position' => $employee->org?->position?->name,
+                // ทรัพย์สินที่ต้องรับคืนเมื่อไม่ผ่านทดลองงาน
+                'held_assets' => $employee->heldAssetList(),
             ],
             'period_id' => $this->period_id,
             'stage' => $this->stage,

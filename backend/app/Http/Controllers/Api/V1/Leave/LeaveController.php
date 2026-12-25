@@ -11,6 +11,7 @@ use App\Models\LeaveRequest;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Approvals\ApprovalSteps;
+use App\Support\AttachmentInput;
 use App\Support\Leave\LeaveService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -26,7 +27,7 @@ class LeaveController extends Controller
 {
     private const RELATIONS = ['leaveType', 'attachments', 'employee.employment', 'employee.org'];
 
-    /** กติกาของไฟล์แนบ ใช้คู่กับ required หรือ nullable */
+    /** กติกาของไฟล์แนบแต่ละไฟล์ (ตรวจผ่าน AttachmentInput) */
     private const FILE_RULES = ['file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'];
 
     public function mine(Request $request): array
@@ -70,7 +71,7 @@ class LeaveController extends Controller
     public function store(Request $request): JsonResponse
     {
         // total_days และ leave_type_name ที่หน้าจอส่งมาไม่ถูกใช้ เพราะ Backend คำนวณเอง
-        $data = $request->validate([
+        $data = AttachmentInput::validate($request, 'medical_cert', self::FILE_RULES, false, [
             'leave_type_id' => ['required', 'integer', 'exists:leave_types,id'],
             'period' => ['required', Rule::in(LeaveRequest::PERIODS)],
             'start_date' => ['required', 'date_format:Y-m-d'],
@@ -79,7 +80,6 @@ class LeaveController extends Controller
             'start_time' => ['nullable', 'required_if:period,hourly', 'date_format:H:i'],
             'end_time' => ['nullable', 'required_if:period,hourly', 'date_format:H:i'],
             'reason' => ['required', 'string', 'max:1000'],
-            'medical_cert' => ['nullable', ...self::FILE_RULES],
             // ลาครึ่งวันกลับไม่ทัน: ใบครึ่งวันเดิมที่ใบเต็มวันนี้ยื่นแทน
             'replaces_leave_id' => ['nullable', 'integer'],
             'period_change_reason' => ['nullable', 'required_with:replaces_leave_id', 'string', 'max:1000'],
@@ -103,7 +103,7 @@ class LeaveController extends Controller
         }
         $data['end_date'] ??= $data['start_date'];
 
-        $leave = LeaveService::submit($this->employeeOf($request->user()), $data, $request->file('medical_cert'));
+        $leave = LeaveService::submit($this->employeeOf($request->user()), $data, $data['medical_cert']);
 
         return response()->json([
             'data' => $this->item($leave->load(self::RELATIONS)),
@@ -129,15 +129,14 @@ class LeaveController extends Controller
     public function edit(Request $request, int $leave): array
     {
         $target = $this->findOwn($request, $leave);
-        $data = $request->validate([
+        $data = AttachmentInput::validate($request, 'medical_cert', self::FILE_RULES, false, [
             'reason' => ['required', 'string', 'max:1000'],
-            'medical_cert' => ['nullable', ...self::FILE_RULES],
         ], [
             'reason.required' => 'กรุณาระบุเหตุผลการลา',
             'reason.max' => 'เหตุผลยาวได้ไม่เกิน 1000 ตัวอักษร',
         ] + $this->fileMessages($target));
 
-        LeaveService::edit($target, $data['reason'], $request->file('medical_cert'));
+        LeaveService::edit($target, $data['reason'], $data['medical_cert']);
 
         return ['data' => $this->item($target->fresh(self::RELATIONS)), 'message' => 'แก้ไขใบลาเรียบร้อยแล้ว'];
     }
@@ -146,9 +145,9 @@ class LeaveController extends Controller
     public function attach(Request $request, int $leave): array
     {
         $target = $this->findOwn($request, $leave);
-        $request->validate(['medical_cert' => ['required', ...self::FILE_RULES]], $this->fileMessages($target));
+        $data = AttachmentInput::validate($request, 'medical_cert', self::FILE_RULES, true, [], $this->fileMessages($target));
 
-        LeaveService::attachCertificate($target, $request->file('medical_cert'));
+        LeaveService::attachCertificate($target, $data['medical_cert']);
 
         return ['data' => $this->item($target->fresh(self::RELATIONS)),
             'message' => $target->usesMedicalCertificate() ? 'แนบใบรับรองแพทย์เรียบร้อยแล้ว' : 'แนบไฟล์เรียบร้อยแล้ว'];

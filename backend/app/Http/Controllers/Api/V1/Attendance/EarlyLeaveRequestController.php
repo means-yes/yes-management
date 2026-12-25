@@ -10,6 +10,7 @@ use App\Models\Attachment;
 use App\Models\EarlyLeaveRequest;
 use App\Support\Approvals\ApprovalSteps;
 use App\Support\AttachmentFiles;
+use App\Support\AttachmentInput;
 use App\Support\Attendance\CorrectionEvidence;
 use App\Support\Attendance\EarlyLeaveService;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,7 +44,7 @@ class EarlyLeaveRequestController extends Controller
     {
         $data = $this->validated($request, ['work_date' => ['required', 'date_format:Y-m-d']]);
 
-        $row = EarlyLeaveService::request($request->user(), $data['work_date'], $data['leave_time'], $data['reason'], $request->file('evidence'));
+        $row = EarlyLeaveService::request($request->user(), $data['work_date'], $data['leave_time'], $data['reason'], $data['evidence']);
 
         return (new EarlyLeaveRequestResource($row->load('attachments')))
             ->additional(['message' => 'ส่งคำขอออกก่อนเวลาแล้ว รอการอนุมัติ'])
@@ -59,7 +60,7 @@ class EarlyLeaveRequestController extends Controller
         }
         $data = $this->validated($request);
 
-        $row = EarlyLeaveService::edit($request->user(), $earlyLeave, $data['leave_time'], $data['reason'], $request->file('evidence'));
+        $row = EarlyLeaveService::edit($request->user(), $earlyLeave, $data['leave_time'], $data['reason'], $data['evidence']);
 
         return (new EarlyLeaveRequestResource($row->load('attachments')))
             ->additional(['message' => 'แก้ไขคำขอออกก่อนเวลาแล้ว']);
@@ -68,10 +69,9 @@ class EarlyLeaveRequestController extends Controller
     /** กติกาของช่องที่ยื่นและแก้ไขใช้ร่วมกัน · รูปไม่บังคับ ส่งแบบ multipart/form-data */
     private function validated(Request $request, array $extra = []): array
     {
-        $data = $request->validate($extra + [
+        $data = AttachmentInput::validate($request, 'evidence', CorrectionEvidence::RULES, false, $extra + [
             'leave_time' => ['required', 'date_format:H:i'],
             'reason' => ['required', 'string', 'max:1000'],
-            'evidence' => ['nullable', ...CorrectionEvidence::RULES],
         ], [
             'work_date.required' => 'กรุณาเลือกวันที่ที่ต้องการออกก่อนเวลา',
             'work_date.date_format' => 'วันที่ต้องเป็นรูปแบบ YYYY-MM-DD',

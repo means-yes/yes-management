@@ -72,7 +72,7 @@ class EmployeeDetailResource extends JsonResource
             ] : null,
             'profile' => $profile ? [
                 ...$profile->only(['nationality_type', 'nationality', 'title_prefix', 'first_name_th', 'last_name_th', 'first_name_en',
-                    'last_name_en', 'nickname_th', 'nickname_en', 'gender']),
+                    'last_name_en', 'nickname_th', 'nickname_en', 'university_name', 'gender']),
                 // ชื่อเพศสำหรับหน้าโปรไฟล์ของตนเอง (Employee และ Lead เรียก GET /employees/options ไม่ได้)
                 'gender_label' => EmployeeOptions::label(EmployeeOptions::GENDERS, $profile->gender),
                 'birth_date' => $profile->birth_date?->format('Y-m-d'),
@@ -147,6 +147,8 @@ class EmployeeDetailResource extends JsonResource
                 'work_in_time' => $employment ? substr($employment->work_in_time, 0, 5) : null,
                 'work_out_time' => $employment ? substr($employment->work_out_time, 0, 5) : null,
             ],
+            // ทรัพย์สินที่ถือครองอยู่ (Feature 10) ให้หน้ารายละเอียดและหน้าต่างลาออกเตือนรับคืน
+            'held_assets' => $this->heldAssetList(),
             'periods' => $this->periods->map(fn ($period) => [
                 'id' => $period->id,
                 'company_label' => $period->company?->label(),
