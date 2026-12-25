@@ -9,10 +9,33 @@ import {
 import { canAccessAdminView } from '../config/navigation.js'
 import { AuthContext } from './authContextValue.js'
 
+const VIEW_MODE_STORAGE_KEY = 'yes.viewMode'
+
+function readSavedViewMode() {
+  try {
+    const saved = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY)
+    return saved === 'admin' || saved === 'personal' ? saved : null
+  } catch {
+    return null
+  }
+}
+
+function writeSavedViewMode(mode) {
+  try {
+    if (mode === 'admin' || mode === 'personal') {
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, mode)
+    } else {
+      window.localStorage.removeItem(VIEW_MODE_STORAGE_KEY)
+    }
+  } catch {
+    // ละเว้นกรณีเบราว์เซอร์ปิด localStorage (เช่น โหมดส่วนตัวบางแบบ)
+  }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [viewMode, setViewModeState] = useState('personal')
+  const [viewMode, setViewModeState] = useState(() => readSavedViewMode() || 'personal')
 
   const refreshUser = useCallback(async () => {
     try {
@@ -21,11 +44,13 @@ export function AuthProvider({ children }) {
       setUser(nextUser)
       if (!canAccessAdminView(nextUser?.role)) {
         setViewModeState('personal')
+        writeSavedViewMode('personal')
       }
       return nextUser
     } catch {
       setUser(null)
       setViewModeState('personal')
+      writeSavedViewMode(null)
       return null
     } finally {
       setLoading(false)
@@ -39,12 +64,21 @@ export function AuthProvider({ children }) {
         if (cancelled) return
         const nextUser = response?.data ?? response ?? null
         setUser(nextUser)
-        setViewModeState(canAccessAdminView(nextUser?.role) ? 'admin' : 'personal')
+        if (!canAccessAdminView(nextUser?.role)) {
+          setViewModeState('personal')
+          writeSavedViewMode('personal')
+          return
+        }
+        const saved = readSavedViewMode()
+        const nextMode = saved ?? 'admin'
+        setViewModeState(nextMode)
+        writeSavedViewMode(nextMode)
       })
       .catch(() => {
         if (cancelled) return
         setUser(null)
         setViewModeState('personal')
+        writeSavedViewMode(null)
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -60,11 +94,9 @@ export function AuthProvider({ children }) {
 
   const setViewMode = useCallback(
     (nextMode) => {
-      if (nextMode === 'admin' && !canSwitchView) {
-        setViewModeState('personal')
-        return
-      }
-      setViewModeState(nextMode === 'admin' ? 'admin' : 'personal')
+      const resolved = nextMode === 'admin' && canSwitchView ? 'admin' : 'personal'
+      setViewModeState(resolved)
+      writeSavedViewMode(resolved)
     },
     [canSwitchView],
   )
@@ -72,8 +104,10 @@ export function AuthProvider({ children }) {
   const login = useCallback(async ({ email, password, remember = false }) => {
     const response = await loginApi({ email, password, remember })
     const nextUser = response?.data ?? response ?? null
+    const nextMode = canAccessAdminView(nextUser?.role) ? 'admin' : 'personal'
     setUser(nextUser)
-    setViewModeState(canAccessAdminView(nextUser?.role) ? 'admin' : 'personal')
+    setViewModeState(nextMode)
+    writeSavedViewMode(nextMode)
     return nextUser
   }, [])
 
@@ -83,6 +117,7 @@ export function AuthProvider({ children }) {
     } finally {
       setUser(null)
       setViewModeState('personal')
+      writeSavedViewMode(null)
     }
   }, [])
 
@@ -92,6 +127,7 @@ export function AuthProvider({ children }) {
     setUser(nextUser)
     if (!canAccessAdminView(nextUser?.role)) {
       setViewModeState('personal')
+      writeSavedViewMode('personal')
     }
   }, [])
 

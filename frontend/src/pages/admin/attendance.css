@@ -1991,24 +1991,6 @@
   transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.ci-circle-btn::before {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border-radius: 50%;
-  pointer-events: none;
-  border: 1.5px solid transparent;
-  border-top-color: color-mix(in srgb, var(--text-inverse) 32%, transparent);
-  border-bottom-color: color-mix(in srgb, var(--text-primary) 16%, transparent);
-  opacity: 0.9;
-  transition: opacity 0.14s ease;
-}
-
-.ci-circle-btn:active:not(:disabled)::before,
-.ci-circle-btn.is-pressing::before {
-  opacity: 0;
-}
-
 .ci-circle-btn:not(.mode-out):not(.mode-done):not(.mode-lock):not(.mode-absent):not(.mode-leave):not(.mode-holiday) {
   background:
     radial-gradient(circle at 50% 22%, color-mix(in srgb, var(--text-inverse) 26%, transparent) 0%, transparent 52%),
@@ -2021,12 +2003,12 @@
     0 0 32px color-mix(in srgb, var(--color-primary) 34%, transparent);
 }
 
-.ci-circle-btn:hover:not(:disabled) {
+.ci-circle-btn:hover:not(:disabled):not(.is-pressing) {
   transform: scale(1.025);
   box-shadow: 0 0 38px color-mix(in srgb, var(--color-primary) 42%, transparent);
 }
 
-.ci-circle-btn:hover:not(:disabled):not(.mode-out):not(.mode-done):not(.mode-lock):not(.mode-absent):not(.mode-leave):not(.mode-holiday) {
+.ci-circle-btn:hover:not(:disabled):not(.is-pressing):not(.mode-out):not(.mode-done):not(.mode-lock):not(.mode-absent):not(.mode-leave):not(.mode-holiday) {
   box-shadow:
     inset 0 6px 0 color-mix(in srgb, var(--text-inverse) 28%, transparent),
     inset 0 12px 20px color-mix(in srgb, var(--text-inverse) 22%, transparent),
@@ -2109,7 +2091,7 @@
     0 0 30px color-mix(in srgb, var(--color-warning) 42%, transparent);
 }
 
-.ci-circle-btn.mode-out:hover:not(:disabled) {
+.ci-circle-btn.mode-out:hover:not(:disabled):not(.is-pressing) {
   box-shadow:
     inset 0 6px 0 color-mix(in srgb, var(--text-inverse) 34%, transparent),
     inset 0 12px 20px color-mix(in srgb, var(--text-inverse) 26%, transparent),
@@ -2130,63 +2112,77 @@
     0 0 22px color-mix(in srgb, var(--color-warning) 28%, transparent);
 }
 
-.ci-circle-btn.mode-done {
+[data-theme='dark'] .ci-circle-btn.mode-out {
   background:
-    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--text-inverse) 34%, transparent) 0%, transparent 58%),
-    var(--color-success-bg);
+    radial-gradient(circle at 50% 22%, color-mix(in srgb, var(--text-inverse) 24%, transparent) 0%, transparent 52%),
+    linear-gradient(180deg, color-mix(in srgb, var(--color-warning) 90%, var(--text-inverse)) 0%, var(--gauge-warning) 50%, color-mix(in srgb, var(--gauge-warning) 78%, var(--bg-dark-banner) 22%) 100%);
+  border-color: color-mix(in srgb, var(--color-warning) 28%, var(--bg-card));
+  color: var(--text-inverse);
+  box-shadow:
+    inset 0 6px 0 color-mix(in srgb, var(--text-inverse) 24%, transparent),
+    inset 0 12px 18px color-mix(in srgb, var(--text-inverse) 16%, transparent),
+    inset 0 -9px 0 color-mix(in srgb, var(--gauge-warning) 58%, var(--bg-dark-banner) 32%),
+    inset 0 -16px 24px color-mix(in srgb, var(--bg-dark-banner) 24%, transparent),
+    0 0 32px color-mix(in srgb, var(--color-warning) 34%, transparent);
+}
+
+[data-theme='dark'] .ci-circle-btn.mode-out:hover:not(:disabled):not(.is-pressing) {
+  box-shadow:
+    inset 0 6px 0 color-mix(in srgb, var(--text-inverse) 28%, transparent),
+    inset 0 12px 20px color-mix(in srgb, var(--text-inverse) 20%, transparent),
+    inset 0 -9px 0 color-mix(in srgb, var(--gauge-warning) 54%, var(--bg-dark-banner) 28%),
+    inset 0 -16px 24px color-mix(in srgb, var(--bg-dark-banner) 20%, transparent),
+    0 0 38px color-mix(in srgb, var(--color-warning) 44%, transparent);
+}
+
+[data-theme='dark'] .ci-circle-btn.mode-out:active:not(:disabled),
+[data-theme='dark'] .ci-circle-btn.mode-out.is-pressing {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gauge-warning) 74%, var(--bg-dark-banner) 26%) 0%, var(--gauge-warning) 64%, color-mix(in srgb, var(--color-warning) 86%, var(--text-inverse)) 100%);
+  box-shadow:
+    inset 0 10px 0 color-mix(in srgb, var(--gauge-warning) 56%, var(--bg-dark-banner) 44%),
+    inset 0 16px 26px color-mix(in srgb, var(--bg-dark-banner) 36%, transparent),
+    inset 0 0 14px color-mix(in srgb, var(--bg-dark-banner) 22%, transparent),
+    inset 0 -6px 0 color-mix(in srgb, var(--text-inverse) 18%, transparent),
+    0 0 22px color-mix(in srgb, var(--color-warning) 24%, transparent);
+}
+
+.ci-circle-btn.mode-done {
+  background: var(--color-success-bg);
   border-color: var(--color-success-border);
   color: var(--hm-ok-full-text);
-  box-shadow:
-    inset 0 5px 10px color-mix(in srgb, var(--text-inverse) 38%, transparent),
-    inset 0 -8px 14px color-mix(in srgb, var(--hm-ok-full-text) 14%, transparent);
+  box-shadow: none;
   cursor: default;
 }
 
 .ci-circle-btn.mode-absent {
-  background:
-    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--text-inverse) 34%, transparent) 0%, transparent 58%),
-    var(--color-danger-bg);
+  background: var(--color-danger-bg);
   border-color: var(--color-danger-border);
   color: var(--hm-bad-text);
-  box-shadow:
-    inset 0 5px 10px color-mix(in srgb, var(--text-inverse) 38%, transparent),
-    inset 0 -8px 14px color-mix(in srgb, var(--hm-bad-text) 14%, transparent);
+  box-shadow: none;
   cursor: default;
 }
 
 .ci-circle-btn.mode-leave {
-  background:
-    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--text-inverse) 34%, transparent) 0%, transparent 58%),
-    var(--hm-leave-end);
+  background: var(--hm-leave-end);
   border-color: var(--hm-leave-border);
   color: var(--hm-leave-text);
-  box-shadow:
-    inset 0 5px 10px color-mix(in srgb, var(--text-inverse) 38%, transparent),
-    inset 0 -8px 14px color-mix(in srgb, var(--hm-leave-text) 14%, transparent);
+  box-shadow: none;
   cursor: default;
 }
 
 .ci-circle-btn.mode-holiday {
-  background:
-    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--text-inverse) 34%, transparent) 0%, transparent 58%),
-    var(--color-purple-bg);
+  background: var(--color-purple-bg);
   border-color: color-mix(in srgb, var(--color-purple) 28%, var(--bg-card));
   color: var(--color-purple);
-  box-shadow:
-    inset 0 5px 10px color-mix(in srgb, var(--text-inverse) 38%, transparent),
-    inset 0 -8px 14px color-mix(in srgb, var(--color-purple) 14%, transparent);
+  box-shadow: none;
   cursor: default;
 }
 
 .ci-circle-btn.mode-lock {
-  background:
-    radial-gradient(circle at 50% 24%, color-mix(in srgb, var(--text-inverse) 28%, transparent) 0%, transparent 58%),
-    var(--bg-subtle);
+  background: var(--bg-subtle);
   border-color: var(--border-color);
   color: var(--text-muted);
-  box-shadow:
-    inset 0 5px 10px color-mix(in srgb, var(--text-inverse) 32%, transparent),
-    inset 0 -8px 14px color-mix(in srgb, var(--text-primary) 10%, transparent);
+  box-shadow: none;
   cursor: not-allowed;
 }
 
@@ -2525,6 +2521,12 @@
   color: var(--text-inverse);
 }
 
+[data-theme='dark'] .att-btn--checkout,
+[data-theme='dark'] .att-btn--checkout:hover:not(:disabled) {
+  color: var(--text-inverse);
+  font-weight: 700;
+}
+
 .att-btn--checkout:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-warning) 28%, transparent);
@@ -2586,6 +2588,34 @@
   font-size: var(--text-sm);
   color: var(--text-primary);
   overflow-wrap: anywhere;
+}
+
+.att-detail-row .apr-leave-section__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.att-detail-row .apr-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 160px;
+  height: 160px;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.att-detail-row .apr-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 @media (max-width: 767px) {
