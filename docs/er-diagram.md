@@ -730,6 +730,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | lead\_time | int | ส่งล่วงหน้า (วัน) ใช้กับ birthday เท่านั้น · event อื่นเป็น NULL และอ่านจาก SYSTEM\_SETTING | 2 |
 | enabled | boolean | เปิด / ปิด · DEFAULT true | true |
 | channels | json | ช่องทางที่ส่ง · email / slack **(เพิ่ม 24 ธ.ค.)** | ["email"] |
+| excluded\_user\_ids | json | บัญชีที่ปิดไม่ส่งเหตุการณ์นี้ให้ (id ของ USER\_ACCOUNT) · NULL = ไม่มี · ไม่มีผลกับข้อความเข้าช่อง Slack ของบริษัท **(เพิ่ม 25 ธ.ค.)** | [12, 15] |
 
 #### NOTIFICATION\_CHANNEL · หมวด E **(เพิ่ม 24 ธ.ค.)**
 
@@ -925,6 +926,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - เพิ่ม (24 ธ.ค.): ผู้ใช้สั่งให้คำขอแก้เวลาอนุมัติ 3 ขั้น หัวหน้าทีม → HR / Admin → Super admin และขอเหตุผลเพิ่มได้ TIME\_CORRECTION เพิ่ม `reason_edit_count`, `approval_step`, `lead_approver_id`, `lead_approved_at`, `hr_approver_id`, `hr_approved_at` และสถานะ `need_reason` (ไม่มีตารางใหม่) · ไม่แตะข้อเสนอ จ.1 ข้อ A2 · migration `2026_12_24_100000_add_approval_steps_to_time_corrections` (test-plan TF1–TF9)
 - เพิ่ม (25 ธ.ค.): ผู้ใช้สั่งให้ผู้ยื่นแก้คำขอของตนเองได้ก่อนอนุมัติขั้นแรก และแนบรูปในคำขอออกก่อนเวลาได้ LEAVE\_REQUEST, TIME\_CORRECTION และ EARLY\_LEAVE\_REQUEST เพิ่ม `edited_at` · ATTACHMENT เพิ่ม `early_leave_request_id` (ไม่มีตารางใหม่) · migration `2026_12_25_100000_add_request_edit_and_early_leave_attachment` (test-plan RE, LE)
 - เพิ่ม (25 ธ.ค.): ผู้ใช้สั่งให้ Super admin ตั้งผู้อนุมัติและลำดับขั้นของคำขอแต่ละประเภทได้ เพิ่มตาราง APPROVAL\_FLOW ในหมวด D (รวมเป็น 44 ตาราง) · LEAVE\_REQUEST, TIME\_CORRECTION, EARLY\_LEAVE\_REQUEST, ASSET\_REQUEST และ RESIGNATION\_REQUEST เพิ่ม `step_approvals` · ตอบข้อ B4 เฉพาะผู้อนุมัติคำขอ (ADR-0009) · migration `2026_12_25_110000_create_approval_flows_table` (test-plan AF1–AF12)
+- เพิ่ม (25 ธ.ค.): ผู้ใช้สั่งให้ปิดไม่ส่งแจ้งเตือนให้บางคนได้แยกตามเหตุการณ์ NOTIFICATION\_SETTING เพิ่ม `excluded_user_ids` (json NULL · ไม่มีตารางใหม่) · migration `2026_12_25_120000_add_excluded_user_ids_to_notification_settings` (ADR-0008 · test-plan NT16–NT20)
 
 ภาพรายหมวด A–E ในเอกสารต้นฉบับอัปเดตเป็น 32 ตารางแล้ว (3 ธ.ค.) เหลือภาพรวมทั้งระบบที่ยังเป็นฉบับ 29 ตาราง
 

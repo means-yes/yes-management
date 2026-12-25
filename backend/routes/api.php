@@ -358,6 +358,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('/notifications/{notification}', [NotificationController::class, 'show'])->whereNumber('notification')->name('notifications.show');
         Route::get('/notification-settings/{company}', [NotificationSettingController::class, 'show'])->whereNumber('company')->name('notification-settings.show');
+        Route::get('/notification-settings/{company}/recipients', [NotificationSettingController::class, 'recipients'])->whereNumber('company')->name('notification-settings.recipients');
         Route::put('/notification-settings/{company}/{event}', [NotificationSettingController::class, 'update'])
             ->whereNumber('company')->whereIn('event', NotificationSetting::events())->name('notification-settings.update');
     });
