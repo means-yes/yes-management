@@ -26,6 +26,9 @@ const LIVE_POSITION_MAX_AGE_MS = 30000
 const LIVE_POSITION_MAX_ACCURACY_M = 50
 // รหัสหลัง toMappedError ของ OUTSIDE_NETWORK จาก Backend
 const WIFI_ERROR_CODE = 'INVALID_OFFICE_IP'
+// ต้องนานกว่า keepalive_timeout ของ NGINX (3 วินาที) ให้การเชื่อมต่อเดิมบน 4G/5G ถูกปิดก่อน รอบถัดไปจึงต่อใหม่ผ่าน Wi-Fi
+// ถ้าสั้นกว่า การตรวจซ้ำจะยืดอายุการเชื่อมต่อเดิมและได้ IP เดิมตลอด · ใช้เป็นเวลาของเส้นขอบนับถอยหลังบนปุ่มด้วย
+const WIFI_RECHECK_MS = 5000
 
 /** 'HH:MM' หรือ 'HH:MM:SS' → วินาทีนับจากเที่ยงคืน · ใช้เทียบกับนาฬิกาเซิร์ฟเวอร์เพื่อเปิดปิดปุ่มตามกติกาบริษัท */
 function toSeconds(time) {
@@ -148,10 +151,15 @@ export default function CheckInCard({
     networkCheckLocations.every((loc) => loc.ip_match === false)
   // เช็คอินไม่ผ่านเพราะ Wi-Fi: ใช้ปุ่มทางลัดและ popup แทนกล่องแจ้งปัญหาสีแดง (ผู้ใช้สั่ง 24 ธ.ค. 2569)
   const wifiBlocked = needsNetworkCheck && actionError?.code === WIFI_ERROR_CODE
+  // ลำดับคำขอตรวจ Wi-Fi: คำขอเก่าที่ค้างบนเครือข่ายเดิมอาจตอบช้ากว่าคำขอใหม่ จึงไม่ให้ผลเก่าทับผลใหม่
+  const networkSeqRef = useRef({ sent: 0, applied: 0 })
   const recheckNetwork = useCallback(async () => {
+    const seq = ++networkSeqRef.current.sent
     setCheckingNetwork(true)
     try {
       const list = await getCheckinNetworkStatus()
+      if (seq < networkSeqRef.current.applied) return
+      networkSeqRef.current.applied = seq
       setNetworkLocations({ base: locations, list })
       // ต่อ Wi-Fi บริษัทแล้ว: ล้าง error Wi-Fi จากการกดเช็คอินครั้งก่อนและปิด popup
       if (!list.every((loc) => loc.ip_match === false)) {
@@ -161,15 +169,32 @@ export default function CheckInCard({
     } catch {
       // ตรวจไม่สำเร็จ (เช่น ยังไม่มีเน็ต) คงผลเดิมไว้ ผู้ใช้กดตรวจอีกครั้งได้
     } finally {
-      setCheckingNetwork(false)
+      if (seq === networkSeqRef.current.sent) setCheckingNetwork(false)
     }
   }, [locations])
   useEffect(() => {
     if (!needsNetworkCheck) return undefined
-    // เปลี่ยน Wi-Fi แล้วเครื่องมักหลุดและกลับมาออนไลน์ ตรวจใหม่ให้อัตโนมัติ
-    window.addEventListener('online', recheckNetwork)
-    return () => window.removeEventListener('online', recheckNetwork)
+    // ตรวจใหม่เมื่อเครื่องกลับมาออนไลน์ และเมื่อกลับเข้าแอป (เช่น ออกไปต่อ Wi-Fi ในหน้าตั้งค่าของเครื่อง · 25 ธ.ค. 2569)
+    const recheck = () => {
+      if (document.visibilityState === 'visible') recheckNetwork()
+    }
+    window.addEventListener('online', recheck)
+    document.addEventListener('visibilitychange', recheck)
+    return () => {
+      window.removeEventListener('online', recheck)
+      document.removeEventListener('visibilitychange', recheck)
+    }
   }, [needsNetworkCheck, recheckNetwork])
+  // ระหว่างมีแจ้งเตือน ตรวจซ้ำเป็นระยะ: สลับจาก 4G/5G เป็น Wi-Fi โดยไม่ออกจากแอปไม่เกิด event ใดเลย (25 ธ.ค. 2569)
+  // เริ่มนับใหม่เมื่อตรวจเสร็จหรือเปิด popup ให้ตรงกับเส้นขอบบนปุ่ม · คำขอที่ค้างไม่ตอบก็ยังตรวจรอบถัดไป
+  const wifiAlerting = offCompanyWifi || wifiBlocked
+  useEffect(() => {
+    if (!wifiAlerting) return undefined
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') recheckNetwork()
+    }, WIFI_RECHECK_MS)
+    return () => clearInterval(timer)
+  }, [wifiAlerting, checkingNetwork, showWifiPopup, recheckNetwork])
 
   const [gpsState, setGpsState] = useState(() => ({
     status: needsGpsCheck ? 'checking' : 'idle',
@@ -1004,11 +1029,20 @@ export default function CheckInCard({
                 </svg>
               </button>
             </div>
-            <p className="dialog-panel__description">{t('checkInCard.wifiNotConnectedBanner')}</p>
+            <div className="dialog-panel__description ci-wifi-guide">
+              <strong>{t('checkInCard.wifiNotConnectedBanner')}</strong>
+              <ol>
+                <li>{t('checkInCard.wifiStepConnect')}</li>
+                <li>{t('checkInCard.wifiStepWait')}</li>
+                <li>{t('checkInCard.wifiStepMobileData')}</li>
+              </ol>
+            </div>
             <div className="dialog-panel__actions">
+              {/* เส้นขอบนับถอยหลังแบบเดียวกับปุ่มยืนยันออกงาน · ปุ่มนี้กดได้ระหว่างนับ */}
               <button
                 type="button"
-                className="btn btn-primary"
+                className={`btn btn-primary ci-confirm-btn ${wifiAlerting && !checkingNetwork ? 'is-counting' : ''}`}
+                style={{ animationDuration: `${WIFI_RECHECK_MS}ms`, cursor: checkingNetwork ? undefined : 'pointer' }}
                 onClick={recheckNetwork}
                 disabled={checkingNetwork}
               >
