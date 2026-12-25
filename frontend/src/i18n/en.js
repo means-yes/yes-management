@@ -911,7 +911,6 @@ export default {
       today: 'Today',
       holidayChip: 'Holiday',
       myLeaveChip: 'My Leave',
-      teamChip: 'Team {count}',
       upcomingHolidays: 'Upcoming Company Holidays',
       teamModalTitle: 'Team on Leave — {date}',
       teamModalSub: '{count} request(s)',

@@ -11,6 +11,8 @@ use App\Models\LeaveQuota;
 use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Models\Probation;
+use App\Models\Role;
+use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -421,12 +423,27 @@ class LeaveRequestTest extends EmployeeTestCase
         $this->assignOrg('hr', ['team_id' => null]);
         $this->submit('hr', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-04'])->assertCreated();
 
-        $this->as('emp')->getJson('/api/v1/team/leaves?year=2027&month=3')->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.leave_type_name', 'พักร้อน')
-            ->assertJsonPath('data.0.start_date', '2027-03-02')
-            ->assertJsonPath('data.0.employee_id', $this->users['lead']->employee_id)
-            ->assertJsonMissingPath('data.0.reason');
+        // Employee และ Intern ได้แค่ข้อมูลสำหรับแสดงรูปโปรไฟล์ (25 ธ.ค. 2569 · Q21)
+        $this->users['intern'] = User::factory()->withRole(Role::INTERN)->forCompany($this->companyA)->create(['email' => 'intern@example.com']);
+        $this->prepare('intern');
+        foreach (['emp', 'intern'] as $key) {
+            $row = $this->as($key)->getJson('/api/v1/team/leaves?year=2027&month=3')->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.start_date', '2027-03-02')
+                ->assertJsonPath('data.0.employee_id', $this->users['lead']->employee_id)
+                ->json('data.0');
+            $this->assertEqualsCanonicalizing(['id', 'employee_id', 'start_date', 'end_date'], array_keys($row));
+        }
         $this->as('lead')->getJson('/api/v1/team/leaves')->assertJsonCount(0, 'data');
+
+        // Lead เห็นชื่อ ประเภท ช่วงเวลา และสถานะ แต่ไม่เห็นเหตุผล
+        $this->submit('emp', ['leave_type_id' => $this->types['ลาป่วย'], 'start_date' => '2027-03-08'])->assertCreated();
+        $this->as('lead')->getJson('/api/v1/team/leaves?year=2027&month=3')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.leave_type_name', 'ลาป่วย')
+            ->assertJsonPath('data.0.period', 'full')
+            ->assertJsonPath('data.0.status', 'pending')
+            ->assertJsonStructure(['data' => [['employee_label']]])
+            ->assertJsonMissingPath('data.0.reason');
     }
 }
