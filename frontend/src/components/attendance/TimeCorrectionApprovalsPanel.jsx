@@ -7,6 +7,7 @@ import AttachmentThumb from '../approvals/AttachmentThumb.jsx'
 import CorrectionStep from '../approvals/CorrectionStep.jsx'
 import RequestDetailModal, { RequestDetailSection } from '../approvals/RequestDetailModal.jsx'
 import RequestSummary from '../approvals/RequestSummary.jsx'
+import { CorrectionTimeLines } from '../approvals/RequestTimes.jsx'
 import { ConfirmDialog, DataTable, EmployeeAvatar, ErrorMessage, InternTag, SelectDropdown, StatusBadge, Toast } from '../common/index.js'
 
 const STATUS_VARIANTS = { pending: 'neutral', need_reason: 'purple', approved: 'success', rejected: 'danger' }
@@ -147,8 +148,9 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
           <RequestSummary
             title={t('approvals.types.time_correction')}
             highlight={formatDate(row.detail?.work_date)}
-            lines={timeCorrectionParts(row.detail, t).map((p) => p.text)}
-          />
+          >
+            <CorrectionTimeLines detail={row.detail} />
+          </RequestSummary>
         ),
       },
       { key: 'step', label: t('approvals.intern.colStep'), render: (row) => <CorrectionStep row={row} /> },

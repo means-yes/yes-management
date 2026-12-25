@@ -27,6 +27,7 @@ import InternLeaveApprovalsPanel from '../../components/leave/InternLeaveApprova
 import AttachmentThumb from '../../components/approvals/AttachmentThumb.jsx'
 import CorrectionStep from '../../components/approvals/CorrectionStep.jsx'
 import RequestSummary from '../../components/approvals/RequestSummary.jsx'
+import { CorrectionTimeLines, EarlyLeaveTimeLines } from '../../components/approvals/RequestTimes.jsx'
 import './approvals.css'
 
 // สีสถานะแยกจากสีประเภทคำขอ (ใบลา ส้ม · แก้เวลา น้ำเงิน · ออกก่อนเวลา เขียวอมฟ้า · ทรัพย์สิน น้ำตาล · ลาออก ชมพู)
@@ -789,8 +790,9 @@ export default function ApprovalsPage() {
             <RequestSummary
               title={typeLabel(r.type)}
               highlight={formatDate(d.work_date)}
-              lines={timeCorrectionParts(d, t).map((p) => p.text)}
-            />
+            >
+              <CorrectionTimeLines detail={d} />
+            </RequestSummary>
           )
         }
         // ออกก่อนเวลา ลาออก ทรัพย์สิน: เนื้อหาเดียวกับแท็บของประเภทนั้น
@@ -799,12 +801,10 @@ export default function ApprovalsPage() {
             <RequestSummary
               title={typeLabel(r.type)}
               highlight={formatDate(d.work_date)}
-              parts={[
-                t('earlyLeave.requestedAt', { time: displayTime(d.leave_time) }),
-                d.actual_check_out ? t('earlyLeave.actualAt', { time: d.actual_check_out }) : t('earlyLeave.notCheckedOut'),
-              ]}
               lines={[d.reason]}
-            />
+            >
+              <EarlyLeaveTimeLines leaveTime={displayTime(d.leave_time)} actualCheckOut={d.actual_check_out} />
+            </RequestSummary>
           )
         }
         if (r?.type === 'resignation') {

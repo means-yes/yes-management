@@ -6,6 +6,7 @@ import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate, formatDateTime } from '../../pages/attendanceFormat.js'
 import RequestDetailModal, { RequestDetailSection } from '../approvals/RequestDetailModal.jsx'
 import RequestSummary from '../approvals/RequestSummary.jsx'
+import { EarlyLeaveTimeLines } from '../approvals/RequestTimes.jsx'
 import { ConfirmDialog, DataTable, EmployeeAvatar, ErrorMessage, InternTag, SelectDropdown, StatusBadge, Toast } from '../common/index.js'
 
 const STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'danger' }
@@ -123,12 +124,10 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
           <RequestSummary
             title={t('approvals.types.early_leave')}
             highlight={formatDate(row.work_date)}
-            parts={[
-              t('earlyLeave.requestedAt', { time: row.leave_time }),
-              row.actual_check_out ? t('earlyLeave.actualAt', { time: row.actual_check_out }) : t('earlyLeave.notCheckedOut'),
-            ]}
             lines={[row.reason]}
-          />
+          >
+            <EarlyLeaveTimeLines leaveTime={row.leave_time} actualCheckOut={row.actual_check_out} />
+          </RequestSummary>
         ),
       },
       { key: 'status', label: t('attendance.statusLabel'), render: renderStatus },
