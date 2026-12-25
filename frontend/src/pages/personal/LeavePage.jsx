@@ -46,6 +46,8 @@ export default function LeavePage() {
   const [leaveTypes, setLeaveTypes] = useState([])
   const [holidays, setHolidays] = useState([])
   const [teamLeaves, setTeamLeaves] = useState([])
+  // HR ขึ้นไปได้ใบลาทั้งบริษัทสำหรับปฏิทิน แต่การเตือนลาซ้อนในฟอร์มใช้เฉพาะคนในทีม (25 ธ.ค. 2569)
+  const teammateLeaves = useMemo(() => teamLeaves.filter((leave) => leave.is_teammate !== false), [teamLeaves])
 
   const [myLeaves, setMyLeaves] = useState([])
   const [leavesMeta, setLeavesMeta] = useState({
@@ -375,7 +377,7 @@ export default function LeavePage() {
         leaveTypes={leaveTypes}
         quotas={quotas}
         holidays={holidays}
-        teamLeaves={teamLeaves}
+        teamLeaves={teammateLeaves}
         isProbation={isProbation}
         quotaYear={quotaPayload?.year ?? null}
         timeRules={leavesMeta.leave_time_rules ?? null}

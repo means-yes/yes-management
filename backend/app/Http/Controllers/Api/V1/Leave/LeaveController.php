@@ -175,19 +175,28 @@ class LeaveController extends Controller
         return ['data' => $this->item($target->fresh(self::RELATIONS)), 'message' => 'ยกเลิกคำขอใบลาเรียบร้อยแล้ว'];
     }
 
-    /** ปฏิทินการลาของเพื่อนร่วมทีม (ใช้ตรวจการลาซ้อนก่อนยื่น) */
+    /**
+     * ปฏิทินการลาในหน้าใบลา (ใช้ตรวจการลาซ้อนก่อนยื่นด้วย)
+     * HR และ Admin เห็นทั้งบริษัทของตน · Super admin เห็นทุกบริษัท · role อื่นเห็นเฉพาะทีมของตน (ผู้ใช้สั่ง 25 ธ.ค. 2569 · Q21, Q22)
+     */
     public function team(Request $request): array
     {
         $data = $request->validate([
             'year' => ['nullable', 'integer', 'between:2000,2100'],
             'month' => ['nullable', 'integer', 'between:1,12'],
         ]);
-        $employee = $this->employeeOf($request->user());
+        $actor = $request->user();
+        $employee = $this->employeeOf($actor);
         $teamIds = LeaveService::teamIdsOf($employee);
+        $companyWide = in_array($actor->roleCode(), [Role::SUPER_ADMIN, Role::ADMIN, Role::HR], true);
 
-        $leaves = $teamIds === [] ? collect() : LeaveRequest::with(['leaveType', 'employee.profile', 'employee.user'])
+        $leaves = ! $companyWide && $teamIds === [] ? collect() : LeaveRequest::with(['leaveType', 'employee.profile', 'employee.user', 'employee.org'])
             ->where('employee_id', '!=', $employee->id)
-            ->whereHas('employee.org', fn (Builder $q) => $q->whereIn('team_id', $teamIds))
+            ->when(
+                $companyWide,
+                fn (Builder $q) => $q->whereHas('employee', fn (Builder $e) => $e->visibleTo($actor)),
+                fn (Builder $q) => $q->whereHas('employee.org', fn (Builder $o) => $o->whereIn('team_id', $teamIds)),
+            )
             ->whereIn('status', LeaveRequest::ACTIVE_STATUSES)
             ->when(isset($data['year']), fn (Builder $q) => $q->where(fn (Builder $w) => $w
                 ->whereYear('start_date', $data['year'])->orWhereYear('end_date', $data['year'])))
@@ -201,7 +210,7 @@ class LeaveController extends Controller
 
         // Employee และ Intern เห็นแค่รูปโปรไฟล์ จึงไม่ส่งชื่อ ประเภทการลา ช่วงเวลา และสถานะ (ผู้ใช้สั่ง 25 ธ.ค. 2569 · Q21)
         // เกณฑ์ role เดียวกับ canViewTeamDetails ใน TeamLeaveCalendar.jsx
-        $withDetails = in_array($request->user()->roleCode(), [Role::SUPER_ADMIN, Role::ADMIN, Role::HR, Role::LEAD], true);
+        $withDetails = $companyWide || $actor->hasRole(Role::LEAD);
 
         return [
             'data' => $leaves->map(fn (LeaveRequest $l) => [
@@ -215,6 +224,8 @@ class LeaveController extends Controller
                     'leave_type_name' => $l->leaveType?->name,
                     'period' => $l->period,
                     'status' => $l->status,
+                    // ฟอร์มยื่นใบลาเตือนลาซ้อนเฉพาะคนในทีม ไม่ใช่ทั้งบริษัท
+                    'is_teammate' => in_array($l->employee->org?->team_id, $teamIds, true),
                 ] : []),
             ])->values()->all(),
             'meta' => ['server_date' => now()->toDateString()],
