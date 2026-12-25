@@ -1,4 +1,4 @@
-import { SelectDropdown } from '../common/index.js'
+import { MultiFilePicker, SelectDropdown } from '../common/index.js'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { formatDays } from '../../api/leaveQuota.js'
 import {
@@ -122,7 +122,7 @@ export default function LeaveRequestForm({
   const [startDate, setStartDate] = useState(initialValues?.start_date || '')
   const [endDate, setEndDate] = useState(initialValues?.end_date || initialValues?.start_date || '')
   const [reason, setReason] = useState(initialValues?.reason || '')
-  const [medicalFile, setMedicalFile] = useState(null)
+  const [medicalFiles, setMedicalFiles] = useState([])
   const [submitting, setSubmitting] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
   useBodyScrollLock(Boolean(successMsg))
@@ -285,7 +285,7 @@ export default function LeaveRequestForm({
 
     const certThreshold = Number(selectedType.require_medical_cert_days || 0)
     const certRequired = certThreshold > 0 && netDays >= certThreshold
-    const certOk = !certRequired || Boolean(medicalFile)
+    const certOk = !certRequired || medicalFiles.length > 0
     const probationBlocked = Boolean(isProbation && !selectedType.allow_during_probation)
 
     return {
@@ -316,7 +316,7 @@ export default function LeaveRequestForm({
     effectiveEndDate,
     holidaySet,
     teamLeaveDates,
-    medicalFile,
+    medicalFiles,
     isProbation,
   ])
 
@@ -364,7 +364,7 @@ export default function LeaveRequestForm({
 
     try {
       let payload
-      if (medicalFile) {
+      if (medicalFiles.length > 0) {
         const fd = new FormData()
         fd.append('leave_type_id', String(selectedType.id))
         fd.append('leave_type_name', selectedType.name)
@@ -377,7 +377,10 @@ export default function LeaveRequestForm({
         }
         fd.append('total_days', String(validation.netDays))
         fd.append('reason', reason.trim())
-        fd.append('medical_cert', medicalFile)
+        fd.append('medical_cert', medicalFiles[0])
+        if (medicalFiles.length > 1) {
+          for (const f of medicalFiles) fd.append('medical_certs[]', f)
+        }
         if (replacesLeaveId) {
           fd.append('replaces_leave_id', String(replacesLeaveId))
           fd.append('period_change_reason', periodChangeReason.trim())
@@ -403,7 +406,7 @@ export default function LeaveRequestForm({
       setSuccessMsg(res?.message || t('leave.form.submitSuccessFallback'))
       setReason('')
       setPeriodChangeReason('')
-      setMedicalFile(null)
+      setMedicalFiles([])
       if (typeof onSubmitted === 'function') {
         onSubmitted(res?.data || null)
       }
@@ -648,12 +651,12 @@ export default function LeaveRequestForm({
               {t('leave.form.medCertLabel')}{' '}
               {validation.certRequired && <span className="lq-req">{t('leave.form.medCertRequiredTag')}</span>}
             </label>
-            <input
+            <MultiFilePicker
               id={fileId}
-              type="file"
+              files={medicalFiles}
+              onChange={setMedicalFiles}
               accept=".pdf,.jpg,.jpeg,.png"
-              className="input-control lq-file-input"
-              onChange={(e) => setMedicalFile(e.target.files?.[0] || null)}
+              maxFiles={5}
               disabled={submitting}
             />
             {selectedType && selectedType.require_medical_cert_days > 0 && (

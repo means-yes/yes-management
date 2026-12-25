@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { useLang } from '../../contexts/languageContextValue.js'
+import Pagination from './Pagination.jsx'
 import LoadingState from './LoadingState.jsx'
 import './common.css'
 
@@ -105,33 +106,14 @@ export default function DataTable({
       </div>
 
       {pagination && pagination.totalPages > 1 && (
-        <div className="data-table__pagination">
-          <span>
-            {t('common.pageInfo', { page: pagination.page, totalPages: pagination.totalPages })}
-            {typeof pagination.total === 'number'
-              ? t('common.totalItems', { total: pagination.total })
-              : ''}
-          </span>
-
-          <div className="data-table__page-actions">
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={pagination.page <= 1 || loading}
-              onClick={() => pagination.onPageChange?.(pagination.page - 1)}
-            >
-              {t('common.previous')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={pagination.page >= pagination.totalPages || loading}
-              onClick={() => pagination.onPageChange?.(pagination.page + 1)}
-            >
-              {t('common.next')}
-            </button>
-          </div>
-        </div>
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          pageSize={pagination.pageSize}
+          disabled={loading}
+          onPageChange={pagination.onPageChange}
+        />
       )}
     </div>
   )

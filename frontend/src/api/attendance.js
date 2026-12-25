@@ -1159,11 +1159,20 @@ export async function editTimeCorrection(id, form) {
     mockMyCorrections = mockMyCorrections.map((c) => (c.id === updated.id ? updated : c))
     return { data: updated, message: 'บันทึกการแก้ไขคำขอแล้ว' }
   }
+  const fileList = Array.isArray(form.attachments)
+    ? form.attachments.filter(Boolean)
+    : form.attachment
+      ? [form.attachment]
+      : []
+  const primaryFile = fileList[0] || null
   const body = new FormData()
   if (form.requested_in_time) body.append('new_check_in', form.requested_in_time)
   if (form.requested_out_time) body.append('new_check_out', form.requested_out_time)
   body.append('reason', correctionReasonText(form.reason_category, form.reason_detail))
-  if (form.attachment) body.append('evidence', form.attachment)
+  if (primaryFile) body.append('evidence', primaryFile)
+  if (fileList.length > 1) {
+    for (const f of fileList) body.append('evidences[]', f)
+  }
   try {
     const res = await api.post(`/v1/time-corrections/${Number(id)}/edit`, body)
     return { data: mapCorrection(res.data), message: res.message }
@@ -1173,6 +1182,12 @@ export async function editTimeCorrection(id, form) {
 }
 
 export async function createTimeCorrection(payload) {
+  const fileList = Array.isArray(payload.attachments)
+    ? payload.attachments.filter(Boolean)
+    : payload.attachment
+      ? [payload.attachment]
+      : []
+  const primaryFile = fileList[0] || null
   if (isDevMockEnabled) {
     await delay(180)
     const duplicate = mockMyCorrections.find(
@@ -1200,7 +1215,7 @@ export async function createTimeCorrection(payload) {
       reason_detail: payload.reason_detail,
       status: 'pending',
       approver_comment: null,
-      attachments: payload.attachment ? [{ id: Date.now(), name: payload.attachment.name }] : [],
+      attachments: fileList.map((f, i) => ({ id: Date.now() + i, name: f.name })),
     }
     mockMyCorrections = [created, ...mockMyCorrections]
     return {
@@ -1211,13 +1226,16 @@ export async function createTimeCorrection(payload) {
   try {
     const reasonText = correctionReasonText(payload.reason_category, payload.reason_detail)
     let body
-    if (payload.attachment) {
+    if (primaryFile) {
       body = new FormData()
       body.append('work_date', payload.work_date)
       if (payload.requested_in_time) body.append('new_check_in', payload.requested_in_time)
       if (payload.requested_out_time) body.append('new_check_out', payload.requested_out_time)
       body.append('reason', reasonText)
-      body.append('evidence', payload.attachment)
+      body.append('evidence', primaryFile)
+      if (fileList.length > 1) {
+        for (const f of fileList) body.append('evidences[]', f)
+      }
     } else {
       body = {
         work_date: payload.work_date,

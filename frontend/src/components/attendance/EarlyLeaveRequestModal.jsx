@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { evidenceErrorKey, toMappedError } from '../../api/attendance.js'
+import { toMappedError } from '../../api/attendance.js'
 import { createEarlyLeaveRequest, editEarlyLeaveRequest } from '../../api/earlyLeave.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
-import { DateInput, FormField } from '../common/index.js'
+import { DateInput, FormField, MultiFilePicker } from '../common/index.js'
 import '../leave/leave-quota.css'
 
 /**
@@ -24,12 +24,12 @@ export default function EarlyLeaveRequestModal({ open, request = null, defaultDa
   const previousFocusRef = useRef(null)
 
   const isEdit = Boolean(request)
-  const currentFile = request?.attachments?.[0]?.name || ''
+  const currentFile = (request?.attachments ?? []).map((a) => a.name).join(', ')
 
   const [workDate, setWorkDate] = useState(request?.work_date || defaultDate || '')
   const [leaveTime, setLeaveTime] = useState(request?.leave_time || '')
   const [reason, setReason] = useState(request?.reason || '')
-  const [evidence, setEvidence] = useState(null)
+  const [evidences, setEvidences] = useState([])
   const [fieldErrors, setFieldErrors] = useState({})
 
   useBodyScrollLock(open)
@@ -52,16 +52,12 @@ export default function EarlyLeaveRequestModal({ open, request = null, defaultDa
 
   if (!open) return null
 
-  // ไฟล์ที่ไม่ผ่านถูกล้างออกจากช่อง ชื่อไฟล์บนหน้าจอจึงตรงกับไฟล์ที่จะส่งเสมอ
-  function handleEvidenceChange(event) {
-    const file = event.target.files?.[0] || null
-    const errorKey = evidenceErrorKey(file)
-    if (errorKey) event.target.value = ''
-    setEvidence(errorKey ? null : file)
+  function handleEvidencesChange(nextFiles) {
+    setEvidences(nextFiles)
     setFieldErrors((prev) => {
       const next = { ...prev }
       delete next.evidence
-      return errorKey ? { ...next, evidence: t(errorKey) } : next
+      return next
     })
   }
 
@@ -80,7 +76,7 @@ export default function EarlyLeaveRequestModal({ open, request = null, defaultDa
     setFieldErrors({})
     setSubmitting(true)
     try {
-      const form = { leave_time: leaveTime, reason, evidence }
+      const form = { leave_time: leaveTime, reason, evidences }
       const res = isEdit
         ? await editEarlyLeaveRequest(request.id, form)
         : await createEarlyLeaveRequest({ ...form, work_date: workDate })
@@ -174,13 +170,13 @@ export default function EarlyLeaveRequestModal({ open, request = null, defaultDa
               helperText={t(currentFile ? 'requestEdit.imageReplaceHint' : 'requestEdit.imageOptionalHint')}
               error={fieldErrors.evidence}
             >
-              <input
+              <MultiFilePicker
                 id={evidenceId}
-                type="file"
+                files={evidences}
+                onChange={handleEvidencesChange}
                 accept=".jpg,.jpeg,.png"
-                className="input-control lq-file-input"
+                maxFiles={5}
                 disabled={submitting}
-                onChange={handleEvidenceChange}
               />
               {currentFile && <p className="form-field__helper">{t('requestEdit.currentFile', { name: currentFile })}</p>}
             </FormField>
