@@ -242,6 +242,18 @@ class CalendarEventTest extends EmployeeTestCase
         $this->as('hr')->getJson('/api/v1/calendar/company-events?scope=week')->assertStatus(422)->assertJsonValidationErrors(['scope']);
     }
 
+    public function test_cal13_own_holidays_of_the_whole_year_for_the_leave_page(): void
+    {
+        Holiday::create(['calendar_id' => $this->factory->id, 'holiday_date' => '2027-12-31', 'name' => 'วันสิ้นปี', 'type' => 'company', 'source' => Holiday::SOURCE_MANUAL]);
+        Holiday::create(['calendar_id' => $this->office->id, 'holiday_date' => '2027-05-05', 'name' => 'วันหยุดสำนักงาน', 'type' => 'company', 'source' => Holiday::SOURCE_MANUAL]);
+
+        // เห็นเฉพาะปฏิทินของตนเองทั้งปี · ไม่ส่ง scope ได้เฉพาะเดือนเหมือนเดิม
+        $dates = fn (string $query) => collect($this->as('emp')->getJson("/api/v1/calendar/events?{$query}")->assertOk()->json('data'))->pluck('date')->all();
+        $this->assertSame(['2027-03-06', '2027-03-13', '2027-12-31'], $dates('year=2027&scope=year'));
+        $this->assertSame(['2027-03-06', '2027-03-13'], $dates('year=2027&month=3'));
+        $this->as('emp')->getJson('/api/v1/calendar/events?scope=week')->assertStatus(422)->assertJsonValidationErrors(['scope']);
+    }
+
     public function test_cal12_upcoming_includes_leaves(): void
     {
         $personal = LeaveType::create(['name' => 'ลากิจ', 'default_days' => 3, 'max_days' => null, 'team_overlap_ok' => false]);

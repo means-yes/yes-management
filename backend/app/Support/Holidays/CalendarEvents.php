@@ -35,9 +35,11 @@ class CalendarEvents
     public const LEAVE = 'leave';
 
     /**
+     * วันหยุดของตนเองในช่วง $from–$to (หน้าลงเวลาใช้ทีละเดือน · ปฏิทินหน้าใบลาใช้ทั้งปี)
+     *
      * @return array{events: list<array<string, mixed>>, upcoming: list<array<string, mixed>>, upcoming_alert_days: int|null, is_team_lead: bool}
      */
-    public static function forEmployee(?Employee $employee, int $year, int $month, CarbonInterface $today): array
+    public static function forEmployee(?Employee $employee, Carbon $from, Carbon $to, CarbonInterface $today): array
     {
         $employee?->loadMissing(['org', 'employment']);
         $members = $employee === null ? collect() : self::teamMembersLedBy($employee);
@@ -45,10 +47,8 @@ class CalendarEvents
             self::ownHolidays($employee, $from, $to)->concat(self::teamHolidays($employee, $members, $from, $to))
         );
 
-        $from = Carbon::create($year, $month, 1)->startOfDay();
-
         return [
-            ...self::rangeAndUpcoming($collect, $from, $from->copy()->endOfMonth()->startOfDay(), $today, $employee?->org?->company_id),
+            ...self::rangeAndUpcoming($collect, $from, $to, $today, $employee?->org?->company_id),
             'is_team_lead' => $employee !== null && Team::where('lead_employee_id', $employee->id)->exists(),
         ];
     }

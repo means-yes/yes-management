@@ -1,6 +1,6 @@
 import { isDevMockEnabled } from './auth.js'
+import { getMyCalendarEvents } from './calendar.js'
 import { api, ApiError } from './client.js'
-import { listHolidayCalendars } from './holidays.js'
 
 // ================= Error Code Mapping (ADR-0004: ตรวจจาก error.code เท่านั้น) =================
 
@@ -597,6 +597,7 @@ export async function listTeamLeaves({ year, month } = {}) {
   return api.get(`/v1/team/leaves${qs ? `?${qs}` : ''}`)
 }
 
+/** วันหยุดทั้งปีตามปฏิทินของพนักงานเอง แหล่งเดียวกับหน้าลงเวลาและการนับวันลาที่ Backend (ไม่ระบุปี = ปีปัจจุบันของเซิร์ฟเวอร์) */
 export async function listCompanyHolidays({ year } = {}) {
   if (isDevMockEnabled) {
     await delay(100)
@@ -607,17 +608,10 @@ export async function listCompanyHolidays({ year } = {}) {
   }
 
   try {
-    const res = await listHolidayCalendars({ year })
-    const calendars = Array.isArray(res?.data) ? res.data : []
-    const holidays = []
-    for (const cal of calendars) {
-      if (Array.isArray(cal.holidays)) {
-        for (const h of cal.holidays) {
-          holidays.push({ id: h.id, date: h.date, name: h.name })
-        }
-      }
-    }
-    return { data: holidays }
+    const res = await getMyCalendarEvents({ year, scope: 'year' })
+    const events = Array.isArray(res?.data) ? res.data : []
+    // team_holiday เป็นวันหยุดของสมาชิกทีม ไม่ใช่ของตนเอง
+    return { data: events.filter((e) => e.type === 'holiday').map((e) => ({ date: e.date, name: e.name })) }
   } catch {
     return { data: [] }
   }

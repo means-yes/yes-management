@@ -14,9 +14,10 @@ function query(params) {
 /**
  * GET /v1/calendar/events (ทุก role) · หน้าลงเวลา
  * วันหยุดตามปฏิทินของตน (แหล่งเดียวกับที่ปิด check in) และ team_holiday = วันหยุดเพิ่มเติมของสมาชิกทีม (เฉพาะหัวหน้าทีม)
+ * scope = 'year' ได้ข้อมูลทั้งปี (month ไม่มีผล · ปฏิทินหน้าใบลา)
  */
-export function getMyCalendarEvents({ year, month } = {}) {
-  return apiRequest(`/v1/calendar/events${query({ year, month })}`, { method: 'GET' })
+export function getMyCalendarEvents({ year, month, scope } = {}) {
+  return apiRequest(`/v1/calendar/events${query({ year, month, scope })}`, { method: 'GET' })
 }
 
 /**
