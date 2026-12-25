@@ -132,8 +132,8 @@ function ResignModalContent({ employee, onClose, onResigned }) {
             </h2>
             <p className="emp-modal-sub">
               <EmployeeAvatar code={employee.employee_code} name={employee.full_name_th} size="sm" />
-              {employee.full_name_th} · {employee.company?.name || '-'} ·{' '}
-              {employee.team?.name || '-'}
+              {employee.full_name_th} · {employee.org?.company_name || '-'} ·{' '}
+              {employee.org?.team_name || '-'}
               <InternTag code={employee.employee_code} />
             </p>
           </div>
