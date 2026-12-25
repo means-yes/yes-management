@@ -83,6 +83,7 @@ export default {
       profile: 'Profile',
     },
     badges: {
+      attendance: 'Pending time correction and early leave requests: {count}',
       leave: 'Pending leave requests: {count}',
       approvals: 'Pending approvals: {count}',
       probation: 'Probation due soon: {count}',

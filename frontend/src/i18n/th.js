@@ -83,6 +83,7 @@ export default {
       profile: 'โปรไฟล์',
     },
     badges: {
+      attendance: 'คำขอแก้เวลาและออกก่อนเวลารอดำเนินการ {count} รายการ',
       leave: 'ใบลารอดำเนินการ {count} รายการ',
       approvals: 'คำขอรออนุมัติ {count} รายการ',
       probation: 'รอประเมินทดลองงาน {count} คน',

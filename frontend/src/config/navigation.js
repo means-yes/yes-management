@@ -45,6 +45,7 @@ export const PERSONAL_NAV_GROUPS = [
         path: '/attendance',
         label: 'Attendance',
         labelKey: 'nav.items.attendance',
+        badgeLabelKey: 'nav.badges.attendance',
         icon: 'clock',
         roles: ALL_ROLES,
       },

@@ -1453,6 +1453,7 @@
   }
 
   .mbn-fab {
+    position: relative;
     width: var(--touch-target-min);
     height: var(--touch-target-min);
     margin-top: -18px;

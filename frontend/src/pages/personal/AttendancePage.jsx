@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useOutletContext } from 'react-router-dom'
 import {
   cancelTimeCorrection,
   getServerTime,
@@ -151,7 +151,7 @@ export default function AttendancePage() {
   }, [])
 
   const [correctionRows, setCorrectionRows] = useState([])
-  const [pendingCount, setPendingCount] = useState(0)
+  const [pendingCount, setPendingCount] = useState(null) // null = ยังไม่โหลด
   const [loadingCorrections, setLoadingCorrections] = useState(true)
   const [correctionError, setCorrectionError] = useState(null)
 
@@ -178,8 +178,15 @@ export default function AttendancePage() {
   // ลิงก์ /attendance#early-leave จากแจ้งเตือนส่วนตัวเปิดแท็บออกก่อนเวลาบน Mobile
   const [reqTab, setReqTab] = useState(useLocation().hash === '#early-leave' ? 'earlyLeave' : 'correction')
   useScrollToHash(!loadingToday && !loadingCorrections)
-  const [earlyLeavePendingCount, setEarlyLeavePendingCount] = useState(0)
+  const [earlyLeavePendingCount, setEarlyLeavePendingCount] = useState(null)
   const earlyLeaveRef = useRef(null)
+  const updateNavBadge = useOutletContext()?.updateNavBadge
+
+  // ป้ายตัวเลขที่เมนูลงเวลาเปลี่ยนตามทันทีเมื่อยื่นหรือยกเลิกคำขอ · รอให้โหลดครบทั้ง 2 ประเภทก่อน
+  useEffect(() => {
+    if (pendingCount === null || earlyLeavePendingCount === null) return
+    updateNavBadge?.('/attendance', pendingCount + earlyLeavePendingCount)
+  }, [pendingCount, earlyLeavePendingCount, updateNavBadge])
 
   const todayIsoDate = useMemo(() => {
     if (today?.work_date) return today.work_date.slice(0, 10)
