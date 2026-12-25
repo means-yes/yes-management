@@ -1897,7 +1897,7 @@ export default {
     closeBtn: 'ปิด',
     cancelBtn: 'ยกเลิก',
     privModal: {
-      title: 'หน้าต่างแยกพิเศษ: กำหนด Role Admin / Super Admin',
+      title: 'กำหนด Role Admin / Super Admin',
       sub: 'สำหรับแต่งตั้งหรือปรับเปลี่ยนสิทธิ์ผู้ดูแลระดับสูง · ขอบเขตบริษัทเป็นไปตามบริษัทที่บัญชีสังกัด',
       selectUser: 'เลือกบัญชีพนักงานที่ต้องการปรับสิทธิ์',
       searchPlaceholder: 'ค้นหาด้วยชื่อ ชื่อเล่น รหัสพนักงาน หรืออีเมล',

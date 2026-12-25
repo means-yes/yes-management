@@ -14,6 +14,8 @@ import { ConfirmDialog,
   InternTag,
   ErrorMessage,
   FormField,
+  ROLE_VARIANT,
+  RoleBadge,
   StatusBadge,
   Toast, SelectDropdown } from '../../components/common/index.js'
 import { ROLE_LABELS, ROLES } from '../../config/navigation.js'
@@ -127,7 +129,6 @@ function PrivilegedRoleModal({ users, loadingUsers, initialUserId, onClose, onSa
       <div className="priv-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="priv-modal-top">
           <div>
-            <span className="b-priv">AUTH-06 · PRIVILEGED ACCESS</span>
             <h2 id={titleId} className="priv-modal-top__title">
               {t('users.privModal.title')}
             </h2>
@@ -212,9 +213,9 @@ function PrivilegedRoleModal({ users, loadingUsers, initialUserId, onClose, onSa
                         onClick={() => setSelectedUserId(String(account.id))}
                         disabled={submitting}
                       >
+                        <EmployeeAvatar code={account.employee_code} name={account.full_name || account.email} size="sm" />
                         <span className="priv-option__main">
                           <span className="priv-option__name">
-                            <EmployeeAvatar code={account.employee_code} name={account.full_name || account.email} size="sm" />
                             {account.full_name || account.email}
                             <InternTag code={account.employee_code} />
                           </span>
@@ -224,7 +225,9 @@ function PrivilegedRoleModal({ users, loadingUsers, initialUserId, onClose, onSa
                               .join(' · ')}
                           </span>
                         </span>
-                        <span className="priv-option__role">{ROLE_LABELS[account.role] || account.role}</span>
+                        <span className="priv-option__role">
+                          <RoleBadge role={account.role} label={ROLE_LABELS[account.role] || account.role} />
+                        </span>
                       </button>
                     </li>
                   )
@@ -271,7 +274,7 @@ function PrivilegedRoleModal({ users, loadingUsers, initialUserId, onClose, onSa
             <FormField label={t('users.privModal.selectScope')} htmlFor={scopeId}>
               <div id={scopeId} className="priv-scope" aria-live="polite">
                 {!selectedAccount ? (
-                  <span className="priv-scope__hint">{t('users.privModal.scopePickUser')}</span>
+                  <span className="priv-scope__value priv-scope__hint">{t('users.privModal.scopePickUser')}</span>
                 ) : (
                   <>
                     <strong className="priv-scope__value">
@@ -566,26 +569,23 @@ export default function UsersPage() {
     {
       key: 'company_name',
       label: t('users.colCompany'),
-      render: (row) => <StatusBadge variant="info" label={row.company_name} showDot={false} />,
+      render: (row) => <span className="user-cell__name">{row.company_name}</span>,
     },
     {
       key: 'role',
       label: t('users.colRole'),
       render: (row) => {
-        const isPrivileged = [ROLES.SA, ROLES.ADMIN].includes(row.role)
+        // SA / Admin / HR ไม่อยู่ใน GENERAL_ROLE_OPTIONS จึงแสดงแบบอ่านอย่างเดียว
         const canEditGeneralRole =
           GENERAL_ROLE_OPTIONS.includes(row.role) && row.is_active && row.id !== currentUser?.id
 
-        if (isPrivileged) {
-          return <span className="b-priv">{ROLE_LABELS[row.role] || row.role}</span>
-        }
         if (!canEditGeneralRole) {
-          return <StatusBadge variant="info" label={ROLE_LABELS[row.role] || row.role} showDot={false} />
+          return <RoleBadge role={row.role} label={ROLE_LABELS[row.role] || row.role} />
         }
         return (
           <SelectDropdown
             aria-label={t('users.changeRoleAria', { name: row.full_name })}
-            className="role-select"
+            className={`role-badge-select status-badge--${ROLE_VARIANT[row.role]}`}
             value={row.role}
             disabled={busyUserId === row.id}
             onChange={(event) => handleInlineRoleChange(row, event.target.value)}
@@ -604,7 +604,7 @@ export default function UsersPage() {
       label: t('users.colVerify'),
       render: (row) =>
         row.email_verified ? (
-          <StatusBadge variant="success" label={t('users.verified')} showDot={false} />
+          t('users.verified')
         ) : (
           <StatusBadge variant="warning" label={t('users.unverified')} showDot={false} />
         ),
@@ -614,9 +614,9 @@ export default function UsersPage() {
       label: t('users.colStatus'),
       render: (row) =>
         row.is_active ? (
-          <StatusBadge variant="success" label={t('users.activeOpt')} showDot={false} />
+          <StatusBadge variant="success" label={t('users.activeOpt')} />
         ) : (
-          <StatusBadge variant="danger" label={t('users.inactiveOpt')} showDot={false} />
+          <StatusBadge variant="danger" label={t('users.inactiveOpt')} />
         ),
     },
     {
@@ -718,7 +718,7 @@ export default function UsersPage() {
       key: 'name',
       label: t('users.colRoleName'),
       render: (row) => (
-        <StatusBadge variant="info" label={(lang === 'en' && ROLE_EN_MAP[row.code]?.name) || row.name} showDot={false} />
+        <RoleBadge role={row.code} label={(lang === 'en' && ROLE_EN_MAP[row.code]?.name) || row.name} />
       ),
     },
     {
