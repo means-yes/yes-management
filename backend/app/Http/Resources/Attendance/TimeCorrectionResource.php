@@ -5,7 +5,7 @@ namespace App\Http\Resources\Attendance;
 use App\Models\ApprovalLog;
 use App\Models\Attachment;
 use App\Models\TimeCorrection;
-use App\Support\Approvals\TimeCorrectionFlow;
+use App\Support\Approvals\ApprovalSteps;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -30,7 +30,8 @@ class TimeCorrectionResource extends JsonResource
             'status' => $this->status,
             // ขั้นอนุมัติที่รออยู่ lead / hr / sa (24 ธ.ค. 2569) · คำขอที่จบแล้วเป็นขั้นสุดท้ายที่พิจารณา
             'approval_step' => in_array($this->status, TimeCorrection::OPEN_STATUSES, true)
-                ? TimeCorrectionFlow::currentStep($this->resource) : $this->approval_step,
+                ? ApprovalSteps::currentKey($this->resource) : $this->approval_step,
+            'approval' => ApprovalSteps::present($this->resource, null),
             'can_cancel' => $this->resource->canBeWithdrawn(),
             'can_edit' => $this->resource->canBeEdited(),
             'edited_at' => $this->edited_at?->toIso8601String(),

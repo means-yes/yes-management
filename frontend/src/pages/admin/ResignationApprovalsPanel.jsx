@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toMappedError } from '../../api/attendance.js'
 import { approveResignation, listResignationApprovals, rejectResignation } from '../../api/resignations.js'
+import ApprovalStep from '../../components/approvals/ApprovalStep.jsx'
 import RequestDetailModal, { RequestDetailSection } from '../../components/approvals/RequestDetailModal.jsx'
 import RequestSummary from '../../components/approvals/RequestSummary.jsx'
 import { ConfirmDialog, DataTable, EmployeeAvatar, ErrorMessage, InternTag, SelectDropdown, StatusBadge, Toast } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import { showsApprovalStep } from '../../utils/approvalStep.js'
 import { formatDate, formatDateTime } from '../attendanceFormat.js'
 
 const STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'danger' }
 
 /**
- * แผงอนุมัติคำขอลาออก (Feature 3 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569) · เฉพาะ Super admin (Backend ตรวจ role ซ้ำ)
+ * แผงอนุมัติคำขอลาออก (Feature 3 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569) · ผู้อนุมัติตามลำดับขั้นในหน้าตั้งค่าระบบ (Backend ตรวจซ้ำเสมอ)
  * อนุมัติแล้วการลาออกมีผลเมื่อพ้นวันที่มีผล 23:59:59 · ปฏิเสธต้องระบุเหตุผล และข้อมูลพนักงานไม่เปลี่ยน
  * ตัดสินในหน้าต่าง "ดูรายละเอียด" แบบเดียวกับคำขออื่น (23 ธ.ค. 2569)
  * onChanged: เรียกหลังตัดสินสำเร็จ ให้หน้าอนุมัติอัปเดตจำนวนคำขอค้างและตัวเลขบนเมนู
@@ -133,7 +135,16 @@ export default function ResignationApprovalsPanel({ request = null, onClose, onC
             '-'
           ),
       },
-      { key: 'status', label: t('attendance.statusLabel'), render: renderStatus },
+      {
+        key: 'status',
+        label: t('attendance.statusLabel'),
+        render: (row) => (
+          <div className="att-cell">
+            <span>{renderStatus(row)}</span>
+            {showsApprovalStep(row.approval) && <ApprovalStep approval={row.approval} />}
+          </div>
+        ),
+      },
       {
         key: 'actions',
         label: t('attendance.colAction'),
@@ -207,13 +218,16 @@ export default function ResignationApprovalsPanel({ request = null, onClose, onC
           facts={[
             { key: 'end', label: t('resignationApprovals.colEndDate'), value: <strong>{formatDate(selected.end_date)}</strong> },
             { key: 'by', label: t('resignationApprovals.colRequestedBy'), value: selected.requested_by?.name || '-' },
+            ...(showsApprovalStep(selected.approval)
+              ? [{ key: 'step', label: t('approvals.intern.colStep'), value: <ApprovalStep approval={selected.approval} /> }]
+              : []),
           ]}
           error={detailError}
           onDismissError={() => setDetailError(null)}
           closeOnEscape={!action}
           onClose={closeDetail}
           actions={
-            selected.status === 'pending' && (
+            selected.approval?.can_decide && (
               <>
                 <button type="button" className="btn btn-danger apr-touch-btn" onClick={() => setAction('reject')}>
                   {t('resignationApprovals.rejectBtn')}

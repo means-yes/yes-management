@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\ApprovalFlow;
 use App\Models\Role;
 
 /**
@@ -36,8 +37,7 @@ class RoleCatalog
                 'scope' => 'ทั้ง 2 บริษัท',
                 'rights' => [
                     'ทำได้ทุกอย่างของ Admin และ HR',
-                    'อนุมัติใบลา (เพียงผู้เดียว ยกเว้นใบลาของ Intern ที่อนุมัติ 2 ขั้น)',
-                    'อนุมัติคำขอแก้เวลาขั้นที่ 3 (หลัง Lead ของทีม และ HR หรือ Admin)',
+                    ...self::approvalRights(Role::SUPER_ADMIN),
                     'กำหนด role Admin และ Super admin',
                     'จัดการองค์กรและตั้งค่าระบบ',
                 ],
@@ -49,6 +49,7 @@ class RoleCatalog
                 'rights' => [
                     'ทำได้ทุกอย่างของ HR',
                     'ดู Dashboard รายงาน และข้อมูลส่วนลึกของพนักงานในบริษัท',
+                    ...self::approvalRights(Role::ADMIN),
                     'ไม่มีสิทธิ์หน้าองค์กรและตั้งค่าระบบ',
                 ],
             ],
@@ -59,8 +60,7 @@ class RoleCatalog
                 'rights' => [
                     'จัดการพนักงาน โควตา ทดลองงาน วันหยุด ทรัพย์สิน และการแจ้งเตือน',
                     'สร้างบัญชี เปลี่ยน role และเปิด/ปิดบัญชี เฉพาะ Employee, Lead และ Intern',
-                    'อนุมัติคำขอทรัพย์สิน',
-                    'อนุมัติใบลาของ Intern และคำขอแก้เวลาขั้นที่ 2 (หลัง Lead ของทีม)',
+                    ...self::approvalRights(Role::HR),
                 ],
             ],
             [
@@ -70,7 +70,7 @@ class RoleCatalog
                 'rights' => [
                     'ทำได้ทุกอย่างของ Employee',
                     'ดูการลงเวลา การลา และ Dashboard ของทีมตนเอง',
-                    'อนุมัติใบลาของ Intern และคำขอแก้เวลาในทีมที่ตนเป็นหัวหน้า (ขั้นที่ 1) · คำขออื่นอนุมัติไม่ได้',
+                    ...self::approvalRights(Role::LEAD),
                 ],
             ],
             [
@@ -88,9 +88,24 @@ class RoleCatalog
                 'scope' => 'ข้อมูลของตนเองและภาพรวมบริษัท',
                 'rights' => [
                     'ทำได้ทุกอย่างของ Employee ยกเว้นการลา',
-                    'ยื่นลาได้เฉพาะประเภทลาสำหรับ Intern (ลาไม่รับค่าจ้าง) · อนุมัติ 2 ขั้น: Lead ของทีม แล้ว HR',
+                    'ยื่นลาได้เฉพาะประเภทลาสำหรับ Intern (ลาไม่รับค่าจ้าง)',
                 ],
             ],
         ];
+    }
+
+    /** @return list<string> คำขอที่ role นี้อนุมัติได้ตาม APPROVAL_FLOW ณ ตอนนี้ (ADR-0009) · บอกขั้นเฉพาะประเภทที่มีหลายขั้น */
+    private static function approvalRights(string $approver): array
+    {
+        $rights = [];
+        foreach (ApprovalFlow::allSteps() as $type => $steps) {
+            foreach ($steps as $index => $step) {
+                if (in_array($approver, $step, true)) {
+                    $rights[] = ApprovalFlow::TYPE_LABELS[$type].(count($steps) > 1 ? ' (ขั้นที่ '.($index + 1).')' : '');
+                }
+            }
+        }
+
+        return $rights === [] ? [] : ['อนุมัติ'.implode(' · ', $rights).($approver === Role::LEAD ? ' ของทีมที่ตนเป็นหัวหน้า' : '')];
     }
 }

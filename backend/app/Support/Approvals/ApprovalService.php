@@ -20,9 +20,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * อนุมัติ ปฏิเสธ และขอเหตุผลเพิ่ม (Feature 7) · ทุกการดำเนินการบันทึกลง APPROVAL_LOG (test-plan A3)
- * ใบลาทั่วไปอนุมัติได้เฉพาะ Super admin (ตรวจที่ route · test-plan A1) และห้ามตัดสินคำขอของตนเอง
- * คำขอหลายขั้นตรวจผู้อนุมัติของขั้นที่นี่ ไม่พึ่ง route อย่างเดียว: ใบลาของ Intern Lead → HR (InternLeaveFlow)
- * และคำขอแก้เวลา Lead → HR / Admin → Super admin (TimeCorrectionFlow)
+ * ผู้อนุมัติของขั้นปัจจุบันตรวจที่นี่ผ่าน ApprovalSteps ไม่พึ่ง route อย่างเดียว และห้ามตัดสินคำขอของตนเอง
+ * ผลของคำขอ (หักโควตา เปลี่ยนเวลา) เกิดเมื่ออนุมัติขั้นสุดท้ายเท่านั้น
  */
 class ApprovalService
 {
@@ -38,34 +37,18 @@ class ApprovalService
     {
         return DB::transaction(function () use ($leave, $action, $comment, $actor) {
             $leave = LeaveRequest::with(['employee.employment', 'employee.currentPeriod', 'employee.org', 'leaveType'])->lockForUpdate()->findOrFail($leave->id);
-            self::ensureNotSelf($leave->employee_id, $actor);
+            ApprovalSteps::ensureNotOwn($leave, $actor);
 
             $allowed = $action === ApprovalLog::REJECT ? [LeaveRequest::PENDING, LeaveRequest::NEED_REASON] : [LeaveRequest::PENDING];
             if (! in_array($leave->status, $allowed, true)) {
                 throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'คำขอนี้ไม่อยู่ในสถานะที่ดำเนินการได้แล้ว');
             }
 
-            // ใบลาของ Intern (21 ธ.ค. 2569): ตัดสินได้เฉพาะผู้อนุมัติของขั้นปัจจุบัน · อนุมัติขั้น Lead = ส่งต่อขั้น HR โดยยังไม่หักโควตา
-            $step = InternLeaveFlow::currentStep($leave);
-            if ($step !== null) {
-                if (! InternLeaveFlow::canDecide($leave, $actor)) {
-                    throw new ApiException(403, 'NOT_CURRENT_APPROVER', $step === LeaveRequest::STEP_LEAD
-                        ? 'ใบลานี้รอหัวหน้าทีมของนักศึกษาฝึกงานอนุมัติก่อน ท่านจึงยังดำเนินการไม่ได้'
-                        : 'ใบลานี้รอฝ่ายบุคคลของบริษัทอนุมัติ ท่านจึงดำเนินการไม่ได้');
-                }
-                if ($step !== $leave->approval_step) {
-                    $leave->update(['approval_step' => $step]);
-                }
-                if ($step === LeaveRequest::STEP_LEAD && $action === ApprovalLog::APPROVE) {
-                    $leave->update(['approval_step' => LeaveRequest::STEP_HR, 'lead_approver_id' => $actor->id, 'lead_approved_at' => now()]);
-                    self::log($actor, ApprovalLog::TYPE_LEAVE, $leave->id, $action, $comment);
-
-                    return $leave;
-                }
-            }
+            ApprovalSteps::ensureCurrentApprover($leave, $actor);
 
             match ($action) {
-                ApprovalLog::APPROVE => self::approveLeave($leave, $actor),
+                // อนุมัติขั้นที่ยังไม่ใช่ขั้นสุดท้าย = ส่งต่อขั้นถัดไปโดยยังไม่หักโควตา
+                ApprovalLog::APPROVE => ApprovalSteps::pass($leave, $actor) ? self::approveLeave($leave, $actor) : $leave->save(),
                 ApprovalLog::REJECT => $leave->update(['status' => LeaveRequest::REJECTED, 'approver_id' => $actor->id]),
                 ApprovalLog::ASK_REASON => self::askReason($leave),
             };
@@ -80,26 +63,18 @@ class ApprovalService
     {
         return DB::transaction(function () use ($correction, $action, $comment, $actor) {
             $correction = TimeCorrection::with('attendance.employee')->lockForUpdate()->findOrFail($correction->id);
-            self::ensureNotSelf($correction->attendance->employee_id, $actor);
+            ApprovalSteps::ensureNotOwn($correction, $actor);
 
             $allowed = $action === ApprovalLog::REJECT ? TimeCorrection::OPEN_STATUSES : [TimeCorrection::PENDING];
             if (! in_array($correction->status, $allowed, true)) {
                 throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'คำขอนี้ไม่อยู่ในสถานะที่ดำเนินการได้แล้ว');
             }
 
-            // 3 ขั้น Lead → HR / Admin → Super admin (24 ธ.ค. 2569): ตัดสินได้เฉพาะผู้อนุมัติของขั้นปัจจุบัน
-            $step = TimeCorrectionFlow::currentStep($correction);
-            if (! TimeCorrectionFlow::canDecide($correction, $actor)) {
-                throw new ApiException(403, 'NOT_CURRENT_APPROVER', match ($step) {
-                    TimeCorrection::STEP_LEAD => 'คำขอนี้รอหัวหน้าทีมของพนักงานอนุมัติก่อน ท่านจึงยังดำเนินการไม่ได้',
-                    TimeCorrection::STEP_HR => 'คำขอนี้รอฝ่ายบุคคลของบริษัทอนุมัติ ท่านจึงดำเนินการไม่ได้',
-                    default => 'คำขอนี้รอประธานเจ้าหน้าที่บริหารอนุมัติ ท่านจึงดำเนินการไม่ได้',
-                });
-            }
-            $correction->fill(['approval_step' => $step]);
+            ApprovalSteps::ensureCurrentApprover($correction, $actor);
+            $correction->approval_step = ApprovalSteps::currentKey($correction);
 
             match ($action) {
-                ApprovalLog::APPROVE => self::approveCorrection($correction, $step, $actor),
+                ApprovalLog::APPROVE => self::approveCorrection($correction, $actor),
                 ApprovalLog::REJECT => $correction->update(['status' => TimeCorrection::REJECTED, 'approver_id' => $actor->id]),
                 ApprovalLog::ASK_REASON => self::askReason($correction),
             };
@@ -110,22 +85,14 @@ class ApprovalService
         });
     }
 
-    /** อนุมัติขั้น 1 และ 2 = ส่งต่อขั้นถัดไปที่มีผู้อนุมัติ โดยยังไม่เปลี่ยนเวลา · ขั้น Super admin จึงใช้เวลาที่ขอแก้กับ ATTENDANCE */
-    private static function approveCorrection(TimeCorrection $correction, string $step, User $actor): void
+    /** อนุมัติขั้นที่ยังไม่ใช่ขั้นสุดท้าย = ส่งต่อขั้นถัดไปโดยยังไม่เปลี่ยนเวลา · ขั้นสุดท้ายจึงใช้เวลาที่ขอแก้กับ ATTENDANCE */
+    private static function approveCorrection(TimeCorrection $correction, User $actor): void
     {
-        if ($step === TimeCorrection::STEP_SA) {
+        if (ApprovalSteps::pass($correction, $actor)) {
             self::applyCorrection($correction);
-            $correction->update(['status' => TimeCorrection::APPROVED, 'approver_id' => $actor->id]);
-
-            return;
+            $correction->fill(['status' => TimeCorrection::APPROVED, 'approver_id' => $actor->id]);
         }
-
-        $next = $step === TimeCorrection::STEP_LEAD ? TimeCorrection::STEP_HR : TimeCorrection::STEP_SA;
-        $correction->update([
-            'approval_step' => TimeCorrectionFlow::resolve($next, $correction->attendance->employee),
-            "{$step}_approver_id" => $actor->id,
-            "{$step}_approved_at" => now(),
-        ]);
+        $correction->save();
     }
 
     /** อนุมัติแล้วหักโควตาของปีที่เริ่มลา · ตรวจคงเหลืออีกครั้ง เพราะ HR อาจปรับยอดหลังยื่น */
@@ -186,13 +153,6 @@ class ApprovalService
         }
 
         $attendance->update($values);
-    }
-
-    private static function ensureNotSelf(int $employeeId, User $actor): void
-    {
-        if ($employeeId === $actor->employee_id) {
-            throw new ApiException(403, 'CANNOT_DECIDE_SELF', 'ไม่สามารถอนุมัติหรือปฏิเสธคำขอของตนเองได้');
-        }
     }
 
     private static function log(User $actor, string $type, int $id, string $action, ?string $comment): void

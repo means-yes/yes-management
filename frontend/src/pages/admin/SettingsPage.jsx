@@ -82,7 +82,7 @@ export default function SettingsPage() {
         <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
           {activeTab === 'rules' && <CompanyRulesTab onSuccess={setSuccessMessage} />}
           {activeTab === 'leave' && <LeaveTypesTab onSuccess={setSuccessMessage} />}
-          {activeTab === 'perm' && <PermissionMatrixTab />}
+          {activeTab === 'perm' && <PermissionMatrixTab onSuccess={setSuccessMessage} />}
           {activeTab === 'notify' && <NotificationRulesTab />}
         </div>
       </section>

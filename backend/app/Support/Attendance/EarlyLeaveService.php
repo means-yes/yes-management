@@ -7,9 +7,9 @@ use App\Models\ApprovalLog;
 use App\Models\EarlyLeaveRequest;
 use App\Models\Employee;
 use App\Models\User;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\AttachmentFiles;
 use App\Support\Notifications\RequestAlerts;
-use App\Support\RoleCatalog;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -18,8 +18,7 @@ use Illuminate\Support\Facades\DB;
  * คำขอออกก่อนเวลา (Feature 4 · ผู้ดูแลโครงการตัดสิน 16 ธ.ค. 2569)
  * - ยื่นล่วงหน้าหรือย้อนหลังได้ · เวลาที่ขอออกต้องก่อนเวลาเลิกงานของบริษัท (SYSTEM_SETTING.work_end อ่านทุกครั้ง)
  * - วันละ 1 คำขอที่รออนุมัติหรืออนุมัติแล้ว · วันหยุดตามปฏิทินของพนักงานยื่นไม่ได้ (วันหยุดปิดการลงเวลา)
- * - HR, Admin, Super admin อนุมัติ (route) · เห็นเฉพาะบริษัทตน (visibleTo) · HR และ Admin ตัดสินได้เฉพาะ Employee และ Lead
- *   ห้ามตัดสินคำขอของตนเอง · ทุกการตัดสินบันทึกลง APPROVAL_LOG
+ * - ผู้อนุมัติและลำดับขั้นตาม APPROVAL_FLOW (ApprovalSteps) · ห้ามตัดสินคำขอของตนเอง · ทุกการตัดสินบันทึกลง APPROVAL_LOG
  * - ไม่มีผลต่อสถานะสายหรือขาด และไม่ตัดวันลา · ใช้ติดป้าย "ออกก่อนเวลา (อนุมัติแล้ว)" เท่านั้น
  */
 class EarlyLeaveService
@@ -61,6 +60,7 @@ class EarlyLeaveService
                 'reason' => trim($reason),
                 'status' => EarlyLeaveRequest::PENDING,
             ]);
+            ApprovalSteps::start($request);
             RequestAlerts::submitted(ApprovalLog::TYPE_EARLY_LEAVE, $request->id);
 
             return $request;
@@ -113,8 +113,8 @@ class EarlyLeaveService
     {
         DB::transaction(function () use ($user, $id) {
             $target = self::lockOwn($user, $id);
-            if ($target->status !== EarlyLeaveRequest::PENDING) {
-                throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'ยกเลิกได้เฉพาะคำขอที่ยังรออนุมัติ');
+            if (! $target->canBeEdited()) {
+                throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'ยกเลิกได้เฉพาะคำขอที่ยังไม่มีผู้พิจารณา');
             }
 
             $target->delete();
@@ -128,15 +128,20 @@ class EarlyLeaveService
             /** @var EarlyLeaveRequest $locked */
             $locked = EarlyLeaveRequest::with('employee.user')->lockForUpdate()->findOrFail($request->id);
 
-            self::ensureCanDecide($locked->employee, $actor);
+            ApprovalSteps::ensureNotOwn($locked, $actor);
             if ($locked->status !== EarlyLeaveRequest::PENDING) {
                 throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'คำขอนี้ได้รับการพิจารณาแล้ว');
             }
+            ApprovalSteps::ensureCurrentApprover($locked, $actor);
 
-            $locked->update([
-                'status' => $action === ApprovalLog::APPROVE ? EarlyLeaveRequest::APPROVED : EarlyLeaveRequest::REJECTED,
-                'approver_id' => $actor->id,
-            ]);
+            // อนุมัติขั้นที่ยังไม่ใช่ขั้นสุดท้าย คำขอยังรออนุมัติขั้นถัดไป
+            if ($action !== ApprovalLog::APPROVE || ApprovalSteps::pass($locked, $actor)) {
+                $locked->fill([
+                    'status' => $action === ApprovalLog::APPROVE ? EarlyLeaveRequest::APPROVED : EarlyLeaveRequest::REJECTED,
+                    'approver_id' => $actor->id,
+                ]);
+            }
+            $locked->save();
 
             ApprovalLog::create([
                 'actor_id' => $actor->id,
@@ -150,17 +155,5 @@ class EarlyLeaveService
 
             return $locked;
         });
-    }
-
-    /** ห้ามตัดสินคำขอของตนเอง · HR และ Admin ตัดสินได้เฉพาะ Employee และ Lead (ADR-0006 ชั้นที่ 3) */
-    private static function ensureCanDecide(Employee $employee, User $actor): void
-    {
-        if ($employee->id === $actor->employee_id) {
-            throw new ApiException(403, 'CANNOT_DECIDE_SELF', 'ไม่สามารถอนุมัติหรือปฏิเสธคำขอของตนเองได้');
-        }
-        $targetRole = $employee->user?->roleCode();
-        if (! $actor->isSuperAdmin() && $targetRole !== null && ! in_array($targetRole, RoleCatalog::GENERAL_ROLES, true)) {
-            throw new ApiException(403, 'FORBIDDEN', 'ท่านพิจารณาคำขอได้เฉพาะพนักงานที่มีบทบาท Employee หรือ Lead');
-        }
     }
 }

@@ -1,11 +1,12 @@
 import { isDevMockEnabled } from './auth.js'
+import { mockApproval } from '../utils/approvalStep.js'
 import { apiRequest, ApiError } from './client.js'
 
 /**
  * คำขอออกก่อนเวลา (Feature 4 · ผู้ดูแลโครงการตัดสิน 16 ธ.ค. 2569)
- * - พนักงาน: GET/POST /v1/early-leave-requests · DELETE /v1/early-leave-requests/{id} (ยกเลิกที่ยังรออนุมัติ)
+ * - พนักงาน: GET/POST /v1/early-leave-requests · DELETE /v1/early-leave-requests/{id} (ยกเลิกก่อนอนุมัติขั้นแรก)
  *   POST /v1/early-leave-requests/{id}/edit (แก้เวลา เหตุผล และรูปก่อนอนุมัติ · 25 ธ.ค. 2569)
- * - ผู้อนุมัติ (HR, Admin, Super admin): GET /v1/approvals/early-leave · POST .../{id}/approve · POST .../{id}/reject
+ * - ผู้อนุมัติตามหน้าตั้งค่าระบบ: GET /v1/approvals/early-leave · POST .../{id}/approve · POST .../{id}/reject
  * ข้อความ error ใช้ toMappedError ของ attendance.js (ใช้ข้อความภาษาไทยจาก Backend เมื่อไม่รู้จักรหัส)
  */
 
@@ -23,6 +24,9 @@ function mapRow(row) {
     created_at: row.created_at,
     // can_edit: ผู้ยื่นแก้เองได้ก่อนอนุมัติ (Backend ตัดสิน) · attachments: รูปประกอบ [{ id, name }] (25 ธ.ค. 2569)
     can_edit: Boolean(row.can_edit),
+    // can_cancel: ยกเลิกได้ก่อนอนุมัติขั้นแรก · approval: ขั้นอนุมัติตามหน้าตั้งค่าระบบ (Backend ตัดสิน · 25 ธ.ค. 2569)
+    can_cancel: Boolean(row.can_cancel),
+    approval: row.approval ?? null,
     edited_at: row.edited_at ?? null,
     attachments: row.attachments ?? [],
     employee: row.employee ?? null,
@@ -33,6 +37,8 @@ function mapRow(row) {
 const mockView = (row) => ({
   ...row,
   can_edit: row.status === 'pending',
+  can_cancel: row.status === 'pending',
+  approval: mockApproval(row.status),
   edited_at: row.edited_at ?? null,
   attachments: row.attachments ?? [],
 })

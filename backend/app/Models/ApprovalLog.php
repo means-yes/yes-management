@@ -18,7 +18,7 @@ class ApprovalLog extends Model
     /** คำขอออกก่อนเวลา (Feature 4 · 16 ธ.ค. 2569) */
     public const TYPE_EARLY_LEAVE = 'early_leave';
 
-    /** คำขอลาออก (Feature 3 · 18 ธ.ค. 2569) อนุมัติได้เฉพาะ Super admin */
+    /** คำขอลาออก (Feature 3 · 18 ธ.ค. 2569) */
     public const TYPE_RESIGNATION = 'resignation';
 
     public const APPROVE = 'approve';

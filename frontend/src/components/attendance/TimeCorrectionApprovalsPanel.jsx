@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { TIME_CORRECTION_APPROVALS_BASE, timeCorrectionApprovalsApi } from '../../api/approvals.js'
+import { timeCorrectionApprovalsApi } from '../../api/approvals.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate, formatDateTime } from '../../pages/attendanceFormat.js'
+import { waitingStepText } from '../../utils/approvalStep.js'
 import { timeCorrectionParts } from '../../utils/timeCorrectionDisplay.js'
+import ApprovalStep from '../approvals/ApprovalStep.jsx'
 import AttachmentThumb from '../approvals/AttachmentThumb.jsx'
-import CorrectionStep from '../approvals/CorrectionStep.jsx'
 import RequestDetailModal, { RequestDetailSection } from '../approvals/RequestDetailModal.jsx'
 import RequestSummary from '../approvals/RequestSummary.jsx'
 import { CorrectionTimeLines } from '../approvals/RequestTimes.jsx'
@@ -13,16 +14,17 @@ import { ConfirmDialog, DataTable, EmployeeAvatar, ErrorMessage, InternTag, Sele
 const STATUS_VARIANTS = { pending: 'neutral', need_reason: 'purple', approved: 'success', rejected: 'danger' }
 
 /**
- * แผงอนุมัติคำขอแก้เวลาของ Lead (ขั้นที่ 1 เฉพาะทีมที่ตนเป็นหัวหน้า) และ HR / Admin (ขั้นที่ 2 บริษัทตน) (24 ธ.ค. 2569)
- * ขั้นที่ 3 ของ Super admin อยู่ในหน้ารออนุมัติเดิม · รูปแบบเดียวกับแผงใบลานักศึกษาฝึกงาน
+ * แผงอนุมัติคำขอแก้เวลาของ Lead (เฉพาะทีมที่ตนเป็นหัวหน้า) และ HR / Admin (บริษัทตน) ตามลำดับขั้นในหน้าตั้งค่าระบบ (24 และ 25 ธ.ค. 2569)
+ * Super admin ใช้หน้ารออนุมัติเดิม · รูปแบบเดียวกับแผงใบลา
  * - ปุ่มแสดงตาม can_decide ที่ Backend คำนวณ (Backend ตรวจสิทธิ์ซ้ำทุกครั้งที่กด)
- * onChanged(awaitingCount): เรียกหลังโหลดรายการ ให้หน้าที่ใช้แผงนี้อัปเดตตัวเลขบนเมนู (ต้องเป็นฟังก์ชันคงที่ มิฉะนั้นจะโหลดซ้ำ)
+ * steps: ลำดับขั้นของคำขอแก้เวลา [[role, ...], ...] ใช้เป็นตัวเลือกกรองขั้นอนุมัติ
+ * onDecided(): เรียกหลังตัดสินสำเร็จ ให้หน้าที่ใช้แผงนี้โหลดตัวนับใหม่
  */
-export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
+export default function TimeCorrectionApprovalsPanel({ steps = [], onDecided } = {}) {
   const { t } = useLang()
 
   const [statusFilter, setStatusFilter] = useState('pending')
-  const [stepFilter, setStepFilter] = useState('mine') // '' | 'mine' | 'lead' | 'hr' | 'sa'
+  const [stepFilter, setStepFilter] = useState('mine') // '' | 'mine' | เลขขั้น
   const isClosedStatus = statusFilter === 'approved' || statusFilter === 'rejected'
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -41,13 +43,12 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
       // awaiting_me=0: ขอทุกขั้น แล้วกรองขั้นอนุมัติจากช่อง stepFilter ในหน้าจอ
       const res = await timeCorrectionApprovalsApi.list({ status: statusFilter, awaiting_me: '0' })
       setRows(Array.isArray(res?.data) ? res.data : [])
-      onChanged?.(res?.meta?.awaiting_me_count ?? 0)
     } catch (err) {
       setError(err)
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, onChanged])
+  }, [statusFilter])
 
   useEffect(() => {
     let cancelled = false
@@ -85,7 +86,7 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
     () =>
       stepFilter === ''
         ? rows
-        : rows.filter((r) => r.is_open && (stepFilter === 'mine' ? r.can_decide : r.approval_step === stepFilter)),
+        : rows.filter((r) => r.is_open && (stepFilter === 'mine' ? r.can_decide : String(r.approval?.number) === stepFilter)),
     [rows, stepFilter],
   )
 
@@ -112,6 +113,7 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
       setToast({ message: `${res?.message || ''} · ${selected.employee?.name || ''}`, variant: 'success' })
       setSelected(null)
       await load()
+      onDecided?.()
     } catch (err) {
       notifyError(err)
     } finally {
@@ -155,7 +157,7 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
           </RequestSummary>
         ),
       },
-      { key: 'step', label: t('approvals.intern.colStep'), render: (row) => <CorrectionStep row={row} /> },
+      { key: 'step', label: t('approvals.intern.colStep'), render: (row) => <ApprovalStep approval={row.approval} isOwn={row.employee?.is_own} /> },
       { key: 'status', label: t('approvals.colStatus'), render: renderStatus },
       {
         key: 'actions',
@@ -222,9 +224,11 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
             >
               <option value="">{t('approvals.intern.allSteps')}</option>
               <option value="mine">{t('approvals.intern.pendingMine')}</option>
-              <option value="lead">{t('approvals.intern.stepLead')}</option>
-              <option value="hr">{t('approvals.intern.stepHr')}</option>
-              <option value="sa">{t('approvals.timeCorrection.stepSa')}</option>
+              {steps.map((approvers, index) => (
+                <option key={index} value={String(index + 1)}>
+                  {waitingStepText(approvers, index + 1, t)}
+                </option>
+              ))}
             </SelectDropdown>
           </div>
         }
@@ -262,7 +266,7 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
               label: t('approvals.origStatusLabel'),
               value: detail?.current_status ? t(`attendance.status.${detail.current_status}`) : t('approvals.noCheckIn'),
             },
-            { key: 'step', label: t('approvals.intern.colStep'), value: <CorrectionStep row={selected} /> },
+            { key: 'step', label: t('approvals.intern.colStep'), value: <ApprovalStep approval={selected.approval} isOwn={selected.employee?.is_own} /> },
           ]}
           error={detailError}
           onDismissError={() => setDetailError(null)}
@@ -294,7 +298,7 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
             ) : (
               <div className="apr-leave-section__files">
                 {attachments.map((a) => (
-                  <AttachmentThumb key={a.id} attachment={a} basePath={TIME_CORRECTION_APPROVALS_BASE} onError={notifyError} />
+                  <AttachmentThumb key={a.id} attachment={a} basePath={timeCorrectionApprovalsApi.basePath} onError={notifyError} />
                 ))}
               </div>
             )}

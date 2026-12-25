@@ -1,34 +1,38 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { internLeavesApi } from '../../api/approvals.js'
+import { internLeavesApi, leaveApprovalsApi } from '../../api/approvals.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate, formatDateTime } from '../../pages/attendanceFormat.js'
+import { waitingStepText } from '../../utils/approvalStep.js'
 import { getLeavePeriodLabel, getLeaveTypeDisplayName } from '../../utils/leaveTypeDisplay.js'
+import ApprovalStep from '../approvals/ApprovalStep.jsx'
 import AttachmentThumb from '../approvals/AttachmentThumb.jsx'
 import RequestDetailModal, { RequestDetailSection } from '../approvals/RequestDetailModal.jsx'
 import RequestSummary from '../approvals/RequestSummary.jsx'
 import { ConfirmDialog, DataTable, EmployeeAvatar, ErrorMessage, InternTag, SelectDropdown, StatusBadge, Toast } from '../common/index.js'
 
 const STATUS_VARIANTS = { pending: 'neutral', need_reason: 'purple', approved: 'success', rejected: 'danger' }
-const ATTACHMENT_BASE = '/v1/approvals/intern-leaves'
 
 /**
- * แผงอนุมัติใบลานักศึกษาฝึกงาน 2 ขั้น (21 ธ.ค. 2569)
- * - Lead: ขั้นที่ 1 เฉพาะทีมที่ตนเป็นหัวหน้า · HR และ Admin: ขั้นที่ 2 บริษัทตน
+ * แผงอนุมัติใบลาตามลำดับขั้นที่ตั้งไว้ในหน้าตั้งค่าระบบ (21 และ 25 ธ.ค. 2569 · ADR-0009)
+ * - Lead เห็นเฉพาะทีมที่ตนเป็นหัวหน้า · HR และ Admin เห็นบริษัทตน
  * - อนุมัติ ปฏิเสธ และขอเหตุผลเพิ่มในหน้าต่าง "ดูรายละเอียด" แบบเดียวกับคำขออื่น (23 ธ.ค. 2569)
  * - ปุ่มแสดงตาม can_decide ที่ Backend คำนวณ (Backend ตรวจสิทธิ์ซ้ำทุกครั้งที่กด)
- * onChanged(awaitingCount): เรียกหลังโหลดรายการ ให้หน้าที่ใช้แผงนี้อัปเดตตัวเลขบนเมนู (ต้องเป็นฟังก์ชันคงที่ มิฉะนั้นจะโหลดซ้ำ)
- * onDecided(): เรียกหลังตัดสินสำเร็จ ให้หน้าที่ใช้แผงนี้โหลดตัวนับอื่นใหม่
+ * intern: true = ใบลาของนักศึกษาฝึกงาน · false = ใบลาทั่วไป
+ * steps: ลำดับขั้นของประเภทนี้ [[role, ...], ...] ใช้เป็นตัวเลือกกรองขั้นอนุมัติ
+ * onDecided(): เรียกหลังตัดสินสำเร็จ ให้หน้าที่ใช้แผงนี้โหลดตัวนับใหม่
  */
-export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {}) {
+export default function LeaveApprovalsPanel({ intern = false, steps = [], onDecided } = {}) {
   const { role } = useAuth()
   const { t, lang } = useLang()
   const isLead = role === 'LEAD'
+  const box = intern ? internLeavesApi : leaveApprovalsApi
+  const title = intern ? t('approvals.intern.title') : t('approvals.tabLeave')
 
   // Super admin เริ่มที่ใบที่ค้างทั้งหมดทุกขั้น ให้ตรงกับแท็บ "คำขอลา" (ผู้ใช้สั่ง 23 ธ.ค. 2569) · role อื่นเริ่มที่ใบที่รอตนตัดสิน
   const isSuperAdmin = role === 'SA'
   const [statusFilter, setStatusFilter] = useState(isSuperAdmin ? 'open' : 'pending')
-  const [stepFilter, setStepFilter] = useState(isSuperAdmin ? '' : 'mine') // '' | 'mine' | 'lead' | 'hr'
+  const [stepFilter, setStepFilter] = useState(isSuperAdmin ? '' : 'mine') // '' | 'mine' | เลขขั้น
   const isClosedStatus = statusFilter === 'approved' || statusFilter === 'rejected'
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -47,16 +51,15 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
       // awaiting_me=0: ขอทุกขั้น แล้วกรองขั้นอนุมัติจากช่อง stepFilter ในหน้าจอ
       const res =
         statusFilter === 'open'
-          ? await internLeavesApi.listOpen()
-          : await internLeavesApi.list({ status: statusFilter, awaiting_me: '0' })
+          ? await box.listOpen()
+          : await box.list({ status: statusFilter, awaiting_me: '0' })
       setRows(Array.isArray(res?.data) ? res.data : [])
-      onChanged?.(res?.meta?.awaiting_me_count ?? 0)
     } catch (err) {
       setError(err)
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, onChanged])
+  }, [statusFilter, box])
 
   useEffect(() => {
     let cancelled = false
@@ -73,7 +76,7 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
   useEffect(() => {
     if (!selectedId) return undefined
     let cancelled = false
-    internLeavesApi
+    box
       .show(selectedId)
       .then((res) => {
         if (cancelled) return
@@ -88,13 +91,13 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
     return () => {
       cancelled = true
     }
-  }, [selectedId])
+  }, [selectedId, box])
 
   const visibleRows = useMemo(
     () =>
       stepFilter === ''
         ? rows
-        : rows.filter((r) => r.is_open && (stepFilter === 'mine' ? r.can_decide : r.approval_step === stepFilter)),
+        : rows.filter((r) => r.is_open && (stepFilter === 'mine' ? r.can_decide : String(r.approval?.number) === stepFilter)),
     [rows, stepFilter],
   )
 
@@ -134,10 +137,9 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
 
   async function confirmAction(comment) {
     if (!action || !selected) return
-    const fn = { approve: internLeavesApi.approve, reject: internLeavesApi.reject, askReason: internLeavesApi.askReason }[action]
     setSaving(true)
     try {
-      const res = await fn(selected.id, comment)
+      const res = await box[action](selected.id, comment)
       setToast({ message: `${res?.message || ''} · ${selected.employee?.name || ''}`, variant: 'success' })
       setSelected(null)
       await load()
@@ -150,32 +152,7 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
     }
   }
 
-  const renderStep = useCallback(
-    (row) => (
-      <div className="att-cell">
-        {row.is_open ? (
-          <span>
-            <StatusBadge
-              variant={row.approval_step === 'lead' ? 'warning' : 'info'}
-              showDot={false}
-              label={row.approval_step === 'lead' ? t('approvals.intern.stepLead') : t('approvals.intern.stepHr')}
-            />
-          </span>
-        ) : (
-          !row.lead_approver && <span>-</span>
-        )}
-        {row.lead_approver && (
-          <span className="att-cell__sub">{t('approvals.intern.leadApprovedBy', { name: row.lead_approver })}</span>
-        )}
-        {row.is_open && !row.can_decide && (
-          <span className="att-cell__sub">
-            {row.employee?.is_own ? t('approvals.ownRequest') : t('approvals.intern.waitingOther')}
-          </span>
-        )}
-      </div>
-    ),
-    [t],
-  )
+  const renderStep = useCallback((row) => <ApprovalStep approval={row.approval} isOwn={row.employee?.is_own} />, [])
 
   const renderStatus = useCallback(
     (row) => <StatusBadge variant={STATUS_VARIANTS[row.status] || 'neutral'} label={t(`approvals.status.${row.status}`)} />,
@@ -237,13 +214,13 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
   const isPending = selected?.status === 'pending'
 
   return (
-    <section className="att-card apr-panel" aria-label={t('approvals.intern.title')}>
+    <section className="att-card apr-panel" aria-label={title}>
       <Toast message={toast?.message} variant={toast?.variant} onClose={() => setToast(null)} />
 
       <div className="att-card__header">
         <div>
-          <h2 className="att-card__title">{t('approvals.intern.title')}</h2>
-          <p className="att-card__desc">{isLead ? t('approvals.intern.descLead') : t('approvals.intern.descHr')}</p>
+          <h2 className="att-card__title">{title}</h2>
+          {intern && <p className="att-card__desc">{isLead ? t('approvals.intern.descLead') : t('approvals.intern.descHr')}</p>}
         </div>
       </div>
 
@@ -254,13 +231,13 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
         rows={visibleRows}
         rowKey={(r) => r.id}
         loading={loading}
-        emptyMessage={t('approvals.intern.empty')}
+        emptyMessage={intern ? t('approvals.intern.empty') : t('approvals.emptyList')}
         mobileStack
         filters={
           <div className="att-filters apr-panel-filters">
             <SelectDropdown
               className="input-control"
-              aria-label={t('approvals.intern.filterAria')}
+              aria-label={intern ? t('approvals.intern.filterAria') : t('approvals.colStatus')}
               value={statusFilter}
               onChange={(e) => changeStatus(e.target.value)}
             >
@@ -280,8 +257,11 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
             >
               <option value="">{t('approvals.intern.allSteps')}</option>
               <option value="mine">{t('approvals.intern.pendingMine')}</option>
-              <option value="lead">{t('approvals.intern.stepLead')}</option>
-              <option value="hr">{t('approvals.intern.stepHr')}</option>
+              {steps.map((approvers, index) => (
+                <option key={index} value={String(index + 1)}>
+                  {waitingStepText(approvers, index + 1, t)}
+                </option>
+              ))}
             </SelectDropdown>
           </div>
         }
@@ -335,7 +315,7 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
             ) : (
               <div className="apr-leave-section__files">
                 {attachments.map((a) => (
-                  <AttachmentThumb key={a.id} attachment={a} basePath={ATTACHMENT_BASE} onError={notifyError} />
+                  <AttachmentThumb key={a.id} attachment={a} basePath={box.basePath} onError={notifyError} />
                 ))}
               </div>
             )}

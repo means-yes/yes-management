@@ -1,4 +1,5 @@
 // Feature 10 · ทรัพย์สิน (Assets) — API Client + In-memory Dev Mock Adapter
+import { mockApproval } from '../utils/approvalStep.js'
 import { api, ApiError } from './client.js'
 
 export function isDevMockEnabled() {
@@ -686,7 +687,7 @@ export async function listAllAssetRequests({ company_id, status } = {}) {
     if (status && status !== 'all' && r.status !== status) return false
     return true
   })
-  return { data: items.map((r) => ({ ...r })) }
+  return { data: items.map((r) => ({ ...r, approval: mockApproval(r.status) })) }
 }
 
 export async function approveAssetRequest(

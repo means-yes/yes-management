@@ -5,18 +5,17 @@ namespace App\Http\Controllers\Api\V1\Approvals;
 use App\Exceptions\ApiException;
 use App\Models\ApprovalLog;
 use App\Models\LeaveRequest;
-use App\Models\Role;
-use App\Models\Team;
 use App\Models\TimeCorrection;
 use App\Models\User;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\Approvals\AwaitingApprovals;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * กล่องอนุมัติคำขอแก้เวลาของ Lead (ขั้น 1) และ HR / Admin (ขั้น 2) (ผู้ใช้สั่ง 24 ธ.ค. 2569 · test-plan TF1–TF9)
- * Lead เห็นเฉพาะทีมที่ตนเป็นหัวหน้า · HR และ Admin เห็นบริษัทตน · ผู้ตัดสินแต่ละขั้นตรวจใน ApprovalService (TimeCorrectionFlow)
+ * กล่องอนุมัติคำขอแก้เวลาของ Lead, HR และ Admin (ผู้ใช้สั่ง 24 ธ.ค. 2569 · test-plan TF1–TF9)
+ * เปิดได้เฉพาะผู้ที่อยู่ในลำดับขั้น (middleware approver) · ผู้ตัดสินแต่ละขั้นตรวจใน ApprovalService (ApprovalSteps)
  * รูปแบบรายการเหมือนกล่องรออนุมัติของ Super admin (ApprovalController::correctionItem)
  */
 class TimeCorrectionApprovalController extends ApprovalController
@@ -49,7 +48,7 @@ class TimeCorrectionApprovalController extends ApprovalController
             'data' => $items->all(),
             'meta' => [
                 'total' => $items->count(),
-                'awaiting_me_count' => AwaitingApprovals::correctionsAtStep($actor, fn (Builder $q) => $q->visibleTo($actor)),
+                'awaiting_me_count' => AwaitingApprovals::countFor(ApprovalLog::TYPE_TIME_CORRECTION, $actor),
                 'server_date' => now()->toDateString(),
             ],
         ];
@@ -85,12 +84,10 @@ class TimeCorrectionApprovalController extends ApprovalController
         return parent::find($actor, $type, $id);
     }
 
-    /** Lead เห็นเฉพาะทีมที่ตนเป็นหัวหน้า (TEAM.lead_employee_id) ไม่รวมทีมที่ตนเพียงสังกัด แบบเดียวกับใบลา Intern */
+    /** หัวหน้าทีมเห็นเฉพาะทีมที่ตนเป็นหัวหน้า (TEAM.lead_employee_id) ไม่รวมทีมที่ตนเพียงสังกัด แบบเดียวกับใบลา Intern */
     protected function correctionQuery(User $actor): Builder
     {
-        return parent::correctionQuery($actor)
-            ->when($actor->hasRole(Role::LEAD), fn (Builder $q) => $q->whereHas('attendance.employee.org', fn (Builder $o) => $o->whereIn(
-                'team_id', Team::where('lead_employee_id', $actor->employee_id ?? 0)->select('id'),
-            )));
+        return parent::correctionQuery($actor)->whereHas('attendance.employee',
+            fn (Builder $q) => ApprovalSteps::scopeRequesters($q, ApprovalLog::TYPE_TIME_CORRECTION, $actor));
     }
 }

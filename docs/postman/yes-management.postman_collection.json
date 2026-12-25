@@ -10347,6 +10347,46 @@
           "response": []
         },
         {
+          "name": "ประเภทคำขอที่ตนเป็นผู้อนุมัติ",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/my-flows",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "my-flows"]
+            },
+            "description": "SA, Admin, HR, Lead (Employee และ Intern 403) · types = ประเภทที่ผู้เปิดเป็นผู้อนุมัติ · steps = ลำดับขั้นของประเภทนั้น · awaiting = จำนวนที่รอผู้เปิดตัดสิน (25 ธ.ค. 2569 · ADR-0009 · test-plan AF10)"
+          },
+          "response": []
+        },
+        {
+          "name": "ใบลาทั่วไป (ผู้อนุมัติตามขั้น)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approvals/leaves?status=pending&awaiting_me=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approvals", "leaves"],
+              "query": [
+                { "key": "status", "value": "pending" },
+                { "key": "awaiting_me", "value": "1" }
+              ]
+            },
+            "description": "เปิดได้เฉพาะ role ที่ Super admin ตั้งให้อนุมัติใบลาทั่วไป (ไม่ใช่ 403) · รูปแบบและ endpoint ย่อยเหมือน /approvals/intern-leaves ({id}, approve, reject, ask-reason, attachments) · แต่ละแถวมี approval = { number, total, approvers, is_final, can_decide, passed } (25 ธ.ค. 2569 · test-plan AF3, AF4)"
+          },
+          "response": []
+        },
+        {
           "name": "ใบลานักศึกษาฝึกงาน (ผู้อนุมัติ)",
           "request": {
             "method": "GET",
@@ -14497,6 +14537,48 @@
     {
       "name": "F14 ตั้งค่าระบบและประวัติระบบ",
       "item": [
+        {
+          "name": "ลำดับขั้นอนุมัติ: ดู",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approval-flows",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approval-flows"]
+            },
+            "description": "Super admin เท่านั้น · data = ลำดับขั้นของ 6 ประเภท (leave, intern_leave, time_correction, early_leave, asset, resignation) แต่ละขั้นเป็นรายการผู้อนุมัติ LEAD / HR / ADMIN / SA (25 ธ.ค. 2569 · ADR-0009 · test-plan AF1)"
+          },
+          "response": []
+        },
+        {
+          "name": "ลำดับขั้นอนุมัติ: บันทึก",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approval-flows",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approval-flows"]
+            },
+            "description": "Super admin เท่านั้น · ส่งเฉพาะประเภทที่แก้ได้ · 1–3 ขั้น ทุกขั้นมีผู้อนุมัติ และ 1 role อยู่ได้ขั้นเดียว (422) · มีผลกับคำขอที่รออยู่ทันที · บันทึก AUDIT_LOG (APPROVAL_FLOW) เฉพาะประเภทที่เปลี่ยน (25 ธ.ค. 2569 · test-plan AF1, AF2)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flows\": {\n    \"leave\": [[\"LEAD\"], [\"HR\", \"ADMIN\"], [\"SA\"]]\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
         {
           "name": "กติกาทั้งบริษัท: รายการ",
           "request": {

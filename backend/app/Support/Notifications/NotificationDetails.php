@@ -2,6 +2,7 @@
 
 namespace App\Support\Notifications;
 
+use App\Models\ApprovalFlow;
 use App\Models\AssetRequest;
 use App\Models\EarlyLeaveRequest;
 use App\Models\Employee;
@@ -13,6 +14,7 @@ use App\Models\Probation;
 use App\Models\ResignationRequest;
 use App\Models\TimeCorrection;
 use App\Models\User;
+use App\Support\Approvals\ApprovalSteps;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -77,8 +79,8 @@ class NotificationDetails
                 'period' => $record->period,
                 'start_time' => $time($record->start_time),
                 'end_time' => $time($record->end_time),
-                // เหตุผลของใบลาทั่วไปเห็นได้เฉพาะ Super admin เหมือนหน้าอนุมัติ · ใบลา Intern (มี approval_step) HR และ Admin เป็นผู้อนุมัติ
-                'reason' => $viewer->isSuperAdmin() || $record->approval_step !== null ? $record->reason : null,
+                // เหตุผลเห็นได้เฉพาะ Super admin และ role ที่อยู่ในลำดับขั้นอนุมัติของใบลาประเภทนั้น เหมือนหน้าอนุมัติ
+                'reason' => $viewer->isSuperAdmin() || ApprovalFlow::includes(ApprovalSteps::typeOf($record), (string) $viewer->roleCode()) ? $record->reason : null,
                 'request_status' => $record->status,
             ],
             $record instanceof TimeCorrection => [

@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Employees;
 
 use App\Models\ApprovalLog;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\Employees\EmployeeOptions;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -19,6 +20,7 @@ class ResignationRequestResource extends JsonResource
             'end_reason_label' => EmployeeOptions::label(EmployeeOptions::END_REASONS, $this->end_reason),
             'note' => $this->note,
             'status' => $this->status,
+            'approval' => ApprovalSteps::present($this->resource, $request->user()),
             'completed_at' => $this->completed_at?->toIso8601String(),
             'approver_id' => $this->approver_id,
             'approver_comment' => ApprovalLog::latestComment(ApprovalLog::TYPE_RESIGNATION, $this->id),

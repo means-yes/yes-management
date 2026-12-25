@@ -158,48 +158,52 @@ export const approvalsApi = {
 }
 
 /**
- * ใบลาของนักศึกษาฝึกงาน อนุมัติ 2 ขั้น Lead ของทีม → HR / Admin / Super admin (21 ธ.ค. 2569)
- * Lead เห็นเฉพาะทีมที่ตนเป็นหัวหน้า · HR และ Admin เห็นบริษัทตน (Backend ตรวจสิทธิ์เสมอ)
- * list: status = pending (ค่าเริ่มต้น · กรองเฉพาะใบที่ผู้เปิดตัดสินได้) / need_reason / approved / rejected / all
- * meta.awaiting_me_count = จำนวนใบที่รอผู้เปิดดูตัดสิน ใช้เป็นตัวเลขบนเมนูรออนุมัติ
+ * ประเภทคำขอที่ผู้ใช้เป็นผู้อนุมัติ ลำดับขั้น และจำนวนที่รอตนตัดสิน ตามที่ตั้งไว้ในหน้าตั้งค่าระบบ (25 ธ.ค. 2569 · ADR-0009)
+ * data = { types: [...], steps: { type: [[role, ...], ...] }, awaiting: { type: count } }
  */
-export const internLeavesApi = {
-  list: async (params = {}) => {
-    if (isDevMockEnabled) return { data: [], meta: { total: 0, awaiting_me_count: 0 } }
-    return api.get(`/v1/approvals/intern-leaves${qs(params)}`)
-  },
-  // ใบที่ยังค้างทุกขั้น (pending + need_reason) เกณฑ์เดียวกับ meta.gate.leave ของกล่องรออนุมัติ
-  listOpen: async () => {
-    const res = await internLeavesApi.list({ status: 'all' })
-    return { ...res, data: (res?.data ?? []).filter((r) => r.is_open) }
-  },
-  show: (id) => api.get(`/v1/approvals/intern-leaves/${id}`),
-  approve: (id, comment) => api.post(`/v1/approvals/intern-leaves/${id}/approve`, { comment: comment || null }),
-  reject: (id, comment) => api.post(`/v1/approvals/intern-leaves/${id}/reject`, { comment }),
-  askReason: (id, comment) => api.post(`/v1/approvals/intern-leaves/${id}/ask-reason`, { comment }),
+export async function getMyApprovalFlows() {
+  if (isDevMockEnabled) return { data: { types: ['early_leave', 'asset'], steps: {}, awaiting: {} } }
+  return api.get('/v1/approvals/my-flows')
 }
+
+/** จำนวนคำขอทุกประเภทที่รอผู้ใช้ตัดสิน ใช้เป็นตัวเลขบนเมนูของ HR, Admin และ Lead */
+export const sumAwaiting = (flows) => Object.values(flows?.awaiting ?? {}).reduce((sum, count) => sum + Number(count || 0), 0)
 
 /**
- * คำขอแก้เวลาขั้นที่ 1 (Lead ของทีม) และขั้นที่ 2 (HR / Admin) (24 ธ.ค. 2569) · ขั้นที่ 3 ของ Super admin ใช้ approvalsApi เดิม
- * list และ meta.awaiting_me_count ใช้แบบเดียวกับ internLeavesApi
+ * กล่องอนุมัติแยกประเภทของผู้อนุมัติตามลำดับขั้น (Backend ตรวจสิทธิ์เสมอ)
+ * Lead เห็นเฉพาะทีมที่ตนเป็นหัวหน้า · HR และ Admin เห็นบริษัทตน
+ * list: status = pending (ค่าเริ่มต้น · กรองเฉพาะคำขอที่ผู้เปิดตัดสินได้) / need_reason / approved / rejected / all
  */
-export const TIME_CORRECTION_APPROVALS_BASE = '/v1/approvals/time-corrections'
-
-export const timeCorrectionApprovalsApi = {
-  list: async (params = {}) => {
+function createApprovalBox(basePath) {
+  const list = async (params = {}) => {
     if (isDevMockEnabled) return { data: [], meta: { total: 0, awaiting_me_count: 0 } }
-    return api.get(`${TIME_CORRECTION_APPROVALS_BASE}${qs(params)}`)
-  },
-  show: (id) => api.get(`${TIME_CORRECTION_APPROVALS_BASE}/${id}`),
-  approve: (id, comment) => api.post(`${TIME_CORRECTION_APPROVALS_BASE}/${id}/approve`, { comment: comment || null }),
-  reject: (id, comment) => api.post(`${TIME_CORRECTION_APPROVALS_BASE}/${id}/reject`, { comment }),
-  askReason: (id, comment) => api.post(`${TIME_CORRECTION_APPROVALS_BASE}/${id}/ask-reason`, { comment }),
+    return api.get(`${basePath}${qs(params)}`)
+  }
+  return {
+    basePath,
+    list,
+    // คำขอที่ยังค้างทุกขั้น (pending + need_reason) เกณฑ์เดียวกับ meta.gate ของกล่องรออนุมัติ
+    listOpen: async () => {
+      const res = await list({ status: 'all' })
+      return { ...res, data: (res?.data ?? []).filter((r) => r.is_open) }
+    },
+    show: (id) => api.get(`${basePath}/${id}`),
+    approve: (id, comment) => api.post(`${basePath}/${id}/approve`, { comment: comment || null }),
+    reject: (id, comment) => api.post(`${basePath}/${id}/reject`, { comment }),
+    askReason: (id, comment) => api.post(`${basePath}/${id}/ask-reason`, { comment }),
+  }
 }
+
+/** ใบลาทั่วไป (25 ธ.ค. 2569) · Super admin ใช้ approvalsApi เดิม */
+export const leaveApprovalsApi = createApprovalBox('/v1/approvals/leaves')
+/** ใบลาของนักศึกษาฝึกงาน (21 ธ.ค. 2569) */
+export const internLeavesApi = createApprovalBox('/v1/approvals/intern-leaves')
+/** คำขอแก้เวลา (24 ธ.ค. 2569) · Super admin ใช้ approvalsApi เดิม */
+export const timeCorrectionApprovalsApi = createApprovalBox('/v1/approvals/time-corrections')
 
 /**
  * ดึงเนื้อไฟล์แนบเป็น Blob
- * basePath: กล่องรวมของ Super admin ใช้ค่าเริ่มต้น · ใบลา Intern ใช้ '/v1/approvals/intern-leaves'
- * และคำขอแก้เวลาใช้ TIME_CORRECTION_APPROVALS_BASE เพื่อให้ Lead, HR และ Admin เปิดได้
+ * basePath: กล่องรวมของ Super admin ใช้ค่าเริ่มต้น · กล่องแยกประเภทใช้ basePath ของกล่องนั้น เพื่อให้ Lead, HR และ Admin เปิดได้
  * ไฟล์ของผู้ยื่นเองใช้ '/v1/me' · คำขอออกก่อนเวลาใช้ '/v1/approvals/early-leave' (25 ธ.ค. 2569)
  * ใช้ fetch (ส่ง cookie และ Referer ให้ Sanctum ใช้ session เดิม)
  */
