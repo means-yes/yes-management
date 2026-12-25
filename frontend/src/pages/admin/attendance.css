@@ -1237,6 +1237,80 @@
   width: 18px;
   height: 18px;
 }
+/* ช่องที่มีวันลาของสมาชิกทีม กดเพื่อดูรายชื่อ (หัวหน้าทีม) */
+.att-hm-cell--clickable {
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.att-hm-cell--clickable:hover,
+.att-hm-cell--clickable:focus-visible {
+  border-color: var(--color-secondary-2);
+  box-shadow: 0 0 0 1px var(--color-secondary-2);
+  outline: none;
+}
+/* ป้ายวันลาของสมาชิกทีมเป็นปุ่มทรงแคปซูล: ไอคอนใบลา รูปโปรไฟล์ ชื่อเล่นหรือจำนวนที่เหลือ และลูกศร ให้เห็นว่ากดดูได้ */
+.att-hm-tags:has(.att-hm-leave) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.att-hm-leave {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 5px;
+  border: 1px solid var(--color-secondary-2);
+  border-radius: 999px;
+  background: var(--color-secondary-2);
+  color: var(--text-inverse);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.att-hm-leave .emp-avatar {
+  width: 20px;
+  height: 20px;
+  margin-right: 0;
+  flex-shrink: 0;
+}
+.att-hm-leave__who,
+.att-hm-leave__avatars,
+.att-hm-leave__text {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.att-hm-leave__who,
+.att-hm-leave__avatars {
+  flex-shrink: 0;
+}
+.att-hm-leave__who {
+  gap: 3px;
+}
+.att-hm-leave__avatars .emp-avatar + .emp-avatar {
+  margin-left: -8px;
+  box-shadow: 0 0 0 1.5px var(--color-secondary-2);
+}
+.att-hm-leave__text {
+  gap: 2px;
+}
+.att-hm-leave__name {
+  max-width: 48px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.att-hm-leave svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .att-hm-tag svg {
   width: 13px;
   height: 13px;
@@ -1356,6 +1430,37 @@
   .att-hm-tags--duo .att-hm-tag + .att-hm-tag {
     margin-left: -4px;
     border: 2px solid var(--bg-card);
+  }
+  /* ช่องแคบ: ป้ายวันลาของสมาชิกทีมอยู่บรรทัดของตัวเอง ไม่แสดงชื่อเล่น (ผู้ใช้สั่ง 25 ธ.ค. 2569) */
+  .att-hm-tags:has(.att-hm-leave) {
+    justify-content: center;
+  }
+  .att-hm-leave {
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0;
+    padding: 2px 0;
+    border-radius: 8px;
+    font-size: 10px;
+  }
+  .att-hm-leave .emp-avatar {
+    width: 16px;
+    height: 16px;
+    font-size: 9px;
+  }
+  .att-hm-leave__who {
+    gap: 1px;
+  }
+  .att-hm-leave__text {
+    gap: 0;
+  }
+  .att-hm-leave__name {
+    display: none;
+  }
+  .att-hm-leave svg {
+    width: 9px;
+    height: 9px;
   }
 }
 
