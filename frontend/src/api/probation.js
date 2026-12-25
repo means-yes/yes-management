@@ -726,7 +726,7 @@ export async function listInternships({ company_id = '' } = {}) {
  * body: internship_start_date · internship_end_mode ('auto' | 'custom') · internship_end_date (custom · ว่าง = ยังไม่ทราบ)
  * internship_alert_days (ว่าง = ใช้ค่าบริษัท) · reason · คืน { data: แถวใหม่ในรูปแบบเดียวกับ listInternships, message }
  */
-export async function updateInternship(employeeId, { internship_start_date, internship_end_mode, internship_end_date, internship_alert_days, reason } = {}) {
+export async function updateInternship(employeeId, { internship_start_date, internship_end_mode, internship_end_date, internship_alert_days, employment_type, reason } = {}) {
   if (isDevMockEnabled) {
     await delay()
     return { data: null, message: 'บันทึกช่วงฝึกงานเรียบร้อยแล้ว' }
@@ -737,6 +737,7 @@ export async function updateInternship(employeeId, { internship_start_date, inte
     internship_end_mode,
     internship_end_date: internship_end_mode === 'custom' ? internship_end_date || null : null,
     internship_alert_days: alert,
+    ...(employment_type === 'paid' || employment_type === 'unpaid' ? { employment_type } : {}),
     reason: reason?.trim() || null,
   })
 }

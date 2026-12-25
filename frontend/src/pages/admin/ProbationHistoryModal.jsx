@@ -99,14 +99,16 @@ export default function ProbationHistoryModal({ item, onClose }) {
         <div className="prb-modal__handle" aria-hidden="true" />
 
         <div className="prb-modal__header">
-          <div>
-            <h2 id={titleId} className="prb-modal__title">
-              <EmployeeAvatar code={item.employee_code} name={item.full_name} size="sm" />
-              {t('probation.historyModal.title', { name: item.full_name })}
-            </h2>
-            <p className="prb-modal__subtitle">
-              {item.employee_code} · {item.company_name} · {item.team_name} · {t('probation.historyModal.currentPeriod')}
-            </p>
+          <div className="prb-modal__person">
+            <EmployeeAvatar code={item.employee_code} name={item.full_name} />
+            <div>
+              <h2 id={titleId} className="prb-modal__title">
+                {t('probation.historyModal.title', { name: item.full_name })}
+              </h2>
+              <p className="prb-modal__subtitle">
+                {item.employee_code} · {item.company_name} · {item.team_name} · {t('probation.historyModal.currentPeriod')}
+              </p>
+            </div>
           </div>
           <button
             ref={closeBtnRef}
@@ -132,53 +134,59 @@ export default function ProbationHistoryModal({ item, onClose }) {
           ) : history.length === 0 ? (
             <div className="prb-state-box">{t('probation.historyModal.empty')}</div>
           ) : (
-            <div className="prb-timeline">
+            <div className="prb-vtimeline">
               {history.map((entry) => {
                 const badge = STATUS_BADGE_MAP[entry.status] || {
                   variant: 'neutral',
                   label: entry.status,
                 }
+                const dotMod =
+                  entry.status === 'passed'
+                    ? 'prb-vtimeline__dot--passed'
+                    : entry.status === 'failed'
+                      ? 'prb-vtimeline__dot--failed'
+                      : ''
                 return (
-                  <div
-                    key={`${entry.id}-${entry.stage}`}
-                    className={`prb-stage-card ${getCardModifier(entry.status)}`}
-                  >
-                    <div className="prb-stage-card__title">
-                      <span>{getStageLabel(entry.stage, entry.total_days, t)}</span>
-                      <StatusBadge variant={badge.variant} label={badge.labelKey ? t(badge.labelKey) : badge.label} />
-                    </div>
+                  <div key={`${entry.id}-${entry.stage}`} className="prb-vtimeline__item">
+                    <span className={`prb-vtimeline__dot ${dotMod}`} aria-hidden="true" />
+                    <div className={`prb-vtimeline__card ${getCardModifier(entry.status)}`}>
+                      <div className="prb-stage-card__title">
+                        <span>{getStageLabel(entry.stage, entry.total_days, t)}</span>
+                        <StatusBadge variant={badge.variant} label={badge.labelKey ? t(badge.labelKey) : badge.label} />
+                      </div>
 
-                    <div className="prb-stage-card__meta">
-                      {t('probation.historyModal.dateRange', {
-                        start: entry.start_date,
-                        due: entry.due_date,
-                        days: entry.total_days,
-                      })}
-                    </div>
-
-                    {entry.status === 'in_probation' ? (
                       <div className="prb-stage-card__meta">
-                        {t('probation.historyModal.progress', {
-                          elapsed: entry.days_elapsed,
-                          total: entry.total_days,
-                          left: entry.days_left,
+                        {t('probation.historyModal.dateRange', {
+                          start: entry.start_date,
+                          due: entry.due_date,
+                          days: entry.total_days,
                         })}
                       </div>
-                    ) : (
-                      <>
-                        {entry.result_note && (
-                          <p className="prb-timeline__note">
-                            {t('probation.historyModal.note', { note: entry.result_note })}
-                          </p>
-                        )}
+
+                      {entry.status === 'in_probation' ? (
                         <div className="prb-stage-card__meta">
-                          {t('probation.historyModal.decidedBy', {
-                            by: entry.decided_by || '-',
-                            at: entry.decided_at || '-',
+                          {t('probation.historyModal.progress', {
+                            elapsed: entry.days_elapsed,
+                            total: entry.total_days,
+                            left: entry.days_left,
                           })}
                         </div>
-                      </>
-                    )}
+                      ) : (
+                        <>
+                          {entry.result_note && (
+                            <p className="prb-timeline__note">
+                              {t('probation.historyModal.note', { note: entry.result_note })}
+                            </p>
+                          )}
+                          <div className="prb-stage-card__meta">
+                            {t('probation.historyModal.decidedBy', {
+                              by: entry.decided_by || '-',
+                              at: entry.decided_at || '-',
+                            })}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
                 )
               })}

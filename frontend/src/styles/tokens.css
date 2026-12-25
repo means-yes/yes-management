@@ -209,7 +209,7 @@
   --radius-full: 999px;
 
   /* โครงสร้าง Layout และ Accessibility */
-  --sidebar-width: 240px;
+  --sidebar-width: 264px;
   --touch-target-min: 44px;
   --z-bottom-nav: 90;
   --z-drawer: 105;

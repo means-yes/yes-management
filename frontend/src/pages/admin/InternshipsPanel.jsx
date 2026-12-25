@@ -212,38 +212,118 @@ export default function InternshipsPanel() {
 
   const rules = meta.rules
   const counts = meta.counts
+  const totalAlerts = (counts.due_soon || 0) + (counts.overdue || 0)
+  const alertDescParts = [
+    counts.overdue > 0 && t('probation.internships.alertDescOverdue', { count: counts.overdue }),
+    counts.due_soon > 0 && t('probation.internships.alertDescDue', { count: counts.due_soon }),
+  ].filter(Boolean)
 
   return (
     <section className="prb-page" aria-label={t('probation.internships.pageAria')}>
-      <p className="mut" style={{ margin: 0 }}>
-        {rules?.internship_days
-          ? t('probation.internships.rulesHint', { days: rules.internship_days, alert: rules.internship_alert_days ?? '-' })
-          : effectiveCompanyId
-            ? t('probation.internships.rulesMissing')
-            : ''}
-      </p>
+      {totalAlerts > 0 ? (
+        <div
+          className="prb-alert-banner"
+          role="region"
+          aria-label={t('probation.internships.alertTitle')}
+        >
+          <div className="prb-alert-banner__body">
+            <h2 className="prb-alert-banner__title">
+              {t('probation.internships.alertTitle')}
+            </h2>
+            <p className="prb-alert-banner__desc">{alertDescParts.join(' · ')}</p>
+          </div>
+          <div className="prb-alert-banner__actions">
+            <StatusBadge
+              variant="danger"
+              label={t('probation.internships.peopleCount', { count: totalAlerts })}
+            />
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setStatus(counts.overdue > 0 ? 'overdue' : 'due_soon')
+                setPage(1)
+              }}
+            >
+              {t('probation.internships.viewDueBtn')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          className="prb-alert-banner prb-alert-banner--clear"
+          role="region"
+          aria-label={t('probation.internships.alertClearTitle')}
+        >
+          <div className="prb-alert-banner__body">
+            <h2 className="prb-alert-banner__title">
+              {t('probation.internships.alertClearTitle')}
+            </h2>
+            <p className="prb-alert-banner__desc">
+              {t('probation.internships.alertClearDesc')}
+            </p>
+          </div>
+          <StatusBadge variant="success" label={t('probation.internships.alertClearBadge')} />
+        </div>
+      )}
+
+      {(rules?.internship_days || effectiveCompanyId) && (
+        <p className="mut" style={{ margin: 0 }}>
+          {rules?.internship_days
+            ? t('probation.internships.rulesHint', { days: rules.internship_days, alert: rules.internship_alert_days ?? '-' })
+            : t('probation.internships.rulesMissing')}
+        </p>
+      )}
 
       <div className="prb-kpi-grid" aria-label={t('probation.kpiAria')}>
-        <article className="prb-kpi-card">
+        <button
+          type="button"
+          className={`prb-kpi-card prb-kpi-card--btn ${status === '' ? 'prb-kpi-card--active' : ''}`}
+          onClick={() => {
+            setStatus('')
+            setPage(1)
+          }}
+        >
           <span className="prb-kpi-card__label">{t('probation.internships.kpiAll')}</span>
           <strong className="prb-kpi-card__value prb-kpi-card__value--info">
             {t('probation.internships.peopleCount', { count: counts.all })}
           </strong>
           <span className="prb-kpi-card__hint">{t('probation.internships.kpiAllHint')}</span>
-        </article>
-        <article className="prb-kpi-card">
+        </button>
+        <button
+          type="button"
+          className={`prb-kpi-card prb-kpi-card--btn ${status === 'in_progress' ? 'prb-kpi-card--active' : ''}`}
+          onClick={() => {
+            setStatus('in_progress')
+            setPage(1)
+          }}
+        >
           <span className="prb-kpi-card__label">{t('probation.internships.kpiInProgress')}</span>
           <strong className="prb-kpi-card__value">{t('probation.internships.peopleCount', { count: counts.in_progress })}</strong>
           <span className="prb-kpi-card__hint">{t('probation.internships.kpiInProgressHint')}</span>
-        </article>
-        <article className="prb-kpi-card">
+        </button>
+        <button
+          type="button"
+          className={`prb-kpi-card prb-kpi-card--btn ${status === 'due_soon' ? 'prb-kpi-card--active' : ''}`}
+          onClick={() => {
+            setStatus('due_soon')
+            setPage(1)
+          }}
+        >
           <span className="prb-kpi-card__label">{t('probation.internships.kpiDueSoon')}</span>
           <strong className="prb-kpi-card__value prb-kpi-card__value--warning">
             {t('probation.internships.peopleCount', { count: counts.due_soon })}
           </strong>
           <span className="prb-kpi-card__hint">{t('probation.internships.kpiDueSoonHint')}</span>
-        </article>
-        <article className="prb-kpi-card">
+        </button>
+        <button
+          type="button"
+          className={`prb-kpi-card prb-kpi-card--btn ${status === 'overdue' ? 'prb-kpi-card--active' : ''}`}
+          onClick={() => {
+            setStatus('overdue')
+            setPage(1)
+          }}
+        >
           <span className="prb-kpi-card__label">{t('probation.internships.kpiOverdue')}</span>
           <strong
             className={`prb-kpi-card__value ${counts.overdue > 0 ? 'prb-kpi-card__value--danger' : 'prb-kpi-card__value--success'}`}
@@ -251,7 +331,7 @@ export default function InternshipsPanel() {
             {t('probation.internships.peopleCount', { count: counts.overdue })}
           </strong>
           <span className="prb-kpi-card__hint">{t('probation.internships.kpiOverdueHint')}</span>
-        </article>
+        </button>
       </div>
 
       {notice && (

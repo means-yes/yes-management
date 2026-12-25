@@ -624,6 +624,234 @@
   background: var(--color-danger-bg);
 }
 
+/* ================= Work Period Tracking Redesign (Banner / Clickable KPI / Proportion Bar / Modal / Timeline) ================= */
+.prb-alert-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.prb-kpi-card--btn {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.prb-kpi-card--btn:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-row-hover);
+}
+
+.prb-kpi-card--btn:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.prb-kpi-card--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.prb-prop-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+
+.prb-prop-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.prb-prop-card__head .prb-viz-section-title {
+  margin: 0;
+}
+
+.prb-prop-card__total {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.prb-prop-bar {
+  display: flex;
+  width: 100%;
+  height: 12px;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background: var(--bg-subtle);
+  gap: 2px;
+}
+
+.prb-prop-seg {
+  height: 100%;
+  min-width: 6px;
+}
+
+.prb-prop-seg--due,
+.prb-prop-dot--due {
+  background: var(--color-danger);
+}
+
+.prb-prop-seg--normal,
+.prb-prop-dot--normal {
+  background: var(--color-secondary-2);
+}
+
+.prb-prop-seg--passed,
+.prb-prop-dot--passed {
+  background: var(--color-success);
+}
+
+.prb-prop-seg--failed,
+.prb-prop-dot--failed {
+  background: var(--color-neutral);
+}
+
+.prb-prop-seg--empty {
+  background: var(--border-color);
+}
+
+.prb-prop-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.prb-prop-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.prb-prop-legend__item strong {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.prb-prop-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Modal Facts & Timeline Cards (aligned with .apr-modal) */
+.prb-modal__person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.prb-modal__facts {
+  margin: 0;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+.prb-modal__fact-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+}
+
+.prb-modal__fact-row:last-child {
+  border-bottom: none;
+}
+
+.prb-modal__fact-row dt {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.prb-modal__fact-row dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.prb-vtimeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-left: 10px;
+}
+
+.prb-vtimeline__item {
+  position: relative;
+  padding: 0 0 var(--space-4) var(--space-5);
+  border-left: 2px solid var(--border-color);
+}
+
+.prb-vtimeline__item:last-child {
+  padding-bottom: 0;
+  border-left-color: transparent;
+}
+
+.prb-vtimeline__dot {
+  position: absolute;
+  left: -7px;
+  top: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-secondary-2);
+  border: 2px solid var(--bg-card);
+}
+
+.prb-vtimeline__dot--passed {
+  background: var(--color-success);
+}
+
+.prb-vtimeline__dot--failed {
+  background: var(--color-danger);
+}
+
+.prb-vtimeline__card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+@media (max-width: 767px) {
+  .prb-alert-banner__actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .prb-modal__fact-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
 /* ================= Modals & Mobile Bottom Sheet ================= */
 .prb-modal-backdrop {
   position: fixed;
@@ -722,25 +950,17 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
-  background: var(--bg-card-subtle);
+  background: var(--bg-card);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
 
-.prb-stage-card--active {
-  border-color: var(--color-secondary-2-border-strong);
-  background: var(--color-secondary-2-tint);
-}
-
-.prb-stage-card--passed {
-  border-color: var(--color-success-border);
-  background: var(--color-success-soft);
-}
-
+.prb-stage-card--active,
+.prb-stage-card--passed,
 .prb-stage-card--failed {
-  border-color: var(--color-danger-border);
-  background: var(--color-danger-soft);
+  border-color: var(--border-color);
+  background: var(--bg-card);
 }
 
 .prb-stage-card__title {
@@ -758,23 +978,20 @@
   color: var(--text-muted);
 }
 
-/* Outcome Note Boxes */
-.prb-info-note {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--color-secondary-2-soft);
-  border: 1px solid var(--color-secondary-2-border);
-  color: var(--color-secondary-2-dark);
-  font-size: var(--text-sm);
-}
-
+/* Outcome Note Boxes (neutral clean style inside .prb-modal) */
+.prb-info-note,
 .prb-warn-note {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  background: var(--color-warning-soft);
-  border: 1px solid var(--color-warning-border);
-  color: var(--color-warning-dark);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
   font-size: var(--text-sm);
+}
+
+.prb-info-note strong,
+.prb-warn-note strong {
+  color: var(--text-primary);
 }
 
 .prb-checkbox-row {

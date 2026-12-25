@@ -23,6 +23,7 @@ function InternshipEditDialogContent({ row, internshipDays, onCancel, onSaved })
   useBodyScrollLock(true)
 
   const [startDate, setStartDate] = useState(row.start_date || '')
+  const [employmentType, setEmploymentType] = useState(row.employment_type === 'unpaid' ? 'unpaid' : 'paid')
   const [endMode, setEndMode] = useState(row.end_mode === 'custom' ? 'custom' : 'auto')
   const [customEnd, setCustomEnd] = useState(row.custom_end_date || '')
   const [alertDays, setAlertDays] = useState(row.custom_alert_days != null ? String(row.custom_alert_days) : '')
@@ -57,6 +58,7 @@ function InternshipEditDialogContent({ row, internshipDays, onCancel, onSaved })
         internship_end_mode: endMode,
         internship_end_date: customEnd,
         internship_alert_days: alertDays,
+        employment_type: employmentType,
         reason,
       })
       onSaved?.(response)
@@ -118,6 +120,23 @@ function InternshipEditDialogContent({ row, internshipDays, onCancel, onSaved })
             onChange={(event) => setStartDate(event.target.value)}
             aria-invalid={Boolean(fieldErrors.internship_start_date)}
           />
+        </FormField>
+
+        <FormField
+          label={t('probation.internships.employmentTypeLabel')}
+          htmlFor={`${baseId}-emp-type`}
+          error={firstError('employment_type')}
+        >
+          <SelectDropdown
+            id={`${baseId}-emp-type`}
+            className="input-control"
+            value={employmentType}
+            onChange={(event) => setEmploymentType(event.target.value)}
+            disabled={saving}
+          >
+            <option value="paid">{t('probation.internships.employmentTypePaid')}</option>
+            <option value="unpaid">{t('probation.internships.employmentTypeUnpaid')}</option>
+          </SelectDropdown>
         </FormField>
 
         <FormField label={t('employees.internshipEnd.mode')} htmlFor={`${baseId}-mode`} error={firstError('internship_end_mode')}>

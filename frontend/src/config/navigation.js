@@ -127,11 +127,25 @@ export const ADMIN_NAV_GROUPS = [
       },
       {
         path: '/admin/probation',
-        label: 'Probation',
+        label: 'Work Period Tracking',
         labelKey: 'nav.items.probation',
         badgeLabelKey: 'nav.badges.probation',
         icon: 'userCheck',
         roles: HR_UP,
+        children: [
+          {
+            path: '/admin/probation?view=probation',
+            label: 'Probationary Employees',
+            labelKey: 'probation.viewProbation',
+            roles: HR_UP,
+          },
+          {
+            path: '/admin/probation?view=internship',
+            label: 'Interns',
+            labelKey: 'probation.viewInternship',
+            roles: HR_UP,
+          },
+        ],
       },
       {
         path: '/admin/assets',
