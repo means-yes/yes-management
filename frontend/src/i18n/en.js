@@ -590,7 +590,6 @@ export default {
     tomorrow: 'Tomorrow',
     inDays: 'In {days} days',
     teamHoliday: 'Team Member Holiday',
-    teamLeave: 'Team Member Leave',
     holidayTip: 'Holiday: {name} (attendance closed)',
     teamHolidayTip: 'Team member holiday: {name} ({members})',
     birthdayTip: 'Birthday: {names}',

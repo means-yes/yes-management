@@ -597,7 +597,6 @@ export default {
     tomorrow: 'พรุ่งนี้',
     inDays: 'อีก {days} วัน',
     teamHoliday: 'วันหยุดของสมาชิกทีม',
-    teamLeave: 'วันลาของสมาชิกทีม',
     holidayTip: 'วันหยุด: {name} (ปิดการลงเวลา)',
     teamHolidayTip: 'วันหยุดของสมาชิกทีม: {name} ({members})',
     birthdayTip: 'วันเกิด: {names}',
