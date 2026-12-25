@@ -414,6 +414,18 @@
   margin-top: 10px;
 }
 
+/* แท็บสถานะพนักงาน: ปุ่มขนาดเท่ากัน เว้นห่างกันพอไม่ให้กดผิดปุ่ม */
+.emp-status-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.emp-status-actions .btn {
+  width: 160px;
+}
+
 .emp-modal-title {
   margin: 0;
   font-size: var(--text-lg);

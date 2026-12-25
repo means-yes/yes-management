@@ -26,12 +26,6 @@ import useEmployeeOptions from '../../hooks/useEmployeeOptions.js'
 import './users.css'
 import './employees.css'
 
-// YYYY-MM-DD → DD/MM/YYYY สำหรับป้ายวันที่มีผลลาออก
-function formatIsoDate(value) {
-  const [y, m, d] = String(value || '').split('-')
-  return y && m && d ? `${d}/${m}/${y}` : value || '-'
-}
-
 export default function EmployeesPage() {
   const { user, role } = useAuth()
   const { t, lang } = useLang()
@@ -470,7 +464,7 @@ export default function EmployeesPage() {
                 label={
                   row.resignation.status === 'pending'
                     ? t('employees.resignationPending')
-                    : t('employees.resignationApproved', { date: formatIsoDate(row.resignation.end_date) })
+                    : t('employees.resignationApprovedShort')
                 }
                 showDot={false}
               />
@@ -484,7 +478,7 @@ export default function EmployeesPage() {
       label: t('employees.colActions'),
       align: 'right',
       render: (row) => {
-        const isSelf = row.user_id === user?.id || row.employee_code === user?.employee_code
+        // ปุ่มลาออกอยู่ในหน้าต่างดู / แก้ไข
         return (
           <div className="emp-actions">
             <button
@@ -494,15 +488,6 @@ export default function EmployeesPage() {
             >
               {canManage ? t('employees.viewEditBtn') : t('employees.viewBtn')}
             </button>
-            {canManage && row.status === 'active' && !isSelf && !row.resignation && (
-              <button
-                type="button"
-                className="btn btn-danger-outline btn-sm"
-                onClick={() => setResignTarget(row)}
-              >
-                {t('employees.resignBtn')}
-              </button>
-            )}
             {canManage && row.status === 'resigned' && (
               <button
                 type="button"
@@ -758,6 +743,10 @@ export default function EmployeesPage() {
         onRequestTransfer={(emp) => {
           setSelectedEmployeeId(null)
           setTransferTarget(emp)
+        }}
+        onRequestResign={(emp) => {
+          setSelectedEmployeeId(null)
+          setResignTarget(emp)
         }}
         onRequestForceDelete={(emp) => {
           setSelectedEmployeeId(null)

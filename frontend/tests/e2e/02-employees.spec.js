@@ -12,6 +12,8 @@ async function openAddEmployeeForm(page) {
   const addBtn = page.getByRole('button', { name: /เพิ่มพนักงาน|Add Employee/i }).first()
   await expect(addBtn).toBeVisible()
   await addBtn.click()
+  // ปุ่มเปิดเมนูเลือกประเภท รายการแรกคือพนักงานประจำ (21 ธ.ค. 2569)
+  await page.getByRole('menuitem').first().click()
   const form = page.getByRole('region', { name: /ฟอร์มเพิ่มพนักงานใหม่|Add new employee form/i })
   await expect(form).toBeVisible()
   return form
@@ -29,8 +31,14 @@ async function openDetailWithAction(page, actionName) {
     const detail = page.getByRole('dialog')
     await expect(detail).toBeVisible()
     await expect(detail.locator('.data-table__state')).toHaveCount(0)
-    const button = detail.getByRole('button', { name: actionName })
-    if (await button.count()) return { code, button }
+    // ปุ่มย้ายบริษัท ลาออก และลบถาวร อยู่ในแท็บสถานะพนักงาน (25 ธ.ค. 2569)
+    await expect(detail.getByRole('tab').first()).toBeVisible()
+    const statusTab = detail.getByRole('tab', { name: /^สถานะพนักงาน$|^Status$/ })
+    if (await statusTab.count()) {
+      await statusTab.click()
+      const button = detail.getByRole('button', { name: actionName })
+      if (await button.count()) return { code, button }
+    }
     await page.keyboard.press('Escape')
     await expect(detail).toHaveCount(0)
   }

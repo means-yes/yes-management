@@ -134,6 +134,7 @@ export default function EmployeeDetailModal({
   onClose,
   onSaved,
   onRequestTransfer,
+  onRequestResign,
   onRequestForceDelete,
 }) {
   if (!employeeId) return null
@@ -149,6 +150,7 @@ export default function EmployeeDetailModal({
       onClose={onClose}
       onSaved={onSaved}
       onRequestTransfer={onRequestTransfer}
+      onRequestResign={onRequestResign}
       onRequestForceDelete={onRequestForceDelete}
     />
   )
@@ -164,6 +166,7 @@ function EmployeeDetailModalContent({
   onClose,
   onSaved,
   onRequestTransfer,
+  onRequestResign,
   onRequestForceDelete,
 }) {
   const { t } = useLang()
@@ -218,14 +221,6 @@ function EmployeeDetailModalContent({
   const [adjustError, setAdjustError] = useState(null)
   const [adjustSuccess, setAdjustSuccess] = useState('')
   const [quotaRefreshKey, setQuotaRefreshKey] = useState(0)
-
-  const detailTabs = useMemo(
-    () =>
-      canManage
-        ? [...BASE_DETAIL_TABS, { id: 'leave-quota', labelKey: 'employees.detailModal.tabLeaveQuota' }]
-        : BASE_DETAIL_TABS,
-    [canManage],
-  )
 
   const isBusy = saving || adjustSaving
 
@@ -391,11 +386,28 @@ function EmployeeDetailModalContent({
     detail?.status === 'active' &&
     !isSelf &&
     typeof onRequestTransfer === 'function'
+  // ซ่อนระหว่างมีคำขอลาออกเปิดอยู่
+  const canResign =
+    canManage &&
+    detail?.status === 'active' &&
+    !isSelf &&
+    !detail?.resignation &&
+    typeof onRequestResign === 'function'
   const canForceDelete =
     isSuperAdmin &&
     !isSelf &&
     detail?.account?.role !== ROLES.SA &&
     typeof onRequestForceDelete === 'function'
+
+  // ย้ายบริษัท ลาออก และลบถาวร แยกไว้ในแท็บสุดท้าย กันเผลอกดขณะแก้ข้อมูล (ผู้ใช้สั่ง 25 ธ.ค. 2569)
+  const detailTabs = [
+    ...BASE_DETAIL_TABS,
+    ...(canManage ? [{ id: 'leave-quota', labelKey: 'employees.detailModal.tabLeaveQuota' }] : []),
+    ...(canTransfer || canResign || canForceDelete
+      ? [{ id: 'status', labelKey: 'employees.detailModal.tabStatus' }]
+      : []),
+  ]
+  const isFormTab = BASE_DETAIL_TABS.some((tab) => tab.id === activeTab)
 
   function handleTabKeyDown(event, index) {
     if (event.key === 'ArrowRight') {
@@ -751,39 +763,17 @@ function EmployeeDetailModalContent({
                       : t('employees.internOverdue', { days: Math.abs(detail.employment.internship_days_left) })}
               </span>
             )}
-            {!loading && !loadError && detail && (canManage || canTransfer || canForceDelete) && (
+            {!loading && !loadError && detail && canManage && form && isFormTab && (
               <div className="emp-actions emp-modal-head__actions">
-                {canManage && form && activeTab !== 'leave-quota' && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => setShowQuickFill(true)}
-                    aria-haspopup="dialog"
-                    disabled={isBusy}
-                  >
-                    {t('employees.createForm.quickFillBtn')}
-                  </button>
-                )}
-                {canTransfer && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => onRequestTransfer(detail)}
-                    disabled={isBusy}
-                  >
-                    {t('employees.transferBtn')}
-                  </button>
-                )}
-                {canForceDelete && (
-                  <button
-                    type="button"
-                    className="btn btn-danger-solid btn-sm"
-                    onClick={() => onRequestForceDelete(detail)}
-                    disabled={isBusy}
-                  >
-                    {t('employees.forceDeleteBtn')}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setShowQuickFill(true)}
+                  aria-haspopup="dialog"
+                  disabled={isBusy}
+                >
+                  {t('employees.createForm.quickFillBtn')}
+                </button>
               </div>
             )}
           </div>
@@ -819,7 +809,7 @@ function EmployeeDetailModalContent({
 
         {!loading && !loadError && detail && form && (
           <div className="emp-modal-body">
-            {/* Tabs (3 แท็บสำหรับ LEAD, 4 แท็บสำหรับ HR / ADMIN / SA) */}
+            {/* Tabs (3 แท็บสำหรับ LEAD · HR / ADMIN / SA เพิ่มโควตาวันลา และสถานะพนักงานเมื่อมีรายการที่ทำได้) */}
             <div className="tabs-bar" role="tablist" aria-label={t('employees.detailModal.tabsAria')}>
               {detailTabs.map((tab, idx) => (
                 <button
@@ -838,7 +828,47 @@ function EmployeeDetailModalContent({
               ))}
             </div>
 
-            {activeTab !== 'leave-quota' ? (
+            {activeTab === 'status' && (
+              <div
+                id={`${baseId}-panel-status`}
+                role="tabpanel"
+                aria-labelledby={`${baseId}-tab-status`}
+                className="emp-status-actions"
+              >
+                {canTransfer && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => onRequestTransfer(detail)}
+                    disabled={isBusy}
+                  >
+                    {t('employees.transferBtn')}
+                  </button>
+                )}
+                {canResign && (
+                  <button
+                    type="button"
+                    className="btn btn-danger-outline"
+                    onClick={() => onRequestResign(detail)}
+                    disabled={isBusy}
+                  >
+                    {t('employees.resignBtn')}
+                  </button>
+                )}
+                {canForceDelete && (
+                  <button
+                    type="button"
+                    className="btn btn-danger-solid"
+                    onClick={() => onRequestForceDelete(detail)}
+                    disabled={isBusy}
+                  >
+                    {t('employees.forceDeleteBtn')}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {isFormTab && (
               <form onSubmit={handleSave} className="lq-stack" noValidate>
                 {fillSummary && (
                   <div className="lq-banner lq-banner--success" role="status">
@@ -1731,8 +1761,9 @@ function EmployeeDetailModalContent({
               </div>
             </div>
               </form>
-            ) : (
-              canManage && (
+            )}
+
+            {activeTab === 'leave-quota' && canManage && (
                 <div
                   id={`${baseId}-panel-leave-quota`}
                   role="tabpanel"
@@ -1932,7 +1963,6 @@ function EmployeeDetailModalContent({
                     </div>
                   </div>
                 </div>
-              )
             )}
           </div>
         )}
