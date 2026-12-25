@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useOutletContext } from 'react-router-dom'
 import {
   cancelTimeCorrection,
   getServerTime,
@@ -8,6 +8,9 @@ import {
   listMyTimeCorrections,
   toMappedError,
 } from '../../api/attendance.js'
+import AttachmentThumb from '../../components/approvals/AttachmentThumb.jsx'
+import RequestDetailModal, { RequestDetailSection } from '../../components/approvals/RequestDetailModal.jsx'
+import { CorrectionTimeLines } from '../../components/approvals/RequestTimes.jsx'
 import CheckInCard from '../../components/attendance/CheckInCard.jsx'
 import EarlyLeaveRequestsSection from '../../components/attendance/EarlyLeaveRequestsSection.jsx'
 import EditCorrectionReasonModal from '../../components/attendance/EditCorrectionReasonModal.jsx'
@@ -21,12 +24,13 @@ import {
   ConfirmDialog,
   DataTable,
   ErrorMessage,
-  FormModal,
   StatusBadge,
   Toast,
 } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
-import { formatDate } from '../attendanceFormat.js'
+import { timeCorrectionParts } from '../../utils/timeCorrectionDisplay.js'
+import { formatDate, formatDateTime } from '../attendanceFormat.js'
+import '../admin/approvals.css'
 import '../admin/attendance.css'
 
 // ชื่อสถานะคำขออ่านจาก i18n attendance.correctionStatus.<status>
@@ -38,6 +42,16 @@ function CorrectionStatus({ row }) {
   const status = CORRECTION_VARIANTS[row.status] ? row.status : 'pending'
   const key = status === 'pending' && row.approval_step ? `pending_${row.approval_step}` : status
   return <StatusBadge variant={CORRECTION_VARIANTS[status]} label={t(`attendance.correctionStatus.${key}`)} />
+}
+
+/** เวลาเดิมและเวลาที่ขอแก้ ในชื่อช่องที่ใช้ร่วมกับหน้ารออนุมัติของผู้ดูแล (25 ธ.ค. 2569) */
+function correctionTimes(row) {
+  return {
+    current_check_in: row.original_in_time,
+    current_check_out: row.original_out_time,
+    new_check_in: row.requested_in_time,
+    new_check_out: row.requested_out_time,
+  }
 }
 
 const MONTHS_SHORT = {
@@ -137,21 +151,42 @@ export default function AttendancePage() {
   }, [])
 
   const [correctionRows, setCorrectionRows] = useState([])
-  const [pendingCount, setPendingCount] = useState(0)
+  const [pendingCount, setPendingCount] = useState(null) // null = ยังไม่โหลด
   const [loadingCorrections, setLoadingCorrections] = useState(true)
   const [correctionError, setCorrectionError] = useState(null)
 
-  const [modalState, setModalState] = useState({ open: false, record: null, key: 0 })
+  // correction: คำขอเดิมที่กำลังแก้ (25 ธ.ค. 2569) · null = ยื่นใหม่
+  const [modalState, setModalState] = useState({ open: false, record: null, correction: null, key: 0 })
   const [detailCorrection, setDetailCorrection] = useState(null)
+  const closeCorrectionDetail = useCallback(() => setDetailCorrection(null), [])
   const [cancelTarget, setCancelTarget] = useState(null)
   const [reasonTarget, setReasonTarget] = useState(null)
   const [canceling, setCanceling] = useState(false)
-  const [successBanner, setSuccessBanner] = useState('')
+  // Toast เดียวของทั้งหน้า ใช้ทั้งแจ้งสำเร็จและข้อผิดพลาด (25 ธ.ค. 2569) · key ใหม่ทุกครั้งเพื่อเริ่มนับเวลาปิดใหม่
+  const [toast, setToast] = useState({ message: '', variant: 'success', key: 0 })
+  const notify = useCallback((message, variant = 'success') => {
+    setToast((prev) => ({ message, variant, key: prev.key + 1 }))
+  }, [])
+  const notifyError = useCallback(
+    (err) => {
+      const { code, message } = toMappedError(err)
+      notify(`${message} (${t('common.refCode', { code })})`, 'danger')
+    },
+    [notify, t],
+  )
+  const closeToast = useCallback(() => setToast((prev) => ({ ...prev, message: '' })), [])
   // ลิงก์ /attendance#early-leave จากแจ้งเตือนส่วนตัวเปิดแท็บออกก่อนเวลาบน Mobile
   const [reqTab, setReqTab] = useState(useLocation().hash === '#early-leave' ? 'earlyLeave' : 'correction')
   useScrollToHash(!loadingToday && !loadingCorrections)
-  const [earlyLeavePendingCount, setEarlyLeavePendingCount] = useState(0)
+  const [earlyLeavePendingCount, setEarlyLeavePendingCount] = useState(null)
   const earlyLeaveRef = useRef(null)
+  const updateNavBadge = useOutletContext()?.updateNavBadge
+
+  // ป้ายตัวเลขที่เมนูลงเวลาเปลี่ยนตามทันทีเมื่อยื่นหรือยกเลิกคำขอ · รอให้โหลดครบทั้ง 2 ประเภทก่อน
+  useEffect(() => {
+    if (pendingCount === null || earlyLeavePendingCount === null) return
+    updateNavBadge?.('/attendance', pendingCount + earlyLeavePendingCount)
+  }, [pendingCount, earlyLeavePendingCount, updateNavBadge])
 
   const todayIsoDate = useMemo(() => {
     if (today?.work_date) return today.work_date.slice(0, 10)
@@ -282,10 +317,11 @@ export default function AttendancePage() {
     }
   }, [loadCalendarMonth])
 
-  const openCorrectionModal = useCallback((record = null) => {
+  const openCorrectionModal = useCallback((record = null, correction = null) => {
     setModalState((prev) => ({
       open: true,
       record,
+      correction,
       key: prev.key + 1,
     }))
   }, [])
@@ -300,25 +336,36 @@ export default function AttendancePage() {
   }, [loadToday, loadCalendarMonth])
 
   const handleCorrectionSubmitted = useCallback(() => {
-    setSuccessBanner(t('attendance.submittedSuccess'))
+    notify(t(modalState.correction ? 'requestEdit.savedSuccess' : 'attendance.submittedSuccess'))
     loadCorrections()
-  }, [loadCorrections, t])
+  }, [loadCorrections, modalState.correction, notify, t])
+
+  // คำขอถูกพิจารณาไปแล้วระหว่างที่เปิดฟอร์ม แก้ต่อไม่ได้ จึงปิดฟอร์มและโหลดสถานะล่าสุด
+  const handleCorrectionError = useCallback(
+    (err) => {
+      notifyError(err)
+      if (err.code === 'REQUEST_NOT_EDITABLE') {
+        closeCorrectionModal()
+        loadCorrections()
+      }
+    },
+    [closeCorrectionModal, loadCorrections, notifyError],
+  )
 
   const handleConfirmCancel = useCallback(async () => {
     if (!cancelTarget) return
     setCanceling(true)
-    setCorrectionError(null)
     try {
       await cancelTimeCorrection(cancelTarget.id)
       setCancelTarget(null)
-      setSuccessBanner(t('attendance.cancelledSuccess'))
+      notify(t('attendance.cancelledSuccess'))
       await loadCorrections()
     } catch (err) {
-      setCorrectionError(toMappedError(err))
+      notifyError(err)
     } finally {
       setCanceling(false)
     }
-  }, [cancelTarget, loadCorrections, t])
+  }, [cancelTarget, loadCorrections, notify, notifyError, t])
 
   const monthsShort = MONTHS_SHORT[lang] || MONTHS_SHORT.en
   const dowHeaders = DOW_HEADERS[lang] || DOW_HEADERS.en
@@ -571,19 +618,15 @@ export default function AttendancePage() {
       {
         key: 'work_date',
         label: t('attendance.colReqDate'),
-        render: (row) => formatDate(row.work_date),
+        render: (row) => <strong className="apr-summary__date">{formatDate(row.work_date)}</strong>,
       },
       {
+        // คอลัมน์เดิม ใช้เฉพาะรูปแบบตัวอักษรของหน้ารออนุมัติ: เวลาที่ขอแก้เป็นตัวหนา (ผู้ใช้สั่ง 25 ธ.ค. 2569)
         key: 'time_diff',
         label: t('attendance.colTimeDiff'),
         render: (row) => (
-          <div className="att-cell-stack">
-            <span className="att-cell-sub">
-              {t('attendance.original')}: {row.original_in_time || '-'} – {row.original_out_time || '-'}
-            </span>
-            <span>
-              {t('attendance.requested')}: {row.requested_in_time || '-'} – {row.requested_out_time || '-'}
-            </span>
+          <div className="apr-summary">
+            <CorrectionTimeLines detail={correctionTimes(row)} />
           </div>
         ),
       },
@@ -617,7 +660,7 @@ export default function AttendancePage() {
           <div className="att-row-actions">
             <button
               type="button"
-              className="att-btn att-btn--secondary att-btn--sm att-btn-mobile-only"
+              className="att-btn att-btn--secondary att-btn--sm"
               onClick={() => setDetailCorrection(row)}
             >
               {t('attendance.viewMoreBtn')}
@@ -628,19 +671,9 @@ export default function AttendancePage() {
                 className="att-btn att-btn--primary att-btn--sm"
                 onClick={() => setReasonTarget(row)}
               >
-                {t('leave.page.editReasonBtn')}
+                {t('requestEdit.editBtn')}
               </button>
             )}
-            {row.can_cancel && (
-              <button
-                type="button"
-                className="att-btn att-btn--danger att-btn--sm"
-                onClick={() => setCancelTarget(row)}
-              >
-                {t('attendance.cancelRequestBtn')}
-              </button>
-            )}
-            {!row.can_cancel && row.status !== 'need_reason' && <span className="att-col-hide-mobile">-</span>}
           </div>
         ),
       },
@@ -650,7 +683,7 @@ export default function AttendancePage() {
 
   return (
     <div className="att-page">
-      <Toast message={successBanner} onClose={() => setSuccessBanner('')} />
+      <Toast key={toast.key} message={toast.message} variant={toast.variant} onClose={closeToast} />
 
       {todayError && <ErrorMessage error={todayError} onRetry={loadToday} showCode />}
 
@@ -886,7 +919,8 @@ export default function AttendancePage() {
           ref={earlyLeaveRef}
           defaultDate={todayIsoDate}
           workOutTime={rules?.work_out_time || ''}
-          onNotify={setSuccessBanner}
+          onNotify={notify}
+          onError={notifyError}
           onPendingCountChange={setEarlyLeavePendingCount}
           className={`att-req-panel ${reqTab === 'earlyLeave' ? 'is-active' : ''}`}
         />
@@ -896,96 +930,119 @@ export default function AttendancePage() {
         key={modalState.key}
         open={modalState.open}
         record={modalState.record}
+        correction={modalState.correction}
         defaultDate={today?.work_date || ''}
         onClose={closeCorrectionModal}
         onSubmitted={handleCorrectionSubmitted}
+        onError={handleCorrectionError}
       />
 
-      <FormModal
-        open={Boolean(detailCorrection)}
-        title={t('attendance.correctionDetailTitle')}
-        size="sm"
-        onClose={() => setDetailCorrection(null)}
-      >
-        {detailCorrection && (
-          <>
-            <dl className="att-detail-list">
-              <div className="att-detail-row">
-                <dt>{t('attendance.colReqDate')}</dt>
-                <dd>{formatDate(detailCorrection.work_date)}</dd>
+      {detailCorrection && (
+        <RequestDetailModal
+          title={t('attendance.correctionDetailTitle')}
+          submittedText={t('approvals.submittedOn', { date: formatDateTime(detailCorrection.created_at) })}
+          editedAt={detailCorrection.edited_at}
+          statusBadge={<CorrectionStatus row={detailCorrection} />}
+          tone="time"
+          typeLabel={t('approvals.requestTypeLabel')}
+          typeName={t('approvals.types.time_correction')}
+          facts={[
+            {
+              key: 'date',
+              label: t('approvals.workDateLabel'),
+              value: <strong>{formatDate(detailCorrection.work_date)}</strong>,
+            },
+            ...timeCorrectionParts(correctionTimes(detailCorrection), t).map((p) => ({
+              key: p.key,
+              label: p.label,
+              value: p.changed ? (
+                <>
+                  {t('approvals.timeFrom')} {p.fromText} → <strong>{p.toText}</strong>
+                </>
+              ) : (
+                <>
+                  <strong>{p.toText}</strong> ({p.fromText})
+                </>
+              ),
+            })),
+          ]}
+          onClose={closeCorrectionDetail}
+          actions={
+            detailCorrection.status === 'need_reason' || detailCorrection.can_edit || detailCorrection.can_cancel ? (
+              <>
+                {detailCorrection.status === 'need_reason' && (
+                  <button
+                    type="button"
+                    className="btn btn-primary apr-touch-btn"
+                    onClick={() => {
+                      setDetailCorrection(null)
+                      setReasonTarget(detailCorrection)
+                    }}
+                  >
+                    {t('requestEdit.editBtn')}
+                  </button>
+                )}
+                {detailCorrection.can_cancel && (
+                  <button
+                    type="button"
+                    className="btn btn-danger apr-touch-btn"
+                    onClick={() => {
+                      setDetailCorrection(null)
+                      setCancelTarget(detailCorrection)
+                    }}
+                  >
+                    {t('attendance.cancelRequestBtn')}
+                  </button>
+                )}
+                {detailCorrection.can_edit && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary apr-touch-btn"
+                    onClick={() => {
+                      setDetailCorrection(null)
+                      openCorrectionModal(null, detailCorrection)
+                    }}
+                  >
+                    {t('requestEdit.editBtn')}
+                  </button>
+                )}
+              </>
+            ) : null
+          }
+        >
+          <RequestDetailSection title={t('approvals.attachments')}>
+            {detailCorrection.attachments?.length > 0 ? (
+              <div className="apr-leave-section__files">
+                {detailCorrection.attachments.map((a) => (
+                  <AttachmentThumb key={a.id} attachment={a} basePath="/v1/me" onError={notifyError} />
+                ))}
               </div>
-              <div className="att-detail-row">
-                <dt>{t('attendance.original')}</dt>
-                <dd>{detailCorrection.original_in_time || '-'} – {detailCorrection.original_out_time || '-'}</dd>
-              </div>
-              <div className="att-detail-row">
-                <dt>{t('attendance.requested')}</dt>
-                <dd>{detailCorrection.requested_in_time || '-'} – {detailCorrection.requested_out_time || '-'}</dd>
-              </div>
-              <div className="att-detail-row">
-                <dt>{t('attendance.colReason')}</dt>
-                <dd>{detailCorrection.reason_detail || '-'}</dd>
-              </div>
-              <div className="att-detail-row">
-                <dt>{t('attendance.statusLabel')}</dt>
-                <dd>
-                  <CorrectionStatus row={detailCorrection} />
-                </dd>
-              </div>
-              <div className="att-detail-row">
-                <dt>{t('attendance.colApproverComment')}</dt>
-                <dd>{detailCorrection.approver_comment || '-'}</dd>
-              </div>
-              {detailCorrection.attachments?.length > 0 && (
-                <div className="att-detail-row">
-                  <dt>{t('attendance.colEvidence')}</dt>
-                  <dd>{detailCorrection.attachments.map((a) => a.name).join(', ')}</dd>
-                </div>
-              )}
-            </dl>
+            ) : (
+              <span className="att-cell__sub">{t('approvals.noAttachments')}</span>
+            )}
+          </RequestDetailSection>
 
-            {detailCorrection.status === 'need_reason' && (
-              <div className="dialog-panel__actions">
-                <button
-                  type="button"
-                  className="att-btn att-btn--primary att-btn--sm"
-                  onClick={() => {
-                    const target = detailCorrection
-                    setDetailCorrection(null)
-                    setReasonTarget(target)
-                  }}
-                >
-                  {t('leave.page.editReasonBtn')}
-                </button>
-              </div>
-            )}
-            {detailCorrection.can_cancel && (
-              <div className="dialog-panel__actions">
-                <button
-                  type="button"
-                  className="att-btn att-btn--danger att-btn--sm"
-                  onClick={() => {
-                    const target = detailCorrection
-                    setDetailCorrection(null)
-                    setCancelTarget(target)
-                  }}
-                >
-                  {t('attendance.cancelRequestBtn')}
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </FormModal>
+          <RequestDetailSection title={t('attendance.colReason')}>
+            <p className="apr-leave-section__text">{detailCorrection.reason_detail || '-'}</p>
+          </RequestDetailSection>
+
+          {detailCorrection.approver_comment && (
+            <RequestDetailSection title={t('attendance.colApproverComment')}>
+              <p className="apr-leave-section__text">{detailCorrection.approver_comment}</p>
+            </RequestDetailSection>
+          )}
+        </RequestDetailModal>
+      )}
 
       <EditCorrectionReasonModal
         correction={reasonTarget}
         onClose={() => setReasonTarget(null)}
         onSaved={() => {
           setReasonTarget(null)
-          setSuccessBanner(t('timeCorrection.reasonSaved'))
+          notify(t('timeCorrection.reasonSaved'))
           loadCorrections()
         }}
+        onError={notifyError}
       />
 
       <ConfirmDialog

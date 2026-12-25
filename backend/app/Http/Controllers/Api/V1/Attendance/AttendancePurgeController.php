@@ -114,9 +114,11 @@ class AttendancePurgeController extends Controller
 
         $files = [];
         $correctionIds = [];
-        $counts = DB::transaction(function () use ($filters, $actor, $absenceRange, &$files, &$correctionIds) {
+        $earlyLeaveIds = [];
+        $counts = DB::transaction(function () use ($filters, $actor, $absenceRange, &$files, &$correctionIds, &$earlyLeaveIds) {
             $ids = $this->targetIds($filters, lock: true);
             $correctionIds = $ids['time_corrections'];
+            $earlyLeaveIds = $ids['early_leave_requests'];
 
             foreach ([
                 ApprovalLog::TYPE_TIME_CORRECTION => $ids['time_corrections'],
@@ -162,6 +164,7 @@ class AttendancePurgeController extends Controller
             Storage::disk('local')->deleteDirectory($folder);
         }
         CorrectionEvidence::deleteFiles($correctionIds);
+        CorrectionEvidence::deleteFiles($earlyLeaveIds, EarlyLeaveRequest::class);
 
         $message = in_array('attendances', $filters['types'], true)
             ? "ล้างข้อมูลการลงเวลาแล้ว {$counts['attendances']} รายการ"

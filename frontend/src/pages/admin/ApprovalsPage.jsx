@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useLocation, useOutletContext } from 'react-router-dom'
-import { approvalsApi, internLeavesApi, openAttachment } from '../../api/approvals.js'
+import { approvalsApi, internLeavesApi } from '../../api/approvals.js'
 import { listAllAssetRequests } from '../../api/assets.js'
 import { listEarlyLeaveApprovals } from '../../api/earlyLeave.js'
 import { listResignationApprovals } from '../../api/resignations.js'
@@ -27,6 +27,7 @@ import InternLeaveApprovalsPanel from '../../components/leave/InternLeaveApprova
 import AttachmentThumb from '../../components/approvals/AttachmentThumb.jsx'
 import CorrectionStep from '../../components/approvals/CorrectionStep.jsx'
 import RequestSummary from '../../components/approvals/RequestSummary.jsx'
+import { CorrectionTimeLines, EarlyLeaveTimeLines } from '../../components/approvals/RequestTimes.jsx'
 import './approvals.css'
 
 // สีสถานะแยกจากสีประเภทคำขอ (ใบลา ส้ม · แก้เวลา น้ำเงิน · ออกก่อนเวลา เขียวอมฟ้า · ทรัพย์สิน น้ำตาล · ลาออก ชมพู)
@@ -618,6 +619,9 @@ export default function ApprovalsPage() {
     })
   }
 
+  // การอนุมัติหรือเปิดไฟล์ไม่สำเร็จแจ้งด้วย pop up · detailError เหลือเฉพาะการโหลดรายละเอียด (25 ธ.ค. 2569)
+  const notifyError = (e) => setToast({ type: 'error', message: e?.message || t('common.unexpectedError') })
+
   async function confirmAction(comment) {
     const fn = {
       approve: approvalsApi.approve,
@@ -634,8 +638,7 @@ export default function ApprovalsPage() {
       setDetail(res.data)
       setRefreshKey((k) => k + 1)
     } catch (e) {
-      setToast(null)
-      setDetailError(e)
+      notifyError(e)
     } finally {
       setSaving(false)
       setAction(null)
@@ -789,8 +792,9 @@ export default function ApprovalsPage() {
             <RequestSummary
               title={typeLabel(r.type)}
               highlight={formatDate(d.work_date)}
-              lines={timeCorrectionParts(d, t).map((p) => p.text)}
-            />
+            >
+              <CorrectionTimeLines detail={d} />
+            </RequestSummary>
           )
         }
         // ออกก่อนเวลา ลาออก ทรัพย์สิน: เนื้อหาเดียวกับแท็บของประเภทนั้น
@@ -799,12 +803,10 @@ export default function ApprovalsPage() {
             <RequestSummary
               title={typeLabel(r.type)}
               highlight={formatDate(d.work_date)}
-              parts={[
-                t('earlyLeave.requestedAt', { time: displayTime(d.leave_time) }),
-                d.actual_check_out ? t('earlyLeave.actualAt', { time: d.actual_check_out }) : t('earlyLeave.notCheckedOut'),
-              ]}
               lines={[d.reason]}
-            />
+            >
+              <EarlyLeaveTimeLines leaveTime={displayTime(d.leave_time)} actualCheckOut={d.actual_check_out} />
+            </RequestSummary>
           )
         }
         if (r?.type === 'resignation') {
@@ -1283,12 +1285,19 @@ export default function ApprovalsPage() {
             {detail && (
               <div className="att-punch">
                 <div className="apr-modal__meta">
-                  <span className="att-cell__sub">
-                    {t('approvals.submittedAt', {
-                      date: formatDateTime(detail.submitted_at),
-                      deadline: formatDate(detail.deadline),
-                    })}
-                  </span>
+                  <div className="att-cell">
+                    <span className="att-cell__sub">
+                      {t('approvals.submittedAt', {
+                        date: formatDateTime(detail.submitted_at),
+                        deadline: formatDate(detail.deadline),
+                      })}
+                    </span>
+                    {detail.edited_at && (
+                      <span className="att-cell__sub">
+                        {t('requestEdit.editedAt', { date: formatDateTime(detail.edited_at) })}
+                      </span>
+                    )}
+                  </div>
                   {detail.deadline && meta?.server_date && detail.deadline < meta.server_date && ['pending', 'need_reason'].includes(detail.status) && (
                     <StatusBadge
                       variant="danger"
@@ -1343,15 +1352,7 @@ export default function ApprovalsPage() {
                       ) : (
                         <div className="apr-leave-section__files">
                           {d.attachments.map((a) => (
-                            <button
-                              key={a.id}
-                              type="button"
-                              className="btn btn-ghost btn-sm att-attachment apr-touch-btn"
-                              title={a.name}
-                              onClick={() => openAttachment(a.id).catch((e) => setDetailError(e))}
-                            >
-                              <span className="att-attachment__name">{a.name}</span>
-                            </button>
+                            <AttachmentThumb key={a.id} attachment={a} onError={notifyError} />
                           ))}
                         </div>
                       )}
@@ -1409,7 +1410,7 @@ export default function ApprovalsPage() {
                       {d.attachments?.length > 0 ? (
                         <div className="apr-leave-section__files">
                           {d.attachments.map((a) => (
-                            <AttachmentThumb key={a.id} attachment={a} onError={setDetailError} />
+                            <AttachmentThumb key={a.id} attachment={a} onError={notifyError} />
                           ))}
                         </div>
                       ) : (

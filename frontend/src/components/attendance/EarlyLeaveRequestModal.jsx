@@ -1,29 +1,36 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { toMappedError } from '../../api/attendance.js'
-import { createEarlyLeaveRequest } from '../../api/earlyLeave.js'
+import { evidenceErrorKey, toMappedError } from '../../api/attendance.js'
+import { createEarlyLeaveRequest, editEarlyLeaveRequest } from '../../api/earlyLeave.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
-import { DateInput, ErrorMessage, FormField } from '../common/index.js'
+import { DateInput, FormField } from '../common/index.js'
+import '../leave/leave-quota.css'
 
 /**
  * ฟอร์มยื่นคำขอออกก่อนเวลา (16 ธ.ค. 2569) · ยื่นล่วงหน้าหรือย้อนหลังได้
  * workOutTime ใช้แสดงคำแนะนำเท่านั้น Backend ตรวจว่าเวลาที่ขอต้องก่อนเวลาเลิกงานของบริษัทเสมอ
+ * ส่ง request มาเมื่อแก้คำขอเดิม (25 ธ.ค. 2569): วันที่แก้ไม่ได้ · รูปประกอบไม่บังคับทั้งตอนยื่นและตอนแก้
+ * onError(error): ให้หน้าที่ใช้แสดง Toast · ข้อความของแต่ละช่องยังอยู่ใต้ช่อง
  */
-export default function EarlyLeaveRequestModal({ open, defaultDate, workOutTime, onClose, onSubmitted }) {
+export default function EarlyLeaveRequestModal({ open, request = null, defaultDate, workOutTime, onClose, onSubmitted, onError }) {
   const { t } = useLang()
   const titleId = useId()
   const dateId = useId()
   const timeId = useId()
   const reasonId = useId()
+  const evidenceId = useId()
 
   const closeBtnRef = useRef(null)
   const previousFocusRef = useRef(null)
 
-  const [workDate, setWorkDate] = useState(defaultDate || '')
-  const [leaveTime, setLeaveTime] = useState('')
-  const [reason, setReason] = useState('')
+  const isEdit = Boolean(request)
+  const currentFile = request?.attachments?.[0]?.name || ''
+
+  const [workDate, setWorkDate] = useState(request?.work_date || defaultDate || '')
+  const [leaveTime, setLeaveTime] = useState(request?.leave_time || '')
+  const [reason, setReason] = useState(request?.reason || '')
+  const [evidence, setEvidence] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
-  const [submitError, setSubmitError] = useState(null)
 
   useBodyScrollLock(open)
   const [submitting, setSubmitting] = useState(false)
@@ -45,6 +52,19 @@ export default function EarlyLeaveRequestModal({ open, defaultDate, workOutTime,
 
   if (!open) return null
 
+  // ไฟล์ที่ไม่ผ่านถูกล้างออกจากช่อง ชื่อไฟล์บนหน้าจอจึงตรงกับไฟล์ที่จะส่งเสมอ
+  function handleEvidenceChange(event) {
+    const file = event.target.files?.[0] || null
+    const errorKey = evidenceErrorKey(file)
+    if (errorKey) event.target.value = ''
+    setEvidence(errorKey ? null : file)
+    setFieldErrors((prev) => {
+      const next = { ...prev }
+      delete next.evidence
+      return errorKey ? { ...next, evidence: t(errorKey) } : next
+    })
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
     const nextErrors = {}
@@ -58,20 +78,25 @@ export default function EarlyLeaveRequestModal({ open, defaultDate, workOutTime,
     }
 
     setFieldErrors({})
-    setSubmitError(null)
     setSubmitting(true)
     try {
-      const res = await createEarlyLeaveRequest({ work_date: workDate, leave_time: leaveTime, reason })
+      const form = { leave_time: leaveTime, reason, evidence }
+      const res = isEdit
+        ? await editEarlyLeaveRequest(request.id, form)
+        : await createEarlyLeaveRequest({ ...form, work_date: workDate })
       onSubmitted?.(res)
       onClose?.()
     } catch (err) {
       const mapped = toMappedError(err)
-      setSubmitError(mapped)
       if (mapped.errors && Object.keys(mapped.errors).length > 0) setFieldErrors(mapped.errors)
+      onError?.(mapped)
     } finally {
       setSubmitting(false)
     }
   }
+
+  let submitLabel = submitting ? t('earlyLeave.submitting') : t('earlyLeave.submitBtn')
+  if (isEdit) submitLabel = submitting ? t('requestEdit.saving') : t('requestEdit.save')
 
   return (
     <div
@@ -85,7 +110,7 @@ export default function EarlyLeaveRequestModal({ open, defaultDate, workOutTime,
         <div className="att-modal__handle" aria-hidden="true" />
         <div className="att-modal__header">
           <h2 id={titleId} className="att-modal__title">
-            {t('earlyLeave.formTitle')}
+            {isEdit ? t('earlyLeave.editTitle') : t('earlyLeave.formTitle')}
           </h2>
           <button
             ref={closeBtnRef}
@@ -105,8 +130,6 @@ export default function EarlyLeaveRequestModal({ open, defaultDate, workOutTime,
 
         <form onSubmit={handleSubmit} noValidate>
           <div className="att-modal__body">
-            {submitError && <ErrorMessage error={submitError} showCode />}
-
             <p className="att-card__desc">
               {workOutTime ? t('earlyLeave.formHint', { time: workOutTime }) : t('earlyLeave.formHintNoTime')}
             </p>
@@ -116,7 +139,7 @@ export default function EarlyLeaveRequestModal({ open, defaultDate, workOutTime,
                 <DateInput
                   id={dateId}
                   value={workDate}
-                  disabled={submitting}
+                  disabled={isEdit || submitting}
                   onChange={(e) => setWorkDate(e.target.value)}
                 />
               </FormField>
@@ -144,11 +167,28 @@ export default function EarlyLeaveRequestModal({ open, defaultDate, workOutTime,
                 onChange={(e) => setReason(e.target.value)}
               />
             </FormField>
+
+            <FormField
+              label={t('requestEdit.imageLabel')}
+              htmlFor={evidenceId}
+              helperText={t(currentFile ? 'requestEdit.imageReplaceHint' : 'requestEdit.imageOptionalHint')}
+              error={fieldErrors.evidence}
+            >
+              <input
+                id={evidenceId}
+                type="file"
+                accept=".jpg,.jpeg,.png"
+                className="input-control lq-file-input"
+                disabled={submitting}
+                onChange={handleEvidenceChange}
+              />
+              {currentFile && <p className="form-field__helper">{t('requestEdit.currentFile', { name: currentFile })}</p>}
+            </FormField>
           </div>
 
           <div className="att-modal__footer">
             <button type="submit" className="att-btn att-btn--primary" disabled={submitting}>
-              {submitting ? t('earlyLeave.submitting') : t('earlyLeave.submitBtn')}
+              {submitLabel}
             </button>
           </div>
         </form>

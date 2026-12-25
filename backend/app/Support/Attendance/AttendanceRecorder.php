@@ -13,6 +13,7 @@ use App\Models\SystemSetting;
 use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\Approvals\TimeCorrectionFlow;
+use App\Support\AttachmentFiles;
 use App\Support\AuditTrail;
 use App\Support\Leave\LeaveDays;
 use App\Support\Leave\LeaveService;
@@ -461,18 +462,10 @@ class AttendanceRecorder
     {
         $employee = self::employeeOf($user);
         $date = Carbon::parse($workDate)->startOfDay();
-        $newCheckIn = $newIn !== null ? $date->copy()->setTimeFromTimeString($newIn) : null;
-        $newCheckOut = $newOut !== null ? $date->copy()->setTimeFromTimeString($newOut) : null;
+        [$newCheckIn, $newCheckOut] = self::requestedTimes($date, $newIn, $newOut);
+        self::ensureNotFuture($newCheckIn, $newCheckOut);
 
-        foreach (['new_check_in' => $newCheckIn, 'new_check_out' => $newCheckOut] as $field => $time) {
-            if ($time !== null && $time->isAfter(now())) {
-                throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', [
-                    $field => ['ขอแก้เป็นเวลาในอนาคตไม่ได้'],
-                ]);
-            }
-        }
-
-        return DB::transaction(function () use ($employee, $date, $newCheckIn, $newCheckOut, $reason, $evidence) {
+        return AttachmentFiles::save(function () use ($employee, $date, $newCheckIn, $newCheckOut, $reason) {
             $attendance = Attendance::where('employee_id', $employee->id)->whereDate('work_date', $date->toDateString())->lockForUpdate()->first()
                 ?? Attendance::create(['employee_id' => $employee->id, 'work_date' => $date->toDateString()]);
 
@@ -480,12 +473,7 @@ class AttendanceRecorder
                 throw new ApiException(409, 'CORRECTION_PENDING', 'วันนี้มีคำขอแก้เวลาที่รออนุมัติอยู่แล้ว');
             }
 
-            $effectiveIn = $newCheckIn ?? $attendance->check_in;
-            if ($newCheckOut !== null && $effectiveIn !== null && $newCheckOut->lessThanOrEqualTo($effectiveIn)) {
-                throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', [
-                    'new_check_out' => ['เวลาออกต้องหลังเวลาเข้า'],
-                ]);
-            }
+            self::ensureOutAfterIn($attendance, $newCheckIn, $newCheckOut);
 
             $correction = TimeCorrection::create([
                 'attendance_id' => $attendance->id,
@@ -495,12 +483,66 @@ class AttendanceRecorder
                 'status' => TimeCorrection::PENDING,
                 'approval_step' => TimeCorrectionFlow::resolve(TimeCorrection::STEP_LEAD, $employee),
             ]);
-            CorrectionEvidence::store($correction, $evidence);
-
             RequestAlerts::submitted(ApprovalLog::TYPE_TIME_CORRECTION, $correction->id);
 
             return $correction;
-        });
+        }, fn (TimeCorrection $correction) => CorrectionEvidence::put($correction, $evidence));
+    }
+
+    /**
+     * ผู้ยื่นแก้เวลา เหตุผล และรูปของคำขอก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569 · test-plan RE1–RE9) · วันที่แก้ไม่ได้ และไม่แจ้งเตือนผู้อนุมัติ
+     * เวลาไม่เปลี่ยน = ไม่ตรวจเวลาซ้ำ เพราะผู้ยื่นอาจ check in หลังส่งคำขอ ทำให้แก้เฉพาะเหตุผลไม่ผ่าน
+     */
+    public static function editCorrection(TimeCorrection $correction, ?string $newIn, ?string $newOut, string $reason, ?UploadedFile $evidence): TimeCorrection
+    {
+        return AttachmentFiles::save(function () use ($correction, $newIn, $newOut, $reason) {
+            // ล็อกแถวเดียวกับ ApprovalService::decideCorrection เพื่อไม่ให้แก้ชนกับการอนุมัติ
+            $correction = TimeCorrection::with('attendance')->lockForUpdate()->findOrFail($correction->id);
+            if (! $correction->canBeEdited()) {
+                throw new ApiException(409, 'REQUEST_NOT_EDITABLE', 'แก้ไขได้เฉพาะคำขอที่ยังไม่ผ่านการพิจารณาขั้นแรก');
+            }
+
+            $values = ['reason' => trim($reason), 'edited_at' => now()];
+            if ($newIn !== $correction->new_check_in?->format('H:i') || $newOut !== $correction->new_check_out?->format('H:i')) {
+                [$newCheckIn, $newCheckOut] = self::requestedTimes($correction->attendance->work_date, $newIn, $newOut);
+                self::ensureNotFuture($newCheckIn, $newCheckOut);
+                self::ensureOutAfterIn($correction->attendance, $newCheckIn, $newCheckOut);
+                $values += ['new_check_in' => $newCheckIn, 'new_check_out' => $newCheckOut];
+            }
+            $correction->update($values);
+
+            return $correction;
+        }, $evidence !== null ? fn (TimeCorrection $correction) => CorrectionEvidence::put($correction, $evidence) : null);
+    }
+
+    /** @return array{0: ?CarbonInterface, 1: ?CarbonInterface} เวลาเข้าและออกที่ขอแก้ของวันนั้น · null = ไม่ขอแก้ฝั่งนั้น */
+    private static function requestedTimes(CarbonInterface $date, ?string $newIn, ?string $newOut): array
+    {
+        $at = fn (?string $time) => $time !== null ? $date->copy()->startOfDay()->setTimeFromTimeString($time) : null;
+
+        return [$at($newIn), $at($newOut)];
+    }
+
+    private static function ensureNotFuture(?CarbonInterface $newCheckIn, ?CarbonInterface $newCheckOut): void
+    {
+        foreach (['new_check_in' => $newCheckIn, 'new_check_out' => $newCheckOut] as $field => $time) {
+            if ($time !== null && $time->isAfter(now())) {
+                throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', [
+                    $field => ['ขอแก้เป็นเวลาในอนาคตไม่ได้'],
+                ]);
+            }
+        }
+    }
+
+    /** ไม่ขอแก้เวลาเข้า ให้เทียบกับเวลาเข้าที่บันทึกไว้ของวันนั้น */
+    private static function ensureOutAfterIn(Attendance $attendance, ?CarbonInterface $newCheckIn, ?CarbonInterface $newCheckOut): void
+    {
+        $effectiveIn = $newCheckIn ?? $attendance->check_in;
+        if ($newCheckOut !== null && $effectiveIn !== null && $newCheckOut->lessThanOrEqualTo($effectiveIn)) {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', [
+                'new_check_out' => ['เวลาออกต้องหลังเวลาเข้า'],
+            ]);
+        }
     }
 
     /** ผู้ยื่นตอบเหตุผลเพิ่มเมื่อผู้อนุมัติขอ (24 ธ.ค. 2569) · คำขอกลับไปรออนุมัติที่ขั้นเดิม แก้ได้เท่ากับใบลา */
@@ -516,6 +558,7 @@ class AttendanceRecorder
                 'reason' => trim($reason),
                 'reason_edit_count' => $correction->reason_edit_count + 1,
                 'status' => TimeCorrection::PENDING,
+                'edited_at' => now(),
             ]);
             RequestAlerts::submitted(ApprovalLog::TYPE_TIME_CORRECTION, $correction->id);
 

@@ -771,15 +771,33 @@ function mapCorrection(row) {
     requested_in_time: hhmm(row.new_check_in),
     requested_out_time: hhmm(row.new_check_out),
     reason_category: category || 'other',
-    reason_detail: match ? match[2] : row.reason,
+    // หมวดที่ไม่รู้จักคงข้อความเดิมไว้ทั้งหมด ไม่ให้หายเมื่อแก้แล้วบันทึก (25 ธ.ค. 2569)
+    reason_detail: category ? match[2] : row.reason,
     status: row.status,
     // ขั้นที่คำขอรออยู่: lead / hr / sa (24 ธ.ค. 2569) · can_cancel = ยังไม่มีผู้พิจารณา (Backend ตัดสิน)
     approval_step: row.approval_step ?? null,
     can_cancel: Boolean(row.can_cancel),
+    // แก้คำขอเองได้ก่อนอนุมัติขั้นแรก (Backend ตัดสิน · 25 ธ.ค. 2569)
+    can_edit: Boolean(row.can_edit),
+    created_at: row.created_at ?? null,
+    edited_at: row.edited_at ?? null,
     approver_comment: row.approver_comment ?? null,
-    // รูปหลักฐาน [{ id, name }] · ผู้ยื่นเห็นเฉพาะชื่อไฟล์ เปิดรูปได้เฉพาะผู้อนุมัติ (Backend · test-plan TC2)
+    // รูปหลักฐาน [{ id, name }] · ผู้ยื่นเปิดรูปของตนเองได้ที่ GET /me/attachments/{id} (25 ธ.ค. 2569)
     attachments: row.attachments ?? [],
   }
+}
+
+// ================= รูปหลักฐานของคำขอแก้เวลาและคำขอออกก่อนเวลา (JPG/PNG ไม่เกิน 5 MB) =================
+
+const EVIDENCE_TYPES = ['image/jpeg', 'image/png']
+const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024
+
+/** ตรวจไฟล์รูปก่อนส่ง · คืน key ของข้อความ i18n เมื่อไม่ผ่าน หรือ null เมื่อใช้ได้ (ไม่ได้เลือกไฟล์ถือว่าผ่าน) */
+export function evidenceErrorKey(file) {
+  if (!file) return null
+  if (!EVIDENCE_TYPES.includes(file.type)) return 'timeCorrection.errAttachmentType'
+  if (file.size > MAX_EVIDENCE_BYTES) return 'timeCorrection.errAttachmentSize'
+  return null
 }
 
 // ================= API Functions =================
@@ -1041,7 +1059,13 @@ export async function listMyAttendance({ month = '', status = '', page = 1, per_
 export async function listMyTimeCorrections({ status = '', page = 1, per_page = 10 } = {}) {
   if (isDevMockEnabled) {
     await delay(110)
-    let filtered = mockMyCorrections.map((c) => ({ ...c, can_cancel: c.status === 'pending' }))
+    let filtered = mockMyCorrections.map((c) => ({
+      ...c,
+      can_cancel: c.status === 'pending',
+      can_edit: c.status === 'pending',
+      edited_at: c.edited_at ?? null,
+      attachments: c.attachments ?? [],
+    }))
     if (status) {
       filtered = filtered.filter((item) => item.status === status)
     }
@@ -1078,12 +1102,74 @@ export async function editTimeCorrectionReason(correction, reasonDetail) {
   const detail = String(reasonDetail || '').trim()
   if (isDevMockEnabled) {
     await delay(140)
-    mockMyCorrections = mockMyCorrections.map((c) => (c.id === correction.id ? { ...c, reason_detail: detail, status: 'pending' } : c))
+    mockMyCorrections = mockMyCorrections.map((c) =>
+      c.id === correction.id ? { ...c, reason_detail: detail, status: 'pending', edited_at: MOCK_SERVER_ISO } : c,
+    )
     return { data: mockMyCorrections.find((c) => c.id === correction.id), message: 'ส่งเหตุผลเพิ่มเติมแล้ว รอการอนุมัติ' }
   }
-  const label = CORRECTION_CATEGORY_LABELS[correction.reason_category] || CORRECTION_CATEGORY_LABELS.other
-  const res = await api.patch(`/v1/time-corrections/${Number(correction.id)}/reason`, { reason: `[${label}] ${detail}` })
+  const res = await api.patch(`/v1/time-corrections/${Number(correction.id)}/reason`, {
+    reason: correctionReasonText(correction.reason_category, detail),
+  })
   return { data: mapCorrection(res.data), message: res.message }
+}
+
+/** Backend เก็บเหตุผลเป็นข้อความเดียว จึงรวมหมวดกับรายละเอียดเป็น "[หมวด] รายละเอียด" */
+function correctionReasonText(category, detail) {
+  const label = CORRECTION_CATEGORY_LABELS[category] || CORRECTION_CATEGORY_LABELS.other
+  return `[${label}] ${String(detail || '').trim()}`
+}
+
+/** ชื่อช่องของ Backend → ชื่อช่องในฟอร์มขอแก้เวลา */
+function toCorrectionFormError(err) {
+  const e = err?.errors || {}
+  return new ApiError({
+    status: err?.status,
+    code: err?.code,
+    message: err?.message,
+    errors: {
+      ...(e.work_date ? { work_date: e.work_date } : {}),
+      ...(e.new_check_in ? { requested_in_time: e.new_check_in } : {}),
+      ...(e.new_check_out ? { requested_out_time: e.new_check_out } : {}),
+      ...(e.reason ? { reason_detail: e.reason } : {}),
+      ...(e.evidence ? { attachment: e.evidence } : {}),
+    },
+  })
+}
+
+/**
+ * แก้คำขอแก้เวลาของตนเองก่อนอนุมัติขั้นแรก (POST /time-corrections/{id}/edit · 25 ธ.ค. 2569) · แก้วันที่ไม่ได้
+ * ช่องเวลาที่ว่างไม่ถูกส่ง = ไม่ขอแก้ฝั่งนั้น · ไม่ส่งรูป = ใช้รูปเดิม
+ */
+export async function editTimeCorrection(id, form) {
+  if (isDevMockEnabled) {
+    await delay(160)
+    const target = mockMyCorrections.find((c) => c.id === Number(id))
+    if (target?.status !== 'pending') {
+      throw new ApiError({ status: 409, code: 'REQUEST_NOT_EDITABLE', message: 'คำขอนี้ได้รับการพิจารณาแล้ว จึงแก้ไขไม่ได้' })
+    }
+    const updated = {
+      ...target,
+      requested_in_time: form.requested_in_time || null,
+      requested_out_time: form.requested_out_time || null,
+      reason_category: form.reason_category,
+      reason_detail: form.reason_detail,
+      attachments: form.attachment ? [{ id: Date.now(), name: form.attachment.name }] : (target.attachments ?? []),
+      edited_at: MOCK_SERVER_ISO,
+    }
+    mockMyCorrections = mockMyCorrections.map((c) => (c.id === updated.id ? updated : c))
+    return { data: updated, message: 'บันทึกการแก้ไขคำขอแล้ว' }
+  }
+  const body = new FormData()
+  if (form.requested_in_time) body.append('new_check_in', form.requested_in_time)
+  if (form.requested_out_time) body.append('new_check_out', form.requested_out_time)
+  body.append('reason', correctionReasonText(form.reason_category, form.reason_detail))
+  if (form.attachment) body.append('evidence', form.attachment)
+  try {
+    const res = await api.post(`/v1/time-corrections/${Number(id)}/edit`, body)
+    return { data: mapCorrection(res.data), message: res.message }
+  } catch (err) {
+    throw toCorrectionFormError(err)
+  }
 }
 
 export async function createTimeCorrection(payload) {
@@ -1122,10 +1208,8 @@ export async function createTimeCorrection(payload) {
       message: 'ส่งคำขอแก้ไขเวลาเรียบร้อยแล้ว',
     }
   }
-  // Backend เก็บเหตุผลเป็นข้อความเดียว จึงรวมหมวดกับรายละเอียดเป็น "[หมวด] รายละเอียด"
-  const label = CORRECTION_CATEGORY_LABELS[payload.reason_category] || CORRECTION_CATEGORY_LABELS.other
   try {
-    const reasonText = `[${label}] ${String(payload.reason_detail || '').trim()}`
+    const reasonText = correctionReasonText(payload.reason_category, payload.reason_detail)
     let body
     if (payload.attachment) {
       body = new FormData()
@@ -1145,20 +1229,7 @@ export async function createTimeCorrection(payload) {
     const res = await api.post('/v1/time-corrections', body)
     return { data: mapCorrection(res.data), message: res.message }
   } catch (err) {
-    // ชื่อช่องของ Backend → ชื่อช่องในฟอร์มขอแก้เวลา
-    const e = err?.errors || {}
-    throw new ApiError({
-      status: err?.status,
-      code: err?.code,
-      message: err?.message,
-      errors: {
-        ...(e.work_date ? { work_date: e.work_date } : {}),
-        ...(e.new_check_in ? { requested_in_time: e.new_check_in } : {}),
-        ...(e.new_check_out ? { requested_out_time: e.new_check_out } : {}),
-        ...(e.reason ? { reason_detail: e.reason } : {}),
-        ...(e.evidence ? { attachment: e.evidence } : {}),
-      },
-    })
+    throw toCorrectionFormError(err)
   }
 }
 

@@ -53,7 +53,7 @@ class LeaveRequest extends Model
     protected $fillable = [
         'employee_id', 'leave_type_id', 'approver_id', 'start_date', 'end_date', 'period', 'start_time', 'end_time', 'hours', 'days', 'paid_days', 'unpaid_days',
         'original_period', 'period_change_reason', 'reason', 'reason_edit_count', 'status',
-        'approval_step', 'lead_approver_id', 'lead_approved_at',
+        'approval_step', 'lead_approver_id', 'lead_approved_at', 'edited_at',
     ];
 
     protected function casts(): array
@@ -67,7 +67,33 @@ class LeaveRequest extends Model
             'hours' => 'float',
             'reason_edit_count' => 'integer',
             'lead_approved_at' => 'datetime',
+            'edited_at' => 'datetime',
         ];
+    }
+
+    /** ผู้ยื่นแก้เหตุผลและไฟล์แนบเองได้ก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569) · หน้าจอใช้ค่าเดียวกันนี้ (can_edit) */
+    public function canBeEdited(): bool
+    {
+        return $this->status === self::PENDING && $this->lead_approved_at === null;
+    }
+
+    /** ประเภทลาที่ใช้ใบรับรองแพทย์: ลาป่วย หรือประเภทที่กำหนดจำนวนวันต้องแนบใบรับรอง */
+    public function usesMedicalCertificate(): bool
+    {
+        return preg_match('/ป่วย|sick/iu', (string) $this->leaveType?->name) === 1 || (int) $this->leaveType?->cert_required_days > 0;
+    }
+
+    /**
+     * แนบไฟล์ภายหลังได้เมื่อยังไม่มีไฟล์ (25 ธ.ค. 2569) · หน้าจอใช้ค่าเดียวกันนี้ (can_attach)
+     * ก่อนอนุมัติขั้นแรกแนบได้ทุกประเภท · หลังจากนั้นเฉพาะประเภทที่ใช้ใบรับรองแพทย์ (test-plan MC1–MC3)
+     */
+    public function canAttachFile(): bool
+    {
+        if (! in_array($this->status, self::ACTIVE_STATUSES, true) || $this->attachments->isNotEmpty()) {
+            return false;
+        }
+
+        return ($this->status !== self::APPROVED && $this->lead_approved_at === null) || $this->usesMedicalCertificate();
     }
 
     /** ผู้อนุมัติขั้น Lead ของใบลา Intern */

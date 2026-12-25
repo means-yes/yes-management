@@ -7,8 +7,10 @@ use App\Models\ApprovalLog;
 use App\Models\EarlyLeaveRequest;
 use App\Models\Employee;
 use App\Models\User;
+use App\Support\AttachmentFiles;
 use App\Support\Notifications\RequestAlerts;
 use App\Support\RoleCatalog;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -22,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  */
 class EarlyLeaveService
 {
-    public static function request(User $user, string $workDate, string $leaveTime, string $reason): EarlyLeaveRequest
+    public static function request(User $user, string $workDate, string $leaveTime, string $reason, ?UploadedFile $evidence = null): EarlyLeaveRequest
     {
         // อ่านข้อมูลพนักงานใหม่ทุกครั้ง เพื่อใช้ปฏิทินวันหยุดและสังกัดล่าสุด
         $employee = $user->employee_id !== null ? Employee::with(['org', 'employment'])->find($user->employee_id) : null;
@@ -30,7 +32,6 @@ class EarlyLeaveService
             throw new ApiException(409, 'NO_EMPLOYEE_RECORD', 'บัญชีนี้ยังไม่ผูกกับข้อมูลพนักงาน กรุณาติดต่อฝ่ายบุคคล');
         }
 
-        ['setting' => $setting] = AttendanceRecorder::rulesFor($employee);
         $date = Carbon::createFromFormat('Y-m-d', $workDate)->startOfDay();
 
         $holiday = AttendanceRecorder::holidayOn($employee, $date);
@@ -40,15 +41,9 @@ class EarlyLeaveService
             ]);
         }
 
-        // เทียบระดับนาทีกับเวลาเลิกงานของบริษัท: ขอออก 18:30 เมื่อเลิกงาน 18:30 ไม่ใช่การออกก่อนเวลา
-        $workEnd = substr($setting->work_end, 0, 5);
-        if ($leaveTime >= $workEnd) {
-            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', [
-                'leave_time' => ["เวลาที่ขอออกต้องก่อนเวลาเลิกงาน ({$workEnd} น.)"],
-            ]);
-        }
+        self::ensureBeforeWorkEnd($employee, $leaveTime);
 
-        return DB::transaction(function () use ($employee, $workDate, $leaveTime, $reason) {
+        return AttachmentFiles::save(function () use ($employee, $workDate, $leaveTime, $reason) {
             $exists = EarlyLeaveRequest::query()
                 ->where('employee_id', $employee->id)
                 ->whereDate('work_date', $workDate)
@@ -69,21 +64,62 @@ class EarlyLeaveService
             RequestAlerts::submitted(ApprovalLog::TYPE_EARLY_LEAVE, $request->id);
 
             return $request;
-        });
+        }, self::putter($evidence));
+    }
+
+    /** ผู้ยื่นแก้เวลา เหตุผล และรูปของคำขอที่ยังรออนุมัติ (25 ธ.ค. 2569 · test-plan RE10–RE14) · วันที่แก้ไม่ได้ และไม่แจ้งเตือนผู้อนุมัติ */
+    public static function edit(User $user, int $id, string $leaveTime, string $reason, ?UploadedFile $evidence): EarlyLeaveRequest
+    {
+        return AttachmentFiles::save(function () use ($user, $id, $leaveTime, $reason) {
+            // ล็อกแถวเดียวกับ decide เพื่อไม่ให้แก้ชนกับการอนุมัติ
+            $request = self::lockOwn($user, $id);
+            if (! $request->canBeEdited()) {
+                throw new ApiException(409, 'REQUEST_NOT_EDITABLE', 'แก้ไขได้เฉพาะคำขอที่ยังรออนุมัติ');
+            }
+            self::ensureBeforeWorkEnd($request->employee, $leaveTime);
+
+            $request->update(['leave_time' => $leaveTime.':00', 'reason' => trim($reason), 'edited_at' => now()]);
+
+            // ผู้ยื่นได้ข้อมูลรูปแบบเดียวกับตอนยื่น ซึ่งไม่มีข้อมูลพนักงาน
+            return $request->unsetRelation('employee');
+        }, self::putter($evidence));
+    }
+
+    private static function putter(?UploadedFile $evidence): ?\Closure
+    {
+        return $evidence !== null ? fn (EarlyLeaveRequest $request) => CorrectionEvidence::put($request, $evidence) : null;
+    }
+
+    /** คำขอของตนเองพร้อมล็อกแถว · ต้องเรียกใน transaction */
+    private static function lockOwn(User $user, int $id): EarlyLeaveRequest
+    {
+        return EarlyLeaveRequest::query()->where('employee_id', $user->employee_id ?? 0)->lockForUpdate()->find($id)
+            ?? throw new ApiException(404, 'NOT_FOUND', 'ไม่พบคำขอออกก่อนเวลาที่ต้องการ');
+    }
+
+    /** เทียบระดับนาทีกับเวลาเลิกงานของบริษัท: ขอออก 18:30 เมื่อเลิกงาน 18:30 ไม่ใช่การออกก่อนเวลา */
+    private static function ensureBeforeWorkEnd(Employee $employee, string $leaveTime): void
+    {
+        $workEnd = substr(AttendanceRecorder::rulesFor($employee)['setting']->work_end, 0, 5);
+        if ($leaveTime >= $workEnd) {
+            throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', [
+                'leave_time' => ["เวลาที่ขอออกต้องก่อนเวลาเลิกงาน ({$workEnd} น.)"],
+            ]);
+        }
     }
 
     /** ยกเลิกคำขอของตนเองที่ยังรออนุมัติ · ลบแถวเหมือนคำขอแก้เวลา เพราะยังไม่มีประวัติการพิจารณาที่ต้องเก็บ */
     public static function cancel(User $user, int $id): void
     {
-        $target = EarlyLeaveRequest::query()->where('employee_id', $user->employee_id ?? 0)->find($id);
-        if ($target === null) {
-            throw new ApiException(404, 'NOT_FOUND', 'ไม่พบคำขอออกก่อนเวลาที่ต้องการ');
-        }
-        if ($target->status !== EarlyLeaveRequest::PENDING) {
-            throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'ยกเลิกได้เฉพาะคำขอที่ยังรออนุมัติ');
-        }
+        DB::transaction(function () use ($user, $id) {
+            $target = self::lockOwn($user, $id);
+            if ($target->status !== EarlyLeaveRequest::PENDING) {
+                throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'ยกเลิกได้เฉพาะคำขอที่ยังรออนุมัติ');
+            }
 
-        $target->delete();
+            $target->delete();
+        });
+        CorrectionEvidence::deleteFiles([$id], EarlyLeaveRequest::class);
     }
 
     public static function decide(EarlyLeaveRequest $request, string $action, ?string $comment, User $actor): EarlyLeaveRequest

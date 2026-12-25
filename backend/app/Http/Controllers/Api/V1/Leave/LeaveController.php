@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Leave;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\ApprovalLog;
+use App\Models\Attachment;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\SystemSetting;
@@ -24,6 +25,9 @@ use Illuminate\Validation\Rule;
 class LeaveController extends Controller
 {
     private const RELATIONS = ['leaveType', 'attachments', 'employee.employment', 'employee.org'];
+
+    /** กติกาของไฟล์แนบ ใช้คู่กับ required หรือ nullable */
+    private const FILE_RULES = ['file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'];
 
     public function mine(Request $request): array
     {
@@ -75,7 +79,7 @@ class LeaveController extends Controller
             'start_time' => ['nullable', 'required_if:period,hourly', 'date_format:H:i'],
             'end_time' => ['nullable', 'required_if:period,hourly', 'date_format:H:i'],
             'reason' => ['required', 'string', 'max:1000'],
-            'medical_cert' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'medical_cert' => ['nullable', ...self::FILE_RULES],
             // ลาครึ่งวันกลับไม่ทัน: ใบครึ่งวันเดิมที่ใบเต็มวันนี้ยื่นแทน
             'replaces_leave_id' => ['nullable', 'integer'],
             'period_change_reason' => ['nullable', 'required_with:replaces_leave_id', 'string', 'max:1000'],
@@ -121,20 +125,46 @@ class LeaveController extends Controller
         return ['data' => $this->item($target->fresh(self::RELATIONS)), 'message' => 'ส่งเหตุผลการลาเพิ่มเติมเรียบร้อยแล้ว สถานะเปลี่ยนเป็นรออนุมัติ'];
     }
 
-    /** แนบใบรับรองแพทย์ภายหลังการยื่น (24 ธ.ค. 2569 · test-plan MC1–MC3) */
+    /** แก้เหตุผลและไฟล์แนบก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569) · ใช้ POST เพราะ PHP ไม่อ่าน multipart ของ PATCH */
+    public function edit(Request $request, int $leave): array
+    {
+        $target = $this->findOwn($request, $leave);
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+            'medical_cert' => ['nullable', ...self::FILE_RULES],
+        ], [
+            'reason.required' => 'กรุณาระบุเหตุผลการลา',
+            'reason.max' => 'เหตุผลยาวได้ไม่เกิน 1000 ตัวอักษร',
+        ] + $this->fileMessages($target));
+
+        LeaveService::edit($target, $data['reason'], $request->file('medical_cert'));
+
+        return ['data' => $this->item($target->fresh(self::RELATIONS)), 'message' => 'แก้ไขใบลาเรียบร้อยแล้ว'];
+    }
+
+    /** แนบไฟล์ภายหลังการยื่น (24 ธ.ค. 2569 · test-plan MC1–MC3) · ทุกประเภทลาตั้งแต่ 25 ธ.ค. 2569 ตาม LeaveRequest::canAttachFile */
     public function attach(Request $request, int $leave): array
     {
         $target = $this->findOwn($request, $leave);
-        $request->validate(['medical_cert' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120']], [
-            'medical_cert.required' => 'กรุณาเลือกไฟล์ใบรับรองแพทย์',
-            'medical_cert.mimes' => 'ใบรับรองแพทย์ต้องเป็นไฟล์ PDF, JPG หรือ PNG',
-            'medical_cert.max' => 'ไฟล์ใบรับรองแพทย์ต้องมีขนาดไม่เกิน 5 MB',
-            'medical_cert.*' => 'ไฟล์ใบรับรองแพทย์ไม่ถูกต้อง',
-        ]);
+        $request->validate(['medical_cert' => ['required', ...self::FILE_RULES]], $this->fileMessages($target));
 
         LeaveService::attachCertificate($target, $request->file('medical_cert'));
 
-        return ['data' => $this->item($target->fresh(self::RELATIONS)), 'message' => 'แนบใบรับรองแพทย์เรียบร้อยแล้ว'];
+        return ['data' => $this->item($target->fresh(self::RELATIONS)),
+            'message' => $target->usesMedicalCertificate() ? 'แนบใบรับรองแพทย์เรียบร้อยแล้ว' : 'แนบไฟล์เรียบร้อยแล้ว'];
+    }
+
+    /** @return array<string, string> ข้อความเรียกไฟล์ตามประเภทลา */
+    private function fileMessages(LeaveRequest $leave): array
+    {
+        $label = $leave->usesMedicalCertificate() ? 'ไฟล์ใบรับรองแพทย์' : 'ไฟล์แนบ';
+
+        return [
+            'medical_cert.required' => "กรุณาเลือก{$label}",
+            'medical_cert.mimes' => "{$label}ต้องเป็นไฟล์ PDF, JPG หรือ PNG",
+            'medical_cert.max' => "{$label}ต้องมีขนาดไม่เกิน 5 MB",
+            'medical_cert.*' => "{$label}ไม่ถูกต้อง",
+        ];
     }
 
     /** ยกเลิกใบลาของตนเองก่อนได้รับการพิจารณา (er-diagram.md A3 · ตกลง 10 ธ.ค. 2569) */
@@ -233,7 +263,11 @@ class LeaveController extends Controller
             // ความเห็นล่าสุดของผู้อนุมัติ (ปฏิเสธหรือขอเหตุผลเพิ่ม) จาก APPROVAL_LOG ของ Feature 7
             'ceo_comment' => ApprovalLog::latestComment(ApprovalLog::TYPE_LEAVE, $leave->id),
             'edit_count' => $leave->reason_edit_count,
-            // หน้าจอใช้ has_attachment ตัดสินปุ่มแนบใบรับรองแพทย์ (เกณฑ์เดียวกับ LeaveService::attachCertificate)
+            // หน้าจอใช้ can_edit และ can_attach ตัดสินปุ่มแก้ไขและแนบไฟล์ (เกณฑ์เดียวกับ LeaveService::edit และ attachCertificate)
+            'can_edit' => $leave->canBeEdited(),
+            'can_attach' => $leave->canAttachFile(),
+            'edited_at' => $leave->edited_at?->toIso8601String(),
+            'attachments' => $leave->attachments->map(fn (Attachment $a) => ['id' => $a->id, 'name' => $a->original_name])->all(),
             'has_attachment' => $leave->attachments->isNotEmpty(),
             'medical_cert_name' => $leave->attachments->first()?->original_name,
             'created_at' => $leave->created_at?->toIso8601String(),

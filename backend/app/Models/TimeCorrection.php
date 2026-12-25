@@ -30,7 +30,7 @@ class TimeCorrection extends Model
 
     protected $fillable = [
         'attendance_id', 'approver_id', 'new_check_in', 'new_check_out', 'reason', 'reason_edit_count', 'status',
-        'approval_step', 'lead_approver_id', 'lead_approved_at', 'hr_approver_id', 'hr_approved_at',
+        'approval_step', 'lead_approver_id', 'lead_approved_at', 'hr_approver_id', 'hr_approved_at', 'edited_at',
     ];
 
     protected function casts(): array
@@ -41,7 +41,14 @@ class TimeCorrection extends Model
             'reason_edit_count' => 'integer',
             'lead_approved_at' => 'datetime',
             'hr_approved_at' => 'datetime',
+            'edited_at' => 'datetime',
         ];
+    }
+
+    /** ผู้ยื่นแก้เวลา เหตุผล และรูปเองได้ก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569) · หน้าจอใช้ค่าเดียวกันนี้ (can_edit) */
+    public function canBeEdited(): bool
+    {
+        return $this->status === self::PENDING && $this->lead_approved_at === null && $this->hr_approved_at === null;
     }
 
     /**

@@ -12,39 +12,24 @@ import {
   normalizeLeaveTypeRule,
 } from '../../api/leaves.js'
 import { listLeaveTypes } from '../../api/settings.js'
-import { ConfirmDialog, DataTable, ErrorMessage, StatusBadge, SelectDropdown } from '../../components/common/index.js'
-import EditLeaveReasonModal from '../../components/leave/EditLeaveReasonModal.jsx'
-import UploadMedicalCertModal from '../../components/leave/UploadMedicalCertModal.jsx'
+import { ConfirmDialog, DataTable, ErrorMessage, StatusBadge, SelectDropdown, Toast } from '../../components/common/index.js'
+import EditLeaveRequestModal from '../../components/leave/EditLeaveRequestModal.jsx'
+import LeaveDetailModal from '../../components/leave/LeaveDetailModal.jsx'
 import LeavePolicyModal from '../../components/leave/LeavePolicyModal.jsx'
 import LeaveQuotaCards from '../../components/leave/LeaveQuotaCards.jsx'
 import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
 import LeaveRequestForm from '../../components/leave/LeaveRequestForm.jsx'
 import TeamLeaveCalendar from '../../components/leave/TeamLeaveCalendar.jsx'
+import {
+  leaveDateRange,
+  leavePeriodText,
+  leaveStatusLabel,
+  leaveStatusVariant,
+} from '../../components/leave/leaveDisplay.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useScrollToHash from '../../hooks/useScrollToHash.js'
 import { formatDate } from '../attendanceFormat.js'
 import '../../components/leave/leave-quota.css'
-
-const STATUS_VARIANTS = {
-  pending: 'warning',
-  need_reason: 'info',
-  approved: 'success',
-  rejected: 'danger',
-  cancelled: 'neutral',
-}
-
-/**
- * ป้ายช่วงเวลาที่ลา · ใบเต็มวันที่คร่อมหลายวันแสดงเป็น "หลายวัน" · รายชั่วโมงแสดงเวลา (11 ธ.ค. 2569)
- * ชื่อช่วงเวลาอ่านจาก i18n leave.period.<period>
- */
-function periodLabel(row, t) {
-  if (row.period === 'hourly' && row.start_time && row.end_time) {
-    return t('leave.page.hourlyPeriod', { start: row.start_time, end: row.end_time, hours: formatDays(row.hours) })
-  }
-  const key = row.period === 'full' && row.end_date && row.end_date !== row.start_date ? 'multi' : row.period
-  const text = t(`leave.period.${key}`)
-  return text !== `leave.period.${key}` ? text : row.period
-}
 
 export default function LeavePage() {
   const { t } = useLang()
@@ -79,12 +64,17 @@ export default function LeavePage() {
   const [formKey, setFormKey] = useState(0)
   const [formDraft, setFormDraft] = useState(null)
 
-  const [editingLeave, setEditingLeave] = useState(null)
-  const [attachingLeave, setAttachingLeave] = useState(null)
+  const [viewingLeave, setViewingLeave] = useState(null)
+  const [editingRequest, setEditingRequest] = useState(null)
   const [cancellingLeave, setCancellingLeave] = useState(null)
   const [cancelLoading, setCancelLoading] = useState(false)
-  const [actionBanner, setActionBanner] = useState('')
-  const [actionError, setActionError] = useState(null)
+  // ผลการทำรายการทุกอย่างในหน้านี้แจ้งด้วย pop up เดียวกัน (ผู้ใช้สั่ง 25 ธ.ค. 2569)
+  const [notice, setNotice] = useState(null) // { message, variant }
+  const closeNotice = useCallback(() => setNotice(null), [])
+  const showError = useCallback(
+    (err) => setNotice({ message: err?.message || t('common.unexpectedError'), variant: 'danger' }),
+    [t],
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -182,40 +172,45 @@ export default function LeavePage() {
           : {}),
       })
       setFormKey((k) => k + 1)
-      setActionBanner(
-        replaces ? t('leave.page.prefillReplaceBanner') : t('leave.page.prefillNewBanner'),
-      )
+      setNotice({
+        message: replaces ? t('leave.page.prefillReplaceBanner') : t('leave.page.prefillNewBanner'),
+        variant: 'info',
+      })
     },
     [t],
   )
 
-  function handleReasonSaved(_updated, message) {
-    setEditingLeave(null)
-    setActionBanner(message || t('leave.page.reasonSavedFallback'))
+  function reloadLeaves() {
     setLeavesLoading(true)
     setLeavesReloadTick((tick) => tick + 1)
   }
 
-  function handleMedCertUploaded(_updated, message) {
-    setAttachingLeave(null)
-    setActionBanner(message || t('leave.medCertModal.savedFallback'))
-    setLeavesLoading(true)
-    setLeavesReloadTick((tick) => tick + 1)
+  function handleLeaveSaved(message) {
+    setEditingRequest(null)
+    setNotice({ message, variant: 'success' })
+    reloadLeaves()
+  }
+
+  // 409 = สถานะใบลาเปลี่ยนไปแล้ว ข้อมูลบนหน้าจอจึงเก่า ต้องปิดหน้าต่างและโหลดรายการใหม่
+  function handleActionError(mapped) {
+    showError(mapped)
+    if (mapped.status === 409) {
+      setEditingRequest(null)
+      reloadLeaves()
+    }
   }
 
   async function handleConfirmCancel() {
     if (!cancellingLeave) return
     setCancelLoading(true)
-    setActionError(null)
     try {
       const res = await cancelLeaveRequest(cancellingLeave.id)
       setCancellingLeave(null)
-      setActionBanner(res?.message || t('leave.page.cancelSuccessFallback'))
-      setLeavesLoading(true)
-      setLeavesReloadTick((tick) => tick + 1)
+      setNotice({ message: res?.message || t('leave.page.cancelSuccessFallback'), variant: 'success' })
+      reloadLeaves()
       setQuotaRefreshKey((k) => k + 1)
     } catch (err) {
-      setActionError(mapLeaveError(err))
+      handleActionError(mapLeaveError(err))
       setCancellingLeave(null)
     } finally {
       setCancelLoading(false)
@@ -226,39 +221,32 @@ export default function LeavePage() {
   const quotas = quotaPayload?.quotas || []
   const isProbation = Boolean(quotaPayload?.is_probation)
 
+  // ผู้อนุมัติขอเหตุผลเพิ่ม และยังเหลือสิทธิ์ตอบ
+  const needsReason = useCallback(
+    (row) => row.status === 'need_reason' && Number(row.edit_count || 0) < reasonEditLimit,
+    [reasonEditLimit],
+  )
+  // ปุ่มแก้ไขปุ่มเดียวใช้ทั้งแก้เหตุผลและแนบไฟล์ อยู่ในหน้าต่างรายละเอียด
+  // ในตารางแสดงเฉพาะใบที่ถูกขอเหตุผลเพิ่ม (ผู้ใช้สั่ง 25 ธ.ค. 2569)
+  const canOpenEdit = (row) => Boolean(row.can_edit || row.can_attach || needsReason(row))
+
   const leaveColumns = useMemo(
     () => [
       {
+        // คอลัมน์เดิม ใช้เฉพาะรูปแบบตัวอักษรของหน้ารออนุมัติ (ผู้ใช้สั่ง 25 ธ.ค. 2569)
         key: 'leave_type_name',
         label: t('leave.page.colType'),
-        render: (row) => {
-          const origPeriodText = row.original_period ? t(`leave.period.${row.original_period}`) : ''
-          return (
-            <div className="lq-type-cell">
-              <span className="lq-type-cell__name">{row.leave_type_name}</span>
-              <span className="lq-sub-note">
-                {periodLabel(row, t)}
-                {row.original_period &&
-                  t('leave.page.changedFrom', {
-                    period:
-                      origPeriodText !== `leave.period.${row.original_period}`
-                        ? origPeriodText
-                        : row.original_period,
-                  })}
-              </span>
-            </div>
-          )
-        },
+        render: (row) => (
+          <div className="apr-summary">
+            <span className="apr-summary__main">{row.leave_type_name}</span>
+            <span className="att-note">{leavePeriodText(row, t)}</span>
+          </div>
+        ),
       },
       {
         key: 'dates',
         label: t('leave.page.colDates'),
-        render: (row) => (
-          <span className="lq-num">
-            {formatDate(row.start_date)}
-            {row.end_date && row.end_date !== row.start_date ? ` – ${formatDate(row.end_date)}` : ''}
-          </span>
-        ),
+        render: (row) => <strong className="apr-summary__date lq-num">{leaveDateRange(row)}</strong>,
       },
       {
         key: 'total_days',
@@ -266,9 +254,7 @@ export default function LeavePage() {
         align: 'right',
         render: (row) => (
           <div>
-            <span className="lq-num">
-              {t('leave.page.daysUnit', { days: formatDays(row.total_days) })}
-            </span>
+            <span className="lq-num">{t('leave.page.daysUnit', { days: formatDays(row.total_days) })}</span>
             {Number(row.unpaid_days) > 0 && (
               <span className="lq-sub-note">
                 {t('leave.page.unpaidDaysNote', { days: formatDays(row.unpaid_days) })}
@@ -301,59 +287,35 @@ export default function LeavePage() {
       {
         key: 'status',
         label: t('leave.page.colStatus'),
-        render: (row) => {
-          const variant = STATUS_VARIANTS[row.status] || 'neutral'
-          const labelKey = `leave.status.${row.status}`
-          const label = t(labelKey)
-          return <StatusBadge variant={variant} label={label !== labelKey ? label : row.status} />
-        },
+        render: (row) => (
+          <StatusBadge variant={leaveStatusVariant(row.status)} label={leaveStatusLabel(row.status, t)} />
+        ),
       },
       {
         key: 'actions',
         label: t('leave.page.colAction'),
         align: 'right',
         render: (row) => {
-          const canEditReason =
-            row.status === 'need_reason' && Number(row.edit_count || 0) < reasonEditLimit
-          const hasAttachment = Boolean(
-            row.has_attachment || (Array.isArray(row.attachments) && row.attachments.length > 0),
-          )
-          const leaveTypeRule = leaveTypes.find((lt) => Number(lt.id) === Number(row.leave_type_id))
-          const isSickLeave =
-            /ป่วย|sick/i.test(String(row.leave_type_name || '')) ||
-            Number(leaveTypeRule?.cert_required_days || 0) > 0
-          const canAttachMedCert =
-            isSickLeave &&
-            !hasAttachment &&
-            !['cancelled', 'rejected'].includes(row.status)
-          const canCancel =
-            LEAVE_CANCEL_ENABLED && (row.status === 'pending' || row.status === 'need_reason')
           const canRequestFullDay =
             row.period !== 'full' &&
             (row.status === 'rejected' || REPLACEABLE_STATUSES.includes(row.status))
 
-          if (!canEditReason && !canAttachMedCert && !canCancel && !canRequestFullDay) {
-            return <span className="lq-sub-note">-</span>
-          }
-
           return (
             <div className="lq-row-actions">
-              {canEditReason && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm lq-action-btn"
+                onClick={() => setViewingLeave(row)}
+              >
+                {t('leave.page.viewDetailsBtn')}
+              </button>
+              {needsReason(row) && (
                 <button
                   type="button"
                   className="btn btn-primary btn-sm lq-action-btn"
-                  onClick={() => setEditingLeave(row)}
+                  onClick={() => setEditingRequest(row)}
                 >
-                  {t('leave.page.editReasonBtn')}
-                </button>
-              )}
-              {canAttachMedCert && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm lq-action-btn"
-                  onClick={() => setAttachingLeave(row)}
-                >
-                  {t('leave.page.attachMedCertBtn')}
+                  {t('requestEdit.editBtn')}
                 </button>
               )}
               {canRequestFullDay && (
@@ -365,25 +327,18 @@ export default function LeavePage() {
                   {t('leave.page.requestFullDayBtn')}
                 </button>
               )}
-              {canCancel && (
-                <button
-                  type="button"
-                  className="btn btn-danger btn-sm lq-action-btn"
-                  onClick={() => setCancellingLeave(row)}
-                >
-                  {t('leave.page.cancelBtn')}
-                </button>
-              )}
             </div>
           )
         },
       },
     ],
-    [reasonEditLimit, handlePrefillFullDay, leaveTypes, t],
+    [handlePrefillFullDay, needsReason, t],
   )
 
   return (
     <div className="page-stack">
+      <Toast message={notice?.message} variant={notice?.variant} onClose={closeNotice} />
+
       <div className="lq-page-head">
         <div className="lq-toolbar__controls">
           <button
@@ -426,6 +381,7 @@ export default function LeavePage() {
         timeRules={leavesMeta.leave_time_rules ?? null}
         initialValues={formDraft}
         onSubmitted={handleFormSubmitted}
+        onError={showError}
       />
 
       {leavesMeta.server_date && (
@@ -499,28 +455,6 @@ export default function LeavePage() {
           </div>
         </div>
 
-        {actionBanner && (
-          <div className="lq-banner lq-banner--success" role="status">
-            <span>{actionBanner}</span>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setActionBanner('')}
-            >
-              {t('common.close')}
-            </button>
-          </div>
-        )}
-
-        {actionError && (
-          <ErrorMessage
-            title={t('leave.page.actionErrorTitle')}
-            error={actionError}
-            showCode
-            onDismiss={() => setActionError(null)}
-          />
-        )}
-
         {leavesError ? (
           <ErrorMessage
             title={t('leave.page.loadErrorTitle')}
@@ -545,20 +479,37 @@ export default function LeavePage() {
 
       <LeavePolicyModal open={policyOpen} onClose={() => setPolicyOpen(false)} />
 
-      <EditLeaveReasonModal
-        open={Boolean(editingLeave)}
-        leave={editingLeave}
-        reasonEditLimit={reasonEditLimit}
-        onClose={() => setEditingLeave(null)}
-        onSaved={handleReasonSaved}
+      {/* ปิดหน้าต่างรายละเอียดก่อนเปิดฟอร์มแก้ไข เพื่อไม่ให้ Escape ปิดทั้งสองหน้าต่างพร้อมกัน */}
+      <LeaveDetailModal
+        leave={viewingLeave}
+        canEdit={Boolean(viewingLeave) && canOpenEdit(viewingLeave)}
+        canCancel={LEAVE_CANCEL_ENABLED && ['pending', 'need_reason'].includes(viewingLeave?.status)}
+        onCancel={(row) => {
+          setViewingLeave(null)
+          setCancellingLeave(row)
+        }}
+        onClose={() => setViewingLeave(null)}
+        onEdit={(row) => {
+          setViewingLeave(null)
+          setEditingRequest(row)
+        }}
+        onError={showError}
       />
 
-      <UploadMedicalCertModal
-        open={Boolean(attachingLeave)}
-        leave={attachingLeave}
-        onClose={() => setAttachingLeave(null)}
-        onUploaded={handleMedCertUploaded}
-      />
+      {editingRequest && (
+        <EditLeaveRequestModal
+          key={editingRequest.id}
+          leave={editingRequest}
+          needsReason={needsReason(editingRequest)}
+          remainingEdits={Math.max(0, reasonEditLimit - Number(editingRequest.edit_count || 0))}
+          onClose={(changed) => {
+            setEditingRequest(null)
+            if (changed) reloadLeaves()
+          }}
+          onSaved={handleLeaveSaved}
+          onError={handleActionError}
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(cancellingLeave)}

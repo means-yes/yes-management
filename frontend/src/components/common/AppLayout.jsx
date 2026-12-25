@@ -10,7 +10,8 @@ import { approvalsApi, internLeavesApi, timeCorrectionApprovalsApi } from '../..
 import { listAllAssetRequests } from '../../api/assets.js'
 import { listUsers } from '../../api/auth.js'
 import { getAdminDashboard } from '../../api/dashboard.js'
-import { listEarlyLeaveApprovals } from '../../api/earlyLeave.js'
+import { listMyTimeCorrections } from '../../api/attendance.js'
+import { listEarlyLeaveApprovals, listMyEarlyLeaveRequests } from '../../api/earlyLeave.js'
 import { listResignationApprovals } from '../../api/resignations.js'
 import { listFeedback } from '../../api/feedback.js'
 import { listMyLeaves } from '../../api/leaves.js'
@@ -226,6 +227,14 @@ export default function AppLayout({ title, subtitle, children }) {
           (r) => r.status === 'pending' || r.status === 'need_reason',
         ).length
         updateNavBadge('/leave', count)
+      })
+      .catch(() => {})
+
+    // คำขอแก้เวลาและออกก่อนเวลาของตนเองที่รอดำเนินการ (ผู้ใช้สั่ง 25 ธ.ค. 2569) · โหลดไม่ครบไม่แสดงยอดที่ขาด
+    Promise.all([listMyTimeCorrections({ page: 1, per_page: 1 }), listMyEarlyLeaveRequests()])
+      .then(([correctionRes, earlyRes]) => {
+        if (!active) return
+        updateNavBadge('/attendance', (correctionRes?.meta?.pending_count ?? 0) + (earlyRes?.meta?.pending_count ?? 0))
       })
       .catch(() => {})
 
@@ -654,6 +663,9 @@ export default function AppLayout({ title, subtitle, children }) {
       <nav className="mobile-bottom-nav" aria-label={t('nav.mobileNav')}>
         {bottomNavItems.map((item) => {
           const isActive = location.pathname === item.path
+          const badgeCount = ['/admin/approvals', '/leave', '/attendance'].includes(item.path)
+            ? Number(navBadges[item.path] || 0)
+            : 0
           if (item.center) {
             return (
               <button
@@ -664,15 +676,17 @@ export default function AppLayout({ title, subtitle, children }) {
               >
                 <span className="mbn-fab">
                   <NavIcon name={item.icon} />
+                  {badgeCount > 0 && (
+                    <span className="mbn-badge" aria-hidden="true">
+                      {badgeCount > 99 ? '99+' : badgeCount}
+                    </span>
+                  )}
                 </span>
                 <span>{item.label}</span>
+                {badgeCount > 0 && <span className="sr-only">{String(badgeCount)}</span>}
               </button>
             )
           }
-          const badgeCount =
-            item.path === '/admin/approvals' || item.path === '/leave'
-              ? Number(navBadges[item.path] || 0)
-              : 0
           return (
             <button
               key={item.path}

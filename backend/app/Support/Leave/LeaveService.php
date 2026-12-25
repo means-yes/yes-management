@@ -4,7 +4,6 @@ namespace App\Support\Leave;
 
 use App\Exceptions\ApiException;
 use App\Models\ApprovalLog;
-use App\Models\Attachment;
 use App\Models\Employee;
 use App\Models\Holiday;
 use App\Models\LeaveQuota;
@@ -13,6 +12,7 @@ use App\Models\LeaveType;
 use App\Models\SystemSetting;
 use App\Models\Team;
 use App\Support\Approvals\InternLeaveFlow;
+use App\Support\AttachmentFiles;
 use App\Support\Attendance\AttendanceRecorder;
 use App\Support\LeaveQuota\QuotaManager;
 use App\Support\LeaveQuota\QuotaRule;
@@ -20,11 +20,7 @@ use App\Support\Notifications\RequestAlerts;
 use Carbon\CarbonInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use RuntimeException;
 
 /**
  * ยื่นใบลาและตรวจเงื่อนไขก่อนส่ง (Feature 5 · test-plan Q6–Q14)
@@ -175,7 +171,7 @@ class LeaveService
 
         $window = LeaveDays::window($data['period'], $startTime, $endTime, $setting);
 
-        return DB::transaction(function () use ($employee, $type, $data, $start, $end, $days, $year, $quotas, $certificate, $setting, $window, $startTime, $endTime, $hours) {
+        return AttachmentFiles::save(function () use ($employee, $type, $data, $start, $end, $days, $year, $quotas, $setting, $window, $startTime, $endTime, $hours) {
             // ลาครึ่งวันกลับไม่ทัน: ยกเลิกใบครึ่งวันเดิมก่อนตรวจ เพื่อไม่ให้นับซ้อนและคืนโควตาถ้าอนุมัติแล้ว
             $replaced = isset($data['replaces_leave_id'])
                 ? self::replaceHalfDay($employee, (int) $data['replaces_leave_id'], $data['period'], $start, $end)
@@ -235,14 +231,25 @@ class LeaveService
                 // ใบลาของ Intern อนุมัติ 2 ขั้น (Lead ของทีม → HR) · ใบลาทั่วไปเป็น NULL (Super admin อนุมัติขั้นเดียว)
                 'approval_step' => $employee->isIntern() ? InternLeaveFlow::initialStep($employee) : null,
             ]);
-
-            if ($certificate !== null) {
-                self::storeCertificate($leave, $certificate);
-            }
             RequestAlerts::submitted(ApprovalLog::TYPE_LEAVE, $leave->id);
 
             return $leave;
-        });
+        }, self::certificatePutter($certificate));
+    }
+
+    /** ผู้ยื่นแก้เหตุผลและไฟล์แนบก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569 · test-plan LE1–LE5) · ประเภทและวันลาแก้ไม่ได้ และไม่แจ้งเตือนผู้อนุมัติ */
+    public static function edit(LeaveRequest $leave, string $reason, ?UploadedFile $certificate): void
+    {
+        AttachmentFiles::save(function () use ($leave, $reason) {
+            // ล็อกแถวเดียวกับ ApprovalService::decideLeave เพื่อไม่ให้แก้ชนกับการอนุมัติ
+            $leave = LeaveRequest::lockForUpdate()->findOrFail($leave->id);
+            if (! $leave->canBeEdited()) {
+                throw new ApiException(409, 'REQUEST_NOT_EDITABLE', 'แก้ไขได้เฉพาะใบลาที่ยังไม่ผ่านการพิจารณาขั้นแรก');
+            }
+            $leave->update(['reason' => trim($reason), 'edited_at' => now()]);
+
+            return $leave;
+        }, self::certificatePutter($certificate));
     }
 
     public static function editReason(LeaveRequest $leave, string $reason): LeaveRequest
@@ -258,6 +265,7 @@ class LeaveService
             'reason' => trim($reason),
             'reason_edit_count' => $leave->reason_edit_count + 1,
             'status' => LeaveRequest::PENDING,
+            'edited_at' => now(),
         ]);
         RequestAlerts::submitted(ApprovalLog::TYPE_LEAVE, $leave->id);
 
@@ -357,37 +365,32 @@ class LeaveService
         }
     }
 
-    /** แนบใบรับรองแพทย์ภายหลัง: ใบที่รออนุมัติ รอชี้แจง หรืออนุมัติแล้ว และยังไม่มีไฟล์ (1 ใบแนบได้ 1 ไฟล์) */
+    /** แนบไฟล์ภายหลัง (1 ใบแนบได้ 1 ไฟล์) · เกณฑ์เดียวกับ can_attach ที่หน้าจอใช้ (LeaveRequest::canAttachFile) */
     public static function attachCertificate(LeaveRequest $leave, UploadedFile $certificate): void
     {
-        DB::transaction(function () use ($leave, $certificate) {
+        AttachmentFiles::save(function () use ($leave) {
             // ล็อกใบลา เพื่อไม่ให้กดส่งซ้ำแล้วได้ 2 ไฟล์
             $leave = LeaveRequest::lockForUpdate()->findOrFail($leave->id);
-            if (! in_array($leave->status, LeaveRequest::ACTIVE_STATUSES, true)) {
-                throw new ApiException(409, 'LEAVE_CANNOT_ATTACH', 'แนบใบรับรองแพทย์ไม่ได้ เพราะใบลานี้ถูกปฏิเสธหรือยกเลิกแล้ว');
+            if (! $leave->canAttachFile()) {
+                throw new ApiException(409, 'LEAVE_CANNOT_ATTACH', match (true) {
+                    ! in_array($leave->status, LeaveRequest::ACTIVE_STATUSES, true) => 'แนบไฟล์ไม่ได้ เพราะใบลานี้ถูกปฏิเสธหรือยกเลิกแล้ว',
+                    $leave->attachments->isNotEmpty() => 'ใบลานี้มีไฟล์แนบอยู่แล้ว',
+                    default => 'แนบไฟล์ได้เฉพาะใบลาที่ยังไม่ผ่านการอนุมัติขั้นแรก',
+                });
             }
-            if ($leave->attachments()->exists()) {
-                throw new ApiException(409, 'LEAVE_CANNOT_ATTACH', 'ใบลานี้มีไฟล์แนบอยู่แล้ว');
-            }
-            self::storeCertificate($leave, $certificate);
-        });
+            $leave->update(['edited_at' => now()]);
+
+            return $leave;
+        }, self::certificatePutter($certificate));
     }
 
-    /** เก็บใน disk local (ไม่เปิดเป็น URL สาธารณะ) และเข้ารหัสเนื้อไฟล์ด้วย APP_KEY ตามข้อกำหนดข้อมูลส่วนบุคคล */
-    private static function storeCertificate(LeaveRequest $leave, UploadedFile $file): void
+    /** @return (\Closure(LeaveRequest): array{file_url: string, original_name: string})|null */
+    private static function certificatePutter(?UploadedFile $file): ?\Closure
     {
-        $path = 'leave-certificates/'.$leave->id.'/'.Str::uuid().'.enc';
-        if (! Storage::disk('local')->put($path, Crypt::encrypt($file->get()))) {
-            // disk local ไม่โยน exception เอง หากปล่อยผ่านจะได้ใบลาที่อ้างถึงไฟล์ซึ่งไม่มีอยู่จริง
-            throw new RuntimeException('บันทึกใบรับรองแพทย์ของใบลาไม่สำเร็จ');
-        }
-
-        Attachment::create([
-            'leave_request_id' => $leave->id,
-            'file_url' => $path,
+        return $file === null ? null : fn (LeaveRequest $leave) => [
+            'file_url' => AttachmentFiles::putEncrypted('leave-certificates/'.$leave->id, $file->get()),
             'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
-            'uploaded_at' => now(),
-        ]);
+        ];
     }
 
     public static function fmt(float $days): string

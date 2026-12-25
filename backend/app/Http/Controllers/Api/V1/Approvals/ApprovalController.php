@@ -15,13 +15,12 @@ use App\Models\User;
 use App\Support\Approvals\ApprovalService;
 use App\Support\Approvals\InternLeaveFlow;
 use App\Support\Approvals\TimeCorrectionFlow;
+use App\Support\AttachmentFiles;
 use App\Support\Leave\LeaveService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -123,23 +122,18 @@ class ApprovalController extends Controller
         return $this->decide($request, $type, $id, ApprovalLog::ASK_REASON, 'ส่งคำขอเหตุผลเพิ่มให้พนักงานแล้ว');
     }
 
-    /** ใบรับรองแพทย์ของใบลา หรือรูปหลักฐานของคำขอแก้เวลา (ถอดรหัสส่งให้ผู้อนุมัติเท่านั้น) */
+    /** ไฟล์แนบของใบลา หรือรูปหลักฐานของคำขอแก้เวลา (ผู้อนุมัติเท่านั้น) · รูปของคำขอออกก่อนเวลาเปิดที่ /approvals/early-leave/attachments */
     public function attachment(Request $request, int $attachment): Response
     {
         $file = Attachment::findOrFail($attachment);
         // ตรวจสิทธิ์จากคำขอเจ้าของไฟล์ (มี FK อย่างใดอย่างหนึ่ง)
-        $file->time_correction_id !== null
-            ? $this->find($request->user(), ApprovalLog::TYPE_TIME_CORRECTION, $file->time_correction_id)
-            : $this->find($request->user(), ApprovalLog::TYPE_LEAVE, $file->leave_request_id);
+        match (true) {
+            $file->time_correction_id !== null => $this->find($request->user(), ApprovalLog::TYPE_TIME_CORRECTION, $file->time_correction_id),
+            $file->leave_request_id !== null => $this->find($request->user(), ApprovalLog::TYPE_LEAVE, $file->leave_request_id),
+            default => throw new ApiException(404, 'REQUEST_NOT_FOUND', 'ไม่พบคำขอที่ต้องการ'),
+        };
 
-        $content = Crypt::decrypt(Storage::disk('local')->get($file->file_url));
-        $name = $file->original_name ?: "attachment-{$file->id}";
-
-        return response($content, 200, [
-            'Content-Type' => (new \finfo(FILEINFO_MIME_TYPE))->buffer($content) ?: 'application/octet-stream',
-            'Content-Disposition' => 'inline; filename="'.addcslashes($name, '"\\').'"',
-            'Cache-Control' => 'no-store',
-        ]);
+        return AttachmentFiles::response($file);
     }
 
     protected function decide(Request $request, string $type, int $id, string $action, string $message): array
@@ -304,6 +298,8 @@ class ApprovalController extends Controller
             'can_decide' => $open && ! ($leave->employee_id === $this->viewerEmployeeId)
                 && ($leave->approval_step === null || ($this->viewer !== null && InternLeaveFlow::canDecide($leave, $this->viewer))),
             'submitted_at' => $leave->created_at?->toIso8601String(),
+            // เวลาที่ผู้ยื่นแก้ไขหรือแนบไฟล์ล่าสุด (25 ธ.ค. 2569)
+            'edited_at' => $leave->edited_at?->toIso8601String(),
             'deadline' => ApprovalService::deadline($leave->start_date, $leave->employee->org?->company_id),
             'detail' => [
                 'leave_type_name' => $leave->leaveType?->name,
@@ -345,6 +341,7 @@ class ApprovalController extends Controller
             'can_decide' => $open && $attendance->employee_id !== $this->viewerEmployeeId
                 && $this->viewer !== null && TimeCorrectionFlow::canDecide($correction, $this->viewer),
             'submitted_at' => $correction->created_at?->toIso8601String(),
+            'edited_at' => $correction->edited_at?->toIso8601String(),
             'deadline' => ApprovalService::deadline($attendance->work_date, $attendance->employee->org?->company_id),
             'detail' => [
                 'work_date' => $attendance->work_date->format('Y-m-d'),

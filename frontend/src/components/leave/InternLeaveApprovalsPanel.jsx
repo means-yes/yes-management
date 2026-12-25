@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { internLeavesApi, openAttachment } from '../../api/approvals.js'
+import { internLeavesApi } from '../../api/approvals.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate, formatDateTime } from '../../pages/attendanceFormat.js'
 import { getLeavePeriodLabel, getLeaveTypeDisplayName } from '../../utils/leaveTypeDisplay.js'
+import AttachmentThumb from '../approvals/AttachmentThumb.jsx'
 import RequestDetailModal, { RequestDetailSection } from '../approvals/RequestDetailModal.jsx'
 import RequestSummary from '../approvals/RequestSummary.jsx'
 import { ConfirmDialog, DataTable, EmployeeAvatar, ErrorMessage, InternTag, SelectDropdown, StatusBadge, Toast } from '../common/index.js'
@@ -32,7 +33,7 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState(null) // { message, variant }
   const [selected, setSelected] = useState(null)
   const [history, setHistory] = useState(null) // null = กำลังโหลด
   const [detailError, setDetailError] = useState(null)
@@ -128,19 +129,21 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
     return `${p.name} · ${p.range} · ${p.period} · ${p.days}`
   }
 
+  // การอนุมัติหรือเปิดไฟล์ไม่สำเร็จแจ้งด้วย pop up · error ในหน้าต่างเหลือเฉพาะการโหลดรายละเอียด (25 ธ.ค. 2569)
+  const notifyError = (err) => setToast({ message: err?.message || t('common.unexpectedError'), variant: 'danger' })
+
   async function confirmAction(comment) {
     if (!action || !selected) return
     const fn = { approve: internLeavesApi.approve, reject: internLeavesApi.reject, askReason: internLeavesApi.askReason }[action]
     setSaving(true)
-    setDetailError(null)
     try {
       const res = await fn(selected.id, comment)
-      setToast(`${res?.message || ''} · ${selected.employee?.name || ''}`)
+      setToast({ message: `${res?.message || ''} · ${selected.employee?.name || ''}`, variant: 'success' })
       setSelected(null)
       await load()
       onDecided?.()
     } catch (err) {
-      setDetailError(err)
+      notifyError(err)
     } finally {
       setAction(null)
       setSaving(false)
@@ -235,7 +238,7 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
 
   return (
     <section className="att-card apr-panel" aria-label={t('approvals.intern.title')}>
-      <Toast message={toast} onClose={() => setToast('')} />
+      <Toast message={toast?.message} variant={toast?.variant} onClose={() => setToast(null)} />
 
       <div className="att-card__header">
         <div>
@@ -291,6 +294,7 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
             date: formatDateTime(selected.submitted_at),
             deadline: formatDate(selected.deadline),
           })}
+          editedAt={selected.edited_at}
           statusBadge={renderStatus(selected)}
           tone="leave"
           typeLabel={t('approvals.leaveTypeLabel')}
@@ -331,15 +335,7 @@ export default function InternLeaveApprovalsPanel({ onChanged, onDecided } = {})
             ) : (
               <div className="apr-leave-section__files">
                 {attachments.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    className="btn btn-ghost btn-sm att-attachment apr-touch-btn"
-                    title={a.name}
-                    onClick={() => openAttachment(a.id, ATTACHMENT_BASE).catch((e) => setDetailError(e))}
-                  >
-                    <span className="att-attachment__name">{a.name}</span>
-                  </button>
+                  <AttachmentThumb key={a.id} attachment={a} basePath={ATTACHMENT_BASE} onError={notifyError} />
                 ))}
               </div>
             )}
