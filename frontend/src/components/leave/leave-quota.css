@@ -774,14 +774,6 @@
   flex-shrink: 0;
 }
 
-.lq-cal-dot--me {
-  background: var(--hm-tag-leave);
-}
-
-.lq-cal-dot--holiday {
-  background: var(--hm-tag-hol);
-}
-
 .lq-cal-dot--wknd {
   background: var(--border-strong);
 }
@@ -919,7 +911,8 @@
   line-height: 1;
 }
 
-.lq-cal-leave svg {
+.lq-cal-leave svg,
+.lq-cal-chip svg {
   width: 13px;
   height: 13px;
   flex-shrink: 0;
@@ -938,6 +931,18 @@
 .lq-cal-leave--legend svg {
   width: 10px;
   height: 10px;
+}
+
+.lq-cal-leave--holiday {
+  background: var(--hm-tag-hol);
+}
+
+/* วงกลมแทนรูปโปรไฟล์ในคำอธิบายสี แยก "เพื่อนร่วมทีมลา" จาก "วันลาของฉัน" */
+.lq-cal-leave__face {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bg-card);
 }
 
 .lq-cal-avatars {
@@ -1032,9 +1037,12 @@
 }
 
 .lq-cal-chip {
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
   font-weight: 600;
-  padding: 1px 6px;
+  padding: 2px 7px 2px 5px;
   border-radius: var(--radius-full);
   white-space: nowrap;
   overflow: hidden;
@@ -1257,16 +1265,21 @@
     font-size: 12px;
   }
 
+  /* ช่องแคบ: เหลือเฉพาะไอคอนในวงกลม */
   .lq-cal-chip {
-    width: 8px;
-    height: 8px;
+    justify-content: center;
+    gap: 0;
+    width: 18px;
+    height: 18px;
     padding: 0;
     font-size: 0;
     line-height: 0;
-    color: transparent;
-    overflow: hidden;
     text-overflow: clip;
-    border-radius: var(--radius-full);
+  }
+
+  .lq-cal-chip svg {
+    width: 11px;
+    height: 11px;
   }
 
   .lq-cal-today-pill {

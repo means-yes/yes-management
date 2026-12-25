@@ -220,17 +220,22 @@ export default function TeamLeaveCalendar({
 
       <div className="lq-cal-legend" aria-label={t('leave.calendar.title')}>
         <span className="lq-cal-legend__item">
-          <span className="lq-cal-dot lq-cal-dot--me" />
+          <span className="lq-cal-leave lq-cal-leave--legend" aria-hidden="true">
+            <CalendarIcon type="leave" />
+          </span>
           {t('leave.calendar.legendMe')}
         </span>
         <span className="lq-cal-legend__item">
           <span className="lq-cal-leave lq-cal-leave--legend" aria-hidden="true">
             <CalendarIcon type="leave" />
+            <span className="lq-cal-leave__face" />
           </span>
           {t('leave.calendar.legendTeam')}
         </span>
         <span className="lq-cal-legend__item">
-          <span className="lq-cal-dot lq-cal-dot--holiday" />
+          <span className="lq-cal-leave lq-cal-leave--legend lq-cal-leave--holiday" aria-hidden="true">
+            <CalendarIcon type="holiday" />
+          </span>
           {t('leave.calendar.legendHoliday')}
         </span>
         <span className="lq-cal-legend__item">
@@ -321,11 +326,13 @@ export default function TeamLeaveCalendar({
               <div className="lq-cal-cell__tags">
                 {cell.holidayName && (
                   <span className="lq-cal-chip lq-cal-chip--holiday">
+                    <CalendarIcon type="holiday" />
                     {t('leave.calendar.holidayChip')}
                   </span>
                 )}
                 {cell.myLeaveName && (
                   <span className="lq-cal-chip lq-cal-chip--me">
+                    <CalendarIcon type="leave" />
                     {t('leave.calendar.myLeaveChip')}
                   </span>
                 )}
