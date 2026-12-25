@@ -568,9 +568,8 @@ function fromApiRecord(p) {
     // ผู้บันทึกผลดูได้ที่ประวัติระบบ (AUDIT_LOG) API รายการไม่ส่งชื่อมา
     decided_by: null,
     decided_at: p.decided_at,
-    // ทรัพย์สินถือครองรอ Feature 10
-    held_assets_count: 0,
-    held_assets: [],
+    held_assets_count: employee.held_assets?.length ?? 0,
+    held_assets: employee.held_assets ?? [],
     stage_history: [],
   }
 }

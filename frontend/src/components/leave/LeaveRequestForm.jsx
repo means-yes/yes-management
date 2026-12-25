@@ -377,10 +377,7 @@ export default function LeaveRequestForm({
         }
         fd.append('total_days', String(validation.netDays))
         fd.append('reason', reason.trim())
-        fd.append('medical_cert', medicalFiles[0])
-        if (medicalFiles.length > 1) {
-          for (const f of medicalFiles) fd.append('medical_certs[]', f)
-        }
+        for (const f of medicalFiles) fd.append('medical_certs[]', f)
         if (replacesLeaveId) {
           fd.append('replaces_leave_id', String(replacesLeaveId))
           fd.append('period_change_reason', periodChangeReason.trim())

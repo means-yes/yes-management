@@ -81,10 +81,9 @@ export async function listMyEarlyLeaveRequests() {
   return { data, meta: { pending_count: data.filter((r) => r.status === 'pending').length } }
 }
 
-/** evidence: รูปประกอบ ไม่บังคับ (25 ธ.ค. 2569) · ส่งเป็น multipart เฉพาะเมื่อมีรูป */
-export async function createEarlyLeaveRequest({ work_date, leave_time, reason, evidence = null, evidences = null }) {
-  const fileList = Array.isArray(evidences) ? evidences.filter(Boolean) : evidence ? [evidence] : []
-  const primaryFile = fileList[0] || null
+/** evidences: รูปประกอบ ไม่บังคับ สูงสุด 5 รูป (25 ธ.ค. 2569) · ส่งเป็น multipart เฉพาะเมื่อมีรูป */
+export async function createEarlyLeaveRequest({ work_date, leave_time, reason, evidences = [] }) {
+  const fileList = evidences.filter(Boolean)
   if (isDevMockEnabled) {
     await delay(160)
     if (mockRows.some((r) => r.work_date === work_date && r.status !== 'rejected')) {
@@ -100,24 +99,20 @@ export async function createEarlyLeaveRequest({ work_date, leave_time, reason, e
   }
   const trimmed = String(reason ?? '').trim()
   let body = { work_date, leave_time, reason: trimmed }
-  if (primaryFile) {
+  if (fileList.length > 0) {
     body = new FormData()
     body.append('work_date', work_date)
     body.append('leave_time', leave_time)
     body.append('reason', trimmed)
-    body.append('evidence', primaryFile)
-    if (fileList.length > 1) {
-      for (const f of fileList) body.append('evidences[]', f)
-    }
+    for (const f of fileList) body.append('evidences[]', f)
   }
   const res = await apiRequest('/v1/early-leave-requests', { method: 'POST', body })
   return { data: mapRow(res.data), message: res.message }
 }
 
 /** แก้คำขอของตนเองก่อนอนุมัติ (25 ธ.ค. 2569) · แก้วันที่ไม่ได้ · ไม่ส่งรูป = ใช้รูปเดิม */
-export async function editEarlyLeaveRequest(id, { leave_time, reason, evidence = null, evidences = null }) {
-  const fileList = Array.isArray(evidences) ? evidences.filter(Boolean) : evidence ? [evidence] : []
-  const primaryFile = fileList[0] || null
+export async function editEarlyLeaveRequest(id, { leave_time, reason, evidences = [] }) {
+  const fileList = evidences.filter(Boolean)
   const trimmed = String(reason ?? '').trim()
   if (isDevMockEnabled) {
     await delay(160)
@@ -132,10 +127,7 @@ export async function editEarlyLeaveRequest(id, { leave_time, reason, evidence =
   const body = new FormData()
   body.append('leave_time', leave_time)
   body.append('reason', trimmed)
-  if (primaryFile) body.append('evidence', primaryFile)
-  if (fileList.length > 1) {
-    for (const f of fileList) body.append('evidences[]', f)
-  }
+  for (const f of fileList) body.append('evidences[]', f)
   const res = await apiRequest(`/v1/early-leave-requests/${Number(id)}/edit`, { method: 'POST', body })
   return { data: mapRow(res.data), message: res.message }
 }

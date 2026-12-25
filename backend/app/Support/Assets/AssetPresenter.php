@@ -25,6 +25,7 @@ class AssetPresenter
         return [
             'id' => $asset->id,
             'asset_code' => $asset->asset_code,
+            'serial_number' => $asset->serial_number,
             'company_id' => $asset->company_id,
             'company_name' => $asset->company?->name,
             'name' => $asset->name,

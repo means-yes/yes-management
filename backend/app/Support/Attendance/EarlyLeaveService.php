@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\DB;
  */
 class EarlyLeaveService
 {
-    public static function request(User $user, string $workDate, string $leaveTime, string $reason, ?UploadedFile $evidence = null): EarlyLeaveRequest
+    /** @param  list<UploadedFile>  $evidences  รูปประกอบ ไม่บังคับ */
+    public static function request(User $user, string $workDate, string $leaveTime, string $reason, array $evidences = []): EarlyLeaveRequest
     {
         // อ่านข้อมูลพนักงานใหม่ทุกครั้ง เพื่อใช้ปฏิทินวันหยุดและสังกัดล่าสุด
         $employee = $user->employee_id !== null ? Employee::with(['org', 'employment'])->find($user->employee_id) : null;
@@ -64,11 +65,15 @@ class EarlyLeaveService
             RequestAlerts::submitted(ApprovalLog::TYPE_EARLY_LEAVE, $request->id);
 
             return $request;
-        }, self::putter($evidence));
+        }, $evidences, CorrectionEvidence::put(...));
     }
 
-    /** ผู้ยื่นแก้เวลา เหตุผล และรูปของคำขอที่ยังรออนุมัติ (25 ธ.ค. 2569 · test-plan RE10–RE14) · วันที่แก้ไม่ได้ และไม่แจ้งเตือนผู้อนุมัติ */
-    public static function edit(User $user, int $id, string $leaveTime, string $reason, ?UploadedFile $evidence): EarlyLeaveRequest
+    /**
+     * ผู้ยื่นแก้เวลา เหตุผล และรูปของคำขอที่ยังรออนุมัติ (25 ธ.ค. 2569 · test-plan RE10–RE14) · วันที่แก้ไม่ได้ และไม่แจ้งเตือนผู้อนุมัติ
+     *
+     * @param  list<UploadedFile>  $evidences  รูปใหม่แทนรูปเดิมทั้งชุด · [] = ใช้รูปเดิม
+     */
+    public static function edit(User $user, int $id, string $leaveTime, string $reason, array $evidences): EarlyLeaveRequest
     {
         return AttachmentFiles::save(function () use ($user, $id, $leaveTime, $reason) {
             // ล็อกแถวเดียวกับ decide เพื่อไม่ให้แก้ชนกับการอนุมัติ
@@ -82,12 +87,7 @@ class EarlyLeaveService
 
             // ผู้ยื่นได้ข้อมูลรูปแบบเดียวกับตอนยื่น ซึ่งไม่มีข้อมูลพนักงาน
             return $request->unsetRelation('employee');
-        }, self::putter($evidence));
-    }
-
-    private static function putter(?UploadedFile $evidence): ?\Closure
-    {
-        return $evidence !== null ? fn (EarlyLeaveRequest $request) => CorrectionEvidence::put($request, $evidence) : null;
+        }, $evidences, CorrectionEvidence::put(...));
     }
 
     /** คำขอของตนเองพร้อมล็อกแถว · ต้องเรียกใน transaction */

@@ -18,7 +18,7 @@ class EmployeeProfile extends Model
 
     protected $fillable = [
         'employee_id', 'nationality_type', 'nationality', 'title_prefix', 'first_name_th', 'last_name_th', 'first_name_en', 'last_name_en',
-        'nickname_th', 'nickname_en', 'birth_date', 'gender', 'national_id', 'national_id_hash', 'passport_no',
+        'nickname_th', 'nickname_en', 'university_name', 'birth_date', 'gender', 'national_id', 'national_id_hash', 'passport_no',
     ];
 
     protected $hidden = ['national_id', 'national_id_hash', 'passport_no'];

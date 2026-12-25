@@ -37,7 +37,7 @@ class Asset extends Model
      */
     public const WARRANTY_SOON_DAYS = 30;
 
-    protected $fillable = ['asset_code', 'company_id', 'holder_id', 'name', 'type', 'status', 'condition', 'warranty_end', 'assigned_at'];
+    protected $fillable = ['asset_code', 'serial_number', 'company_id', 'holder_id', 'name', 'type', 'status', 'condition', 'warranty_end', 'assigned_at'];
 
     protected function casts(): array
     {

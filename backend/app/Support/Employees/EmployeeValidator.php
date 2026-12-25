@@ -288,6 +288,8 @@ class EmployeeValidator
             'profile.last_name_en' => ['nullable', 'string', 'max:100'],
             'profile.nickname_th' => ['nullable', 'string', 'max:50'],
             'profile.nickname_en' => ['nullable', 'string', 'max:50'],
+            // มหาวิทยาลัยของนักศึกษาฝึกงาน (25 ธ.ค. 2569 · test-plan UN1) · ไม่ส่งมา = คงค่าเดิม
+            'profile.university_name' => ['nullable', 'string', 'max:150'],
             'profile.birth_date' => ['nullable', 'date_format:Y-m-d', 'before:today', 'after:1900-01-01'],
             'profile.gender' => ['nullable', Rule::in(array_keys(EmployeeOptions::GENDERS))],
             'profile.national_id' => ['nullable', 'regex:/^\d{13}$/'],
@@ -539,6 +541,7 @@ class EmployeeValidator
             'profile.first_name_th' => 'ชื่อภาษาไทย', 'profile.last_name_th' => 'นามสกุลภาษาไทย',
             'profile.first_name_en' => 'ชื่อภาษาอังกฤษ', 'profile.last_name_en' => 'นามสกุลภาษาอังกฤษ',
             'profile.nickname_th' => 'ชื่อเล่นภาษาไทย', 'profile.nickname_en' => 'ชื่อเล่นภาษาอังกฤษ',
+            'profile.university_name' => 'ชื่อมหาวิทยาลัย',
             'profile.birth_date' => 'วันเกิด', 'profile.gender' => 'เพศ',
             'contact' => 'ข้อมูลการติดต่อ', 'contact.email' => 'อีเมลบริษัท', 'contact.work_phone' => 'เบอร์ที่ทำงาน',
             'contact.personal_email' => 'อีเมลส่วนตัว', 'contact.personal_phone' => 'เบอร์มือถือ', 'contact.line_id' => 'LINE ID',

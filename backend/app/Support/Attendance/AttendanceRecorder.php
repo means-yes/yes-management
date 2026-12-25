@@ -457,8 +457,12 @@ class AttendanceRecorder
         ];
     }
 
-    /** ยื่นขอแก้เวลา ส่งต่อไปอนุมัติที่ Feature 7 · วันที่ยังไม่มีการลงเวลา ระบบสร้างแถวว่างให้ เพราะ attendance_id ต้องมีค่าตาม ER */
-    public static function requestCorrection(User $user, string $workDate, ?string $newIn, ?string $newOut, string $reason, UploadedFile $evidence): TimeCorrection
+    /**
+     * ยื่นขอแก้เวลา ส่งต่อไปอนุมัติที่ Feature 7 · วันที่ยังไม่มีการลงเวลา ระบบสร้างแถวว่างให้ เพราะ attendance_id ต้องมีค่าตาม ER
+     *
+     * @param  list<UploadedFile>  $evidences  รูปหลักฐานอย่างน้อย 1 รูป
+     */
+    public static function requestCorrection(User $user, string $workDate, ?string $newIn, ?string $newOut, string $reason, array $evidences): TimeCorrection
     {
         $employee = self::employeeOf($user);
         $date = Carbon::parse($workDate)->startOfDay();
@@ -486,14 +490,16 @@ class AttendanceRecorder
             RequestAlerts::submitted(ApprovalLog::TYPE_TIME_CORRECTION, $correction->id);
 
             return $correction;
-        }, fn (TimeCorrection $correction) => CorrectionEvidence::put($correction, $evidence));
+        }, $evidences, CorrectionEvidence::put(...));
     }
 
     /**
      * ผู้ยื่นแก้เวลา เหตุผล และรูปของคำขอก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569 · test-plan RE1–RE9) · วันที่แก้ไม่ได้ และไม่แจ้งเตือนผู้อนุมัติ
      * เวลาไม่เปลี่ยน = ไม่ตรวจเวลาซ้ำ เพราะผู้ยื่นอาจ check in หลังส่งคำขอ ทำให้แก้เฉพาะเหตุผลไม่ผ่าน
+     *
+     * @param  list<UploadedFile>  $evidences  รูปใหม่แทนรูปเดิมทั้งชุด · [] = ใช้รูปเดิม
      */
-    public static function editCorrection(TimeCorrection $correction, ?string $newIn, ?string $newOut, string $reason, ?UploadedFile $evidence): TimeCorrection
+    public static function editCorrection(TimeCorrection $correction, ?string $newIn, ?string $newOut, string $reason, array $evidences): TimeCorrection
     {
         return AttachmentFiles::save(function () use ($correction, $newIn, $newOut, $reason) {
             // ล็อกแถวเดียวกับ ApprovalService::decideCorrection เพื่อไม่ให้แก้ชนกับการอนุมัติ
@@ -512,7 +518,7 @@ class AttendanceRecorder
             $correction->update($values);
 
             return $correction;
-        }, $evidence !== null ? fn (TimeCorrection $correction) => CorrectionEvidence::put($correction, $evidence) : null);
+        }, $evidences, CorrectionEvidence::put(...));
     }
 
     /** @return array{0: ?CarbonInterface, 1: ?CarbonInterface} เวลาเข้าและออกที่ขอแก้ของวันนั้น · null = ไม่ขอแก้ฝั่งนั้น */

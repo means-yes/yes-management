@@ -825,8 +825,8 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
           kind: 'birthday',
           date: e.date,
           event: e,
-          team: e.team || '',
-          searchText: `${e.name || ''} ${e.team || ''} ${e.lead_name || ''}`.toLowerCase(),
+          team: e.team_name || '',
+          searchText: `${e.name || ''} ${e.team_name || ''} ${e.team_lead_name || ''}`.toLowerCase(),
         })
       }
     }
@@ -837,9 +837,9 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
           kind: 'leave',
           date: e.date,
           event: e,
-          team: e.team || '',
-          leaveTypeName: e.leave_type_name || '',
-          searchText: `${e.name || ''} ${e.team || ''} ${e.lead_name || ''} ${e.leave_type_name || ''}`.toLowerCase(),
+          team: e.team_name || '',
+          leaveTypeName: e.leave_type || '',
+          searchText: `${e.name || ''} ${e.team_name || ''} ${e.team_lead_name || ''} ${e.leave_type || ''}`.toLowerCase(),
         })
       }
     }

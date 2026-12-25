@@ -65,6 +65,27 @@ class Employee extends Model
         return $this->hasMany(EmploymentPeriod::class)->orderBy('start_date');
     }
 
+    /** Feature 10 · ทรัพย์สินที่ถือครองอยู่ */
+    public function heldAssets(): HasMany
+    {
+        return $this->hasMany(Asset::class, 'holder_id')->orderBy('asset_code');
+    }
+
+    /**
+     * ทรัพย์สินที่ถือครองแบบย่อ สำหรับหน้ารายละเอียดพนักงาน ลาออก และผลทดลองงาน (test-plan HA1)
+     *
+     * @return list<array{id: int, asset_code: string, name: string, type_label: string}>
+     */
+    public function heldAssetList(): array
+    {
+        return $this->heldAssets->map(fn (Asset $asset) => [
+            'id' => $asset->id,
+            'asset_code' => $asset->asset_code,
+            'name' => $asset->name,
+            'type_label' => Asset::TYPES[$asset->type] ?? $asset->type,
+        ])->values()->all();
+    }
+
     /** Feature 8 · ทดลองงานทุกรอบการจ้าง */
     public function probations(): HasMany
     {

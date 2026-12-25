@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Attendance\TimeCorrectionResource;
 use App\Models\TimeCorrection;
+use App\Support\AttachmentInput;
 use App\Support\Attendance\AttendanceRecorder;
 use App\Support\Attendance\CorrectionEvidence;
 use Illuminate\Http\JsonResponse;
@@ -88,13 +89,11 @@ class TimeCorrectionController extends Controller
     public function edit(Request $request, int $correction): TimeCorrectionResource
     {
         $target = $this->findOwn($request, $correction);
-        $data = $request->validate([
-            ...self::RULES,
-            'evidence' => ['nullable', ...CorrectionEvidence::RULES],
-        ], self::MESSAGES + CorrectionEvidence::MESSAGES);
+        $data = AttachmentInput::validate($request, 'evidence', CorrectionEvidence::RULES, false, self::RULES,
+            self::MESSAGES + CorrectionEvidence::MESSAGES);
 
         $edited = AttendanceRecorder::editCorrection(
-            $target, $data['new_check_in'] ?? null, $data['new_check_out'] ?? null, $data['reason'], $request->file('evidence'),
+            $target, $data['new_check_in'] ?? null, $data['new_check_out'] ?? null, $data['reason'], $data['evidence'],
         );
 
         return (new TimeCorrectionResource($edited->load(['attendance', 'attachments'])))
@@ -110,11 +109,10 @@ class TimeCorrectionController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate([
+        // รูปหลักฐานประกอบการพิจารณา บังคับแนบ (24 ธ.ค. 2569 ตรงกับฟอร์ม) · ส่งแบบ multipart/form-data
+        $data = AttachmentInput::validate($request, 'evidence', CorrectionEvidence::RULES, true, [
             'work_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             ...self::RULES,
-            // รูปหลักฐานประกอบการพิจารณา บังคับแนบ (24 ธ.ค. 2569 ตรงกับฟอร์ม) · ส่งแบบ multipart/form-data
-            'evidence' => ['required', ...CorrectionEvidence::RULES],
         ], [
             'work_date.required' => 'กรุณาเลือกวันที่ที่ต้องการแก้เวลา',
             'work_date.date_format' => 'วันที่ต้องเป็นรูปแบบ YYYY-MM-DD',
@@ -124,7 +122,7 @@ class TimeCorrectionController extends Controller
 
         $correction = AttendanceRecorder::requestCorrection(
             $request->user(), $data['work_date'], $data['new_check_in'] ?? null, $data['new_check_out'] ?? null, $data['reason'],
-            $request->file('evidence'),
+            $data['evidence'],
         );
 
         return (new TimeCorrectionResource($correction->load(['attendance', 'attachments'])))

@@ -84,6 +84,7 @@ class AssetController extends Controller
             ->when($status !== null, fn (Builder $q) => $q->where('status', $status))
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
                 ->where('asset_code', 'like', "%{$search}%")
+                ->orWhere('serial_number', 'like', "%{$search}%")
                 ->orWhere('name', 'like', "%{$search}%")
                 ->orWhereHas('holder', fn (Builder $h) => $h->where('employee_code', 'like', "%{$search}%")
                     // ชื่อผู้ถือครองทั้งไทยและอังกฤษ (test-plan NS1)
@@ -118,6 +119,7 @@ class AssetController extends Controller
 
             $asset = Asset::create([
                 'asset_code' => $code,
+                'serial_number' => $data['serial_number'] ?? null,
                 'company_id' => $company->id,
                 'name' => trim($data['name']),
                 'type' => $data['type'],
@@ -158,6 +160,10 @@ class AssetController extends Controller
             $values['status'] = $status;
             if (array_key_exists('warranty_expires_at', $data)) {
                 $values['warranty_end'] = $data['warranty_expires_at'];
+            }
+            // ส่งค่าว่างมา = ล้างหมายเลขเครื่อง · ไม่ส่งมา = คงค่าเดิม
+            if (array_key_exists('serial_number', $data)) {
+                $values['serial_number'] = $data['serial_number'];
             }
 
             // ผู้ถือครองมีได้เฉพาะสถานะถูกยืม · เปลี่ยนผู้ถือครองแล้วนับวันรับมอบใหม่
@@ -231,6 +237,7 @@ class AssetController extends Controller
 
         return $request->validate([
             'asset_code' => ['nullable', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]+$/'],
+            'serial_number' => ['nullable', 'string', 'max:100'],
             'company_id' => [$creating ? 'required' : 'prohibited', 'integer'],
             'name' => [$required, 'string', 'max:150'],
             'type' => [$required, Rule::in(array_keys(Asset::TYPES))],
@@ -241,6 +248,7 @@ class AssetController extends Controller
             'holder_name' => ['nullable', 'string', 'max:150'],
         ], [
             'asset_code.regex' => 'รหัสทรัพย์สินใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข และขีด (-)',
+            'serial_number.max' => 'หมายเลขเครื่อง (S/N) ยาวได้ไม่เกิน 100 ตัวอักษร',
             'company_id.required' => 'กรุณาเลือกบริษัท',
             'company_id.prohibited' => 'ย้ายทรัพย์สินข้ามบริษัทไม่ได้',
             'name.required' => 'กรุณาระบุชื่อทรัพย์สิน',

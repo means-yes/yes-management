@@ -38,7 +38,7 @@ class EmployeeController extends Controller
     private const DETAIL_RELATIONS = [
         'profile', 'contact', 'addresses', 'emergencyContacts', 'user.role', 'employment.supervisor.profile',
         'employment.supervisor.user', 'employment.calendar', 'org.company', 'org.position', 'org.team', 'org.location', 'periods.company',
-        'openResignation',
+        'openResignation', 'heldAssets',
     ];
 
     public function options(): JsonResponse
