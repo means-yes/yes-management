@@ -33,19 +33,21 @@ class Notifier
         }
 
         $users = collect($users)->unique('id');
+        // ปิดรายบุคคลมีผลเฉพาะที่ส่งถึงตัว · ข้อความเข้าช่องของบริษัทยังส่งตามเดิม เพราะไม่ได้ส่งถึงผู้ใดโดยเฉพาะ
+        $individuals = $users->whereNotIn('id', $rule->excludedUserIds());
         $count = 0;
 
         $slackTarget = in_array(NotificationSetting::SLACK, $rule->channels, true) ? self::slackTarget($event, $companyId, $message) : null;
 
         // Slack ส่งเรื่องนี้ไม่ได้ (ปิดอยู่ หรือห้ามเข้าช่องของบริษัท) ต้องส่งอีเมลแทน แม้กติกาเลือก Slack อย่างเดียว
         if ($slackTarget === null || in_array(NotificationSetting::EMAIL, $rule->channels, true)) {
-            foreach ($users as $user) {
+            foreach ($individuals as $user) {
                 $count += self::deliver($rule, $user, $message, NotificationSetting::EMAIL, $mail);
             }
         }
 
         if ($slackTarget === NotificationChannel::INDIVIDUAL) {
-            foreach ($users as $user) {
+            foreach ($individuals as $user) {
                 $count += self::deliver($rule, $user, $message, NotificationSetting::SLACK);
             }
         } elseif ($slackTarget === NotificationChannel::GROUP && $users->isNotEmpty()) {
@@ -132,6 +134,12 @@ class Notifier
             ->with(['role', 'employee.org'])
             ->orderBy('id')
             ->get();
+    }
+
+    /** ผู้ที่อาจได้รับแจ้งเตือนของบริษัทนี้: บัญชีที่ใช้งานได้ทุก role ของบริษัท และ Super admin ทุกคน @return Collection<int, User> */
+    public static function candidates(int $companyId): Collection
+    {
+        return self::usersWithRoles($companyId, Role::query()->pluck('code')->all());
     }
 
     /** @return Builder<User> */

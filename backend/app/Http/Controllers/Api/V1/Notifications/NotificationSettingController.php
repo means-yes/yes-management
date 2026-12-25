@@ -7,9 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\NotificationChannel;
 use App\Models\NotificationSetting;
+use App\Models\Role;
 use App\Models\SystemSetting;
+use App\Models\Team;
 use App\Models\User;
 use App\Support\AuditTrail;
+use App\Support\Notifications\Notifier;
 use App\Support\Notifications\SlackClient;
 use App\Support\Notifications\SlackException;
 use Illuminate\Http\JsonResponse;
@@ -28,25 +31,63 @@ class NotificationSettingController extends Controller
         return response()->json(['data' => $this->present($this->company($request->user(), $company))]);
     }
 
+    /** รายชื่อที่เลือกปิดการแจ้งเตือนรายบุคคลได้ · roles รวม LEAD ของหัวหน้าทีมที่บัญชีเป็น role อื่น เพราะได้รับคำขอของทีมด้วย */
+    public function recipients(Request $request, int $company): JsonResponse
+    {
+        $target = $this->company($request->user(), $company);
+        $leadIds = Team::query()->where('company_id', $target->id)->whereNotNull('lead_employee_id')->pluck('lead_employee_id')->flip();
+        $users = Notifier::candidates($target->id)->loadMissing(['employee.profile', 'employee.user', 'employee.org.company']);
+
+        return response()->json(['data' => $users->map(fn (User $user) => [
+            'id' => $user->id,
+            'name' => $user->employee?->displayName() ?: $user->email,
+            'employee_code' => $user->employee?->employee_code,
+            'email' => $user->email,
+            'company_name' => $user->employee?->org?->company?->name,
+            'roles' => array_values(array_unique(array_filter([
+                $user->roleCode(),
+                $user->employee_id !== null && $leadIds->has($user->employee_id) ? Role::LEAD : null,
+            ]))),
+        ])->values()]);
+    }
+
     public function update(Request $request, int $company, string $event): JsonResponse
     {
         $target = $this->company($request->user(), $company);
         $roles = NotificationSetting::selectableRoles($event);
+        // role ที่ไม่อยู่ในขั้นอนุมัติแล้วยังส่งกลับมาได้ เพื่อคงค่าไว้ใช้เมื่อกลับเข้าขั้น แต่ต้องมี role ที่แสดงอยู่อย่างน้อย 1
+        $shown = NotificationSetting::shownRoles($event);
+        $needsShownRole = function (string $attribute, mixed $value, \Closure $fail) use ($shown) {
+            if (is_array($value) && array_intersect($shown, $value) === []) {
+                $fail('กรุณาเลือกผู้รับอย่างน้อย 1 บทบาท');
+            }
+        };
+        // รายชื่อที่บันทึกไว้แล้วส่งกลับมาได้เสมอ แม้บัญชีนั้นถูกปิดหรือย้ายบริษัทภายหลัง
+        $excludable = $request->filled('excluded_user_ids')
+            ? Notifier::candidates($target->id)->pluck('id')->merge(NotificationSetting::rule($target->id, $event)->excludedUserIds())->all()
+            : [];
 
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
             'channels' => ['required', 'array', 'min:1'],
             'channels.*' => ['distinct', Rule::in(NotificationSetting::CHANNELS)],
-            'recipient_roles' => $roles === [] ? ['prohibited'] : ['required', 'array', 'min:1'],
+            'recipient_roles' => $roles === [] ? ['prohibited'] : ['required', 'array', 'min:1', $needsShownRole],
             'recipient_roles.*' => ['distinct', Rule::in($roles)],
+            'excluded_user_ids' => ['sometimes', 'present', 'array'],
+            'excluded_user_ids.*' => ['integer', Rule::in($excludable)],
             'lead_time' => $event === NotificationSetting::BIRTHDAY ? ['required', 'integer', 'min:0', 'max:60'] : ['prohibited'],
         ], [
             'channels.required' => 'กรุณาเลือกอย่างน้อย 1 ช่องทาง',
             'channels.min' => 'กรุณาเลือกอย่างน้อย 1 ช่องทาง',
             'recipient_roles.required' => 'กรุณาเลือกผู้รับอย่างน้อย 1 บทบาท',
             'recipient_roles.min' => 'กรุณาเลือกผู้รับอย่างน้อย 1 บทบาท',
+            'excluded_user_ids.*' => 'มีบัญชีที่เลือกไม่ได้ในบริษัทนี้ กรุณาเลือกจากรายชื่ออีกครั้ง',
             'lead_time.*' => 'กรุณาระบุจำนวนวันล่วงหน้าเป็นจำนวนเต็มระหว่าง 0 ถึง 60',
         ]);
+        if (array_key_exists('excluded_user_ids', $data)) {
+            // เก็บแบบเดียวเสมอ (เรียง ไม่ซ้ำ · ว่าง = NULL) เพื่อไม่ให้การบันทึกค่าเดิมเกิดแถวใน Audit Log
+            $data['excluded_user_ids'] = collect($data['excluded_user_ids'])->map(fn ($id) => (int) $id)->unique()->sort()->values()->all() ?: null;
+        }
 
         DB::transaction(function () use ($request, $target, $event, $data) {
             $rule = NotificationSetting::rule($target->id, $event);
@@ -162,7 +203,8 @@ class NotificationSettingController extends Controller
                     'enabled' => $rule->enabled,
                     'channels' => $rule->channels,
                     'recipient_roles' => $rule->recipient_roles,
-                    'selectable_roles' => NotificationSetting::selectableRoles($rule->event),
+                    'excluded_user_ids' => $rule->excludedUserIds(),
+                    'selectable_roles' => NotificationSetting::shownRoles($rule->event),
                     'personal' => in_array($rule->event, NotificationSetting::PERSONAL_EVENTS, true),
                     // null = ส่งทันทีเมื่อเกิดเหตุการณ์ · editable = false อ่านจากตั้งค่าระบบ
                     'lead' => $value === null ? null : ['value' => $value, 'unit' => $unit, 'editable' => $column === null],

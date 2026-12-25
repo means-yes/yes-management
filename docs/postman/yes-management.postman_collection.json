@@ -14183,6 +14183,24 @@
           "response": []
         },
         {
+          "name": "รายชื่อผู้รับที่เลือกปิดได้",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/notification-settings/1/recipients",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "notification-settings", "1", "recipients"]
+            },
+            "description": "SA, ADMIN, HR (บริษัทอื่น 404) · บัญชีที่ใช้งานได้ของบริษัทและ Super admin ทุกคน · roles มี LEAD เมื่อเป็นหัวหน้าทีม"
+          },
+          "response": []
+        },
+        {
           "name": "แก้กติกา",
           "request": {
             "method": "PUT",
@@ -14197,10 +14215,10 @@
               "host": ["{{base_url}}"],
               "path": ["api", "v1", "notification-settings", "1", "birthday"]
             },
-            "description": "SA, ADMIN, HR · event: check_in_reminder, pending_approval, request_result, approval_deadline, pre_probation_due, probation_due, internship_due, birthday · lead_time ใช้กับ birthday เท่านั้น · recipient_roles ใช้ไม่ได้กับ check_in_reminder และ request_result · LEAD เลือกได้เฉพาะ pending_approval และ approval_deadline · บันทึก AUDIT_LOG",
+            "description": "SA, ADMIN, HR · event: check_in_reminder, pending_approval, request_result, approval_deadline, pre_probation_due, probation_due, internship_due, birthday · lead_time ใช้กับ birthday เท่านั้น · recipient_roles ใช้ไม่ได้กับ check_in_reminder และ request_result · LEAD เลือกได้เฉพาะ pending_approval และ approval_deadline · excluded_user_ids = บัญชีที่ไม่ส่งให้ (ไม่ส่งมา = คงเดิม, [] = ล้าง) · บันทึก AUDIT_LOG",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"enabled\": true,\n  \"channels\": [\"email\"],\n  \"recipient_roles\": [\"HR\", \"SA\"],\n  \"lead_time\": 2\n}",
+              "raw": "{\n  \"enabled\": true,\n  \"channels\": [\"email\"],\n  \"recipient_roles\": [\"HR\", \"SA\"],\n  \"excluded_user_ids\": [],\n  \"lead_time\": 2\n}",
               "options": { "raw": { "language": "json" } }
             }
           },

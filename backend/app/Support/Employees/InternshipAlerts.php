@@ -98,7 +98,7 @@ final class InternshipAlerts
                 employeeId: $employee->id,
             ), fn () => new InternshipDueNotification($employment));
             if ($sent === 0) {
-                $lines[] = "ข้าม {$employee->employee_code}: ยังไม่มีช่องทางที่พร้อมส่ง";
+                $lines[] = "ข้าม {$employee->employee_code}: ยังไม่มีช่องทางที่พร้อมส่ง หรือปิดการแจ้งเตือนผู้รับทุกคน";
 
                 continue;
             }

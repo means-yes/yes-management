@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Notifications;
 
+use App\Models\ApprovalFlow;
 use App\Models\ApprovalLog;
 use App\Models\Attendance;
 use App\Models\AuditLog;
@@ -14,6 +15,7 @@ use App\Models\NotificationChannel;
 use App\Models\NotificationLog;
 use App\Models\NotificationSetting;
 use App\Models\Role;
+use App\Models\Team;
 use App\Models\User;
 use App\Notifications\ResignationRequestedNotification;
 use App\Notifications\SystemNotification;
@@ -23,13 +25,14 @@ use App\Support\Notifications\RequestAlerts;
 use App\Support\Notifications\ScheduledAlerts;
 use App\Support\Notifications\SlackChannel;
 use App\Support\Notifications\SlackException;
+use App\Support\Probation\ProbationAlerts;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Employees\EmployeeTestCase;
 
-/** Feature 11 · การแจ้งเตือน (ADR-0008 · test-plan NT1–NT12) */
+/** Feature 11 · การแจ้งเตือน (ADR-0008 · test-plan NT1–NT20) */
 class NotificationTest extends EmployeeTestCase
 {
     private const TOKEN = 'xoxb-test-000-abc';
@@ -473,5 +476,162 @@ class NotificationTest extends EmployeeTestCase
         $log->update(['status' => 'queued', 'error' => null]);
         (new SlackChannel)->send($this->users['hr'], $n);
         $this->assertSame('channel_disabled', $log->fresh()->error);
+    }
+
+    // ---------- NT16 รายชื่อผู้รับที่เลือกปิดได้ ----------
+
+    public function test_nt16_recipient_list_access_and_roles(): void
+    {
+        $url = fn (Company $company) => "/api/v1/notification-settings/{$company->id}/recipients";
+        foreach (['lead', 'emp'] as $key) {
+            $this->as($key)->getJson($url($this->companyA))->assertForbidden();
+        }
+        $this->as('hrB')->getJson($url($this->companyA))->assertNotFound();
+
+        // หัวหน้าทีมที่บัญชีเป็น Employee ต้องค้นพบในกลุ่ม Lead · บัญชีที่ปิดหรือยังไม่ตั้งรหัสผ่านไม่อยู่ในรายชื่อ
+        Team::whereKey($this->org[$this->companyA->id]['team'])->update(['lead_employee_id' => $this->employeeId('emp')]);
+        $this->users['admin']->forceFill(['is_active' => false])->save();
+        $rows = collect($this->as('hr')->getJson($url($this->companyA))->assertOk()->json('data'))->keyBy('email');
+        $this->assertEqualsCanonicalizing(['sa@example.com', 'hr@example.com', 'lead@example.com', 'emp@example.com'], $rows->keys()->all());
+        $this->assertSame(['EMP', 'LEAD'], $rows['emp@example.com']['roles']);
+        $this->assertSame(['LEAD'], $rows['lead@example.com']['roles']);
+        $this->assertSame([$this->users['hr']->id, 'บริษัท เอ จำกัด', $this->users['hr']->employee->employee_code],
+            [$rows['hr@example.com']['id'], $rows['hr@example.com']['company_name'], $rows['hr@example.com']['employee_code']]);
+
+        // บริษัท B มี Super admin ที่สังกัดบริษัท A ด้วย
+        $emails = collect($this->as('sa')->getJson($url($this->companyB))->assertOk()->json('data'))->pluck('email')->all();
+        $this->assertEqualsCanonicalizing(['sa@example.com', 'hrB@example.com', 'empB@example.com'], $emails);
+    }
+
+    // ---------- NT17 บันทึกการปิดรายบุคคล ----------
+
+    public function test_nt17_excluded_users_update_and_validation(): void
+    {
+        $base = "/api/v1/notification-settings/{$this->companyA->id}";
+        $url = "{$base}/request_result";
+        $body = ['enabled' => true, 'channels' => ['email']];
+        [$sa, $hr, $emp] = [$this->users['sa']->id, $this->users['hr']->id, $this->users['emp']->id];
+        $saved = fn () => collect($this->getJson($base)->json('data.rules'))->keyBy('event');
+        $audits = fn () => AuditLog::where('target_table', 'NOTIFICATION_SETTING')->count();
+
+        $this->as('hr');
+        $this->assertSame([], $saved()['request_result']['excluded_user_ids']);
+        $this->putJson($url, $body + ['excluded_user_ids' => []])->assertOk();
+        $this->assertSame(0, $audits());
+
+        $this->putJson($url, $body + ['excluded_user_ids' => [$emp, $sa, $emp]])->assertOk();
+        $expected = collect([$sa, $emp])->sort()->values()->all();
+        $this->assertSame($expected, $saved()['request_result']['excluded_user_ids']);
+        $this->assertSame([], $saved()['birthday']['excluded_user_ids']);
+        $this->assertSame([], NotificationSetting::rule($this->companyB->id, 'request_result')->excludedUserIds());
+
+        // ลำดับต่างกัน = ค่าเดิม ไม่มีแถว Audit Log เพิ่ม · ไม่ส่งมา = คงค่าเดิม
+        $this->putJson($url, $body + ['excluded_user_ids' => array_reverse($expected)])->assertOk();
+        $this->putJson($url, $body)->assertOk();
+        $this->assertSame(1, $audits());
+        $this->assertSame($expected, $saved()['request_result']['excluded_user_ids']);
+
+        // บัญชีบริษัทอื่นหรือไม่มีอยู่จริงเลือกไม่ได้ · ผิดรูปแบบ
+        foreach ([[$this->users['empB']->id], [999999], ['x'], 'x', null] as $bad) {
+            $this->putJson($url, $body + ['excluded_user_ids' => $bad])->assertStatus(422);
+        }
+
+        // บัญชีที่บันทึกไว้แล้วถูกปิดภายหลัง ยังบันทึกกติกาต่อได้ แต่เลือกเพิ่มใหม่ไม่ได้
+        $this->users['emp']->forceFill(['is_active' => false])->save();
+        $this->users['lead']->forceFill(['is_active' => false])->save();
+        $this->putJson($url, $body + ['excluded_user_ids' => [$emp, $hr]])->assertOk();
+        $this->putJson($url, $body + ['excluded_user_ids' => [$this->users['lead']->id]])->assertStatus(422);
+
+        $this->putJson($url, $body + ['excluded_user_ids' => []])->assertOk();
+        $this->assertSame([], $saved()['request_result']['excluded_user_ids']);
+    }
+
+    // ---------- NT18 ผู้ที่ถูกปิดไม่ได้รับเฉพาะเรื่องนั้น ----------
+
+    public function test_nt18_excluded_user_misses_only_that_event_and_company(): void
+    {
+        $emp = $this->users['emp']->id;
+        $sa = $this->users['sa']->id;
+
+        // เรื่องส่วนตัว: ปิดเตือน check in ยังได้รับผลคำขอ
+        $this->rule('check_in_reminder', ['excluded_user_ids' => [$emp]]);
+        $this->at('2027-03-02 09:20:00');
+        ScheduledAlerts::checkIn(now());
+        $this->assertSame(['admin', 'empB', 'hr', 'hrB', 'lead', 'sa'], $this->recipients('check_in_reminder'));
+        RequestAlerts::decided(ApprovalLog::TYPE_LEAVE, $this->leaveOf('emp', ['status' => 'approved'])->id, ApprovalLog::APPROVE);
+        $this->assertSame(['emp'], $this->recipients('request_result'));
+
+        // เรื่องตาม role: ปิด Super admin ของบริษัท A บริษัท B ยังส่งถึง
+        $this->rule('pending_approval', ['excluded_user_ids' => [$sa]]);
+        RequestAlerts::submitted(ApprovalLog::TYPE_LEAVE, $this->leaveOf('emp')->id);
+        $this->assertSame([], $this->recipients('pending_approval'));
+        RequestAlerts::submitted(ApprovalLog::TYPE_LEAVE, $this->leaveOf('empB')->id);
+        $this->assertSame(['sa'], $this->recipients('pending_approval'));
+    }
+
+    // ---------- NT19 การปิดรายบุคคลกับ Slack ----------
+
+    public function test_nt19_exclusion_applies_to_individual_slack_not_company_channel(): void
+    {
+        $users = [$this->users['hr'], $this->users['sa']];
+        $config = $this->slack();
+        $this->rule('birthday', ['channels' => ['email', 'slack'], 'excluded_user_ids' => [$this->users['hr']->id, $this->users['sa']->id]]);
+
+        // ปิดทุกคน: ข้อความเข้าช่องของบริษัทยังส่ง 1 ข้อความ
+        $this->assertSame(1, Notifier::send('birthday', $this->companyA->id, $users, $this->message()));
+        $this->assertSame(1, NotificationLog::where('channel', 'slack')->whereNull('user_id')->count());
+
+        NotificationLog::query()->delete();
+        $config->update(['target' => 'individual']);
+        $this->rule('birthday', ['excluded_user_ids' => [$this->users['hr']->id]]);
+        $this->assertSame(2, Notifier::send('birthday', $this->companyA->id, $users, $this->message()));
+        $this->assertSame([$this->users['sa']->id], NotificationLog::distinct()->pluck('user_id')->all());
+    }
+
+    // ---------- NT20 ปิดผู้รับครบทุกคน ----------
+
+    public function test_nt20_probation_alert_waits_when_every_recipient_is_excluded(): void
+    {
+        $probation = $this->createEmployee()->probations()->firstOrFail();
+        $this->rule('probation_due', ['excluded_user_ids' => [$this->users['hr']->id]]);
+        ProbationAlerts::send(Carbon::parse('2027-04-12'));
+        $this->assertNull($probation->fresh()->alerted_at);
+        $this->assertSame([], $this->recipients('probation_due'));
+
+        // เปิดกลับแล้วส่งในรอบถัดไป
+        $this->rule('probation_due', ['excluded_user_ids' => null]);
+        ProbationAlerts::send(Carbon::parse('2027-04-13'));
+        $this->assertNotNull($probation->fresh()->alerted_at);
+        $this->assertSame(['hr'], $this->recipients('probation_due'));
+    }
+
+    // ---------- NT21 role ที่แสดงตามลำดับขั้นอนุมัติ ----------
+
+    public function test_nt21_selectable_roles_follow_approval_flows(): void
+    {
+        $url = "/api/v1/notification-settings/{$this->companyA->id}";
+        $shown = fn (string $event) => collect($this->as('hr')->getJson($url)->assertOk()->json('data.rules'))->keyBy('event')[$event]['selectable_roles'];
+        $flows = fn (array $steps) => $this->as('sa')->putJson('/api/v1/approval-flows', ['flows' => array_fill_keys(ApprovalFlow::TYPES, $steps)])->assertOk();
+
+        $flows([['LEAD'], ['HR']]);
+        $this->assertSame(['HR', 'LEAD'], $shown('pending_approval'));
+        // Super admin ได้รับเตือนกำหนดอนุมัติเสมอ จึงต้องเลือกปิดได้
+        $this->assertSame(['SA', 'HR', 'LEAD'], $shown('approval_deadline'));
+        $this->assertSame(['SA', 'ADMIN', 'HR'], $shown('birthday'));
+
+        // อยู่ในขั้นของคำขอเพียงประเภทเดียวก็แสดง
+        $this->as('sa')->putJson('/api/v1/approval-flows', ['flows' => ['asset' => [['ADMIN']]]])->assertOk();
+        $this->assertSame(['ADMIN', 'HR', 'LEAD'], $shown('pending_approval'));
+
+        // role ที่ซ่อนคงค่าไว้ได้ แต่ต้องมี role ที่แสดงอยู่อย่างน้อย 1
+        $flows([['HR']]);
+        $body = ['enabled' => true, 'channels' => ['email']];
+        $this->as('hr')->putJson("{$url}/pending_approval", $body + ['recipient_roles' => ['ADMIN', 'HR']])->assertOk();
+        $this->assertSame(['ADMIN', 'HR'], NotificationSetting::rule($this->companyA->id, 'pending_approval')->recipient_roles);
+        $this->putJson("{$url}/pending_approval", $body + ['recipient_roles' => ['ADMIN']])->assertStatus(422)->assertJsonValidationErrors('recipient_roles');
+
+        // ไม่มีลำดับขั้น: Super admin เป็นผู้อนุมัติ
+        ApprovalFlow::query()->delete();
+        $this->assertSame(['SA'], $shown('pending_approval'));
     }
 }

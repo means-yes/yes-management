@@ -43,13 +43,17 @@ class NotificationSetting extends Model
         self::INTERNSHIP_DUE => ['internship_alert_days', 'days'],
     ];
 
-    protected $fillable = ['company_id', 'event', 'recipient_roles', 'lead_time', 'enabled', 'channels'];
+    protected $fillable = ['company_id', 'event', 'recipient_roles', 'excluded_user_ids', 'lead_time', 'enabled', 'channels'];
+
+    /** NULL = ไม่ปิดผู้ใด (อ่านผ่าน excludedUserIds) */
+    protected $attributes = ['excluded_user_ids' => null];
 
     protected function casts(): array
     {
         return [
             'company_id' => 'integer',
             'recipient_roles' => 'array',
+            'excluded_user_ids' => 'array',
             'lead_time' => 'integer',
             'enabled' => 'boolean',
             'channels' => 'array',
@@ -65,6 +69,12 @@ class NotificationSetting extends Model
         );
     }
 
+    /** @return list<int> บัญชีที่ปิดไม่ให้ได้รับเรื่องนี้ (บังคับใน Notifier) */
+    public function excludedUserIds(): array
+    {
+        return $this->excluded_user_ids ?? [];
+    }
+
     /** @return Collection<int, self> เรียงตามลำดับใน seeder */
     public static function allFor(int $companyId): Collection
     {
@@ -75,6 +85,27 @@ class NotificationSetting extends Model
     public static function events(): array
     {
         return array_keys(NotificationSeeder::DEFAULTS);
+    }
+
+    /**
+     * role ที่หน้าจอแสดงให้เลือก · เรื่องคำขออนุมัติแสดงเฉพาะ role ที่อยู่ในขั้นอนุมัติของคำขออย่างน้อย 1 ประเภท (APPROVAL_FLOW · ADR-0009)
+     *
+     * @return list<string>
+     */
+    public static function shownRoles(string $event): array
+    {
+        $roles = self::selectableRoles($event);
+        if (! in_array($event, [self::PENDING_APPROVAL, self::APPROVAL_DEADLINE], true)) {
+            return $roles;
+        }
+
+        $approvers = collect(ApprovalFlow::allSteps())
+            ->flatMap(fn (array $steps) => array_merge(...$steps) ?: [Role::SUPER_ADMIN]) // ไม่มีขั้น = Super admin อนุมัติ
+            // กำหนดอนุมัติสิ้นเดือนนับคำขอที่ค้างทุกขั้นให้ Super admin เสมอ (AwaitingApprovals)
+            ->when($event === self::APPROVAL_DEADLINE, fn (Collection $c) => $c->push(Role::SUPER_ADMIN))
+            ->all();
+
+        return array_values(array_intersect($roles, $approvers));
     }
 
     /** @return list<string> role ที่เลือกเป็นผู้รับได้ · ว่าง = ผู้รับตายตัว */

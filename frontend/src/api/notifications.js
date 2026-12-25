@@ -30,8 +30,17 @@ export function canUseSlack(slack, rule) {
 const APPROVER_ROLES = ['SA', 'ADMIN', 'HR']
 
 function mockRule(event, roles, selectable, lead, personal = false) {
-  return { event, enabled: true, channels: ['email'], recipient_roles: roles, selectable_roles: selectable, personal, lead }
+  return { event, enabled: true, channels: ['email'], recipient_roles: roles, selectable_roles: selectable, excluded_user_ids: [], personal, lead }
 }
+
+const mockRecipients = [
+  ['SA', 'ผู้บริหาร ทดสอบ', 'ceo@example.com'],
+  ['HR', 'ฝ่ายบุคคล ทดสอบ', 'hr@example.com'],
+  ['LEAD', 'หัวหน้าทีม ทดสอบ', 'lead@example.com'],
+  ['EMP', 'สมมติ ทดสอบ', 'employee@example.com'],
+].map(([role, name, email], index) => ({
+  id: index + 1, name, employee_code: `YES50${index + 1}`, email, company_name: 'บริษัท ตัวอย่าง หนึ่ง', roles: [role],
+}))
 
 const mockSettings = {
   company: { id: 1, name: 'บริษัท ตัวอย่าง หนึ่ง' },
@@ -104,6 +113,13 @@ export async function getNotificationSettings(companyId) {
   return api.get(`/v1/notification-settings/${Number(companyId)}`)
 }
 
+/** บัญชีที่รับแจ้งเตือนของบริษัทได้ [{ id, name, employee_code, email, company_name, roles }] · roles มี LEAD เมื่อเป็นหัวหน้าทีม */
+export async function getNotificationRecipients(companyId) {
+  if (isDevMockEnabled) return { data: mockRecipients }
+  return api.get(`/v1/notification-settings/${Number(companyId)}/recipients`)
+}
+
+/** excluded_user_ids = ผู้ที่ไม่ส่งเรื่องนี้ให้ · ไม่ส่งช่องนี้ = คงค่าเดิม */
 export async function updateNotificationRule(companyId, event, payload) {
   if (isDevMockEnabled) {
     const { lead_time: leadTime, ...fields } = payload

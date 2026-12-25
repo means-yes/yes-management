@@ -2466,7 +2466,7 @@ export default {
     permRowOrgDesc: 'จัดการบริษัท จุด Check-in กติกาบริษัท ประเภทการลา และตรวจสอบ Audit Log',
     notifyTitle: 'ภาพรวมช่องทางการแจ้งเตือนของระบบ',
     notifySubtitle: 'สถานะช่องทางการส่งข้อความแจ้งเตือนอัตโนมัติขององค์กร',
-    notifyInfoNote: 'จัดการกติกาการแจ้งเตือนรายเหตุการณ์และการเชื่อมต่อ Slack ของแต่ละบริษัทได้ในเมนู "การแจ้งเตือน" (Feature 11)',
+    notifyTabChannels: 'ช่องทางการแจ้งเตือน',
     notifyBadgeActive: 'เปิดใช้งานหลัก',
     notifyBadgePending: 'รอดำเนินการ',
     notifyEmailTitle: 'Email (SMTP / Transactional)',
@@ -3337,6 +3337,13 @@ export default {
       allEvents: 'ทุกเหตุการณ์',
       allChannels: 'ทุกช่องทาง',
       allStatuses: 'ทุกสถานะ',
+      searchEvent: 'ค้นหาเหตุการณ์',
+      role: 'กรองตาม Role ผู้รับ',
+      allRoles: 'ทุก Role',
+    },
+    people: {
+      label: 'ผู้รับรายบุคคล',
+      search: 'ค้นหาชื่อ รหัสพนักงาน หรืออีเมล',
     },
     slack: {
       target: 'ปลายทาง',
