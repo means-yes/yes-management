@@ -140,7 +140,8 @@ class InternshipController extends Controller
      * แก้ช่วงฝึกงานรายคนจากหน้าทดลองงาน แท็บนักศึกษาฝึกงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan IN32)
      * แก้วันเริ่มฝึกงาน วิธีกำหนดวันสิ้นสุด วันสิ้นสุด (custom) และจำนวนวันแจ้งเตือนรายคน · ข้อมูลเดียวกับหน้ารายละเอียดพนักงาน
      * วันเริ่มงานเปลี่ยนตามวันเริ่มฝึกงานด้วย (24 ธ.ค. 2569 · IN39)
-     * auto คำนวณวันสิ้นสุดจากวันเริ่มฝึกงาน + internship_days ของบริษัท · เปลี่ยนค่าใดแล้วล้าง internship_alerted_at ให้แจ้งเตือนใหม่
+     * auto คำนวณวันสิ้นสุดจากวันเริ่มฝึกงาน + internship_days ของบริษัท · เปลี่ยนช่วงหรือวันแจ้งเตือนแล้วล้าง internship_alerted_at ให้แจ้งเตือนใหม่
+     * แก้ประเภทการรับค่าจ้าง (employment_type: paid / unpaid) ได้ด้วย (25 ธ.ค. 2569 · IN40)
      */
     public function update(Request $request, int $employee): JsonResponse
     {
@@ -163,6 +164,7 @@ class InternshipController extends Controller
             'internship_end_mode' => ['required', Rule::in([Employment::END_AUTO, Employment::END_CUSTOM])],
             'internship_end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:internship_start_date'],
             'internship_alert_days' => ['nullable', 'integer', 'between:0,365'],
+            'employment_type' => ['nullable', Rule::in(array_keys(EmployeeOptions::INTERN_EMPLOYMENT_TYPES))],
             'reason' => ['nullable', 'string', 'max:500'],
         ], [
             'internship_start_date.required' => 'กรุณาระบุวันเริ่มฝึกงาน',
@@ -171,6 +173,7 @@ class InternshipController extends Controller
             'internship_end_date.date_format' => 'วันสิ้นสุดการฝึกงานต้องเป็นรูปแบบ YYYY-MM-DD',
             'internship_end_date.after_or_equal' => 'วันสิ้นสุดการฝึกงานต้องไม่ก่อนวันเริ่มฝึกงาน',
             'internship_alert_days.*' => 'จำนวนวันแจ้งเตือนต้องเป็นจำนวนเต็มระหว่าง 0 ถึง 365 (เว้นว่าง = ใช้ค่าของบริษัท)',
+            'employment_type.in' => 'ประเภทการจ้างงานของนักศึกษาฝึกงานเลือกได้เฉพาะ ได้รับค่าจ้าง หรือ ไม่ได้รับค่าจ้าง',
             'reason.max' => 'เหตุผลยาวได้ไม่เกิน 500 ตัวอักษร',
         ]);
 
@@ -185,12 +188,15 @@ class InternshipController extends Controller
             $end = $data['internship_end_date'] ?? null;
         }
 
-        $fields = ['internship_start_date', 'internship_end_date', 'internship_end_mode', 'internship_alert_days'];
+        $periodFields = ['internship_start_date', 'internship_end_date', 'internship_end_mode', 'internship_alert_days'];
+        $fields = [...$periodFields, 'employment_type'];
         $old = ['employee_code' => $target->employee_code, 'start_date' => $target->org->start_date?->format('Y-m-d')] + collect($fields)
             ->mapWithKeys(fn ($f) => [$f => $employment->{$f} instanceof Carbon ? $employment->{$f}->format('Y-m-d') : $employment->{$f}])->all();
 
-        DB::transaction(function () use ($employment, $data, $end, $actor, $target, $old, $companyId) {
+        DB::transaction(function () use ($employment, $data, $end, $actor, $target, $old, $companyId, $periodFields) {
             $employment->fill([
+                // ไม่ส่งประเภทการรับค่าจ้าง = คงค่าเดิม (25 ธ.ค. 2569 · IN40)
+                'employment_type' => $data['employment_type'] ?? $employment->employment_type,
                 'internship_start_date' => $data['internship_start_date'],
                 'internship_end_date' => $end,
                 'internship_end_mode' => $data['internship_end_mode'],
@@ -202,7 +208,10 @@ class InternshipController extends Controller
                 return;
             }
             // วันหรือจำนวนวันแจ้งเตือนเปลี่ยน ให้แจ้ง HR ได้อีกครั้งตามค่าใหม่ แบบเดียวกับ ProbationManager::reschedule
-            $employment->internship_alerted_at = null;
+            // แก้เฉพาะประเภทการรับค่าจ้างไม่แจ้งซ้ำ เพราะวันครบกำหนดเท่าเดิม
+            if ($aligned || $employment->isDirty($periodFields)) {
+                $employment->internship_alerted_at = null;
+            }
             $employment->save();
             AuditTrail::record($actor, AuditTrail::UPDATE, 'EMPLOYEE', $target->id, $old, [
                 'employee_code' => $target->employee_code,
@@ -211,6 +220,7 @@ class InternshipController extends Controller
                 'internship_end_date' => $employment->internship_end_date?->format('Y-m-d'),
                 'internship_end_mode' => $employment->internship_end_mode,
                 'internship_alert_days' => $employment->internship_alert_days,
+                'employment_type' => $employment->employment_type,
             ], $companyId, trim('แก้ช่วงฝึกงานจากหน้าทดลองงาน '.($data['reason'] ?? '')));
         });
 
