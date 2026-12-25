@@ -707,7 +707,7 @@ export default {
     testResetConfirm: 'ยืนยันลบการลงเวลาวันที่ {date}',
     testResetSuccess: 'รีเซตการลงเวลาเรียบร้อยแล้ว',
     testActiveBanner: 'กำลังใช้เวลาทดสอบ {date} {time} การลงเวลาจะบันทึกตามเวลานี้',
-    wifiNotConnectedBanner: 'ท่านยังไม่ได้เชื่อมต่อ Wi-Fi ของบริษัท กรุณาเชื่อมต่อ Wi-Fi ของสำนักงานก่อน Check-in',
+    wifiNotConnectedBanner: 'ท่านยังไม่ได้เชื่อมต่อ Wi-Fi ของบริษัท กรุณาเชื่อมต่อ Wi-Fi ของสำนักงานก่อน Check-in ระบบจะตรวจสอบให้อัตโนมัติ หากเชื่อมต่อแล้วแจ้งเตือนยังไม่หาย กรุณาปิดอินเทอร์เน็ตมือถือชั่วคราว',
     wifiPopupTitle: 'แจ้งเตือนการเชื่อมต่ออินเทอร์เน็ต',
     wifiPopupClose: 'รับทราบ',
     wifiShortcut: 'กรุณาตรวจสอบ Wi-Fi',
