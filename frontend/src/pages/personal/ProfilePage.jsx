@@ -5,7 +5,7 @@ import {
   normalizeEmployeeError,
   uploadMyAvatar,
 } from '../../api/employees.js'
-import { EmployeeAvatar, ErrorMessage, LoadingState, StatusBadge, Toast } from '../../components/common/index.js'
+import { EmployeeAvatar, ErrorMessage, LoadingState, RoleBadge, StatusBadge, Toast } from '../../components/common/index.js'
 import ProfileWorkInfoTab from '../../components/profile/ProfileWorkInfoTab.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
@@ -23,9 +23,9 @@ function getRoleScopeItems(role, companyName, t) {
   const compLabel = companyName || '-'
   if (role === ROLES.SA) {
     return [
-      { label: t('profile.scope.companyScope'), value: t('profile.scope.allCompanies'), variant: 'info' },
-      { label: t('profile.scope.empMgmt'), value: t('profile.scope.empMgmtFull'), variant: 'success' },
-      { label: t('nav.items.settings'), value: t('profile.scope.empMgmtFull'), variant: 'info' },
+      { label: t('profile.scope.companyScope'), value: t('profile.scope.allCompanies') },
+      { label: t('profile.scope.empMgmt'), value: t('profile.scope.empMgmtFull') },
+      { label: t('nav.items.settings'), value: t('profile.scope.empMgmtFull') },
     ]
   }
   if (role === ROLES.ADMIN || role === ROLES.HR) {
@@ -33,10 +33,9 @@ function getRoleScopeItems(role, companyName, t) {
       {
         label: t('profile.scope.companyScope'),
         value: t('profile.scope.onlyCompany', { company: compLabel }),
-        variant: 'info',
       },
-      { label: t('profile.scope.empMgmt'), value: t('profile.scope.empMgmtHr'), variant: 'success' },
-      { label: t('profile.scope.defaultRoleAssign'), value: t('profile.scope.empLeadOnly'), variant: 'neutral' },
+      { label: t('profile.scope.empMgmt'), value: t('profile.scope.empMgmtHr') },
+      { label: t('profile.scope.defaultRoleAssign'), value: t('profile.scope.empLeadOnly') },
     ]
   }
   if (role === ROLES.LEAD) {
@@ -44,20 +43,18 @@ function getRoleScopeItems(role, companyName, t) {
       {
         label: t('profile.scope.companyScope'),
         value: t('profile.scope.onlyCompany', { company: compLabel }),
-        variant: 'info',
       },
-      { label: t('profile.scope.empDirectory'), value: t('profile.scope.teamReadOnly'), variant: 'warning' },
-      { label: t('profile.scope.teamSensitive'), value: t('profile.scope.restricted'), variant: 'neutral' },
+      { label: t('profile.scope.empDirectory'), value: t('profile.scope.teamReadOnly') },
+      { label: t('profile.scope.teamSensitive'), value: t('profile.scope.restricted') },
     ]
   }
   return [
     {
       label: t('profile.scope.companyScope'),
       value: t('profile.scope.assignedCompany', { company: compLabel }),
-      variant: 'info',
     },
-    { label: t('profile.scope.personalData'), value: t('profile.scope.ownProfileOnly'), variant: 'success' },
-    { label: t('profile.scope.adminDirectory'), value: t('profile.scope.noAccess'), variant: 'neutral' },
+    { label: t('profile.scope.personalData'), value: t('profile.scope.ownProfileOnly') },
+    { label: t('profile.scope.adminDirectory'), value: t('profile.scope.noAccess') },
   ]
 }
 
@@ -678,7 +675,7 @@ export default function ProfilePage() {
                       <div className="kv-k">{item.label}</div>
                       <div className="kv-v">{item.value}</div>
                     </div>
-                    <StatusBadge variant={item.variant} label={roleLabel} showDot={false} />
+                    <RoleBadge role={role} label={roleLabel} />
                   </div>
                 ))}
               </div>

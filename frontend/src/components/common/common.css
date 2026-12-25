@@ -72,6 +72,59 @@
   background-color: var(--color-orange-bg);
 }
 
+/* ป้าย role และช่องเลือก role: กรอบเท่ากันทุก role ทุกหน้า */
+.role-badge {
+  display: inline-flex;
+}
+
+.role-badge .status-badge,
+.ui-select__btn.role-badge-select {
+  width: 156px;
+  min-height: 24px;
+  justify-content: center;
+}
+
+.ui-select__btn.role-badge-select {
+  position: relative;
+  padding: 0 10px;
+  border-color: transparent;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.role-badge-select .ui-select__text {
+  text-align: center;
+}
+
+.role-badge-select .ui-select__chev {
+  color: inherit;
+}
+
+.ui-select__btn.role-badge-select.status-badge--brown {
+  color: var(--color-brown);
+  background-color: var(--color-brown-bg);
+}
+
+.ui-select__btn.role-badge-select.status-badge--teal {
+  color: var(--color-teal);
+  background-color: var(--color-teal-bg);
+}
+
+.ui-select__btn.role-badge-select.status-badge--purple {
+  color: var(--color-purple);
+  background-color: var(--color-purple-bg);
+}
+
+/* มือถือ: กรอบเท่าเดิม แต่ขยายพื้นที่กดเป็น 44px */
+@media (max-width: 768px) {
+  .role-badge-select::after {
+    content: '';
+    position: absolute;
+    inset: -10px 0;
+  }
+}
+
 /* ป้าย "นักศึกษาฝึกงาน (Intern)" ใต้ชื่อพนักงาน (รายชื่อพนักงาน หน้าทดลองงาน หน้ารายละเอียด · 21 ธ.ค. 2569)
    สีม่วงแยกจากพนักงานทั่วไป ไม่ซ้ำสีฟ้าของรหัสพนักงาน (ผู้ใช้สั่ง 22 ธ.ค. 2569) */
 .intern-tag {

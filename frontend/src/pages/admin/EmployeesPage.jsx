@@ -9,7 +9,7 @@ import {
   listPositions,
   listTeams,
 } from '../../api/organization.js'
-import { DataTable, EmployeeAvatar, ErrorMessage, FormModal, StatusBadge, Toast, ConfirmDialog, SelectDropdown, MenuButton } from '../../components/common/index.js'
+import { DataTable, EmployeeAvatar, ErrorMessage, FormModal, RoleBadge, StatusBadge, Toast, ConfirmDialog, SelectDropdown, MenuButton } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -30,17 +30,6 @@ import './employees.css'
 function formatIsoDate(value) {
   const [y, m, d] = String(value || '').split('-')
   return y && m && d ? `${d}/${m}/${y}` : value || '-'
-}
-
-const ROLE_BADGE_VARIANT = {
-  SA: 'danger',
-  ADMIN: 'warning',
-  HR: 'info',
-  LEAD: 'info',
-  // Employee สีเขียวน้ำทะเลให้เด่นขึ้นจากสีเทาเดิม ไม่ซ้ำสีของ role อื่นและสถานะ Active (ผู้ใช้สั่ง 22 ธ.ค. 2569)
-  EMP: 'teal',
-  // สีม่วงเข้าชุดกับป้าย "นักศึกษาฝึกงาน" ใต้ชื่อ แยกจาก Employee (ผู้ใช้สั่ง 22 ธ.ค. 2569)
-  INTERN: 'purple',
 }
 
 export default function EmployeesPage() {
@@ -454,11 +443,7 @@ export default function EmployeesPage() {
         <div className="emp-cell-stack">
           <span className="emp-cell-sub">{row.account?.email || '-'}</span>
           <div className="emp-cell-row">
-            <StatusBadge
-              variant={ROLE_BADGE_VARIANT[row.account?.role] || 'neutral'}
-              label={row.account?.role ? t(`roles.${row.account.role}`) : '-'}
-              showDot={false}
-            />
+            <RoleBadge role={row.account?.role} label={row.account?.role ? t(`roles.${row.account.role}`) : '-'} />
             {row.account && !row.account.email_verified && (
               <StatusBadge variant="warning" label={t('profile.pendingVerify')} showDot={false} />
             )}
