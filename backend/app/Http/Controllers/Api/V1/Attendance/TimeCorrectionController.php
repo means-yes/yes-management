@@ -19,6 +19,22 @@ use Illuminate\Support\Facades\DB;
  */
 class TimeCorrectionController extends Controller
 {
+    /** กติกาของช่องที่ยื่นและแก้ไขใช้ร่วมกัน (วันที่ยื่นแล้วแก้ไม่ได้) */
+    private const RULES = [
+        'new_check_in' => ['nullable', 'date_format:H:i', 'required_without:new_check_out'],
+        'new_check_out' => ['nullable', 'date_format:H:i', 'required_without:new_check_in'],
+        'reason' => ['required', 'string', 'max:1000'],
+    ];
+
+    private const MESSAGES = [
+        'new_check_in.date_format' => 'เวลาเข้าต้องเป็นรูปแบบ HH:MM',
+        'new_check_out.date_format' => 'เวลาออกต้องเป็นรูปแบบ HH:MM',
+        'new_check_in.required_without' => 'กรุณากรอกเวลาเข้าหรือเวลาออกที่ต้องการแก้อย่างน้อย 1 ช่อง',
+        'new_check_out.required_without' => 'กรุณากรอกเวลาเข้าหรือเวลาออกที่ต้องการแก้อย่างน้อย 1 ช่อง',
+        'reason.required' => 'กรุณากรอกเหตุผลการขอแก้เวลา',
+        'reason.max' => 'เหตุผลยาวได้ไม่เกิน 1000 ตัวอักษร',
+    ];
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $corrections = TimeCorrection::query()
@@ -68,6 +84,23 @@ class TimeCorrectionController extends Controller
             ->additional(['message' => 'ส่งเหตุผลเพิ่มเติมแล้ว รอการอนุมัติ']);
     }
 
+    /** แก้เวลา เหตุผล และรูปก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569) · ใช้ POST เพราะ PHP ไม่อ่าน multipart ของ PATCH */
+    public function edit(Request $request, int $correction): TimeCorrectionResource
+    {
+        $target = $this->findOwn($request, $correction);
+        $data = $request->validate([
+            ...self::RULES,
+            'evidence' => ['nullable', ...CorrectionEvidence::RULES],
+        ], self::MESSAGES + CorrectionEvidence::MESSAGES);
+
+        $edited = AttendanceRecorder::editCorrection(
+            $target, $data['new_check_in'] ?? null, $data['new_check_out'] ?? null, $data['reason'], $request->file('evidence'),
+        );
+
+        return (new TimeCorrectionResource($edited->load(['attendance', 'attachments'])))
+            ->additional(['message' => 'แก้ไขคำขอแก้เวลาแล้ว']);
+    }
+
     private function findOwn(Request $request, int $id): TimeCorrection
     {
         return TimeCorrection::with('attendance')
@@ -79,27 +112,15 @@ class TimeCorrectionController extends Controller
     {
         $data = $request->validate([
             'work_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'new_check_in' => ['nullable', 'date_format:H:i', 'required_without:new_check_out'],
-            'new_check_out' => ['nullable', 'date_format:H:i', 'required_without:new_check_in'],
-            'reason' => ['required', 'string', 'max:1000'],
+            ...self::RULES,
             // รูปหลักฐานประกอบการพิจารณา บังคับแนบ (24 ธ.ค. 2569 ตรงกับฟอร์ม) · ส่งแบบ multipart/form-data
-            'evidence' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'evidence' => ['required', ...CorrectionEvidence::RULES],
         ], [
             'work_date.required' => 'กรุณาเลือกวันที่ที่ต้องการแก้เวลา',
             'work_date.date_format' => 'วันที่ต้องเป็นรูปแบบ YYYY-MM-DD',
             'work_date.before_or_equal' => 'ขอแก้เวลาของวันในอนาคตไม่ได้',
-            'new_check_in.date_format' => 'เวลาเข้าต้องเป็นรูปแบบ HH:MM',
-            'new_check_out.date_format' => 'เวลาออกต้องเป็นรูปแบบ HH:MM',
-            'new_check_in.required_without' => 'กรุณากรอกเวลาเข้าหรือเวลาออกที่ต้องการแก้อย่างน้อย 1 ช่อง',
-            'new_check_out.required_without' => 'กรุณากรอกเวลาเข้าหรือเวลาออกที่ต้องการแก้อย่างน้อย 1 ช่อง',
-            'reason.required' => 'กรุณากรอกเหตุผลการขอแก้เวลา',
-            'reason.max' => 'เหตุผลยาวได้ไม่เกิน 1000 ตัวอักษร',
             'evidence.required' => 'กรุณาแนบรูปหลักฐานประกอบคำขอแก้เวลา',
-            'evidence.mimes' => 'รูปหลักฐานต้องเป็นไฟล์ JPG หรือ PNG',
-            'evidence.max' => 'รูปหลักฐานต้องมีขนาดไม่เกิน 5 MB',
-            'evidence.uploaded' => 'อัปโหลดรูปหลักฐานไม่สำเร็จ ไฟล์อาจมีขนาดใหญ่เกินกำหนด กรุณาลดขนาดรูปแล้วลองอีกครั้ง',
-            'evidence.*' => 'ไฟล์รูปหลักฐานไม่ถูกต้อง',
-        ]);
+        ] + self::MESSAGES + CorrectionEvidence::MESSAGES);
 
         $correction = AttendanceRecorder::requestCorrection(
             $request->user(), $data['work_date'], $data['new_check_in'] ?? null, $data['new_check_out'] ?? null, $data['reason'],

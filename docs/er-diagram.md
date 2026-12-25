@@ -525,6 +525,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | lead\_approved\_at | timestamp | เวลาที่อนุมัติขั้น 1 · NULL ได้ **(เพิ่ม 24 ธ.ค.)** | 2027-03-01 11:00 |
 | hr\_approver\_id | int | FK → USER\_ACCOUNT · ผู้อนุมัติขั้น 2 · NULL ได้ **(เพิ่ม 24 ธ.ค.)** | NULL |
 | hr\_approved\_at | timestamp | เวลาที่อนุมัติขั้น 2 · NULL ได้ **(เพิ่ม 24 ธ.ค.)** | NULL |
+| edited\_at | datetime | เวลาที่ผู้ยื่นแก้คำขอล่าสุด (การอนุมัติไม่เปลี่ยนค่านี้) · NULL = ยังไม่เคยแก้ **(เพิ่ม 25 ธ.ค.)** | NULL |
 
 #### EARLY\_LEAVE\_REQUEST · หมวด D **(เพิ่ม 16 ธ.ค. ผู้ดูแลโครงการตัดสิน)**
 
@@ -540,6 +541,7 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | status | varchar | pending / approved / rejected · ยกเลิกได้เฉพาะ pending (ลบแถว) | pending |
 | approver\_id | int | FK → USER\_ACCOUNT · NULL ระหว่างรออนุมัติ · ลบผู้ใช้แล้วเป็น NULL | 2 |
 | created\_at | timestamp | เวลายื่น | 2027-03-01 10:00 |
+| edited\_at | datetime | เวลาที่ผู้ยื่นแก้คำขอล่าสุด · NULL = ยังไม่เคยแก้ **(เพิ่ม 25 ธ.ค.)** | NULL |
 
 #### LEAVE\_TYPE · หมวด D
 
@@ -602,18 +604,20 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | unpaid\_days | numeric(7,3) | วันที่ไม่ได้รับค่าจ้าง = days − paid\_days ไม่เกิน LEAVE\_TYPE.max\_days **(เพิ่ม 11 ธ.ค.)** | 2 |
 | original\_period | varchar | ลาครึ่งวันกลับไม่ทัน: period ของใบครึ่งวันเดิมที่ใบเต็มวันนี้ยื่นแทน · NULL = ใบปกติ **(เพิ่ม 10 ธ.ค. จาก A3)** | am |
 | period\_change\_reason | text | เหตุผลที่เปลี่ยนจากครึ่งวันเป็นเต็มวัน · บังคับเมื่อมี original\_period **(เพิ่ม 10 ธ.ค. จาก A3)** | ไข้ขึ้นช่วงบ่าย |
+| edited\_at | datetime | เวลาที่ผู้ยื่นแก้เหตุผลหรือแนบไฟล์ล่าสุด · NULL = ยังไม่เคยแก้ **(เพิ่ม 25 ธ.ค.)** | NULL |
 
 ยื่นลาได้ทั้งปีปัจจุบันและปีหน้า โดยใบหนึ่งต้องอยู่ในปีเดียว และใช้ LEAVE\_QUOTA ของปีนั้น ระบบสร้างโควตาของปีหน้าเมื่อมีการใช้ครั้งแรก **(ตกลง 10 ธ.ค. จาก A12)**
 
 #### ATTACHMENT · หมวด D
 
-*ไฟล์แนบของใบลา (ใบรับรองแพทย์) หรือของคำขอแก้เวลา (รูปหลักฐาน **เพิ่ม 23 ธ.ค.**) · แถวหนึ่งมี FK อย่างใดอย่างหนึ่ง*
+*ไฟล์แนบของใบลา ของคำขอแก้เวลา (รูปหลักฐาน **เพิ่ม 23 ธ.ค.**) หรือของคำขอออกก่อนเวลา (รูปประกอบ **เพิ่ม 25 ธ.ค.**) · แถวหนึ่งมี FK อย่างใดอย่างหนึ่ง*
 
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
 | attachment\_id | int | PRIMARY KEY | 9 |
 | leave\_request\_id | int | FK → LEAVE\_REQUEST · NULL เมื่อเป็นไฟล์ของคำขอแก้เวลา **(แก้ 23 ธ.ค.)** · ลบใบลาแล้วลบตาม | 152 |
 | time\_correction\_id | int | FK → TIME\_CORRECTION · NULL เมื่อเป็นไฟล์ของใบลา · ลบคำขอแล้วลบตาม **(เพิ่ม 23 ธ.ค.)** | NULL |
+| early\_leave\_request\_id | int | FK → EARLY\_LEAVE\_REQUEST · NULL เมื่อเป็นไฟล์ของคำขออื่น · ลบคำขอแล้วลบตาม **(เพิ่ม 25 ธ.ค.)** | NULL |
 | file\_url | varchar | ที่เก็บไฟล์ · เข้ารหัสและจำกัดสิทธิ์ดู | …/medcert\_152.pdf |
 | uploaded\_at | timestamp | เวลาอัปโหลด · DEFAULT now() | 2027-03-11 10:00 |
 
@@ -906,6 +910,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - เพิ่ม (21 ธ.ค.): ผู้ใช้สั่งให้ตัวเลขบนเมนูข้อเสนอแนะหายเมื่อเปิดอ่าน เพิ่มตาราง FEEDBACK_POST_READ ในหมวด F (รวมเป็น 39 ตาราง) · นับเฉพาะกระทู้ open ที่บัญชีนั้นยังไม่เคยเปิด อ่านแล้วไม่นับอีกแม้มีคำตอบใหม่ · ผู้ตั้งกระทู้ถือว่าอ่านแล้ว · กระทู้เดิมทั้งหมดถือว่าทุกบัญชีอ่านแล้ว · migration `2026_12_21_120000_create_feedback_post_reads_table`
 - เพิ่ม (23 ธ.ค.): ผู้ใช้สั่งให้คำขอแก้เวลาแนบรูปหลักฐานได้ ใช้ตาราง ATTACHMENT เดิมร่วมกับใบลา (ไม่มีตารางใหม่) เพิ่ม `time_correction_id` และให้ `leave_request_id` เป็น NULL ได้ · ไม่แตะข้อเสนอ จ.1 ข้อ A2 · migration `2026_12_23_100000_add_time_correction_id_to_attachments` (test-plan TC1–TC6)
 - เพิ่ม (24 ธ.ค.): ผู้ใช้สั่งให้คำขอแก้เวลาอนุมัติ 3 ขั้น หัวหน้าทีม → HR / Admin → Super admin และขอเหตุผลเพิ่มได้ TIME\_CORRECTION เพิ่ม `reason_edit_count`, `approval_step`, `lead_approver_id`, `lead_approved_at`, `hr_approver_id`, `hr_approved_at` และสถานะ `need_reason` (ไม่มีตารางใหม่) · ไม่แตะข้อเสนอ จ.1 ข้อ A2 · migration `2026_12_24_100000_add_approval_steps_to_time_corrections` (test-plan TF1–TF9)
+- เพิ่ม (25 ธ.ค.): ผู้ใช้สั่งให้ผู้ยื่นแก้คำขอของตนเองได้ก่อนอนุมัติขั้นแรก และแนบรูปในคำขอออกก่อนเวลาได้ LEAVE\_REQUEST, TIME\_CORRECTION และ EARLY\_LEAVE\_REQUEST เพิ่ม `edited_at` · ATTACHMENT เพิ่ม `early_leave_request_id` (ไม่มีตารางใหม่) · migration `2026_12_25_100000_add_request_edit_and_early_leave_attachment` (test-plan RE, LE)
 
 ภาพรายหมวด A–E ในเอกสารต้นฉบับอัปเดตเป็น 32 ตารางแล้ว (3 ธ.ค.) เหลือภาพรวมทั้งระบบที่ยังเป็นฉบับ 29 ตาราง
 

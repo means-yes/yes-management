@@ -6,26 +6,31 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Attendance\EarlyLeaveRequestResource;
 use App\Models\ApprovalLog;
+use App\Models\Attachment;
 use App\Models\EarlyLeaveRequest;
+use App\Support\AttachmentFiles;
+use App\Support\Attendance\CorrectionEvidence;
 use App\Support\Attendance\EarlyLeaveService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 
 /**
  * คำขอออกก่อนเวลา (Feature 4 · ผู้ดูแลโครงการตัดสิน 16 ธ.ค. 2569)
- * - ทุก role ยื่น ดู และยกเลิกคำขอของตนเอง (index, store, destroy)
- * - HR, Admin, Super admin ดูและตัดสินคำขอของพนักงานที่มองเห็น (approvals, approve, reject · ตรวจ role ที่ route)
+ * - ทุก role ยื่น ดู แก้ไข และยกเลิกคำขอของตนเอง (index, store, edit, destroy)
+ * - HR, Admin, Super admin ดูและตัดสินคำขอของพนักงานที่มองเห็น (approvals, attachment, approve, reject · ตรวจ role ที่ route)
  */
 class EarlyLeaveRequestController extends Controller
 {
-    private const RELATIONS = ['employee.profile', 'employee.user', 'employee.org.team', 'employee.org.company'];
+    private const RELATIONS = ['employee.profile', 'employee.user', 'employee.org.team', 'employee.org.company', 'attachments'];
 
     public function index(Request $request): AnonymousResourceCollection
     {
         $rows = EarlyLeaveRequest::query()
+            ->with('attachments')
             ->where('employee_id', $request->user()->employee_id ?? 0)
             ->orderByDesc('work_date')->orderByDesc('id')
             ->paginate($request->integer('per_page', 50));
@@ -35,10 +40,37 @@ class EarlyLeaveRequestController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'work_date' => ['required', 'date_format:Y-m-d'],
+        $data = $this->validated($request, ['work_date' => ['required', 'date_format:Y-m-d']]);
+
+        $row = EarlyLeaveService::request($request->user(), $data['work_date'], $data['leave_time'], $data['reason'], $request->file('evidence'));
+
+        return (new EarlyLeaveRequestResource($row->load('attachments')))
+            ->additional(['message' => 'ส่งคำขอออกก่อนเวลาแล้ว รอการอนุมัติ'])
+            ->response()->setStatusCode(201);
+    }
+
+    /** แก้เวลา เหตุผล และรูปของคำขอที่ยังรออนุมัติ (25 ธ.ค. 2569) · ใช้ POST เพราะ PHP ไม่อ่าน multipart ของ PATCH */
+    public function edit(Request $request, int $earlyLeave): EarlyLeaveRequestResource
+    {
+        // ตรวจเจ้าของก่อนตรวจข้อมูล เหมือนคำขอแก้เวลา
+        if (EarlyLeaveRequest::query()->where('employee_id', $request->user()->employee_id ?? 0)->whereKey($earlyLeave)->doesntExist()) {
+            throw new ApiException(404, 'NOT_FOUND', 'ไม่พบคำขอออกก่อนเวลาที่ต้องการ');
+        }
+        $data = $this->validated($request);
+
+        $row = EarlyLeaveService::edit($request->user(), $earlyLeave, $data['leave_time'], $data['reason'], $request->file('evidence'));
+
+        return (new EarlyLeaveRequestResource($row->load('attachments')))
+            ->additional(['message' => 'แก้ไขคำขอออกก่อนเวลาแล้ว']);
+    }
+
+    /** กติกาของช่องที่ยื่นและแก้ไขใช้ร่วมกัน · รูปไม่บังคับ ส่งแบบ multipart/form-data */
+    private function validated(Request $request, array $extra = []): array
+    {
+        $data = $request->validate($extra + [
             'leave_time' => ['required', 'date_format:H:i'],
             'reason' => ['required', 'string', 'max:1000'],
+            'evidence' => ['nullable', ...CorrectionEvidence::RULES],
         ], [
             'work_date.required' => 'กรุณาเลือกวันที่ที่ต้องการออกก่อนเวลา',
             'work_date.date_format' => 'วันที่ต้องเป็นรูปแบบ YYYY-MM-DD',
@@ -46,16 +78,12 @@ class EarlyLeaveRequestController extends Controller
             'leave_time.date_format' => 'เวลาต้องเป็นรูปแบบ HH:MM',
             'reason.required' => 'กรุณากรอกเหตุผลที่ขอออกก่อนเวลา',
             'reason.max' => 'เหตุผลยาวได้ไม่เกิน 1000 ตัวอักษร',
-        ]);
+        ] + CorrectionEvidence::MESSAGES);
         if (trim($data['reason']) === '') {
             throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', ['reason' => ['กรุณากรอกเหตุผลที่ขอออกก่อนเวลา']]);
         }
 
-        $row = EarlyLeaveService::request($request->user(), $data['work_date'], $data['leave_time'], $data['reason']);
-
-        return (new EarlyLeaveRequestResource($row))
-            ->additional(['message' => 'ส่งคำขอออกก่อนเวลาแล้ว รอการอนุมัติ'])
-            ->response()->setStatusCode(201);
+        return $data;
     }
 
     public function destroy(Request $request, int $earlyLeave): array
@@ -94,6 +122,15 @@ class EarlyLeaveRequestController extends Controller
             'data' => EarlyLeaveRequestResource::collection($rows)->resolve($request),
             'meta' => ['total' => $rows->count(), 'pending_count' => $pending],
         ];
+    }
+
+    /** รูปประกอบคำขอสำหรับผู้อนุมัติ · เฉพาะรูปของคำขอออกก่อนเวลาที่มองเห็น ไฟล์ของคำขออื่นตอบ 404 */
+    public function attachment(Request $request, int $attachment): Response
+    {
+        $file = Attachment::whereHas('earlyLeaveRequest', fn (Builder $q) => $q->visibleTo($request->user()))->find($attachment)
+            ?? throw new ApiException(404, 'REQUEST_NOT_FOUND', 'ไม่พบคำขอที่ต้องการ');
+
+        return AttachmentFiles::response($file);
     }
 
     public function approve(Request $request, int $id): array

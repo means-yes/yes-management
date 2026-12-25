@@ -313,16 +313,18 @@ class EmployeeWriter
         $files = [];
         $folders = [];
         $correctionIds = [];
+        $earlyLeaveIds = [];
 
-        DB::transaction(function () use ($employee, $actor, $reason, &$files, &$folders, &$correctionIds) {
+        DB::transaction(function () use ($employee, $actor, $reason, &$files, &$folders, &$correctionIds, &$earlyLeaveIds) {
             $leaveIds = LeaveRequest::where('employee_id', $employee->id)->pluck('id');
             $attendanceIds = Attendance::where('employee_id', $employee->id)->pluck('id');
             $correctionIds = TimeCorrection::whereIn('attendance_id', $attendanceIds)->pluck('id');
+            $earlyLeaveIds = EarlyLeaveRequest::where('employee_id', $employee->id)->pluck('id');
             $requests = [
                 ApprovalLog::TYPE_LEAVE => $leaveIds,
                 ApprovalLog::TYPE_TIME_CORRECTION => $correctionIds,
                 ApprovalLog::TYPE_ASSET => AssetRequest::where('employee_id', $employee->id)->pluck('id'),
-                ApprovalLog::TYPE_EARLY_LEAVE => EarlyLeaveRequest::where('employee_id', $employee->id)->pluck('id'),
+                ApprovalLog::TYPE_EARLY_LEAVE => $earlyLeaveIds,
             ];
             foreach ($requests as $type => $ids) {
                 if ($ids->isNotEmpty()) {
@@ -361,6 +363,7 @@ class EmployeeWriter
             Storage::disk('local')->deleteDirectory($folder);
         }
         CorrectionEvidence::deleteFiles($correctionIds);
+        CorrectionEvidence::deleteFiles($earlyLeaveIds, EarlyLeaveRequest::class);
     }
 
     private static function saveProfile(Employee $employee, array $profile, ?callable $collect = null): void

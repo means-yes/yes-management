@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Attendance;
 
 use App\Models\ApprovalLog;
+use App\Models\Attachment;
 use App\Models\Attendance;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -23,7 +24,12 @@ class EarlyLeaveRequestResource extends JsonResource
             'work_date' => $this->work_date->format('Y-m-d'),
             'leave_time' => substr((string) $this->leave_time, 0, 5),
             'reason' => $this->reason,
+            // ผู้ยื่นเปิดไฟล์ที่ GET /me/attachments/{id} · ผู้อนุมัติเปิดที่ GET /approvals/early-leave/attachments/{id}
+            'attachments' => $this->whenLoaded('attachments', fn () => $this->attachments
+                ->map(fn (Attachment $a) => ['id' => $a->id, 'name' => $a->original_name])->all()),
             'status' => $this->status,
+            'can_edit' => $this->resource->canBeEdited(),
+            'edited_at' => $this->edited_at?->toIso8601String(),
             'approver_id' => $this->approver_id,
             'approver_comment' => ApprovalLog::latestComment(ApprovalLog::TYPE_EARLY_LEAVE, $this->id),
             'actual_check_out' => $attendance?->check_out?->toIso8601String(),

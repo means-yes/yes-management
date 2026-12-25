@@ -24,7 +24,7 @@ class TimeCorrectionResource extends JsonResource
             'new_check_in' => $this->new_check_in?->toIso8601String(),
             'new_check_out' => $this->new_check_out?->toIso8601String(),
             'reason' => $this->reason,
-            // ผู้ยื่นเห็นเฉพาะชื่อไฟล์ เนื้อไฟล์เปิดได้เฉพาะผู้อนุมัติ (GET /approvals/attachments/{id})
+            // ผู้ยื่นเปิดไฟล์ที่ GET /me/attachments/{id} · ผู้อนุมัติเปิดที่ช่องทางอนุมัติของตน
             'attachments' => $this->whenLoaded('attachments', fn () => $this->attachments
                 ->map(fn (Attachment $a) => ['id' => $a->id, 'name' => $a->original_name])->all()),
             'status' => $this->status,
@@ -32,6 +32,8 @@ class TimeCorrectionResource extends JsonResource
             'approval_step' => in_array($this->status, TimeCorrection::OPEN_STATUSES, true)
                 ? TimeCorrectionFlow::currentStep($this->resource) : $this->approval_step,
             'can_cancel' => $this->resource->canBeWithdrawn(),
+            'can_edit' => $this->resource->canBeEdited(),
+            'edited_at' => $this->edited_at?->toIso8601String(),
             'approver_id' => $this->approver_id,
             // เหตุผลที่ผู้อนุมัติปฏิเสธหรือขอเพิ่ม (Feature 7 · APPROVAL_LOG)
             'approver_comment' => ApprovalLog::latestComment(ApprovalLog::TYPE_TIME_CORRECTION, $this->id),

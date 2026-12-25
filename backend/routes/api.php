@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Approvals\InternLeaveApprovalController;
 use App\Http\Controllers\Api\V1\Approvals\TimeCorrectionApprovalController;
 use App\Http\Controllers\Api\V1\Assets\AssetController;
 use App\Http\Controllers\Api\V1\Assets\AssetRequestController;
+use App\Http\Controllers\Api\V1\Attachments\MyAttachmentController;
 use App\Http\Controllers\Api\V1\Attendance\AttendanceController;
 use App\Http\Controllers\Api\V1\Attendance\AttendancePurgeController;
 use App\Http\Controllers\Api\V1\Attendance\DevAttendanceController;
@@ -164,8 +165,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/team/leaves', [LeaveController::class, 'team'])->name('team.leaves');
         Route::post('/leaves', [LeaveController::class, 'store'])->middleware('throttle:20,1')->name('leaves.store');
         Route::patch('/leaves/{leave}/reason', [LeaveController::class, 'updateReason'])->whereNumber('leave')->name('leaves.reason');
-        // แนบใบรับรองแพทย์ภายหลัง (24 ธ.ค. 2569) · เฉพาะใบลาของตนเองที่ยังไม่มีไฟล์
+        // แก้เหตุผลและไฟล์แนบก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569)
+        Route::post('/leaves/{leave}/edit', [LeaveController::class, 'edit'])->whereNumber('leave')->middleware('throttle:20,1')->name('leaves.edit');
+        // แนบไฟล์ภายหลัง (24 ธ.ค. 2569) · เฉพาะใบลาของตนเองที่ยังไม่มีไฟล์
         Route::post('/leaves/{leave}/attachments', [LeaveController::class, 'attach'])->whereNumber('leave')->middleware('throttle:20,1')->name('leaves.attachments');
+        // ไฟล์แนบของคำขอตนเองทั้งใบลา คำขอแก้เวลา และคำขอออกก่อนเวลา (25 ธ.ค. 2569)
+        Route::get('/me/attachments/{attachment}', MyAttachmentController::class)->whereNumber('attachment')->name('me.attachments');
         Route::post('/leaves/{leave}/cancel', [LeaveController::class, 'cancel'])->whereNumber('leave')->name('leaves.cancel');
     });
 
@@ -197,10 +202,13 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/time-corrections', [TimeCorrectionController::class, 'index'])->name('time-corrections.index');
         Route::post('/time-corrections', [TimeCorrectionController::class, 'store'])->name('time-corrections.store');
         Route::patch('/time-corrections/{correction}/reason', [TimeCorrectionController::class, 'updateReason'])->whereNumber('correction')->name('time-corrections.reason');
+        // แก้คำขอของตนเองก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569)
+        Route::post('/time-corrections/{correction}/edit', [TimeCorrectionController::class, 'edit'])->whereNumber('correction')->middleware('throttle:20,1')->name('time-corrections.edit');
         Route::delete('/time-corrections/{correction}', [TimeCorrectionController::class, 'destroy'])->whereNumber('correction')->name('time-corrections.destroy');
         // คำขอออกก่อนเวลาของตนเอง (16 ธ.ค. 2569) · ยื่นล่วงหน้าหรือย้อนหลังได้
         Route::get('/early-leave-requests', [EarlyLeaveRequestController::class, 'index'])->name('early-leave-requests.index');
         Route::post('/early-leave-requests', [EarlyLeaveRequestController::class, 'store'])->middleware('throttle:20,1')->name('early-leave-requests.store');
+        Route::post('/early-leave-requests/{earlyLeave}/edit', [EarlyLeaveRequestController::class, 'edit'])->whereNumber('earlyLeave')->middleware('throttle:20,1')->name('early-leave-requests.edit');
         Route::delete('/early-leave-requests/{earlyLeave}', [EarlyLeaveRequestController::class, 'destroy'])->whereNumber('earlyLeave')->name('early-leave-requests.destroy');
     });
 
@@ -208,6 +216,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // แยกจากกล่องรออนุมัติของ Feature 7 ซึ่งเป็นของ Super admin เท่านั้น แบบเดียวกับ /approvals/asset
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
         Route::get('/approvals/early-leave', [EarlyLeaveRequestController::class, 'approvals'])->name('approvals.early-leave.index');
+        Route::get('/approvals/early-leave/attachments/{attachment}', [EarlyLeaveRequestController::class, 'attachment'])->whereNumber('attachment')->name('approvals.early-leave.attachment');
         Route::post('/approvals/early-leave/{id}/approve', [EarlyLeaveRequestController::class, 'approve'])->whereNumber('id')->name('approvals.early-leave.approve');
         Route::post('/approvals/early-leave/{id}/reject', [EarlyLeaveRequestController::class, 'reject'])->whereNumber('id')->name('approvals.early-leave.reject');
     });
