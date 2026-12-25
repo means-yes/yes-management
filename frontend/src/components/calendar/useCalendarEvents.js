@@ -118,10 +118,12 @@ export function eventKey(e) {
 
 function teamText(e, t) {
   if (!e.team_name) return t('calendarEvents.noTeam')
-  if (e.is_team_lead) return t('calendarEvents.teamLeadOf', { team: e.team_name })
+  // ชื่อทีมที่ขึ้นต้นด้วย "ทีม" หรือ "Team" อยู่แล้ว ตัดออกก่อน เพราะข้อความเติมคำนี้ให้ (ไม่ให้เป็น "ทีม ทีม Design")
+  const team = e.team_name.replace(/^(ทีม\s*|team\s+)/i, '') || e.team_name
+  if (e.is_team_lead) return t('calendarEvents.teamLeadOf', { team })
   return e.team_lead_name
-    ? t('calendarEvents.teamWithLead', { team: e.team_name, lead: e.team_lead_name })
-    : t('calendarEvents.teamOnly', { team: e.team_name })
+    ? t('calendarEvents.teamWithLead', { team, lead: e.team_lead_name })
+    : t('calendarEvents.teamOnly', { team })
 }
 
 /** ช่วงเวลาและสถานะของวันลา เช่น "ลากิจ · ครึ่งเช้า · รออนุมัติ" */

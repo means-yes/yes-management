@@ -928,6 +928,30 @@ class InternTest extends EmployeeTestCase
         $this->editInternship('hr', $this->employeeId('emp'), ['internship_start_date' => '2027-01-05'])->assertStatus(422)->assertJsonPath('code', 'NOT_INTERN');
     }
 
+    public function test_in40_edit_pay_type_from_the_internship_dialog(): void
+    {
+        $id = $this->employeeId('intern');
+        $body = ['internship_start_date' => '2027-01-05'];
+        $stored = fn () => Employment::where('employee_id', $id)->firstOrFail();
+        $this->editInternship('hr', $id, $body)->assertOk()->assertJsonPath('data.employment_type', 'unpaid');
+
+        // แก้เฉพาะค่าจ้าง: บันทึกค่า มีประวัติระบบ และไม่แจ้งเตือนครบกำหนดซ้ำ
+        Employment::where('employee_id', $id)->update(['internship_alerted_at' => now()]);
+        $this->editInternship('hr', $id, $body + ['employment_type' => 'paid'])->assertOk()
+            ->assertJsonPath('data.employment_type', 'paid')
+            ->assertJsonPath('data.employment_type_label', 'ได้รับค่าจ้าง');
+        $this->assertSame('paid', $stored()->employment_type);
+        $this->assertNotNull($stored()->internship_alerted_at);
+        $log = AuditLog::where('target_table', 'EMPLOYEE')->where('target_id', $id)->latest('id')->firstOrFail();
+        $this->assertSame(['unpaid', 'paid'], [$log->old_values['employment_type'], $log->new_values['employment_type']]);
+
+        // ไม่ส่ง = คงค่าเดิม · ค่าของพนักงานทั่วไปใช้ไม่ได้ · Lead แก้ไม่ได้
+        $this->editInternship('hr', $id, $body)->assertOk()->assertJsonPath('data.employment_type', 'paid');
+        $this->editInternship('hr', $id, $body + ['employment_type' => 'monthly'])->assertStatus(422)->assertJsonValidationErrors(['employment_type']);
+        $this->editInternship('lead', $id, $body + ['employment_type' => 'unpaid'])->assertForbidden();
+        $this->assertSame('paid', $stored()->employment_type);
+    }
+
     public function test_in34_list_shows_actual_duration_and_detail_shows_days_left(): void
     {
         $id = $this->employeeId('intern');
