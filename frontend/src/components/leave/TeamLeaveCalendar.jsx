@@ -12,6 +12,7 @@ import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
+import CalendarIcon from '../calendar/CalendarIcon.jsx'
 import { EmployeeAvatar, StatusBadge } from '../common/index.js'
 import './leave-quota.css'
 
@@ -85,6 +86,7 @@ export default function TeamLeaveCalendar({
 }) {
   const { lang, t } = useLang()
   const { user } = useAuth()
+  // Employee และ Intern เห็นแค่รูปโปรไฟล์ · Backend ไม่ส่งชื่อและประเภทการลาให้ (LeaveController::team · 25 ธ.ค. 2569)
   const canViewTeamDetails = user?.role === ROLES.LEAD || [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(user?.role)
   const initialParsed = parseIsoDate(serverDate)
   const [viewYear, setViewYear] = useState(initialParsed?.year ?? 0)
@@ -222,7 +224,9 @@ export default function TeamLeaveCalendar({
           {t('leave.calendar.legendMe')}
         </span>
         <span className="lq-cal-legend__item">
-          <span className="lq-cal-dot lq-cal-dot--team" />
+          <span className="lq-cal-leave lq-cal-leave--legend" aria-hidden="true">
+            <CalendarIcon type="leave" />
+          </span>
           {t('leave.calendar.legendTeam')}
         </span>
         <span className="lq-cal-legend__item">
@@ -258,14 +262,15 @@ export default function TeamLeaveCalendar({
           if (hasOverlap) classNames.push('lq-cal-cell--overlap')
           else if (cell.holidayName) classNames.push('lq-cal-cell--holiday')
           else if (cell.myLeaveName) classNames.push('lq-cal-cell--me')
-          else if (cell.teamList.length > 0) classNames.push('lq-cal-cell--team')
 
           const hasTeamLeaves = cell.teamList.length > 0
           const canOpenTeamPopup = hasTeamLeaves && canViewTeamDetails
           const isClickable = canOpenTeamPopup || (!cell.isWeekend && typeof onSelectDate === 'function')
           if (hasTeamLeaves) classNames.push('lq-cal-cell--has-team')
-          const visibleTeam = cell.teamList.slice(0, MAX_CAL_AVATARS)
-          const extraTeamCount = Math.max(0, cell.teamList.length - MAX_CAL_AVATARS)
+          // คนเดียวลา 2 ใบในวันเดียวกันได้ (ครึ่งเช้าและครึ่งบ่าย) จึงนับเป็นคน ไม่นับเป็นใบ
+          const people = [...new Map(cell.teamList.map((leave) => [leave.employee_id, leave])).values()]
+          const visibleTeam = people.slice(0, MAX_CAL_AVATARS)
+          const extraTeamCount = Math.max(0, people.length - MAX_CAL_AVATARS)
 
           return (
             <button
@@ -284,9 +289,7 @@ export default function TeamLeaveCalendar({
                 formatDate(cell.iso),
                 cell.holidayName ? t('leave.calendar.tipHoliday', { name: cell.holidayName }) : null,
                 cell.myLeaveName ? t('leave.calendar.tipMyLeave', { name: cell.myLeaveName }) : null,
-                cell.teamList.length > 0
-                  ? t('leave.calendar.tipTeamLeave', { count: cell.teamList.length })
-                  : null,
+                people.length > 0 ? t('leave.calendar.tipTeamLeave', { count: people.length }) : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -297,20 +300,21 @@ export default function TeamLeaveCalendar({
               </div>
 
               {hasTeamLeaves && (
-                <div className="lq-cal-avatars" aria-hidden="true">
-                  {visibleTeam.map((leave, idx) => (
-                    <span key={leave.id ?? `${cell.iso}-${idx}`} className="lq-cal-avatars__item">
-                      <EmployeeAvatar
-                        employeeId={leave.employee_id}
-                        code={leave.employee_code}
-                        name={leave.employee_label || leave.employee_name || 'Teammate'}
-                        size="xs"
-                      />
-                    </span>
-                  ))}
-                  {extraTeamCount > 0 && (
-                    <span className="lq-cal-avatars__more">+{extraTeamCount}</span>
-                  )}
+                <div className="lq-cal-leave" aria-hidden="true">
+                  <CalendarIcon type="leave" />
+                  <span className="lq-cal-avatars">
+                    {visibleTeam.map((leave, idx) => (
+                      <span key={leave.id ?? `${cell.iso}-${idx}`} className="lq-cal-avatars__item">
+                        <EmployeeAvatar
+                          employeeId={leave.employee_id}
+                          code={leave.employee_code}
+                          name={leave.employee_label || leave.employee_name || 'Teammate'}
+                          size="fill"
+                        />
+                      </span>
+                    ))}
+                  </span>
+                  {extraTeamCount > 0 && <span className="lq-cal-leave__more">+{extraTeamCount}</span>}
                 </div>
               )}
 
@@ -323,11 +327,6 @@ export default function TeamLeaveCalendar({
                 {cell.myLeaveName && (
                   <span className="lq-cal-chip lq-cal-chip--me">
                     {t('leave.calendar.myLeaveChip')}
-                  </span>
-                )}
-                {hasTeamLeaves && (
-                  <span className="lq-cal-chip lq-cal-chip--team">
-                    {t('leave.calendar.teamChip', { count: cell.teamList.length })}
                   </span>
                 )}
               </div>

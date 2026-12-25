@@ -9647,7 +9647,7 @@
                 }
               ]
             },
-            "description": "ทุก role · เฉพาะเพื่อนในทีมที่สังกัดและทีมที่เป็น Lead ไม่รวมตนเอง · สถานะ pending / need_reason / approved · data: [{ id, employee_id, employee_label, leave_type_name, start_date, end_date, period, status }] · ไม่ส่งเหตุผลการลา"
+            "description": "ทุก role · เฉพาะเพื่อนในทีมที่สังกัดและทีมที่เป็น Lead ไม่รวมตนเอง · สถานะ pending / need_reason / approved · data: [{ id, employee_id, start_date, end_date }] · Lead, HR, Admin และ SA ได้ employee_label, leave_type_name, period, status เพิ่ม (Employee และ Intern เห็นแค่รูปโปรไฟล์ · 25 ธ.ค. 2569) · ไม่ส่งเหตุผลการลาให้ role ใด"
           },
           "response": []
         }

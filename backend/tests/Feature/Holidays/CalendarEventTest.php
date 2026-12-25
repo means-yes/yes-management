@@ -14,8 +14,8 @@ use Illuminate\Support\Carbon;
 use Tests\Feature\Employees\EmployeeTestCase;
 
 /**
- * Feature 9 · ปฏิทินรวม (test-plan CAL1–CAL13)
- * หน้าลงเวลา: วันหยุดของตนเท่านั้น หัวหน้าทีมเห็นวันหยุดเพิ่มเติมและวันลาของสมาชิกทีม
+ * Feature 9 · ปฏิทินรวม (test-plan CAL1–CAL12)
+ * หน้าลงเวลา: วันหยุดของตนเท่านั้น หัวหน้าทีมเห็นวันหยุดเพิ่มเติมของสมาชิกทีม
  * หน้าจัดการวันหยุด: วันเกิดและวันลาทั้งบริษัท ชื่อจริง ทีม และหัวหน้าทีม (SA, ADMIN, HR)
  */
 class CalendarEventTest extends EmployeeTestCase
@@ -252,42 +252,6 @@ class CalendarEventTest extends EmployeeTestCase
         $this->as('hr')->getJson('/api/v1/calendar/company-events')->assertOk()
             ->assertJsonPath('meta.upcoming.0.type', 'leave')
             ->assertJsonPath('meta.upcoming.0.days_until', 2);
-    }
-
-    public function test_cal13_team_lead_sees_leaves_of_own_team_only(): void
-    {
-        $personal = LeaveType::create(['name' => 'ลากิจ', 'default_days' => 3, 'max_days' => null, 'team_overlap_ok' => false]);
-        $leave = fn (string $key, string $date, string $status) => LeaveRequest::create([
-            'employee_id' => $this->employeeId($key), 'leave_type_id' => $personal->id, 'start_date' => $date, 'end_date' => $date,
-            'period' => 'am', 'days' => 0.5, 'reason' => 'เหตุผลส่วนตัวห้ามแสดง', 'status' => $status,
-        ]);
-        $leave('emp', '2027-03-02', LeaveRequest::APPROVED);
-        $leave('emp', '2027-03-03', LeaveRequest::PENDING);
-        $leave('emp', '2027-03-04', LeaveRequest::REJECTED);
-        // วันลาของหัวหน้าเองแสดงจากข้อมูลลงเวลาอยู่แล้ว · hr อยู่นอกทีม · empB คนละบริษัท
-        foreach (['lead', 'hr', 'empB'] as $key) {
-            $leave($key, '2027-03-05', LeaveRequest::APPROVED);
-        }
-
-        $res = $this->as('lead')->getJson('/api/v1/calendar/events?year=2027&month=3')->assertOk();
-        $this->assertSame(
-            [['2027-03-02', 'สมชาย ใจดี', 'ลากิจ', 'am', 'approved'], ['2027-03-03', 'สมชาย ใจดี', 'ลากิจ', 'am', 'pending']],
-            collect($res->json('data'))->where('type', 'leave')
-                ->map(fn ($e) => [$e['date'], $e['name'], $e['leave_type'], $e['period'], $e['status']])->values()->all(),
-        );
-        $this->assertStringNotContainsString('เหตุผลส่วนตัวห้ามแสดง', $res->getContent());
-
-        // ชื่อสั้นในช่องปฏิทิน: ไม่มีชื่อเล่นใช้ชื่อจริง มีแล้วใช้ชื่อเล่น
-        $nickname = fn () => collect($this->as('lead')->getJson('/api/v1/calendar/events?year=2027&month=3')->json('data'))->firstWhere('type', 'leave')['nickname'];
-        $this->assertSame('สมชาย', $nickname());
-        EmployeeProfile::where('employee_id', $this->employeeId('emp'))->update(['nickname_th' => 'ชาย']);
-        $this->assertSame('ชาย', $nickname());
-
-        // สมาชิกทีมและผู้ที่อยู่ทีมเดียวกันแต่ไม่ใช่หัวหน้าไม่เห็นวันลาของใคร
-        $this->assignOrg('hr', ['team_id' => $this->team->id]);
-        foreach (['emp', 'hr'] as $key) {
-            $this->assertStringNotContainsString('"leave"', $this->as($key)->getJson('/api/v1/calendar/events?year=2027&month=3')->assertOk()->getContent());
-        }
     }
 
     /** @return array<string, int> key ของผู้ใช้ทดสอบ → employee_id */

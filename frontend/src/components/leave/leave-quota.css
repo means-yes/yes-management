@@ -775,15 +775,11 @@
 }
 
 .lq-cal-dot--me {
-  background: var(--color-secondary-2);
-}
-
-.lq-cal-dot--team {
-  background: var(--color-warning);
+  background: var(--hm-tag-leave);
 }
 
 .lq-cal-dot--holiday {
-  background: var(--color-primary);
+  background: var(--hm-tag-hol);
 }
 
 .lq-cal-dot--wknd {
@@ -853,28 +849,20 @@
   cursor: default;
 }
 
-.lq-cal-cell--today {
-  border: 2px solid var(--color-secondary-2);
-}
-
-.lq-cal-cell--me {
-  background: var(--color-secondary-2-tint);
-  border-color: var(--color-secondary-2-border);
-}
-
-.lq-cal-cell--team {
-  background: var(--color-warning-soft);
-  border-color: var(--color-warning-border);
+/* สีชุดเดียวกับปฏิทินหน้าลงเวลา: วันลาสีฟ้า วันหยุดสีม่วง · ช่องที่เพื่อนร่วมทีมลาเป็นสีพื้นปกติ มีป้ายไอคอนใบลากับรูปโปรไฟล์ */
+.lq-cal-cell--me,
+.lq-cal-cell--overlap {
+  background: linear-gradient(180deg, var(--hm-leave-start) 0%, var(--hm-leave-end) 100%);
+  border-color: var(--hm-leave-border);
 }
 
 .lq-cal-cell--holiday {
-  background: var(--color-primary-soft);
-  border-color: var(--color-danger-border);
+  background: var(--hm-hol-soft);
+  border-color: var(--hm-tag-hol);
 }
 
-.lq-cal-cell--overlap {
-  background: var(--color-danger-bg);
-  border-color: var(--color-danger);
+.lq-cal-cell--today {
+  border: 2px solid var(--hm-today-border);
 }
 
 .lq-cal-cell__top {
@@ -911,53 +899,68 @@
 }
 
 .lq-cal-cell--has-team:not(:disabled):hover {
-  border-color: var(--color-warning);
+  border-color: var(--color-secondary-2);
   transform: translateY(-1px);
+}
+
+/* ป้ายเพื่อนร่วมทีมลา: ไอคอนใบลา รูปโปรไฟล์ซ้อนกัน และจำนวนที่เหลือ */
+.lq-cal-leave {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 7px 2px 6px;
+  border-radius: var(--radius-full);
+  background: var(--hm-tag-leave);
+  color: var(--text-inverse);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lq-cal-leave svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lq-cal-leave--legend {
+  align-self: center;
+  padding: 3px;
+}
+
+.lq-cal-leave--legend svg {
+  width: 10px;
+  height: 10px;
 }
 
 .lq-cal-avatars {
   display: inline-flex;
   align-items: center;
-  margin-top: 2px;
 }
 
 .lq-cal-avatars__item {
   display: inline-flex;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   overflow: hidden;
-  border: 2px solid var(--bg-card);
-  margin-left: -6px;
+  border: 1.5px solid var(--hm-tag-leave);
+  margin-left: -8px;
   background: var(--bg-card);
+  color: var(--hm-leave-text);
+  font-size: 10px;
   flex-shrink: 0;
 }
 
 .lq-cal-avatars__item:first-child {
   margin-left: 0;
-}
-
-.lq-cal-avatars__item .avatar {
-  width: 100%;
-  height: 100%;
-  font-size: 9px;
-}
-
-.lq-cal-avatars__more {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 5px;
-  margin-left: -4px;
-  border-radius: 999px;
-  border: 2px solid var(--bg-card);
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
 }
 
 .lq-cal-team-list {
@@ -1003,17 +1006,28 @@
 }
 
 @media (max-width: 767px) {
-  .lq-cal-avatars__item,
-  .lq-cal-avatars__more {
-    width: 18px;
-    height: 18px;
-    min-width: 18px;
-    border-width: 1.5px;
-    font-size: 8px;
+  /* ช่องแคบ: ไอคอนอยู่บรรทัดบน รูปและจำนวนอยู่บรรทัดล่าง */
+  .lq-cal-leave:not(.lq-cal-leave--legend) {
+    align-self: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1px;
+    padding: 2px 3px;
+    border-radius: 8px;
+    font-size: 9px;
   }
 
-  .lq-cal-avatars__item:nth-child(n + 3) {
-    margin-left: -7px;
+  .lq-cal-leave:not(.lq-cal-leave--legend) svg {
+    width: 10px;
+    height: 10px;
+  }
+
+  .lq-cal-avatars__item {
+    width: 17px;
+    height: 17px;
+    margin-left: -9px;
+    border-width: 1px;
+    font-size: 8px;
   }
 }
 
@@ -1029,18 +1043,13 @@
 }
 
 .lq-cal-chip--me {
-  background: var(--color-secondary-2-soft);
-  color: var(--color-secondary-2-dark);
-}
-
-.lq-cal-chip--team {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-dark);
+  background: var(--hm-tag-leave);
+  color: var(--text-inverse);
 }
 
 .lq-cal-chip--holiday {
-  background: var(--color-danger-bg);
-  color: var(--color-primary-text-dark);
+  background: var(--hm-tag-hol);
+  color: var(--text-inverse);
 }
 
 .lq-holiday-box {

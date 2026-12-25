@@ -8,6 +8,7 @@ use App\Models\ApprovalLog;
 use App\Models\Attachment;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
+use App\Models\Role;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Approvals\ApprovalSteps;
@@ -198,17 +199,23 @@ class LeaveController extends Controller
             ->orderBy('start_date')
             ->get();
 
+        // Employee และ Intern เห็นแค่รูปโปรไฟล์ จึงไม่ส่งชื่อ ประเภทการลา ช่วงเวลา และสถานะ (ผู้ใช้สั่ง 25 ธ.ค. 2569 · Q21)
+        // เกณฑ์ role เดียวกับ canViewTeamDetails ใน TeamLeaveCalendar.jsx
+        $withDetails = in_array($request->user()->roleCode(), [Role::SUPER_ADMIN, Role::ADMIN, Role::HR, Role::LEAD], true);
+
         return [
             'data' => $leaves->map(fn (LeaveRequest $l) => [
                 'id' => $l->id,
                 // ให้หน้าจอหารูปโปรไฟล์ของเพื่อนร่วมทีม · ไม่ส่งเหตุผลการลา เพราะทุก role เรียก endpoint นี้ได้
                 'employee_id' => $l->employee_id,
-                'employee_label' => $l->employee->labelName(),
-                'leave_type_name' => $l->leaveType?->name,
                 'start_date' => $l->start_date->format('Y-m-d'),
                 'end_date' => $l->end_date->format('Y-m-d'),
-                'period' => $l->period,
-                'status' => $l->status,
+                ...($withDetails ? [
+                    'employee_label' => $l->employee->labelName(),
+                    'leave_type_name' => $l->leaveType?->name,
+                    'period' => $l->period,
+                    'status' => $l->status,
+                ] : []),
             ])->values()->all(),
             'meta' => ['server_date' => now()->toDateString()],
         ];

@@ -10,7 +10,6 @@ use App\Models\SystemSetting;
 use App\Models\Team;
 use App\Support\Leave\LeaveDays;
 use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -18,7 +17,7 @@ use Illuminate\Support\Collection;
  * ปฏิทินรวม (Feature 9 · ตกลง 14 ธ.ค. 2569)
  * - forEmployee (หน้าลงเวลา · ทุก role): วันหยุดตามปฏิทินของตนเอง (EMPLOYMENT.calendar_id) แหล่งเดียวกับที่ปิด check in
  *   (AttendanceRecorder::holidayOn) ไม่เห็นวันหยุดของคนอื่น ยกเว้นหัวหน้าทีม (TEAM.lead_employee_id) เห็นวันหยุดเพิ่มเติม
- *   ของสมาชิกในทีมที่ใช้ปฏิทินต่างจากตน พร้อมชื่อผู้ที่หยุด และวันลาของสมาชิกในทีม ไม่ส่งเหตุผลการลา (25 ธ.ค. 2569)
+ *   ของสมาชิกในทีมที่ใช้ปฏิทินต่างจากตน พร้อมชื่อผู้ที่หยุด
  * - forCompany (หน้าจัดการวันหยุด · SA, ADMIN, HR ตรวจที่ route): วันเกิดของพนักงานทั้งบริษัท ชื่อจริง ทีม และหัวหน้าทีม
  *   วันเกิดอ่านจาก EMPLOYEE_PROFILE.birth_date ที่ HR กรอกตอนเพิ่มหรือแก้ข้อมูลพนักงาน ส่งเฉพาะวันกับเดือนของปีที่แสดง ไม่ส่งปีเกิด
  *   และวันลาของพนักงานทั้งบริษัท (ใบที่รออนุมัติ ขอเหตุผลเพิ่ม และอนุมัติแล้ว) กระจายรายวันด้วย LeaveDays::chargeableDates
@@ -43,9 +42,7 @@ class CalendarEvents
         $employee?->loadMissing(['org', 'employment']);
         $members = $employee === null ? collect() : self::teamMembersLedBy($employee);
         $collect = fn (Carbon $from, Carbon $to) => self::sortEvents(
-            self::ownHolidays($employee, $from, $to)
-                ->concat(self::teamHolidays($employee, $members, $from, $to))
-                ->concat($members->isEmpty() ? [] : self::leaves(fn ($q) => $q->whereIn('employee_id', $members->modelKeys()), $from, $to))
+            self::ownHolidays($employee, $from, $to)->concat(self::teamHolidays($employee, $members, $from, $to))
         );
 
         $from = Carbon::create($year, $month, 1)->startOfDay();
@@ -73,9 +70,7 @@ class CalendarEvents
 
         $events = self::rangeAndUpcoming(
             fn (Carbon $start, Carbon $end) => self::sortEvents(
-                self::birthdays($people, $start, $end)->concat(self::leaves(
-                    fn ($q) => $q->whereHas('employee.org', fn ($org) => $org->where('company_id', $companyId)), $start, $end,
-                ))
+                self::birthdays($people, $start, $end)->concat(self::leaves($companyId, $start, $end))
             ),
             $from, $to, $today, $companyId,
         );
@@ -222,20 +217,19 @@ class CalendarEvents
     }
 
     /**
-     * วันลาของพนักงานในขอบเขต $scope (ทั้งบริษัท หรือสมาชิกทีมของหัวหน้า) 1 รายการต่อ 1 วันลา · ใบที่ถูกปฏิเสธหรือยกเลิกไม่แสดง
+     * วันลาของพนักงานในบริษัท 1 รายการต่อ 1 วันลา · ใบที่ถูกปฏิเสธหรือยกเลิกไม่แสดง
      * วันที่แสดงคือวันที่ถูกนับเป็นวันลา (ไม่รวมเสาร์-อาทิตย์และวันหยุดในปฏิทินของพนักงาน ยกเว้นประเภทที่ counts_holidays)
      *
-     * @param  \Closure(Builder<LeaveRequest>): mixed  $scope
      * @return Collection<int, array<string, mixed>>
      */
-    private static function leaves(\Closure $scope, Carbon $from, Carbon $to): Collection
+    private static function leaves(int $companyId, Carbon $from, Carbon $to): Collection
     {
         // start_date และ end_date เป็นคอลัมน์ DATE จึงเทียบตรง ไม่ครอบด้วย DATE() เพื่อให้ใช้ index ได้
         $leaves = LeaveRequest::query()
             ->whereIn('status', LeaveRequest::ACTIVE_STATUSES)
             ->where('start_date', '<=', $to->toDateString())
             ->where('end_date', '>=', $from->toDateString())
-            ->where($scope)
+            ->whereHas('employee.org', fn ($q) => $q->where('company_id', $companyId))
             ->with(['leaveType', 'employee.profile', 'employee.user', 'employee.employment', 'employee.org.team.lead.profile', 'employee.org.team.lead.user'])
             ->get();
 
@@ -260,8 +254,6 @@ class CalendarEvents
                 $base = [
                     'type' => self::LEAVE,
                     'name' => self::realName($employee),
-                    // ชื่อสั้นในช่องปฏิทิน · ไม่มีชื่อเล่นใช้ชื่อจริง
-                    'nickname' => Employee::nicknameOf($employee->profile) ?: ($employee->profile?->first_name_th ?: self::realName($employee)),
                     'employee_id' => $employee->id,
                     'leave_request_id' => $leave->id,
                     'leave_type' => $leave->leaveType?->name,
