@@ -2,16 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasApprovalSteps;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * ER: LEAVE_REQUEST (Feature 5) · ยื่นแล้วส่งไปอนุมัติที่ Feature 7 (เฉพาะ Super admin · ใบลาของ Intern อนุมัติ 2 ขั้นตาม approval_step)
+ * ER: LEAVE_REQUEST (Feature 5) · ยื่นแล้วส่งไปอนุมัติที่ Feature 7 (ผู้อนุมัติและลำดับขั้นตาม APPROVAL_FLOW · approval_step ไม่เป็น NULL เฉพาะใบลาของ Intern)
  * period: full (1 วันขึ้นไป) / am (เข้างาน–half_day_split) / pm (half_day_split–เลิกงาน) / hourly (start_time–end_time ทีละชั่วโมง) · status: pending / need_reason / approved / rejected
  */
 class LeaveRequest extends Model
 {
+    use HasApprovalSteps;
+
     public const PENDING = 'pending';
 
     public const NEED_REASON = 'need_reason';
@@ -45,7 +48,7 @@ class LeaveRequest extends Model
      */
     public const REASON_EDIT_LIMIT = 1;
 
-    /** ขั้นอนุมัติใบลาของ Intern (21 ธ.ค. 2569) · ขั้น 1 = Lead ของทีม · ขั้น 2 = HR, Admin หรือ Super admin ของบริษัท */
+    /** ชื่อย่อของขั้นอนุมัติใบลา Intern (21 ธ.ค. 2569) · คำนวณที่ ApprovalSteps::keyOf และเป็น sa ได้เมื่อขั้นนั้นมีเฉพาะ Super admin */
     public const STEP_LEAD = 'lead';
 
     public const STEP_HR = 'hr';
@@ -74,7 +77,7 @@ class LeaveRequest extends Model
     /** ผู้ยื่นแก้เหตุผลและไฟล์แนบเองได้ก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569) · หน้าจอใช้ค่าเดียวกันนี้ (can_edit) */
     public function canBeEdited(): bool
     {
-        return $this->status === self::PENDING && $this->lead_approved_at === null;
+        return $this->status === self::PENDING && ! $this->hasPassedStep();
     }
 
     /** ประเภทลาที่ใช้ใบรับรองแพทย์: ลาป่วย หรือประเภทที่กำหนดจำนวนวันต้องแนบใบรับรอง */
@@ -93,7 +96,7 @@ class LeaveRequest extends Model
             return false;
         }
 
-        return ($this->status !== self::APPROVED && $this->lead_approved_at === null) || $this->usesMedicalCertificate();
+        return ($this->status !== self::APPROVED && ! $this->hasPassedStep()) || $this->usesMedicalCertificate();
     }
 
     /** ผู้อนุมัติขั้น Lead ของใบลา Intern */

@@ -1,10 +1,11 @@
 import { isDevMockEnabled } from './auth.js'
+import { mockApproval } from '../utils/approvalStep.js'
 import { apiRequest, ApiError } from './client.js'
 
 /**
- * คำขอลาออกที่รอ CEO อนุมัติ (Feature 3 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569)
+ * คำขอลาออกที่รออนุมัติ (Feature 3 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569)
  * - ยื่นคำขอ: resignEmployee ใน employees.js (POST /v1/employees/{id}/resign)
- * - อนุมัติได้เฉพาะ Super admin: GET /v1/approvals/resignations · POST .../{id}/approve · POST .../{id}/reject (ปฏิเสธต้องมีเหตุผล)
+ * - ผู้อนุมัติตามหน้าตั้งค่าระบบ (ค่าเริ่มต้น Super admin): GET /v1/approvals/resignations · POST .../{id}/approve · POST .../{id}/reject (ปฏิเสธต้องมีเหตุผล)
  * - อนุมัติแล้ว การลาออกมีผลเมื่อพ้นวันที่มีผล 23:59:59 (completed_at ว่าง = ยังไม่ถึงวันที่มีผล)
  */
 
@@ -20,6 +21,8 @@ function mapRow(row) {
     approver_comment: row.approver_comment ?? null,
     requested_by: row.requested_by ?? null,
     created_at: row.created_at,
+    // ขั้นอนุมัติตามหน้าตั้งค่าระบบ (Backend ตัดสิน · 25 ธ.ค. 2569)
+    approval: row.approval ?? null,
     employee: row.employee ?? null,
   }
 }
@@ -50,7 +53,7 @@ function mockDecide(id, status, comment) {
 export async function listResignationApprovals({ status = 'pending' } = {}) {
   if (isDevMockEnabled) {
     await delay(150)
-    const data = mockRows.filter((r) => status === 'all' || r.status === status).map((r) => ({ ...r }))
+    const data = mockRows.filter((r) => status === 'all' || r.status === status).map((r) => ({ ...r, approval: mockApproval(r.status) }))
     return { data, meta: { total: data.length, pending_count: mockRows.filter((r) => r.status === 'pending').length } }
   }
   const params = new URLSearchParams()

@@ -10,7 +10,7 @@ use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\SystemSetting;
 use App\Models\User;
-use App\Support\Approvals\InternLeaveFlow;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\Leave\LeaveService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -256,9 +256,10 @@ class LeaveController extends Controller
             'period_change_reason' => $leave->period_change_reason,
             'reason' => $leave->reason,
             'status' => $leave->status,
-            // ใบลาของ Intern อนุมัติ 2 ขั้น (21 ธ.ค. 2569) · approval_step = lead (รอหัวหน้าทีม) / hr (รอฝ่ายบุคคล) · null = ใบลาทั่วไป
-            'approval_step' => in_array($leave->status, [LeaveRequest::PENDING, LeaveRequest::NEED_REASON], true)
-                ? InternLeaveFlow::currentStep($leave) : $leave->approval_step,
+            // ขั้นที่ใบลา Intern รออยู่ lead / hr / sa · null = ใบลาทั่วไป ซึ่งดูขั้นจาก approval
+            'approval_step' => $leave->approval_step !== null && in_array($leave->status, [LeaveRequest::PENDING, LeaveRequest::NEED_REASON], true)
+                ? ApprovalSteps::currentKey($leave) : $leave->approval_step,
+            'approval' => ApprovalSteps::present($leave, null),
             'lead_approved_at' => $leave->lead_approved_at?->toIso8601String(),
             // ความเห็นล่าสุดของผู้อนุมัติ (ปฏิเสธหรือขอเหตุผลเพิ่ม) จาก APPROVAL_LOG ของ Feature 7
             'ceo_comment' => ApprovalLog::latestComment(ApprovalLog::TYPE_LEAVE, $leave->id),

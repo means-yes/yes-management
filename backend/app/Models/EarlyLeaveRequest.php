@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasApprovalSteps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,10 +10,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * ER: EARLY_LEAVE_REQUEST · คำขอออกก่อนเวลา (Feature 4 · ผู้ดูแลโครงการตัดสิน 16 ธ.ค. 2569)
- * ยื่นล่วงหน้าหรือย้อนหลังได้ · HR, Admin, Super admin อนุมัติ · ไม่มีผลต่อสถานะสายหรือขาดและไม่ตัดวันลา
+ * ยื่นล่วงหน้าหรือย้อนหลังได้ · ผู้อนุมัติตาม APPROVAL_FLOW · ไม่มีผลต่อสถานะสายหรือขาดและไม่ตัดวันลา
  */
 class EarlyLeaveRequest extends Model
 {
+    use HasApprovalSteps;
+
     public const PENDING = 'pending';
 
     public const APPROVED = 'approved';
@@ -29,10 +32,10 @@ class EarlyLeaveRequest extends Model
         return ['work_date' => 'date:Y-m-d', 'edited_at' => 'datetime'];
     }
 
-    /** ผู้ยื่นแก้เวลา เหตุผล และรูปเองได้ก่อนอนุมัติ (25 ธ.ค. 2569) · หน้าจอใช้ค่าเดียวกันนี้ (can_edit) */
+    /** ผู้ยื่นแก้หรือยกเลิกคำขอเองได้ก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569) · หน้าจอใช้ค่าเดียวกันนี้ (can_edit, can_cancel) */
     public function canBeEdited(): bool
     {
-        return $this->status === self::PENDING;
+        return $this->status === self::PENDING && ! $this->hasPassedStep();
     }
 
     public function employee(): BelongsTo

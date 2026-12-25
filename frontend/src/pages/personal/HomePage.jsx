@@ -74,7 +74,7 @@ function personalActionText(item, t) {
     case 'leave_pending':
       return {
         title: t('home.actions.leavePendingTitle'),
-        subtitle: t('home.actions.awaitingReview'),
+        subtitle: t('home.actions.awaitingApprover'),
         badge: t('home.actions.requestsCount', { count: p.count }),
       }
     case 'time_correction_need_reason':

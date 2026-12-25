@@ -542,6 +542,36 @@ export async function updateSystemSettings(payload) {
   })
 }
 
+// ================= API Functions: Approval Flows (APPROVAL_FLOW · ADR-0009) =================
+
+let mockApprovalFlows = {
+  leave: [['SA']],
+  intern_leave: [['LEAD'], ['HR', 'ADMIN', 'SA']],
+  time_correction: [['LEAD'], ['HR', 'ADMIN'], ['SA']],
+  early_leave: [['HR', 'ADMIN', 'SA']],
+  asset: [['HR', 'ADMIN', 'SA']],
+  resignation: [['SA']],
+}
+
+/** ลำดับขั้นอนุมัติของคำขอทุกประเภท { type: [[role, ...], ...] } ใช้ชุดเดียวกันทุกบริษัท (เฉพาะ Super admin) */
+export async function getApprovalFlows() {
+  if (isDevMockEnabled) {
+    await delay()
+    return { data: { ...mockApprovalFlows } }
+  }
+  return api.get('/v1/approval-flows')
+}
+
+/** ส่งเฉพาะประเภทที่แก้ · มีผลกับคำขอที่รออยู่ทันที */
+export async function updateApprovalFlows(flows) {
+  if (isDevMockEnabled) {
+    await delay()
+    mockApprovalFlows = { ...mockApprovalFlows, ...flows }
+    return { data: { ...mockApprovalFlows }, message: 'บันทึกลำดับขั้นอนุมัติเรียบร้อยแล้ว' }
+  }
+  return api.put('/v1/approval-flows', { flows })
+}
+
 // ================= API Functions: Leave Types (LEAVE_TYPE — โครงสร้าง ER ล่าสุด) =================
 
 // scope 'all' (HR ขึ้นไป) ได้ทุกประเภท · ค่าเริ่มต้นได้เฉพาะประเภทที่ใช้กับผู้ใช้ได้ (ลาคลอดเฉพาะพนักงานหญิง)

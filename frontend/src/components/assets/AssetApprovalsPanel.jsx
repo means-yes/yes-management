@@ -9,10 +9,12 @@ import {
   rejectAssetRequest,
 } from '../../api/assets.js'
 import { DataTable, EmployeeAvatar, ErrorMessage, InternTag, StatusBadge } from '../common/index.js'
+import ApprovalStep from '../approvals/ApprovalStep.jsx'
 import RequestSummary from '../approvals/RequestSummary.jsx'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
+import { showsApprovalStep } from '../../utils/approvalStep.js'
 import { Toast } from '../../pages/attendanceShared.jsx'
 import '../../pages/admin/assets.css'
 // รูปแบบหน้ารายละเอียดคำขอ (กล่องประเภทคำขอ ตารางข้อมูล ชื่อผู้ยื่น) ใช้ร่วมกับหน้าอนุมัติใบลา
@@ -212,7 +214,14 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
         label: t('assets.approvals.colStatus'),
         render: (r) => {
           const st = reqStatus(r.status)
-          return <StatusBadge variant={st.variant} label={st.label} />
+          return (
+            <div className="att-cell">
+              <span>
+                <StatusBadge variant={st.variant} label={st.label} />
+              </span>
+              {showsApprovalStep(r.approval, r.is_own) && <ApprovalStep approval={r.approval} isOwn={r.is_own} />}
+            </div>
+          )
         },
       },
       {
@@ -234,6 +243,7 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
     [availableStock, t],
   )
 
+  const canDecide = Boolean(selected?.approval?.can_decide)
   const matchingStock = selected
     ? availableStock.filter((a) => a.company_id === selected.company_id)
     : []
@@ -347,6 +357,14 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
                   />
                 </dd>
               </div>
+              {showsApprovalStep(selected.approval, selected.is_own) && (
+                <div className="apr-leave-facts__row">
+                  <dt>{t('approvals.intern.colStep')}</dt>
+                  <dd>
+                    <ApprovalStep approval={selected.approval} isOwn={selected.is_own} />
+                  </dd>
+                </div>
+              )}
             </dl>
 
             <section className="apr-leave-section">
@@ -354,7 +372,8 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
               <p className="apr-leave-section__text">{selected.reason || '-'}</p>
             </section>
 
-            {selected.status === 'pending' && (selected.type === 'return' || selected.type === 'replace') && (
+            {/* สภาพที่รับคืนและทรัพย์สินทดแทนกรอกเฉพาะขั้นสุดท้าย เพราะทรัพย์สินเปลี่ยนเมื่ออนุมัติครบทุกขั้น */}
+            {canDecide && selected.approval.is_final && (selected.type === 'return' || selected.type === 'replace') && (
               <div className="ast-form-grid ast-form-grid--2">
                 <div className="ast-field">
                   <label htmlFor="ast-ret-status">{t('assets.approvals.returnedStatus')}</label>
@@ -402,7 +421,7 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
               </div>
             )}
 
-            {selected.status === 'pending' && (
+            {canDecide && (
               <div className="ast-field">
                 <label htmlFor="ast-apr-comment">
                   {t('assets.approvals.commentLabel')}
@@ -416,7 +435,7 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
                 />
               </div>
             )}
-            {selected.status === 'pending' && (
+            {canDecide && (
               <div className="apr-modal__foot">
                 <button
                   type="button"

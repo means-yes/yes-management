@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toMappedError } from '../../api/attendance.js'
 import { approveEarlyLeave, listEarlyLeaveApprovals, rejectEarlyLeave } from '../../api/earlyLeave.js'
-import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate, formatDateTime } from '../../pages/attendanceFormat.js'
+import { showsApprovalStep } from '../../utils/approvalStep.js'
+import ApprovalStep from '../approvals/ApprovalStep.jsx'
 import AttachmentThumb from '../approvals/AttachmentThumb.jsx'
 import RequestDetailModal, { RequestDetailSection } from '../approvals/RequestDetailModal.jsx'
 import RequestSummary from '../approvals/RequestSummary.jsx'
@@ -12,20 +13,16 @@ import { ConfirmDialog, DataTable, EmployeeAvatar, ErrorMessage, InternTag, Sele
 
 const STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'danger' }
 
-// HR และ Admin ตัดสินได้เฉพาะ Employee และ Lead · Super admin ได้ทุก role (Backend ตรวจซ้ำเสมอ)
-const GENERAL_ROLES = ['EMP', 'LEAD']
 const ATTACHMENT_BASE = '/v1/approvals/early-leave'
 
 /**
- * แผงอนุมัติคำขอออกก่อนเวลา (16 ธ.ค. 2569) · HR, Admin (บริษัทตน) และ Super admin
+ * แผงอนุมัติคำขอออกก่อนเวลา (16 ธ.ค. 2569) · ผู้อนุมัติตามลำดับขั้นในหน้าตั้งค่าระบบ (Backend ส่ง approval.can_decide และตรวจซ้ำเสมอ)
  * ตัดสินในหน้าต่าง "ดูรายละเอียด" แบบเดียวกับคำขออื่น (23 ธ.ค. 2569)
  * onChanged: เรียกหลังตัดสินสำเร็จ ให้หน้าที่ใช้แผงนี้อัปเดตจำนวนคำขอค้าง
  * request + onClose: แสดงเฉพาะหน้าต่างรายละเอียดของคำขอนั้น ใช้จากแท็บ "ทั้งหมด" (23 ธ.ค. 2569) · onChanged ได้ข้อความผลการตัดสิน
  */
 export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onChanged } = {}) {
-  const { role } = useAuth()
   const { t } = useLang()
-  const isSuperAdmin = role === 'SA'
 
   const [statusFilter, setStatusFilter] = useState('pending')
   const [rows, setRows] = useState([])
@@ -66,11 +63,6 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
   }, [load, request])
 
   const attachments = selected?.attachments ?? []
-
-  const canDecide = (row) =>
-    row.status === 'pending' &&
-    !row.employee?.is_own &&
-    (isSuperAdmin || !row.employee?.role || GENERAL_ROLES.includes(row.employee.role))
 
   // การอนุมัติหรือเปิดไฟล์ไม่สำเร็จแจ้งด้วย pop up ไม่ใช้กรอบในหน้าต่างรายละเอียด (25 ธ.ค. 2569)
   const notifyError = (err) => setToast({ message: toMappedError(err).message || t('common.unexpectedError'), variant: 'danger' })
@@ -135,7 +127,16 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
           </RequestSummary>
         ),
       },
-      { key: 'status', label: t('attendance.statusLabel'), render: renderStatus },
+      {
+        key: 'status',
+        label: t('attendance.statusLabel'),
+        render: (row) => (
+          <div className="att-cell">
+            <span>{renderStatus(row)}</span>
+            {showsApprovalStep(row.approval, row.employee?.is_own) && <ApprovalStep approval={row.approval} isOwn={row.employee?.is_own} />}
+          </div>
+        ),
+      },
       {
         key: 'actions',
         label: t('attendance.colAction'),
@@ -209,11 +210,14 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
             { key: 'date', label: t('earlyLeave.dateLabel'), value: <strong>{formatDate(selected.work_date)}</strong> },
             { key: 'time', label: t('earlyLeave.timeLabel'), value: <strong>{selected.leave_time}</strong> },
             { key: 'actual', label: t('approvals.checkOutLabel'), value: selected.actual_check_out || t('earlyLeave.notCheckedOut') },
+            ...(showsApprovalStep(selected.approval, selected.employee?.is_own)
+              ? [{ key: 'step', label: t('approvals.intern.colStep'), value: <ApprovalStep approval={selected.approval} isOwn={selected.employee?.is_own} /> }]
+              : []),
           ]}
           closeOnEscape={!action}
           onClose={closeDetail}
           actions={
-            canDecide(selected) ? (
+            selected.approval?.can_decide ? (
               <>
                 <button type="button" className="btn btn-danger apr-touch-btn" onClick={() => setAction('reject')}>
                   {t('earlyLeave.rejectBtn')}

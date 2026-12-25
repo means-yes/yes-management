@@ -8,6 +8,7 @@ use App\Models\Asset;
 use App\Models\AssetRequest;
 use App\Models\Employee;
 use App\Models\User;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\Notifications\RequestAlerts;
 use Illuminate\Support\Facades\DB;
 
@@ -48,6 +49,7 @@ class AssetService
                 'status' => AssetRequest::PENDING,
                 'replacement_asset_id' => $replacementId,
             ]);
+            ApprovalSteps::start($request);
             RequestAlerts::submitted(ApprovalLog::TYPE_ASSET, $request->id);
 
             return $request;
@@ -61,6 +63,13 @@ class AssetService
     {
         return DB::transaction(function () use ($request, $data, $actor) {
             $request = self::lockPending($request, $actor);
+            // อนุมัติขั้นที่ยังไม่ใช่ขั้นสุดท้าย = ส่งต่อขั้นถัดไป โดยยังไม่แตะทรัพย์สินและไม่ใช้ข้อมูลการรับคืนหรือชิ้นที่จ่ายแทน
+            if (! ApprovalSteps::pass($request, $actor)) {
+                $request->save();
+                self::log($actor, $request->id, ApprovalLog::APPROVE, $data['comment'] ?? null);
+
+                return $request;
+            }
             $asset = Asset::lockForUpdate()->findOrFail($request->asset_id);
             $returnedStatus = null;
             $returnedCondition = isset($data['returned_condition']) && trim((string) $data['returned_condition']) !== ''
@@ -179,12 +188,11 @@ class AssetService
     private static function lockPending(AssetRequest $request, User $actor): AssetRequest
     {
         $request = AssetRequest::lockForUpdate()->findOrFail($request->id);
-        if ($request->employee_id === $actor->employee_id) {
-            throw new ApiException(403, 'CANNOT_DECIDE_SELF', 'ไม่สามารถอนุมัติหรือปฏิเสธคำขอของตนเองได้');
-        }
+        ApprovalSteps::ensureNotOwn($request, $actor);
         if ($request->status !== AssetRequest::PENDING) {
             throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'คำขอนี้ไม่อยู่ในสถานะที่ดำเนินการได้แล้ว');
         }
+        ApprovalSteps::ensureCurrentApprover($request, $actor);
 
         return $request;
     }

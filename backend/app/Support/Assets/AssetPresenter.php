@@ -5,6 +5,8 @@ namespace App\Support\Assets;
 use App\Models\ApprovalLog;
 use App\Models\Asset;
 use App\Models\AssetRequest;
+use App\Models\User;
+use App\Support\Approvals\ApprovalSteps;
 
 /**
  * รูปแบบ response ของ Feature 10 ให้ตรงกับ frontend/src/api/assets.js
@@ -39,7 +41,7 @@ class AssetPresenter
         ];
     }
 
-    public static function request(AssetRequest $request, ?int $viewerEmployeeId = null, bool $withHistory = true): array
+    public static function request(AssetRequest $request, ?int $viewerEmployeeId = null, bool $withHistory = true, ?User $viewer = null): array
     {
         $asset = $request->asset;
         $replacement = $request->replacementAsset;
@@ -69,6 +71,7 @@ class AssetPresenter
             'replacement_asset_name' => $replacement?->name,
             'reason' => $request->reason,
             'status' => $request->status,
+            'approval' => ApprovalSteps::present($request, $viewer),
             'returned_status' => $returned,
             'returned_condition' => $request->returned_condition,
             'submitted_at' => $request->created_at?->toIso8601String(),

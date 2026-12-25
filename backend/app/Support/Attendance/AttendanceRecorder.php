@@ -12,7 +12,7 @@ use App\Models\OfficeLocation;
 use App\Models\SystemSetting;
 use App\Models\TimeCorrection;
 use App\Models\User;
-use App\Support\Approvals\TimeCorrectionFlow;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\AttachmentFiles;
 use App\Support\AuditTrail;
 use App\Support\Leave\LeaveDays;
@@ -481,8 +481,8 @@ class AttendanceRecorder
                 'new_check_out' => $newCheckOut,
                 'reason' => trim($reason),
                 'status' => TimeCorrection::PENDING,
-                'approval_step' => TimeCorrectionFlow::resolve(TimeCorrection::STEP_LEAD, $employee),
             ]);
+            ApprovalSteps::start($correction);
             RequestAlerts::submitted(ApprovalLog::TYPE_TIME_CORRECTION, $correction->id);
 
             return $correction;

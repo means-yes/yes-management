@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Employees\ResignationRequestResource;
 use App\Models\ApprovalLog;
 use App\Models\ResignationRequest;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\Employees\ResignationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * อนุมัติคำขอลาออก (Feature 3 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569 · test-plan RS3–RS5)
- * เฉพาะ Super admin (ตรวจ role ที่ route) · ยื่นคำขอที่ POST /employees/{id}/resign
+ * ผู้อนุมัติตาม APPROVAL_FLOW ค่าเริ่มต้น Super admin (middleware approver) · ยื่นคำขอที่ POST /employees/{id}/resign
  */
 class ResignationApprovalController extends Controller
 {
@@ -29,15 +30,14 @@ class ResignationApprovalController extends Controller
         ], ['status.in' => 'สถานะต้องเป็น pending, approved, rejected หรือ all']);
         $status = $data['status'] ?? 'pending';
 
-        $rows = ResignationRequest::query()
-            ->visibleTo($request->user())
+        $rows = $this->approvable($request)
             ->with(self::RELATIONS)
             ->when($status !== 'all', fn (Builder $q) => $q->where('status', $status))
             ->when(isset($data['company_id']), fn (Builder $q) => $q->whereHas('employee.org', fn (Builder $o) => $o->where('company_id', $data['company_id'])))
             ->orderBy('end_date')->orderBy('id')
             ->get();
 
-        $pending = ResignationRequest::query()->visibleTo($request->user())->where('status', ResignationRequest::PENDING)->count();
+        $pending = $this->approvable($request)->where('status', ResignationRequest::PENDING)->count();
 
         return [
             'data' => ResignationRequestResource::collection($rows)->resolve($request),
@@ -55,6 +55,11 @@ class ResignationApprovalController extends Controller
         return $this->decide($request, $id, ApprovalLog::REJECT, 'ไม่อนุมัติคำขอลาออกแล้ว ข้อมูลพนักงานไม่มีการเปลี่ยนแปลง');
     }
 
+    private function approvable(Request $request): Builder
+    {
+        return ApprovalSteps::inbox(ApprovalLog::TYPE_RESIGNATION, $request->user());
+    }
+
     private function decide(Request $request, int $id, string $action, string $message): array
     {
         $data = $request->validate([
@@ -67,7 +72,7 @@ class ResignationApprovalController extends Controller
             throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', ['comment' => ['กรุณาระบุเหตุผลที่ไม่อนุมัติ']]);
         }
 
-        $target = ResignationRequest::query()->visibleTo($request->user())->find($id);
+        $target = $this->approvable($request)->find($id);
         if ($target === null) {
             throw new ApiException(404, 'REQUEST_NOT_FOUND', 'ไม่พบคำขอที่ต้องการ');
         }
@@ -75,6 +80,8 @@ class ResignationApprovalController extends Controller
         $decided = ResignationService::decide($target, $action, $data['comment'] ?? null, $request->user());
         if ($decided->completed_at !== null) {
             $message = 'อนุมัติคำขอลาออกแล้ว วันที่มีผลผ่านมาแล้ว ระบบบันทึกลาออกและปิดบัญชีทันที';
+        } elseif ($decided->status === ResignationRequest::PENDING) {
+            $message = 'อนุมัติคำขอลาออกแล้ว คำขอรออนุมัติขั้นถัดไป';
         }
 
         return [

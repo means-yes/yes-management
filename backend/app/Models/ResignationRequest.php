@@ -2,16 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasApprovalSteps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * ER: RESIGNATION_REQUEST · คำขอลาออกที่รอ Super admin (CEO) อนุมัติ (Feature 3 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569)
+ * ER: RESIGNATION_REQUEST · คำขอลาออก ผู้อนุมัติตาม APPROVAL_FLOW ค่าเริ่มต้น Super admin (Feature 3 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569)
  * pending = รออนุมัติ · approved = อนุมัติแล้ว (completed_at ว่าง = ยังไม่ถึงวันที่มีผล) · rejected = ไม่อนุมัติ
  */
 class ResignationRequest extends Model
 {
+    use HasApprovalSteps;
+
     public const PENDING = 'pending';
 
     public const APPROVED = 'approved';

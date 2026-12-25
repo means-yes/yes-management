@@ -774,8 +774,8 @@ function mapCorrection(row) {
     // หมวดที่ไม่รู้จักคงข้อความเดิมไว้ทั้งหมด ไม่ให้หายเมื่อแก้แล้วบันทึก (25 ธ.ค. 2569)
     reason_detail: category ? match[2] : row.reason,
     status: row.status,
-    // ขั้นที่คำขอรออยู่: lead / hr / sa (24 ธ.ค. 2569) · can_cancel = ยังไม่มีผู้พิจารณา (Backend ตัดสิน)
-    approval_step: row.approval_step ?? null,
+    // ขั้นอนุมัติตามหน้าตั้งค่าระบบ (25 ธ.ค. 2569) · can_cancel = ยังไม่มีผู้พิจารณา (Backend ตัดสิน)
+    approval: row.approval ?? null,
     can_cancel: Boolean(row.can_cancel),
     // แก้คำขอเองได้ก่อนอนุมัติขั้นแรก (Backend ตัดสิน · 25 ธ.ค. 2569)
     can_edit: Boolean(row.can_edit),

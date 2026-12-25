@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Accounts\AvatarController;
 use App\Http\Controllers\Api\V1\Accounts\RoleController;
 use App\Http\Controllers\Api\V1\Approvals\ApprovalController;
 use App\Http\Controllers\Api\V1\Approvals\InternLeaveApprovalController;
+use App\Http\Controllers\Api\V1\Approvals\LeaveApprovalController;
 use App\Http\Controllers\Api\V1\Approvals\TimeCorrectionApprovalController;
 use App\Http\Controllers\Api\V1\Assets\AssetController;
 use App\Http\Controllers\Api\V1\Assets\AssetRequestController;
@@ -38,6 +39,7 @@ use App\Http\Controllers\Api\V1\Organization\TeamController;
 use App\Http\Controllers\Api\V1\PatchNotes\PatchNoteController;
 use App\Http\Controllers\Api\V1\Probation\InternshipController;
 use App\Http\Controllers\Api\V1\Probation\ProbationController;
+use App\Http\Controllers\Api\V1\Settings\ApprovalFlowController;
 use App\Http\Controllers\Api\V1\Settings\LeaveTypeController;
 use App\Http\Controllers\Api\V1\Settings\SystemSettingController;
 use App\Http\Controllers\Api\V1\System\AuditLogController;
@@ -148,8 +150,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('/{employee}', [EmployeeController::class, 'forceDelete'])->whereNumber('employee')->name('force-delete');
     });
 
-    // Feature 3 · อนุมัติคำขอลาออก: เฉพาะ Super admin (CEO) แม้ Super admin เป็นผู้ยื่นเอง (ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569)
-    Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->prefix('approvals/resignations')->name('approvals.resignations.')->group(function () {
+    // Feature 3 · อนุมัติคำขอลาออก: ผู้อนุมัติตาม APPROVAL_FLOW ค่าเริ่มต้นเฉพาะ Super admin (CEO) แม้เป็นผู้ยื่นเอง (ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569)
+    Route::middleware(['auth:sanctum', 'account.active', 'approver:resignation'])->prefix('approvals/resignations')->name('approvals.resignations.')->group(function () {
         Route::get('/', [ResignationApprovalController::class, 'index'])->name('index');
         Route::post('/{id}/approve', [ResignationApprovalController::class, 'approve'])->whereNumber('id')->name('approve');
         Route::post('/{id}/reject', [ResignationApprovalController::class, 'reject'])->whereNumber('id')->name('reject');
@@ -212,9 +214,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::delete('/early-leave-requests/{earlyLeave}', [EarlyLeaveRequestController::class, 'destroy'])->whereNumber('earlyLeave')->name('early-leave-requests.destroy');
     });
 
-    // Feature 4 · อนุมัติคำขอออกก่อนเวลา: HR, Admin (บริษัทตน · เฉพาะ Employee และ Lead) และ Super admin (16 ธ.ค. 2569)
+    // Feature 4 · อนุมัติคำขอออกก่อนเวลา: ผู้อนุมัติตาม APPROVAL_FLOW ค่าเริ่มต้น HR, Admin (บริษัทตน) และ Super admin (16 ธ.ค. 2569)
     // แยกจากกล่องรออนุมัติของ Feature 7 ซึ่งเป็นของ Super admin เท่านั้น แบบเดียวกับ /approvals/asset
-    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
+    Route::middleware(['auth:sanctum', 'account.active', 'approver:early_leave'])->group(function () {
         Route::get('/approvals/early-leave', [EarlyLeaveRequestController::class, 'approvals'])->name('approvals.early-leave.index');
         Route::get('/approvals/early-leave/attachments/{attachment}', [EarlyLeaveRequestController::class, 'attachment'])->whereNumber('attachment')->name('approvals.early-leave.attachment');
         Route::post('/approvals/early-leave/{id}/approve', [EarlyLeaveRequestController::class, 'approve'])->whereNumber('id')->name('approvals.early-leave.approve');
@@ -244,8 +246,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/attendances/test', [AttendanceController::class, 'test'])->middleware('throttle:30,1')->name('attendances.test');
     });
 
-    // Feature 7 · กล่องรออนุมัติของ Super admin: ใบลา และคำขอแก้เวลาซึ่ง Super admin ตัดสินขั้น 3 (test-plan A1, TF1)
-    // คำขอทรัพย์สิน (Feature 10) อนุมัติได้ทั้ง HR, Admin และ SA จึงแยก route ไว้ที่ /approvals/asset ในกลุ่ม Feature 10
+    // Feature 7 · ประเภทคำขอที่ผู้ใช้คนนี้เป็นผู้อนุมัติ และจำนวนที่รอตนตัดสิน (25 ธ.ค. 2569 · test-plan AF10)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD'])
+        ->get('/approvals/my-flows', [ApprovalFlowController::class, 'mine'])->name('approvals.my-flows');
+
+    // Feature 7 · กล่องรออนุมัติของ Super admin: ใบลาและคำขอแก้เวลาทุกขั้น ตัดสินได้เฉพาะขั้นของตน (test-plan A1, TF1)
+    // คำขอทรัพย์สิน (Feature 10) แยก route ไว้ที่ /approvals/asset ในกลุ่ม Feature 10
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->prefix('approvals')->name('approvals.')->group(function () {
         $type = 'leave|time_correction';
         Route::get('/', [ApprovalController::class, 'index'])->name('index');
@@ -256,20 +262,22 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/{type}/{id}/ask-reason', [ApprovalController::class, 'askReason'])->where(['type' => $type])->whereNumber('id')->name('ask-reason');
     });
 
-    // Feature 7 · ใบลาของนักศึกษาฝึกงาน อนุมัติ 2 ขั้น Lead ของทีม → HR / Admin / Super admin (ผู้ใช้สั่ง 21 ธ.ค. 2569)
-    // route เปิดให้ 4 role · ผู้ตัดสินของแต่ละขั้นตรวจใน ApprovalService (InternLeaveFlow) · เห็นเฉพาะใบลา Intern ตาม Employee::visibleTo
-    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD'])->prefix('approvals/intern-leaves')->name('approvals.intern-leaves.')->group(function () {
-        Route::get('/', [InternLeaveApprovalController::class, 'index'])->name('index');
-        Route::get('/attachments/{attachment}', [InternLeaveApprovalController::class, 'attachment'])->whereNumber('attachment')->name('attachment');
-        Route::get('/{id}', [InternLeaveApprovalController::class, 'showIntern'])->whereNumber('id')->name('show');
-        Route::post('/{id}/approve', [InternLeaveApprovalController::class, 'approveIntern'])->whereNumber('id')->name('approve');
-        Route::post('/{id}/reject', [InternLeaveApprovalController::class, 'rejectIntern'])->whereNumber('id')->name('reject');
-        Route::post('/{id}/ask-reason', [InternLeaveApprovalController::class, 'askReasonIntern'])->whereNumber('id')->name('ask-reason');
-    });
+    // Feature 7 · ใบลาทั่วไป และใบลาของนักศึกษาฝึกงาน สำหรับผู้อนุมัติตาม APPROVAL_FLOW (ผู้ใช้สั่ง 21 และ 25 ธ.ค. 2569)
+    // ผู้ตัดสินของแต่ละขั้นตรวจใน ApprovalService · คำขอที่เห็นจำกัดด้วย ApprovalSteps::inbox
+    foreach (['leaves' => ['leave', LeaveApprovalController::class], 'intern-leaves' => ['intern_leave', InternLeaveApprovalController::class]] as $path => [$flow, $controller]) {
+        Route::middleware(['auth:sanctum', 'account.active', "approver:{$flow}"])->prefix("approvals/{$path}")->name("approvals.{$path}.")->group(function () use ($controller) {
+            Route::get('/', [$controller, 'index'])->name('index');
+            Route::get('/attachments/{attachment}', [$controller, 'attachment'])->whereNumber('attachment')->name('attachment');
+            Route::get('/{id}', [$controller, 'showLeave'])->whereNumber('id')->name('show');
+            Route::post('/{id}/approve', [$controller, 'approveLeave'])->whereNumber('id')->name('approve');
+            Route::post('/{id}/reject', [$controller, 'rejectLeave'])->whereNumber('id')->name('reject');
+            Route::post('/{id}/ask-reason', [$controller, 'askReasonLeave'])->whereNumber('id')->name('ask-reason');
+        });
+    }
 
-    // Feature 7 · คำขอแก้เวลา อนุมัติ 3 ขั้น Lead ของทีม → HR / Admin → Super admin (ผู้ใช้สั่ง 24 ธ.ค. 2569)
-    // Super admin ตัดสินขั้น 3 ผ่าน /approvals/time_correction · ผู้ตัดสินของแต่ละขั้นตรวจใน ApprovalService (TimeCorrectionFlow)
-    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD'])->prefix('approvals/time-corrections')->name('approvals.time-corrections.')->group(function () {
+    // Feature 7 · คำขอแก้เวลา สำหรับผู้อนุมัติตาม APPROVAL_FLOW ค่าเริ่มต้น Lead ของทีม → HR / Admin → Super admin (ผู้ใช้สั่ง 24 ธ.ค. 2569)
+    // Super admin ใช้ /approvals/time_correction ได้ด้วย · ผู้ตัดสินของแต่ละขั้นตรวจใน ApprovalService
+    Route::middleware(['auth:sanctum', 'account.active', 'approver:time_correction'])->prefix('approvals/time-corrections')->name('approvals.time-corrections.')->group(function () {
         Route::get('/', [TimeCorrectionApprovalController::class, 'index'])->name('index');
         Route::get('/attachments/{attachment}', [TimeCorrectionApprovalController::class, 'attachment'])->whereNumber('attachment')->name('attachment');
         Route::get('/{id}', [TimeCorrectionApprovalController::class, 'showCorrection'])->whereNumber('id')->name('show');
@@ -330,12 +338,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/asset-requests/{id}/cancel', [AssetRequestController::class, 'cancel'])->whereNumber('id')->name('asset-requests.cancel');
     });
 
-    // Feature 10 · ทะเบียนทรัพย์สินและการอนุมัติคำขอ: HR, Admin (บริษัทตน) และ Super admin (test-plan A2, R9)
+    // Feature 10 · ทะเบียนทรัพย์สิน: HR, Admin (บริษัทตน) และ Super admin (test-plan R9)
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
         Route::get('/assets', [AssetController::class, 'index'])->name('assets.index');
         Route::post('/assets', [AssetController::class, 'store'])->name('assets.store');
         Route::patch('/assets/{asset}', [AssetController::class, 'update'])->whereNumber('asset')->name('assets.update');
         Route::delete('/assets/{asset}', [AssetController::class, 'destroy'])->whereNumber('asset')->name('assets.destroy');
+    });
+
+    // Feature 10 · การอนุมัติคำขอทรัพย์สิน: ผู้อนุมัติตาม APPROVAL_FLOW ค่าเริ่มต้น HR, Admin (บริษัทตน) และ Super admin (test-plan A2)
+    Route::middleware(['auth:sanctum', 'account.active', 'approver:asset'])->group(function () {
         Route::get('/asset-requests', [AssetRequestController::class, 'index'])->name('asset-requests.index');
         Route::post('/approvals/asset/{id}/approve', [AssetRequestController::class, 'approve'])->whereNumber('id')->name('approvals.asset.approve');
         Route::post('/approvals/asset/{id}/reject', [AssetRequestController::class, 'reject'])->whereNumber('id')->name('approvals.asset.reject');
@@ -370,6 +382,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     // Feature 14 · ตั้งค่าระบบและประวัติระบบ: Super admin เท่านั้น
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->group(function () {
+        // ลำดับขั้นอนุมัติของคำขอแต่ละประเภท ใช้ชุดเดียวกันทุกบริษัท (25 ธ.ค. 2569 · test-plan AF1, AF2)
+        Route::get('/approval-flows', [ApprovalFlowController::class, 'index'])->name('approval-flows.index');
+        Route::put('/approval-flows', [ApprovalFlowController::class, 'update'])->name('approval-flows.update');
         Route::get('/system-settings', [SystemSettingController::class, 'index'])->name('system-settings.index');
         Route::put('/system-settings/{company}', [SystemSettingController::class, 'update'])
             ->whereNumber('company')->name('system-settings.update');

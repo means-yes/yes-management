@@ -5,6 +5,7 @@ namespace App\Http\Resources\Attendance;
 use App\Models\ApprovalLog;
 use App\Models\Attachment;
 use App\Models\Attendance;
+use App\Support\Approvals\ApprovalSteps;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -28,7 +29,9 @@ class EarlyLeaveRequestResource extends JsonResource
             'attachments' => $this->whenLoaded('attachments', fn () => $this->attachments
                 ->map(fn (Attachment $a) => ['id' => $a->id, 'name' => $a->original_name])->all()),
             'status' => $this->status,
+            'approval' => ApprovalSteps::present($this->resource, $request->user()),
             'can_edit' => $this->resource->canBeEdited(),
+            'can_cancel' => $this->resource->canBeEdited(),
             'edited_at' => $this->edited_at?->toIso8601String(),
             'approver_id' => $this->approver_id,
             'approver_comment' => ApprovalLog::latestComment(ApprovalLog::TYPE_EARLY_LEAVE, $this->id),

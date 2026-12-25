@@ -2,16 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasApprovalSteps;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * ER: ASSET_REQUEST (Feature 10) · อนุมัติได้โดย HR, Admin และ Super admin (test-plan A2)
+ * ER: ASSET_REQUEST (Feature 10) · ผู้อนุมัติตาม APPROVAL_FLOW ค่าเริ่มต้น HR, Admin และ Super admin (test-plan A2)
  * ประเภทในฐานข้อมูลใช้ค่าตาม ER (change) ส่วน API ใช้ชื่อตามหน้าจอ (replace) แปลงที่ API_TYPES ที่เดียว
  */
 class AssetRequest extends Model
 {
+    use HasApprovalSteps;
+
     public const BORROW = 'borrow';
 
     public const RETURN = 'return';

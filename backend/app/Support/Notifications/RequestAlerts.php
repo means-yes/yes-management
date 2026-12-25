@@ -9,16 +9,12 @@ use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\NotificationSetting;
 use App\Models\ResignationRequest;
-use App\Models\Role;
 use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Notifications\ResignationRequestedNotification;
-use App\Support\Approvals\InternLeaveFlow;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\Approvals\RecentlyApproved;
-use App\Support\Approvals\TimeCorrectionFlow;
-use App\Support\RoleCatalog;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -52,9 +48,8 @@ class RequestAlerts
     {
         self::later(function () use ($type, $id, $action) {
             $request = self::MODELS[$type]::query()->find($id);
-            // อนุมัติขั้นต้นของใบลา Intern หรือคำขอแก้เวลาแล้ว คำขอยังไม่จบ จึงแจ้งผู้อนุมัติขั้นถัดไปแทนการแจ้งผล
-            $isMultiStep = $request instanceof LeaveRequest || $request instanceof TimeCorrection;
-            if ($action === ApprovalLog::APPROVE && $isMultiStep && $request->status === $request::PENDING) {
+            // อนุมัติขั้นที่ยังไม่ใช่ขั้นสุดท้าย คำขอยังไม่จบ จึงแจ้งผู้อนุมัติขั้นถัดไปแทนการแจ้งผล
+            if ($action === ApprovalLog::APPROVE && $request?->status === 'pending') {
                 self::notifyApprovers($type, $id);
             } elseif ($request !== null) {
                 self::notifyResult($type, $request, $action);
@@ -77,10 +72,10 @@ class RequestAlerts
         }
 
         $roles = NotificationSetting::rule($companyId, NotificationSetting::PENDING_APPROVAL)->recipient_roles;
+        // ผู้ที่ตัดสินขั้นปัจจุบันได้จริง · บทบาทในกติกาแจ้งเตือนทำได้เพียงลดผู้รับ
         // ผู้ยื่นไม่ต้องได้รับแจ้งคำขอของตนเอง · คำขอลาออกยึดผู้ยื่นแทนพนักงาน (HR ยื่นให้)
-        $users = self::approvers($type, $request, $employee, $companyId, $roles)
-            ->reject(fn (User $u) => $u->employee_id === $employee->id
-                || ($request instanceof ResignationRequest && $u->id === $request->requested_by));
+        $users = ApprovalSteps::approversOf($request, $roles)
+            ->reject(fn (User $u) => $request instanceof ResignationRequest && $u->id === $request->requested_by);
 
         $label = self::LABELS[$type];
         $isResignation = $type === ApprovalLog::TYPE_RESIGNATION;
@@ -98,40 +93,6 @@ class RequestAlerts
 
         Notifier::send(NotificationSetting::PENDING_APPROVAL, $companyId, $users, $message,
             $isResignation ? fn () => new ResignationRequestedNotification($request) : null);
-    }
-
-    /**
-     * ผู้ที่ตัดสินคำขอนี้ได้จริงตามกติกาอนุมัติ · บทบาทในกติกาแจ้งเตือนทำได้เพียงลดผู้รับ
-     *
-     * @param  list<string>  $roles
-     * @return Collection<int, User>
-     */
-    private static function approvers(string $type, Model $request, Employee $employee, int $companyId, array $roles): Collection
-    {
-        $step = match (true) {
-            $request instanceof LeaveRequest => InternLeaveFlow::currentStep($request),
-            $request instanceof TimeCorrection => TimeCorrectionFlow::currentStep($request),
-            default => null,
-        };
-        if ($step === LeaveRequest::STEP_LEAD) {
-            // หัวหน้าทีมมี role ใดก็ได้ จึงเทียบกับตัวเลือก "Lead" ของกติกา
-            return in_array(Role::LEAD, $roles, true)
-                ? Notifier::usable()->where('employee_id', InternLeaveFlow::teamLeadIdOf($employee))->get()
-                : collect();
-        }
-
-        $targetRole = $employee->user?->roleCode();
-        $canDecide = match (true) {
-            // ขั้น 2 ของคำขอแก้เวลาเป็นของ HR และ Admin เท่านั้น (Super admin ตัดสินขั้น 3)
-            $request instanceof TimeCorrection && $step === TimeCorrection::STEP_HR => [Role::ADMIN, Role::HR],
-            $request instanceof LeaveRequest && $step === LeaveRequest::STEP_HR,
-            $type === ApprovalLog::TYPE_ASSET => [Role::SUPER_ADMIN, Role::ADMIN, Role::HR],
-            // HR และ Admin ตัดสินคำขอออกก่อนเวลาได้เฉพาะ role ทั่วไป (EarlyLeaveService::ensureCanDecide)
-            $type === ApprovalLog::TYPE_EARLY_LEAVE && ($targetRole === null || in_array($targetRole, RoleCatalog::GENERAL_ROLES, true)) => [Role::SUPER_ADMIN, Role::ADMIN, Role::HR],
-            default => [Role::SUPER_ADMIN],
-        };
-
-        return Notifier::usersWithRoles($companyId, array_values(array_intersect($canDecide, $roles)));
     }
 
     private static function notifyResult(string $type, Model $request, string $action): void

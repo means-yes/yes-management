@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\ApprovalFlow;
 use App\Models\Company;
 use App\Models\LeaveType;
 use App\Models\SystemSetting;
@@ -44,8 +45,25 @@ class SettingsSeeder extends Seeder
         'wifi_alert_from' => '07:00:00',
     ];
 
+    /**
+     * ลำดับขั้นอนุมัติเริ่มต้น เท่ากับกติกาก่อนตั้งค่าได้ (25 ธ.ค. 2569 · ADR-0009) · ใช้ร่วมกันทุกบริษัท
+     * migration create_approval_flows_table ใส่ค่าชุดนี้ให้เซิร์ฟเวอร์ที่ไม่ได้รัน seeder
+     */
+    public const APPROVAL_FLOW_DEFAULTS = [
+        'leave' => [['SA']],
+        'intern_leave' => [['LEAD'], ['HR', 'ADMIN', 'SA']],
+        'time_correction' => [['LEAD'], ['HR', 'ADMIN'], ['SA']],
+        'early_leave' => [['HR', 'ADMIN', 'SA']],
+        'asset' => [['HR', 'ADMIN', 'SA']],
+        'resignation' => [['SA']],
+    ];
+
     public function run(): void
     {
+        foreach (self::APPROVAL_FLOW_DEFAULTS as $type => $steps) {
+            ApprovalFlow::firstOrCreate(['request_type' => $type], ['steps' => $steps]);
+        }
+
         foreach (Company::all() as $company) {
             $setting = SystemSetting::firstOrCreate(['company_id' => $company->id], self::RULE_DEFAULTS);
             // เติมเฉพาะช่องที่ยังว่าง จึงไม่ทับค่าที่ Super admin แก้ไว้

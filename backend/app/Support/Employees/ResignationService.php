@@ -7,16 +7,17 @@ use App\Models\ApprovalLog;
 use App\Models\Employee;
 use App\Models\ResignationRequest;
 use App\Models\User;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\AuditTrail;
 use App\Support\Notifications\RequestAlerts;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
- * คำขอลาออกที่ต้องให้ Super admin (CEO) อนุมัติก่อนมีผล (Feature 3 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569 · test-plan RS1–RS6)
+ * คำขอลาออกที่ต้องอนุมัติก่อนมีผล (Feature 3 · ผู้ใช้ยืนยันกติกา 18 ธ.ค. 2569 · test-plan RS1–RS6)
  * - HR, Admin, Super admin ยื่น (สิทธิ์ตามหน้าจัดการพนักงาน) · ระหว่างรออนุมัติพนักงานยังทำงานและใช้บัญชีได้ตามปกติ
  * - พนักงาน 1 คนมีคำขอที่ยังเปิดอยู่ได้ 1 รายการ (รออนุมัติ หรืออนุมัติแล้วแต่ยังไม่ถึงวันที่มีผล)
- * - อนุมัติได้เฉพาะ Super admin (route) แม้ Super admin เป็นผู้ยื่นเอง · ปฏิเสธต้องมีเหตุผล และข้อมูลพนักงานไม่เปลี่ยน
+ * - ผู้อนุมัติและลำดับขั้นตาม APPROVAL_FLOW (ค่าเริ่มต้น Super admin) · ผู้ยื่นอนุมัติคำขอที่ตนยื่นไม่ได้ ยกเว้น Super admin · ปฏิเสธต้องมีเหตุผล และข้อมูลพนักงานไม่เปลี่ยน
  * - อนุมัติแล้ว บัญชีใช้ได้ถึงวันที่มีผล 23:59:59 แล้วระบบบันทึกลาออกจริง (resignations:complete ทุกนาที)
  *   ถ้าวันที่มีผลผ่านไปแล้วตอนอนุมัติ บันทึกลาออกทันที
  */
@@ -48,6 +49,7 @@ class ResignationService
                 'status' => ResignationRequest::PENDING,
                 'requested_by' => $actor->id,
             ]);
+            ApprovalSteps::start($row);
 
             AuditTrail::record($actor, AuditTrail::CREATE, 'RESIGNATION_REQUEST', $row->id, null,
                 ['employee_code' => $employee->employee_code, 'end_date' => $data['end_date'], 'end_reason' => $data['end_reason'], 'status' => ResignationRequest::PENDING],
@@ -56,7 +58,7 @@ class ResignationService
             return $row;
         });
 
-        // แจ้ง Super admin ทุกคนทางอีเมล (ผ่าน queue หลัง commit) ยกเว้นผู้ยื่นเอง
+        // แจ้งผู้อนุมัติขั้นแรกทุกคนทางอีเมล (ผ่าน queue หลัง commit) ยกเว้นผู้ยื่นเอง
         RequestAlerts::submitted(ApprovalLog::TYPE_RESIGNATION, $row->id);
 
         return $row;
@@ -68,17 +70,20 @@ class ResignationService
             /** @var ResignationRequest $locked */
             $locked = ResignationRequest::with('employee')->lockForUpdate()->findOrFail($request->id);
 
-            if ($locked->employee_id === $actor->employee_id) {
-                throw new ApiException(403, 'CANNOT_DECIDE_SELF', 'ไม่สามารถอนุมัติหรือปฏิเสธคำขอของตนเองได้');
-            }
+            ApprovalSteps::ensureNotOwn($locked, $actor);
             if ($locked->status !== ResignationRequest::PENDING) {
                 throw new ApiException(409, 'REQUEST_ALREADY_DECIDED', 'คำขอนี้ได้รับการพิจารณาแล้ว');
             }
+            ApprovalSteps::ensureCurrentApprover($locked, $actor);
 
-            $locked->update([
-                'status' => $action === ApprovalLog::APPROVE ? ResignationRequest::APPROVED : ResignationRequest::REJECTED,
-                'approver_id' => $actor->id,
-            ]);
+            // อนุมัติขั้นที่ยังไม่ใช่ขั้นสุดท้าย คำขอยังรออนุมัติขั้นถัดไป
+            if ($action !== ApprovalLog::APPROVE || ApprovalSteps::pass($locked, $actor)) {
+                $locked->fill([
+                    'status' => $action === ApprovalLog::APPROVE ? ResignationRequest::APPROVED : ResignationRequest::REJECTED,
+                    'approver_id' => $actor->id,
+                ]);
+            }
+            $locked->save();
 
             ApprovalLog::create([
                 'actor_id' => $actor->id,

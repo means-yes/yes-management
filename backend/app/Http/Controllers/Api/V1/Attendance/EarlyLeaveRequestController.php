@@ -8,6 +8,7 @@ use App\Http\Resources\Attendance\EarlyLeaveRequestResource;
 use App\Models\ApprovalLog;
 use App\Models\Attachment;
 use App\Models\EarlyLeaveRequest;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\AttachmentFiles;
 use App\Support\Attendance\CorrectionEvidence;
 use App\Support\Attendance\EarlyLeaveService;
@@ -21,7 +22,7 @@ use Illuminate\Validation\Rule;
 /**
  * คำขอออกก่อนเวลา (Feature 4 · ผู้ดูแลโครงการตัดสิน 16 ธ.ค. 2569)
  * - ทุก role ยื่น ดู แก้ไข และยกเลิกคำขอของตนเอง (index, store, edit, destroy)
- * - HR, Admin, Super admin ดูและตัดสินคำขอของพนักงานที่มองเห็น (approvals, attachment, approve, reject · ตรวจ role ที่ route)
+ * - ผู้อนุมัติตาม APPROVAL_FLOW ดูและตัดสินคำขอของพนักงานที่มองเห็น (approvals, attachment, approve, reject · middleware approver)
  */
 class EarlyLeaveRequestController extends Controller
 {
@@ -106,8 +107,7 @@ class EarlyLeaveRequestController extends Controller
         ]);
         $status = $data['status'] ?? 'pending';
 
-        $rows = EarlyLeaveRequest::query()
-            ->visibleTo($request->user())
+        $rows = $this->approvable($request)
             ->with(self::RELATIONS)
             ->when($status !== 'all', fn (Builder $q) => $q->where('status', $status))
             ->when(isset($data['company_id']), fn (Builder $q) => $q->whereHas('employee.org', fn (Builder $o) => $o->where('company_id', $data['company_id'])))
@@ -116,7 +116,7 @@ class EarlyLeaveRequestController extends Controller
             ->orderBy('work_date')->orderBy('id')
             ->get();
 
-        $pending = EarlyLeaveRequest::query()->visibleTo($request->user())->where('status', EarlyLeaveRequest::PENDING)->count();
+        $pending = $this->approvable($request)->where('status', EarlyLeaveRequest::PENDING)->count();
 
         return [
             'data' => EarlyLeaveRequestResource::collection($rows)->resolve($request),
@@ -124,10 +124,15 @@ class EarlyLeaveRequestController extends Controller
         ];
     }
 
+    private function approvable(Request $request): Builder
+    {
+        return ApprovalSteps::inbox(ApprovalLog::TYPE_EARLY_LEAVE, $request->user());
+    }
+
     /** รูปประกอบคำขอสำหรับผู้อนุมัติ · เฉพาะรูปของคำขอออกก่อนเวลาที่มองเห็น ไฟล์ของคำขออื่นตอบ 404 */
     public function attachment(Request $request, int $attachment): Response
     {
-        $file = Attachment::whereHas('earlyLeaveRequest', fn (Builder $q) => $q->visibleTo($request->user()))->find($attachment)
+        $file = Attachment::whereIn('early_leave_request_id', $this->approvable($request)->select('id'))->find($attachment)
             ?? throw new ApiException(404, 'REQUEST_NOT_FOUND', 'ไม่พบคำขอที่ต้องการ');
 
         return AttachmentFiles::response($file);
@@ -155,7 +160,7 @@ class EarlyLeaveRequestController extends Controller
             throw new ApiException(422, 'VALIDATION_FAILED', 'ข้อมูลที่กรอกไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', ['comment' => ['กรุณาระบุความเห็น']]);
         }
 
-        $target = EarlyLeaveRequest::query()->visibleTo($request->user())->find($id);
+        $target = $this->approvable($request)->find($id);
         if ($target === null) {
             throw new ApiException(404, 'REQUEST_NOT_FOUND', 'ไม่พบคำขอที่ต้องการ');
         }

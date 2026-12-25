@@ -11,7 +11,7 @@ use App\Models\LeaveRequest;
 use App\Models\LeaveType;
 use App\Models\SystemSetting;
 use App\Models\Team;
-use App\Support\Approvals\InternLeaveFlow;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\AttachmentFiles;
 use App\Support\Attendance\AttendanceRecorder;
 use App\Support\LeaveQuota\QuotaManager;
@@ -228,9 +228,10 @@ class LeaveService
                 'period_change_reason' => $replaced !== null ? trim((string) ($data['period_change_reason'] ?? '')) : null,
                 'reason' => trim($data['reason']),
                 'status' => LeaveRequest::PENDING,
-                // ใบลาของ Intern อนุมัติ 2 ขั้น (Lead ของทีม → HR) · ใบลาทั่วไปเป็น NULL (Super admin อนุมัติขั้นเดียว)
-                'approval_step' => $employee->isIntern() ? InternLeaveFlow::initialStep($employee) : null,
+                // มีค่าเฉพาะใบลาของ Intern (ApprovalSteps::start ตั้งขั้นจริงต่อจากนี้) · ใบลาทั่วไปเป็น NULL เสมอ
+                'approval_step' => $employee->isIntern() ? LeaveRequest::STEP_LEAD : null,
             ]);
+            ApprovalSteps::start($leave);
             RequestAlerts::submitted(ApprovalLog::TYPE_LEAVE, $leave->id);
 
             return $leave;

@@ -215,9 +215,9 @@ const EarlyLeaveRequestsSection = forwardRef(function EarlyLeaveRequestsSection(
           ]}
           onClose={closeDetail}
           actions={
-            detailTarget.can_edit || detailTarget.status === 'pending' ? (
+            detailTarget.can_edit || detailTarget.can_cancel ? (
               <>
-                {detailTarget.status === 'pending' && (
+                {detailTarget.can_cancel && (
                   <button
                     type="button"
                     className="btn btn-danger apr-touch-btn"

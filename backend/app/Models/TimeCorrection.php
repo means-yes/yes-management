@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasApprovalSteps;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** ER: TIME_CORRECTION · Feature 4 ยื่นคำขอ ส่วนการอนุมัติ 3 ขั้น (TimeCorrectionFlow) อยู่ใน Feature 7 */
+/** ER: TIME_CORRECTION · Feature 4 ยื่นคำขอ ส่วนการอนุมัติตามลำดับขั้น (ApprovalSteps) อยู่ใน Feature 7 */
 class TimeCorrection extends Model
 {
+    use HasApprovalSteps;
+
     public const PENDING = 'pending';
 
     /** ผู้อนุมัติขอเหตุผลเพิ่ม รอผู้ยื่นแก้เหตุผล (24 ธ.ค. 2569) */
@@ -21,7 +24,7 @@ class TimeCorrection extends Model
     /** สถานะที่คำขอยังไม่จบ */
     public const OPEN_STATUSES = [self::PENDING, self::NEED_REASON];
 
-    /** ขั้นอนุมัติ (24 ธ.ค. 2569): หัวหน้าทีม → HR / Admin → Super admin */
+    /** ชื่อย่อของขั้นอนุมัติที่รออยู่ (ApprovalSteps::keyOf): หัวหน้าทีม · HR / Admin · Super admin */
     public const STEP_LEAD = 'lead';
 
     public const STEP_HR = 'hr';
@@ -48,7 +51,7 @@ class TimeCorrection extends Model
     /** ผู้ยื่นแก้เวลา เหตุผล และรูปเองได้ก่อนอนุมัติขั้นแรก (25 ธ.ค. 2569) · หน้าจอใช้ค่าเดียวกันนี้ (can_edit) */
     public function canBeEdited(): bool
     {
-        return $this->status === self::PENDING && $this->lead_approved_at === null && $this->hr_approved_at === null;
+        return $this->status === self::PENDING && ! $this->hasPassedStep();
     }
 
     /**

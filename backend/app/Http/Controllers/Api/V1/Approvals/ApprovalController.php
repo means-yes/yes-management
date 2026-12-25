@@ -13,8 +13,7 @@ use App\Models\SystemSetting;
 use App\Models\TimeCorrection;
 use App\Models\User;
 use App\Support\Approvals\ApprovalService;
-use App\Support\Approvals\InternLeaveFlow;
-use App\Support\Approvals\TimeCorrectionFlow;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\AttachmentFiles;
 use App\Support\Leave\LeaveService;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,8 +25,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * กล่องรออนุมัติของ Super admin (Feature 7) · ใบลา (Feature 5) และคำขอแก้เวลา (Feature 4)
- * Super admin เห็นคำขอแก้เวลาทุกขั้น แต่ตัดสินได้เฉพาะขั้น 3 · ขั้นของ Lead, HR และ Admin อยู่ที่ TimeCorrectionApprovalController
- * คำขอทรัพย์สิน (HR, Admin, Super admin อนุมัติ) จะเพิ่มเป็น request_type = asset เมื่อทำ Feature 10
+ * Super admin เห็นคำขอทุกขั้น แต่ตัดสินได้เฉพาะขั้นที่ตนเป็นผู้อนุมัติ (APPROVAL_FLOW)
+ * Lead, HR และ Admin ใช้ LeaveApprovalController, InternLeaveApprovalController และ TimeCorrectionApprovalController
  */
 class ApprovalController extends Controller
 {
@@ -38,7 +37,7 @@ class ApprovalController extends Controller
     /** พนักงานของผู้ที่เปิดดู ใช้ตั้ง is_own เพื่อให้หน้าจอซ่อนปุ่มของคำขอตนเอง (ห้ามตัดสินคำขอของตนเอง) */
     protected ?int $viewerEmployeeId = null;
 
-    /** ผู้ที่เปิดดู ใช้ตั้ง can_decide ของใบลา Intern และคำขอแก้เวลาที่อนุมัติหลายขั้น */
+    /** ผู้ที่เปิดดู ใช้ตั้ง can_decide ของขั้นอนุมัติที่คำขอรออยู่ */
     protected ?User $viewer = null;
 
     public function index(Request $request): array
@@ -281,7 +280,7 @@ class ApprovalController extends Controller
     protected function leaveItem(LeaveRequest $leave): array
     {
         $open = in_array($leave->status, [LeaveRequest::PENDING, LeaveRequest::NEED_REASON], true);
-        $step = $open ? InternLeaveFlow::currentStep($leave) : $leave->approval_step;
+        $approval = ApprovalSteps::present($leave, $this->viewer);
 
         return [
             'type' => ApprovalLog::TYPE_LEAVE,
@@ -289,14 +288,14 @@ class ApprovalController extends Controller
             'employee' => $this->employee($leave->employee),
             'status' => $leave->status,
             'is_open' => $open,
-            // ใบลา Intern อนุมัติ 2 ขั้น (21 ธ.ค. 2569) · approval_step = lead / hr (null = ใบลาทั่วไปที่ Super admin อนุมัติขั้นเดียว)
-            // can_decide = ผู้เปิดดูกดอนุมัติ ปฏิเสธ หรือขอเหตุผลได้ตอนนี้ · ใบลาทั่วไปเป็น true เมื่อยังเปิดอยู่ (route จำกัดเฉพาะ Super admin)
+            // approval_step = ชื่อย่อขั้นของใบลา Intern (null = ใบลาทั่วไป) · approval = ขั้นที่รออยู่ตาม APPROVAL_FLOW ของทุกใบ
+            // can_decide = ผู้เปิดดูกดอนุมัติ ปฏิเสธ หรือขอเหตุผลได้ตอนนี้
             'is_intern_flow' => $leave->approval_step !== null,
-            'approval_step' => $step,
+            'approval_step' => $open && $leave->approval_step !== null ? ApprovalSteps::keyOf($approval['approvers']) : $leave->approval_step,
+            'approval' => $approval,
             'lead_approved_at' => $leave->lead_approved_at?->toIso8601String(),
             'lead_approver' => $leave->leadApprover?->employee?->labelName() ?? $leave->leadApprover?->email,
-            'can_decide' => $open && ! ($leave->employee_id === $this->viewerEmployeeId)
-                && ($leave->approval_step === null || ($this->viewer !== null && InternLeaveFlow::canDecide($leave, $this->viewer))),
+            'can_decide' => $approval['can_decide'],
             'submitted_at' => $leave->created_at?->toIso8601String(),
             // เวลาที่ผู้ยื่นแก้ไขหรือแนบไฟล์ล่าสุด (25 ธ.ค. 2569)
             'edited_at' => $leave->edited_at?->toIso8601String(),
@@ -325,6 +324,7 @@ class ApprovalController extends Controller
     {
         $attendance = $correction->attendance;
         $open = in_array($correction->status, TimeCorrection::OPEN_STATUSES, true);
+        $approval = ApprovalSteps::present($correction, $this->viewer);
 
         return [
             'type' => ApprovalLog::TYPE_TIME_CORRECTION,
@@ -332,14 +332,14 @@ class ApprovalController extends Controller
             'employee' => $this->employee($attendance->employee),
             'status' => $correction->status,
             'is_open' => $open,
-            // อนุมัติ 3 ขั้น (24 ธ.ค. 2569) · approval_step = lead / hr / sa · can_decide = ผู้เปิดดูตัดสินได้ตอนนี้
-            'approval_step' => $open ? TimeCorrectionFlow::currentStep($correction) : $correction->approval_step,
+            // approval_step = ชื่อย่อขั้น lead / hr / sa · approval = ขั้นที่รออยู่ตาม APPROVAL_FLOW · can_decide = ผู้เปิดดูตัดสินได้ตอนนี้
+            'approval_step' => $open ? ApprovalSteps::keyOf($approval['approvers']) : $correction->approval_step,
+            'approval' => $approval,
             'lead_approver' => $correction->leadApprover?->employee?->labelName() ?? $correction->leadApprover?->email,
             'lead_approved_at' => $correction->lead_approved_at?->toIso8601String(),
             'hr_approver' => $correction->hrApprover?->employee?->labelName() ?? $correction->hrApprover?->email,
             'hr_approved_at' => $correction->hr_approved_at?->toIso8601String(),
-            'can_decide' => $open && $attendance->employee_id !== $this->viewerEmployeeId
-                && $this->viewer !== null && TimeCorrectionFlow::canDecide($correction, $this->viewer),
+            'can_decide' => $approval['can_decide'],
             'submitted_at' => $correction->created_at?->toIso8601String(),
             'edited_at' => $correction->edited_at?->toIso8601String(),
             'deadline' => ApprovalService::deadline($attendance->work_date, $attendance->employee->org?->company_id),

@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\V1\Assets;
 
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
+use App\Models\ApprovalLog;
 use App\Models\AssetRequest;
 use App\Models\Company;
 use App\Models\User;
+use App\Support\Approvals\ApprovalSteps;
 use App\Support\Assets\AssetPresenter;
 use App\Support\Assets\AssetService;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,7 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * คำขอทรัพย์สิน (Feature 10) · ทุกคนยื่นคำขอ · HR, Admin (บริษัทตน) และ Super admin อนุมัติ (test-plan A2, R9)
+ * คำขอทรัพย์สิน (Feature 10) · ทุกคนยื่นคำขอ · ผู้อนุมัติตาม APPROVAL_FLOW ค่าเริ่มต้น HR, Admin (บริษัทตน) และ Super admin (test-plan A2, R9)
  * ห้ามตัดสินคำขอของตนเอง เช่นเดียวกับ Feature 7
  */
 class AssetRequestController extends Controller
@@ -93,7 +95,7 @@ class AssetRequestController extends Controller
         }
         $status = $data['status'] ?? AssetRequest::PENDING;
 
-        $items = AssetRequest::query()->visibleTo($actor)->with(AssetPresenter::REQUEST_RELATIONS)
+        $items = ApprovalSteps::inbox(ApprovalLog::TYPE_ASSET, $actor)->with(AssetPresenter::REQUEST_RELATIONS)
             ->when($companyId !== null, fn (Builder $q) => $q->whereHas('asset', fn (Builder $a) => $a->where('company_id', $companyId)))
             ->when($status !== 'all', fn (Builder $q) => $q->where('status', $status))
             // คำขอที่รออนุมัติเรียงจากที่ยื่นก่อน ส่วนที่ตัดสินแล้วเรียงจากล่าสุด
@@ -102,7 +104,7 @@ class AssetRequestController extends Controller
             ->get();
 
         return [
-            'data' => $items->map(fn (AssetRequest $r) => AssetPresenter::request($r, $actor->employee_id))->all(),
+            'data' => $items->map(fn (AssetRequest $r) => AssetPresenter::request($r, $actor->employee_id, viewer: $actor))->all(),
             'meta' => ['total' => $items->count(), 'pending' => $items->where('status', AssetRequest::PENDING)->count()],
         ];
     }
@@ -141,7 +143,7 @@ class AssetRequestController extends Controller
     /** คำขอของบริษัทอื่นตอบ 404 (test-plan R9) */
     private function find(User $actor, int $id): AssetRequest
     {
-        $record = AssetRequest::query()->visibleTo($actor)->find($id);
+        $record = ApprovalSteps::inbox(ApprovalLog::TYPE_ASSET, $actor)->find($id);
         if ($record === null) {
             throw new ApiException(404, 'REQUEST_NOT_FOUND', 'ไม่พบคำขอทรัพย์สินที่ต้องการ');
         }
@@ -151,6 +153,6 @@ class AssetRequestController extends Controller
 
     private function present(Request $request, AssetRequest $record): array
     {
-        return AssetPresenter::request($record->fresh(AssetPresenter::REQUEST_RELATIONS), $request->user()->employee_id);
+        return AssetPresenter::request($record->fresh(AssetPresenter::REQUEST_RELATIONS), $request->user()->employee_id, viewer: $request->user());
     }
 }

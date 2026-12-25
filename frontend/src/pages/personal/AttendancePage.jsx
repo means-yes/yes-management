@@ -28,6 +28,7 @@ import {
   Toast,
 } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import { waitingApprovalText } from '../../utils/approvalStep.js'
 import { timeCorrectionParts } from '../../utils/timeCorrectionDisplay.js'
 import { formatDate, formatDateTime } from '../attendanceFormat.js'
 import '../admin/approvals.css'
@@ -36,12 +37,15 @@ import '../admin/attendance.css'
 // ชื่อสถานะคำขออ่านจาก i18n attendance.correctionStatus.<status>
 const CORRECTION_VARIANTS = { pending: 'warning', need_reason: 'info', approved: 'success', rejected: 'danger' }
 
-/** สถานะคำขอแก้เวลา · ระหว่างรออนุมัติบอกขั้นที่รออยู่ (หัวหน้าทีม → HR → CEO · 24 ธ.ค. 2569) */
+/** สถานะคำขอแก้เวลา · ระหว่างรออนุมัติบอกผู้อนุมัติของขั้นที่รออยู่ (24 ธ.ค. 2569) */
 function CorrectionStatus({ row }) {
   const { t } = useLang()
   const status = CORRECTION_VARIANTS[row.status] ? row.status : 'pending'
-  const key = status === 'pending' && row.approval_step ? `pending_${row.approval_step}` : status
-  return <StatusBadge variant={CORRECTION_VARIANTS[status]} label={t(`attendance.correctionStatus.${key}`)} />
+  const label =
+    status === 'pending' && row.approval?.approvers
+      ? waitingApprovalText(row.approval.approvers, t)
+      : t(`attendance.correctionStatus.${status}`)
+  return <StatusBadge variant={CORRECTION_VARIANTS[status]} label={label} />
 }
 
 /** เวลาเดิมและเวลาที่ขอแก้ ในชื่อช่องที่ใช้ร่วมกับหน้ารออนุมัติของผู้ดูแล (25 ธ.ค. 2569) */
