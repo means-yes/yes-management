@@ -26,6 +26,9 @@ const LIVE_POSITION_MAX_AGE_MS = 30000
 const LIVE_POSITION_MAX_ACCURACY_M = 50
 // รหัสหลัง toMappedError ของ OUTSIDE_NETWORK จาก Backend
 const WIFI_ERROR_CODE = 'INVALID_OFFICE_IP'
+// ต้องนานกว่า keepalive_timeout ของ NGINX (5 วินาที) ให้การเชื่อมต่อเดิมบน 4G/5G ถูกปิดก่อน รอบถัดไปจึงต่อใหม่ผ่าน Wi-Fi
+// ถ้าสั้นกว่า การตรวจซ้ำจะยืดอายุการเชื่อมต่อเดิมและได้ IP เดิมตลอด
+const WIFI_RECHECK_MS = 10000
 
 /** 'HH:MM' หรือ 'HH:MM:SS' → วินาทีนับจากเที่ยงคืน · ใช้เทียบกับนาฬิกาเซิร์ฟเวอร์เพื่อเปิดปิดปุ่มตามกติกาบริษัท */
 function toSeconds(time) {
@@ -148,10 +151,16 @@ export default function CheckInCard({
     networkCheckLocations.every((loc) => loc.ip_match === false)
   // เช็คอินไม่ผ่านเพราะ Wi-Fi: ใช้ปุ่มทางลัดและ popup แทนกล่องแจ้งปัญหาสีแดง (ผู้ใช้สั่ง 24 ธ.ค. 2569)
   const wifiBlocked = needsNetworkCheck && actionError?.code === WIFI_ERROR_CODE
-  const recheckNetwork = useCallback(async () => {
-    setCheckingNetwork(true)
+  // ลำดับคำขอตรวจ Wi-Fi: คำขอเก่าที่ค้างบนเครือข่ายเดิมอาจตอบช้ากว่าคำขอใหม่ จึงไม่ให้ผลเก่าทับผลใหม่
+  const networkSeqRef = useRef({ sent: 0, applied: 0 })
+  // silent = ตรวจอัตโนมัติ ไม่เปลี่ยนข้อความบนปุ่ม "ตรวจอีกครั้ง"
+  const recheckNetwork = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++networkSeqRef.current.sent
+    if (!silent) setCheckingNetwork(true)
     try {
       const list = await getCheckinNetworkStatus()
+      if (seq < networkSeqRef.current.applied) return
+      networkSeqRef.current.applied = seq
       setNetworkLocations({ base: locations, list })
       // ต่อ Wi-Fi บริษัทแล้ว: ล้าง error Wi-Fi จากการกดเช็คอินครั้งก่อนและปิด popup
       if (!list.every((loc) => loc.ip_match === false)) {
@@ -161,15 +170,31 @@ export default function CheckInCard({
     } catch {
       // ตรวจไม่สำเร็จ (เช่น ยังไม่มีเน็ต) คงผลเดิมไว้ ผู้ใช้กดตรวจอีกครั้งได้
     } finally {
-      setCheckingNetwork(false)
+      if (!silent) setCheckingNetwork(false)
     }
   }, [locations])
   useEffect(() => {
     if (!needsNetworkCheck) return undefined
-    // เปลี่ยน Wi-Fi แล้วเครื่องมักหลุดและกลับมาออนไลน์ ตรวจใหม่ให้อัตโนมัติ
-    window.addEventListener('online', recheckNetwork)
-    return () => window.removeEventListener('online', recheckNetwork)
+    // ตรวจใหม่เมื่อเครื่องกลับมาออนไลน์ และเมื่อกลับเข้าแอป (เช่น ออกไปต่อ Wi-Fi ในหน้าตั้งค่าของเครื่อง · 25 ธ.ค. 2569)
+    const recheck = () => {
+      if (document.visibilityState === 'visible') recheckNetwork({ silent: true })
+    }
+    window.addEventListener('online', recheck)
+    document.addEventListener('visibilitychange', recheck)
+    return () => {
+      window.removeEventListener('online', recheck)
+      document.removeEventListener('visibilitychange', recheck)
+    }
   }, [needsNetworkCheck, recheckNetwork])
+  // ระหว่างมีแจ้งเตือน ตรวจซ้ำเป็นระยะ: สลับจาก 4G/5G เป็น Wi-Fi โดยไม่ออกจากแอปไม่เกิด event ใดเลย (25 ธ.ค. 2569)
+  const wifiAlerting = offCompanyWifi || wifiBlocked
+  useEffect(() => {
+    if (!wifiAlerting) return undefined
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') recheckNetwork({ silent: true })
+    }, WIFI_RECHECK_MS)
+    return () => clearInterval(timer)
+  }, [wifiAlerting, recheckNetwork])
 
   const [gpsState, setGpsState] = useState(() => ({
     status: needsGpsCheck ? 'checking' : 'idle',
@@ -1009,7 +1034,7 @@ export default function CheckInCard({
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={recheckNetwork}
+                onClick={() => recheckNetwork()}
                 disabled={checkingNetwork}
               >
                 {checkingNetwork ? t('checkInCard.wifiRechecking') : t('checkInCard.wifiRecheck')}
