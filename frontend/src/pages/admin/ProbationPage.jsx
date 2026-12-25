@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import { listCompanies } from "../../api/organization.js";
 import {
   listProbations,
@@ -106,33 +106,15 @@ function formatDateDDMMYYYY(ymd) {
 }
 
 /**
- * หน้าทดลองงาน: สลับดู "พนักงานทดลองงาน" กับ "นักศึกษาฝึกงาน (Intern)" แยกกัน (ผู้ใช้สั่ง 21 ธ.ค. 2569)
- * นักศึกษาฝึกงานไม่มีรอบทดลองงาน จึงไม่ปนกับรายการ PROBATION และไม่มีปุ่มบันทึกผลผ่าน / ไม่ผ่าน
+ * หน้าติดตามช่วงเวลางาน: สลับระหว่าง "พนักงานทดลองงาน" (?view=probation) และ "นักศึกษาฝึกงาน" (?view=internship)
+ * ผ่านเมนูย่อย Dropdown ใน Sidebar (ผู้ใช้สั่ง 25 ธ.ค. 2569)
  */
 export default function ProbationPage() {
-  const { t } = useLang();
-  const [view, setView] = useState("probation");
-  const views = [
-    { id: "probation", label: t("probation.viewProbation") },
-    { id: "internship", label: t("probation.viewInternship") },
-  ];
+  const [searchParams] = useSearchParams();
+  const view = searchParams.get("view") === "internship" ? "internship" : "probation";
 
   return (
     <div className="prb-shell">
-      <div className="prb-view-switch" role="tablist" aria-label={t("probation.viewAria")}>
-        {views.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={view === item.id}
-            className={`prb-tab ${view === item.id ? "prb-tab--active" : ""}`}
-            onClick={() => setView(item.id)}
-          >
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </div>
       {view === "internship" ? <InternshipsPanel /> : <ProbationTab />}
     </div>
   );
@@ -268,14 +250,15 @@ function ProbationTab() {
   const counts = meta.counts;
   const overview = meta.overview;
 
-  const preAlertPinPercent = calcAlertPinPercent(
-    rules.pre_probation_days,
-    rules.pre_probation_alert_days,
-  );
-  const mainAlertPinPercent = calcAlertPinPercent(
-    rules.probation_days,
-    rules.probation_alert_days,
-  );
+  // คำอธิบายแบนเนอร์แบบกระชับ ไม่แสดง 0 หรือ - เมื่อดูทุกบริษัท
+  const alertParts = [
+    kpi.due_soon_pre_probation > 0 && t("probation.alertBannerPrePart", { count: kpi.due_soon_pre_probation }),
+    kpi.due_soon_probation > 0 && t("probation.alertBannerMainPart", { count: kpi.due_soon_probation }),
+  ].filter(Boolean);
+  const alertBannerDescText =
+    alertParts.length > 0
+      ? `${t("probation.alertBannerDescSimple", { total: kpi.due_soon_count })} (${alertParts.join(" · ")})`
+      : t("probation.alertBannerDescSimple", { total: kpi.due_soon_count });
 
   const primaryTabs = useMemo(
     () => [
@@ -553,34 +536,18 @@ function ProbationTab() {
     },
   ];
 
-  // คำนวณ SVG Donut จากค่าที่เซิร์ฟเวอร์ส่งมา
-  const donutTotal =
+  // คำนวณสัดส่วนแถบแนวนอนจากค่าที่เซิร์ฟเวอร์ส่งมา
+  const overviewTotal =
     overview.due_soon +
     overview.in_probation_normal +
     overview.passed +
     overview.failed;
-  const radius = 42;
-  const circumference = 2 * Math.PI * radius;
-  const donutSegments = [
-    {
-      key: "due",
-      value: overview.due_soon,
-      stroke: "var(--chart-audit-delete)",
-    },
-    {
-      key: "normal",
-      value: overview.in_probation_normal,
-      stroke: "var(--chart-audit-update)",
-    },
-    {
-      key: "passed",
-      value: overview.passed,
-      stroke: "var(--chart-audit-create)",
-    },
-    { key: "failed", value: overview.failed, stroke: "var(--color-neutral)" },
+  const propSegments = [
+    { key: "due", value: overview.due_soon, label: t("probation.legendDue"), className: "prb-prop-seg--due" },
+    { key: "normal", value: overview.in_probation_normal, label: t("probation.legendNormal"), className: "prb-prop-seg--normal" },
+    { key: "passed", value: overview.passed, label: t("probation.legendPassed"), className: "prb-prop-seg--passed" },
+    { key: "failed", value: overview.failed, label: t("probation.legendFailed"), className: "prb-prop-seg--failed" },
   ];
-
-  let accumulatedLength = 0;
 
   return (
     <section className="prb-page" aria-label={t("probation.pageAria")}>
@@ -592,7 +559,7 @@ function ProbationTab() {
         closeLabel={t("probation.closeToastAria")}
       />
 
-      {/* 2. Due-Soon Alert Banner */}
+      {/* 2. Due-Soon Alert Banner (กระชับ + ปุ่มกดกรองดูรายชื่อทันที) */}
       {kpi.due_soon_count > 0 ? (
         <div
           className="prb-alert-banner"
@@ -603,20 +570,25 @@ function ProbationTab() {
             <h2 className="prb-alert-banner__title">
               {t("probation.alertBannerTitle")}
             </h2>
-            <p className="prb-alert-banner__desc">
-              {t("probation.alertBannerDesc", {
-                total: kpi.due_soon_count,
-                preAlertDays: rules.pre_probation_alert_days,
-                preCount: kpi.due_soon_pre_probation,
-                mainAlertDays: rules.probation_alert_days,
-                mainCount: kpi.due_soon_probation,
-              })}
-            </p>
+            <p className="prb-alert-banner__desc">{alertBannerDescText}</p>
           </div>
-          <StatusBadge
-            variant="danger"
-            label={t("probation.mustEvaluateBadge", { count: kpi.due_soon_count })}
-          />
+          <div className="prb-alert-banner__actions">
+            <StatusBadge
+              variant="danger"
+              label={t("probation.mustEvaluateBadge", { count: kpi.due_soon_count })}
+            />
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setActiveTab("due_soon");
+                setStage("");
+                setPage(1);
+              }}
+            >
+              {t("probation.viewDueBtn")}
+            </button>
+          </div>
         </div>
       ) : (
         <div
@@ -636,17 +608,33 @@ function ProbationTab() {
         </div>
       )}
 
-      {/* 3. KPI Strip (4 การ์ด) */}
+      {/* 3. KPI Strip (4 การ์ด · กดกรองตารางได้ทันที) */}
       <div className="prb-kpi-grid" aria-label={t("probation.kpiAria")}>
-        <article className="prb-kpi-card">
+        <button
+          type="button"
+          className={`prb-kpi-card prb-kpi-card--btn ${activeTab === "in_probation" && !stage ? "prb-kpi-card--active" : ""}`}
+          onClick={() => {
+            setActiveTab("in_probation");
+            setStage("");
+            setPage(1);
+          }}
+        >
           <span className="prb-kpi-card__label">{t("probation.kpiTotalLabel")}</span>
           <strong className="prb-kpi-card__value prb-kpi-card__value--info">
             {t("probation.personCount", { count: kpi.in_probation_total })}
           </strong>
           <span className="prb-kpi-card__hint">{t("probation.kpiTotalHint")}</span>
-        </article>
+        </button>
 
-        <article className="prb-kpi-card">
+        <button
+          type="button"
+          className={`prb-kpi-card prb-kpi-card--btn ${activeTab === "pre_probation" ? "prb-kpi-card--active" : ""}`}
+          onClick={() => {
+            setActiveTab("pre_probation");
+            setStage("");
+            setPage(1);
+          }}
+        >
           <span className="prb-kpi-card__label">
             {t("probation.kpiPreLabel", { days: rules.pre_probation_days || "-" })}
           </span>
@@ -654,11 +642,21 @@ function ProbationTab() {
             {t("probation.personCount", { count: kpi.pre_probation_count })}
           </strong>
           <span className="prb-kpi-card__hint">
-            {t("probation.kpiAlertHint", { days: rules.pre_probation_alert_days || "-" })}
+            {rules.pre_probation_alert_days
+              ? t("probation.kpiAlertHint", { days: rules.pre_probation_alert_days })
+              : t("common.allCompanies")}
           </span>
-        </article>
+        </button>
 
-        <article className="prb-kpi-card">
+        <button
+          type="button"
+          className={`prb-kpi-card prb-kpi-card--btn ${activeTab === "in_probation" && stage === "probation" ? "prb-kpi-card--active" : ""}`}
+          onClick={() => {
+            setActiveTab("in_probation");
+            setStage("probation");
+            setPage(1);
+          }}
+        >
           <span className="prb-kpi-card__label">
             {t("probation.kpiMainLabel", { days: rules.probation_days || "-" })}
           </span>
@@ -666,11 +664,21 @@ function ProbationTab() {
             {t("probation.personCount", { count: kpi.probation_count })}
           </strong>
           <span className="prb-kpi-card__hint">
-            {t("probation.kpiAlertHint", { days: rules.probation_alert_days || "-" })}
+            {rules.probation_alert_days
+              ? t("probation.kpiAlertHint", { days: rules.probation_alert_days })
+              : t("common.allCompanies")}
           </span>
-        </article>
+        </button>
 
-        <article className="prb-kpi-card">
+        <button
+          type="button"
+          className={`prb-kpi-card prb-kpi-card--btn ${activeTab === "due_soon" ? "prb-kpi-card--active" : ""}`}
+          onClick={() => {
+            setActiveTab("due_soon");
+            setStage("");
+            setPage(1);
+          }}
+        >
           <span className="prb-kpi-card__label">
             {t("probation.kpiDueSoonLabel")}
           </span>
@@ -684,199 +692,55 @@ function ProbationTab() {
             {t("probation.personCount", { count: kpi.due_soon_count })}
           </strong>
           <span className="prb-kpi-card__hint">{t("probation.kpiDueSoonHint")}</span>
-        </article>
+        </button>
       </div>
 
-      {/* 4. Status Overview & Milestone Summary Card */}
-      <div className="prb-viz-card">
-        <div>
+      {/* 4. แถบสัดส่วนสถานะทดลองงาน (เรียบง่าย อ่านจบในสายตาเดียว สไตล์เดียวกับหน้า Approvals) */}
+      <div className="prb-prop-card">
+        <div className="prb-prop-card__head">
           <h2 className="prb-viz-section-title">{t("probation.overviewTitle")}</h2>
-          <div className="prb-donut-wrap">
-            <svg
-              className="prb-donut-svg"
-              viewBox="0 0 112 112"
-              role="img"
-              aria-label={t("probation.overviewAria", {
-                total: donutTotal,
-                due: overview.due_soon,
-                normal: overview.in_probation_normal,
-                passed: overview.passed,
-                failed: overview.failed,
-              })}
-            >
-              <circle
-                cx="56"
-                cy="56"
-                r={radius}
-                fill="none"
-                stroke="var(--color-neutral-bg)"
-                strokeWidth="14"
-              />
-              {donutTotal > 0 &&
-                donutSegments.map((seg) => {
-                  if (!seg.value) return null;
-                  const segLength = (seg.value / donutTotal) * circumference;
-                  const dashOffset = -accumulatedLength;
-                  accumulatedLength += segLength;
-                  return (
-                    <circle
-                      key={seg.key}
-                      cx="56"
-                      cy="56"
-                      r={radius}
-                      fill="none"
-                      stroke={seg.stroke}
-                      strokeWidth="14"
-                      strokeDasharray={`${segLength} ${circumference}`}
-                      strokeDashoffset={dashOffset}
-                      transform="rotate(-90 56 56)"
-                    />
-                  );
-                })}
-              <text
-                x="56"
-                y="53"
-                textAnchor="middle"
-                fill="var(--text-primary)"
-                fontSize="18"
-                fontWeight="700"
-              >
-                {donutTotal}
-              </text>
-              <text
-                x="56"
-                y="70"
-                textAnchor="middle"
-                fill="var(--text-muted)"
-                fontSize="11"
-              >
-                {t("probation.donutTotalLabel")}
-              </text>
-            </svg>
-
-            <ul className="prb-donut-legend">
-              <li className="prb-donut-legend__item">
-                <span className="prb-donut-legend__left">
-                  <span
-                    className="prb-donut-dot prb-donut-dot--due"
-                    aria-hidden="true"
-                  />
-                  <span>{t("probation.legendDue")}</span>
-                </span>
-                <strong>{t("probation.personCount", { count: overview.due_soon })}</strong>
-              </li>
-              <li className="prb-donut-legend__item">
-                <span className="prb-donut-legend__left">
-                  <span
-                    className="prb-donut-dot prb-donut-dot--normal"
-                    aria-hidden="true"
-                  />
-                  <span>{t("probation.legendNormal")}</span>
-                </span>
-                <strong>{t("probation.personCount", { count: overview.in_probation_normal })}</strong>
-              </li>
-              <li className="prb-donut-legend__item">
-                <span className="prb-donut-legend__left">
-                  <span
-                    className="prb-donut-dot prb-donut-dot--passed"
-                    aria-hidden="true"
-                  />
-                  <span>{t("probation.legendPassed")}</span>
-                </span>
-                <strong>{t("probation.personCount", { count: overview.passed })}</strong>
-              </li>
-              <li className="prb-donut-legend__item">
-                <span className="prb-donut-legend__left">
-                  <span
-                    className="prb-donut-dot prb-donut-dot--failed"
-                    aria-hidden="true"
-                  />
-                  <span>{t("probation.legendFailed")}</span>
-                </span>
-                <strong>{t("probation.personCount", { count: overview.failed })}</strong>
-              </li>
-            </ul>
-          </div>
+          <span className="prb-prop-card__total">
+            {t("probation.personCount", { count: overviewTotal })}
+          </span>
         </div>
 
-        <div>
-          <h2 className="prb-viz-section-title">
-            {t("probation.milestoneTitle")}
-          </h2>
-          <div className="prb-milestone-list">
-            <div className="prb-milestone-item">
-              <div className="prb-milestone-item__head">
-                <span className="prb-milestone-item__title">
-                  {t("probation.milestonePreTitle", { days: rules.pre_probation_days || "-" })}
-                </span>
-                <span className="prb-milestone-item__meta">
-                  {t("probation.milestoneMeta", {
-                    avg: overview.pre_probation_avg_percent,
-                    alertDays: rules.pre_probation_alert_days || "-",
-                  })}
-                </span>
-              </div>
-              <div
-                className="prb-progress-track"
-                role="progressbar"
-                aria-valuenow={overview.pre_probation_avg_percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label={t("probation.milestonePreAria", {
-                  avg: overview.pre_probation_avg_percent,
-                })}
-              >
-                <div
-                  className="prb-progress-fill prb-progress-fill--due"
-                  style={{ width: `${overview.pre_probation_avg_percent}%` }}
-                />
-                {preAlertPinPercent > 0 && preAlertPinPercent < 100 && (
-                  <span
-                    className="prb-progress-pin"
-                    style={{ left: `${preAlertPinPercent}%` }}
-                    aria-hidden="true"
+        <div
+          className="prb-prop-bar"
+          role="img"
+          aria-label={t("probation.overviewAria", {
+            total: overviewTotal,
+            due: overview.due_soon,
+            normal: overview.in_probation_normal,
+            passed: overview.passed,
+            failed: overview.failed,
+          })}
+        >
+          {overviewTotal > 0 ? (
+            propSegments.map(
+              (seg) =>
+                seg.value > 0 && (
+                  <div
+                    key={seg.key}
+                    className={`prb-prop-seg ${seg.className}`}
+                    style={{ width: `${(seg.value / overviewTotal) * 100}%` }}
+                    title={`${seg.label}: ${seg.value}`}
                   />
-                )}
-              </div>
-            </div>
-
-            <div className="prb-milestone-item">
-              <div className="prb-milestone-item__head">
-                <span className="prb-milestone-item__title">
-                  {t("probation.milestoneMainTitle", { days: rules.probation_days || "-" })}
-                </span>
-                <span className="prb-milestone-item__meta">
-                  {t("probation.milestoneMeta", {
-                    avg: overview.probation_avg_percent,
-                    alertDays: rules.probation_alert_days || "-",
-                  })}
-                </span>
-              </div>
-              <div
-                className="prb-progress-track"
-                role="progressbar"
-                aria-valuenow={overview.probation_avg_percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label={t("probation.milestoneMainAria", {
-                  avg: overview.probation_avg_percent,
-                })}
-              >
-                <div
-                  className="prb-progress-fill"
-                  style={{ width: `${overview.probation_avg_percent}%` }}
-                />
-                {mainAlertPinPercent > 0 && mainAlertPinPercent < 100 && (
-                  <span
-                    className="prb-progress-pin"
-                    style={{ left: `${mainAlertPinPercent}%` }}
-                    aria-hidden="true"
-                  />
-                )}
-              </div>
-            </div>
-          </div>
+                ),
+            )
+          ) : (
+            <div className="prb-prop-seg prb-prop-seg--empty" style={{ width: "100%" }} />
+          )}
         </div>
+
+        <ul className="prb-prop-legend">
+          {propSegments.map((seg) => (
+            <li key={seg.key} className="prb-prop-legend__item">
+              <span className={`prb-prop-dot ${seg.className}`} aria-hidden="true" />
+              <span>{seg.label}</span>
+              <strong>{t("probation.personCount", { count: seg.value })}</strong>
+            </li>
+          ))}
+        </ul>
       </div>
 
       {/* 5. Main Tabbed Table Card */}

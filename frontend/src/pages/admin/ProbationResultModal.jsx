@@ -104,22 +104,25 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
         <div className="prb-modal__handle" aria-hidden="true" />
 
         <div className="prb-modal__header">
-          <div>
-            <h2 id={titleId} className="prb-modal__title">
-              <EmployeeAvatar code={item.employee_code} name={item.full_name} size="sm" />
-              {t('probation.resultModal.title', { name: item.full_name })}
-            </h2>
-            <p className="prb-modal__subtitle">
-              {t('probation.resultModal.subtitle', {
-                code: item.employee_code,
-                company: item.company_name,
-                team: item.team_name,
-                dueDate: item.due_date,
-                daysLeft: item.days_left,
-              })}
-            </p>
+          <div className="prb-modal__person">
+            <EmployeeAvatar code={item.employee_code} name={item.full_name} />
+            <div>
+              <h2 id={titleId} className="prb-modal__title">
+                {t('probation.resultModal.title', { name: item.full_name })}
+              </h2>
+              <p className="prb-modal__subtitle">
+                {t('probation.resultModal.subtitle', {
+                  code: item.employee_code,
+                  company: item.company_name,
+                  team: item.team_name,
+                  dueDate: item.due_date,
+                  daysLeft: item.days_left,
+                })}
+              </p>
+            </div>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             className="dialog-panel__close"
             onClick={onClose}
@@ -135,6 +138,17 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
         </div>
 
         <div className="prb-modal__body">
+          <dl className="prb-modal__facts">
+            <div className="prb-modal__fact-row">
+              <dt>{t('probation.colEvalRound')}</dt>
+              <dd>{getStageTitle(item.stage, rules, t)}</dd>
+            </div>
+            <div className="prb-modal__fact-row">
+              <dt>{t('probation.colEvalDate') || t('probation.resultModal.dueDateLabel')}</dt>
+              <dd>{item.start_date} – {item.due_date} ({item.days_elapsed}/{item.total_days})</dd>
+            </div>
+          </dl>
+
           {/* Stage Indicator Box */}
           {isForeign ? (
             <div className="prb-stage-grid">

@@ -192,6 +192,7 @@ export default function AppLayout({ title, subtitle, children }) {
   const [iosGuideOpen, setIosGuideOpen] = useState(false)
   const [headerActions, setHeaderActions] = useState(null)
   const [navBadges, setNavBadges] = useState({})
+  const [expandedMenus, setExpandedMenus] = useState({})
   const { canInstall, isIosGuide, promptInstall } = usePwaInstall()
 
   const updateNavBadge = useCallback((path, count) => {
@@ -249,7 +250,7 @@ export default function AppLayout({ title, subtitle, children }) {
           if (!active) return
           const items = res?.data?.action_center || []
           const byId = Object.fromEntries(items.map((it) => [it.id, Number(it.count) || 0]))
-          updateNavBadge('/admin/probation', byId['probation-due'] || 0)
+          updateNavBadge('/admin/probation', (byId['probation-due'] || 0) + (byId['internship-due'] || 0))
           updateNavBadge('/admin/assets', byId['pending-asset-requests'] || 0)
         })
         .catch(() => {})
@@ -392,9 +393,79 @@ export default function AppLayout({ title, subtitle, children }) {
   }
 
   // ลิงก์เมนูใน sidebar ใช้ร่วมกันระหว่างกลุ่มเมนูและเมนูท้าย sidebar (เช่น อัปเดตระบบ) ให้หน้าตาและป้ายตัวเลขเหมือนกัน
+  // รองรับเมนูที่มี children เป็น dropdown กาง/พับได้ (เช่น ติดตามช่วงเวลางาน → พนักงานทดลองงาน / นักศึกษาฝึกงาน)
   function renderNavLink(item) {
     const count = navBadges[item.path]
     const badgeLabel = item.badgeLabelKey ? t(item.badgeLabelKey, { count }) : String(count)
+
+    if (Array.isArray(item.children) && item.children.length > 0) {
+      const visibleChildren = item.children.filter((child) => !child.roles || child.roles.includes(role))
+      const isParentActive = location.pathname === item.path
+      const isExpanded = expandedMenus[item.path] ?? isParentActive
+      const currentFull = `${location.pathname}${location.search}`
+
+      return (
+        <div className="app-sidebar__group-item">
+          <button
+            type="button"
+            className={`app-sidebar__link app-sidebar__link--toggle ${isParentActive ? 'app-sidebar__link--parent-active' : ''}`}
+            aria-expanded={isExpanded}
+            onClick={() =>
+              setExpandedMenus((prev) => ({
+                ...prev,
+                [item.path]: !(prev[item.path] ?? isParentActive),
+              }))
+            }
+          >
+            <NavIcon name={item.icon} />
+            <span>{item.labelKey ? t(item.labelKey) : item.label}</span>
+            {count > 0 && (
+              <span
+                className="nav-item__badge"
+                title={item.badgeLabelKey ? badgeLabel : undefined}
+                aria-label={badgeLabel}
+              >
+                {count > 99 ? '99+' : count}
+              </span>
+            )}
+            <svg
+              className={`app-sidebar__chevron ${isExpanded ? 'app-sidebar__chevron--open' : ''}`}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+
+          {isExpanded && visibleChildren.length > 0 && (
+            <ul className="app-sidebar__submenu">
+              {visibleChildren.map((child, idx) => {
+                const isChildActive =
+                  currentFull === child.path ||
+                  (idx === 0 && isParentActive && !location.search)
+                return (
+                  <li key={child.path}>
+                    <Link
+                      to={child.path}
+                      onClick={() => setDrawerOpen(false)}
+                      className={`app-sidebar__sublink ${isChildActive ? 'app-sidebar__sublink--active' : ''}`}
+                    >
+                      <span>{child.labelKey ? t(child.labelKey) : child.label}</span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      )
+    }
+
     return (
       <NavLink
         to={item.path}
