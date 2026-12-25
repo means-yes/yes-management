@@ -359,7 +359,7 @@ export default function AppLayout({ title, subtitle, children }) {
   const logoTarget =
     viewMode === 'admin' && canSwitchView
       ? '/admin/dashboard'
-      : role === ROLES.EMP
+      : !canSwitchView
         ? '/attendance'
         : '/'
 
@@ -378,7 +378,7 @@ export default function AppLayout({ title, subtitle, children }) {
     if (nextMode === 'admin') {
       navigate('/admin/dashboard')
     } else {
-      navigate(role === ROLES.EMP ? '/attendance' : '/')
+      navigate(!canSwitchView ? '/attendance' : '/')
     }
   }
 
@@ -612,7 +612,11 @@ export default function AppLayout({ title, subtitle, children }) {
 
       <main id="main-content" className="app-main">
         <div className="app-mobile-brandbar">
-          <Link to={logoTarget} className="app-mobile-brandbar__link">
+          <Link
+            to={logoTarget}
+            className="app-mobile-brandbar__link"
+            onClick={() => setDrawerOpen(false)}
+          >
             <div className="brand-mark">
               <img src="/Yes-Attendance_logo.svg" alt="Yes Attendance" />
             </div>

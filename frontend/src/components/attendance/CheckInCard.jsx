@@ -597,7 +597,7 @@ export default function CheckInCard({
         </div>
       )}
 
-      <Toast message={successMsg} onClose={() => setSuccessMsg('')} />
+      <Toast message={successMsg} onClose={() => setSuccessMsg('')} duration={2500} position="top" prominent />
 
       <div className="ci-inner-panel">
         {/* ซ้าย: เวลาเข้า-ออกงาน */}

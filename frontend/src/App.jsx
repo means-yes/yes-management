@@ -90,9 +90,8 @@ function RequireRole({ allowedRoles, children }) {
 
 function HomeEntryRoute() {
   const { role, canSwitchView, viewMode } = useAuth()
-  const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
-  // บน Mobile ทุก Role (และ Employee/Intern บนทุกอุปกรณ์) เข้าหน้าเช็คอินก่อนเสมอ
-  if (isMobile || role === ROLES.EMP || role === ROLES.INTERN) {
+  // Employee/Intern เข้าหน้าเช็คอินก่อนเสมอ · Role อื่นไปหน้า Home หรือ Dashboard ตามโหมดเหมือน Desktop
+  if (role === ROLES.EMP || role === ROLES.INTERN) {
     return <Navigate to="/attendance" replace />
   }
   if (canSwitchView && viewMode === 'admin') {

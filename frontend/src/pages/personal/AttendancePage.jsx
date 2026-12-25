@@ -8,6 +8,7 @@ import {
   listMyTimeCorrections,
   toMappedError,
 } from '../../api/attendance.js'
+import AttachmentThumb from '../../components/approvals/AttachmentThumb.jsx'
 import CheckInCard from '../../components/attendance/CheckInCard.jsx'
 import EarlyLeaveRequestsSection from '../../components/attendance/EarlyLeaveRequestsSection.jsx'
 import EditCorrectionReasonModal from '../../components/attendance/EditCorrectionReasonModal.jsx'
@@ -939,7 +940,18 @@ export default function AttendancePage() {
               {detailCorrection.attachments?.length > 0 && (
                 <div className="att-detail-row">
                   <dt>{t('attendance.colEvidence')}</dt>
-                  <dd>{detailCorrection.attachments.map((a) => a.name).join(', ')}</dd>
+                  <dd>
+                    <div className="apr-leave-section__files">
+                      {detailCorrection.attachments.map((a) => (
+                        <AttachmentThumb
+                          key={a.id}
+                          attachment={a}
+                          basePath="/v1/me"
+                          onError={setCorrectionError}
+                        />
+                      ))}
+                    </div>
+                  </dd>
                 </div>
               )}
             </dl>

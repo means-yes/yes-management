@@ -743,7 +743,7 @@ export default {
     heroCheckIn: 'เช็คอิน',
     heroCheckOut: 'เช็คเอาต์',
     heroCheckOutEarly: 'ออกก่อนเวลา',
-    heroDone: 'ครบแล้ว',
+    heroDone: 'บันทึกแล้ว',
     heroClosed: 'ปิดลงเวลา',
     heroExempt: 'ไม่ต้องลงเวลา',
     serverTimeNote: 'เวลาเซิร์ฟเวอร์ {time} น.',

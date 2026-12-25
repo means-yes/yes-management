@@ -1238,6 +1238,12 @@
   }
 
   /* Mobile Stacked Key-Value Card View (reusable standard matching .att-requests-wrap) */
+  .data-table--mobile-stack {
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+  }
+
   .data-table--mobile-stack .data-table__scroll {
     overflow-x: hidden;
     max-height: 560px;
@@ -1746,10 +1752,112 @@
   outline-offset: 2px;
 }
 
+.toast-snackbar--top {
+  top: 24px;
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  animation: toast-slide-down 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toast-snackbar--prominent {
+  min-width: min(320px, calc(100vw - 32px));
+  max-width: min(500px, calc(100vw - 32px));
+  padding: 14px 14px 14px 18px;
+  border-radius: var(--radius-lg);
+  border-width: 1.5px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  box-shadow: var(--shadow-lg);
+}
+
+.toast-snackbar--prominent.toast-snackbar--success {
+  background: color-mix(in srgb, var(--color-success-bg) 82%, var(--bg-card));
+  border-color: var(--color-success-border);
+  color: var(--hm-ok-full-text);
+}
+
+.toast-snackbar--prominent.toast-snackbar--info {
+  background: color-mix(in srgb, var(--color-info-bg) 82%, var(--bg-card));
+  border-color: var(--color-secondary-2-border);
+  color: var(--color-secondary-2-dark);
+}
+
+.toast-snackbar--prominent.toast-snackbar--warning {
+  background: color-mix(in srgb, var(--color-warning-bg) 85%, var(--bg-card));
+  border-color: var(--color-warning-border);
+  color: var(--color-warning-dark);
+}
+
+.toast-snackbar--prominent.toast-snackbar--danger {
+  background: color-mix(in srgb, var(--color-danger-bg) 82%, var(--bg-card));
+  border-color: var(--color-danger-border);
+  color: var(--hm-bad-text);
+}
+
+.toast-snackbar__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+  color: var(--text-inverse);
+  flex-shrink: 0;
+}
+
+.toast-snackbar--prominent.toast-snackbar--info .toast-snackbar__icon {
+  background: var(--color-secondary-2);
+}
+
+.toast-snackbar--prominent.toast-snackbar--warning .toast-snackbar__icon {
+  background: var(--color-warning);
+  color: var(--color-warning-dark);
+}
+
+.toast-snackbar--prominent.toast-snackbar--danger .toast-snackbar__icon {
+  background: var(--color-danger);
+}
+
+.toast-snackbar--prominent .toast-snackbar__close {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.toast-snackbar--prominent .toast-snackbar__close:hover {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
+  opacity: 1;
+}
+
 @keyframes toast-slide-up {
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toast-slide-down {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -18px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes toast-slide-down-mobile {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
   }
   to {
     opacity: 1;
@@ -1764,6 +1872,18 @@
     bottom: 84px;
     max-width: none;
     width: auto;
+  }
+
+  .toast-snackbar--top {
+    top: calc(68px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    left: 16px;
+    right: 16px;
+    transform: none;
+    min-width: 0;
+    max-width: none;
+    width: auto;
+    animation: toast-slide-down-mobile 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
