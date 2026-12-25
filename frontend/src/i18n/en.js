@@ -2453,7 +2453,7 @@ export default {
     permRowOrgDesc: 'Manage companies, check-in points, company rules, leave types, and view Audit Log',
     notifyTitle: 'System Notification Channels Overview',
     notifySubtitle: 'Status of automated notification delivery channels',
-    notifyInfoNote: 'Manage per-event notification rules and each company\'s Slack connection in the "Notifications" menu (Feature 11).',
+    notifyTabChannels: 'Notification Channels',
     notifyBadgeActive: 'Primary Active',
     notifyBadgePending: 'Pending',
     notifyEmailTitle: 'Email (SMTP / Transactional)',
@@ -3324,6 +3324,13 @@ export default {
       allEvents: 'All events',
       allChannels: 'All channels',
       allStatuses: 'All statuses',
+      searchEvent: 'Search events',
+      role: 'Filter by recipient role',
+      allRoles: 'All roles',
+    },
+    people: {
+      label: 'Individual recipients',
+      search: 'Search name, employee ID or email',
     },
     slack: {
       target: 'Destination',

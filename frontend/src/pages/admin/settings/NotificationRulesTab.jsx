@@ -1,5 +1,12 @@
+import { useState } from 'react'
 import { useLang } from '../../../contexts/languageContextValue.js'
 import { StatusBadge } from '../../../components/common/index.js'
+import NotificationSettingsPanel from '../notifications/NotificationSettingsPanel.jsx'
+
+const SECTION_TABS = [
+  { id: 'rules', labelKey: 'notifications.tabs.rules' },
+  { id: 'slack', labelKey: 'settings.notifyTabChannels' },
+]
 
 function buildChannels(t) {
   return [
@@ -33,12 +40,39 @@ function buildChannels(t) {
   ]
 }
 
+/** กติกาการแจ้งเตือนและช่องทาง (Super admin) · ย้ายมาจากหน้าการแจ้งเตือน 25 ธ.ค. 2569 */
 export default function NotificationRulesTab() {
   const { t } = useLang()
-  const channels = buildChannels(t)
+  const [section, setSection] = useState('rules')
 
   return (
     <div className="settings-card-stack">
+      <div className="settings-tabs-bar" role="tablist" aria-label={t('settings.tabNotify')}>
+        {SECTION_TABS.map(({ id, labelKey }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={section === id}
+            className={`settings-tab-btn ${section === id ? 'settings-tab-btn--active' : ''}`}
+            onClick={() => setSection(id)}
+          >
+            {t(labelKey)}
+          </button>
+        ))}
+      </div>
+
+      {section === 'slack' && <ChannelOverview />}
+      <NotificationSettingsPanel section={section} />
+    </div>
+  )
+}
+
+function ChannelOverview() {
+  const { t } = useLang()
+
+  return (
+    <>
       <div className="settings-section-head">
         <div>
           <h2 className="settings-section-title">{t('settings.notifyTitle')}</h2>
@@ -48,12 +82,8 @@ export default function NotificationRulesTab() {
         </div>
       </div>
 
-      <div className="settings-info-note">
-        {t('settings.notifyInfoNote')}
-      </div>
-
       <div className="settings-grid-3">
-        {channels.map((channel) => (
+        {buildChannels(t).map((channel) => (
           <article
             key={channel.id}
             className={`ch-card ${channel.active ? 'ch-card--active' : ''}`}
@@ -67,6 +97,6 @@ export default function NotificationRulesTab() {
           </article>
         ))}
       </div>
-    </div>
+    </>
   )
 }

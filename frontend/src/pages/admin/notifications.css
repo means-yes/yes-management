@@ -1,6 +1,118 @@
 /* หน้าการแจ้งเตือน (Feature 11) · ใช้โครงแท็บ ตาราง และ popup จาก settings.css */
-.notification-modal {
-  max-width: 520px;
+/* หน้าต่างแก้กติกา: ซ้าย = การตั้งค่า · ขวา = รายชื่อผู้รับที่เลื่อนในตัวเอง หัวและปุ่มอยู่กับที่ */
+.settings-modal.notification-rule-modal {
+  max-width: 920px;
+  height: min(680px, 90vh);
+  overflow: hidden;
+}
+
+.notification-rule-modal .settings-modal__form {
+  height: 100%;
+}
+
+.notification-rule-modal .priv-modal-top,
+.notification-rule-modal .settings-modal__footer {
+  flex-shrink: 0;
+  padding-left: 22px;
+  padding-right: 22px;
+}
+
+.notification-rule-modal__error {
+  padding: 14px 22px 0;
+}
+
+.notification-rule-modal__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 304px minmax(0, 1fr);
+}
+
+/* กรอบเดียวกับช่องอื่นและรายชื่อใน users.css */
+.notification-rule-modal .notification-checks {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+}
+
+.notification-rule-modal__settings {
+  padding: 18px 22px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border-color);
+}
+
+.notification-rule-modal__settings .notification-checks {
+  flex-direction: column;
+  gap: 0;
+}
+
+.notification-rule-modal__settings .notification-check {
+  align-self: stretch;
+  padding: 0 12px;
+}
+
+.notification-rule-modal__settings .notification-check + .notification-check {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.notification-rule-modal .notification-check input {
+  accent-color: var(--color-secondary-2);
+}
+
+.notification-rule-modal__people {
+  display: flex;
+  min-height: 0;
+  padding: 18px 22px;
+}
+
+.notification-rule-modal__people .form-field,
+.notification-rule-modal__people .priv-picker {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.notification-rule-modal__people .form-field {
+  margin-bottom: 0;
+}
+
+.notification-rule-modal__people .priv-picker__list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.notification-person--off .priv-option__name {
+  color: var(--text-muted);
+}
+
+.notification-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 38px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-secondary-2);
+  transition: background-color 0.15s ease;
+}
+
+.notification-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 19px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: #fff;
+  transition: left 0.15s ease;
+}
+
+.notification-person--off .notification-switch {
+  background-color: var(--border-strong);
+}
+
+.notification-person--off .notification-switch::after {
+  left: 3px;
 }
 
 .notification-detail {
@@ -45,5 +157,57 @@
 @media (max-width: 767px) {
   .notification-actions {
     flex-direction: column-reverse;
+  }
+
+  /* มือถือเรียงคอลัมน์เดียว เลื่อนเนื้อหาทั้งหมด ปุ่มบันทึกอยู่กับที่ */
+  .settings-modal.notification-rule-modal {
+    height: 100%;
+  }
+
+  .notification-rule-modal .priv-modal-top,
+  .notification-rule-modal .settings-modal__footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .notification-rule-modal .settings-modal__footer {
+    flex-direction: row;
+  }
+
+  .notification-rule-modal .settings-modal__footer .btn {
+    flex: 1;
+  }
+
+  .notification-rule-modal__body {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .notification-rule-modal__settings {
+    padding: 14px 16px 0;
+    overflow: visible;
+    border-right: 0;
+  }
+
+  .notification-rule-modal__settings .notification-checks {
+    flex-direction: row;
+    gap: 0 20px;
+    padding: 0 12px;
+  }
+
+  .notification-rule-modal__settings .notification-check {
+    padding: 0;
+  }
+
+  .notification-rule-modal__settings .notification-check + .notification-check {
+    border-top: 0;
+  }
+
+  .notification-rule-modal__people {
+    padding: 0 16px 16px;
+  }
+
+  .notification-rule-modal__people .priv-picker__list {
+    overflow: hidden;
   }
 }
