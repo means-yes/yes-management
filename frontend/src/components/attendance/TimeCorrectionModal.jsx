@@ -1,18 +1,21 @@
 import { SelectDropdown } from '../common/index.js'
 import { useEffect, useId, useRef, useState } from 'react'
-import { createTimeCorrection, toMappedError } from '../../api/attendance.js'
+import { createTimeCorrection, editTimeCorrection, evidenceErrorKey, toMappedError } from '../../api/attendance.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
-import { DateInput, ErrorMessage, FormField } from '../common/index.js'
+import { DateInput, FormField } from '../common/index.js'
 import '../leave/leave-quota.css'
 
 // ชื่อเหตุผลอ่านจาก i18n timeCorrection.reasons.<value> · ส่งเฉพาะรหัสไป Backend
 const REASON_CATEGORIES = ['forgot_checkin', 'wrong_time', 'wifi_gps_issue', 'offsite_work', 'other']
-const ALLOWED_ATTACHMENT_TYPES = ['image/jpeg', 'image/png']
-const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 
-export default function TimeCorrectionModal({ open, record, defaultDate, onClose, onSubmitted }) {
+/**
+ * ฟอร์มยื่นคำขอแก้เวลา · ส่ง correction มาเมื่อแก้คำขอเดิม (25 ธ.ค. 2569): วันที่แก้ไม่ได้ และรูปไม่บังคับ
+ * ช่องเวลาที่คำขอเดิมไม่ได้ขอแก้จะว่างไว้ ไม่เติมเวลาเดิมในระบบให้
+ * onError(error): ให้หน้าที่ใช้แสดง Toast · ข้อความของแต่ละช่องยังอยู่ใต้ช่อง
+ */
+export default function TimeCorrectionModal({ open, record, correction = null, defaultDate, onClose, onSubmitted, onError }) {
   const { t } = useLang()
   const titleId = useId()
   const dateInputId = useId()
@@ -25,14 +28,20 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
   const closeBtnRef = useRef(null)
   const previousFocusRef = useRef(null)
 
-  const [workDate, setWorkDate] = useState(record?.work_date || defaultDate || '')
-  const [requestedIn, setRequestedIn] = useState(record?.check_in_at || '')
-  const [requestedOut, setRequestedOut] = useState(record?.check_out_at || '')
-  const [reasonCategory, setReasonCategory] = useState('forgot_checkin')
-  const [reasonDetail, setReasonDetail] = useState('')
+  const isEdit = Boolean(correction)
+  const originalIn = isEdit ? correction.original_in_time : record?.check_in_at
+  const originalOut = isEdit ? correction.original_out_time : record?.check_out_at
+  const currentFile = correction?.attachments?.[0]?.name || ''
+  // คำขอเดิมที่ขอแก้เฉพาะเวลาออกไม่ต้องกรอกเวลาเข้า (Backend ตรวจว่าต้องมีอย่างน้อย 1 ช่อง)
+  const inRequired = !isEdit || Boolean(correction.requested_in_time)
+
+  const [workDate, setWorkDate] = useState(correction?.work_date || record?.work_date || defaultDate || '')
+  const [requestedIn, setRequestedIn] = useState((isEdit ? correction.requested_in_time : record?.check_in_at) || '')
+  const [requestedOut, setRequestedOut] = useState((isEdit ? correction.requested_out_time : record?.check_out_at) || '')
+  const [reasonCategory, setReasonCategory] = useState(correction?.reason_category || 'forgot_checkin')
+  const [reasonDetail, setReasonDetail] = useState(correction?.reason_detail || '')
   const [attachmentFile, setAttachmentFile] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
-  const [submitError, setSubmitError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
 
   useBodyScrollLock(open)
@@ -40,15 +49,13 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
   // ไฟล์ที่ไม่ผ่านถูกล้างออกจากช่อง ชื่อไฟล์บนหน้าจอจึงตรงกับไฟล์ที่จะส่งเสมอ
   function handleAttachmentChange(event) {
     const file = event.target.files?.[0] || null
-    let error = null
-    if (file && !ALLOWED_ATTACHMENT_TYPES.includes(file.type)) error = t('timeCorrection.errAttachmentType')
-    else if (file && file.size > MAX_ATTACHMENT_BYTES) error = t('timeCorrection.errAttachmentSize')
-    if (error) event.target.value = ''
-    setAttachmentFile(error ? null : file)
+    const errorKey = evidenceErrorKey(file)
+    if (errorKey) event.target.value = ''
+    setAttachmentFile(errorKey ? null : file)
     setFieldErrors((prev) => {
       const next = { ...prev }
       delete next.attachment
-      return error ? { ...next, attachment: error } : next
+      return errorKey ? { ...next, attachment: t(errorKey) } : next
     })
   }
 
@@ -71,16 +78,16 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
 
   if (!open) return null
 
-  const isLockedDate = Boolean(record?.work_date)
+  const isLockedDate = isEdit || Boolean(record?.work_date)
 
   async function handleSubmit(event) {
     event.preventDefault()
     const nextErrors = {}
     if (!workDate) nextErrors.work_date = t('timeCorrection.errDate')
-    if (!requestedIn) nextErrors.requested_in_time = t('timeCorrection.errIn')
+    if (inRequired && !requestedIn) nextErrors.requested_in_time = t('timeCorrection.errIn')
     if (!reasonCategory) nextErrors.reason_category = t('timeCorrection.errCat')
     if (!reasonDetail.trim()) nextErrors.reason_detail = t('timeCorrection.errDetail')
-    if (!attachmentFile) nextErrors.attachment = t('timeCorrection.errAttachmentRequired')
+    if (!isEdit && !attachmentFile) nextErrors.attachment = t('timeCorrection.errAttachmentRequired')
 
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors)
@@ -88,30 +95,36 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
     }
 
     setFieldErrors({})
-    setSubmitError(null)
     setSubmitting(true)
     try {
-      const res = await createTimeCorrection({
-        attendance_id: record?.id ?? null,
-        work_date: workDate,
-        requested_in_time: requestedIn,
+      const form = {
+        requested_in_time: requestedIn || null,
         requested_out_time: requestedOut || null,
         reason_category: reasonCategory,
         reason_detail: reasonDetail.trim(),
         attachment: attachmentFile || null,
-      })
+      }
+      const res = isEdit
+        ? await editTimeCorrection(correction.id, form)
+        : await createTimeCorrection({ ...form, attendance_id: record?.id ?? null, work_date: workDate })
       onSubmitted?.(res)
       onClose?.()
     } catch (err) {
       const mapped = toMappedError(err)
-      setSubmitError(mapped)
       if (mapped.errors && Object.keys(mapped.errors).length > 0) {
         setFieldErrors(mapped.errors)
       }
+      onError?.(mapped)
     } finally {
       setSubmitting(false)
     }
   }
+
+  let attachmentHint = t('timeCorrection.attachmentHint')
+  if (isEdit) attachmentHint = t(currentFile ? 'requestEdit.imageReplaceHint' : 'requestEdit.imageOptionalHint')
+
+  let submitLabel = submitting ? t('timeCorrection.submittingBtn') : t('timeCorrection.submitBtn')
+  if (isEdit) submitLabel = submitting ? t('requestEdit.saving') : t('requestEdit.save')
 
   return (
     <div
@@ -130,7 +143,7 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
         <div className="att-modal__handle" aria-hidden="true" />
         <div className="att-modal__header">
           <h2 id={titleId} className="att-modal__title">
-            {t('timeCorrection.title')}
+            {isEdit ? t('timeCorrection.editTitle') : t('timeCorrection.title')}
           </h2>
           <button
             ref={closeBtnRef}
@@ -150,8 +163,6 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
 
         <form onSubmit={handleSubmit} noValidate>
           <div className="att-modal__body">
-            {submitError && <ErrorMessage error={submitError} showCode />}
-
             <FormField
               label={t('timeCorrection.dateLabel')}
               htmlFor={dateInputId}
@@ -171,10 +182,10 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
                 <strong>{t('timeCorrection.refDate')}</strong> {workDate ? formatDate(workDate) : t('timeCorrection.notSelected')}
               </span>
               <span>
-                <strong>{t('timeCorrection.origIn')}</strong> {record?.check_in_at || t('timeCorrection.noData')}
+                <strong>{t('timeCorrection.origIn')}</strong> {originalIn || t('timeCorrection.noData')}
               </span>
               <span>
-                <strong>{t('timeCorrection.origOut')}</strong> {record?.check_out_at || t('timeCorrection.noData')}
+                <strong>{t('timeCorrection.origOut')}</strong> {originalOut || t('timeCorrection.noData')}
               </span>
             </div>
 
@@ -182,7 +193,7 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
               <FormField
                 label={t('timeCorrection.newInLabel')}
                 htmlFor={inTimeId}
-                required
+                required={inRequired}
                 error={fieldErrors.requested_in_time}
               >
                 <input
@@ -249,10 +260,10 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
             </FormField>
 
             <FormField
-              label={t('timeCorrection.attachmentLabel')}
+              label={isEdit ? t('requestEdit.imageLabel') : t('timeCorrection.attachmentLabel')}
               htmlFor={attachmentId}
-              required
-              helperText={t('timeCorrection.attachmentHint')}
+              required={!isEdit}
+              helperText={attachmentHint}
               error={fieldErrors.attachment}
             >
               {/* ช่องแนบไฟล์แบบเดียวกับฟอร์มยื่นใบลา (ผู้ใช้สั่ง 24 ธ.ค. 2569) */}
@@ -264,12 +275,13 @@ export default function TimeCorrectionModal({ open, record, defaultDate, onClose
                 disabled={submitting}
                 onChange={handleAttachmentChange}
               />
+              {currentFile && <p className="form-field__helper">{t('requestEdit.currentFile', { name: currentFile })}</p>}
             </FormField>
           </div>
 
           <div className="att-modal__footer">
             <button type="submit" className="att-btn att-btn--primary" disabled={submitting}>
-              {submitting ? t('timeCorrection.submittingBtn') : t('timeCorrection.submitBtn')}
+              {submitLabel}
             </button>
           </div>
         </form>

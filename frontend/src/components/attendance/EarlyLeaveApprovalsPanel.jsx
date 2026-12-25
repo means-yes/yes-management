@@ -4,6 +4,7 @@ import { approveEarlyLeave, listEarlyLeaveApprovals, rejectEarlyLeave } from '..
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import { formatDate, formatDateTime } from '../../pages/attendanceFormat.js'
+import AttachmentThumb from '../approvals/AttachmentThumb.jsx'
 import RequestDetailModal, { RequestDetailSection } from '../approvals/RequestDetailModal.jsx'
 import RequestSummary from '../approvals/RequestSummary.jsx'
 import { EarlyLeaveTimeLines } from '../approvals/RequestTimes.jsx'
@@ -13,6 +14,7 @@ const STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'da
 
 // HR และ Admin ตัดสินได้เฉพาะ Employee และ Lead · Super admin ได้ทุก role (Backend ตรวจซ้ำเสมอ)
 const GENERAL_ROLES = ['EMP', 'LEAD']
+const ATTACHMENT_BASE = '/v1/approvals/early-leave'
 
 /**
  * แผงอนุมัติคำขอออกก่อนเวลา (16 ธ.ค. 2569) · HR, Admin (บริษัทตน) และ Super admin
@@ -29,9 +31,8 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState(null) // { message, variant }
   const [selected, setSelected] = useState(request)
-  const [detailError, setDetailError] = useState(null)
   const [action, setAction] = useState(null) // 'approve' | 'reject'
   const [saving, setSaving] = useState(false)
 
@@ -64,27 +65,31 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
     }
   }, [load, request])
 
+  const attachments = selected?.attachments ?? []
+
   const canDecide = (row) =>
     row.status === 'pending' &&
     !row.employee?.is_own &&
     (isSuperAdmin || !row.employee?.role || GENERAL_ROLES.includes(row.employee.role))
 
+  // การอนุมัติหรือเปิดไฟล์ไม่สำเร็จแจ้งด้วย pop up ไม่ใช้กรอบในหน้าต่างรายละเอียด (25 ธ.ค. 2569)
+  const notifyError = (err) => setToast({ message: toMappedError(err).message || t('common.unexpectedError'), variant: 'danger' })
+
   async function confirmAction(comment) {
     if (!action || !selected) return
     setSaving(true)
-    setDetailError(null)
     try {
       const res =
         action === 'approve'
           ? await approveEarlyLeave(selected.id, comment || '')
           : await rejectEarlyLeave(selected.id, comment)
       const message = `${res?.message || ''} · ${selected.employee?.name || ''}`
-      setToast(message)
+      setToast({ message, variant: 'success' })
       closeDetail()
       if (!request) await load()
       onChanged?.(message)
     } catch (err) {
-      setDetailError(toMappedError(err))
+      notifyError(err)
     } finally {
       setAction(null)
       setSaving(false)
@@ -139,10 +144,7 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
           <button
             type="button"
             className="btn btn-secondary btn-sm apr-touch-btn"
-            onClick={() => {
-              setDetailError(null)
-              setSelected(row)
-            }}
+            onClick={() => setSelected(row)}
           >
             {t('approvals.viewDetails')}
           </button>
@@ -154,8 +156,6 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
 
   const list = (
     <>
-      <Toast message={toast} onClose={() => setToast('')} />
-
       <div className="att-card__header">
         <div>
           <h2 className="att-card__title">{t('earlyLeave.approvalsTitle')}</h2>
@@ -191,12 +191,16 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
     </>
   )
 
+  // Toast อยู่ในส่วนนี้ เพื่อให้แสดงเมื่อเปิดเฉพาะหน้าต่างรายละเอียดจากแท็บ "ทั้งหมด" ด้วย
   const dialogs = (
     <>
+      <Toast message={toast?.message} variant={toast?.variant} onClose={() => setToast(null)} />
+
       {selected && (
         <RequestDetailModal
           employee={selected.employee}
           submittedText={t('approvals.submittedOn', { date: formatDateTime(selected.created_at) })}
+          editedAt={selected.edited_at}
           statusBadge={renderStatus(selected)}
           tone="early"
           typeLabel={t('approvals.requestTypeLabel')}
@@ -206,8 +210,6 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
             { key: 'time', label: t('earlyLeave.timeLabel'), value: <strong>{selected.leave_time}</strong> },
             { key: 'actual', label: t('approvals.checkOutLabel'), value: selected.actual_check_out || t('earlyLeave.notCheckedOut') },
           ]}
-          error={detailError}
-          onDismissError={() => setDetailError(null)}
           closeOnEscape={!action}
           onClose={closeDetail}
           actions={
@@ -229,6 +231,17 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
             )
           }
         >
+          <RequestDetailSection title={t('approvals.attachments')}>
+            {attachments.length === 0 ? (
+              <span className="att-cell__sub">{t('approvals.noAttachments')}</span>
+            ) : (
+              <div className="apr-leave-section__files">
+                {attachments.map((a) => (
+                  <AttachmentThumb key={a.id} attachment={a} basePath={ATTACHMENT_BASE} onError={notifyError} />
+                ))}
+              </div>
+            )}
+          </RequestDetailSection>
           <RequestDetailSection title={t('approvals.empReason')}>
             <p className="apr-leave-section__text">{selected.reason || '-'}</p>
           </RequestDetailSection>

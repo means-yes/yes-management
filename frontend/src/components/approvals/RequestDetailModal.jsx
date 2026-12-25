@@ -1,6 +1,7 @@
 import { useEffect, useId } from 'react'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
+import { formatDateTime } from '../../pages/attendanceFormat.js'
 import { EmployeeAvatar, ErrorMessage, InternTag } from '../common/index.js'
 import '../../pages/admin/approvals.css'
 
@@ -8,10 +9,14 @@ import '../../pages/admin/approvals.css'
  * หน้าต่างรายละเอียดคำขอของแผงอนุมัติ (ใบลานักศึกษาฝึกงาน · ออกก่อนเวลา · ลาออก) รูปแบบเดียวกับรายละเอียดใบลาในหน้าอนุมัติ
  * - tone: leave / early / resign = สีกล่องประเภทคำขอ · facts: [{ key, label, value }] · children: หัวข้อย่อยใต้ตารางข้อมูล
  * - closeOnEscape: ปิดไว้ระหว่างเปิดหน้าต่างยืนยันซ้อน เพื่อไม่ให้ Escape ปิดทั้งสองหน้าต่าง
+ * - editedAt: เวลาที่ผู้ยื่นแก้คำขอล่าสุด แสดงเฉพาะเมื่อมีค่า (25 ธ.ค. 2569)
+ * - title: ชื่อหน้าต่าง (ไม่ระบุ = รายละเอียดคำขอ) · ไม่ส่ง employee = คำขอของตนเอง ไม่แสดงชื่อผู้ยื่น (25 ธ.ค. 2569)
  */
 export default function RequestDetailModal({
+  title,
   employee,
   submittedText,
+  editedAt = null,
   statusBadge,
   tone,
   typeLabel,
@@ -52,16 +57,20 @@ export default function RequestDetailModal({
         <div className="apr-modal__head">
           <div>
             <h2 id={titleId} className="att-card__title">
-              {t('approvals.detailTitle')}
+              {title || t('approvals.detailTitle')}
             </h2>
-            <p className="apr-person">
-              <span className="apr-person__name">
-                <EmployeeAvatar employeeId={employee?.id} name={employee?.name} size="sm" />
-                {employee?.name || '-'}
-              </span>
-              <span className="apr-person__code">{employee?.employee_code}</span>
-            </p>
-            <InternTag employeeId={employee?.id} />
+            {employee && (
+              <>
+                <p className="apr-person">
+                  <span className="apr-person__name">
+                    <EmployeeAvatar employeeId={employee.id} name={employee.name} size="sm" />
+                    {employee.name || '-'}
+                  </span>
+                  <span className="apr-person__code">{employee.employee_code}</span>
+                </p>
+                <InternTag employeeId={employee.id} />
+              </>
+            )}
           </div>
           <button
             type="button"
@@ -83,7 +92,12 @@ export default function RequestDetailModal({
 
         <div className="att-punch">
           <div className="apr-modal__meta">
-            <span className="att-cell__sub">{submittedText}</span>
+            <div className="att-cell">
+              <span className="att-cell__sub">{submittedText}</span>
+              {editedAt && (
+                <span className="att-cell__sub">{t('requestEdit.editedAt', { date: formatDateTime(editedAt) })}</span>
+              )}
+            </div>
             {statusBadge}
           </div>
 

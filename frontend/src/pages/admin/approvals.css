@@ -728,6 +728,15 @@ button.apr-gate__item:focus-visible {
   object-fit: contain;
 }
 
+/* ชื่อไฟล์แทนรูป (PDF หรือโหลดรูปไม่สำเร็จ) */
+.apr-thumb__name {
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: underline;
+}
+
 @media (max-width: 767px) {
   .apr-modal {
     padding: 0 16px 16px;

@@ -11,7 +11,8 @@ const LEAVE_ERROR_MESSAGES = {
   LEAVE_REASON_EDIT_LIMIT_EXCEEDED: 'ท่านใช้สิทธิ์แก้ไขเหตุผลการลาครบตามจำนวนครั้งที่บริษัทกำหนดแล้ว',
   LEAVE_DATE_INVALID: 'ช่วงวันที่ลาไม่ถูกต้อง กรุณาตรวจสอบวันที่เริ่มลาและวันที่สิ้นสุด',
   LEAVE_CANNOT_CANCEL: 'ไม่สามารถยกเลิกใบลารายการนี้ได้ในสถานะปัจจุบัน',
-  LEAVE_CANNOT_ATTACH: 'ไม่สามารถแนบใบรับรองแพทย์เพิ่มได้ในสถานะปัจจุบัน',
+  LEAVE_CANNOT_ATTACH: 'ไม่สามารถแนบไฟล์เพิ่มได้ในสถานะปัจจุบัน',
+  REQUEST_NOT_EDITABLE: 'คำขอนี้ผ่านการพิจารณาแล้ว จึงแก้ไขไม่ได้',
   LEAVE_NOT_FOUND: 'ไม่พบข้อมูลใบลาที่ต้องการดำเนินการ',
   LEAVE_NOT_EDITABLE: 'แก้เหตุผลได้เฉพาะใบลาที่ผู้อนุมัติขอเหตุผลเพิ่ม',
   LEAVE_REPLACE_INVALID: 'ยื่นเต็มวันแทนใบลาครึ่งวันเดิมไม่ได้ กรุณาตรวจสอบว่าวันที่ครอบคลุมวันของใบเดิม',
@@ -308,12 +309,35 @@ function delay(ms = 140) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+const MOCK_EDITED_AT = `${MOCK_SERVER_DATE}T11:00:00+07:00`
+
+/** ฟิลด์ที่ Backend คำนวณให้ใบลา (can_edit, can_attach, attachments) ใช้กับข้อมูลจำลองเท่านั้น (25 ธ.ค. 2569) */
+function withMockFlags(item) {
+  const attachments = Array.isArray(item.attachments) ? item.attachments : []
+  const isOpen = item.status === 'pending' || item.status === 'need_reason'
+  const isSick = item.leave_type_name === 'ลาป่วย'
+  return {
+    ...item,
+    attachments,
+    has_attachment: attachments.length > 0,
+    edited_at: item.edited_at ?? null,
+    can_edit: item.status === 'pending',
+    can_attach: attachments.length === 0 && (isOpen || (isSick && item.status === 'approved')),
+  }
+}
+
+let mockAttachmentSeq = 700
+
+function mockAttachments(file) {
+  return file?.name ? [{ id: ++mockAttachmentSeq, name: file.name }] : []
+}
+
 // ================= API Functions =================
 
 export async function listMyLeaves({ year = '', status = '' } = {}) {
   if (isDevMockEnabled) {
     await delay()
-    let rows = mockMyLeaves.map((item) => ({ ...item }))
+    let rows = mockMyLeaves.map(withMockFlags)
     if (year) {
       const prefix = `${Number(year)}-`
       rows = rows.filter((item) => String(item.start_date || '').startsWith(prefix))
@@ -375,12 +399,13 @@ export async function createLeaveRequest(payload) {
       ceo_comment: null,
       edit_count: 0,
       medical_cert_name: medicalFile && medicalFile.name ? medicalFile.name : null,
+      attachments: mockAttachments(medicalFile),
       created_at: `${MOCK_SERVER_DATE}T10:30:00+07:00`,
     }
 
     mockMyLeaves = [created, ...mockMyLeaves]
     return {
-      data: { ...created },
+      data: withMockFlags(created),
       message: 'ยื่นคำขอใบลาเรียบร้อยแล้ว รอผู้มีอำนาจพิจารณาอนุมัติ',
     }
   }
@@ -425,10 +450,11 @@ export async function editLeaveReason(leaveId, { reason }) {
       reason: trimmed,
       status: 'pending',
       edit_count: target.edit_count + 1,
+      edited_at: MOCK_EDITED_AT,
     }
     mockMyLeaves = mockMyLeaves.map((item) => (item.id === numId ? updated : item))
     return {
-      data: { ...updated },
+      data: withMockFlags(updated),
       message: 'ส่งเหตุผลการลาเพิ่มเติมเรียบร้อยแล้ว สถานะเปลี่ยนเป็นรออนุมัติ',
     }
   }
@@ -436,6 +462,49 @@ export async function editLeaveReason(leaveId, { reason }) {
   return api.patch(`/v1/leaves/${Number(leaveId)}/reason`, {
     reason: String(reason || '').trim(),
   })
+}
+
+/**
+ * แก้เหตุผลและไฟล์ของใบลาก่อนอนุมัติขั้นแรก (POST /v1/leaves/{id}/edit · 25 ธ.ค. 2569)
+ * file: ไม่ส่ง = คงไฟล์เดิม · ส่ง = เพิ่มหรือแทนไฟล์เดิม
+ */
+export async function editLeaveRequest(leaveId, { reason, file = null }) {
+  const trimmed = String(reason || '').trim()
+  if (isDevMockEnabled) {
+    await delay()
+    const numId = Number(leaveId)
+    const target = mockMyLeaves.find((item) => item.id === numId)
+    if (!target) {
+      throw new ApiError({
+        status: 404,
+        code: 'LEAVE_NOT_FOUND',
+        message: LEAVE_ERROR_MESSAGES.LEAVE_NOT_FOUND,
+      })
+    }
+    if (!withMockFlags(target).can_edit) {
+      throw new ApiError({
+        status: 409,
+        code: 'REQUEST_NOT_EDITABLE',
+        message: LEAVE_ERROR_MESSAGES.REQUEST_NOT_EDITABLE,
+      })
+    }
+    const updated = {
+      ...target,
+      reason: trimmed,
+      edited_at: MOCK_EDITED_AT,
+      ...(file ? { attachments: mockAttachments(file), medical_cert_name: file.name } : {}),
+    }
+    mockMyLeaves = mockMyLeaves.map((item) => (item.id === numId ? updated : item))
+    return {
+      data: withMockFlags(updated),
+      message: 'บันทึกการแก้ไขคำขอเรียบร้อยแล้ว',
+    }
+  }
+
+  const formData = new FormData()
+  formData.append('reason', trimmed)
+  if (file) formData.append('medical_cert', file)
+  return api.post(`/v1/leaves/${Number(leaveId)}/edit`, formData)
 }
 
 export async function cancelLeaveRequest(leaveId) {
@@ -480,23 +549,22 @@ export async function uploadLeaveMedicalCert(leaveId, file) {
         message: LEAVE_ERROR_MESSAGES.LEAVE_NOT_FOUND,
       })
     }
-    const fakeAttachment = {
-      id: Date.now(),
-      original_name: file?.name || 'medical-cert.pdf',
-      mime_type: file?.type || 'application/pdf',
-      type: 'medical_cert',
+    if (!withMockFlags(target).can_attach) {
+      throw new ApiError({
+        status: 409,
+        code: 'LEAVE_CANNOT_ATTACH',
+        message: LEAVE_ERROR_MESSAGES.LEAVE_CANNOT_ATTACH,
+      })
     }
-    const existing = Array.isArray(target.attachments) ? target.attachments : []
     const updated = {
       ...target,
-      has_attachment: true,
-      attachments: [...existing, fakeAttachment],
+      attachments: mockAttachments(file),
+      medical_cert_name: file?.name ?? null,
+      edited_at: MOCK_EDITED_AT,
     }
     mockMyLeaves = mockMyLeaves.map((item) => (item.id === numId ? updated : item))
-    return {
-      data: updated,
-      message: 'แนบใบรับรองแพทย์เรียบร้อยแล้ว',
-    }
+    // ไม่ส่ง message เพื่อให้หน้าจอใช้ข้อความตามประเภทลา (ใบรับรองแพทย์ หรือไฟล์แนบ)
+    return { data: withMockFlags(updated) }
   }
 
   const formData = new FormData()

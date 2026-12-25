@@ -16,7 +16,7 @@ import {
   isUnlimitedLeaveMax,
   isUnpaidLeaveType,
 } from '../../utils/leaveTypeDisplay.js'
-import { DateInput, ErrorMessage, StatusBadge } from '../common/index.js'
+import { DateInput, StatusBadge } from '../common/index.js'
 import './leave-quota.css'
 
 // ช่วงเวลาที่ลา · multi เป็นตัวเลือกบนหน้าจอเท่านั้น และส่งไป Backend เป็น full (ช่วงหลายวัน)
@@ -60,6 +60,8 @@ export default function LeaveRequestForm({
   isProbation = false,
   initialValues = null,
   onSubmitted = null,
+  // ยื่นไม่สำเร็จ: ส่ง error ที่แปลงข้อความแล้วให้หน้าที่ใช้แสดง pop up (25 ธ.ค. 2569)
+  onError = null,
   quotaYear = null,
   // กติกาเวลาของบริษัทจาก GET /me/leaves meta.leave_time_rules { work_start, work_end, half_day_split, hours_per_day }
   timeRules = null,
@@ -122,7 +124,6 @@ export default function LeaveRequestForm({
   const [reason, setReason] = useState(initialValues?.reason || '')
   const [medicalFile, setMedicalFile] = useState(null)
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState(null)
   const [successMsg, setSuccessMsg] = useState('')
   useBodyScrollLock(Boolean(successMsg))
 
@@ -359,7 +360,6 @@ export default function LeaveRequestForm({
     if (!canSubmit || !selectedType) return
 
     setSubmitting(true)
-    setError(null)
     setSuccessMsg('')
 
     try {
@@ -408,7 +408,7 @@ export default function LeaveRequestForm({
         onSubmitted(res?.data || null)
       }
     } catch (err) {
-      setError(mapLeaveError(err))
+      onError?.(mapLeaveError(err))
     } finally {
       setSubmitting(false)
     }
@@ -470,15 +470,6 @@ export default function LeaveRequestForm({
             </div>
           </div>
         </div>
-      )}
-
-      {error && (
-        <ErrorMessage
-          title={t('leave.form.errorTitle')}
-          error={error}
-          showCode
-          onDismiss={() => setError(null)}
-        />
       )}
 
       {replacesLeaveId && (

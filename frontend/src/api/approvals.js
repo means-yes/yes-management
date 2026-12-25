@@ -200,6 +200,7 @@ export const timeCorrectionApprovalsApi = {
  * ดึงเนื้อไฟล์แนบเป็น Blob
  * basePath: กล่องรวมของ Super admin ใช้ค่าเริ่มต้น · ใบลา Intern ใช้ '/v1/approvals/intern-leaves'
  * และคำขอแก้เวลาใช้ TIME_CORRECTION_APPROVALS_BASE เพื่อให้ Lead, HR และ Admin เปิดได้
+ * ไฟล์ของผู้ยื่นเองใช้ '/v1/me' · คำขอออกก่อนเวลาใช้ '/v1/approvals/early-leave' (25 ธ.ค. 2569)
  * ใช้ fetch (ส่ง cookie และ Referer ให้ Sanctum ใช้ session เดิม)
  */
 export async function fetchAttachment(id, { basePath = '/v1/approvals', signal } = {}) {

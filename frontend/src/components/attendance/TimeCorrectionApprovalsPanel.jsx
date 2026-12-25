@@ -27,7 +27,7 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState(null) // { message, variant }
   const [selected, setSelected] = useState(null)
   const [history, setHistory] = useState(null) // null = กำลังโหลด
   const [detailError, setDetailError] = useState(null)
@@ -101,17 +101,19 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
     setSelected(row)
   }
 
+  // การอนุมัติหรือเปิดไฟล์ไม่สำเร็จแจ้งด้วย pop up · error ในหน้าต่างเหลือเฉพาะการโหลดรายละเอียด (25 ธ.ค. 2569)
+  const notifyError = (err) => setToast({ message: err?.message || t('common.unexpectedError'), variant: 'danger' })
+
   async function confirmAction(comment) {
     if (!action || !selected) return
     setSaving(true)
-    setDetailError(null)
     try {
       const res = await timeCorrectionApprovalsApi[action](selected.id, comment)
-      setToast(`${res?.message || ''} · ${selected.employee?.name || ''}`)
+      setToast({ message: `${res?.message || ''} · ${selected.employee?.name || ''}`, variant: 'success' })
       setSelected(null)
       await load()
     } catch (err) {
-      setDetailError(err)
+      notifyError(err)
     } finally {
       setAction(null)
       setSaving(false)
@@ -182,7 +184,7 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
 
   return (
     <section className="att-card apr-panel" aria-label={t('approvals.tabTime')}>
-      <Toast message={toast} onClose={() => setToast('')} />
+      <Toast message={toast?.message} variant={toast?.variant} onClose={() => setToast(null)} />
 
       <div className="att-card__header">
         <h2 className="att-card__title">{t('approvals.tabTime')}</h2>
@@ -235,6 +237,7 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
             date: formatDateTime(selected.submitted_at),
             deadline: formatDate(selected.deadline),
           })}
+          editedAt={selected.edited_at}
           statusBadge={renderStatus(selected)}
           tone="time"
           typeLabel={t('approvals.requestTypeLabel')}
@@ -291,7 +294,7 @@ export default function TimeCorrectionApprovalsPanel({ onChanged } = {}) {
             ) : (
               <div className="apr-leave-section__files">
                 {attachments.map((a) => (
-                  <AttachmentThumb key={a.id} attachment={a} basePath={TIME_CORRECTION_APPROVALS_BASE} onError={setDetailError} />
+                  <AttachmentThumb key={a.id} attachment={a} basePath={TIME_CORRECTION_APPROVALS_BASE} onError={notifyError} />
                 ))}
               </div>
             )}
