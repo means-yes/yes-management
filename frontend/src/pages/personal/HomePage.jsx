@@ -39,6 +39,14 @@ function markApprovedSeen(userId, id, activeIds) {
 
 const isApprovedNotice = (item) => String(item.type).endsWith('_approved')
 
+/** สีตามสถานะให้ตรงกับหน้าใบลาและหน้าลงเวลา: รออนุมัติ เหลือง · ขอเหตุผลเพิ่ม น้ำเงิน (25 ธ.ค. 2569) */
+function actionVariant(item) {
+  const type = String(item.type)
+  if (type.endsWith('_pending')) return 'warning'
+  if (type.endsWith('_need_reason')) return 'info'
+  return item.badge_variant
+}
+
 const dateRange = (p) =>
   p.start_date === p.end_date ? formatDate(p.start_date) : `${formatDate(p.start_date)} – ${formatDate(p.end_date)}`
 
@@ -210,7 +218,7 @@ export default function HomePage() {
   const awaitingApprovals = dashboard?.awaiting_approvals || []
 
   return (
-    <div className="dash-page">
+    <div className="dash-page dash-page--home">
       {error && <ErrorMessage error={error} onRetry={loadAll} showCode />}
 
       {loading && !dashboard && <LoadingState />}
@@ -300,8 +308,8 @@ export default function HomePage() {
                   }}
                 >
                   <div className="dash-action-item__top">
-                    <PersonalActionIcon type={item.type} variant={item.badge_variant} />
-                    <StatusBadge variant={item.badge_variant} label={text.badge} />
+                    <PersonalActionIcon type={item.type} variant={actionVariant(item)} />
+                    <StatusBadge variant={actionVariant(item)} label={text.badge} />
                   </div>
                   <div className="dash-action-item__title">{text.title}</div>
                   {text.subtitle && <div className="dash-action-item__sub">{text.subtitle}</div>}
