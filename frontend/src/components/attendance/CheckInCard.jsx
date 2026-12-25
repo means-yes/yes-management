@@ -26,9 +26,9 @@ const LIVE_POSITION_MAX_AGE_MS = 30000
 const LIVE_POSITION_MAX_ACCURACY_M = 50
 // รหัสหลัง toMappedError ของ OUTSIDE_NETWORK จาก Backend
 const WIFI_ERROR_CODE = 'INVALID_OFFICE_IP'
-// ต้องนานกว่า keepalive_timeout ของ NGINX (5 วินาที) ให้การเชื่อมต่อเดิมบน 4G/5G ถูกปิดก่อน รอบถัดไปจึงต่อใหม่ผ่าน Wi-Fi
-// ถ้าสั้นกว่า การตรวจซ้ำจะยืดอายุการเชื่อมต่อเดิมและได้ IP เดิมตลอด
-const WIFI_RECHECK_MS = 10000
+// ต้องนานกว่า keepalive_timeout ของ NGINX (3 วินาที) ให้การเชื่อมต่อเดิมบน 4G/5G ถูกปิดก่อน รอบถัดไปจึงต่อใหม่ผ่าน Wi-Fi
+// ถ้าสั้นกว่า การตรวจซ้ำจะยืดอายุการเชื่อมต่อเดิมและได้ IP เดิมตลอด · ใช้เป็นเวลาของเส้นขอบนับถอยหลังบนปุ่มด้วย
+const WIFI_RECHECK_MS = 5000
 
 /** 'HH:MM' หรือ 'HH:MM:SS' → วินาทีนับจากเที่ยงคืน · ใช้เทียบกับนาฬิกาเซิร์ฟเวอร์เพื่อเปิดปิดปุ่มตามกติกาบริษัท */
 function toSeconds(time) {
@@ -153,10 +153,9 @@ export default function CheckInCard({
   const wifiBlocked = needsNetworkCheck && actionError?.code === WIFI_ERROR_CODE
   // ลำดับคำขอตรวจ Wi-Fi: คำขอเก่าที่ค้างบนเครือข่ายเดิมอาจตอบช้ากว่าคำขอใหม่ จึงไม่ให้ผลเก่าทับผลใหม่
   const networkSeqRef = useRef({ sent: 0, applied: 0 })
-  // silent = ตรวจอัตโนมัติ ไม่เปลี่ยนข้อความบนปุ่ม "ตรวจอีกครั้ง"
-  const recheckNetwork = useCallback(async ({ silent = false } = {}) => {
+  const recheckNetwork = useCallback(async () => {
     const seq = ++networkSeqRef.current.sent
-    if (!silent) setCheckingNetwork(true)
+    setCheckingNetwork(true)
     try {
       const list = await getCheckinNetworkStatus()
       if (seq < networkSeqRef.current.applied) return
@@ -170,14 +169,14 @@ export default function CheckInCard({
     } catch {
       // ตรวจไม่สำเร็จ (เช่น ยังไม่มีเน็ต) คงผลเดิมไว้ ผู้ใช้กดตรวจอีกครั้งได้
     } finally {
-      if (!silent) setCheckingNetwork(false)
+      if (seq === networkSeqRef.current.sent) setCheckingNetwork(false)
     }
   }, [locations])
   useEffect(() => {
     if (!needsNetworkCheck) return undefined
     // ตรวจใหม่เมื่อเครื่องกลับมาออนไลน์ และเมื่อกลับเข้าแอป (เช่น ออกไปต่อ Wi-Fi ในหน้าตั้งค่าของเครื่อง · 25 ธ.ค. 2569)
     const recheck = () => {
-      if (document.visibilityState === 'visible') recheckNetwork({ silent: true })
+      if (document.visibilityState === 'visible') recheckNetwork()
     }
     window.addEventListener('online', recheck)
     document.addEventListener('visibilitychange', recheck)
@@ -187,14 +186,15 @@ export default function CheckInCard({
     }
   }, [needsNetworkCheck, recheckNetwork])
   // ระหว่างมีแจ้งเตือน ตรวจซ้ำเป็นระยะ: สลับจาก 4G/5G เป็น Wi-Fi โดยไม่ออกจากแอปไม่เกิด event ใดเลย (25 ธ.ค. 2569)
+  // เริ่มนับใหม่เมื่อตรวจเสร็จหรือเปิด popup ให้ตรงกับเส้นขอบบนปุ่ม · คำขอที่ค้างไม่ตอบก็ยังตรวจรอบถัดไป
   const wifiAlerting = offCompanyWifi || wifiBlocked
   useEffect(() => {
     if (!wifiAlerting) return undefined
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') recheckNetwork({ silent: true })
+      if (document.visibilityState === 'visible') recheckNetwork()
     }, WIFI_RECHECK_MS)
     return () => clearInterval(timer)
-  }, [wifiAlerting, recheckNetwork])
+  }, [wifiAlerting, checkingNetwork, showWifiPopup, recheckNetwork])
 
   const [gpsState, setGpsState] = useState(() => ({
     status: needsGpsCheck ? 'checking' : 'idle',
@@ -1031,10 +1031,12 @@ export default function CheckInCard({
             </div>
             <p className="dialog-panel__description">{t('checkInCard.wifiNotConnectedBanner')}</p>
             <div className="dialog-panel__actions">
+              {/* เส้นขอบนับถอยหลังแบบเดียวกับปุ่มยืนยันออกงาน · ปุ่มนี้กดได้ระหว่างนับ */}
               <button
                 type="button"
-                className="btn btn-primary"
-                onClick={() => recheckNetwork()}
+                className={`btn btn-primary ci-confirm-btn ${wifiAlerting && !checkingNetwork ? 'is-counting' : ''}`}
+                style={{ animationDuration: `${WIFI_RECHECK_MS}ms`, cursor: checkingNetwork ? undefined : 'pointer' }}
+                onClick={recheckNetwork}
                 disabled={checkingNetwork}
               >
                 {checkingNetwork ? t('checkInCard.wifiRechecking') : t('checkInCard.wifiRecheck')}
