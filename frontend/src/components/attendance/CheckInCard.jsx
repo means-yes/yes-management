@@ -1029,7 +1029,14 @@ export default function CheckInCard({
                 </svg>
               </button>
             </div>
-            <p className="dialog-panel__description">{t('checkInCard.wifiNotConnectedBanner')}</p>
+            <div className="dialog-panel__description ci-wifi-guide">
+              <strong>{t('checkInCard.wifiNotConnectedBanner')}</strong>
+              <ol>
+                <li>{t('checkInCard.wifiStepConnect')}</li>
+                <li>{t('checkInCard.wifiStepWait')}</li>
+                <li>{t('checkInCard.wifiStepMobileData')}</li>
+              </ol>
+            </div>
             <div className="dialog-panel__actions">
               {/* เส้นขอบนับถอยหลังแบบเดียวกับปุ่มยืนยันออกงาน · ปุ่มนี้กดได้ระหว่างนับ */}
               <button

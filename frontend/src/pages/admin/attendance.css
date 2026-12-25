@@ -1955,6 +1955,21 @@
   animation: ci-conic-fill 3s linear forwards;
 }
 
+/* ขั้นตอนสั้น ๆ ใน popup แจ้งเตือน Wi-Fi */
+.ci-wifi-guide strong {
+  color: var(--text-primary);
+}
+
+.ci-wifi-guide ol {
+  margin: var(--space-2) 0 0;
+  padding-left: 1.4em;
+  list-style: decimal;
+}
+
+.ci-wifi-guide li + li {
+  margin-top: var(--space-1);
+}
+
 .ci-circle-btn {
   position: relative;
   width: 228px;
