@@ -737,6 +737,116 @@ button.apr-gate__item:focus-visible {
   text-decoration: underline;
 }
 
+/* Lightbox ขยายรูปแนบในหน้าต่างเดิม (render ผ่าน portal บน document.body) */
+.apr-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 320;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--bg-backdrop);
+}
+
+.apr-lightbox__card {
+  display: flex;
+  flex-direction: column;
+  width: min(92vw, 960px);
+  max-height: 90vh;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.apr-lightbox__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-card);
+  flex-shrink: 0;
+}
+
+.apr-lightbox__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.apr-lightbox__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.apr-lightbox__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.apr-lightbox__close:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.apr-lightbox__close:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.apr-lightbox__body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--bg-subtle);
+  overflow: auto;
+  min-height: 0;
+}
+
+.apr-lightbox__body img {
+  max-width: 100%;
+  max-height: 76vh;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+
+@media (max-width: 767px) {
+  .apr-lightbox {
+    padding: var(--space-3);
+  }
+
+  .apr-lightbox__card {
+    width: 100%;
+    max-height: 88vh;
+  }
+
+  .apr-lightbox__head {
+    padding: var(--space-2) var(--space-3);
+  }
+}
+
 @media (max-width: 767px) {
   .apr-modal {
     padding: 0 16px 16px;

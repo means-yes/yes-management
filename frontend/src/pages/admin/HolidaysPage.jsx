@@ -18,7 +18,7 @@ import { listCompanies } from '../../api/organization.js'
 import CalendarIcon from '../../components/calendar/CalendarIcon.jsx'
 import UpcomingEventsBanner from '../../components/calendar/UpcomingEventsBanner.jsx'
 import { eventDetail, eventKey, groupEventsByDate, leaveText, useCompanyCalendarEvents } from '../../components/calendar/useCalendarEvents.js'
-import { ConfirmDialog, DataTable, DateInput, EmployeeAvatar, ErrorMessage, FormField, InternTag, StatusBadge, Toast, SelectDropdown } from '../../components/common/index.js'
+import { ConfirmDialog, DataTable, DateInput, EmployeeAvatar, ErrorMessage, FormField, FormModal, InternTag, Pagination, SelectDropdown, StatusBadge, Toast } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 // ปฏิทินรายเดือนใช้สไตล์ช่องและ icon เดียวกับหน้าลงเวลา (att-hm-*)
@@ -179,6 +179,7 @@ function CalendarTab({ companyId }) {
   const [errorScope, setErrorScope] = useState(null)
   const [notice, setNotice] = useState('')
   const [tick, setTick] = useState(0)
+  const [dayModal, setDayModal] = useState(null) // { iso, holiday, events }
 
   useEffect(() => {
     let cancelled = false
@@ -376,18 +377,13 @@ function CalendarTab({ companyId }) {
         {!shown && showHolidays && <div className="mut">{t('holidays.noCalendarForYear', { year })}</div>}
 
         {view === 'month' ? (
-          <>
-            <HeatmapMonth year={year} month={month} holidaysByDate={visibleHolidaysByDate} eventsByDate={eventsByDate} onPick={showHolidays ? pickDate : null} />
-            {monthHolidays.length > 0 && (
-              <ul className="hcal-month-list">
-                {monthHolidays.map((h) => (
-                  <li key={h.id}><strong>{formatDate(h.holiday_date, lang)}</strong> {h.name} · {getTypeLabel(h.type, t)}</li>
-                ))}
-              </ul>
-            )}
-            <EventListBox title={t('calendarEvents.monthBirthdays')} type="birthday" events={monthBirthdays} />
-            <EventListBox title={t('calendarEvents.monthLeaves')} type="leave" events={monthLeaves} />
-          </>
+          <HeatmapMonth
+            year={year}
+            month={month}
+            holidaysByDate={visibleHolidaysByDate}
+            eventsByDate={eventsByDate}
+            onPick={(iso, holiday) => setDayModal({ iso, holiday, events: eventsByDate.get(iso) || [] })}
+          />
         ) : (
           <div className="hcal-year">
             {months.map((name, m) => {
@@ -406,8 +402,7 @@ function CalendarTab({ companyId }) {
             })}
           </div>
         )}
-        <HeatmapLegend types={types} />
-        {editable && showHolidays && view === 'month' && <div className="mut">{t('holidays.clickDateHint')}</div>}
+        {view === 'year' && <HeatmapLegend types={types} />}
       </section>
 
       {error && (
@@ -422,35 +417,69 @@ function CalendarTab({ companyId }) {
       )}
       <Toast message={notice} onClose={() => setNotice('')} />
 
-      <form className="inline-form-box" onSubmit={handleCreate}>
-        <div className="inline-form-box__title">{t('holidays.createTitle', { year })}</div>
-        <div className="org-form-grid">
-          <FormField label={t('holidays.calendarNameLabel')} htmlFor="cal-name" required error={errorScope === 'create' ? error?.errors?.name : undefined}>
-            <input id="cal-name" className="input-control" required value={newName} onChange={(e) => setNewName(e.target.value)} />
-          </FormField>
-        </div>
-        <div className="org-form-actions">
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !newName.trim()}>{t('holidays.createBtn')}</button>
-        </div>
-      </form>
+      <div className={`hol-lower-grid${view === 'month' ? '' : ' hol-lower-grid--single'}`}>
+        <div className="hol-lower-grid__main">
+          {shown && (
+            <CalendarDetail
+              calendar={shown}
+              busy={busy}
+              editable={editable}
+              run={run}
+              onDeleted={() => {
+                setSelectedId(null)
+                setDetail(null)
+              }}
+              form={form}
+              setForm={setForm}
+              formRef={holidayFormRef}
+              holidayErrors={errorScope === 'holiday' ? error?.errors : null}
+              feedUrl={feedUrl}
+            />
+          )}
 
-      {calendars.length === 0 && <div className="mut">{t('holidays.emptyCalendarsHint', { year })}</div>}
+          {calendars.length === 0 && <div className="mut">{t('holidays.emptyCalendarsHint', { year })}</div>}
 
-      {shown && (
-        <CalendarDetail
-          calendar={shown}
-          busy={busy}
-          editable={editable}
-          run={run}
-          onDeleted={() => {
-            setSelectedId(null)
-            setDetail(null)
+          <form className="inline-form-box" onSubmit={handleCreate}>
+            <div className="inline-form-box__title">{t('holidays.createTitle', { year })}</div>
+            <div className="org-form-grid">
+              <FormField label={t('holidays.calendarNameLabel')} htmlFor="cal-name" required error={errorScope === 'create' ? error?.errors?.name : undefined}>
+                <input id="cal-name" className="input-control" required value={newName} onChange={(e) => setNewName(e.target.value)} />
+              </FormField>
+            </div>
+            <div className="org-form-actions">
+              <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !newName.trim()}>{t('holidays.createBtn')}</button>
+            </div>
+          </form>
+        </div>
+
+        {view === 'month' && (
+          <aside className="hol-lower-grid__side" aria-label={t('holidays.eventFilter.title')}>
+            <MonthEventsPanel
+              holidays={monthHolidays}
+              birthdays={monthBirthdays}
+              leaves={monthLeaves}
+              visibleTypes={types}
+            />
+            <div className="hol-side-legend">
+              <HeatmapLegend types={types} />
+              {editable && showHolidays && <div className="mut hol-side-legend__hint">{t('holidays.clickDateHint')}</div>}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {dayModal && (
+        <HolidayDayDetailModal
+          iso={dayModal.iso}
+          holiday={dayModal.holiday}
+          events={dayModal.events}
+          canEditHoliday={Boolean(editable && showHolidays)}
+          onClose={() => setDayModal(null)}
+          onEditHoliday={() => {
+            const target = dayModal
+            setDayModal(null)
+            pickDate(target.iso, target.holiday)
           }}
-          form={form}
-          setForm={setForm}
-          formRef={holidayFormRef}
-          holidayErrors={errorScope === 'holiday' ? error?.errors : null}
-          feedUrl={feedUrl}
         />
       )}
     </div>
@@ -671,26 +700,330 @@ const MiniMonth = memo(function MiniMonth({ year, month, holidaysByDate, eventsB
   )
 })
 
-/** รายการวันเกิดหรือวันลาของเดือนใต้ปฏิทิน (ชื่อจริง ทีม หัวหน้าทีม · วันลามีประเภท ช่วงเวลา และสถานะ) */
-function EventListBox({ title, type, events }) {
+/** หน้าต่างรายละเอียดของวันที่เลือกในปฏิทินวันหยุด (แสดงวันหยุด วันลา และวันเกิดทั้งหมดของวันนั้นโดยไม่ล้นกรอบ) */
+function HolidayDayDetailModal({ iso, holiday, events, canEditHoliday, onClose, onEditHoliday }) {
   const { t, lang } = useLang()
-  if (events.length === 0) return null
+  const birthdays = events.filter((e) => e.type === 'birthday')
+  const leaves = events.filter((e) => e.type === 'leave')
+  const hasAny = Boolean(holiday) || birthdays.length > 0 || leaves.length > 0
+
+  return (
+    <FormModal
+      open
+      size="sm"
+      title={t('holidays.dayDetail.title', { date: formatDate(iso, lang) })}
+      onClose={onClose}
+    >
+      <div className="hol-day-detail">
+        {!hasAny && <p className="mut hol-day-detail__empty">{t('holidays.dayDetail.empty')}</p>}
+
+        {holiday && (
+          <section className="hol-day-detail__section">
+            <h3 className="hol-day-detail__heading">{t('holidays.dayDetail.holidaysHeading')}</h3>
+            <div className="hol-day-detail__item">
+              <span className="cal-event-chip cal-event-chip--holiday">
+                <CalendarIcon type="holiday" />
+                {getTypeLabel(holiday.type, t)}
+              </span>
+              <strong>{holiday.name}</strong>
+            </div>
+          </section>
+        )}
+
+        {leaves.length > 0 && (
+          <section className="hol-day-detail__section">
+            <h3 className="hol-day-detail__heading">
+              {t('holidays.dayDetail.leavesHeading', { count: leaves.length })}
+            </h3>
+            <ul className="hol-day-detail__list">
+              {leaves.map((e) => (
+                <li key={eventKey(e)} className="hol-day-detail__item">
+                  <EmployeeAvatar employeeId={e.employee_id} name={e.name} size="sm" />
+                  <div className="hol-day-detail__meta">
+                    <span className="hol-day-detail__name">
+                      <strong>{e.name}</strong>
+                      <InternTag employeeId={e.employee_id} />
+                    </span>
+                    <span className="mut">{eventDetail(e, t)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {birthdays.length > 0 && (
+          <section className="hol-day-detail__section">
+            <h3 className="hol-day-detail__heading">
+              {t('holidays.dayDetail.birthdaysHeading', { count: birthdays.length })}
+            </h3>
+            <ul className="hol-day-detail__list">
+              {birthdays.map((e) => (
+                <li key={eventKey(e)} className="hol-day-detail__item">
+                  <EmployeeAvatar employeeId={e.employee_id} name={e.name} size="sm" />
+                  <div className="hol-day-detail__meta">
+                    <span className="hol-day-detail__name">
+                      <strong>{e.name}</strong>
+                      <InternTag employeeId={e.employee_id} />
+                    </span>
+                    <span className="mut">{eventDetail(e, t)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {canEditHoliday && (
+          <div className="hol-day-detail__actions">
+            <button type="button" className="btn btn-primary btn-sm" onClick={onEditHoliday}>
+              {holiday ? t('holidays.dayDetail.editHoliday') : t('holidays.dayDetail.addHoliday')}
+            </button>
+          </div>
+        )}
+      </div>
+    </FormModal>
+  )
+}
+
+const EVENTS_PAGE_SIZE = 8
+
+/**
+ * แผงรวมเหตุการณ์ในเดือนนี้ (คอลัมน์ขวาใต้ตารางปฏิทิน)
+ * แบ่งแท็บกรองประเภท: ทั้งหมด / วันหยุด / วันเกิด / วันลา พร้อมช่องค้นหา กรองทีม/ประเภทลา และ Pagination กลาง
+ */
+function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
+  const { t, lang } = useLang()
+  const [typeTab, setTypeTab] = useState('all') // 'all' | 'holiday' | 'birthday' | 'leave'
+  const [search, setSearch] = useState('')
+  const [teamFilter, setTeamFilter] = useState('')
+  const [leaveTypeFilter, setLeaveTypeFilter] = useState('')
+  const [page, setPage] = useState(1)
+
+  const allowHoliday = visibleTypes.includes('holiday')
+  const allowBirthday = visibleTypes.includes('birthday')
+  const allowLeave = visibleTypes.includes('leave')
+
+  const allItems = useMemo(() => {
+    const items = []
+    if (allowHoliday) {
+      for (const h of holidays) {
+        items.push({
+          key: `holiday-${h.id}`,
+          kind: 'holiday',
+          date: h.holiday_date,
+          name: h.name,
+          holidayType: h.type,
+          searchText: `${h.name || ''} ${getTypeLabel(h.type, t)}`.toLowerCase(),
+        })
+      }
+    }
+    if (allowBirthday) {
+      for (const e of birthdays) {
+        items.push({
+          key: eventKey(e),
+          kind: 'birthday',
+          date: e.date,
+          event: e,
+          team: e.team || '',
+          searchText: `${e.name || ''} ${e.team || ''} ${e.lead_name || ''}`.toLowerCase(),
+        })
+      }
+    }
+    if (allowLeave) {
+      for (const e of leaves) {
+        items.push({
+          key: eventKey(e),
+          kind: 'leave',
+          date: e.date,
+          event: e,
+          team: e.team || '',
+          leaveTypeName: e.leave_type_name || '',
+          searchText: `${e.name || ''} ${e.team || ''} ${e.lead_name || ''} ${e.leave_type_name || ''}`.toLowerCase(),
+        })
+      }
+    }
+    return items.sort((a, b) => String(a.date).localeCompare(String(b.date)))
+  }, [holidays, birthdays, leaves, allowHoliday, allowBirthday, allowLeave, t])
+
+  const counts = useMemo(
+    () => ({
+      all: allItems.length,
+      holiday: allowHoliday ? holidays.length : 0,
+      birthday: allowBirthday ? birthdays.length : 0,
+      leave: allowLeave ? leaves.length : 0,
+    }),
+    [allItems.length, allowHoliday, allowBirthday, allowLeave, holidays.length, birthdays.length, leaves.length],
+  )
+
+  const activeTab =
+    (typeTab === 'holiday' && !allowHoliday) ||
+    (typeTab === 'birthday' && !allowBirthday) ||
+    (typeTab === 'leave' && !allowLeave)
+      ? 'all'
+      : typeTab
+
+  const teamOptions = useMemo(() => {
+    const set = new Set()
+    for (const item of allItems) {
+      if (item.team) set.add(item.team)
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'th'))
+  }, [allItems])
+
+  const leaveTypeOptions = useMemo(() => {
+    const set = new Set()
+    for (const item of allItems) {
+      if (item.kind === 'leave' && item.leaveTypeName) set.add(item.leaveTypeName)
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'th'))
+  }, [allItems])
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return allItems.filter((item) => {
+      if (activeTab !== 'all' && item.kind !== activeTab) return false
+      if (teamFilter && item.team !== teamFilter) return false
+      if (leaveTypeFilter && item.leaveTypeName !== leaveTypeFilter) return false
+      if (q && !item.searchText.includes(q)) return false
+      return true
+    })
+  }, [allItems, activeTab, teamFilter, leaveTypeFilter, search])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / EVENTS_PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const visible = filtered.slice((safePage - 1) * EVENTS_PAGE_SIZE, safePage * EVENTS_PAGE_SIZE)
+
+  const tabs = [
+    ['all', t('holidays.eventFilter.allEvents'), counts.all],
+    allowHoliday && ['holiday', t('holidays.dayDetail.holidaysHeading'), counts.holiday],
+    allowBirthday && ['birthday', t('calendarEvents.birthday'), counts.birthday],
+    allowLeave && ['leave', t('calendarEvents.leave'), counts.leave],
+  ].filter(Boolean)
+
   return (
     <div className="hol-bday-box">
-      <strong className="hol-bday-box__title">{title}</strong>
-      <ul className="hcal-month-list">
-        {events.map((e) => (
-          <li key={eventKey(e)}>
-            <span className={`cal-event-chip cal-event-chip--${type}`}>
-              <CalendarIcon type={type} />
-              {formatDate(e.date, lang)}
-            </span>{' '}
-            <EmployeeAvatar employeeId={e.employee_id} name={e.name} size="sm" />
-            <strong>{e.name}</strong> · {eventDetail(e, t)}
-            <InternTag employeeId={e.employee_id} />
-          </li>
-        ))}
-      </ul>
+      <div className="hol-bday-box__head">
+        <strong className="hol-bday-box__title">{t('holidays.eventFilter.title')}</strong>
+        <span className="hol-bday-box__count">{filtered.length}</span>
+      </div>
+
+      {tabs.length > 2 && (
+        <div className="emp-chips hol-event-tabs" role="tablist" aria-label={t('holidays.eventFilter.title')}>
+          {tabs.map(([id, label, count]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === id}
+              className={`emp-chip ${activeTab === id ? 'emp-chip--active' : ''}`}
+              onClick={() => {
+                setTypeTab(id)
+                setTeamFilter('')
+                setLeaveTypeFilter('')
+                setPage(1)
+              }}
+            >
+              {label} <span className="hol-event-tab__count">{count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {allItems.length > 0 && (
+        <div className="hol-event-filters">
+          <input
+            type="search"
+            className="input-control hol-event-filters__search"
+            placeholder={t('holidays.eventFilter.searchPlaceholder')}
+            aria-label={t('holidays.eventFilter.searchPlaceholder')}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
+          />
+          {activeTab !== 'holiday' && teamOptions.length > 0 && (
+            <SelectDropdown
+              className="input-control hol-event-filters__select"
+              aria-label={t('holidays.eventFilter.allTeams')}
+              value={teamFilter}
+              onChange={(e) => {
+                setTeamFilter(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">{t('holidays.eventFilter.allTeams')}</option>
+              {teamOptions.map((team) => (
+                <option key={team} value={team}>{team}</option>
+              ))}
+            </SelectDropdown>
+          )}
+          {(activeTab === 'all' || activeTab === 'leave') && leaveTypeOptions.length > 1 && (
+            <SelectDropdown
+              className="input-control hol-event-filters__select"
+              aria-label={t('holidays.eventFilter.allTypes')}
+              value={leaveTypeFilter}
+              onChange={(e) => {
+                setLeaveTypeFilter(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">{t('holidays.eventFilter.allTypes')}</option>
+              {leaveTypeOptions.map((lt) => (
+                <option key={lt} value={lt}>{lt}</option>
+              ))}
+            </SelectDropdown>
+          )}
+        </div>
+      )}
+
+      {allItems.length === 0 ? (
+        <p className="mut hol-event-empty">{t('holidays.eventFilter.emptyMonth')}</p>
+      ) : visible.length === 0 ? (
+        <p className="mut hol-event-empty">{t('holidays.eventFilter.emptyFiltered')}</p>
+      ) : (
+        <ul className="hcal-month-list hol-event-list">
+          {visible.map((item) =>
+            item.kind === 'holiday' ? (
+              <li key={item.key} className="hol-event-row hol-event-row--holiday">
+                <span className="cal-event-chip cal-event-chip--holiday">
+                  <CalendarIcon type="holiday" />
+                  {formatDate(item.date, lang)}
+                </span>
+                <div className="hol-event-row__body">
+                  <strong>{item.name}</strong>
+                  <span className="mut hol-event-row__detail">{getTypeLabel(item.holidayType, t)}</span>
+                </div>
+              </li>
+            ) : (
+              <li key={item.key} className="hol-event-row">
+                <span className={`cal-event-chip cal-event-chip--${item.kind}`}>
+                  <CalendarIcon type={item.kind} />
+                  {formatDate(item.date, lang)}
+                </span>
+                <EmployeeAvatar employeeId={item.event.employee_id} name={item.event.name} size="sm" />
+                <div className="hol-event-row__body">
+                  <span className="hol-event-row__name">
+                    <strong>{item.event.name}</strong>
+                    <InternTag employeeId={item.event.employee_id} />
+                  </span>
+                  <span className="mut hol-event-row__detail">{eventDetail(item.event, t)}</span>
+                </div>
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+
+      <Pagination
+        className="hol-event-pagination"
+        page={safePage}
+        totalPages={totalPages}
+        total={filtered.length}
+        pageSize={EVENTS_PAGE_SIZE}
+        onPageChange={setPage}
+      />
     </div>
   )
 }

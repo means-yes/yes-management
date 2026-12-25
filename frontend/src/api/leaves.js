@@ -468,7 +468,9 @@ export async function editLeaveReason(leaveId, { reason }) {
  * แก้เหตุผลและไฟล์ของใบลาก่อนอนุมัติขั้นแรก (POST /v1/leaves/{id}/edit · 25 ธ.ค. 2569)
  * file: ไม่ส่ง = คงไฟล์เดิม · ส่ง = เพิ่มหรือแทนไฟล์เดิม
  */
-export async function editLeaveRequest(leaveId, { reason, file = null }) {
+export async function editLeaveRequest(leaveId, { reason, file = null, files = null }) {
+  const fileList = Array.isArray(files) ? files.filter(Boolean) : file ? [file] : []
+  const primaryFile = fileList[0] || null
   const trimmed = String(reason || '').trim()
   if (isDevMockEnabled) {
     await delay()
@@ -492,7 +494,12 @@ export async function editLeaveRequest(leaveId, { reason, file = null }) {
       ...target,
       reason: trimmed,
       edited_at: MOCK_EDITED_AT,
-      ...(file ? { attachments: mockAttachments(file), medical_cert_name: file.name } : {}),
+      ...(fileList.length > 0
+        ? {
+            attachments: fileList.map((f, i) => ({ id: Date.now() + i, name: f.name })),
+            medical_cert_name: primaryFile.name,
+          }
+        : {}),
     }
     mockMyLeaves = mockMyLeaves.map((item) => (item.id === numId ? updated : item))
     return {
@@ -503,7 +510,10 @@ export async function editLeaveRequest(leaveId, { reason, file = null }) {
 
   const formData = new FormData()
   formData.append('reason', trimmed)
-  if (file) formData.append('medical_cert', file)
+  if (primaryFile) formData.append('medical_cert', primaryFile)
+  if (fileList.length > 1) {
+    for (const f of fileList) formData.append('medical_certs[]', f)
+  }
   return api.post(`/v1/leaves/${Number(leaveId)}/edit`, formData)
 }
 
@@ -537,7 +547,9 @@ export async function cancelLeaveRequest(leaveId) {
   return api.post(`/v1/leaves/${Number(leaveId)}/cancel`)
 }
 
-export async function uploadLeaveMedicalCert(leaveId, file) {
+export async function uploadLeaveMedicalCert(leaveId, fileOrFiles) {
+  const fileList = Array.isArray(fileOrFiles) ? fileOrFiles.filter(Boolean) : fileOrFiles ? [fileOrFiles] : []
+  const primaryFile = fileList[0] || null
   if (isDevMockEnabled) {
     await delay()
     const numId = Number(leaveId)
@@ -558,8 +570,8 @@ export async function uploadLeaveMedicalCert(leaveId, file) {
     }
     const updated = {
       ...target,
-      attachments: mockAttachments(file),
-      medical_cert_name: file?.name ?? null,
+      attachments: fileList.map((f, i) => ({ id: Date.now() + i, name: f.name })),
+      medical_cert_name: primaryFile?.name ?? null,
       edited_at: MOCK_EDITED_AT,
     }
     mockMyLeaves = mockMyLeaves.map((item) => (item.id === numId ? updated : item))
@@ -568,7 +580,10 @@ export async function uploadLeaveMedicalCert(leaveId, file) {
   }
 
   const formData = new FormData()
-  formData.append('medical_cert', file)
+  if (primaryFile) formData.append('medical_cert', primaryFile)
+  if (fileList.length > 1) {
+    for (const f of fileList) formData.append('medical_certs[]', f)
+  }
   return api.post(`/v1/leaves/${Number(leaveId)}/attachments`, formData)
 }
 

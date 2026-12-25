@@ -82,7 +82,9 @@ export async function listMyEarlyLeaveRequests() {
 }
 
 /** evidence: รูปประกอบ ไม่บังคับ (25 ธ.ค. 2569) · ส่งเป็น multipart เฉพาะเมื่อมีรูป */
-export async function createEarlyLeaveRequest({ work_date, leave_time, reason, evidence = null }) {
+export async function createEarlyLeaveRequest({ work_date, leave_time, reason, evidence = null, evidences = null }) {
+  const fileList = Array.isArray(evidences) ? evidences.filter(Boolean) : evidence ? [evidence] : []
+  const primaryFile = fileList[0] || null
   if (isDevMockEnabled) {
     await delay(160)
     if (mockRows.some((r) => r.work_date === work_date && r.status !== 'rejected')) {
@@ -91,26 +93,31 @@ export async function createEarlyLeaveRequest({ work_date, leave_time, reason, e
     const row = {
       id: mockNextId++, work_date, leave_time, reason: String(reason).trim(), status: 'pending', approver_comment: null,
       actual_check_out: null, actual_is_early_leave: false, created_at: new Date().toISOString(), employee: null,
-      attachments: evidence ? [{ id: Date.now(), name: evidence.name }] : [],
+      attachments: fileList.map((f, i) => ({ id: Date.now() + i, name: f.name })),
     }
     mockRows = [row, ...mockRows]
     return { data: mockView(row), message: 'ส่งคำขอออกก่อนเวลาแล้ว รอการอนุมัติ' }
   }
   const trimmed = String(reason ?? '').trim()
   let body = { work_date, leave_time, reason: trimmed }
-  if (evidence) {
+  if (primaryFile) {
     body = new FormData()
     body.append('work_date', work_date)
     body.append('leave_time', leave_time)
     body.append('reason', trimmed)
-    body.append('evidence', evidence)
+    body.append('evidence', primaryFile)
+    if (fileList.length > 1) {
+      for (const f of fileList) body.append('evidences[]', f)
+    }
   }
   const res = await apiRequest('/v1/early-leave-requests', { method: 'POST', body })
   return { data: mapRow(res.data), message: res.message }
 }
 
 /** แก้คำขอของตนเองก่อนอนุมัติ (25 ธ.ค. 2569) · แก้วันที่ไม่ได้ · ไม่ส่งรูป = ใช้รูปเดิม */
-export async function editEarlyLeaveRequest(id, { leave_time, reason, evidence = null }) {
+export async function editEarlyLeaveRequest(id, { leave_time, reason, evidence = null, evidences = null }) {
+  const fileList = Array.isArray(evidences) ? evidences.filter(Boolean) : evidence ? [evidence] : []
+  const primaryFile = fileList[0] || null
   const trimmed = String(reason ?? '').trim()
   if (isDevMockEnabled) {
     await delay(160)
@@ -119,13 +126,16 @@ export async function editEarlyLeaveRequest(id, { leave_time, reason, evidence =
       throw new ApiError({ status: 409, code: 'REQUEST_NOT_EDITABLE', message: 'คำขอนี้ได้รับการพิจารณาแล้ว จึงแก้ไขไม่ได้' })
     }
     Object.assign(row, { leave_time, reason: trimmed, edited_at: '2027-03-01T11:00:00+07:00' })
-    if (evidence) row.attachments = [{ id: Date.now(), name: evidence.name }]
+    if (fileList.length > 0) row.attachments = fileList.map((f, i) => ({ id: Date.now() + i, name: f.name }))
     return { data: mockView(row), message: 'บันทึกการแก้ไขคำขอแล้ว' }
   }
   const body = new FormData()
   body.append('leave_time', leave_time)
   body.append('reason', trimmed)
-  if (evidence) body.append('evidence', evidence)
+  if (primaryFile) body.append('evidence', primaryFile)
+  if (fileList.length > 1) {
+    for (const f of fileList) body.append('evidences[]', f)
+  }
   const res = await apiRequest(`/v1/early-leave-requests/${Number(id)}/edit`, { method: 'POST', body })
   return { data: mapRow(res.data), message: res.message }
 }

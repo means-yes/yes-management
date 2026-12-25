@@ -29,10 +29,11 @@ export default function LeaveApprovalsPanel({ intern = false, steps = [], onDeci
   const box = intern ? internLeavesApi : leaveApprovalsApi
   const title = intern ? t('approvals.intern.title') : t('approvals.tabLeave')
 
-  // Super admin เริ่มที่ใบที่ค้างทั้งหมดทุกขั้น ให้ตรงกับแท็บ "คำขอลา" (ผู้ใช้สั่ง 23 ธ.ค. 2569) · role อื่นเริ่มที่ใบที่รอตนตัดสิน
+  // ใบลานักศึกษาฝึกงาน: แสดงรายการที่ค้างทุกขั้นตอนเป็นค่าเริ่มต้นเหมือนแท็บทั้งหมดสำหรับทุก Role (ยังคง dropdown ให้กรองขั้นได้)
+  // ใบลาพนักงานทั่วไป: Super admin เริ่มที่ค้างทั้งหมดทุกขั้น · role อื่นเริ่มที่รอตนตัดสิน
   const isSuperAdmin = role === 'SA'
-  const [statusFilter, setStatusFilter] = useState(isSuperAdmin ? 'open' : 'pending')
-  const [stepFilter, setStepFilter] = useState(isSuperAdmin ? '' : 'mine') // '' | 'mine' | เลขขั้น
+  const [statusFilter, setStatusFilter] = useState(intern || isSuperAdmin ? 'open' : 'pending')
+  const [stepFilter, setStepFilter] = useState(intern || isSuperAdmin ? '' : 'mine') // '' | 'mine' | เลขขั้น
   const isClosedStatus = statusFilter === 'approved' || statusFilter === 'rejected'
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)

@@ -58,13 +58,15 @@
   position: relative;
 }
 
-/* ล็อกความสูงช่องปฏิทินรายเดือนไม่ให้ยืดหรือดันแถวเมื่อข้อมูลเยอะ (ไม่กระทบปฏิทินย่อ .hol-mini-grid หรือหน้าอื่น) */
+/* ล็อกความสูงช่องปฏิทินรายเดือนไม่ให้ยืดหรือดันแถวเมื่อข้อมูลเยอะ (รายละเอียดเต็มเปิดดูใน Day Detail Modal) */
 .hcal .att-hm-grid:not(.hol-mini-grid) .att-hm-cell {
-  height: 92px;
+  height: 96px;
   min-width: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
 }
 
 .hcal .att-hm-grid:not(.hol-mini-grid) .att-hm-cell--empty {
@@ -206,11 +208,274 @@ button.att-hm-cell:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+
+/* เลย์เอาต์ 2 คอลัมน์ใต้ตารางปฏิทิน (ซ้าย: ฟอร์มจัดการปฏิทินและตารางวันหยุด · ขวา: รายการวันหยุด/วันเกิด/วันลา + Legend) */
+.hol-lower-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.hol-lower-grid--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.hol-lower-grid__main,
+.hol-lower-grid__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* ปรับกรอบ .inline-form-box เฉพาะหน้าปฏิทินวันหยุดให้เป็นสีพื้นกลางคลีน ๆ (ไม่กระทบหน้า Organization) */
+.hol-lower-grid .inline-form-box {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+}
+
+.hol-lower-grid .inline-form-box__title {
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.hol-side-legend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+
+.hol-side-legend .hol-hm-legend {
+  margin-top: 0;
+}
+
+.hol-side-legend__hint {
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 1024px) {
+  .hol-lower-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.hol-bday-box__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hol-bday-box__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hol-event-tabs {
+  gap: 6px;
+}
+
+.hol-event-tab__count {
+  margin-left: 4px;
+  font-size: var(--text-xs);
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.hol-event-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.hol-event-filters__search {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.hol-event-filters__select {
+  width: auto;
+  min-width: 150px;
+}
+
+.hol-event-empty {
+  margin: 0;
+  padding: var(--space-3) 0;
+  text-align: center;
 }
 
 .hol-bday-box .hcal-month-list {
   list-style: none;
   padding-left: 0;
+}
+
+.hol-event-list {
+  gap: 6px;
+}
+
+.hol-event-row {
+  display: grid;
+  grid-template-columns: 124px auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  min-width: 0;
+}
+
+.hol-event-row .cal-event-chip {
+  width: 100%;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+
+.hol-event-row--holiday {
+  grid-template-columns: 124px minmax(0, 1fr);
+}
+
+.hol-event-row__body {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.9fr) minmax(0, 1.3fr);
+  align-items: center;
+  gap: 2px 12px;
+  min-width: 0;
+}
+
+.hol-event-row__name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hol-event-row__detail {
+  font-size: var(--text-xs);
+  min-width: 0;
+}
+
+.hol-event-pagination {
+  padding: 10px 4px 2px;
+  background: transparent;
+}
+
+@media (max-width: 767px) {
+  .hol-event-filters__select {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .hol-event-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .hol-event-row .cal-event-chip {
+    grid-column: 1 / -1;
+    width: fit-content;
+  }
+
+  .hol-event-row--holiday {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hol-event-row__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Day Detail Modal ของปฏิทินวันหยุด */
+.hol-day-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.hol-day-detail__empty {
+  margin: 0;
+  text-align: center;
+  padding: var(--space-3) 0;
+}
+
+.hol-day-detail__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.hol-day-detail__heading {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.hol-day-detail__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 240px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.hol-day-detail__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  min-width: 0;
+}
+
+.hol-day-detail__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hol-day-detail__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.hol-day-detail__actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-color);
 }
 
 @media (max-width: 767px) {

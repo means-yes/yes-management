@@ -1,8 +1,8 @@
 import { useId, useState } from 'react'
 import { editLeaveReason, editLeaveRequest, mapLeaveError, uploadLeaveMedicalCert } from '../../api/leaves.js'
 import { useLang } from '../../contexts/languageContextValue.js'
-import { FormField, FormModal } from '../common/index.js'
-import { LEAVE_FILE_ACCEPT, leaveFileError } from './leaveFile.js'
+import { FormField, FormModal, MultiFilePicker } from '../common/index.js'
+import { LEAVE_FILE_ACCEPT } from './leaveFile.js'
 import './leave-quota.css'
 
 /**
@@ -20,32 +20,30 @@ export default function EditLeaveRequestModal({ leave, needsReason, remainingEdi
   const fileId = useId()
 
   const [reason, setReason] = useState(leave.reason || '')
-  const [file, setFile] = useState(null)
+  const [files, setFiles] = useState([])
   const [uploadedName, setUploadedName] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
 
   const canEditReason = leave.can_edit || needsReason
   const canChangeFile = leave.can_edit || (leave.can_attach && !uploadedName)
-  const currentFile = uploadedName || leave.attachments?.[0]?.name
-  const canSubmit = !submitting && (canEditReason ? Boolean(reason.trim()) : Boolean(file))
+  const existingAttachments = leave.attachments ?? []
+  const currentFile = uploadedName || existingAttachments.map((a) => a.name).join(', ')
+  const canSubmit = !submitting && (canEditReason ? Boolean(reason.trim()) : files.length > 0)
 
-  function handleFileChange(event) {
-    const selected = event.target.files?.[0] || null
-    const err = leaveFileError(selected, t)
-    if (err) event.target.value = ''
-    setFile(err ? null : selected)
-    setFieldErrors((prev) => ({ ...prev, medical_cert: err }))
+  function handleFilesChange(nextFiles) {
+    setFiles(nextFiles)
+    setFieldErrors((prev) => ({ ...prev, medical_cert: undefined }))
   }
 
   async function save() {
-    if (leave.can_edit) return editLeaveRequest(leave.id, { reason, file })
+    if (leave.can_edit) return editLeaveRequest(leave.id, { reason, files })
     // แนบไฟล์ก่อนส่งเหตุผล เพราะเมื่อส่งเหตุผลแล้วใช้สิทธิ์ตอบซ้ำไม่ได้
     let res = null
-    if (file) {
-      res = await uploadLeaveMedicalCert(leave.id, file)
-      setUploadedName(file.name)
-      setFile(null)
+    if (files.length > 0) {
+      res = await uploadLeaveMedicalCert(leave.id, files)
+      setUploadedName(files.map((f) => f.name).join(', '))
+      setFiles([])
     }
     return needsReason ? editLeaveReason(leave.id, { reason }) : res
   }
@@ -115,13 +113,13 @@ export default function EditLeaveRequestModal({ leave, needsReason, remainingEdi
               <p className="form-field__helper">{t('requestEdit.currentFile', { name: currentFile })}</p>
             )}
             {canChangeFile && (
-              <input
+              <MultiFilePicker
                 id={fileId}
-                type="file"
+                files={files}
+                onChange={handleFilesChange}
                 accept={LEAVE_FILE_ACCEPT}
-                className="input-control lq-file-input"
+                maxFiles={5}
                 disabled={submitting}
-                onChange={handleFileChange}
               />
             )}
           </FormField>

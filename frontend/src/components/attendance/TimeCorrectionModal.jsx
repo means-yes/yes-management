@@ -1,10 +1,9 @@
-import { SelectDropdown } from '../common/index.js'
+import { DateInput, FormField, MultiFilePicker, SelectDropdown } from '../common/index.js'
 import { useEffect, useId, useRef, useState } from 'react'
-import { createTimeCorrection, editTimeCorrection, evidenceErrorKey, toMappedError } from '../../api/attendance.js'
+import { createTimeCorrection, editTimeCorrection, toMappedError } from '../../api/attendance.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { formatDate } from '../../pages/attendanceFormat.js'
-import { DateInput, FormField } from '../common/index.js'
 import '../leave/leave-quota.css'
 
 // ชื่อเหตุผลอ่านจาก i18n timeCorrection.reasons.<value> · ส่งเฉพาะรหัสไป Backend
@@ -31,7 +30,7 @@ export default function TimeCorrectionModal({ open, record, correction = null, d
   const isEdit = Boolean(correction)
   const originalIn = isEdit ? correction.original_in_time : record?.check_in_at
   const originalOut = isEdit ? correction.original_out_time : record?.check_out_at
-  const currentFile = correction?.attachments?.[0]?.name || ''
+  const currentFile = (correction?.attachments ?? []).map((a) => a.name).join(', ')
   // คำขอเดิมที่ขอแก้เฉพาะเวลาออกไม่ต้องกรอกเวลาเข้า (Backend ตรวจว่าต้องมีอย่างน้อย 1 ช่อง)
   const inRequired = !isEdit || Boolean(correction.requested_in_time)
 
@@ -40,22 +39,18 @@ export default function TimeCorrectionModal({ open, record, correction = null, d
   const [requestedOut, setRequestedOut] = useState((isEdit ? correction.requested_out_time : record?.check_out_at) || '')
   const [reasonCategory, setReasonCategory] = useState(correction?.reason_category || 'forgot_checkin')
   const [reasonDetail, setReasonDetail] = useState(correction?.reason_detail || '')
-  const [attachmentFile, setAttachmentFile] = useState(null)
+  const [attachmentFiles, setAttachmentFiles] = useState([])
   const [fieldErrors, setFieldErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
 
   useBodyScrollLock(open)
 
-  // ไฟล์ที่ไม่ผ่านถูกล้างออกจากช่อง ชื่อไฟล์บนหน้าจอจึงตรงกับไฟล์ที่จะส่งเสมอ
-  function handleAttachmentChange(event) {
-    const file = event.target.files?.[0] || null
-    const errorKey = evidenceErrorKey(file)
-    if (errorKey) event.target.value = ''
-    setAttachmentFile(errorKey ? null : file)
+  function handleAttachmentsChange(nextFiles) {
+    setAttachmentFiles(nextFiles)
     setFieldErrors((prev) => {
       const next = { ...prev }
       delete next.attachment
-      return errorKey ? { ...next, attachment: t(errorKey) } : next
+      return next
     })
   }
 
@@ -87,7 +82,7 @@ export default function TimeCorrectionModal({ open, record, correction = null, d
     if (inRequired && !requestedIn) nextErrors.requested_in_time = t('timeCorrection.errIn')
     if (!reasonCategory) nextErrors.reason_category = t('timeCorrection.errCat')
     if (!reasonDetail.trim()) nextErrors.reason_detail = t('timeCorrection.errDetail')
-    if (!isEdit && !attachmentFile) nextErrors.attachment = t('timeCorrection.errAttachmentRequired')
+    if (!isEdit && attachmentFiles.length === 0) nextErrors.attachment = t('timeCorrection.errAttachmentRequired')
 
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors)
@@ -102,7 +97,7 @@ export default function TimeCorrectionModal({ open, record, correction = null, d
         requested_out_time: requestedOut || null,
         reason_category: reasonCategory,
         reason_detail: reasonDetail.trim(),
-        attachment: attachmentFile || null,
+        attachments: attachmentFiles,
       }
       const res = isEdit
         ? await editTimeCorrection(correction.id, form)
@@ -267,13 +262,13 @@ export default function TimeCorrectionModal({ open, record, correction = null, d
               error={fieldErrors.attachment}
             >
               {/* ช่องแนบไฟล์แบบเดียวกับฟอร์มยื่นใบลา (ผู้ใช้สั่ง 24 ธ.ค. 2569) */}
-              <input
+              <MultiFilePicker
                 id={attachmentId}
-                type="file"
+                files={attachmentFiles}
+                onChange={handleAttachmentsChange}
                 accept=".jpg,.jpeg,.png"
-                className="input-control lq-file-input"
+                maxFiles={5}
                 disabled={submitting}
-                onChange={handleAttachmentChange}
               />
               {currentFile && <p className="form-field__helper">{t('requestEdit.currentFile', { name: currentFile })}</p>}
             </FormField>
