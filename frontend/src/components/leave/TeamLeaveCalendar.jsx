@@ -263,8 +263,8 @@ export default function TeamLeaveCalendar({
           const classNames = ['lq-cal-cell']
           if (cell.isWeekend) classNames.push('lq-cal-cell--wknd')
           if (cell.isToday) classNames.push('lq-cal-cell--today')
-          if (hasOverlap) classNames.push('lq-cal-cell--overlap')
-          else if (cell.holidayName) classNames.push('lq-cal-cell--holiday')
+          if (cell.holidayName) classNames.push('lq-cal-cell--holiday')
+          else if (hasOverlap) classNames.push('lq-cal-cell--overlap')
           else if (cell.myLeaveName) classNames.push('lq-cal-cell--me')
 
           const hasTeamLeaves = cell.teamList.length > 0

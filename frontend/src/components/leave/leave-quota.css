@@ -757,7 +757,7 @@
   flex-wrap: wrap;
   gap: var(--space-3);
   font-size: var(--text-xs);
-  color: var(--text-muted);
+  color: var(--text-sidebar-muted);
 }
 
 .lq-cal-legend__item {
@@ -775,7 +775,7 @@
 }
 
 .lq-cal-dot--wknd {
-  background: var(--border-strong);
+  background: var(--hm-off-text);
 }
 
 .lq-cal-grid {
@@ -805,8 +805,8 @@
   padding: 6px;
   border-radius: 10px;
   background: var(--bg-card);
-  border: 1px solid var(--hm-cell-border);
-  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  color: var(--hm-off-text);
   font-family: var(--font-sans);
   font-size: 13px;
   display: flex;
@@ -840,21 +840,32 @@
 }
 
 .lq-cal-cell--wknd {
-  background: var(--bg-subtle);
-  color: var(--text-muted);
+  background: var(--hm-off-bg);
+  border-color: var(--hm-off-border);
+  color: var(--hm-off-text);
   cursor: default;
 }
 
-/* สีชุดเดียวกับปฏิทินหน้าลงเวลา: วันลาสีฟ้า วันหยุดสีม่วง · ช่องที่เพื่อนร่วมทีมลาเป็นสีพื้นปกติ มีป้ายไอคอนใบลากับรูปโปรไฟล์ */
+/* สีชุดเดียวกับ .att-hm-cell--* ของปฏิทินหน้าลงเวลา (ผู้ใช้สั่ง 28 ธ.ค. 2569): วันนี้กรอบน้ำเงิน วันที่มีคนลาสีฟ้า วันหยุดสีม่วง
+   ลำดับมีผล: วันหยุดทับวันลา และวันลาทับพื้นของวันนี้ · กรอบวันนี้อยู่ท้ายสุดจึงแสดงเสมอ */
+.lq-cal-cell--today {
+  background: var(--bg-card);
+  color: var(--color-secondary-2);
+  box-shadow: var(--hm-today-shadow);
+}
+
 .lq-cal-cell--me,
-.lq-cal-cell--overlap {
+.lq-cal-cell--overlap,
+.lq-cal-cell--has-team {
   background: linear-gradient(180deg, var(--hm-leave-start) 0%, var(--hm-leave-end) 100%);
   border-color: var(--hm-leave-border);
+  color: var(--hm-leave-text);
 }
 
 .lq-cal-cell--holiday {
   background: var(--hm-hol-soft);
   border-color: var(--hm-tag-hol);
+  color: var(--hm-tag-hol);
 }
 
 .lq-cal-cell--today {
@@ -911,6 +922,7 @@
   border-radius: var(--radius-full);
   background: var(--hm-tag-leave);
   color: var(--text-inverse);
+  box-shadow: var(--hm-tag-shadow);
   font-size: 13px;
   font-weight: 700;
   line-height: 1;
@@ -929,6 +941,7 @@
 }
 
 .lq-cal-leave--legend {
+  box-shadow: none;
   align-self: center;
   min-height: 0;
   padding: 3px;
@@ -1068,6 +1081,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+  box-shadow: var(--hm-tag-shadow);
 }
 
 .lq-cal-chip--me {
