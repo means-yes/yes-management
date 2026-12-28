@@ -287,9 +287,6 @@ export default {
     halfDayAbsent: 'ขาดครึ่งเช้า',
     onLeaveToday: 'ลาวันนี้',
     notCheckedIn: 'ยังไม่ลงเวลา',
-    myLeaveQuota: 'โควตาวันลาของฉัน',
-    myLeaveQuotaSub: 'สรุปสิทธิ์วันลาคงเหลือประจำปีปฏิทินปัจจุบัน',
-    viewRulesAndLeave: 'ดูกติกาและยื่นใบลา',
     teamOverviewTitle: 'ภาพรวมการลงเวลาของทีม',
     companyOverviewTitle: 'ภาพรวมการลงเวลาของบริษัท',
     actions: {

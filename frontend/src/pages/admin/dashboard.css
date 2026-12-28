@@ -1082,6 +1082,7 @@
 
 .dash-upcoming__type--holiday { color: var(--color-purple); }
 .dash-upcoming__type--birthday { color: var(--color-info); }
+.dash-upcoming__type--leave { color: var(--hm-tag-leave); }
 
 .dash-upcoming__title {
   color: var(--text-primary);

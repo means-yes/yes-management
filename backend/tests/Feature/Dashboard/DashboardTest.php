@@ -10,6 +10,8 @@ use App\Models\Attendance;
 use App\Models\Company;
 use App\Models\EarlyLeaveRequest;
 use App\Models\Employee;
+use App\Models\EmployeeProfile;
+use App\Models\Employment;
 use App\Models\EmploymentPeriod;
 use App\Models\Holiday;
 use App\Models\HolidayCalendar;
@@ -140,6 +142,33 @@ class DashboardTest extends EmployeeTestCase
 
         $this->assertSame([['birthday', '2027-03-10', 0], ['holiday', '2027-03-13', 3], ['birthday', '2027-03-31', 21]],
             $items->map(fn (array $i) => [$i['type'], $i['date'], $i['in_days']])->all());
+    }
+
+    /** UE2: หน้าแรกส่วนตัวแสดงวันหยุดของตนเองและวันเกิดเฉพาะคนในทีม (28 ธ.ค. 2569) */
+    public function test_ue2_personal_upcoming_items_show_own_holiday_and_teammate_birthdays_only(): void
+    {
+        $calendar = HolidayCalendar::create(['company_id' => $this->companyA->id, 'name' => 'ปฏิทินทดสอบ', 'year' => 2027, 'status' => HolidayCalendar::ACTIVE]);
+        Holiday::create(['calendar_id' => $calendar->id, 'holiday_date' => '2027-03-13', 'name' => 'วันหยุดทดสอบ', 'type' => 'company', 'source' => Holiday::SOURCE_MANUAL]);
+        Employment::updateOrCreate(['employee_id' => $this->employeeId('emp')], [
+            'employee_type' => 'permanent', 'employment_type' => 'monthly', 'manpower_type' => 'new',
+            'work_in_time' => '09:30:00', 'work_out_time' => '18:30:00', 'calendar_id' => $calendar->id,
+        ]);
+
+        // Lead อยู่ทีมเดียวกับ Employee · HR และ Admin ไม่มีทีม
+        foreach (['lead' => '1990-03-12', 'emp' => '1995-03-11', 'hr' => '1992-03-11', 'admin' => '1991-03-20'] as $key => $birth) {
+            EmployeeProfile::updateOrCreate(['employee_id' => $this->employeeId($key)], [
+                'nationality_type' => 'thai', 'title_prefix' => 'นาย', 'first_name_th' => 'ทดสอบ', 'last_name_th' => $key,
+                'first_name_en' => 'Test', 'last_name_en' => $key, 'birth_date' => $birth, 'gender' => 'male',
+            ]);
+        }
+        $items = fn (string $key) => collect($this->as($key)->getJson('/api/v1/dashboard/personal')->assertOk()->json('data.upcoming_items'));
+
+        $this->assertSame([['birthday', '2027-03-12', 2], ['holiday', '2027-03-13', 3]],
+            $items('emp')->map(fn (array $i) => [$i['type'], $i['date'], $i['in_days']])->all());
+        $this->assertSame($this->employeeId('lead'), $items('emp')->first()['employee_id']);
+        $this->assertStringNotContainsString('1990', json_encode($items('emp')->all()));
+        $this->assertSame([$this->employeeId('emp')], $items('lead')->where('type', 'birthday')->pluck('employee_id')->all());
+        $this->assertSame([], $items('hr')->where('type', 'birthday')->all());
     }
 
     public function test_ra5_not_required_filter_leave_and_team_where_nobody_attends(): void

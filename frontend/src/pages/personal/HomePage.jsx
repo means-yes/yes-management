@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { internLeavesApi } from '../../api/approvals.js'
 import { getPersonalDashboard, mapDashboardError } from '../../api/dashboard.js'
-import { getMyLeaveQuotas } from '../../api/leaveQuota.js'
+import { listCompanyHolidays, listMyLeaves, listTeamLeaves } from '../../api/leaves.js'
 import { EmployeeAvatar, ErrorMessage, LoadingState, StatusBadge } from '../../components/common/index.js'
-import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
+import UpcomingEvents from '../../components/dashboard/UpcomingEvents.jsx'
+import TeamLeaveCalendar from '../../components/leave/TeamLeaveCalendar.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -50,16 +51,48 @@ function actionVariant(item) {
 const dateRange = (p) =>
   p.start_date === p.end_date ? formatDate(p.start_date) : `${formatDate(p.start_date)} – ${formatDate(p.end_date)}`
 
+function leaveTypeLabel(name, t) {
+  const key = `leaveTypeNames.${name}`
+  return name ? (t(key) !== key ? t(key) : name) : t('home.actions.leaveFallback')
+}
+
+const OPEN_LEAVE_STATUSES = ['pending', 'need_reason', 'approved']
+
+/**
+ * การ์ดวันลาในแถบเหตุการณ์ใกล้ถึง ตั้งแต่วันนี้ถึงสิ้นเดือน (ช่วงเดียวกับวันเกิดจาก Backend) · 1 ใบลาต่อ 1 การ์ด
+ * ใบลาของผู้อื่นแสดงเฉพาะที่ Backend ส่งชื่อมา Employee และ Intern จึงเห็นเฉพาะของตนเอง (28 ธ.ค. 2569)
+ */
+function upcomingLeaves(myLeaves, teamLeaves, today, t) {
+  const monthEnd = `${today.slice(0, 7)}-31`
+  const rows = [
+    ...myLeaves.map((leave) => ({ leave, title: t('leave.calendar.legendMe') })),
+    ...teamLeaves
+      .filter((leave) => leave.employee_label)
+      .map((leave) => ({ leave, title: leave.employee_label, employee_id: leave.employee_id })),
+  ]
+  return rows
+    .filter(({ leave }) => OPEN_LEAVE_STATUSES.includes(leave.status) && leave.end_date >= today && leave.start_date <= monthEnd)
+    .map(({ leave, title, employee_id }) => ({
+      type: 'leave',
+      title,
+      employee_id,
+      date: leave.start_date,
+      in_days: Math.max(0, Math.round((Date.parse(leave.start_date) - Date.parse(today)) / 86400000)),
+      subtitle: [
+        leaveTypeLabel(leave.leave_type_name, t),
+        dateRange(leave),
+        leave.status === 'approved' ? null : t(`leave.status.${leave.status}`),
+      ].filter(Boolean).join(' · '),
+    }))
+}
+
 /**
  * ข้อความรายการที่ต้องดำเนินการตามภาษาที่เลือก · สร้างจาก type + params ของ Backend
  * รายการที่ไม่รู้จัก (หรือข้อมูลจำลอง) ใช้ title / subtitle / badge_label เดิมจาก Backend
  */
 function personalActionText(item, t) {
   const p = item.params || {}
-  const leaveName = (name) => {
-    const key = `leaveTypeNames.${name}`
-    return name ? (t(key) !== key ? t(key) : name) : t('home.actions.leaveFallback')
-  }
+  const leaveName = (name) => leaveTypeLabel(name, t)
   switch (item.type) {
     case 'leave_need_reason':
       return {
@@ -162,7 +195,7 @@ export default function HomePage() {
   const isLead = role === ROLES.LEAD
 
   const [dashboard, setDashboard] = useState(null)
-  const [quotaRows, setQuotaRows] = useState([])
+  const [calendar, setCalendar] = useState({ myLeaves: [], teamLeaves: [], holidays: [] })
   const [leadInternPendingCount, setLeadInternPendingCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -172,20 +205,25 @@ export default function HomePage() {
       if (!silent) setLoading(true)
       setError(null)
       try {
-        const [dashRes, quotaRes, internRes] = await Promise.all([
+        const [dashRes, myLeavesRes, teamLeavesRes, holidaysRes, internRes] = await Promise.all([
           getPersonalDashboard({
             actorRole: role,
             actorTeamId: user?.team_id ?? 1,
             actorCompanyId: user?.company_id ?? 1,
           }),
-          getMyLeaveQuotas().catch(() => ({ data: [] })),
+          listMyLeaves({}).catch(() => null),
+          listTeamLeaves().catch(() => null),
+          listCompanyHolidays().catch(() => null),
           isLead ? internLeavesApi.list({ status: 'pending' }).catch(() => null) : Promise.resolve(null),
         ])
 
         setDashboard(dashRes?.data || null)
-        setQuotaRows(
-          Array.isArray(quotaRes?.data) ? quotaRes.data : quotaRes?.data?.items || [],
-        )
+        // ปฏิทินเป็นข้อมูลเสริม ส่วนที่โหลดไม่สำเร็จคงข้อมูลเดิมไว้
+        setCalendar((prev) => ({
+          myLeaves: Array.isArray(myLeavesRes?.data) ? myLeavesRes.data : prev.myLeaves,
+          teamLeaves: Array.isArray(teamLeavesRes?.data) ? teamLeavesRes.data : prev.teamLeaves,
+          holidays: Array.isArray(holidaysRes?.data) ? holidaysRes.data : prev.holidays,
+        }))
         if (isLead) {
           setLeadInternPendingCount(Number(internRes?.meta?.awaiting_me_count) || 0)
         }
@@ -216,6 +254,12 @@ export default function HomePage() {
   const seenApproved = readSeenApproved(user?.id)
   const pendingActions = allActions.filter((item) => !isApprovedNotice(item) || !seenApproved.includes(item.id))
   const awaitingApprovals = dashboard?.awaiting_approvals || []
+  const serverDate = dashboard?.server_date || null
+  const upcomingItems = serverDate
+    ? [...(dashboard.upcoming_items || []), ...upcomingLeaves(calendar.myLeaves, calendar.teamLeaves, serverDate, t)].sort(
+        (a, b) => a.in_days - b.in_days,
+      )
+    : []
 
   return (
     <div className="dash-page dash-page--home">
@@ -374,18 +418,18 @@ export default function HomePage() {
         </section>
       )}
 
-      <section className="dash-card" aria-label={t('home.myLeaveQuota')}>
-        <div className="dash-card__head">
-          <div>
-            <h2 className="dash-card__title">{t('home.myLeaveQuota')}</h2>
-            <p className="dash-muted">{t('home.myLeaveQuotaSub')}</p>
-          </div>
-          <Link to="/leave" className="dash-btn dash-btn--secondary dash-btn--sm">
-            {t('home.viewRulesAndLeave')}
-          </Link>
-        </div>
-        <LeaveQuotaTable items={quotaRows} quotas={quotaRows} loading={loading} />
-      </section>
+      {/* ปฏิทินเดียวกับหน้าใบลา แทนตารางโควตา และเหตุการณ์ใกล้ถึงด้านล่าง (ผู้ใช้สั่ง 28 ธ.ค. 2569) */}
+      {serverDate && (
+        <TeamLeaveCalendar
+          key={serverDate}
+          serverDate={serverDate}
+          myLeaves={calendar.myLeaves}
+          teamLeaves={calendar.teamLeaves}
+          holidays={calendar.holidays}
+          showUpcomingHolidays={false}
+        />
+      )}
+      <UpcomingEvents items={upcomingItems} />
     </div>
   )
 }

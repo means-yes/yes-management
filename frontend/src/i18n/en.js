@@ -287,9 +287,6 @@ export default {
     halfDayAbsent: 'Half-day Absent',
     onLeaveToday: 'On Leave Today',
     notCheckedIn: 'Not Checked In',
-    myLeaveQuota: 'My Leave Quota',
-    myLeaveQuotaSub: 'Remaining leave balance for the current calendar year',
-    viewRulesAndLeave: 'Leave Policy & Request',
     teamOverviewTitle: 'Team Attendance Overview',
     companyOverviewTitle: 'Company Attendance Overview',
     actions: {

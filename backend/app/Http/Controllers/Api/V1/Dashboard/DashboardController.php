@@ -30,6 +30,7 @@ use Illuminate\Validation\Rule;
  * Dashboard (Feature 12) · รูปแบบ response ตรงกับ frontend/src/api/dashboard.js
  * ADR-0006 ชั้นที่ 1 ตรวจ role ที่ route · ชั้นที่ 2 Employee::visibleTo (บริษัทอื่นและทีมอื่นของ Lead ได้ 404)
  * หน้าส่วนตัวส่งเฉพาะตัวเลขรวมของบริษัทหรือทีม ไม่ส่งรายชื่อ เพราะ Employee เห็นได้เพียงภาพรวมบริษัท
+ * ยกเว้นชื่อคนในทีมที่ใกล้ถึงวันเกิด (ส่งเฉพาะวันและเดือนของปีนี้ ไม่ส่งปีเกิด)
  */
 class DashboardController extends Controller
 {
@@ -69,6 +70,15 @@ class DashboardController extends Controller
             : ['scope_type' => 'company', 'scope_label' => "ภาพรวม{$company->name}วันนี้", ...$kpi];
 
         $calendarId = $employee->employment?->calendar_id;
+        $nextHoliday = $calendarId === null ? null
+            : DashboardData::nextHoliday(fn (Builder $q) => $q->where('calendar_id', $calendarId), $now);
+
+        // วันเกิดเฉพาะคนในทีมที่สังกัดและทีมที่เป็นหัวหน้า ทุก role (ผู้ใช้สั่ง 28 ธ.ค. 2569 · test-plan UE2)
+        $teamIds = LeaveService::teamIdsOf($employee);
+        $teammates = $teamIds === [] ? collect() : DashboardData::workingOn(
+            Employee::query()->whereKeyNot($employee->id)->whereHas('org', fn (Builder $o) => $o->whereIn('team_id', $teamIds)),
+            $now,
+        );
 
         return ['data' => [
             'server_time' => $now->toIso8601String(),
@@ -81,8 +91,9 @@ class DashboardController extends Controller
             // คำขอของผู้อื่นที่ค้างในหน้ารออนุมัติของผู้ใช้คนนี้ (HR, Admin, Super admin)
             'awaiting_approvals' => AwaitingApprovals::for($user),
             'overview' => $overview,
-            'upcoming_holiday' => $calendarId === null ? null
-                : DashboardData::nextHoliday(fn (Builder $q) => $q->where('calendar_id', $calendarId), $now),
+            'upcoming_holiday' => $nextHoliday,
+            // วันลาไม่อยู่ในรายการนี้ หน้าจอใช้ข้อมูลเดียวกับปฏิทินใบลา (GET /team/leaves) ซึ่งกรองตามสิทธิ์แล้ว
+            'upcoming_items' => DashboardData::upcomingFrom($nextHoliday, $teammates, $now),
         ]];
     }
 
