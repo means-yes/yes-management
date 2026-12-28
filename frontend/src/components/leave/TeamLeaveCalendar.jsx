@@ -82,6 +82,8 @@ export default function TeamLeaveCalendar({
   teamLeaves = [],
   holidays = [],
   onSelectDate = null,
+  // หน้าแรกมีแถบเหตุการณ์ใกล้ถึงซึ่งรวมวันหยุดอยู่แล้ว จึงซ่อนรายการวันหยุดใต้ปฏิทิน
+  showUpcomingHolidays = true,
 }) {
   const { lang, t } = useLang()
   const { user } = useAuth()
@@ -346,7 +348,7 @@ export default function TeamLeaveCalendar({
         })}
       </div>
 
-      {upcomingHolidays.length > 0 && (
+      {showUpcomingHolidays && upcomingHolidays.length > 0 && (
         <div className="lq-holiday-box">
           <h4 className="lq-holiday-box__title">{t('leave.calendar.upcomingHolidays')}</h4>
           <div className="lq-holiday-list">

@@ -483,24 +483,96 @@
   flex-shrink: 0;
 }
 
-/* หน้าแรกส่วนตัว: แยกสีหัวกล่องแจ้งเตือน (ผู้ใช้สั่ง 23 ธ.ค. 2569)
-   แดง = คำขอที่รอท่านอนุมัติ · ม่วง = ใบลานักศึกษาฝึกงาน (สีเดียวกับ .intern-tag)
-   แจ้งเตือนส่วนตัว = พื้นการ์ดปกติ ไอคอนน้ำเงินของธีม (เดิมส้ม · ผู้ใช้สั่งให้เข้ากับธีม 25 ธ.ค. 2569) */
-.dash-action-banner--intern .dash-action-banner__head {
-  background: var(--color-purple-bg);
-}
-
-.dash-action-banner--intern .dash-action-banner__icon {
-  background: color-mix(in srgb, var(--color-purple) 14%, transparent);
-  color: var(--color-purple);
-}
-
-.dash-action-banner--personal .dash-action-banner__head {
+/* หน้าแรกส่วนตัว: กรอบแจ้งเตือนเดียว 2 กลุ่ม ไม่มีแถบสี (ผู้ใช้เลือกแบบ A 28 ธ.ค. 2569)
+   ไอคอนหัวกลุ่ม แดง = คำขอที่รอท่านอนุมัติ · น้ำเงิน = คำขอของฉัน */
+.dash-request-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px;
   background: var(--dash-surface);
+  border: 1px solid var(--dash-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.dash-request-groups .dash-action-banner {
+  gap: 10px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.dash-request-groups .dash-action-banner__head {
+  padding: 0;
+  background: none;
+  border-bottom: 0;
+}
+
+.dash-request-groups .dash-action-banner__icon {
+  width: 26px;
+  height: 26px;
+}
+
+.dash-request-groups .dash-action-grid {
+  padding: 0;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+
+/* สีไอคอนและชื่อตามประเภทคำขอ ชุดเดียวกับหน้ารออนุมัติ (.apr-leave-hero--* ใน approvals.css) */
+.dash-action-item--leave { --item-color: var(--color-warning); --item-text: var(--color-warning-dark); }
+.dash-action-item--time { --item-color: var(--color-info); --item-text: var(--color-info); }
+.dash-action-item--early { --item-color: var(--color-teal); --item-text: var(--color-teal); }
+.dash-action-item--asset { --item-color: var(--color-brown); --item-text: var(--color-brown); }
+.dash-action-item--resign { --item-color: var(--color-pink); --item-text: var(--color-pink); }
+
+.dash-request-groups .dash-action-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  align-content: center;
+  gap: 0 12px;
+  min-height: 56px;
+  padding: 10px 16px;
+}
+
+/* ไอคอนกับป้ายจำนวนอยู่ใน __top เดียวกัน จึงแยกไปคนละฝั่งของแถว */
+.dash-request-groups .dash-action-item__top {
+  display: contents;
+}
+
+.dash-request-groups .dash-action-item__icon {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  color: var(--item-color);
+}
+
+.dash-request-groups .dash-action-item__top .status-badge {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}
+
+.dash-request-groups .dash-action-item__title {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--item-text);
+}
+
+.dash-request-groups .dash-action-item__sub {
+  grid-column: 2;
+  grid-row: 2;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.dash-request-groups .dash-action-banner + .dash-action-banner {
+  padding-top: 16px;
+  border-top: 1px solid var(--dash-border);
 }
 
 .dash-action-banner--personal .dash-action-banner__icon {
-  background: var(--color-info-bg);
+  background: color-mix(in srgb, var(--color-info) 14%, transparent);
   color: var(--color-info);
 }
 
@@ -1082,6 +1154,7 @@
 
 .dash-upcoming__type--holiday { color: var(--color-purple); }
 .dash-upcoming__type--birthday { color: var(--color-info); }
+.dash-upcoming__type--leave { color: var(--hm-tag-leave); }
 
 .dash-upcoming__title {
   color: var(--text-primary);

@@ -14311,7 +14311,7 @@
                 "personal"
               ]
             },
-            "description": "ทุก role · ภาพรวมบริษัทของตน (Lead: ภาพรวมทีม) เป็นตัวเลขรวมเท่านั้น · แจ้งเตือนส่วนตัว และวันหยุดถัดไปตามปฏิทินของพนักงาน · บัญชีที่ไม่ผูกพนักงานได้ 409 NO_EMPLOYEE_RECORD"
+            "description": "ทุก role · ภาพรวมบริษัทของตน (Lead: ภาพรวมทีม) เป็นตัวเลขรวมเท่านั้น · แจ้งเตือนส่วนตัว และวันหยุดถัดไปตามปฏิทินของพนักงาน · upcoming_items = วันหยุดถัดไปและวันเกิดของคนในทีมถึงสิ้นเดือน (28 ธ.ค. 2569 · test-plan UE2) · บัญชีที่ไม่ผูกพนักงานได้ 409 NO_EMPLOYEE_RECORD"
           },
           "response": [
             {
@@ -14348,7 +14348,7 @@
                     "personal"
                   ]
                 },
-                "description": "ทุก role · ภาพรวมบริษัทของตน (Lead: ภาพรวมทีม) เป็นตัวเลขรวมเท่านั้น · แจ้งเตือนส่วนตัว และวันหยุดถัดไปตามปฏิทินของพนักงาน · บัญชีที่ไม่ผูกพนักงานได้ 409 NO_EMPLOYEE_RECORD"
+                "description": "ทุก role · ภาพรวมบริษัทของตน (Lead: ภาพรวมทีม) เป็นตัวเลขรวมเท่านั้น · แจ้งเตือนส่วนตัว และวันหยุดถัดไปตามปฏิทินของพนักงาน · upcoming_items = วันหยุดถัดไปและวันเกิดของคนในทีมถึงสิ้นเดือน (28 ธ.ค. 2569 · test-plan UE2) · บัญชีที่ไม่ผูกพนักงานได้ 409 NO_EMPLOYEE_RECORD"
               },
               "status": "OK",
               "code": 200,
@@ -14359,7 +14359,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"data\": {\n    \"server_time\": \"2027-03-10T10:00:00+07:00\",\n    \"server_date\": \"2027-03-10\",\n    \"server_date_label\": \"พุธ 10 มี.ค. 2570\",\n    \"company_id\": 1,\n    \"company_name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n    \"team_name\": \"ทีมพัฒนา\",\n    \"pending_actions\": [\n      {\n        \"id\": \"leave-need-reason-12\",\n        \"title\": \"ใบลาถูกขอเหตุผลเพิ่มเติม\",\n        \"subtitle\": \"ลากิจ 20 มี.ค. 2570 · แก้ไขเหตุผลได้อีก 1 ครั้ง\",\n        \"badge_label\": \"ต้องดำเนินการ\",\n        \"badge_variant\": \"warning\",\n        \"to\": \"/leave\"\n      }\n    ],\n    \"overview\": {\n      \"scope_type\": \"company\",\n      \"scope_label\": \"ภาพรวมบริษัท ตัวอย่าง หนึ่ง จำกัดวันนี้\",\n      \"total\": 18,\n      \"on_time\": 12,\n      \"late\": 2,\n      \"absent_half_morning\": 1,\n      \"on_leave\": 1,\n      \"not_checked_in\": 2,\n      \"not_required\": 1\n    },\n    \"upcoming_holiday\": {\n      \"date\": \"2027-04-06\",\n      \"date_label\": \"6 เม.ย. 2570\",\n      \"name\": \"วันจักรี\"\n    }\n  }\n}"
+              "body": "{\n  \"data\": {\n    \"server_time\": \"2027-03-10T10:00:00+07:00\",\n    \"server_date\": \"2027-03-10\",\n    \"server_date_label\": \"พุธ 10 มี.ค. 2570\",\n    \"company_id\": 1,\n    \"company_name\": \"บริษัท ตัวอย่าง หนึ่ง จำกัด\",\n    \"team_name\": \"ทีมพัฒนา\",\n    \"pending_actions\": [\n      {\n        \"id\": \"leave-need-reason-12\",\n        \"title\": \"ใบลาถูกขอเหตุผลเพิ่มเติม\",\n        \"subtitle\": \"ลากิจ 20 มี.ค. 2570 · แก้ไขเหตุผลได้อีก 1 ครั้ง\",\n        \"badge_label\": \"ต้องดำเนินการ\",\n        \"badge_variant\": \"warning\",\n        \"to\": \"/leave\"\n      }\n    ],\n    \"overview\": {\n      \"scope_type\": \"company\",\n      \"scope_label\": \"ภาพรวมบริษัท ตัวอย่าง หนึ่ง จำกัดวันนี้\",\n      \"total\": 18,\n      \"on_time\": 12,\n      \"late\": 2,\n      \"absent_half_morning\": 1,\n      \"on_leave\": 1,\n      \"not_checked_in\": 2,\n      \"not_required\": 1\n    },\n    \"upcoming_holiday\": {\n      \"date\": \"2027-04-06\",\n      \"date_label\": \"6 เม.ย. 2570\",\n      \"name\": \"วันจักรี\"\n    },\n    \"upcoming_items\": [\n      {\n        \"type\": \"holiday\",\n        \"title\": \"วันจักรี\",\n        \"date\": \"2027-04-06\",\n        \"date_label\": \"6 เม.ย. 2570\",\n        \"in_days\": 27\n      }\n    ]\n  }\n}"
             }
           ]
         },

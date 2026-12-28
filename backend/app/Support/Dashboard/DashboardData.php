@@ -598,11 +598,22 @@ class DashboardData
      */
     public static function upcomingItems(array $companyIds, Collection $employees, CarbonInterface $today): array
     {
-        $events = [];
-        $holiday = self::nextHoliday(
+        return self::upcomingFrom(self::nextHoliday(
             fn (Builder $q) => $q->whereHas('calendar', fn (Builder $c) => $c->whereIn('company_id', $companyIds)->where('status', HolidayCalendar::ACTIVE)),
             $today,
-        );
+        ), $employees, $today);
+    }
+
+    /**
+     * รายการเหตุการณ์ใกล้ถึงจากวันหยุดที่หาไว้แล้ว ใช้ร่วมกับหน้าแรกส่วนตัว (วันหยุดของตนเองและวันเกิดของคนในทีม · 28 ธ.ค. 2569)
+     *
+     * @param  array{date: string, date_label: string, name: string}|null  $holiday
+     * @param  Collection<int, Employee>  $employees
+     * @return list<array{type: string, title: string, date: string, date_label: string, in_days: int}>
+     */
+    public static function upcomingFrom(?array $holiday, Collection $employees, CarbonInterface $today): array
+    {
+        $events = [];
         if ($holiday !== null) {
             $events[] = [
                 'type' => 'holiday', 'title' => $holiday['name'], 'date' => $holiday['date'], 'date_label' => $holiday['date_label'],

@@ -273,12 +273,9 @@ export default {
     verifying: 'Verifying...',
   },
   home: {
-    pendingTitle: 'Personal Action Required',
+    pendingTitle: 'My Requests',
     pendingSub: 'Latest updates on your requests and attendance',
     awaitingApprovalsTitle: 'Requests Awaiting Your Approval',
-    leadInternPendingTitle: 'Intern Leave Requests Awaiting Your Approval',
-    leadInternPendingDesc: 'There are {count} intern leave request(s) in your team waiting for your review.',
-    leadInternPendingBtn: 'Go to Approvals',
     teamSub: 'Team Lead: {lead} · {total} members',
     companySub: 'Total active employees in company: {total}',
     openTeamDashboard: 'Open Team Dashboard',
@@ -287,9 +284,6 @@ export default {
     halfDayAbsent: 'Half-day Absent',
     onLeaveToday: 'On Leave Today',
     notCheckedIn: 'Not Checked In',
-    myLeaveQuota: 'My Leave Quota',
-    myLeaveQuotaSub: 'Remaining leave balance for the current calendar year',
-    viewRulesAndLeave: 'Leave Policy & Request',
     teamOverviewTitle: 'Team Attendance Overview',
     companyOverviewTitle: 'Company Attendance Overview',
     actions: {

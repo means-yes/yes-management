@@ -189,6 +189,7 @@ export async function getPersonalDashboard({ actorRole = 'EMP', actorTeamId = 1,
   return {
     data: {
       server_time: '2026-12-10T09:21:00+07:00',
+      server_date: '2026-12-10',
       server_date_label: 'พฤหัสบดี 10 ธ.ค. 2569',
       company_name: company.name,
       team_name: team.team_name,
@@ -226,6 +227,9 @@ export async function getPersonalDashboard({ actorRole = 'EMP', actorTeamId = 1,
         date_label: '10 ธ.ค. 2569',
         name: 'วันรัฐธรรมนูญ',
       },
+      upcoming_items: [
+        { type: 'holiday', title: 'วันรัฐธรรมนูญ', date: '2026-12-10', date_label: '10 ธ.ค. 2569', in_days: 0 },
+      ],
     },
   }
 }

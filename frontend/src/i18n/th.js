@@ -273,12 +273,9 @@ export default {
     verifying: 'กำลังยืนยัน...',
   },
   home: {
-    pendingTitle: 'แจ้งเตือนส่วนตัวที่ต้องดำเนินการ',
+    pendingTitle: 'คำขอของฉัน',
     pendingSub: 'อัปเดตสถานะคำขอและการลงเวลาล่าสุดของท่าน',
     awaitingApprovalsTitle: 'คำขอที่รอท่านอนุมัติ',
-    leadInternPendingTitle: 'มีคำขอลานักศึกษาฝึกงานรอท่านอนุมัติ',
-    leadInternPendingDesc: 'มีใบลาของนักศึกษาฝึกงานในทีมจำนวน {count} รายการ ที่รอการพิจารณาจากหัวหน้าทีม',
-    leadInternPendingBtn: 'ไปหน้าอนุมัติ',
     teamSub: 'หัวหน้าทีม: {lead} · สมาชิกทั้งหมด {total} คน',
     companySub: 'บุคลากรที่ปฏิบัติงานในบริษัททั้งหมด {total} คน',
     openTeamDashboard: 'เปิด Dashboard ทีม',
@@ -287,9 +284,6 @@ export default {
     halfDayAbsent: 'ขาดครึ่งเช้า',
     onLeaveToday: 'ลาวันนี้',
     notCheckedIn: 'ยังไม่ลงเวลา',
-    myLeaveQuota: 'โควตาวันลาของฉัน',
-    myLeaveQuotaSub: 'สรุปสิทธิ์วันลาคงเหลือประจำปีปฏิทินปัจจุบัน',
-    viewRulesAndLeave: 'ดูกติกาและยื่นใบลา',
     teamOverviewTitle: 'ภาพรวมการลงเวลาของทีม',
     companyOverviewTitle: 'ภาพรวมการลงเวลาของบริษัท',
     actions: {

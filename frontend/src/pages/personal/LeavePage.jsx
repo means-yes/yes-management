@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useLocation, useOutletContext } from 'react-router-dom'
 import { formatDays } from '../../api/leaveQuota.js'
 import {
   cancelLeaveRequest,
@@ -31,8 +31,12 @@ import useScrollToHash from '../../hooks/useScrollToHash.js'
 import { formatDate } from '../attendanceFormat.js'
 import '../../components/leave/leave-quota.css'
 
+/** ค่าเริ่มต้นของฟอร์มเมื่อเลือกวันจากปฏิทินการลา: ลาเต็มวัน 1 วัน */
+const draftOfDate = (isoDate) => ({ start_date: isoDate, end_date: isoDate, period: 'full' })
+
 export default function LeavePage() {
   const { t } = useLang()
+  const location = useLocation()
   const outletCtx = useOutletContext()
   const updateNavBadge = outletCtx?.updateNavBadge
   const yearFilterId = useId()
@@ -64,7 +68,12 @@ export default function LeavePage() {
   const [filterStatus, setFilterStatus] = useState('')
 
   const [formKey, setFormKey] = useState(0)
-  const [formDraft, setFormDraft] = useState(null)
+  // วันที่เลือกจากปฏิทินในหน้าแรกส่งมาทาง location.state (28 ธ.ค. 2569)
+  const [formDraft, setFormDraft] = useState(() =>
+    location.state?.leaveDate ? draftOfDate(location.state.leaveDate) : null,
+  )
+  const formSectionRef = useRef(null)
+  const [dateSelectTick, setDateSelectTick] = useState(0)
 
   const [viewingLeave, setViewingLeave] = useState(null)
   const [editingRequest, setEditingRequest] = useState(null)
@@ -148,13 +157,15 @@ export default function LeavePage() {
   }
 
   function handleSelectCalendarDate(isoDate) {
-    setFormDraft({
-      start_date: isoDate,
-      end_date: isoDate,
-      period: 'full',
-    })
+    setFormDraft(draftOfDate(isoDate))
     setFormKey((k) => k + 1)
+    setDateSelectTick((tick) => tick + 1)
   }
+
+  // ฟอร์มอยู่เหนือปฏิทิน จึงเลื่อนไปให้เห็นวันที่ที่เติม · ทำใน effect เพื่อให้หน้าต่างรายชื่อปิดและปลดล็อกการเลื่อนก่อน
+  useEffect(() => {
+    if (dateSelectTick > 0) formSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [dateSelectTick])
 
   const handlePrefillFullDay = useCallback(
     (row) => {
@@ -372,19 +383,21 @@ export default function LeavePage() {
         </section>
       )}
 
-      <LeaveRequestForm
-        key={formKey}
-        leaveTypes={leaveTypes}
-        quotas={quotas}
-        holidays={holidays}
-        teamLeaves={teammateLeaves}
-        isProbation={isProbation}
-        quotaYear={quotaPayload?.year ?? null}
-        timeRules={leavesMeta.leave_time_rules ?? null}
-        initialValues={formDraft}
-        onSubmitted={handleFormSubmitted}
-        onError={showError}
-      />
+      <div id="leave-request" ref={formSectionRef}>
+        <LeaveRequestForm
+          key={formKey}
+          leaveTypes={leaveTypes}
+          quotas={quotas}
+          holidays={holidays}
+          teamLeaves={teammateLeaves}
+          isProbation={isProbation}
+          quotaYear={quotaPayload?.year ?? null}
+          timeRules={leavesMeta.leave_time_rules ?? null}
+          initialValues={formDraft}
+          onSubmitted={handleFormSubmitted}
+          onError={showError}
+        />
+      </div>
 
       {leavesMeta.server_date && (
         <TeamLeaveCalendar

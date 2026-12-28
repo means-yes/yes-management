@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { internLeavesApi } from '../../api/approvals.js'
 import { getPersonalDashboard, mapDashboardError } from '../../api/dashboard.js'
-import { getMyLeaveQuotas } from '../../api/leaveQuota.js'
+import { listCompanyHolidays, listMyLeaves, listTeamLeaves } from '../../api/leaves.js'
 import { EmployeeAvatar, ErrorMessage, LoadingState, StatusBadge } from '../../components/common/index.js'
-import LeaveQuotaTable from '../../components/leave/LeaveQuotaTable.jsx'
+import UpcomingEvents from '../../components/dashboard/UpcomingEvents.jsx'
+import TeamLeaveCalendar from '../../components/leave/TeamLeaveCalendar.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -50,16 +51,48 @@ function actionVariant(item) {
 const dateRange = (p) =>
   p.start_date === p.end_date ? formatDate(p.start_date) : `${formatDate(p.start_date)} – ${formatDate(p.end_date)}`
 
+function leaveTypeLabel(name, t) {
+  const key = `leaveTypeNames.${name}`
+  return name ? (t(key) !== key ? t(key) : name) : t('home.actions.leaveFallback')
+}
+
+const OPEN_LEAVE_STATUSES = ['pending', 'need_reason', 'approved']
+
+/**
+ * การ์ดวันลาในแถบเหตุการณ์ใกล้ถึง ตั้งแต่วันนี้ถึงสิ้นเดือน (ช่วงเดียวกับวันเกิดจาก Backend) · 1 ใบลาต่อ 1 การ์ด
+ * ใบลาของผู้อื่นแสดงเฉพาะที่ Backend ส่งชื่อมา Employee และ Intern จึงเห็นเฉพาะของตนเอง (28 ธ.ค. 2569)
+ */
+function upcomingLeaves(myLeaves, teamLeaves, today, t) {
+  const monthEnd = `${today.slice(0, 7)}-31`
+  const rows = [
+    ...myLeaves.map((leave) => ({ leave, title: t('leave.calendar.legendMe') })),
+    ...teamLeaves
+      .filter((leave) => leave.employee_label)
+      .map((leave) => ({ leave, title: leave.employee_label, employee_id: leave.employee_id })),
+  ]
+  return rows
+    .filter(({ leave }) => OPEN_LEAVE_STATUSES.includes(leave.status) && leave.end_date >= today && leave.start_date <= monthEnd)
+    .map(({ leave, title, employee_id }) => ({
+      type: 'leave',
+      title,
+      employee_id,
+      date: leave.start_date,
+      in_days: Math.max(0, Math.round((Date.parse(leave.start_date) - Date.parse(today)) / 86400000)),
+      subtitle: [
+        leaveTypeLabel(leave.leave_type_name, t),
+        dateRange(leave),
+        leave.status === 'approved' ? null : t(`leave.status.${leave.status}`),
+      ].filter(Boolean).join(' · '),
+    }))
+}
+
 /**
  * ข้อความรายการที่ต้องดำเนินการตามภาษาที่เลือก · สร้างจาก type + params ของ Backend
  * รายการที่ไม่รู้จัก (หรือข้อมูลจำลอง) ใช้ title / subtitle / badge_label เดิมจาก Backend
  */
 function personalActionText(item, t) {
   const p = item.params || {}
-  const leaveName = (name) => {
-    const key = `leaveTypeNames.${name}`
-    return name ? (t(key) !== key ? t(key) : name) : t('home.actions.leaveFallback')
-  }
+  const leaveName = (name) => leaveTypeLabel(name, t)
   switch (item.type) {
     case 'leave_need_reason':
       return {
@@ -130,12 +163,20 @@ function personalActionText(item, t) {
   }
 }
 
-function PersonalActionIcon({ type, variant }) {
-  const tone = ['danger', 'info', 'success'].includes(variant) ? variant : 'warning'
+/** โทนสีตามประเภทคำขอ ชุดเดียวกับหน้ารออนุมัติ · type เช่น leave_pending, intern_leave, early_leave (ผู้ใช้สั่ง 28 ธ.ค. 2569) */
+function requestTone(type) {
+  const name = String(type)
+  if (name.startsWith('time_correction')) return 'time'
+  if (name.startsWith('early_leave')) return 'early'
+  if (name.startsWith('asset')) return 'asset'
+  if (name.startsWith('resignation')) return 'resign'
+  return 'leave'
+}
 
-  if (['leave_need_reason', 'leave_pending', 'leave_approved','leave', 'intern_leave'].includes(type)) {
+function PersonalActionIcon({ type }) {
+  if (requestTone(type) === 'leave') {
     return (
-      <span className={`dash-action-item__icon dash-action-item__icon--${tone}`} aria-hidden="true">
+      <span className="dash-action-item__icon" aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="4" width="18" height="18" rx="2" />
           <line x1="16" y1="2" x2="16" y2="6" />
@@ -147,7 +188,7 @@ function PersonalActionIcon({ type, variant }) {
   }
 
   return (
-    <span className={`dash-action-item__icon dash-action-item__icon--${tone}`} aria-hidden="true">
+    <span className="dash-action-item__icon" aria-hidden="true">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="10" />
         <polyline points="12 6 12 12 16 14" />
@@ -159,10 +200,11 @@ function PersonalActionIcon({ type, variant }) {
 export default function HomePage() {
   const { user, role } = useAuth()
   const { t } = useLang()
+  const navigate = useNavigate()
   const isLead = role === ROLES.LEAD
 
   const [dashboard, setDashboard] = useState(null)
-  const [quotaRows, setQuotaRows] = useState([])
+  const [calendar, setCalendar] = useState({ myLeaves: [], teamLeaves: [], holidays: [] })
   const [leadInternPendingCount, setLeadInternPendingCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -172,20 +214,25 @@ export default function HomePage() {
       if (!silent) setLoading(true)
       setError(null)
       try {
-        const [dashRes, quotaRes, internRes] = await Promise.all([
+        const [dashRes, myLeavesRes, teamLeavesRes, holidaysRes, internRes] = await Promise.all([
           getPersonalDashboard({
             actorRole: role,
             actorTeamId: user?.team_id ?? 1,
             actorCompanyId: user?.company_id ?? 1,
           }),
-          getMyLeaveQuotas().catch(() => ({ data: [] })),
+          listMyLeaves({}).catch(() => null),
+          listTeamLeaves().catch(() => null),
+          listCompanyHolidays().catch(() => null),
           isLead ? internLeavesApi.list({ status: 'pending' }).catch(() => null) : Promise.resolve(null),
         ])
 
         setDashboard(dashRes?.data || null)
-        setQuotaRows(
-          Array.isArray(quotaRes?.data) ? quotaRes.data : quotaRes?.data?.items || [],
-        )
+        // ปฏิทินเป็นข้อมูลเสริม ส่วนที่โหลดไม่สำเร็จคงข้อมูลเดิมไว้
+        setCalendar((prev) => ({
+          myLeaves: Array.isArray(myLeavesRes?.data) ? myLeavesRes.data : prev.myLeaves,
+          teamLeaves: Array.isArray(teamLeavesRes?.data) ? teamLeavesRes.data : prev.teamLeaves,
+          holidays: Array.isArray(holidaysRes?.data) ? holidaysRes.data : prev.holidays,
+        }))
         if (isLead) {
           setLeadInternPendingCount(Number(internRes?.meta?.awaiting_me_count) || 0)
         }
@@ -215,7 +262,18 @@ export default function HomePage() {
   const allActions = dashboard?.pending_actions || []
   const seenApproved = readSeenApproved(user?.id)
   const pendingActions = allActions.filter((item) => !isApprovedNotice(item) || !seenApproved.includes(item.id))
-  const awaitingApprovals = dashboard?.awaiting_approvals || []
+  // ใบลานักศึกษาฝึกงานของหัวหน้าทีมนับจาก API แยก จึงเติมเมื่อ Backend ยังไม่ได้ส่งประเภทนี้มา
+  const approvalItems = dashboard?.awaiting_approvals || []
+  const awaitingApprovals =
+    isLead && leadInternPendingCount > 0 && !approvalItems.some((item) => item.type === 'intern_leave')
+      ? [{ type: 'intern_leave', count: leadInternPendingCount }, ...approvalItems]
+      : approvalItems
+  const serverDate = dashboard?.server_date || null
+  const upcomingItems = serverDate
+    ? [...(dashboard.upcoming_items || []), ...upcomingLeaves(calendar.myLeaves, calendar.teamLeaves, serverDate, t)].sort(
+        (a, b) => a.in_days - b.in_days,
+      )
+    : []
 
   return (
     <div className="dash-page dash-page--home">
@@ -223,101 +281,84 @@ export default function HomePage() {
 
       {loading && !dashboard && <LoadingState />}
 
-      {isLead && leadInternPendingCount > 0 && (
-        <section className="dash-action-banner dash-action-banner--intern" aria-label={t('home.leadInternPendingTitle')}>
-          <div className="dash-action-banner__head">
-            <div className="dash-action-banner__head-left">
-              <span className="dash-action-banner__icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-                  <polyline points="22,6 12,13 2,6" />
-                </svg>
-              </span>
-              <div>
-                <h2 className="dash-action-banner__title">{t('home.leadInternPendingTitle')}</h2>
-                <p className="dash-muted" style={{ margin: '2px 0 0' }}>
-                  {t('home.leadInternPendingDesc', { count: leadInternPendingCount })}
-                </p>
+      {/* กรอบแจ้งเตือนเดียว 2 แถว: งานที่ท่านต้องอนุมัติ และคำขอของตนเอง (ผู้ใช้สั่ง 28 ธ.ค. 2569) */}
+      {(awaitingApprovals.length > 0 || pendingActions.length > 0) && (
+        <div className="dash-request-groups">
+          {/* คำขอที่ค้างในหน้ารออนุมัติ แยกตามประเภท (ผู้ใช้สั่ง 23 ธ.ค. 2569) · รวมใบลานักศึกษาฝึกงานของหัวหน้าทีม */}
+          {awaitingApprovals.length > 0 && (
+            <section className="dash-action-banner" aria-label={t('home.awaitingApprovalsTitle')}>
+              <div className="dash-action-banner__head">
+                <div className="dash-action-banner__head-left">
+                  <span className="dash-action-banner__icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                      <polyline points="22 4 12 14.01 9 11.01" />
+                    </svg>
+                  </span>
+                  <h2 className="dash-action-banner__title">{t('home.awaitingApprovalsTitle')}</h2>
+                </div>
               </div>
-            </div>
-            <Link to="/admin/approvals" className="dash-btn dash-btn--primary dash-btn--sm">
-              <span>{t('home.leadInternPendingBtn')}</span>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
-            </Link>
-          </div>
-        </section>
-      )}
+              <div className="dash-action-grid">
+                {awaitingApprovals.map((item) => (
+                  <Link
+                    key={item.type}
+                    to="/admin/approvals"
+                    state={{ tab: item.type }}
+                    className={`dash-action-item dash-action-item--${requestTone(item.type)}`}
+                  >
+                    <div className="dash-action-item__top">
+                      <PersonalActionIcon type={item.type} />
+                      <StatusBadge variant="warning" label={t('home.actions.itemsCount', { count: item.count })} />
+                    </div>
+                    <div className="dash-action-item__title">
+                      {item.type === 'intern_leave' ? t('approvals.intern.title') : t(`approvals.types.${item.type}`)}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
-      {/* HR, Admin, Super admin: คำขอที่ค้างในหน้ารออนุมัติ แยกตามประเภท (ผู้ใช้สั่ง 23 ธ.ค. 2569) */}
-      {awaitingApprovals.length > 0 && (
-        <section className="dash-action-banner" aria-label={t('home.awaitingApprovalsTitle')}>
-          <div className="dash-action-banner__head">
-            <div className="dash-action-banner__head-left">
-              <span className="dash-action-banner__icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                  <polyline points="22 4 12 14.01 9 11.01" />
-                </svg>
-              </span>
-              <h2 className="dash-action-banner__title">{t('home.awaitingApprovalsTitle')}</h2>
-            </div>
-          </div>
-          <div className="dash-action-grid">
-            {awaitingApprovals.map((item) => (
-              <Link key={item.type} to="/admin/approvals" state={{ tab: item.type }} className="dash-action-item">
-                <div className="dash-action-item__top">
-                  <PersonalActionIcon type={item.type} variant="warning" />
-                  <StatusBadge variant="warning" label={t('home.actions.itemsCount', { count: item.count })} />
+          {pendingActions.length > 0 && (
+            <section className="dash-action-banner dash-action-banner--personal" aria-label={t('home.pendingTitle')}>
+              <div className="dash-action-banner__head">
+                <div className="dash-action-banner__head-left">
+                  <span className="dash-action-banner__icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                      <polyline points="14 2 14 8 20 8" />
+                      <line x1="8" y1="13" x2="16" y2="13" />
+                      <line x1="8" y1="17" x2="13" y2="17" />
+                    </svg>
+                  </span>
+                  <h2 className="dash-action-banner__title">{t('home.pendingTitle')}</h2>
                 </div>
-                <div className="dash-action-item__title">
-                  {item.type === 'intern_leave' ? t('approvals.intern.title') : t(`approvals.types.${item.type}`)}
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {pendingActions.length > 0 && (
-        <section className="dash-action-banner dash-action-banner--personal" aria-label={t('home.pendingTitle')}>
-          <div className="dash-action-banner__head">
-            <div className="dash-action-banner__head-left">
-              <span className="dash-action-banner__icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-                  <line x1="12" y1="9" x2="12" y2="13" />
-                  <line x1="12" y1="17" x2="12.01" y2="17" />
-                </svg>
-              </span>
-              <h2 className="dash-action-banner__title">{t('home.pendingTitle')}</h2>
-            </div>
-          </div>
-          <div className="dash-action-grid">
-            {pendingActions.map((item) => {
-              const text = personalActionText(item, t)
-              return (
-                <Link
-                  key={item.id}
-                  to={item.to}
-                  className="dash-action-item"
-                  onClick={() => {
-                    if (isApprovedNotice(item)) markApprovedSeen(user?.id, item.id, allActions.map((a) => a.id))
-                  }}
-                >
-                  <div className="dash-action-item__top">
-                    <PersonalActionIcon type={item.type} variant={actionVariant(item)} />
-                    <StatusBadge variant={actionVariant(item)} label={text.badge} />
-                  </div>
-                  <div className="dash-action-item__title">{text.title}</div>
-                  {text.subtitle && <div className="dash-action-item__sub">{text.subtitle}</div>}
-                </Link>
-              )
-            })}
-          </div>
-        </section>
+              </div>
+              <div className="dash-action-grid">
+                {pendingActions.map((item) => {
+                  const text = personalActionText(item, t)
+                  return (
+                    <Link
+                      key={item.id}
+                      to={item.to}
+                      className={`dash-action-item dash-action-item--${requestTone(item.type)}`}
+                      onClick={() => {
+                        if (isApprovedNotice(item)) markApprovedSeen(user?.id, item.id, allActions.map((a) => a.id))
+                      }}
+                    >
+                      <div className="dash-action-item__top">
+                        <PersonalActionIcon type={item.type} />
+                        <StatusBadge variant={actionVariant(item)} label={text.badge} />
+                      </div>
+                      <div className="dash-action-item__title">{text.title}</div>
+                      {text.subtitle && <div className="dash-action-item__sub">{text.subtitle}</div>}
+                    </Link>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+        </div>
       )}
 
       {overview && (
@@ -374,18 +415,19 @@ export default function HomePage() {
         </section>
       )}
 
-      <section className="dash-card" aria-label={t('home.myLeaveQuota')}>
-        <div className="dash-card__head">
-          <div>
-            <h2 className="dash-card__title">{t('home.myLeaveQuota')}</h2>
-            <p className="dash-muted">{t('home.myLeaveQuotaSub')}</p>
-          </div>
-          <Link to="/leave" className="dash-btn dash-btn--secondary dash-btn--sm">
-            {t('home.viewRulesAndLeave')}
-          </Link>
-        </div>
-        <LeaveQuotaTable items={quotaRows} quotas={quotaRows} loading={loading} />
-      </section>
+      {/* ปฏิทินเดียวกับหน้าใบลา แทนตารางโควตา และเหตุการณ์ใกล้ถึงด้านล่าง (ผู้ใช้สั่ง 28 ธ.ค. 2569) */}
+      {serverDate && (
+        <TeamLeaveCalendar
+          key={serverDate}
+          serverDate={serverDate}
+          myLeaves={calendar.myLeaves}
+          teamLeaves={calendar.teamLeaves}
+          holidays={calendar.holidays}
+          onSelectDate={(isoDate) => navigate('/leave#leave-request', { state: { leaveDate: isoDate } })}
+          showUpcomingHolidays={false}
+        />
+      )}
+      <UpcomingEvents items={upcomingItems} />
     </div>
   )
 }
