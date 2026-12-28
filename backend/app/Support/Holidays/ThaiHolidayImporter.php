@@ -5,6 +5,7 @@ namespace App\Support\Holidays;
 use App\Exceptions\ApiException;
 use App\Models\Holiday;
 use App\Models\HolidayCalendar;
+use App\Models\ThaiHoliday;
 use App\Models\User;
 use App\Support\AuditTrail;
 use Illuminate\Support\Facades\DB;
@@ -47,10 +48,54 @@ class ThaiHolidayImporter
         return $result;
     }
 
+    /**
+     * เพิ่มวันหยุดจากไฟล์ Excel หรือ CSV ที่ HR จัดทำ · ใส่ทุกวันในไฟล์โดยไม่กรองตามวันสำคัญที่บริษัทเลือก
+     * ไม่ลบวันหยุดที่ไม่อยู่ในไฟล์ เพราะไฟล์อาจมีเฉพาะวันหยุดของบริษัท · แถวเป็น manual การนำเข้าวันหยุดไทยซ้ำจึงไม่ทับ
+     *
+     * @return array{imported: int, skipped: int}
+     */
+    public function importSheet(HolidayCalendar $calendar, string $path, string $extension, string $fileName, ?User $actor = null): array
+    {
+        $this->ensureEditable($calendar);
+        $rows = array_filter(HolidaySheetReader::read($path, $extension), fn ($r) => str_starts_with($r['date'], $calendar->year.'-'));
+        if ($rows === []) {
+            throw new ApiException(422, 'HOLIDAY_FEED_NO_DATA', "ไฟล์นี้ไม่มีวันหยุดของปี {$calendar->year}");
+        }
+        $thaiNames = ThaiHoliday::pluck('name')->flip();
+
+        return DB::transaction(function () use ($calendar, $rows, $thaiNames, $fileName, $actor) {
+            $existing = $calendar->holidays()->get()->keyBy(fn (Holiday $h) => $h->holiday_date->format('Y-m-d'));
+            $imported = 0;
+            $skipped = 0;
+
+            foreach ($rows as $row) {
+                $current = $existing->get($row['date']);
+                if ($current?->source === Holiday::SOURCE_MANUAL) {
+                    $skipped++;
+
+                    continue;
+                }
+                [$base, $isSubstitute] = ThaiHolidayCatalog::baseName($row['name']);
+                $type = $row['type'] ?? ($isSubstitute ? 'substitute' : ($thaiNames->has($base) ? 'public' : 'company'));
+                $holiday = $current ?? $calendar->holidays()->make(['holiday_date' => $row['date']]);
+                $holiday->fill(['name' => $row['name'], 'type' => $type, 'source' => Holiday::SOURCE_MANUAL, 'thai_holiday_id' => null])->save();
+                $existing->put($row['date'], $holiday);
+                $imported++;
+            }
+
+            $calendar->update(['source_file' => $fileName]);
+            AuditTrail::record($actor, AuditTrail::UPDATE, 'HOLIDAY_CALENDAR', $calendar->id, null,
+                ['name' => $calendar->name, 'year' => $calendar->year, 'imported_holidays' => $imported],
+                $calendar->company_id, "นำเข้าวันหยุดจากไฟล์ {$fileName}");
+
+            return ['imported' => $imported, 'skipped' => $skipped];
+        });
+    }
+
     private function ensureEditable(HolidayCalendar $calendar): void
     {
         if ($calendar->status === HolidayCalendar::ARCHIVED) {
-            throw new ApiException(409, 'CALENDAR_ARCHIVED', 'ปฏิทินที่เก็บถาวรแล้วแก้ไขไม่ได้');
+            throw new ApiException(409, 'CALENDAR_ARCHIVED', 'ปฏิทินนี้ปิดการแก้ไขแล้ว');
         }
     }
 

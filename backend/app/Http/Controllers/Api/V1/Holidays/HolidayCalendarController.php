@@ -8,6 +8,7 @@ use App\Http\Resources\Holidays\HolidayCalendarResource;
 use App\Models\HolidayCalendar;
 use App\Models\User;
 use App\Support\AuditTrail;
+use App\Support\Holidays\HolidaySheetReader;
 use App\Support\Holidays\ThaiHolidayImporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -112,19 +113,22 @@ class HolidayCalendarController extends Controller
     }
 
     /**
-     * นำเข้าจากไฟล์ .ics ที่ HR ดาวน์โหลดเองแล้วอัปโหลด ใช้แทนการนำเข้าอัตโนมัติเมื่อเซิร์ฟเวอร์ดึง feed ไม่ได้
-     * จำกัด 1 MB เพราะไฟล์วันหยุดไทยทั้ง 10 ปีมีขนาดประมาณ 150 KB
+     * นำเข้าจากไฟล์ที่ HR อัปโหลด จำกัด 1 MB
+     * .ics (ดาวน์โหลดจากปฏิทินสาธารณะ) ใช้กติกาเดียวกับการนำเข้าอัตโนมัติ · Excel และ CSV เพิ่มทุกวันในไฟล์
      */
     public function importThaiFile(Request $request, int $calendar, ThaiHolidayImporter $importer): JsonResponse
     {
         $target = $this->findVisible($request, $calendar);
-        $request->validate(['file' => ['required', 'file', 'max:1024', 'extensions:ics']], [
-            'file.required' => 'กรุณาเลือกไฟล์ .ics',
+        $request->validate(['file' => ['required', 'file', 'max:1024', 'extensions:ics,'.implode(',', HolidaySheetReader::EXTENSIONS)]], [
+            'file.required' => 'กรุณาเลือกไฟล์วันหยุด',
             'file.max' => 'ไฟล์ใหญ่เกิน 1 MB',
-            'file.*' => 'รองรับเฉพาะไฟล์ปฏิทิน .ics',
+            'file.*' => 'รองรับเฉพาะไฟล์ .xlsx, .xls, .csv และ .ics',
         ]);
         $file = $request->file('file');
-        $result = $importer->importFile($target, (string) $file->get(), $file->getClientOriginalName(), $request->user());
+        $extension = strtolower($file->getClientOriginalExtension());
+        $result = $extension === 'ics'
+            ? $importer->importFile($target, (string) $file->get(), $file->getClientOriginalName(), $request->user())
+            : $importer->importSheet($target, $file->getRealPath(), $extension, $file->getClientOriginalName(), $request->user());
         $message = "นำเข้าวันหยุดจากไฟล์ {$file->getClientOriginalName()} {$result['imported']} วันแล้ว"
             .($result['skipped'] > 0 ? " (ข้าม {$result['skipped']} วันที่ตรงกับวันหยุดที่เพิ่มเอง)" : '');
 
