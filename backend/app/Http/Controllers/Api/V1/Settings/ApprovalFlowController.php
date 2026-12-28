@@ -9,13 +9,14 @@ use App\Models\User;
 use App\Support\Approvals\ApprovalSteps;
 use App\Support\Approvals\AwaitingApprovals;
 use App\Support\AuditTrail;
+use Database\Seeders\SettingsSeeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * ลำดับขั้นอนุมัติของคำขอแต่ละประเภท (Feature 14 · ผู้ใช้สั่ง 25 ธ.ค. 2569 · ADR-0009 · test-plan AF1, AF2)
+ * ลำดับขั้นอนุมัติของคำขอแต่ละประเภท (Feature 14 · ผู้ใช้สั่ง 25 ธ.ค. 2569 · ADR-0009 · test-plan AF1, AF2, AF14)
  * อ่านและแก้ได้เฉพาะ Super admin (ตรวจที่ route) · ใช้ชุดเดียวกันทุกบริษัท และมีผลกับคำขอที่รออยู่ทันที
  */
 class ApprovalFlowController extends Controller
@@ -28,22 +29,17 @@ class ApprovalFlowController extends Controller
     /** บันทึกเฉพาะประเภทที่ส่งมา · ประเภทที่ค่าไม่เปลี่ยนไม่บันทึกประวัติ */
     public function update(Request $request): array
     {
-        $flows = $this->validated($request);
-
-        DB::transaction(function () use ($request, $flows) {
-            foreach ($flows as $type => $steps) {
-                $flow = ApprovalFlow::query()->lockForUpdate()->firstOrNew(['request_type' => $type]);
-                $old = $flow->steps ?? [];
-                if ($flow->exists && $old === $steps) {
-                    continue;
-                }
-                $flow->fill(['steps' => $steps])->save();
-                AuditTrail::record($request->user(), AuditTrail::UPDATE, 'APPROVAL_FLOW', $flow->id,
-                    [$type => self::text($old)], [$type => self::text($steps)]);
-            }
-        });
+        $this->save($request, $this->validated($request));
 
         return ['data' => ApprovalFlow::allSteps(), 'message' => 'บันทึกลำดับขั้นอนุมัติเรียบร้อยแล้ว'];
+    }
+
+    /** คืนค่าเริ่มต้นทุกประเภท (ผู้ใช้สั่ง 28 ธ.ค. 2569 · test-plan AF14) · ค่าเริ่มต้นอยู่ที่ SettingsSeeder ที่เดียว */
+    public function reset(Request $request): array
+    {
+        $this->save($request, SettingsSeeder::APPROVAL_FLOW_DEFAULTS);
+
+        return ['data' => ApprovalFlow::allSteps(), 'message' => 'คืนค่าเริ่มต้นลำดับขั้นอนุมัติเรียบร้อยแล้ว'];
     }
 
     /** ประเภทคำขอที่ผู้ใช้คนนี้เป็นผู้อนุมัติ และจำนวนที่รอตนตัดสิน · หน้ารออนุมัติและเมนูใช้เลือกแท็บและตัวเลข */
@@ -61,6 +57,23 @@ class ApprovalFlowController extends Controller
             // กำหนดอนุมัติของบริษัทผู้เปิด ใช้ในการ์ดสรุปหน้ารออนุมัติของ HR และ Admin
             'approval_deadline_days' => ($companyId = $user->companyId()) !== null ? SystemSetting::forCompany($companyId)?->approval_deadline_days : null,
         ]];
+    }
+
+    /** บันทึกและเก็บประวัติเฉพาะประเภทที่ค่าเปลี่ยน @param array<string, list<list<string>>> $flows */
+    private function save(Request $request, array $flows): void
+    {
+        DB::transaction(function () use ($request, $flows) {
+            foreach ($flows as $type => $steps) {
+                $flow = ApprovalFlow::query()->lockForUpdate()->firstOrNew(['request_type' => $type]);
+                $old = $flow->steps ?? [];
+                if ($flow->exists && $old === $steps) {
+                    continue;
+                }
+                $flow->fill(['steps' => $steps])->save();
+                AuditTrail::record($request->user(), AuditTrail::UPDATE, 'APPROVAL_FLOW', $flow->id,
+                    [$type => self::text($old)], [$type => self::text($steps)]);
+            }
+        });
     }
 
     /** @return array<string, list<list<string>>> */

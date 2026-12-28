@@ -392,9 +392,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     // Feature 14 · ตั้งค่าระบบและประวัติระบบ: Super admin เท่านั้น
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA'])->group(function () {
-        // ลำดับขั้นอนุมัติของคำขอแต่ละประเภท ใช้ชุดเดียวกันทุกบริษัท (25 ธ.ค. 2569 · test-plan AF1, AF2)
+        // ลำดับขั้นอนุมัติของคำขอแต่ละประเภท ใช้ชุดเดียวกันทุกบริษัท (25 ธ.ค. 2569 · test-plan AF1, AF2, AF14)
         Route::get('/approval-flows', [ApprovalFlowController::class, 'index'])->name('approval-flows.index');
         Route::put('/approval-flows', [ApprovalFlowController::class, 'update'])->name('approval-flows.update');
+        Route::post('/approval-flows/reset', [ApprovalFlowController::class, 'reset'])->name('approval-flows.reset');
         Route::get('/system-settings', [SystemSettingController::class, 'index'])->name('system-settings.index');
         Route::put('/system-settings/{company}', [SystemSettingController::class, 'update'])
             ->whereNumber('company')->name('system-settings.update');

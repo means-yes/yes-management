@@ -556,7 +556,7 @@ export async function updateSystemSettings(payload) {
 
 // ================= API Functions: Approval Flows (APPROVAL_FLOW · ADR-0009) =================
 
-let mockApprovalFlows = {
+const MOCK_APPROVAL_FLOW_DEFAULTS = {
   leave: [['SA']],
   intern_leave: [['LEAD'], ['HR', 'ADMIN', 'SA']],
   time_correction: [['LEAD'], ['HR', 'ADMIN'], ['SA']],
@@ -564,6 +564,8 @@ let mockApprovalFlows = {
   asset: [['HR', 'ADMIN', 'SA']],
   resignation: [['SA']],
 }
+
+let mockApprovalFlows = { ...MOCK_APPROVAL_FLOW_DEFAULTS }
 
 /** ลำดับขั้นอนุมัติของคำขอทุกประเภท { type: [[role, ...], ...] } ใช้ชุดเดียวกันทุกบริษัท (เฉพาะ Super admin) */
 export async function getApprovalFlows() {
@@ -582,6 +584,16 @@ export async function updateApprovalFlows(flows) {
     return { data: { ...mockApprovalFlows }, message: 'บันทึกลำดับขั้นอนุมัติเรียบร้อยแล้ว' }
   }
   return api.put('/v1/approval-flows', { flows })
+}
+
+/** คืนค่าเริ่มต้นทุกประเภท (ค่าเริ่มต้นอยู่ที่ Backend) · มีผลกับคำขอที่รออยู่ทันที */
+export async function resetApprovalFlows() {
+  if (isDevMockEnabled) {
+    await delay()
+    mockApprovalFlows = { ...MOCK_APPROVAL_FLOW_DEFAULTS }
+    return { data: { ...mockApprovalFlows }, message: 'คืนค่าเริ่มต้นลำดับขั้นอนุมัติเรียบร้อยแล้ว' }
+  }
+  return api.post('/v1/approval-flows/reset')
 }
 
 // ================= API Functions: Leave Types (LEAVE_TYPE — โครงสร้าง ER ล่าสุด) =================
