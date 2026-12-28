@@ -38,7 +38,8 @@ class SystemNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $mail = BrandedMail::for(Company::find($this->companyId))
+        $meta = self::resolveMeta($this->message);
+        $mail = BrandedMail::for(Company::find($this->companyId), $meta['badge'], $meta)
             ->subject($this->message->subject)
             ->greeting('เรียน ท่านผู้เกี่ยวข้อง')
             ->line($this->message->summary);
@@ -48,6 +49,41 @@ class SystemNotification extends Notification implements ShouldQueue
 
         return $mail->action($this->message->actionLabel, $this->message->url())
             ->salutation('ขอแสดงความนับถือ ระบบ Yes Attendance');
+    }
+
+    /**
+     * แปลงหัวข้อ/สรุปจาก NotificationMessage เป็นข้อมูลหัวอีเมล (badge + status + color)
+     *
+     * @return array{preheader: string, badge: string|null, statusLabel: string|null, statusColor: string, headline: string, subheadline: string|null}
+     */
+    private static function resolveMeta(NotificationMessage $msg): array
+    {
+        $subject = $msg->subject;
+        $badge = match (true) {
+            str_contains($subject, 'ใบลา') => 'ใบลา',
+            str_contains($subject, 'แก้เวลา') => 'แก้เวลา',
+            str_contains($subject, 'ออกก่อนเวลา') => 'ออกก่อนเวลา',
+            str_contains($subject, 'ทรัพย์สิน') => 'ทรัพย์สิน',
+            str_contains($subject, 'ลาออก') => 'ลาออก',
+            default => 'แจ้งเตือน',
+        };
+
+        [$statusLabel, $statusColor, $subheadline] = match (true) {
+            str_contains($subject, 'ไม่อนุมัติ') || str_contains($subject, 'ปฏิเสธ') || str_contains($subject, 'ไม่ได้รับการอนุมัติ') => ['ไม่อนุมัติ', '#B91C1C', 'คำขอของท่านไม่ได้รับการอนุมัติ'],
+            str_contains($subject, 'ชี้แจง') || str_contains($subject, 'เหตุผลเพิ่ม') => ['ต้องชี้แจงเพิ่ม', '#B45309', 'กรุณาชี้แจงเหตุผลเพิ่มเติม'],
+            str_contains($subject, 'อนุมัติแล้ว') || str_contains($subject, 'ได้รับการอนุมัติ') => ['อนุมัติแล้ว', '#0E8557', 'คำขอของท่านได้รับการอนุมัติเรียบร้อยแล้ว'],
+            str_contains($subject, 'รออนุมัติ') => ['รออนุมัติ', '#9A3412', 'กรุณาตรวจสอบและพิจารณาคำขอ'],
+            default => [null, '#1F2937', null],
+        };
+
+        return [
+            'preheader' => $msg->summary,
+            'badge' => $badge,
+            'statusLabel' => $statusLabel,
+            'statusColor' => $statusColor,
+            'headline' => $msg->summary,
+            'subheadline' => $subheadline,
+        ];
     }
 
     /** ข้อความ Slack · ส่งเข้าช่องของบริษัทมีเฉพาะบรรทัดสรุป */

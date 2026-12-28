@@ -30,7 +30,14 @@ class InternshipDueNotification extends Notification implements ShouldQueue
         $employee = $this->employment->employee;
         $endDate = $this->employment->internship_end_date->format('d/m/Y');
 
-        return BrandedMail::for($employee->org?->company)
+        return BrandedMail::for($employee->org?->company, 'นักศึกษาฝึกงาน', [
+            'preheader' => "แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code} {$employee->displayName()}",
+            'badge' => 'ฝึกงาน',
+            'statusLabel' => 'ใกล้ครบกำหนด',
+            'statusColor' => '#9A3412',
+            'headline' => "นักศึกษาฝึกงาน {$employee->employee_code} {$employee->displayName()} จะครบกำหนดฝึกงาน",
+            'subheadline' => "ครบกำหนดวันที่ {$endDate}",
+        ])
             ->subject("แจ้งเตือนครบกำหนดฝึกงาน {$employee->employee_code} {$employee->subjectName()}")
             ->greeting('เรียน ฝ่ายบุคคล')
             ->line("นักศึกษาฝึกงาน {$employee->employee_code} {$employee->displayName()} จะครบกำหนดฝึกงานในวันที่ {$endDate}")
