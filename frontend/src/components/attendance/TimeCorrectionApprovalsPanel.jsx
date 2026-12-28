@@ -157,8 +157,13 @@ export default function TimeCorrectionApprovalsPanel({ steps = [], onDecided } =
           </RequestSummary>
         ),
       },
-      { key: 'step', label: t('approvals.intern.colStep'), render: (row) => <ApprovalStep approval={row.approval} isOwn={row.employee?.is_own} /> },
-      { key: 'status', label: t('approvals.colStatus'), render: renderStatus },
+      {
+        key: 'step',
+        label: t('approvals.intern.colStep'),
+        className: 'apr-col-status',
+        render: (row) => <ApprovalStep approval={row.approval} isOwn={row.employee?.is_own} />,
+      },
+      { key: 'status', label: t('approvals.colStatus'), className: 'apr-col-status', render: renderStatus },
       {
         key: 'actions',
         label: t('approvals.colAction'),

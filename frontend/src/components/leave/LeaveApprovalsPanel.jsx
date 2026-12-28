@@ -187,8 +187,8 @@ export default function LeaveApprovalsPanel({ intern = false, steps = [], onDeci
           return <RequestSummary title={p.name} highlight={p.range} parts={[p.period, p.days]} />
         },
       },
-      { key: 'step', label: t('approvals.intern.colStep'), render: renderStep },
-      { key: 'status', label: t('approvals.colStatus'), render: renderStatus },
+      { key: 'step', label: t('approvals.intern.colStep'), className: 'apr-col-status', render: renderStep },
+      { key: 'status', label: t('approvals.colStatus'), className: 'apr-col-status', render: renderStatus },
       {
         key: 'actions',
         label: t('approvals.colAction'),

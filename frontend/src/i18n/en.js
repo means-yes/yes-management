@@ -1382,8 +1382,9 @@ export default {
     quotaUnpaidUsed: ' · unpaid used {days}',
     quotaMaxRemaining: ' · {days}d left in total',
     actions: {
-      pendingApprovalsTitle: 'Leave & Time Correction Requests Pending',
-      pendingApprovalsSub: 'Leave {leaves} · Time corrections {corrections} · The monthly report stays a draft until all are approved',
+      pendingLeavesTitle: 'Leave Requests Pending',
+      pendingTimeCorrectionsTitle: 'Time Correction Requests Pending',
+      pendingRequestsSub: 'The monthly report stays a draft until all are approved',
       requestsCount: '{count} request(s)',
       probationDueTitle: 'Probation Ending Soon',
       probationRound: '{days}-day round: {count} people',

@@ -1393,8 +1393,9 @@ export default {
     quotaUnpaidUsed: ' · ใช้ไม่รับค่าจ้าง {days}',
     quotaMaxRemaining: ' · ลาได้อีกรวม {days} วัน',
     actions: {
-      pendingApprovalsTitle: 'คำขอลาและแก้เวลารออนุมัติ',
-      pendingApprovalsSub: 'ใบลา {leaves} · คำขอแก้เวลา {corrections} · รายงานประจำเดือนเป็นฉบับร่างจนกว่าจะอนุมัติครบ',
+      pendingLeavesTitle: 'คำขอลารออนุมัติ',
+      pendingTimeCorrectionsTitle: 'คำขอแก้เวลารออนุมัติ',
+      pendingRequestsSub: 'รายงานประจำเดือนเป็นฉบับร่างจนกว่าจะอนุมัติครบ',
       requestsCount: '{count} ใบ',
       probationDueTitle: 'ทดลองงานใกล้ครบกำหนด',
       probationRound: 'รอบ {days} วัน: {count} คน',

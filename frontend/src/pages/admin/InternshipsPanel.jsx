@@ -275,9 +275,11 @@ export default function InternshipsPanel() {
                 <span className="prb-action-item__title">
                   {t('probation.internships.kpiOverdue')}
                 </span>
-                <span className="prb-action-item__meta">
-                  {t('probation.internships.alertDescOverdue', { count: counts.overdue })}
-                </span>
+                {rules?.internship_alert_days > 0 && (
+                  <span className="prb-action-item__meta">
+                    {t('probation.kpiAlertHint', { days: rules.internship_alert_days })}
+                  </span>
+                )}
               </button>
             )}
             {counts.due_soon > 0 && (
@@ -304,9 +306,11 @@ export default function InternshipsPanel() {
                 <span className="prb-action-item__title">
                   {t('probation.internships.kpiDueSoon')}
                 </span>
-                <span className="prb-action-item__meta">
-                  {t('probation.internships.alertDescDue', { count: counts.due_soon })}
-                </span>
+                {rules?.internship_alert_days > 0 && (
+                  <span className="prb-action-item__meta">
+                    {t('probation.kpiAlertHint', { days: rules.internship_alert_days })}
+                  </span>
+                )}
               </button>
             )}
           </div>
