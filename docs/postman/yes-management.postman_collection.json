@@ -14691,6 +14691,24 @@
           "response": []
         },
         {
+          "name": "ลำดับขั้นอนุมัติ: คืนค่าเริ่มต้น",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approval-flows/reset",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approval-flows", "reset"]
+            },
+            "description": "Super admin เท่านั้น · ไม่ต้องส่ง body · คืนลำดับขั้นของทั้ง 6 ประเภทเป็นค่าเริ่มต้น · มีผลกับคำขอที่รออยู่ทันที · บันทึก AUDIT_LOG (APPROVAL_FLOW) เฉพาะประเภทที่เปลี่ยน (28 ธ.ค. 2569 · test-plan AF14)"
+          },
+          "response": []
+        },
+        {
           "name": "ลำดับขั้นอนุมัติ: บันทึก",
           "request": {
             "method": "PUT",

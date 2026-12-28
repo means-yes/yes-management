@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Employees\EmployeeTestCase;
 
-/** ลำดับขั้นอนุมัติที่ Super admin กำหนดเอง (ผู้ใช้สั่ง 25 ธ.ค. 2569 · ADR-0009 · test-plan AF1–AF12) */
+/** ลำดับขั้นอนุมัติที่ Super admin กำหนดเอง (ผู้ใช้สั่ง 25 ธ.ค. 2569 · ADR-0009 · test-plan AF1–AF14) */
 class ApprovalFlowTest extends EmployeeTestCase
 {
     private int $team;
@@ -354,5 +354,36 @@ class ApprovalFlowTest extends EmployeeTestCase
         $this->act('hr', 'leaves', $id, 'reject', ['comment' => 'คนไม่พอ'])->assertOk()->assertJsonPath('data.status', 'rejected');
         $this->act('sa', 'leave', $id)->assertStatus(409);
         $this->assertSame(0.0, $this->usedDays());
+    }
+
+    /** ปุ่มคืนค่าเริ่มต้นในหน้าตั้งค่าระบบ (ผู้ใช้สั่ง 28 ธ.ค. 2569) */
+    public function test_af14_reset_restores_the_seeded_defaults_and_logs_only_changed_types(): void
+    {
+        $roles = fn (): array => $this->as('sa')->getJson('/api/v1/roles')->assertOk()->json('data');
+        $defaultRoles = $roles();
+
+        $this->flow('leave', [['LEAD'], ['HR']]);
+        $this->flow('asset', [['ADMIN']]);
+        $changed = ApprovalFlow::allSteps();
+        $this->assertNotSame($defaultRoles, $roles());
+        AuditLog::query()->delete();
+
+        foreach (['admin', 'hr', 'lead', 'emp'] as $key) {
+            $this->as($key)->postJson('/api/v1/approval-flows/reset')->assertForbidden();
+        }
+        $this->assertSame($changed, ApprovalFlow::allSteps());
+
+        $this->as('sa')->postJson('/api/v1/approval-flows/reset')->assertOk()
+            ->assertJsonPath('data', SettingsSeeder::APPROVAL_FLOW_DEFAULTS)->assertJsonStructure(['data', 'message']);
+        $this->assertSame(SettingsSeeder::APPROVAL_FLOW_DEFAULTS, ApprovalFlow::allSteps());
+        $this->assertSame($defaultRoles, $roles());
+
+        $logs = AuditLog::where('target_table', 'APPROVAL_FLOW')->orderBy('id')->get();
+        $this->assertSame([['leave' => 'LEAD → HR'], ['asset' => 'ADMIN']], $logs->pluck('old_values')->all());
+        $this->assertSame([['leave' => 'SA'], ['asset' => 'HR / ADMIN / SA']], $logs->pluck('new_values')->all());
+
+        // เป็นค่าเริ่มต้นอยู่แล้ว: ไม่บันทึกประวัติเพิ่ม
+        $this->as('sa')->postJson('/api/v1/approval-flows/reset')->assertOk();
+        $this->assertSame(2, AuditLog::where('target_table', 'APPROVAL_FLOW')->count());
     }
 }
