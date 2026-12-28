@@ -175,16 +175,6 @@
 | address | text | ที่อยู่บริษัท ใช้กรอกอัตโนมัติ | 99 ถ.สุขุมวิท กรุงเทพฯ 10110 |
 | phone | varchar | เบอร์บริษัท ใช้กรอกข้อมูลติดต่อที่ทำงาน | 02-123-4567 |
 | email | varchar | อีเมลบริษัท · ไม่บังคับกรอก NULL ได้ · กรอกแล้วต้องเป็นรูปแบบอีเมล **(เพิ่ม 18 ธ.ค.)** | contact@company.example |
-| email\_primary\_color | varchar(7) | สีหัวอีเมลและปุ่มในอีเมลของบริษัท รูปแบบ `#RRGGBB` · NULL ได้ = ใช้สีเริ่มต้นของแม่แบบ **(เพิ่ม 23 ธ.ค.)** | #0A7D55 |
-| email\_button\_color, email\_button\_text\_color, email\_header\_text\_color, email\_background\_color, email\_text\_color | varchar(7) | สีส่วนต่าง ๆ ของอีเมล รูปแบบ `#RRGGBB` · NULL = ค่าเริ่มต้นของแม่แบบ (สีปุ่ม NULL = ตาม email\_primary\_color) **(เพิ่ม 24 ธ.ค.)** | #101010 |
-| email\_header\_align | varchar(10) | `left`, `center`, `right` · NULL = center **(เพิ่ม 24 ธ.ค.)** | left |
-| email\_header\_content | varchar(10) | `logo`, `name`, `both` · NULL = both **(เพิ่ม 24 ธ.ค.)** | logo |
-| email\_logo\_size, email\_font\_size | varchar(10) | `small`, `medium`, `large` · NULL = medium **(เพิ่ม 24 ธ.ค.)** | large |
-| email\_button\_shape | varchar(10) | `square`, `rounded`, `pill` · NULL = rounded **(เพิ่ม 24 ธ.ค.)** | pill |
-| email\_button\_width | varchar(10) | `auto`, `full` · NULL = auto **(เพิ่ม 24 ธ.ค.)** | full |
-| email\_contact | varchar(10) | แสดงข้อมูลติดต่อบริษัทท้ายอีเมล `hide`, `show` · NULL = hide **(เพิ่ม 24 ธ.ค.)** | show |
-| email\_sender\_name | varchar(100) | ชื่อผู้ส่ง · NULL = ชื่อผู้ส่งของระบบ **(เพิ่ม 24 ธ.ค.)** | ฝ่ายบุคคล ตัวอย่าง |
-| email\_signature, email\_footer\_text | varchar(500) | คำลงท้ายและข้อความท้ายอีเมล · NULL = ข้อความเริ่มต้น **(เพิ่ม 24 ธ.ค.)** | ขอบคุณค่ะ ฝ่ายบุคคล |
 
 #### COMPANY\_LOGO · หมวด A **(เพิ่ม 23 ธ.ค.)**
 
@@ -922,6 +912,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - ปรับ (24 ธ.ค.): ผู้ใช้สั่งให้หน้าอัปเดตระบบและข้อเสนอแนะไม่จำแนกประเภทแล้ว PATCH\_NOTE (`audience` `type` `menu`) และ FEEDBACK\_POST (`category`) คงคอลัมน์และค่าเดิมไว้ เปลี่ยนเป็นไม่บังคับส่งและใช้ค่าเริ่มต้น · ไม่มี migration (test-plan FB2, PN4, PN6)
 - ปรับ (24 ธ.ค.): ผู้ใช้สั่งให้วันเริ่มฝึกงานเป็นวันเดียวกับวันเริ่มงานเสมอ EMPLOYMENT.`internship_start_date` ของแถวเดิมที่ไม่ตรงกันปรับตาม EMPLOYEE\_ORG.start\_date · ไม่เปลี่ยน schema · migration ข้อมูล `2026_12_24_150000_align_intern_start_dates` (test-plan IN39)
 - เพิ่ม (24 ธ.ค.): ผู้ใช้สั่งทำ Feature 11 ทางอีเมลและ Slack (พัก LINE) สร้าง NOTIFICATION\_SETTING และ NOTIFICATION พร้อมกติกาแยกตามบริษัท สถานะการส่ง และเพิ่มตาราง NOTIFICATION\_CHANNEL ในหมวด E (รวมเป็น 43 ตาราง) · migration `2026_12_24_120000_create_notification_tables` (ADR-0008 · test-plan NT1–NT13)
+- ลบ (28 ธ.ค.): ผู้ใช้สั่งยกเลิกธีมอีเมลรายบริษัท เหลือปรับได้เฉพาะโลโก้ COMPANY ลบ `email_primary_color` และ 15 คอลัมน์ `email_*` ที่เพิ่มเมื่อ 24 ธ.ค. พร้อมค่าที่เก็บไว้ (กู้คืนไม่ได้) · COMPANY\_LOGO และ `email` คงเดิม (จำนวนตารางเท่าเดิม) · migration `2026_12_28_130000_drop_email_theme_from_companies` (test-plan EB15)
 - เพิ่ม (24 ธ.ค.): ผู้ใช้สั่งให้ปรับแต่งอีเมลส่งออกได้หลากหลายขึ้น COMPANY เพิ่ม 15 คอลัมน์ `email_*` ทุกคอลัมน์ NULL ได้ = ค่าเริ่มต้นของแม่แบบ (จำนวนตารางเท่าเดิม) · migration `2026_12_24_130000_add_email_theme_to_companies` (test-plan EB10–EB13)
 - เพิ่ม (23 ธ.ค.): ผู้ใช้สั่งให้ตกแต่งอีเมลที่ระบบส่งออกได้จากหน้าองค์กร COMPANY เพิ่ม `email_primary_color` (varchar 7 NULL) และเพิ่มตาราง COMPANY\_LOGO ในหมวด A (รวมเป็น 42 ตาราง) · แยกตารางเพราะแถว COMPANY ถูกโหลดในหลายหน้า · migration `2026_12_23_120000_add_email_branding_to_companies` (test-plan EB1–EB9)
 - เพิ่ม (23 ธ.ค.): ผู้ใช้สั่งให้ทุกคนตั้งรูปโปรไฟล์ได้ เพิ่มตาราง USER\_AVATAR ในหมวด B (รวมเป็น 41 ตาราง) · เก็บตัวรูปแบบเข้ารหัสในฐานข้อมูล ไม่เก็บเป็นไฟล์ · migration `2026_12_23_110000_create_user_avatars_table` (test-plan AV1–AV4)

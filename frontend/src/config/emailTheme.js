@@ -1,5 +1,5 @@
 // ค่าธีมกลางของอีเมลส่งออก (Read-only Base Theme) · ตั้งค่าผ่านโค้ดเพื่อให้ทุกบริษัทใช้ Base เดียวกัน
-// ต้องตรงกับค่าเริ่มต้นของ App\Support\Mail\EmailTheme และ backend/resources/views/mail/branded.blade.php
+// ต้องตรงกับ App\Support\Mail\EmailTheme และ backend/resources/views/mail/branded.blade.php
 export const DEFAULT_EMAIL_COLOR = '#F11712'
 
 export const EMAIL_BASE_THEME = {
