@@ -15,15 +15,15 @@ use App\Notifications\PasswordChangedNotification;
 use App\Notifications\ProbationDueNotification;
 use App\Notifications\ResetPasswordNotification;
 use App\Notifications\ResignationRequestedNotification;
-use App\Support\Mail\EmailTheme;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mime\Email;
 
-/** Feature 2 · โลโก้และสีหลักของอีเมลแยกรายบริษัท (test-plan EB1–EB14) */
+/** Feature 2 · โลโก้ในอีเมลแยกรายบริษัท (test-plan EB1–EB9, EB14, EB15 · EB10–EB13 ยกเลิก 28 ธ.ค. 2569) */
 class CompanyEmailBrandingTest extends OrganizationTestCase
 {
     private function payload(Company $company, array $override = []): array
@@ -74,15 +74,14 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
         return $transport->messages()->sole()->getOriginalMessage();
     }
 
-    public function test_eb1_branding_can_be_set_when_adding_a_company(): void
+    public function test_eb1_logo_can_be_set_when_adding_a_company(): void
     {
         $this->as('sa')->getJson("/api/v1/companies/{$this->companyA->id}")
-            ->assertOk()->assertJsonPath('data.email_primary_color', null)->assertJsonPath('data.logo_url', null);
+            ->assertOk()->assertJsonPath('data.logo_url', null);
 
         $data = $this->as('sa')->post('/api/v1/companies', $this->payload($this->companyA, [
-            'branch' => 'สาขาใหม่', 'email_primary_color' => '#0A7D55', 'logo' => $this->png(),
-        ]), ['Accept' => 'application/json'])
-            ->assertCreated()->assertJsonPath('data.email_primary_color', '#0A7D55')->json('data');
+            'branch' => 'สาขาใหม่', 'logo' => $this->png(),
+        ]), ['Accept' => 'application/json'])->assertCreated()->json('data');
 
         $this->assertNotNull($data['logo_url']);
         $this->as('sa')->get($data['logo_url'])->assertOk()->assertHeader('Content-Type', 'image/png');
@@ -92,38 +91,31 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
 
     public function test_eb2_logo_can_be_replaced_kept_and_removed(): void
     {
-        $first = $this->upload('hr', $this->companyA, ['logo' => $this->png(), 'email_primary_color' => '#112233'])
-            ->assertOk()->json('data.logo_url');
+        $first = $this->upload('hr', $this->companyA, ['logo' => $this->png()])->assertOk()->json('data.logo_url');
         $second = $this->upload('hr', $this->companyA, ['logo' => UploadedFile::fake()->image('logo.jpg', 100, 100)])
             ->assertOk()->json('data.logo_url');
         $this->assertNotSame($first, $second);
         $this->assertSame(1, CompanyLogo::count());
         $this->as('hr')->get($second)->assertHeader('Content-Type', 'image/jpeg');
 
-        // แก้ช่องอื่นโดยไม่ส่งโลโก้และสี = คงค่าเดิม
+        // แก้ช่องอื่นโดยไม่ส่งโลโก้ = คงโลโก้เดิม
         $this->as('hr')->putJson("/api/v1/companies/{$this->companyA->id}", $this->payload($this->companyA))
-            ->assertOk()->assertJsonPath('data.logo_url', $second)->assertJsonPath('data.email_primary_color', '#112233');
+            ->assertOk()->assertJsonPath('data.logo_url', $second);
 
-        $this->as('hr')->putJson("/api/v1/companies/{$this->companyA->id}", $this->payload($this->companyA, [
-            'remove_logo' => true, 'email_primary_color' => null,
-        ]))->assertOk()->assertJsonPath('data.logo_url', null)->assertJsonPath('data.email_primary_color', null);
+        $this->as('hr')->putJson("/api/v1/companies/{$this->companyA->id}", $this->payload($this->companyA, ['remove_logo' => true]))
+            ->assertOk()->assertJsonPath('data.logo_url', null);
         $this->assertSame(0, CompanyLogo::count());
 
-        // ล้างสีและอีเมลบริษัทพร้อมตั้งโลโก้ใหม่: หน้าจอส่งค่าว่างแบบ multipart
-        $this->companyB->update(['email' => 'contact@b.example', 'email_primary_color' => '#112233']);
-        $this->upload('hrB', $this->companyB, ['logo' => $this->png(), 'email' => '', 'email_primary_color' => ''])
-            ->assertOk()->assertJsonPath('data.email', null)->assertJsonPath('data.email_primary_color', null);
+        // ล้างอีเมลบริษัทพร้อมตั้งโลโก้ใหม่: หน้าจอส่งค่าว่างแบบ multipart
+        $this->companyB->update(['email' => 'contact@b.example']);
+        $this->upload('hrB', $this->companyB, ['logo' => $this->png(), 'email' => ''])
+            ->assertOk()->assertJsonPath('data.email', null);
 
         $this->as('hr')->getJson($second)->assertNotFound()->assertJsonPath('code', 'COMPANY_LOGO_NOT_FOUND');
     }
 
-    public function test_eb3_invalid_color_and_logo_are_rejected(): void
+    public function test_eb3_invalid_logo_is_rejected(): void
     {
-        foreach (['red', '#FFF', '#12345G', '#112233;background:url(x)'] as $color) {
-            $this->upload('sa', $this->companyA, ['email_primary_color' => $color])
-                ->assertStatus(422)->assertJsonPath('errors.email_primary_color.0', 'รูปแบบสีไม่ถูกต้อง กรุณาระบุเป็น #RRGGBB เช่น #F11712');
-        }
-
         $type = 'รองรับเฉพาะไฟล์ PNG หรือ JPG เท่านั้น';
         foreach ([
             [UploadedFile::fake()->createWithContent('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>'), $type],
@@ -154,17 +146,16 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
 
     public function test_eb5_logo_is_resized_keeps_transparency_and_changes_are_audited(): void
     {
-        $url = $this->upload('sa', $this->companyA, ['logo' => $this->png(960, 480), 'email_primary_color' => '#112233'])
-            ->assertOk()->json('data.logo_url');
+        $url = $this->upload('sa', $this->companyA, ['logo' => $this->png(960, 480)])->assertOk()->json('data.logo_url');
 
         $image = imagecreatefromstring($this->as('sa')->get($url)->getContent());
         $this->assertSame([480, 240], [imagesx($image), imagesy($image)]);
         $this->assertSame(127, imagecolorsforindex($image, imagecolorat($image, 5, 5))['alpha']);
 
-        $logs = AuditLog::where('target_table', 'COMPANY')->where('action', 'update')->orderBy('id')->get();
-        $this->assertSame('#112233', $logs[0]->new_values['email_primary_color']);
-        $this->assertEquals(['name' => $this->companyA->name, 'logo' => null], $logs[1]->old_values);
-        $this->assertSame(CompanyLogo::sole()->version, $logs[1]->new_values['logo']);
+        $log = AuditLog::where('target_table', 'COMPANY')->where('action', 'update')->get()
+            ->sole(fn (AuditLog $log) => array_key_exists('logo', $log->new_values));
+        $this->assertEquals(['name' => $this->companyA->name, 'logo' => null], $log->old_values);
+        $this->assertSame(CompanyLogo::sole()->version, $log->new_values['logo']);
 
         // ลบบริษัทแล้วโลโก้ถูกลบตาม
         $company = Company::factory()->create();
@@ -173,23 +164,25 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
         $this->assertSame([$this->companyA->id], DB::table('company_logos')->pluck('company_id')->all());
     }
 
-    public function test_eb6_email_uses_company_color_and_embeds_logo_once(): void
+    public function test_eb6_email_uses_company_name_and_embeds_logo_once(): void
     {
-        $this->upload('sa', $this->companyA, ['logo' => $this->png(), 'email_primary_color' => '#0A7D55'])->assertOk();
+        $this->upload('sa', $this->companyA, ['logo' => $this->png()])->assertOk();
 
         $email = $this->deliver($this->users['emp']->fresh(), new AccountSetupNotification);
         $html = $email->getHtmlBody();
-        $this->assertStringContainsString('background-color:#0A7D55', $html);
+        $this->assertStringContainsString($this->companyA->name, $html);
         $this->assertStringContainsString('EMAIL VERIFICATION', $html);
         $this->assertStringContainsString('width="72" height="36"', $html);
         $this->assertCount(1, $email->getAttachments());
         $this->assertSame('inline', $email->getAttachments()[0]->getDisposition());
         $this->assertStringContainsString('cid:', $html);
         $this->assertStringNotContainsString('/logo?v=', $html);
+        $this->assertNotSame($this->defaultLogo(), $email->getAttachments()[0]->getBody());
 
         // บริษัทอื่นไม่ได้รับแบรนด์ของบริษัท A
         $other = $this->deliver($this->users['empB']->fresh(), new AccountSetupNotification);
-        $this->assertStringNotContainsString('#0A7D55', $other->getHtmlBody());
+        $this->assertStringContainsString($this->companyB->name, $other->getHtmlBody());
+        $this->assertStringNotContainsString($this->companyA->name, $other->getHtmlBody());
         $this->assertSame($this->defaultLogo(), $other->getAttachments()[0]->getBody());
     }
 
@@ -221,7 +214,7 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
     #[DataProvider('employeeNotices')]
     public function test_eb9_employee_notices_use_the_company_of_the_employee(string $type): void
     {
-        $this->companyB->update(['email_primary_color' => '#335577']);
+        $this->upload('sa', $this->companyB, ['logo' => $this->png()])->assertOk();
         $employee = $this->users['empB']->employee;
 
         $notification = match ($type) {
@@ -236,89 +229,11 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
             ])->setRelation('employee', $employee)),
         };
 
-        $html = $this->deliver($this->users['sa'], $notification)->getHtmlBody();
-        $this->assertStringContainsString('background-color:#335577', $html);
-        $this->assertStringContainsString($this->companyB->name, $html);
-    }
-
-    private const THEME = [
-        'email_button_color' => '#101010', 'email_button_text_color' => '#202020', 'email_header_text_color' => '#303030',
-        'email_background_color' => '#404040', 'email_text_color' => '#505050',
-        'email_header_align' => 'right', 'email_header_content' => 'both', 'email_logo_size' => 'large',
-        'email_button_shape' => 'pill', 'email_button_width' => 'full', 'email_font_size' => 'large', 'email_contact' => 'show',
-        'email_sender_name' => 'ฝ่ายบุคคล ตัวอย่าง', 'email_signature' => "ขอบคุณค่ะ\n<b>HR</b>", 'email_footer_text' => 'ท้ายอีเมล <i>x</i>',
-    ];
-
-    public function test_eb10_theme_can_be_set_kept_and_cleared(): void
-    {
-        $url = "/api/v1/companies/{$this->companyA->id}";
-        $this->assertSame(array_keys(array_diff_key(array_flip(EmailTheme::fields()), self::THEME)), []);
-
-        $data = $this->upload('hr', $this->companyA, ['logo' => $this->png(), ...self::THEME])->assertOk()->json('data');
-        $this->assertEquals(self::THEME, array_intersect_key($data, self::THEME));
-        $log = AuditLog::where('target_table', 'COMPANY')->where('action', 'update')->orderBy('id')->first();
-        $this->assertSame('pill', $log->new_values['email_button_shape']);
-
-        $kept = $this->as('hr')->putJson($url, $this->payload($this->companyA))->assertOk()->json('data');
-        $this->assertEquals(self::THEME, array_intersect_key($kept, self::THEME));
-
-        // หน้าจอส่งค่าว่างแบบ multipart เมื่อกดใช้ค่าเริ่มต้นพร้อมเปลี่ยนโลโก้
-        $cleared = $this->upload('hr', $this->companyA, ['logo' => $this->png(), ...array_fill_keys(EmailTheme::fields(), '')])
-            ->assertOk()->json('data');
-        $this->assertSame([], array_filter(array_intersect_key($cleared, self::THEME)));
-    }
-
-    public function test_eb11_invalid_theme_values_are_rejected(): void
-    {
-        foreach (EmailTheme::COLORS as $field) {
-            $this->upload('sa', $this->companyA, [$field => '#112233;background:url(x)'])->assertStatus(422)
-                ->assertJsonPath("errors.{$field}.0", 'รูปแบบสีไม่ถูกต้อง กรุณาระบุเป็น #RRGGBB เช่น #F11712');
-        }
-        foreach (array_keys(EmailTheme::CHOICES) as $field) {
-            $this->upload('sa', $this->companyA, [$field => 'x;y'])->assertStatus(422)
-                ->assertJsonPath("errors.{$field}.0", 'ตัวเลือกไม่ถูกต้อง กรุณาเลือกจากรายการ');
-        }
-        foreach (EmailTheme::TEXTS as $field => $max) {
-            $this->upload('sa', $this->companyA, [$field => str_repeat('ก', $max + 1)])->assertStatus(422)
-                ->assertJsonPath("errors.{$field}.0", 'ข้อความยาวเกินกำหนด');
-        }
-    }
-
-    public function test_eb12_email_uses_every_theme_option_and_escapes_text(): void
-    {
-        $this->upload('sa', $this->companyA, ['logo' => $this->png(480, 240), 'email' => 'hr@a.example', ...self::THEME])->assertOk();
-
-        $email = $this->deliver($this->users['emp']->fresh(), new AccountSetupNotification);
-        $html = $email->getHtmlBody();
-        foreach ([
-            'color:#303030', 'background-color:#404040', 'color:#505050;font-size:17px', 'background-color:#101010;border-radius:24px',
-            'display:block;padding:12px 24px;color:#202020', 'align="right"', 'width="120" height="60"',
-            "<div style=\"padding-top:8px;\">{$this->companyA->name}</div>", '&lt;b&gt;HR&lt;/b&gt;', 'ท้ายอีเมล &lt;i&gt;x&lt;/i&gt;',
-            '02-000-0000 · hr@a.example',
-        ] as $expected) {
-            $this->assertStringContainsString($expected, $html);
-        }
-        $this->assertStringNotContainsString('All rights reserved', $html);
-        $this->assertStringNotContainsString('ขอแสดงความนับถือ', $html);
-        $this->assertStringContainsString("ขอบคุณค่ะ\n<b>HR</b>", str_replace("\r", '', $email->getTextBody()));
-        $this->assertStringContainsString('ท้ายอีเมล', $email->getTextBody());
-        $this->assertSame('ฝ่ายบุคคล ตัวอย่าง', $email->getFrom()[0]->getName());
-        $this->assertSame(config('mail.from.address'), $email->getFrom()[0]->getAddress());
-
-        // บริษัทอื่นยังเป็นค่าเริ่มต้น
-        $other = $this->deliver($this->users['empB']->fresh(), new AccountSetupNotification);
-        $this->assertStringContainsString('ขอแสดงความนับถือ', $other->getHtmlBody());
-        $this->assertStringNotContainsString('#404040', $other->getHtmlBody());
-        $this->assertSame(config('mail.from.name'), $other->getFrom()[0]->getName());
-    }
-
-    public function test_eb13_name_only_header_does_not_embed_the_logo(): void
-    {
-        $this->upload('sa', $this->companyA, ['logo' => $this->png(), 'email_header_content' => 'name'])->assertOk();
-        $email = $this->deliver($this->users['emp']->fresh(), new AccountSetupNotification);
-
-        $this->assertCount(0, $email->getAttachments());
-        $this->assertStringContainsString($this->companyA->name, $email->getHtmlBody());
+        $email = $this->deliver($this->users['sa'], $notification);
+        $this->assertStringContainsString($this->companyB->name, $email->getHtmlBody());
+        $this->assertStringNotContainsString($this->companyA->name, $email->getHtmlBody());
+        // บริษัท A ของผู้รับไม่มีโลโก้ จึงต้องไม่ใช่โลโก้เริ่มต้น
+        $this->assertNotSame($this->defaultLogo(), $email->getAttachments()[0]->getBody());
     }
 
     public function test_eb14_default_header_shows_logo_with_company_name(): void
@@ -337,9 +252,41 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
         $email = $this->deliver($user->fresh(), new AccountSetupNotification);
         $this->assertStringContainsString($name, $email->getHtmlBody());
         $this->assertNotSame($this->defaultLogo(), $email->getAttachments()[0]->getBody());
+    }
 
-        $this->companyA->update(['email_header_content' => 'logo']);
-        $this->assertStringNotContainsString($name, $this->deliver($user->fresh(), new AccountSetupNotification)->getHtmlBody());
+    /** ช่องธีมอีเมลที่ยกเลิกแล้ว (28 ธ.ค. 2569) · email_primary_color ใช้ค่าที่เคยถูกปฏิเสธ เพื่อพิสูจน์ว่าไม่มีกฎตรวจช่องนี้แล้ว */
+    private const RETIRED = [
+        'email_primary_color' => 'red', 'email_button_color' => '#101010', 'email_button_text_color' => '#202020',
+        'email_header_text_color' => '#303030', 'email_background_color' => '#404040', 'email_text_color' => '#505050',
+        'email_header_align' => 'right', 'email_header_content' => 'name', 'email_logo_size' => 'large',
+        'email_button_shape' => 'pill', 'email_button_width' => 'full', 'email_font_size' => 'large', 'email_contact' => 'show',
+        'email_sender_name' => 'ฝ่ายบุคคล ตัวอย่าง', 'email_signature' => 'ลงท้ายเอง', 'email_footer_text' => 'ท้ายอีเมลเอง',
+    ];
+
+    public function test_eb15_retired_theme_fields_are_ignored_and_email_uses_central_design(): void
+    {
+        $data = $this->upload('sa', $this->companyA, ['logo' => $this->png(), ...self::RETIRED])->assertOk()->json('data');
+        $this->assertSame([], array_intersect_key($data, self::RETIRED));
+        foreach (array_keys(self::RETIRED) as $column) {
+            $this->assertFalse(Schema::hasColumn('companies', $column), $column);
+        }
+
+        $email = $this->deliver($this->users['emp']->fresh(), new AccountSetupNotification);
+        $html = $email->getHtmlBody();
+        foreach ([
+            'background-color:#F11712;color:#ffffff', 'background-color:#f4f5f7', 'color:#1f2937;font-size:15px',
+            'background-color:#F11712;border-radius:6px', 'display:inline-block;padding:12px 24px;color:#ffffff',
+            'width="72" height="36"', "<div style=\"padding-top:8px;\">{$this->companyA->name}</div>",
+            'ขอแสดงความนับถือ', "{$this->companyA->name}. All rights reserved.",
+        ] as $expected) {
+            $this->assertStringContainsString($expected, $html);
+        }
+        foreach (['#101010', '#404040', 'align="right"', 'ลงท้ายเอง', 'ท้ายอีเมลเอง', '02-000-0000'] as $retired) {
+            $this->assertStringNotContainsString($retired, $html);
+        }
+        $this->assertNotSame($this->defaultLogo(), $email->getAttachments()[0]->getBody());
+        $this->assertSame(config('mail.from.name'), $email->getFrom()[0]->getName());
+        $this->assertSame(config('mail.from.address'), $email->getFrom()[0]->getAddress());
     }
 
     private function defaultLogo(): string

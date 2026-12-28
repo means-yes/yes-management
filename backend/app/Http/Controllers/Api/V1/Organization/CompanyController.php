@@ -12,7 +12,6 @@ use App\Models\Employment;
 use App\Models\EmploymentPeriod;
 use App\Models\HolidayCalendar;
 use App\Support\AuditTrail;
-use App\Support\Mail\EmailTheme;
 use App\Support\Organization\LogoImage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -170,6 +169,6 @@ class CompanyController extends OrganizationController
 
     protected function auditFields(): array
     {
-        return ['name', 'branch', 'address', 'phone', 'email', 'email_primary_color', ...EmailTheme::fields()];
+        return ['name', 'branch', 'address', 'phone', 'email'];
     }
 }
