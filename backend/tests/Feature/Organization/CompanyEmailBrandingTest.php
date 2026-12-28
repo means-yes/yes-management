@@ -15,6 +15,8 @@ use App\Notifications\PasswordChangedNotification;
 use App\Notifications\ProbationDueNotification;
 use App\Notifications\ResetPasswordNotification;
 use App\Notifications\ResignationRequestedNotification;
+use App\Notifications\SystemNotification;
+use App\Support\Notifications\NotificationMessage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +25,7 @@ use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mime\Email;
 
-/** Feature 2 · โลโก้ในอีเมลแยกรายบริษัท (test-plan EB1–EB9, EB14, EB15 · EB10–EB13 ยกเลิก 28 ธ.ค. 2569) */
+/** Feature 2 · โลโก้ในอีเมลแยกรายบริษัท (test-plan EB1–EB9, EB14–EB16 · EB10–EB13 ยกเลิก 28 ธ.ค. 2569) */
 class CompanyEmailBrandingTest extends OrganizationTestCase
 {
     private function payload(Company $company, array $override = []): array
@@ -171,7 +173,7 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
         $email = $this->deliver($this->users['emp']->fresh(), new AccountSetupNotification);
         $html = $email->getHtmlBody();
         $this->assertStringContainsString($this->companyA->name, $html);
-        $this->assertStringContainsString('EMAIL VERIFICATION', $html);
+        $this->assertStringContainsString('ยืนยันตัวตน', $html);
         $this->assertStringContainsString('width="72" height="36"', $html);
         $this->assertCount(1, $email->getAttachments());
         $this->assertSame('inline', $email->getAttachments()[0]->getDisposition());
@@ -189,9 +191,9 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
     public function test_eb7_email_falls_back_when_branding_or_company_is_missing(): void
     {
         $html = $this->deliver($this->users['emp']->fresh(), new PasswordChangedNotification('23/12/2026 10:00'))->getHtmlBody();
-        $this->assertStringContainsString('background-color:#F11712', $html);
+        $this->assertStringContainsString('background:#F11712', $html);
         $this->assertStringContainsString($this->companyA->name, $html);
-        $this->assertStringNotContainsString('EMAIL VERIFICATION', $html);
+        $this->assertStringNotContainsString('ยืนยันตัวตน', $html);
 
         $user = $this->users['emp']->fresh();
         $user->setRelation('employee', null);
@@ -238,7 +240,7 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
 
     public function test_eb14_default_header_shows_logo_with_company_name(): void
     {
-        $name = "<div style=\"padding-top:8px;\">{$this->companyA->name}</div>";
+        $name = "<b>Yes Attendance</b> <span style=\"color:#667085;\">&nbsp;/&nbsp; {$this->companyA->name}</span>";
         $user = $this->users['emp']->fresh();
 
         // ยังไม่มีโลโก้: ใช้โลโก้ Yes Attendance คู่กับชื่อบริษัท
@@ -274,9 +276,9 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
         $email = $this->deliver($this->users['emp']->fresh(), new AccountSetupNotification);
         $html = $email->getHtmlBody();
         foreach ([
-            'background-color:#F11712;color:#ffffff', 'background-color:#f4f5f7', 'color:#1f2937;font-size:15px',
-            'background-color:#F11712;border-radius:6px', 'display:inline-block;padding:12px 24px;color:#ffffff',
-            'width="72" height="36"', "<div style=\"padding-top:8px;\">{$this->companyA->name}</div>",
+            'border-left:8px solid #F11712', 'background:#f4f5f7', 'font-size:15px;color:#1f2937',
+            'background:#F11712;border-radius:6px', 'display:block;padding:15px 24px;color:#ffffff',
+            'width="72" height="36"', "&nbsp;/&nbsp; {$this->companyA->name}</span>",
             'ขอแสดงความนับถือ', "{$this->companyA->name}. All rights reserved.",
         ] as $expected) {
             $this->assertStringContainsString($expected, $html);
@@ -287,6 +289,27 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
         $this->assertNotSame($this->defaultLogo(), $email->getAttachments()[0]->getBody());
         $this->assertSame(config('mail.from.name'), $email->getFrom()[0]->getName());
         $this->assertSame(config('mail.from.address'), $email->getFrom()[0]->getAddress());
+    }
+
+    /** หัวอีเมลแจ้งเตือนกลางอ่านประเภทและสถานะจากหัวข้อ (RequestAlerts, ScheduledAlerts) */
+    public function test_eb16_system_notice_header_follows_the_subject(): void
+    {
+        $header = function (string $subject): array {
+            $message = new NotificationMessage($subject, 'สรุป', [], 'ดูรายละเอียด', '/leaves');
+            $html = $this->deliver($this->users['emp'], new SystemNotification($this->companyA->id, $message))->getHtmlBody();
+            $this->assertStringContainsString('ดูรายละเอียด', $html);
+            preg_match('/line-height:1\.4;">([^<]+)<\/td>/u', $html, $badge);
+            preg_match('/font-size:34px[^>]+>([^<]+) &#9679;/u', $html, $status);
+
+            return [$badge[1] ?? null, $status[1] ?? null];
+        };
+
+        $this->assertSame(['ใบลา', 'อนุมัติแล้ว'], $header('ใบลาได้รับการอนุมัติแล้ว YES001 เอ'));
+        $this->assertSame(['ใบลา', 'ไม่อนุมัติ'], $header('ใบลาไม่ได้รับการอนุมัติ YES001 เอ'));
+        $this->assertSame(['ใบลา', 'ต้องชี้แจงเพิ่ม'], $header('ใบลาต้องชี้แจงเหตุผลเพิ่ม YES001 เอ'));
+        $this->assertSame(['แก้เวลา', 'รออนุมัติ'], $header('คำขอแก้เวลารออนุมัติ YES001 เอ'));
+        $this->assertSame(['ลาออก', 'ไม่อนุมัติ'], $header('คำขอลาออกไม่ได้รับการอนุมัติ YES001 เอ'));
+        $this->assertSame(['แจ้งเตือน', null], $header('เตือนลงเวลาเข้างาน 09:30 น.'));
     }
 
     private function defaultLogo(): string

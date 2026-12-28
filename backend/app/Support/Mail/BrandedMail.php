@@ -16,14 +16,18 @@ class BrandedMail
 {
     private const DEFAULT_NAME = 'Yes Attendance';
 
-    /** @param string|null $strip ข้อความแถบใต้หัวอีเมล · null = ไม่แสดงแถบ */
-    public static function for(?Company $company, ?string $strip = null): MailMessage
+    /**
+     * @param  string|null  $strip  ข้อความแถบ/ป้ายหมวดหมู่ใต้หัวอีเมล · null = ไม่แสดง
+     * @param  array{preheader?: string|null, badge?: string|null, statusLabel?: string|null, statusColor?: string|null, headline?: string|null, subheadline?: string|null}  $meta
+     */
+    public static function for(?Company $company, ?string $strip = null, array $meta = []): MailMessage
     {
         return (new MailMessage)->view(['html' => 'mail.branded', 'text' => 'mail.branded-text'], [
             'brandName' => $company?->name ?? self::DEFAULT_NAME,
             'brandLogo' => self::logo($company, ...EmailTheme::BASE['logoBox']),
             'brand' => EmailTheme::BASE,
             'strip' => $strip,
+            'meta' => $meta,
         ]);
     }
 

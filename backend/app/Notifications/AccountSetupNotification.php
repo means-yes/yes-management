@@ -25,7 +25,14 @@ class AccountSetupNotification extends Notification implements ShouldQueue
     {
         $hours = intdiv((int) config('auth.verification.expire'), 60);
 
-        return BrandedMail::for($notifiable->employee?->org?->company, 'EMAIL VERIFICATION • ยืนยันตัวตน')
+        return BrandedMail::for($notifiable->employee?->org?->company, 'EMAIL VERIFICATION • ยืนยันตัวตน', [
+            'preheader' => 'กรุณายืนยันอีเมลและตั้งรหัสผ่านเพื่อเริ่มใช้งาน Yes Attendance',
+            'badge' => 'บัญชีผู้ใช้',
+            'statusLabel' => 'ยืนยันตัวตน',
+            'statusColor' => '#1D4ED8',
+            'headline' => 'ยืนยันอีเมลและตั้งรหัสผ่านเพื่อเริ่มใช้งาน',
+            'subheadline' => "ลิงก์มีอายุ {$hours} ชั่วโมง",
+        ])
             ->subject('ยืนยันอีเมลและตั้งรหัสผ่าน Yes Attendance')
             ->greeting('เรียน ผู้ใช้งาน')
             ->line('ฝ่ายบุคคลได้สร้างบัญชี Yes Attendance ให้ท่านแล้ว กรุณายืนยันอีเมลและตั้งรหัสผ่านเพื่อเริ่มใช้งาน')

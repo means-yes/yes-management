@@ -30,7 +30,14 @@ class ResetPasswordNotification extends Notification implements ShouldQueue
         ]);
         $minutes = (int) config('auth.passwords.users.expire');
 
-        return BrandedMail::for($notifiable->employee?->org?->company)
+        return BrandedMail::for($notifiable->employee?->org?->company, 'ตั้งรหัสผ่านใหม่', [
+            'preheader' => 'ระบบได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชีของท่าน',
+            'badge' => 'บัญชีผู้ใช้',
+            'statusLabel' => 'ตั้งรหัสผ่านใหม่',
+            'statusColor' => '#1D4ED8',
+            'headline' => 'ระบบได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชีของท่าน',
+            'subheadline' => "ลิงก์มีอายุ {$minutes} นาที",
+        ])
             ->subject('ตั้งรหัสผ่านใหม่ Yes Attendance')
             ->greeting('เรียน ผู้ใช้งาน')
             ->line('ระบบได้รับคำขอตั้งรหัสผ่านใหม่สำหรับบัญชีของท่าน')

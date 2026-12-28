@@ -32,7 +32,14 @@ class ProbationDueNotification extends Notification implements ShouldQueue
         $stage = $this->probation->stage === Probation::STAGE_PRE ? 'ช่วงทดลองแรก' : 'การทดลองงาน';
         $endDate = $this->probation->end_date->format('d/m/Y');
 
-        return BrandedMail::for($employee->org?->company)
+        return BrandedMail::for($employee->org?->company, 'ทดลองงาน', [
+            'preheader' => "แจ้งเตือนครบกำหนด{$stage} {$employee->employee_code} {$employee->displayName()}",
+            'badge' => 'ทดลองงาน',
+            'statusLabel' => 'ใกล้ครบกำหนด',
+            'statusColor' => '#9A3412',
+            'headline' => "พนักงาน {$employee->employee_code} {$employee->displayName()} จะครบกำหนด{$stage}",
+            'subheadline' => "ครบกำหนดวันที่ {$endDate} ({$this->probation->days} วัน)",
+        ])
             ->subject("แจ้งเตือนครบกำหนด{$stage} {$employee->employee_code} {$employee->subjectName()}")
             ->greeting('เรียน ฝ่ายบุคคล')
             ->line("พนักงาน {$employee->employee_code} {$employee->displayName()} จะครบกำหนด{$stage} ({$this->probation->days} วัน) ในวันที่ {$endDate}")

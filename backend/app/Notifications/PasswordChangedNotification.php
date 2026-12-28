@@ -24,7 +24,14 @@ class PasswordChangedNotification extends Notification implements ShouldQueue
 
     public function toMail(User $notifiable): MailMessage
     {
-        return BrandedMail::for($notifiable->employee?->org?->company)
+        return BrandedMail::for($notifiable->employee?->org?->company, 'ความปลอดภัยบัญชี', [
+            'preheader' => 'รหัสผ่านของบัญชีท่านถูกเปลี่ยนเรียบร้อยแล้ว',
+            'badge' => 'บัญชีผู้ใช้',
+            'statusLabel' => 'เปลี่ยนรหัสผ่านแล้ว',
+            'statusColor' => '#0E8557',
+            'headline' => 'รหัสผ่านของบัญชีท่านถูกเปลี่ยนแล้ว',
+            'subheadline' => 'หากไม่ได้ดำเนินการเอง กรุณาติดต่อฝ่ายบุคคลทันที',
+        ])
             ->subject('รหัสผ่านของท่านถูกเปลี่ยนแล้ว Yes Attendance')
             ->greeting('เรียน ผู้ใช้งาน')
             ->line("รหัสผ่านของบัญชีท่านถูกเปลี่ยนเมื่อ {$this->changedAt} และระบบได้ออกจากระบบในอุปกรณ์อื่นทั้งหมดแล้ว")

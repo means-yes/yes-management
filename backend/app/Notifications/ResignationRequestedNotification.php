@@ -30,7 +30,14 @@ class ResignationRequestedNotification extends Notification implements ShouldQue
         $employee = $this->request->employee;
         $reason = EmployeeOptions::label(EmployeeOptions::END_REASONS, $this->request->end_reason) ?? $this->request->end_reason;
 
-        return BrandedMail::for($employee->org?->company)
+        return BrandedMail::for($employee->org?->company, 'คำขอลาออก', [
+            'preheader' => "รออนุมัติ: มีคำขอลาออกของ {$employee->employee_code} {$employee->displayName()}",
+            'badge' => 'ลาออก',
+            'statusLabel' => 'รออนุมัติ',
+            'statusColor' => '#9A3412',
+            'headline' => "มีคำขอลาออกของ {$employee->employee_code} {$employee->displayName()} รอการพิจารณาอนุมัติ",
+            'subheadline' => 'กรุณาตรวจสอบและพิจารณาคำขอ',
+        ])
             ->subject("คำขอลาออกรออนุมัติ {$employee->employee_code} {$employee->subjectName()}")
             ->greeting($notifiable instanceof User && ! $notifiable->isSuperAdmin() ? 'เรียน ผู้อนุมัติ' : 'เรียน ผู้บริหาร')
             ->line("มีคำขอลาออกของพนักงาน {$employee->employee_code} {$employee->displayName()} รอการพิจารณาอนุมัติ")
