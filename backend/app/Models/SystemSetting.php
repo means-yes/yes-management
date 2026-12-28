@@ -26,6 +26,14 @@ class SystemSetting extends Model
         'late_grace_seconds',
         // Feature 4 · หน้าลงเวลาแจ้งเตือน Wi-Fi ตั้งแต่เวลานี้ถึง work_start (ผู้ใช้สั่ง 24 ธ.ค. 2569) · null = ไม่เตือนล่วงหน้า
         'wifi_alert_from',
+        // Feature 13 · คะแนน Performance ในรายงานรายเดือน (ผู้ใช้กำหนด 28 ธ.ค. 2569) · null = ไม่คำนวณคะแนน
+        ...self::PERFORMANCE_FIELDS,
+    ];
+
+    /** น้ำหนัก 3 เกณฑ์ (รวม 100) และคะแนนขั้นต่ำของแต่ละระดับ ต้องส่งมาครบชุดเมื่อแก้ */
+    public const PERFORMANCE_FIELDS = [
+        'performance_weight_on_time', 'performance_weight_presence', 'performance_weight_punch',
+        'performance_level_excellent', 'performance_level_good',
     ];
 
     /**
@@ -53,6 +61,11 @@ class SystemSetting extends Model
             'internship_alert_days' => 'integer',
             'late_grace_seconds' => 'integer',
             'leave_hours_per_day' => 'float',
+            'performance_weight_on_time' => 'integer',
+            'performance_weight_presence' => 'integer',
+            'performance_weight_punch' => 'integer',
+            'performance_level_excellent' => 'float',
+            'performance_level_good' => 'float',
         ];
     }
 
