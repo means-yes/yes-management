@@ -202,6 +202,50 @@ export const internLeavesApi = createApprovalBox('/v1/approvals/intern-leaves')
 export const timeCorrectionApprovalsApi = createApprovalBox('/v1/approvals/time-corrections')
 
 /**
+ * รายการรวมของ HR และ Admin จากกล่องแยกประเภทที่ตนเป็นผู้อนุมัติ รูปแบบเดียวกับ approvalsApi.list (25 ธ.ค. 2569)
+ * types = ประเภทจาก getMyApprovalFlows · คำขอออกก่อนเวลา ทรัพย์สิน และลาออก หน้าจอโหลดแยกเหมือนของ Super admin
+ */
+export async function listMyApprovalBoxes(types, { type = '', status = 'all', month = '' } = {}) {
+  const boxes = [
+    types.includes('leave') && leaveApprovalsApi,
+    types.includes('intern_leave') && internLeavesApi,
+    types.includes('time_correction') && timeCorrectionApprovalsApi,
+  ].filter(Boolean)
+  const results = await Promise.all(boxes.map((box) => box.list({ status: 'all', month })))
+  const all = results.flatMap((res) => res?.data ?? [])
+  const open = all.filter((r) => r.is_open)
+  const serverDate = results[0]?.meta?.server_date ?? null
+  return {
+    data: all.filter((r) => (!type || r.type === type) && (status === 'all' || r.status === status)),
+    meta: {
+      server_date: serverDate,
+      gate: {
+        leave: open.filter((r) => r.type === 'leave').length,
+        time_correction: open.filter((r) => r.type === 'time_correction').length,
+        overdue: open.filter((r) => r.deadline && serverDate && r.deadline < serverDate).length,
+        // HR และ Admin เห็นเฉพาะบางประเภท จึงสรุปไม่ได้ว่าพร้อมออกรายงานแล้ว
+        passed: false,
+      },
+    },
+  }
+}
+
+/** กล่องที่ใช้เปิดและตัดสินใบลาหรือคำขอแก้เวลา 1 รายการ · Super admin ใช้กล่องรวม คนอื่นใช้กล่องของประเภทนั้น */
+export function approvalBoxOf(row, isSuperAdmin) {
+  if (isSuperAdmin) {
+    return {
+      basePath: undefined,
+      show: (id) => approvalsApi.show(row.type, id),
+      approve: (id, comment) => approvalsApi.approve(row.type, id, comment),
+      reject: (id, comment) => approvalsApi.reject(row.type, id, comment),
+      askReason: (id, comment) => approvalsApi.askReason(row.type, id, comment),
+    }
+  }
+  if (row.type === 'time_correction') return timeCorrectionApprovalsApi
+  return row.is_intern_flow ? internLeavesApi : leaveApprovalsApi
+}
+
+/**
  * ดึงเนื้อไฟล์แนบเป็น Blob
  * basePath: กล่องรวมของ Super admin ใช้ค่าเริ่มต้น · กล่องแยกประเภทใช้ basePath ของกล่องนั้น เพื่อให้ Lead, HR และ Admin เปิดได้
  * ไฟล์ของผู้ยื่นเองใช้ '/v1/me' · คำขอออกก่อนเวลาใช้ '/v1/approvals/early-leave' (25 ธ.ค. 2569)

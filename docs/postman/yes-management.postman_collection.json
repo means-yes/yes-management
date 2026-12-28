@@ -10360,7 +10360,7 @@
               "host": ["{{base_url}}"],
               "path": ["api", "v1", "approvals", "my-flows"]
             },
-            "description": "SA, Admin, HR, Lead (Employee และ Intern 403) · types = ประเภทที่ผู้เปิดเป็นผู้อนุมัติ · steps = ลำดับขั้นของประเภทนั้น · awaiting = จำนวนที่รอผู้เปิดตัดสิน (25 ธ.ค. 2569 · ADR-0009 · test-plan AF10)"
+            "description": "SA, Admin, HR, Lead (Employee และ Intern 403) · types = ประเภทที่ผู้เปิดเป็นผู้อนุมัติ · steps = ลำดับขั้นของประเภทนั้น · awaiting = จำนวนที่รอผู้เปิดตัดสิน · meta.approval_deadline_days = จำนวนวันก่อนสิ้นเดือนที่ต้องอนุมัติให้ครบของบริษัทผู้เปิด (25 ธ.ค. 2569 · ADR-0009 · test-plan AF10, AF13)"
           },
           "response": []
         },
