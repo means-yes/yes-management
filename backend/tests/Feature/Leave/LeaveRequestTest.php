@@ -438,8 +438,14 @@ class LeaveRequestTest extends EmployeeTestCase
 
         // Lead เห็นชื่อ ประเภท ช่วงเวลา และสถานะ แต่ไม่เห็นเหตุผล
         $this->submit('emp', ['leave_type_id' => $this->types['ลาป่วย'], 'start_date' => '2027-03-08'])->assertCreated();
+        $profile = $this->users['emp']->employee->profile;
+        $profile->update(['first_name_th' => 'สมมติ', 'nickname_th' => null, 'nickname_en' => null]);
+        $this->as('lead')->getJson('/api/v1/team/leaves?year=2027&month=3')->assertOk()
+            ->assertJsonPath('data.0.nickname', 'สมมติ');
+        $profile->update(['nickname_th' => 'มีน']);
         $this->as('lead')->getJson('/api/v1/team/leaves?year=2027&month=3')->assertOk()
             ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.nickname', 'มีน')
             ->assertJsonPath('data.0.leave_type_name', 'ลาป่วย')
             ->assertJsonPath('data.0.period', 'full')
             ->assertJsonPath('data.0.status', 'pending')

@@ -918,6 +918,7 @@ export default {
       today: 'วันนี้',
       holidayChip: 'วันหยุด',
       myLeaveChip: 'ฉันลา',
+      peopleUnit: 'คน',
       upcomingHolidays: 'วันหยุดบริษัทที่ใกล้จะถึง',
       teamModalTitle: 'สมาชิกทีมที่ลา — {date}',
       teamModalSub: 'ทั้งหมด {count} รายการ',

@@ -16,7 +16,6 @@ import CalendarIcon from '../calendar/CalendarIcon.jsx'
 import { EmployeeAvatar, StatusBadge } from '../common/index.js'
 import './leave-quota.css'
 
-const MAX_CAL_AVATARS = 3
 const STATUS_VARIANT_MAP = {
   approved: 'success',
   pending: 'warning',
@@ -86,7 +85,7 @@ export default function TeamLeaveCalendar({
 }) {
   const { lang, t } = useLang()
   const { user } = useAuth()
-  // Employee และ Intern เห็นแค่รูปโปรไฟล์ · Backend ไม่ส่งชื่อและประเภทการลาให้ (LeaveController::team · 25 ธ.ค. 2569)
+  // Employee และ Intern เห็นแค่รูปโปรไฟล์หรือจำนวนคน และกดดูไม่ได้ · Backend ไม่ส่งชื่อและประเภทการลาให้ (LeaveController::team · 25 ธ.ค. 2569)
   const canViewTeamDetails = user?.role === ROLES.LEAD || [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(user?.role)
   const initialParsed = parseIsoDate(serverDate)
   const [viewYear, setViewYear] = useState(initialParsed?.year ?? 0)
@@ -264,8 +263,8 @@ export default function TeamLeaveCalendar({
           const classNames = ['lq-cal-cell']
           if (cell.isWeekend) classNames.push('lq-cal-cell--wknd')
           if (cell.isToday) classNames.push('lq-cal-cell--today')
-          if (hasOverlap) classNames.push('lq-cal-cell--overlap')
-          else if (cell.holidayName) classNames.push('lq-cal-cell--holiday')
+          if (cell.holidayName) classNames.push('lq-cal-cell--holiday')
+          else if (hasOverlap) classNames.push('lq-cal-cell--overlap')
           else if (cell.myLeaveName) classNames.push('lq-cal-cell--me')
 
           const hasTeamLeaves = cell.teamList.length > 0
@@ -274,8 +273,7 @@ export default function TeamLeaveCalendar({
           if (hasTeamLeaves) classNames.push('lq-cal-cell--has-team')
           // คนเดียวลา 2 ใบในวันเดียวกันได้ (ครึ่งเช้าและครึ่งบ่าย) จึงนับเป็นคน ไม่นับเป็นใบ
           const people = [...new Map(cell.teamList.map((leave) => [leave.employee_id, leave])).values()]
-          const visibleTeam = people.slice(0, MAX_CAL_AVATARS)
-          const extraTeamCount = Math.max(0, people.length - MAX_CAL_AVATARS)
+          const onlyPerson = people.length === 1 ? people[0] : null
 
           return (
             <button
@@ -307,19 +305,25 @@ export default function TeamLeaveCalendar({
               {hasTeamLeaves && (
                 <div className="lq-cal-leave" aria-hidden="true">
                   <CalendarIcon type="leave" />
-                  <span className="lq-cal-avatars">
-                    {visibleTeam.map((leave, idx) => (
-                      <span key={leave.id ?? `${cell.iso}-${idx}`} className="lq-cal-avatars__item">
+                  {/* ลาคนเดียวแสดงรูปกับชื่อเล่น · หลายคนแสดงจำนวนคน แล้วกดดูรายชื่อ (ผู้ใช้สั่ง 28 ธ.ค. 2569) */}
+                  {onlyPerson ? (
+                    <>
+                      <span className="lq-cal-leave__avatar">
                         <EmployeeAvatar
-                          employeeId={leave.employee_id}
-                          code={leave.employee_code}
-                          name={leave.employee_label || leave.employee_name || 'Teammate'}
+                          employeeId={onlyPerson.employee_id}
+                          code={onlyPerson.employee_code}
+                          name={onlyPerson.employee_label || onlyPerson.employee_name || 'Teammate'}
                           size="fill"
                         />
                       </span>
-                    ))}
-                  </span>
-                  {extraTeamCount > 0 && <span className="lq-cal-leave__more">+{extraTeamCount}</span>}
+                      {onlyPerson.nickname && <span className="lq-cal-leave__name">{onlyPerson.nickname}</span>}
+                    </>
+                  ) : (
+                    <span>
+                      {people.length}
+                      <span className="lq-cal-leave__unit"> {t('leave.calendar.peopleUnit')}</span>
+                    </span>
+                  )}
                 </div>
               )}
 
