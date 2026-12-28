@@ -120,6 +120,9 @@ export default function CheckInCard({
     today?.attendance_exempt === true
   // วันหยุดตามปฏิทิน: ระบบปิด check in / check out (Backend ตรวจซ้ำ) จึงไม่ต้องขอตำแหน่ง
   const isHoliday = Boolean(today?.is_holiday || today?.holiday_name || rules?.is_holiday)
+  // เสาร์-อาทิตย์เป็นวันหยุดที่ไม่มี holiday_name จึงไม่ใช่ "วันหยุดบริษัท"
+  const holidayName = rules?.holiday_name || today?.holiday_name
+  const holidayLabel = t(holidayName ? 'calendarEvents.holiday' : 'checkInCard.holidayBadge')
   // ลาเต็มวันที่อนุมัติแล้ว: Backend ปิด check in (LEAVE_NO_ATTENDANCE) จึงไม่ต้องขอตำแหน่งและไม่เตือน Wi-Fi
   const isOnLeave = today?.status === 'on_leave'
   // สวิตช์รายจุด: ไม่มีจุดใดเปิดตรวจ GPS = ไม่ต้องขอตำแหน่ง · ยังไม่มีจุดเลยยังขอตำแหน่ง (Backend แจ้ง NO_CHECKIN_LOCATION)
@@ -547,7 +550,7 @@ export default function CheckInCard({
 
   const heroState = (() => {
     if (isHoliday) {
-      return { mode: 'mode-holiday', icon: 'holiday', label: t('checkInCard.holidayBadge'), disabled: true, title: undefined }
+      return { mode: 'mode-holiday', icon: 'holiday', label: holidayLabel, disabled: true, title: undefined }
     }
     if (isAttendanceExempt) {
       return { mode: 'mode-lock', icon: 'lock', label: t(isWfh ? 'checkInCard.exemptWfh' : 'checkInCard.heroExempt'), disabled: true, title: undefined }
@@ -737,7 +740,7 @@ export default function CheckInCard({
                 <span className="ci-circle-btn__label">{heroState.label}</span>
                 <span className="ci-btn-status">
                   <span className="ci-btn-status__dot" aria-hidden="true" />
-                  <span>{isHoliday ? t('checkInCard.holidayBadge') : t(`attendance.status.${statusKey}`)}</span>
+                  <span>{isHoliday ? holidayLabel : t(`attendance.status.${statusKey}`)}</span>
                 </span>
               </button>
             </div>
