@@ -682,7 +682,9 @@ export default function AppLayout({ title, subtitle, children }) {
           </Link>
         </div>
 
-        <header className={`app-topbar ${headerActions ? 'app-topbar--has-actions' : ''}`}>
+        <header
+          className={`app-topbar ${headerActions ? 'app-topbar--has-actions' : ''} ${location.pathname === '/leave' ? 'app-topbar--mobile-sub' : ''}`}
+        >
           <div className="app-topbar__left">
             <div className="app-topbar__title-row">
               <h1 className="app-topbar__title">{pageTitle}</h1>
