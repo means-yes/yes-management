@@ -760,74 +760,23 @@
   color: var(--text-primary);
 }
 
-.lq-cal-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--text-sidebar-muted);
-}
-
-.lq-cal-legend__item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.lq-cal-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-full);
-  display: inline-block;
-  flex-shrink: 0;
-}
-
 .lq-cal-dot--wknd {
   background: var(--hm-off-text);
 }
 
-.lq-cal-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-  padding: 10px;
-  background: var(--hm-grid-bg);
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-}
-
-.lq-cal-dow {
-  text-align: center;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--text-muted);
-  padding: var(--space-1) 0;
-}
-
-.lq-cal-dow--wknd {
-  color: var(--text-sidebar-group);
-}
-
-.lq-cal-cell {
-  min-height: 64px;
-  padding: 6px;
-  border-radius: 10px;
+.lq-cal-dot--today {
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  color: var(--hm-off-text);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: var(--space-1);
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: inset 0 0 0 2px var(--color-secondary-2);
 }
 
-.lq-cal-cell:disabled {
+/* ช่องวันใช้ .att-hm-cell ชุดเดียวกับปฏิทินวันหยุดและหน้าลงเวลา (ผู้ใช้สั่ง 28 ธ.ค. 2569) */
+button.lq-cal-day {
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+button.lq-cal-day:disabled {
   cursor: default;
 }
 
@@ -836,167 +785,77 @@
   scroll-margin-top: 72px;
 }
 
-.lq-cal-cell:not(:disabled):hover {
+button.lq-cal-day:not(:disabled):hover {
   border-color: var(--color-secondary-2-border-strong);
-  box-shadow: var(--shadow-sm);
 }
 
-.lq-cal-cell:focus-visible {
+button.lq-cal-day:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-.lq-cal-cell--empty {
-  background: transparent;
-  border-color: transparent;
-  cursor: default;
-}
-
-.lq-cal-cell--wknd {
-  background: var(--hm-off-bg);
-  border-color: var(--hm-off-border);
-  color: var(--hm-off-text);
-  cursor: default;
-}
-
-/* สีชุดเดียวกับ .att-hm-cell--* ของปฏิทินหน้าลงเวลา (ผู้ใช้สั่ง 28 ธ.ค. 2569): วันนี้กรอบน้ำเงิน วันที่มีคนลาสีฟ้า วันหยุดสีม่วง
-   ลำดับมีผล: วันหยุดทับวันลา และวันลาทับพื้นของวันนี้ · กรอบวันนี้อยู่ท้ายสุดจึงแสดงเสมอ */
-.lq-cal-cell--today {
-  background: var(--bg-card);
-  color: var(--color-secondary-2);
-  box-shadow: var(--hm-today-shadow);
-}
-
-.lq-cal-cell--me,
-.lq-cal-cell--overlap,
-.lq-cal-cell--has-team {
-  background: linear-gradient(180deg, var(--hm-leave-start) 0%, var(--hm-leave-end) 100%);
-  border-color: var(--hm-leave-border);
-  color: var(--hm-leave-text);
-}
-
-.lq-cal-cell--holiday {
-  background: var(--hm-hol-soft);
-  border-color: var(--hm-tag-hol);
-  color: var(--hm-tag-hol);
-}
-
-.lq-cal-cell--today {
+/* กรอบวันนี้แสดงเสมอ แม้เป็นวันหยุดหรือวันที่มีคนลา */
+button.lq-cal-day--today {
   border: 2px solid var(--hm-today-border);
 }
 
-.lq-cal-cell__top {
+.lq-cal-day .att-hm-tag {
+  position: relative;
+}
+
+/* จำนวนคนที่ลา มุมขวาบนของไอคอน */
+.lq-cal-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--bg-card);
+  color: var(--hm-tag-leave);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 0 0 1px var(--hm-tag-leave);
+}
+
+/* มือถือ: ช่องแคบ วางไอคอนคู่ไม่ให้ซ้อนกัน และย่อตัวเลขไม่ให้บังไอคอน */
+@media (max-width: 767px) {
+  button.lq-cal-day .att-hm-tags--duo .att-hm-tag + .att-hm-tag {
+    margin-left: 0;
+    border: 0;
+  }
+
+  .lq-cal-count {
+    top: -8px;
+    right: -5px;
+    min-width: 12px;
+    height: 12px;
+    padding: 0 2px;
+    font-size: 8px;
+    line-height: 12px;
+  }
+}
+
+.lq-cal-detail {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1);
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
-.lq-cal-cell__num {
-  font-size: 13px;
+.lq-cal-detail__heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
   font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
 }
 
-.lq-cal-today-pill {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--color-secondary-2);
-  background: var(--color-secondary-2-soft);
-  padding: 1px 6px;
-  border-radius: var(--radius-full);
-}
-
-.lq-cal-cell__tags {
+.lq-cal-detail__faces {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.lq-cal-cell--has-team:not(:disabled) {
-  cursor: pointer;
-}
-
-.lq-cal-cell--has-team:not(:disabled):hover {
-  border-color: var(--color-secondary-2);
-  transform: translateY(-1px);
-}
-
-/* ป้ายเพื่อนร่วมทีมลา: ไอคอนใบลา ตามด้วยรูปกับชื่อเล่น (ลาคนเดียว) หรือจำนวนคน (ลาหลายคน) */
-.lq-cal-leave {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 4px;
-  min-height: 28px;
-  max-width: 100%;
-  padding: 2px 7px 2px 6px;
-  border-radius: var(--radius-full);
-  background: var(--hm-tag-leave);
-  color: var(--text-inverse);
-  box-shadow: var(--hm-tag-shadow);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.lq-cal-leave svg,
-.lq-cal-chip svg {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
-  stroke: currentColor;
-  stroke-width: 2.4;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.lq-cal-leave--legend {
-  box-shadow: none;
-  align-self: center;
-  min-height: 0;
-  padding: 3px;
-}
-
-.lq-cal-leave--legend svg {
-  width: 10px;
-  height: 10px;
-}
-
-.lq-cal-leave--holiday {
-  background: var(--hm-tag-hol);
-}
-
-/* วงกลมแทนรูปโปรไฟล์ในคำอธิบายสี แยก "เพื่อนร่วมทีมลา" จาก "วันลาของฉัน" */
-.lq-cal-leave__face {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--bg-card);
-}
-
-.lq-cal-leave__avatar {
-  display: inline-flex;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  overflow: hidden;
-  border: 1.5px solid var(--hm-tag-leave);
-  background: var(--bg-card);
-  color: var(--hm-leave-text);
-  font-size: 13px;
-  flex-shrink: 0;
-}
-
-/* line-height เผื่อสระและวรรณยุกต์ไทย ไม่ให้ถูกตัดจาก overflow */
-.lq-cal-leave__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 1.7;
+  gap: var(--space-2);
 }
 
 .lq-cal-team-list {
@@ -1032,79 +891,6 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-}
-
-.lq-cal-team-item__reason {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 767px) {
-  /* ช่องแคบ: ป้ายสูงเท่ากันทั้งแบบรูปและแบบจำนวนคน ตัวเลขและอักษรย่อใหญ่เท่าขนาดรูป (28 ธ.ค. 2569) */
-  .lq-cal-leave:not(.lq-cal-leave--legend) {
-    align-self: center;
-    justify-content: center;
-    gap: 1px;
-    min-height: 21px;
-    min-width: 30px;
-    padding: 2px 1px;
-    font-size: 13px;
-  }
-
-  .lq-cal-leave:not(.lq-cal-leave--legend) svg {
-    width: 10px;
-    height: 10px;
-  }
-
-  .lq-cal-leave__avatar {
-    width: 17px;
-    height: 17px;
-    border-width: 1px;
-    font-size: 12px;
-  }
-
-  .lq-cal-leave__name,
-  .lq-cal-leave__unit {
-    display: none;
-  }
-
-  /* ตรงกับวันหยุดบริษัท: เหลือแค่รูปหรือจำนวนคน พื้นช่องสีม่วงบอกวันหยุดอยู่แล้ว */
-  .lq-cal-cell--holiday.lq-cal-cell--has-team .lq-cal-leave {
-    min-width: 21px;
-    padding: 2px;
-  }
-
-  .lq-cal-cell--holiday.lq-cal-cell--has-team .lq-cal-leave > svg,
-  .lq-cal-cell--holiday.lq-cal-cell--has-team .lq-cal-chip--holiday {
-    display: none;
-  }
-}
-
-.lq-cal-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 700;
-  padding: 2px 7px 2px 6px;
-  border-radius: var(--radius-full);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-  box-shadow: var(--hm-tag-shadow);
-}
-
-.lq-cal-chip--me {
-  background: var(--hm-tag-leave);
-  color: var(--text-inverse);
-}
-
-.lq-cal-chip--holiday {
-  background: var(--hm-tag-hol);
-  color: var(--text-inverse);
 }
 
 .lq-holiday-box {
@@ -1273,43 +1059,6 @@
   .lq-kpi-grid > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
-
-  .lq-cal-cell {
-    min-height: 68px;
-    padding: var(--space-1);
-  }
-
-  /* ช่องแคบกว่าจอคอมพิวเตอร์: ลดขนาดป้ายทุกแบบเท่ากัน เพื่อให้ข้อความไม่ถูกตัด */
-  .lq-cal-leave:not(.lq-cal-leave--legend),
-  .lq-cal-chip {
-    gap: 2px;
-    padding: 2px 4px;
-    font-size: 10.5px;
-    white-space: nowrap;
-  }
-
-  .lq-cal-leave:not(.lq-cal-leave--legend) {
-    min-height: 22px;
-  }
-
-  .lq-cal-leave:not(.lq-cal-leave--legend) svg,
-  .lq-cal-chip svg {
-    width: 10px;
-    height: 10px;
-  }
-
-  .lq-cal-leave__avatar {
-    width: 18px;
-    height: 18px;
-    border-width: 1px;
-    font-size: 10.5px;
-  }
-
-  .lq-cal-today-pill {
-    padding: 1px 4px;
-    font-size: 9px;
-    white-space: nowrap;
-  }
 }
 
 /* Mobile: <= 767px */
@@ -1324,45 +1073,6 @@
 
   .lq-form-actions .btn {
     width: 100%;
-  }
-
-  .lq-cal-grid {
-    gap: 3px;
-    padding: 4px 3px;
-    border-radius: 10px;
-  }
-
-  .lq-cal-cell {
-    min-height: 52px;
-    padding: 5px 2px;
-    border-radius: 9px;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .lq-cal-cell__num {
-    font-size: 12px;
-  }
-
-  /* ช่องแคบ: เหลือเฉพาะไอคอนในวงกลม */
-  .lq-cal-chip {
-    justify-content: center;
-    gap: 0;
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    font-size: 0;
-    line-height: 0;
-    text-overflow: clip;
-  }
-
-  .lq-cal-chip svg {
-    width: 11px;
-    height: 11px;
-  }
-
-  .lq-cal-today-pill {
-    display: none;
   }
 
   .lq-holiday-list {
@@ -1431,11 +1141,6 @@
 }
 
 .lq-cal-head {
-  margin-bottom: var(--space-3);
-  gap: var(--space-3);
-}
-
-.lq-cal-legend {
   margin-bottom: var(--space-3);
   gap: var(--space-3);
 }

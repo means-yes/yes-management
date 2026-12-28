@@ -2443,6 +2443,16 @@ select.audit-filter-select:disabled {
   font-weight: 600;
 }
 
+.ui-select__opt--badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ui-select .status-badge {
+  flex-shrink: 0;
+}
+
 .ui-select__opt:disabled {
   opacity: 0.5;
   cursor: not-allowed;

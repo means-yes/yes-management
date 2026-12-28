@@ -616,3 +616,10 @@ export async function listCompanyHolidays({ year } = {}) {
     return { data: [] }
   }
 }
+
+/** วันหยุดปีนี้และปีหน้า เพราะยื่นใบลาของปีหน้าได้ (A12) จำนวนวันที่ฟอร์มแสดงจึงตรงกับที่ Backend นับ */
+export async function listLeaveFormHolidays() {
+  const thisYear = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric' }).format(new Date()))
+  const [current, next] = await Promise.all([listCompanyHolidays(), listCompanyHolidays({ year: thisYear + 1 })])
+  return { data: [...current.data, ...next.data] }
+}

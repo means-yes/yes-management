@@ -1,5 +1,6 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  applyCalendarToCompany,
   createHoliday,
   createHolidayCalendar,
   deleteHoliday,
@@ -30,10 +31,15 @@ import './holidays.css'
 
 const MONTHS_TH = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
 const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const MONTHS_TH_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
-const MONTHS_EN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const WEEKDAYS_TH = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
 const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+// วิธีใช้งาน (ปุ่ม i) แบ่งหัวข้อตามแท็บของหน้า
+const GUIDE_SECTIONS = [
+  ['holidays.tabCalendar', ['pickDay', 'filter', 'yearView']],
+  ['holidays.tabManage', ['editDelete', 'import', 'files', 'status', 'copy', 'useForCompany', 'deleteCalendar']],
+  ['holidays.tabThai', ['observed', 'applyObserved']],
+  ['holidays.guide.nextYearTitle', ['autoDraft', 'autoSwitch']],
+]
 const EMPTY_FORM = { id: null, holiday_date: '', name: '', type: 'company' }
 // Dropdown "แสดงผล" ของปฏิทิน: รวมทั้งหมด หรือแยกวันหยุด วันเกิด วันลา (ใช้กับมุมมองเดือน ทั้งปี แถบแจ้งเตือน และรายการใต้ปฏิทิน)
 const SHOW_OPTIONS = [
@@ -96,6 +102,7 @@ export default function HolidaysPage() {
   const [companies, setCompanies] = useState([])
   const [companyId, setCompanyId] = useState('')
   const [tab, setTab] = useState('calendar')
+  const [guideOpen, setGuideOpen] = useState(false)
   const [error, setError] = useState(null)
 
   useEffect(() => {
@@ -113,15 +120,26 @@ export default function HolidaysPage() {
     }
   }, [])
 
+  const companyPicker = isSA && companies.length > 1 && (
+    <SelectDropdown className="input-control emp-search" aria-label={t('holidays.selectCompanyAria')} value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+      {companies.map((c) => (
+        <option key={c.id} value={String(c.id)}>
+          {c.label || `${c.name} — ${c.branch}`}
+        </option>
+      ))}
+    </SelectDropdown>
+  )
+
   return (
     <div className="page-stack">
       {error && <ErrorMessage error={error} showCode onDismiss={() => setError(null)} />}
 
-      <section className="card card-stack">
-        <div className="emp-toolbar">
+      <section className="card card-stack hol-page">
+        <div className="hol-tabs-head">
           <div className="tabs-bar" role="tablist" aria-label={t('holidays.tabsAria')}>
             {[
               ['calendar', t('holidays.tabCalendar')],
+              ['manage', t('holidays.tabManage')],
               ['thai', t('holidays.tabThai')],
             ].map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} className={`tab-btn ${tab === id ? 'tab-btn--active' : ''}`} onClick={() => setTab(id)}>
@@ -129,25 +147,44 @@ export default function HolidaysPage() {
               </button>
             ))}
           </div>
-          {isSA && companies.length > 1 && (
-            <SelectDropdown className="input-control emp-search" aria-label={t('holidays.selectCompanyAria')} value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
-              {companies.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  {c.label || `${c.name} — ${c.branch}`}
-                </option>
-              ))}
-            </SelectDropdown>
-          )}
+          {/* ปุ่ม i แบบเดียวกับหน้าลงเวลา */}
+          <button type="button" className="ci-info-btn" onClick={() => setGuideOpen(true)} aria-label={t('holidays.guide.title')} title={t('holidays.guide.title')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5" />
+              <line x1="12" y1="11" x2="12" y2="16" />
+              <circle cx="12" cy="7.75" r="1" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
         </div>
 
-        {companyId && tab === 'calendar' && <CalendarTab key={companyId} companyId={Number(companyId)} />}
-        {companyId && tab === 'thai' && <ThaiHolidaysTab key={companyId} companyId={isSA ? Number(companyId) : null} />}
+        {/* คงไว้ตลอดทุกแท็บ เพื่อให้ปีและปฏิทินที่เลือกไม่หายเมื่อสลับแท็บ */}
+        {companyId && <CalendarTabs key={companyId} companyId={Number(companyId)} section={tab} companyPicker={companyPicker} />}
+        {companyId && tab === 'thai' && (
+          <>
+            {companyPicker && <div className="hol-head">{companyPicker}</div>}
+            <ThaiHolidaysTab key={companyId} companyId={isSA ? Number(companyId) : null} />
+          </>
+        )}
       </section>
+
+      <FormModal open={guideOpen} title={t('holidays.guide.title')} onClose={() => setGuideOpen(false)}>
+        <div className="hol-guide">
+          {GUIDE_SECTIONS.map(([heading, items]) => (
+            <section key={heading}>
+              <h3 className="hol-guide__heading">{t(heading)}</h3>
+              <ul>
+                {items.map((key) => <li key={key}>{t(`holidays.guide.${key}`)}</li>)}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </FormModal>
     </div>
   )
 }
 
-function CalendarTab({ companyId }) {
+/** แท็บตารางวันหยุดและจัดการวันหยุด · ใช้ปีและปฏิทินที่เลือกร่วมกัน (section อื่น = ซ่อน แต่คงค่าไว้) · เพิ่ม แก้ไข ลบ นำเข้า และสร้างปฏิทินเปิดเป็น popup */
+function CalendarTabs({ companyId, section, companyPicker }) {
   const { t, lang } = useLang()
   const months = lang === 'en' ? MONTHS_EN : MONTHS_TH
   const [year, setYear] = useState(() => Number(todayIsoBangkok().slice(0, 4)))
@@ -155,25 +192,18 @@ function CalendarTab({ companyId }) {
   const [view, setView] = useState('month')
   const [show, setShow] = useState('all')
   const [calendars, setCalendars] = useState([])
+  const [loadedYear, setLoadedYear] = useState(null) // ปีของ calendars ที่โหลดเสร็จแล้ว
   const [selectedId, setSelectedId] = useState(null)
   // เลื่อนข้ามปีแล้วเลือกปฏิทินชื่อเดียวกันของปีใหม่ เพราะปฏิทินแยกแถวตามปี (HOLIDAY_CALENDAR.year)
   const preferredName = useRef(null)
-  const holidayFormRef = useRef(null)
-
-  // ผูกฟอร์มเข้ากับ selectedId เพื่อรีเซ็ตอัตโนมัติเมื่อเปลี่ยนปฏิทินหรือเปลี่ยนปี
-  const [formState, setFormState] = useState({ calendarId: null, ...EMPTY_FORM })
-  const form = formState.calendarId === selectedId ? formState : EMPTY_FORM
-  const setForm = (next) => {
-    setFormState((prev) => {
-      const base = prev.calendarId === selectedId ? prev : EMPTY_FORM
-      const value = typeof next === 'function' ? next(base) : next
-      return { ...value, calendarId: selectedId }
-    })
-  }
+  const [modal, setModal] = useState(null) // null | 'holiday' | 'import' | 'create'
+  const [form, setForm] = useState(EMPTY_FORM)
 
   const [detail, setDetail] = useState(null)
   const [feedUrl, setFeedUrl] = useState('')
   const [newName, setNewName] = useState(() => t('holidays.defaultCalendarName'))
+  const [copyFrom, setCopyFrom] = useState('') // '' = ปฏิทินว่าง
+  const [copyOptions, setCopyOptions] = useState([]) // ปฏิทินทุกปีของบริษัท โหลดเมื่อเปิด popup สร้างปฏิทิน
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [errorScope, setErrorScope] = useState(null)
@@ -188,10 +218,11 @@ function CalendarTab({ companyId }) {
         if (cancelled) return
         const list = res?.data || []
         setCalendars(list)
+        setLoadedYear(year)
         setSelectedId((prev) => {
           if (list.some((c) => c.id === prev)) return prev
           const sameName = list.find((c) => c.name === preferredName.current)
-          return (sameName ?? list[0])?.id ?? null
+          return (sameName ?? list.find((c) => c.status === 'active') ?? list[0])?.id ?? null
         })
       })
       .catch((err) => {
@@ -210,7 +241,7 @@ function CalendarTab({ companyId }) {
     getHolidayCalendar(selectedId)
       .then((res) => {
         if (cancelled) return
-        setDetail(res.data)
+        setDetail({ ...res.data, other_employees: res?.meta?.other_employees ?? null })
         setFeedUrl(res?.meta?.feed_url || '')
       })
       .catch((err) => {
@@ -242,13 +273,58 @@ function CalendarTab({ companyId }) {
     }
   }
 
+  function clearError() {
+    setError(null)
+    setErrorScope(null)
+  }
+
+  function openModal(name) {
+    clearError()
+    setModal(name)
+  }
+
+  function closeModal() {
+    clearError()
+    setModal(null)
+  }
+
+  function openCreateForm() {
+    setCopyFrom('')
+    openModal('create')
+    listHolidayCalendars({ company_id: companyId })
+      .then((res) => setCopyOptions(res?.data || []))
+      .catch((err) => {
+        setError(err)
+        setErrorScope('general')
+      })
+  }
+
+  /** เปิด popup วันหยุด: มี holiday = แก้ไข · มีเฉพาะ iso = เพิ่มโดยเติมวันที่ให้ */
+  function openHolidayForm(holiday, iso = '') {
+    setForm(
+      holiday
+        ? { id: holiday.id, holiday_date: holiday.holiday_date, name: holiday.name, type: holiday.type }
+        : { ...EMPTY_FORM, holiday_date: iso },
+    )
+    openModal('holiday')
+  }
+
+  async function handleSaveHoliday(event) {
+    event.preventDefault()
+    const name = form.name.trim()
+    if (!form.holiday_date || !name) return
+    const payload = { holiday_date: form.holiday_date, name, type: form.type }
+    await run(() => (form.id ? updateHoliday(form.id, payload) : createHoliday(shown.id, payload)), { scope: 'holiday', onSuccess: () => setModal(null) })
+  }
+
   async function handleCreate(event) {
     event.preventDefault()
     const trimmedName = newName.trim()
     if (!trimmedName) return
-    await run(() => createHolidayCalendar({ company_id: companyId, name: trimmedName, year }), {
+    await run(() => createHolidayCalendar({ company_id: companyId, name: trimmedName, year, copy_from_id: copyFrom ? Number(copyFrom) : null }), {
       scope: 'create',
       onSuccess: (res) => {
+        setModal(null)
         if (res?.data) {
           preferredName.current = res.data.name
           setSelectedId(res.data.id)
@@ -257,8 +333,11 @@ function CalendarTab({ companyId }) {
     })
   }
 
-  const current = selectedId ? calendars.find((c) => c.id === selectedId) : null
+  // ระหว่างโหลดปีใหม่ calendars ยังเป็นของปีเดิม ห้ามแสดงให้จัดการภายใต้หัวปีใหม่
+  const current = calendars.find((c) => c.id === selectedId && Number(c.year) === year) ?? null
   const shown = current && detail?.id === current.id ? detail : null
+  // ยังโหลดไม่เสร็จ ไม่ถือว่าปีนั้นไม่มีปฏิทิน
+  const noCalendar = loadedYear === year && calendars.length === 0
   const editable = shown && shown.status !== 'archived'
   const shownHolidays = useMemo(() => (Array.isArray(shown?.holidays) ? shown.holidays : []), [shown])
   const holidaysByDate = useMemo(() => new Map(shownHolidays.map((h) => [h.holiday_date, h])), [shownHolidays])
@@ -289,24 +368,12 @@ function CalendarTab({ companyId }) {
     setView('month')
   }
 
-  /** คลิกวัน: วันหยุดเดิมเปิดแก้ไข วันว่างเติมวันที่ในฟอร์มเพิ่มวันหยุด แล้วเลื่อนไปที่ฟอร์ม */
-  const pickDate = editable
-    ? (iso, holiday) => {
-        setForm(
-          holiday
-            ? { id: holiday.id, holiday_date: holiday.holiday_date, name: holiday.name, type: holiday.type }
-            : { id: null, holiday_date: iso, name: '', type: 'company' },
-        )
-        holidayFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-      }
-    : null
-
   // Feature 9 · ปฏิทินรวม: วันเกิด (EMPLOYEE_PROFILE.birth_date ที่ HR กรอก) และวันลาของทุกคนในบริษัทที่เลือก ทั้งปี
   // เหตุการณ์ใกล้ถึง = วันหยุดของปฏิทินที่กำลังดู + วันเกิด + วันลา · กรองตาม dropdown "แสดงผล"
   const companyEvents = useCompanyCalendarEvents(year, companyId, shown?.id ?? null)
   const types = SHOW_TYPES[show]
   const showHolidays = types.includes('holiday')
-  // คำนวณซ้ำเฉพาะเมื่อข้อมูลหรือตัวเลือกแสดงผลเปลี่ยน ไม่ใช่ทุกครั้งที่พิมพ์ในฟอร์มด้านล่าง
+  // คำนวณซ้ำเฉพาะเมื่อข้อมูลหรือตัวเลือกแสดงผลเปลี่ยน ไม่ใช่ทุกครั้งที่พิมพ์ใน popup
   const visibleEvents = useMemo(() => companyEvents.events.filter((e) => types.includes(e.type)), [companyEvents.events, types])
   const eventsByDate = useMemo(() => groupEventsByDate(visibleEvents), [visibleEvents])
   const visibleHolidaysByDate = useMemo(() => (showHolidays ? holidaysByDate : new Map()), [showHolidays, holidaysByDate])
@@ -322,11 +389,16 @@ function CalendarTab({ companyId }) {
   const monthBirthdays = visibleEvents.filter((e) => e.type === 'birthday' && e.date.startsWith(monthPrefix))
   const monthLeaves = visibleEvents.filter((e) => e.type === 'leave' && e.date.startsWith(monthPrefix))
 
+  if (!['calendar', 'manage'].includes(section)) return null
+
+  const errorBox = error && <ErrorMessage error={error} showCode onDismiss={clearError} />
+  // จุดสีแสดงเฉพาะฉบับที่ใช้งานอยู่ ให้แยกจากฉบับอื่นได้ทันที
+  const calendarBadge = (c) => <StatusBadge {...getStatusMeta(c.status, t)} showDot={c.status === 'active'} />
+
   return (
     <div className="card-stack">
-      <UpcomingEventsBanner upcoming={companyEvents.upcoming.filter((e) => types.includes(e.type))} alertDays={companyEvents.alertDays} />
-
-      <div className="emp-toolbar">
+      <div className="hol-head">
+        {companyPicker}
         <div className="emp-chips">
           <button type="button" className="emp-chip" onClick={() => moveYear(-1)} aria-label={t('holidays.prevYearAria')}>‹</button>
           <span className="emp-chip emp-chip--active">{t('holidays.yearLabel', { year, beYear: year + 543 })}</span>
@@ -337,17 +409,32 @@ function CalendarTab({ companyId }) {
             </button>
           )}
         </div>
-        <div className="emp-chips">
-          {calendars.map((c) => (
-            <button key={c.id} type="button" className={`emp-chip ${c.id === selectedId ? 'emp-chip--active' : ''}`} onClick={() => selectCalendar(c)}>
-              {c.name} · {getStatusMeta(c.status, t).label}
-            </button>
-          ))}
-        </div>
+        {calendars.length > 1 ? (
+          <SelectDropdown className="input-control" aria-label={t('holidays.selectCalendarAria')} value={String(selectedId ?? '')} onChange={(e) => selectCalendar(calendars.find((c) => String(c.id) === e.target.value))}
+            badges={Object.fromEntries(calendars.map((c) => [c.id, calendarBadge(c)]))}>
+            {calendars.map((c) => (
+              <option key={c.id} value={String(c.id)}>{c.name}</option>
+            ))}
+          </SelectDropdown>
+        ) : (
+          <div className="emp-chips hol-head__calendars">
+            {calendars.map((c) => (
+              <Fragment key={c.id}>
+                <span className="emp-chip emp-chip--active">{c.name}</span>
+                {calendarBadge(c)}
+              </Fragment>
+            ))}
+          </div>
+        )}
       </div>
 
-      <HolidaySummarySection calendar={shown} year={year} />
+      {!modal && errorBox}
+      <Toast message={notice} onClose={() => setNotice('')} />
 
+      {section === 'calendar' && (
+      <>
+      {(shown || noCalendar) && <HolidaySummary calendar={shown} year={year} />}
+      <UpcomingEventsBanner upcoming={companyEvents.upcoming.filter((e) => types.includes(e.type))} alertDays={companyEvents.alertDays} />
       <section className="hcal" aria-label={t('holidays.calendarAria')}>
         <div className="hcal-toolbar">
           <div className="emp-chips" role="tablist" aria-label={t('holidays.viewTabsAria')}>
@@ -374,16 +461,30 @@ function CalendarTab({ companyId }) {
           )}
         </div>
 
-        {!shown && showHolidays && <div className="mut">{t('holidays.noCalendarForYear', { year })}</div>}
+        {noCalendar && showHolidays && <div className="mut">{t('holidays.noCalendarForYear', { year })}</div>}
 
         {view === 'month' ? (
-          <HeatmapMonth
-            year={year}
-            month={month}
-            holidaysByDate={visibleHolidaysByDate}
-            eventsByDate={eventsByDate}
-            onPick={(iso, holiday) => setDayModal({ iso, holiday, events: eventsByDate.get(iso) || [] })}
-          />
+          <div className="hol-cal-grid">
+            <div className="hol-cal-grid__main">
+              <HeatmapMonth
+                year={year}
+                month={month}
+                holidaysByDate={visibleHolidaysByDate}
+                eventsByDate={eventsByDate}
+                onPick={(iso, holiday) => (editable && showHolidays ? openHolidayForm(holiday, iso) : setDayModal({ iso, holiday, events: eventsByDate.get(iso) || [] }))}
+              />
+              <HeatmapLegend types={types} />
+              {editable && showHolidays && <div className="mut hol-cal-grid__hint">{t('holidays.clickDateHint')}</div>}
+            </div>
+            <aside className="hol-cal-grid__side" aria-label={t('holidays.eventFilter.title')}>
+              <MonthEventsPanel
+                holidays={monthHolidays}
+                birthdays={monthBirthdays}
+                leaves={monthLeaves}
+                visibleTypes={types}
+              />
+            </aside>
+          </div>
         ) : (
           <div className="hcal-year">
             {months.map((name, m) => {
@@ -404,91 +505,170 @@ function CalendarTab({ companyId }) {
         )}
         {view === 'year' && <HeatmapLegend types={types} />}
       </section>
+      </>
+      )}
 
-      {error && (
-        <ErrorMessage
-          error={error}
-          showCode
-          onDismiss={() => {
-            setError(null)
-            setErrorScope(null)
+      {section === 'manage' && shown && (
+        <CalendarDetail
+          calendar={shown}
+          busy={busy}
+          editable={editable}
+          run={run}
+          onDeleted={() => {
+            setSelectedId(null)
+            setDetail(null)
           }}
+          onOpenHoliday={openHolidayForm}
+          onOpenImport={() => openModal('import')}
+          onOpenCreate={openCreateForm}
         />
       )}
-      <Toast message={notice} onClose={() => setNotice('')} />
+      {section === 'manage' && noCalendar && (
+        <>
+          <div className="mut">{t('holidays.emptyCalendarsHint', { year })}</div>
+          <div>
+            <button type="button" className="btn btn-primary btn-sm" onClick={openCreateForm}>{t('holidays.createBtn')}</button>
+          </div>
+        </>
+      )}
 
-      <div className={`hol-lower-grid${view === 'month' ? '' : ' hol-lower-grid--single'}`}>
-        <div className="hol-lower-grid__main">
-          {shown && (
-            <CalendarDetail
-              calendar={shown}
-              busy={busy}
-              editable={editable}
-              run={run}
-              onDeleted={() => {
-                setSelectedId(null)
-                setDetail(null)
-              }}
-              form={form}
-              setForm={setForm}
-              formRef={holidayFormRef}
-              holidayErrors={errorScope === 'holiday' ? error?.errors : null}
-              feedUrl={feedUrl}
-            />
-          )}
-
-          {calendars.length === 0 && <div className="mut">{t('holidays.emptyCalendarsHint', { year })}</div>}
-
-          <form className="inline-form-box" onSubmit={handleCreate}>
-            <div className="inline-form-box__title">{t('holidays.createTitle', { year })}</div>
-            <div className="org-form-grid">
-              <FormField label={t('holidays.calendarNameLabel')} htmlFor="cal-name" required error={errorScope === 'create' ? error?.errors?.name : undefined}>
-                <input id="cal-name" className="input-control" required value={newName} onChange={(e) => setNewName(e.target.value)} />
-              </FormField>
-            </div>
-            <div className="org-form-actions">
-              <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !newName.trim()}>{t('holidays.createBtn')}</button>
-            </div>
-          </form>
-        </div>
-
-        {view === 'month' && (
-          <aside className="hol-lower-grid__side" aria-label={t('holidays.eventFilter.title')}>
-            <MonthEventsPanel
-              holidays={monthHolidays}
-              birthdays={monthBirthdays}
-              leaves={monthLeaves}
-              visibleTypes={types}
-            />
-            <div className="hol-side-legend">
-              <HeatmapLegend types={types} />
-              {editable && showHolidays && <div className="mut hol-side-legend__hint">{t('holidays.clickDateHint')}</div>}
-            </div>
-          </aside>
+      <FormModal open={modal === 'holiday' && Boolean(shown)} size="sm" busy={busy} title={form.id ? t('holidays.editHolidayTitle') : t('holidays.addHolidayTitle')} onClose={closeModal}>
+        <HolidayForm year={year} form={form} setForm={setForm} busy={busy} errorBox={errorBox} fieldErrors={errorScope === 'holiday' ? error?.errors : null} onSubmit={handleSaveHoliday} onCancel={closeModal} />
+        {/* เปิดจากปฏิทิน: แสดงวันลาและวันเกิดของวันนั้นใต้ฟอร์ม */}
+        {section === 'calendar' && eventsByDate.has(form.holiday_date) && (
+          <div className="hol-day-detail hol-day-detail--below-form"><DayEvents events={eventsByDate.get(form.holiday_date)} /></div>
         )}
-      </div>
+      </FormModal>
+
+      <FormModal open={modal === 'import' && Boolean(shown)} busy={busy} title={t('holidays.importTitle')} onClose={closeModal}>
+        <ImportPanel year={year} busy={busy} errorBox={errorBox} feedUrl={feedUrl}
+          onImportThai={() => run(() => importThaiHolidays(shown.id), { onSuccess: () => setModal(null) })}
+          onImportFile={(file) => run(() => importThaiHolidaysFile(shown.id, file), { onSuccess: () => setModal(null) })}
+        />
+      </FormModal>
+
+      <FormModal open={modal === 'create'} size="sm" busy={busy} title={t('holidays.createTitle', { year })} onClose={closeModal}>
+        <form className="hol-modal-form" onSubmit={handleCreate}>
+          {errorBox}
+          <FormField label={t('holidays.calendarNameLabel')} htmlFor="cal-name" required error={errorScope === 'create' ? error?.errors?.name : undefined}>
+            <input id="cal-name" className="input-control" required value={newName} onChange={(e) => setNewName(e.target.value)} />
+          </FormField>
+          <FormField label={t('holidays.copyFromLabel')} htmlFor="cal-copy" error={errorScope === 'create' ? error?.errors?.copy_from_id : undefined}>
+            <SelectDropdown id="cal-copy" className="input-control" value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>
+              <option value="">{t('holidays.copyFromBlank')}</option>
+              {copyOptions.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  {t(Number(c.year) === year ? 'holidays.calendarHeading' : 'holidays.copyFromOtherYear', { name: c.name, year: c.year })}
+                </option>
+              ))}
+            </SelectDropdown>
+          </FormField>
+          <div className="dialog-panel__actions">
+            <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={closeModal}>{t('common.cancel')}</button>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !newName.trim()}>{t('holidays.createBtn')}</button>
+          </div>
+        </form>
+      </FormModal>
 
       {dayModal && (
         <HolidayDayDetailModal
           iso={dayModal.iso}
           holiday={dayModal.holiday}
           events={dayModal.events}
-          canEditHoliday={Boolean(editable && showHolidays)}
           onClose={() => setDayModal(null)}
-          onEditHoliday={() => {
-            const target = dayModal
-            setDayModal(null)
-            pickDate(target.iso, target.holiday)
-          }}
         />
       )}
     </div>
   )
 }
 
-function HolidaySummarySection({ calendar, year }) {
-  const { t, lang } = useLang()
-  const monthsShort = lang === 'en' ? MONTHS_EN_SHORT : MONTHS_TH_SHORT
+/** ฟอร์มเพิ่มและแก้ไขวันหยุดใน popup */
+function HolidayForm({ year, form, setForm, busy, errorBox, fieldErrors, onSubmit, onCancel }) {
+  const { t } = useLang()
+  return (
+    <form className="hol-modal-form" onSubmit={onSubmit}>
+      {errorBox}
+      <FormField label={t('holidays.colDate')} htmlFor="h-date" required error={fieldErrors?.holiday_date}>
+        <DateInput
+          id="h-date"
+          required
+          min={`${year}-01-01`}
+          max={`${year}-12-31`}
+          value={form.holiday_date}
+          onChange={(e) => setForm({ ...form, holiday_date: e.target.value })}
+        />
+      </FormField>
+      <FormField label={t('holidays.colName')} htmlFor="h-name" required error={fieldErrors?.name}>
+        <input
+          id="h-name"
+          required
+          className="input-control"
+          value={form.name}
+          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          placeholder={t('holidays.namePlaceholder')}
+        />
+      </FormField>
+      <FormField label={t('holidays.colType')} htmlFor="h-type" required error={fieldErrors?.type}>
+        <SelectDropdown id="h-type" className="input-control" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+          {['public', 'substitute', 'company'].map((value) => (
+            <option key={value} value={value}>{getTypeLabel(value, t)}</option>
+          ))}
+        </SelectDropdown>
+      </FormField>
+      <div className="dialog-panel__actions">
+        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={onCancel}>{t('common.cancel')}</button>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !form.holiday_date || !form.name.trim()}>
+          {form.id ? t('common.save') : t('holidays.addHolidayBtn')}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** เนื้อหา popup นำเข้าวันหยุด: วันหยุดราชการไทย หรือไฟล์ .xlsx .xls .csv .ics */
+function ImportPanel({ year, busy, errorBox, feedUrl, onImportThai, onImportFile }) {
+  const { t } = useLang()
+  return (
+    <div className="hol-modal-form">
+      {errorBox}
+      <div className="mut">{t('holidays.importHint')}</div>
+      <div>
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={onImportThai}>
+          {busy ? t('common.processing') : t('holidays.importThaiBtn')}
+        </button>
+      </div>
+      <section className="hol-import-file">
+        <h3 className="hol-import-file__title">{t('holidays.icsTitle')}</h3>
+        <ol className="hcal-upload-steps">
+          <li className="hcal-upload-links">
+            <a href="/templates/holiday-template.xlsx" download>{t('holidays.templateDownloadLink')}</a>
+            {feedUrl && <a href={feedUrl} target="_blank" rel="noopener noreferrer" download>{t('holidays.icsDownloadLink')}</a>}
+          </li>
+          <li>
+            <label className="btn btn-secondary btn-sm hcal-upload">
+              {busy ? t('holidays.icsUploading') : t('holidays.icsUploadBtn')}
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv,.ics"
+                disabled={busy}
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (file) onImportFile(file)
+                }}
+              />
+            </label>
+            <span className="mut"> {t('holidays.icsUploadHint', { year })}</span>
+          </li>
+        </ol>
+      </section>
+    </div>
+  )
+}
+
+/** ภาพรวมฉบับย่อเหนือปฏิทิน (จำนวนต่อเดือนดูได้ที่มุมมองทั้งปี) */
+function HolidaySummary({ calendar, year }) {
+  const { t } = useLang()
   const holidays = Array.isArray(calendar?.holidays) ? calendar.holidays : []
   const total = holidays.length
   const publicCount = holidays.filter((h) => h.type === 'public').length
@@ -497,21 +677,12 @@ function HolidaySummarySection({ calendar, year }) {
   const autoCount = holidays.filter((h) => isAutoSource(h.source)).length
   const manualCount = total - autoCount
 
-  const monthCounts = Array.from({ length: 12 }, () => 0)
-  for (const h of holidays) {
-    const parts = typeof h.holiday_date === 'string' ? h.holiday_date.split('-') : []
-    const monthIndex = Number(parts[1]) - 1
-    if (monthIndex >= 0 && monthIndex < 12) {
-      monthCounts[monthIndex] += 1
-    }
-  }
-  const maxMonthCount = Math.max(1, ...monthCounts)
   const displayYear = Number(calendar?.year || year || 0)
   const thaiYear = displayYear + 543
   const statusLabel = calendar ? getStatusMeta(calendar.status, t).label : t('holidays.noCalendarStatus')
 
   return (
-    <section className="hol-summary" aria-label={t('holidays.summaryAria')}>
+    <section aria-label={t('holidays.summaryAria')}>
       <div className="hol-kpi-grid">
         <div className="hol-kpi">
           <span className="hol-kpi__label">{t('holidays.kpiTotalLabel')}</span>
@@ -535,44 +706,19 @@ function HolidaySummarySection({ calendar, year }) {
         </div>
       </div>
 
-      <div className="hol-chart-box">
-        <div className="hol-chart-box__head">
-          <div>
-            <h3 className="hol-chart-box__title">{t('holidays.chartTitle', { year: displayYear, beYear: thaiYear })}</h3>
-            <div className="mut">{t('holidays.chartSubtitle')}</div>
-          </div>
-          <StatusBadge variant="info" label={t('holidays.holidayCountShort', { count: total })} showDot={false} />
-        </div>
-        <div className="hol-m12-bars" role="img" aria-label={t('holidays.chartAria', { total })}>
-          {monthCounts.map((count, idx) => {
-            const heightPct = count > 0 ? Math.max(16, Math.round((count / maxMonthCount) * 100)) : 8
-            return (
-              <div key={monthsShort[idx]} className="hol-m12-col">
-                <span className="hol-m12-cnt">{count > 0 ? count : ''}</span>
-                <div
-                  className={`hol-m12-bar ${count === 0 ? 'hol-m12-bar--zero' : ''}`}
-                  style={{ height: `${heightPct}%` }}
-                  title={`${monthsShort[idx]}: ${t('holidays.daysCount', { count })}`}
-                />
-                <span className="hol-m12-lbl">{monthsShort[idx]}</span>
-              </div>
-            )
-          })}
-        </div>
-      </div>
     </section>
   )
 }
 
 /**
  * สถานะของช่องวันที่ (ใช้ร่วมกันทั้งปฏิทินเดือนและปฏิทินย่อทั้งปี)
- * สีช่อง: วันหยุดตามประเภท → วันนี้ → มีคนลา → เสาร์-อาทิตย์ → วันปกติ · ป้าย: วันหยุด วันเกิด วันลา (tooltip มีชื่อจริง ทีม หัวหน้าทีม)
+ * สีช่องเดียวกับหน้าลงเวลา: วันหยุด → วันนี้ → มีคนลา → เสาร์-อาทิตย์ → วันปกติ · ป้าย: วันหยุด วันเกิด วันลา (tooltip มีชื่อจริง ทีม หัวหน้าทีม)
  */
 function dayState(iso, weekday, holiday, dayEvents, t) {
   const birthdays = dayEvents.filter((e) => e.type === 'birthday')
   const leaves = dayEvents.filter((e) => e.type === 'leave')
   const isToday = iso === todayIsoBangkok()
-  const cls = holiday ? `hol-${holiday.type}` : isToday ? 'today' : leaves.length > 0 ? 'leave' : weekday === 0 || weekday === 6 ? 'off' : 'fut'
+  const cls = holiday ? 'hol' : isToday ? 'today' : leaves.length > 0 ? 'leave' : weekday === 0 || weekday === 6 ? 'off' : 'fut'
 
   const tags = []
   if (holiday) tags.push({ cls: 't-hol', icon: 'holiday', tip: `${holiday.name} (${getTypeLabel(holiday.type, t)})` })
@@ -596,7 +742,7 @@ function dayState(iso, weekday, holiday, dayEvents, t) {
 
 /**
  * ปฏิทินรายเดือนสไตล์เดียวกับหน้าลงเวลา (att-hm-* และ CalendarIcon) · Feature 9 ปฏิทินรวม
- * วันหยุดระบายสีตามประเภท วันเกิดและวันลาเป็นป้าย icon · คลิกช่องเพื่อเพิ่มหรือแก้วันหยุดตามเดิม (เฉพาะตอนแสดงวันหยุด)
+ * วันหยุดทุกประเภทใช้สีเดียวกับหน้าลงเวลา (ประเภทดูที่ tooltip) วันเกิดและวันลาเป็นป้าย icon · คลิกช่องเพื่อเพิ่มหรือแก้วันหยุดตามเดิม (เฉพาะตอนแสดงวันหยุด)
  */
 function HeatmapMonth({ year, month, holidaysByDate, eventsByDate, onPick }) {
   const { t, lang } = useLang()
@@ -652,11 +798,12 @@ function HeatmapLegend({ types }) {
   const { t } = useLang()
   return (
     <div className="att-hm-legend hol-hm-legend">
-      {types.includes('holiday') && ['public', 'substitute', 'company'].map((type) => (
-        <span key={type}><i className={`att-hm-dot hol-hm-dot--${type}`} />{getTypeLabel(type, t)}</span>
+      {[['holiday', 't-hol'], ['birthday', 't-bday'], ['leave', 't-leave']].filter(([type]) => types.includes(type)).map(([type, cls]) => (
+        <span key={type}>
+          <i className={`att-hm-legend-icon att-hm-tag--${cls}`}><CalendarIcon type={type} /></i>
+          {t(`calendarEvents.${type}`)}
+        </span>
       ))}
-      {types.includes('birthday') && <span><i className="att-hm-dot att-hm-dot--bday" />{t('calendarEvents.birthday')}</span>}
-      {types.includes('leave') && <span><i className="att-hm-dot att-hm-dot--leave" />{t('calendarEvents.leave')}</span>}
       <span><i className="att-hm-dot hol-hm-dot--today" />{t('holidays.todayBtn')}</span>
     </div>
   )
@@ -700,12 +847,10 @@ const MiniMonth = memo(function MiniMonth({ year, month, holidaysByDate, eventsB
   )
 })
 
-/** หน้าต่างรายละเอียดของวันที่เลือกในปฏิทินวันหยุด (แสดงวันหยุด วันลา และวันเกิดทั้งหมดของวันนั้นโดยไม่ล้นกรอบ) */
-function HolidayDayDetailModal({ iso, holiday, events, canEditHoliday, onClose, onEditHoliday }) {
+/** หน้าต่างรายละเอียดของวันที่เลือก ใช้เมื่อแก้วันหยุดไม่ได้ (ปฏิทินปิดการแก้ไข ไม่มีปฏิทิน หรือไม่ได้แสดงวันหยุด) */
+function HolidayDayDetailModal({ iso, holiday, events, onClose }) {
   const { t, lang } = useLang()
-  const birthdays = events.filter((e) => e.type === 'birthday')
-  const leaves = events.filter((e) => e.type === 'leave')
-  const hasAny = Boolean(holiday) || birthdays.length > 0 || leaves.length > 0
+  const hasAny = Boolean(holiday) || events.length > 0
 
   return (
     <FormModal
@@ -730,59 +875,39 @@ function HolidayDayDetailModal({ iso, holiday, events, canEditHoliday, onClose, 
           </section>
         )}
 
-        {leaves.length > 0 && (
-          <section className="hol-day-detail__section">
-            <h3 className="hol-day-detail__heading">
-              {t('holidays.dayDetail.leavesHeading', { count: leaves.length })}
-            </h3>
-            <ul className="hol-day-detail__list">
-              {leaves.map((e) => (
-                <li key={eventKey(e)} className="hol-day-detail__item">
-                  <EmployeeAvatar employeeId={e.employee_id} name={e.name} size="sm" />
-                  <div className="hol-day-detail__meta">
-                    <span className="hol-day-detail__name">
-                      <strong>{e.name}</strong>
-                      <InternTag employeeId={e.employee_id} />
-                    </span>
-                    <span className="mut">{eventDetail(e, t)}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {birthdays.length > 0 && (
-          <section className="hol-day-detail__section">
-            <h3 className="hol-day-detail__heading">
-              {t('holidays.dayDetail.birthdaysHeading', { count: birthdays.length })}
-            </h3>
-            <ul className="hol-day-detail__list">
-              {birthdays.map((e) => (
-                <li key={eventKey(e)} className="hol-day-detail__item">
-                  <EmployeeAvatar employeeId={e.employee_id} name={e.name} size="sm" />
-                  <div className="hol-day-detail__meta">
-                    <span className="hol-day-detail__name">
-                      <strong>{e.name}</strong>
-                      <InternTag employeeId={e.employee_id} />
-                    </span>
-                    <span className="mut">{eventDetail(e, t)}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {canEditHoliday && (
-          <div className="hol-day-detail__actions">
-            <button type="button" className="btn btn-primary btn-sm" onClick={onEditHoliday}>
-              {holiday ? t('holidays.dayDetail.editHoliday') : t('holidays.dayDetail.addHoliday')}
-            </button>
-          </div>
-        )}
+        <DayEvents events={events} />
       </div>
     </FormModal>
+  )
+}
+
+/** รายชื่อวันลาและวันเกิดของวันเดียว */
+function DayEvents({ events }) {
+  const { t } = useLang()
+  const birthdays = events.filter((e) => e.type === 'birthday')
+  const leaves = events.filter((e) => e.type === 'leave')
+  return (
+    <>
+      {[['leavesHeading', leaves], ['birthdaysHeading', birthdays]].map(([heading, items]) => items.length > 0 && (
+        <section key={heading} className="hol-day-detail__section">
+          <h3 className="hol-day-detail__heading">{t(`holidays.dayDetail.${heading}`, { count: items.length })}</h3>
+          <ul className="hol-day-detail__list">
+            {items.map((e) => (
+              <li key={eventKey(e)} className="hol-day-detail__item">
+                <EmployeeAvatar employeeId={e.employee_id} name={e.name} size="sm" />
+                <div className="hol-day-detail__meta">
+                  <span className="hol-day-detail__name">
+                    <strong>{e.name}</strong>
+                    <InternTag employeeId={e.employee_id} />
+                  </span>
+                  <span className="mut">{eventDetail(e, t)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
   )
 }
 
@@ -790,11 +915,11 @@ const EVENTS_PAGE_SIZE = 8
 
 /**
  * แผงรวมเหตุการณ์ในเดือนนี้ (คอลัมน์ขวาใต้ตารางปฏิทิน)
- * แบ่งแท็บกรองประเภท: ทั้งหมด / วันหยุด / วันเกิด / วันลา พร้อมช่องค้นหา กรองทีม/ประเภทลา และ Pagination กลาง
+ * dropdown กรองประเภทที่มุมขวาบน: ทั้งหมด / วันหยุด / วันเกิด / วันลา พร้อมช่องค้นหา กรองทีม/ประเภทลา และ Pagination กลาง
  */
 function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
   const { t, lang } = useLang()
-  const [typeTab, setTypeTab] = useState('all') // 'all' | 'holiday' | 'birthday' | 'leave'
+  const [typeFilter, setTypeFilter] = useState('all') // 'all' | 'holiday' | 'birthday' | 'leave'
   const [search, setSearch] = useState('')
   const [teamFilter, setTeamFilter] = useState('')
   const [leaveTypeFilter, setLeaveTypeFilter] = useState('')
@@ -856,12 +981,7 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
     [allItems.length, allowHoliday, allowBirthday, allowLeave, holidays.length, birthdays.length, leaves.length],
   )
 
-  const activeTab =
-    (typeTab === 'holiday' && !allowHoliday) ||
-    (typeTab === 'birthday' && !allowBirthday) ||
-    (typeTab === 'leave' && !allowLeave)
-      ? 'all'
-      : typeTab
+  const activeType = typeFilter === 'all' || visibleTypes.includes(typeFilter) ? typeFilter : 'all'
 
   const teamOptions = useMemo(() => {
     const set = new Set()
@@ -882,19 +1002,19 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return allItems.filter((item) => {
-      if (activeTab !== 'all' && item.kind !== activeTab) return false
+      if (activeType !== 'all' && item.kind !== activeType) return false
       if (teamFilter && item.team !== teamFilter) return false
       if (leaveTypeFilter && item.leaveTypeName !== leaveTypeFilter) return false
       if (q && !item.searchText.includes(q)) return false
       return true
     })
-  }, [allItems, activeTab, teamFilter, leaveTypeFilter, search])
+  }, [allItems, activeType, teamFilter, leaveTypeFilter, search])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / EVENTS_PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
   const visible = filtered.slice((safePage - 1) * EVENTS_PAGE_SIZE, safePage * EVENTS_PAGE_SIZE)
 
-  const tabs = [
+  const typeOptions = [
     ['all', t('holidays.eventFilter.allEvents'), counts.all],
     allowHoliday && ['holiday', t('holidays.dayDetail.holidaysHeading'), counts.holiday],
     allowBirthday && ['birthday', t('calendarEvents.birthday'), counts.birthday],
@@ -905,30 +1025,26 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
     <div className="hol-bday-box">
       <div className="hol-bday-box__head">
         <strong className="hol-bday-box__title">{t('holidays.eventFilter.title')}</strong>
-        <span className="hol-bday-box__count">{filtered.length}</span>
+        {typeOptions.length > 2 ? (
+          <SelectDropdown
+            className="input-control"
+            aria-label={t('holidays.eventFilter.title')}
+            value={activeType}
+            onChange={(e) => {
+              setTypeFilter(e.target.value)
+              setTeamFilter('')
+              setLeaveTypeFilter('')
+              setPage(1)
+            }}
+          >
+            {typeOptions.map(([id, label, count]) => (
+              <option key={id} value={id}>{`${label} (${count})`}</option>
+            ))}
+          </SelectDropdown>
+        ) : (
+          <span className="hol-bday-box__count">{filtered.length}</span>
+        )}
       </div>
-
-      {tabs.length > 2 && (
-        <div className="emp-chips hol-event-tabs" role="tablist" aria-label={t('holidays.eventFilter.title')}>
-          {tabs.map(([id, label, count]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === id}
-              className={`emp-chip ${activeTab === id ? 'emp-chip--active' : ''}`}
-              onClick={() => {
-                setTypeTab(id)
-                setTeamFilter('')
-                setLeaveTypeFilter('')
-                setPage(1)
-              }}
-            >
-              {label} <span className="hol-event-tab__count">{count}</span>
-            </button>
-          ))}
-        </div>
-      )}
 
       {allItems.length > 0 && (
         <div className="hol-event-filters">
@@ -943,7 +1059,7 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
               setPage(1)
             }}
           />
-          {activeTab !== 'holiday' && teamOptions.length > 0 && (
+          {activeType !== 'holiday' && teamOptions.length > 0 && (
             <SelectDropdown
               className="input-control"
               aria-label={t('holidays.eventFilter.allTeams')}
@@ -959,7 +1075,7 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
               ))}
             </SelectDropdown>
           )}
-          {(activeTab === 'all' || activeTab === 'leave') && leaveTypeOptions.length > 1 && (
+          {(activeType === 'all' || activeType === 'leave') && leaveTypeOptions.length > 1 && (
             <SelectDropdown
               className="input-control"
               aria-label={t('holidays.eventFilter.allTypes')}
@@ -1028,46 +1144,56 @@ function MonthEventsPanel({ holidays, birthdays, leaves, visibleTypes }) {
   )
 }
 
-function CalendarDetail({ calendar, busy, editable, run, onDeleted, form, setForm, formRef, holidayErrors, feedUrl }) {
+/** แท็บจัดการวันหยุด: สถานะปฏิทิน ปุ่มคำสั่ง และตารางวันหยุด · ทุกฟอร์มเปิดเป็น popup จาก CalendarTabs */
+function CalendarDetail({ calendar, busy, editable, run, onDeleted, onOpenHoliday, onOpenImport, onOpenCreate }) {
   const { t, lang } = useLang()
   const [confirmTarget, setConfirmTarget] = useState(null)
   const holidays = Array.isArray(calendar?.holidays) ? calendar.holidays : []
-
-  async function submit(event) {
-    event.preventDefault()
-    const trimmedName = form.name.trim()
-    if (!form.holiday_date || !trimmedName) return
-    const payload = { holiday_date: form.holiday_date, name: trimmedName, type: form.type }
-    await run(() => (form.id ? updateHoliday(form.id, payload) : createHoliday(calendar.id, payload)), {
-      scope: 'holiday',
-      onSuccess: () => setForm(EMPTY_FORM),
-    })
-  }
 
   function handleDeleteHoliday(holiday) {
     setConfirmTarget({ type: 'holiday', holiday })
   }
 
   function handleDeleteCalendar() {
-    setConfirmTarget({ type: 'calendar' })
+    // Backend ไม่ให้ลบปฏิทินที่มีพนักงานใช้อยู่ (CALENDAR_IN_USE) จึงแจ้งเหตุผลใน popup แทนการถามยืนยัน
+    setConfirmTarget({ type: calendar.employees_count > 0 ? 'calendarInUse' : 'calendar' })
   }
 
-  async function handleConfirmDelete() {
+  async function handleConfirm() {
     if (!confirmTarget) return
     const target = confirmTarget
     setConfirmTarget(null)
+    if (target.type === 'calendarInUse') return
     if (target.type === 'holiday') {
-      await run(() => deleteHoliday(target.holiday.id), {
-        onSuccess: () => {
-          if (form.id === target.holiday.id) setForm(EMPTY_FORM)
-        },
-      })
+      await run(() => deleteHoliday(target.holiday.id))
     } else if (target.type === 'calendar') {
       await run(() => deleteHolidayCalendar(calendar.id), {
         onSuccess: () => onDeleted(),
       })
+    } else {
+      await run(() => applyCalendarToCompany(calendar.id))
     }
   }
+
+  const confirmText = {
+    holiday: () => ({
+      label: t('holidays.deleteBtn'),
+      description: t('holidays.confirmDeleteHoliday', { name: confirmTarget.holiday.name, date: formatDate(confirmTarget.holiday.holiday_date, lang) }),
+    }),
+    calendar: () => ({
+      label: t('holidays.deleteCalendarBtn'),
+      description: t('holidays.confirmDeleteCalendar', { name: calendar.name, year: calendar.year }),
+    }),
+    calendarInUse: () => ({
+      title: t('holidays.calendarInUseTitle'),
+      label: t('common.close'),
+      description: t('holidays.calendarInUse', { name: calendar.name, year: calendar.year, count: calendar.employees_count }),
+    }),
+    company: () => ({
+      label: t('holidays.useForCompanyBtn'),
+      description: t('holidays.confirmUseForCompany', { name: calendar.name, year: calendar.year, count: calendar.other_employees }),
+    }),
+  }[confirmTarget?.type]?.() ?? { label: '', description: '' }
 
   const setStatus = (status) => run(() => updateHolidayCalendar(calendar.id, { name: calendar.name, status }))
 
@@ -1095,10 +1221,8 @@ function CalendarDetail({ calendar, busy, editable, run, onDeleted, form, setFor
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={() => {
-                setForm({ id: h.id, holiday_date: h.holiday_date, name: h.name, type: h.type })
-                formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-              }}
+              disabled={busy}
+              onClick={() => onOpenHoliday(h)}
             >
               {t('holidays.editBtn')}
             </button>
@@ -1124,9 +1248,14 @@ function CalendarDetail({ calendar, busy, editable, run, onDeleted, form, setFor
         </div>
         <div className="row-actions emp-actions">
           {editable && (
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => importThaiHolidays(calendar.id))}>
-              {busy ? t('common.processing') : t('holidays.importThaiBtn')}
-            </button>
+            <>
+              <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => onOpenHoliday(null)}>{t('holidays.addHolidayBtn')}</button>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={onOpenImport}>{t('holidays.importTitle')}</button>
+            </>
+          )}
+          <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={onOpenCreate}>{t('holidays.createBtn')}</button>
+          {calendar.other_employees > 0 && holidays.length > 0 && (
+            <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setConfirmTarget({ type: 'company' })}>{t('holidays.useForCompanyBtn')}</button>
           )}
           {calendar.status === 'draft' && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setStatus('active')}>{t('holidays.activateBtn')}</button>}
           {calendar.status === 'active' && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setStatus('archived')}>{t('holidays.archiveBtn')}</button>}
@@ -1138,109 +1267,18 @@ function CalendarDetail({ calendar, busy, editable, run, onDeleted, form, setFor
           )}
         </div>
       </div>
-      <div className="mut">
-        {t('holidays.importHint')}
+      <div className="hol-manage-table">
+        <DataTable columns={columns} rows={holidays} emptyMessage={t('holidays.emptyHolidays')} />
       </div>
-
-      {editable && (
-        <div className="inline-form-box">
-          <div className="inline-form-box__title">{t('holidays.icsTitle')}</div>
-          <ol className="hcal-upload-steps">
-            <li>
-              {feedUrl ? (
-                <a href={feedUrl} target="_blank" rel="noopener noreferrer" download>{t('holidays.icsDownloadLink')}</a>
-              ) : (
-                t('holidays.icsDownloadFallback')
-              )}
-            </li>
-            <li>
-              <label className="btn btn-secondary btn-sm hcal-upload">
-                {busy ? t('holidays.icsUploading') : t('holidays.icsUploadBtn')}
-                <input
-                  type="file"
-                  accept=".xlsx,.xls,.csv"
-                  disabled={busy}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    event.target.value = ''
-                    if (file) run(() => importThaiHolidaysFile(calendar.id, file))
-                  }}
-                />
-              </label>
-              <span className="mut"> {t('holidays.icsUploadHint', { year: calendar.year })}</span>
-            </li>
-          </ol>
-        </div>
-      )}
-
-      {editable && (
-        <form ref={formRef} className="inline-form-box" onSubmit={submit}>
-          <div className="inline-form-box__title">{form.id ? t('holidays.editHolidayTitle') : t('holidays.addHolidayTitle')}</div>
-          <div className="org-form-grid">
-            <FormField label={t('holidays.colDate')} htmlFor="h-date" required error={holidayErrors?.holiday_date}>
-              <DateInput
-                id="h-date"
-                required
-                min={`${calendar.year}-01-01`}
-                max={`${calendar.year}-12-31`}
-                value={form.holiday_date}
-                onChange={(e) => setForm({ ...form, holiday_date: e.target.value })}
-              />
-            </FormField>
-            <FormField label={t('holidays.colName')} htmlFor="h-name" required error={holidayErrors?.name}>
-              <input
-                id="h-name"
-                required
-                className="input-control"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder={t('holidays.namePlaceholder')}
-              />
-            </FormField>
-            <FormField label={t('holidays.colType')} htmlFor="h-type" required error={holidayErrors?.type}>
-              <SelectDropdown id="h-type" className="input-control" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-                {['public', 'substitute', 'company'].map((value) => (
-                  <option key={value} value={value}>{getTypeLabel(value, t)}</option>
-                ))}
-              </SelectDropdown>
-            </FormField>
-          </div>
-          <div className="org-form-actions">
-            {form.id && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setForm(EMPTY_FORM)}>{t('common.cancel')}</button>}
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !form.holiday_date || !form.name.trim()}>
-              {form.id ? t('common.save') : t('holidays.addHolidayBtn')}
-            </button>
-          </div>
-        </form>
-      )}
-
-      <DataTable columns={columns} rows={holidays} emptyMessage={t('holidays.emptyHolidays')} />
 
       <ConfirmDialog
         open={Boolean(confirmTarget)}
-        title={
-          confirmTarget?.type === 'calendar'
-            ? t('holidays.deleteCalendarBtn')
-            : t('holidays.deleteBtn')
-        }
-        description={
-          confirmTarget?.type === 'calendar'
-            ? t('holidays.confirmDeleteCalendar', { name: calendar.name, year: calendar.year })
-            : confirmTarget?.type === 'holiday'
-              ? t('holidays.confirmDeleteHoliday', {
-                  name: confirmTarget.holiday.name,
-                  date: formatDate(confirmTarget.holiday.holiday_date, lang),
-                })
-              : ''
-        }
-        confirmLabel={
-          confirmTarget?.type === 'calendar'
-            ? t('holidays.deleteCalendarBtn')
-            : t('holidays.deleteBtn')
-        }
-        variant="danger"
+        title={confirmText.title ?? confirmText.label}
+        description={confirmText.description}
+        confirmLabel={confirmText.label}
+        variant={['company', 'calendarInUse'].includes(confirmTarget?.type) ? 'primary' : 'danger'}
         loading={busy}
-        onConfirm={handleConfirmDelete}
+        onConfirm={handleConfirm}
         onCancel={() => setConfirmTarget(null)}
       />
     </div>
@@ -1321,7 +1359,7 @@ function ThaiHolidaysTab({ companyId }) {
         return (
           <fieldset key={kind} className="inline-form-box">
             <legend className="inline-form-box__title">{title}</legend>
-            <div className="org-form-grid">
+            <div className="thai-holiday-grid">
               {list.map((item) => (
                 <label key={item.id} className="thai-holiday-option">
                   <input type="checkbox" checked={checked.has(item.id)} onChange={() => toggle(item.id)} disabled={busy} /> {item.name}

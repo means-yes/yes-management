@@ -37,7 +37,7 @@ class LeaveService
             return [];
         }
 
-        return Holiday::where('calendar_id', $calendarId)
+        return Holiday::ofCalendarSeries($calendarId)
             ->whereBetween('holiday_date', [$start->toDateString(), $end->toDateString()])
             ->pluck('holiday_date')
             ->mapWithKeys(fn ($date) => [Carbon::parse($date)->format('Y-m-d') => true])

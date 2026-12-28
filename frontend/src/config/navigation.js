@@ -318,7 +318,7 @@ const PAGE_META = {
   },
   '/admin/holidays': {
     title: 'Holidays',
-    subtitle: 'Manage annual holiday calendars and Excel imports',
+    subtitle: 'View holidays, birthdays, and leave, manage annual holidays, and choose observed Thai holidays',
   },
   '/admin/assets': {
     title: 'Assets',

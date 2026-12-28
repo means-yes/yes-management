@@ -5,7 +5,7 @@ import {
   cancelLeaveRequest,
   LEAVE_CANCEL_ENABLED,
   REPLACEABLE_STATUSES,
-  listCompanyHolidays,
+  listLeaveFormHolidays,
   listMyLeaves,
   listTeamLeaves,
   mapLeaveError,
@@ -90,7 +90,7 @@ export default function LeavePage() {
     let cancelled = false
     Promise.all([
       listLeaveTypes(),
-      listCompanyHolidays(),
+      listLeaveFormHolidays(),
       listTeamLeaves(),
       listMyLeaves({}).catch(() => null),
     ])
