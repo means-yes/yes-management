@@ -90,12 +90,13 @@ function RequireRole({ allowedRoles, children }) {
 
 function HomeEntryRoute() {
   const { role, canSwitchView, viewMode } = useAuth()
-  // Employee/Intern เข้าหน้าเช็คอินก่อนเสมอ · Role อื่นไปหน้า Home หรือ Dashboard ตามโหมดเหมือน Desktop
-  if (role === ROLES.EMP || role === ROLES.INTERN) {
-    return <Navigate to="/attendance" replace />
-  }
+  // โหมดผู้ดูแลไปหน้า Dashboard ก่อนเสมอ
   if (canSwitchView && viewMode === 'admin') {
     return <Navigate to="/admin/dashboard" replace />
+  }
+  // Employee/Intern และ Lead/HR ในมุมมองส่วนตัว เข้าหน้าเช็คอินก่อนเสมอ
+  if (role === ROLES.EMP || role === ROLES.INTERN || role === ROLES.LEAD || role === ROLES.HR) {
+    return <Navigate to="/attendance" replace />
   }
   return <HomePage />
 }

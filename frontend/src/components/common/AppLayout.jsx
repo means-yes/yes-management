@@ -18,6 +18,7 @@ import { listMyLeaves } from '../../api/leaves.js'
 import { getPatchNoteUnreadCount } from '../../api/patchNotes.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import usePwaInstall from '../../hooks/usePwaInstall.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import EmployeeAvatar from './EmployeeAvatar.jsx'
@@ -194,6 +195,7 @@ export default function AppLayout({ title, subtitle, children }) {
   const [navBadges, setNavBadges] = useState({})
   const [expandedMenus, setExpandedMenus] = useState({})
   const { canInstall, isIosGuide, promptInstall } = usePwaInstall()
+  useBodyScrollLock(drawerOpen)
 
   const updateNavBadge = useCallback((path, count) => {
     const nextCount = Number(count) || 0
@@ -323,10 +325,14 @@ export default function AppLayout({ title, subtitle, children }) {
       getPatchNoteUnreadCount(role)
         .then((res) => {
           if (!active || !res?.data) return
-          // ทั้ง 2 มุมมองแสดงรายการเดียวกัน (24 ธ.ค. 2569) · all เป็น null เมื่อ role ไม่เห็นอัปเดตเดิมของผู้ดูแล
-          const unread = res.data.all ?? res.data.personal ?? 0
-          updateNavBadge('/patch-notes', unread)
-          updateNavBadge('/admin/patch-notes', unread)
+          // แยกตัวเลขแจ้งเตือนอัปเดตระบบระหว่างมุมมองส่วนตัว (personal) และผู้ดูแล (ส่วนต่าง all - personal)
+          const personalUnread = Number(res.data.personal) || 0
+          const adminUnread =
+            res.data.all !== null && res.data.all !== undefined
+              ? Math.max(0, (Number(res.data.all) || 0) - personalUnread)
+              : 0
+          updateNavBadge('/patch-notes', personalUnread)
+          updateNavBadge('/admin/patch-notes', adminUnread)
         })
         .catch(() => {})
     }
@@ -418,16 +424,7 @@ export default function AppLayout({ title, subtitle, children }) {
             }
           >
             <NavIcon name={item.icon} />
-            <span>{item.labelKey ? t(item.labelKey) : item.label}</span>
-            {count > 0 && (
-              <span
-                className="nav-item__badge"
-                title={item.badgeLabelKey ? badgeLabel : undefined}
-                aria-label={badgeLabel}
-              >
-                {count > 99 ? '99+' : count}
-              </span>
-            )}
+            <span className="app-sidebar__toggle-label">{item.labelKey ? t(item.labelKey) : item.label}</span>
             <svg
               className={`app-sidebar__chevron ${isExpanded ? 'app-sidebar__chevron--open' : ''}`}
               viewBox="0 0 24 24"
@@ -440,6 +437,15 @@ export default function AppLayout({ title, subtitle, children }) {
             >
               <polyline points="6 9 12 15 18 9" />
             </svg>
+            {count > 0 && (
+              <span
+                className="nav-item__badge"
+                title={item.badgeLabelKey ? badgeLabel : undefined}
+                aria-label={badgeLabel}
+              >
+                {count > 99 ? '99+' : count}
+              </span>
+            )}
           </button>
 
           {isExpanded && visibleChildren.length > 0 && (
@@ -570,7 +576,9 @@ export default function AppLayout({ title, subtitle, children }) {
               <EmployeeAvatar employeeId={user.employee_id} src={user.avatar_url} name={displayUserName} />
               <span className="user-chip__text">
                 <span className="user-chip__name">{displayUserName}</span>
-                {user.email && <span className="user-chip__email">{user.email}</span>}
+                {user.email && user.email !== displayUserName && (
+                  <span className="user-chip__email">{user.email}</span>
+                )}
               </span>
             </Link>
           )}
@@ -651,7 +659,7 @@ export default function AppLayout({ title, subtitle, children }) {
             <ThemeToggle />
             <LanguageSwitcher />
           </div>
-          <button type="button" className="app-sidebar__link" onClick={handleLogout}>
+          <button type="button" className="app-sidebar__link app-sidebar__logout" onClick={handleLogout}>
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -765,8 +773,8 @@ export default function AppLayout({ title, subtitle, children }) {
 
         <button
           type="button"
-          className={`mbn-item ${isMenuTabActive ? 'mbn-item--active' : ''}`}
-          onClick={() => setDrawerOpen(true)}
+          className={`mbn-item ${isMenuTabActive || drawerOpen ? 'mbn-item--active' : ''}`}
+          onClick={() => setDrawerOpen((open) => !open)}
           aria-expanded={drawerOpen}
         >
           <span className="mbn-icon">

@@ -33,7 +33,7 @@ export const PERSONAL_NAV_GROUPS = [
     label: 'Overview',
     labelKey: 'nav.groups.overview',
     items: [
-      { path: '/', label: 'Home', labelKey: 'nav.items.home', icon: 'dashboard', roles: LEAD_UP },
+      { path: '/', label: 'Home', labelKey: 'nav.items.home', icon: 'dashboard', roles: ADMIN_UP },
     ],
   },
   {

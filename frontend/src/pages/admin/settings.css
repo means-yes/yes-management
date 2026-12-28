@@ -54,8 +54,8 @@
 }
 
 .settings-tab-btn:hover:not(.settings-tab-btn--active) {
-  background-color: var(--color-secondary-2-soft);
-  color: var(--color-secondary-2);
+  background: var(--bg-sidebar-hover);
+  color: var(--color-primary);
 }
 
 .settings-tab-btn--active {
@@ -544,7 +544,10 @@
 }
 
 .audit-kpi:hover {
-  border-color: var(--color-secondary-2-border-strong);
+  border-color: transparent;
+  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--color-hover-gradient);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
 }
 
 .audit-kpi__label {

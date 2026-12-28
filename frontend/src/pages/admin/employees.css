@@ -20,7 +20,10 @@
 }
 
 .emp-kpi:hover {
-  border-color: var(--color-secondary-2-border-strong);
+  border-color: transparent;
+  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--color-hover-gradient);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
 }
 
 /* การ์ดสรุปกดกรองรายชื่อได้ (22 ธ.ค. 2569) · การ์ดที่เลือกอยู่ใช้กรอบเข้มเหมือนหน้าลงเวลา ไม่เติมสีพื้น */
@@ -34,13 +37,16 @@
 }
 
 .emp-kpi--filter:focus-visible {
-  outline: 2px solid var(--color-secondary-2);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
 .emp-kpi--filter.is-active {
-  border-color: var(--color-secondary-2-border-strong);
-  box-shadow: 0 0 0 1px var(--color-secondary-2-border-strong), var(--shadow-sm);
+  border-color: transparent;
+  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--color-hover-gradient);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  box-shadow: var(--shadow-sm);
 }
 
 .emp-kpi__label {
@@ -57,15 +63,15 @@
 }
 
 .emp-kpi__val--blue {
-  color: var(--color-secondary-2);
+  color: var(--text-primary);
 }
 
 .emp-kpi__val--warning {
-  color: var(--color-warning);
+  color: var(--text-primary);
 }
 
 .emp-kpi__val--navy {
-  color: var(--color-secondary-2-dark);
+  color: var(--text-primary);
 }
 
 .emp-kpi__val--danger {
@@ -73,7 +79,7 @@
 }
 
 .emp-kpi__val--success {
-  color: var(--color-success);
+  color: var(--text-primary);
 }
 
 .emp-kpi__sub {

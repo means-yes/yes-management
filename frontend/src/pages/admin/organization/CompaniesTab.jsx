@@ -10,10 +10,8 @@ import {
   FormField,
   StatusBadge,
 } from '../../../components/common/index.js'
-import { EMPTY_EMAIL_THEME, emailThemePayload, pickEmailTheme } from '../../../config/emailTheme.js'
 import CompanyNameInput from './CompanyNameInput.jsx'
 import EmailPreview from './EmailPreview.jsx'
-import EmailThemeFields from './EmailThemeFields.jsx'
 import OrgFormDialog from './OrgFormDialog.jsx'
 import '../../../components/leave/leave-quota.css'
 import '../organization.css'
@@ -25,7 +23,6 @@ const EMPTY_FORM = {
   phone: '',
   email: '',
   address: '',
-  ...EMPTY_EMAIL_THEME,
 }
 const ALLOWED_LOGO_TYPES = ['image/png', 'image/jpeg']
 const MAX_LOGO_BYTES = 2 * 1024 * 1024
@@ -119,7 +116,6 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
       phone: company.phone || '',
       email: company.email || '',
       address: company.address || '',
-      ...pickEmailTheme(company),
     })
     resetLogoState(company.logo_url || '')
     setFormError(null)
@@ -142,7 +138,6 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
       const payload = {
         ...form,
         email: form.email.trim() || null,
-        ...emailThemePayload(form),
         ...(logoFile ? { logo: logoFile } : {}),
         ...(removeLogo ? { remove_logo: true } : {}),
       }
@@ -352,14 +347,6 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
             <div className="org-branding-block">
               <div className="org-branding-block__head">
                 <h3 className="org-branding-block__title">{t('organization.brandingSectionTitle')}</h3>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={saving}
-                  onClick={() => setForm((prev) => ({ ...prev, ...EMPTY_EMAIL_THEME }))}
-                >
-                  {t('organization.emailResetBtn')}
-                </button>
               </div>
               <div className="org-branding-layout">
                 <div className="org-branding-grid">
@@ -392,13 +379,6 @@ export default function CompaniesTab({ companies, loading, onChanged }) {
                       </div>
                     )}
                   </FormField>
-
-                  <EmailThemeFields
-                    form={form}
-                    errors={fieldErrors}
-                    disabled={saving}
-                    onChange={(name, value) => setForm((prev) => ({ ...prev, [name]: value }))}
-                  />
                 </div>
 
                 <EmailPreview form={form} logoUrl={logoPreview} />

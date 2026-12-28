@@ -581,8 +581,8 @@ function AttendanceAreaChart({ history, ariaLabel }) {
       >
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--color-secondary-2)" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="var(--color-secondary-2)" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.02" />
           </linearGradient>
         </defs>
 
@@ -1552,7 +1552,7 @@ export default function DashboardPage() {
 
       <section className="dash-grid-split" aria-label={historyTitle}>
         <div className="dash-card">
-          <div className="dash-card__head">
+          <div className="dash-card__head dash-history-head">
             <div>
               <div className="dash-title-group">
                 <h2 className="dash-card__title">{historyTitle}</h2>
@@ -1572,29 +1572,29 @@ export default function DashboardPage() {
               </div>
               <p className="dash-muted">{chartTeam.name || overviewLabel}</p>
             </div>
-          </div>
 
-          <div className="dash-history-controls">
-            <div className="dash-ctrl-row" role="group" aria-label={historyTitle}>
-              {PERIOD_OPTIONS.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`dash-range-btn ${periodMonths === m ? 'dash-range-btn--active' : ''}`}
-                  aria-pressed={periodMonths === m}
-                  onClick={() => setPeriodMonths(m)}
-                >
-                  {t('dashboard.monthsUnit', { m })}
-                </button>
-              ))}
+            <div className="dash-history-controls">
+              <div className="dash-ctrl-row dash-range-group" role="group" aria-label={historyTitle}>
+                {PERIOD_OPTIONS.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`dash-range-btn ${periodMonths === m ? 'dash-range-btn--active' : ''}`}
+                    aria-pressed={periodMonths === m}
+                    onClick={() => setPeriodMonths(m)}
+                  >
+                    {t('dashboard.monthsUnit', { m })}
+                  </button>
+                ))}
+              </div>
+              <TeamFilter
+                value={chartTeam}
+                options={cardTeamOptions}
+                onChange={setChartTeam}
+                label={`${historyTitle} · ${t('dashboard.colTeam')}`}
+                allLabel={t('dashboard.allTeams')}
+              />
             </div>
-            <TeamFilter
-              value={chartTeam}
-              options={cardTeamOptions}
-              onChange={setChartTeam}
-              label={`${historyTitle} · ${t('dashboard.colTeam')}`}
-              allLabel={t('dashboard.allTeams')}
-            />
           </div>
 
           {history.length > 0 && <AttendanceAreaChart history={history} ariaLabel={historyTitle} />}

@@ -252,12 +252,12 @@
   padding: 0 3px;
   border-radius: 7px;
   background: var(--bg-card);
-  color: var(--hm-tag-leave);
+  color: var(--color-primary);
   font-size: 9px;
   font-weight: 800;
   line-height: 14px;
   text-align: center;
-  box-shadow: 0 0 0 1px var(--hm-tag-leave);
+  box-shadow: 0 0 0 1px var(--color-primary);
 }
 
 /* ปฏิทินย่อ: ช่องเล็ก ตัวเลขกลางช่อง จุดสีวันเกิดและวันลาใต้ตัวเลข */
@@ -309,11 +309,14 @@ button.att-hm-cell {
 }
 
 button.att-hm-cell:hover {
-  border-color: var(--color-secondary-2-border-strong);
+  border-color: transparent;
+  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--color-hover-gradient);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
 }
 
 .hol-hm-today {
-  box-shadow: inset 0 0 0 2px var(--color-secondary-2);
+  box-shadow: inset 0 0 0 2px var(--hm-today-border);
 }
 
 .hol-hm-name {
@@ -335,7 +338,7 @@ button.att-hm-cell:hover {
 
 .hol-hm-dot--today {
   background: var(--bg-card);
-  box-shadow: inset 0 0 0 2px var(--color-secondary-2);
+  box-shadow: inset 0 0 0 2px var(--hm-today-border);
 }
 
 .hol-bday-box {
@@ -616,7 +619,10 @@ button.att-hm-cell:hover {
 }
 
 .hcal-mini:hover {
-  border-color: var(--color-secondary-2-border-strong);
+  border-color: transparent;
+  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--color-hover-gradient);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
 }
 
 .hcal-mini__title {
@@ -692,7 +698,7 @@ button.att-hm-cell:hover {
 }
 
 .hol-kpi__label {
-  font-size: var(--font-size-xs);
+  font-size: var(--text-xs);
   color: var(--text-muted);
   font-weight: 600;
 }
@@ -705,7 +711,7 @@ button.att-hm-cell:hover {
 }
 
 .hol-kpi__sub {
-  font-size: var(--font-size-xs);
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 

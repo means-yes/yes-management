@@ -139,7 +139,10 @@
 }
 
 .loc-item:hover {
-  border-color: var(--color-secondary-2-border-strong);
+  border-color: transparent;
+  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--color-hover-gradient);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
 }
 
 .loc-item--selected {
@@ -606,6 +609,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text-primary);
 }
 
 .lead-dd__chev {
@@ -652,7 +656,7 @@
 }
 
 .lead-dd__opt:hover {
-  background-color: var(--bg-sidebar-hover);
+  background: var(--bg-sidebar-hover);
 }
 
 .lead-dd__opt--active {

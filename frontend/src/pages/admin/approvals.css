@@ -12,8 +12,8 @@
 
 /* แถบหัวหน้ารออนุมัติของ Lead: การ์ดพื้นปกติกรอบเส้นบางแบบการ์ดอื่นในหน้านี้ (ผู้ใช้สั่งเปลี่ยนจากแถบสีฟ้า 25 ธ.ค. 2569) */
 .apr-scope-banner {
-  background: var(--color-secondary-1);
-  border: 1px solid color-mix(in srgb, var(--text-muted) 22%, transparent);
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
   box-shadow: var(--shadow-sm);
   padding: 12px 16px;
@@ -155,7 +155,10 @@ button.apr-gate__item {
 
 button.apr-gate__item:hover,
 button.apr-gate__item:focus-visible {
-  border-color: var(--apr-gate-item-color);
+  border-color: transparent;
+  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--color-hover-gradient);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
   box-shadow: var(--shadow-sm);
 }
 
@@ -219,7 +222,7 @@ button.apr-gate__item:focus-visible {
 }
 
 .apr-prop-btn:hover {
-  color: var(--color-secondary-2);
+  color: var(--color-primary);
 }
 
 .apr-prop-btn:focus-visible,
@@ -290,19 +293,28 @@ button.apr-gate__item:focus-visible {
   gap: 8px;
 }
 
-.apr-tab:hover {
-  color: var(--color-secondary-2);
-  border-color: var(--color-secondary-2);
+.apr-tab:not(.apr-tab--active):hover {
+  border-color: transparent;
+  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--color-hover-gradient);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+
+.apr-tab:not(.apr-tab--active):hover .apr-tab__label {
+  background: var(--color-hover-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .apr-tab--active {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: var(--color-secondary-1);
+  color: var(--text-inverse);
 }
 
 .apr-tab--active:hover {
-  color: var(--color-secondary-1);
+  color: var(--text-inverse);
 }
 
 .apr-tab__count {
@@ -310,13 +322,13 @@ button.apr-gate__item:focus-visible {
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--color-secondary-2) 12%, var(--color-secondary-1));
-  color: var(--color-secondary-2);
+  background: var(--color-neutral-bg);
+  color: var(--color-neutral);
 }
 
 .apr-tab--active .apr-tab__count {
-  background: color-mix(in srgb, var(--color-secondary-1) 24%, transparent);
-  color: var(--color-secondary-1);
+  background: var(--nav-tag-active-bg);
+  color: var(--text-inverse);
 }
 
 /* Approval History Timeline */
@@ -382,9 +394,22 @@ button.apr-gate__item:focus-visible {
   grid-auto-rows: 1fr;
 }
 
-/* สีกรอบ card ตามสีประเภทคำขอที่ไม่มีใน .att-kpi กลาง */
-.apr-kpis .att-kpi--teal { border-color: var(--color-teal); }
-.apr-kpis .att-kpi--pink { border-color: var(--color-pink); }
+/* ระดับกลาง (Corporate Clean) ให้ตรงกับหน้า Dashboard: การ์ดปกติใช้ขอบเทาและตัวเลขหลัก เน้นสีแดงเฉพาะ overdue */
+.att-kpis.apr-kpis .att-kpi:not(.att-kpi--danger) {
+  border-color: var(--border-color);
+}
+
+.att-kpis.apr-kpis .att-kpi:not(.att-kpi--danger) .att-kpi__value {
+  color: var(--text-primary);
+}
+
+.att-kpis.apr-kpis .att-kpi--danger {
+  border-color: var(--color-danger-border);
+}
+
+.att-kpis.apr-kpis .att-kpi--danger .att-kpi__value {
+  color: var(--color-danger);
+}
 
 @media (min-width: 768px) and (max-width: 1024px) {
   .att-kpis.apr-kpis {
