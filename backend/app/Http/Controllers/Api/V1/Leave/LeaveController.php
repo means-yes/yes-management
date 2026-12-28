@@ -221,6 +221,8 @@ class LeaveController extends Controller
                 'end_date' => $l->end_date->format('Y-m-d'),
                 ...($withDetails ? [
                     'employee_label' => $l->employee->labelName(),
+                    // ชื่อสั้นในช่องปฏิทินวันที่มีคนลาคนเดียว · ไม่มีชื่อเล่นใช้ชื่อจริง (28 ธ.ค. 2569)
+                    'nickname' => Employee::nicknameOf($l->employee->profile) ?: ($l->employee->profile?->first_name_th ?: $l->employee->displayName()),
                     'leave_type_name' => $l->leaveType?->name,
                     'period' => $l->period,
                     'status' => $l->status,
