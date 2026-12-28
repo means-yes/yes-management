@@ -43,8 +43,8 @@ a {
 }
 
 a:hover {
-  color: var(--color-secondary-2-hover);
-  text-decoration: underline;
+  color: var(--color-primary-hover);
+  text-decoration: none;
 }
 
 /* Focus ring มาตรฐานสำหรับการใช้งานด้วยคีย์บอร์ด */
@@ -113,8 +113,8 @@ a:hover {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
+  background: var(--color-hover-gradient);
+  border-color: transparent;
   color: var(--text-inverse);
 }
 
@@ -228,7 +228,7 @@ select:not([multiple]):not([size]) {
 .mono {
   font-family: var(--font-mono);
   font-weight: 700;
-  color: var(--color-secondary-2);
+  color: var(--color-primary);
 }
 
 .sr-only {

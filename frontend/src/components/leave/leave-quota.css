@@ -357,7 +357,7 @@
 
 .lq-page-head__sub {
   margin: 4px 0 0;
-  font-size: var(--font-size-sm);
+  font-size: var(--text-sm);
   color: var(--text-muted);
 }
 
@@ -366,20 +366,20 @@
 }
 
 .lq-f5-note {
-  background: var(--bg-surface-subtle);
+  background: var(--bg-card-subtle);
   border: 1px dashed var(--border-color);
 }
 
 .lq-f5-note__title {
   margin: 0;
-  font-size: var(--font-size-md);
+  font-size: var(--text-md);
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .lq-f5-note__desc {
   margin: 0;
-  font-size: var(--font-size-sm);
+  font-size: var(--text-sm);
   color: var(--text-muted);
 }
 
@@ -395,7 +395,7 @@
 }
 
 .lq-modal {
-  background: var(--bg-surface);
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   width: 100%;
@@ -422,14 +422,14 @@
 
 .lq-modal__title {
   margin: 0;
-  font-size: var(--font-size-lg);
+  font-size: var(--text-lg);
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .lq-modal__sub {
   margin: 4px 0 0;
-  font-size: var(--font-size-xs);
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 
@@ -659,15 +659,17 @@
   border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--bg-card-subtle);
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: var(--text-sm);
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .lq-file-input:hover {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
+  border-color: transparent;
+  background-image: linear-gradient(var(--bg-card-subtle), var(--bg-card-subtle)), var(--color-hover-gradient);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
 }
 
 .lq-file-input::file-selector-button {
@@ -685,8 +687,8 @@
 }
 
 .lq-file-input::file-selector-button:hover {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
+  background: var(--color-hover-gradient);
+  border-color: transparent;
   color: var(--text-inverse);
 }
 
@@ -828,7 +830,10 @@
 }
 
 .lq-cal-cell:not(:disabled):hover {
-  border-color: var(--color-secondary-2-border-strong);
+  border-color: transparent;
+  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--color-hover-gradient);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
   box-shadow: var(--shadow-sm);
 }
 
@@ -899,7 +904,10 @@
 }
 
 .lq-cal-cell--has-team:not(:disabled):hover {
-  border-color: var(--color-secondary-2);
+  border-color: transparent;
+  background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--color-hover-gradient);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
   transform: translateY(-1px);
 }
 

@@ -39,12 +39,26 @@ function markApprovedSeen(userId, id, activeIds) {
 
 const isApprovedNotice = (item) => String(item.type).endsWith('_approved')
 
-/** สีตามสถานะให้ตรงกับหน้าใบลาและหน้าลงเวลา: รออนุมัติ เหลือง · ขอเหตุผลเพิ่ม น้ำเงิน (25 ธ.ค. 2569) */
+// สีแยกประเภทคำขอให้ตรงกับ ApprovalsPage.jsx (TYPE_VARIANTS) และสถานะ (STATUS_VARIANTS)
+const APPROVAL_TYPE_VARIANTS = {
+  leave: 'warning',
+  intern_leave: 'purple',
+  time_correction: 'info',
+  early_leave: 'teal',
+  asset: 'brown',
+  resignation: 'pink',
+}
+
+/** สีตามประเภทและสถานะให้ตรงกับหน้า Approvals */
 function actionVariant(item) {
   const type = String(item.type)
-  if (type.endsWith('_pending')) return 'warning'
-  if (type.endsWith('_need_reason')) return 'info'
-  return item.badge_variant
+  if (type.endsWith('_need_reason')) return 'purple'
+  if (type.endsWith('_approved')) return 'success'
+  if (type.endsWith('_pending')) {
+    const base = type.replace(/_pending$/, '')
+    return APPROVAL_TYPE_VARIANTS[base] || 'warning'
+  }
+  return APPROVAL_TYPE_VARIANTS[type] || item.badge_variant
 }
 
 const dateRange = (p) =>
@@ -131,7 +145,8 @@ function personalActionText(item, t) {
 }
 
 function PersonalActionIcon({ type, variant }) {
-  const tone = ['danger', 'info', 'success'].includes(variant) ? variant : 'warning'
+  const allowed = ['danger', 'warning', 'info', 'success', 'purple', 'teal', 'brown', 'pink', 'neutral']
+  const tone = allowed.includes(variant) ? variant : 'warning'
 
   if (['leave_need_reason', 'leave_pending', 'leave_approved','leave', 'intern_leave'].includes(type)) {
     return (
@@ -266,17 +281,20 @@ export default function HomePage() {
             </div>
           </div>
           <div className="dash-action-grid">
-            {awaitingApprovals.map((item) => (
-              <Link key={item.type} to="/admin/approvals" state={{ tab: item.type }} className="dash-action-item">
-                <div className="dash-action-item__top">
-                  <PersonalActionIcon type={item.type} variant="warning" />
-                  <StatusBadge variant="warning" label={t('home.actions.itemsCount', { count: item.count })} />
-                </div>
-                <div className="dash-action-item__title">
-                  {item.type === 'intern_leave' ? t('approvals.intern.title') : t(`approvals.types.${item.type}`)}
-                </div>
-              </Link>
-            ))}
+            {awaitingApprovals.map((item) => {
+              const typeVariant = APPROVAL_TYPE_VARIANTS[item.type] || 'warning'
+              return (
+                <Link key={item.type} to="/admin/approvals" state={{ tab: item.type }} className="dash-action-item">
+                  <div className="dash-action-item__top">
+                    <PersonalActionIcon type={item.type} variant={typeVariant} />
+                    <StatusBadge variant={typeVariant} label={t('home.actions.itemsCount', { count: item.count })} />
+                  </div>
+                  <div className="dash-action-item__title">
+                    {item.type === 'intern_leave' ? t('approvals.intern.title') : t(`approvals.types.${item.type}`)}
+                  </div>
+                </Link>
+              )
+            })}
           </div>
         </section>
       )}

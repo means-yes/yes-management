@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useLocation, useOutletContext } from 'react-router-dom'
 import {
   createPatchNote,
   deletePatchNote,
@@ -79,9 +79,12 @@ function BellIcon() {
 export default function PatchNotesPage() {
   const { role } = useAuth()
   const { t } = useLang()
+  const location = useLocation()
   const { setHeaderActions, updateNavBadge } = useOutletContext() || {}
 
-  const scope = PATCH_NOTE_STAFF_ROLES.includes(role) ? 'all' : 'personal'
+  // แยกขอบเขตตามมุมมอง: ส่วนตัว (/patch-notes) และผู้ดูแล (/admin/patch-notes)
+  const isAdminView = location.pathname.startsWith('/admin/')
+  const scope = isAdminView && PATCH_NOTE_STAFF_ROLES.includes(role) ? 'all' : 'personal'
 
   const [notes, setNotes] = useState([])
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0, can_manage: false })
@@ -100,14 +103,18 @@ export default function PatchNotesPage() {
 
   const canManage = Boolean(meta.can_manage)
 
-  // ตัวเลขบนเมนูทั้ง 2 มุมมองเป็นค่าเดียวกัน เพราะแสดงรายการเดียวกัน
+  // อัปเดตตัวเลขแจ้งเตือนแยกกันระหว่างมุมมองส่วนตัว (personal) และผู้ดูแล (ส่วนต่าง all - personal)
   const markRead = useCallback(async () => {
     try {
       const res = await markPatchNotesRead(scope, role)
       if (!res?.data) return
-      const unread = res.data.all ?? res.data.personal ?? 0
-      updateNavBadge?.('/patch-notes', unread)
-      updateNavBadge?.('/admin/patch-notes', unread)
+      const personalUnread = Number(res.data.personal) || 0
+      const adminUnread =
+        res.data.all !== null && res.data.all !== undefined
+          ? Math.max(0, (Number(res.data.all) || 0) - personalUnread)
+          : 0
+      updateNavBadge?.('/patch-notes', personalUnread)
+      updateNavBadge?.('/admin/patch-notes', adminUnread)
     } catch {
       // ทำเครื่องหมายไม่สำเร็จไม่กระทบการแสดงรายการ ตัวเลขจะถูกนับใหม่ในการเปิดครั้งถัดไป
     }

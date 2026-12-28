@@ -250,16 +250,6 @@ function ProbationTab() {
   const counts = meta.counts;
   const overview = meta.overview;
 
-  // คำอธิบายแบนเนอร์แบบกระชับ ไม่แสดง 0 หรือ - เมื่อดูทุกบริษัท
-  const alertParts = [
-    kpi.due_soon_pre_probation > 0 && t("probation.alertBannerPrePart", { count: kpi.due_soon_pre_probation }),
-    kpi.due_soon_probation > 0 && t("probation.alertBannerMainPart", { count: kpi.due_soon_probation }),
-  ].filter(Boolean);
-  const alertBannerDescText =
-    alertParts.length > 0
-      ? `${t("probation.alertBannerDescSimple", { total: kpi.due_soon_count })} (${alertParts.join(" · ")})`
-      : t("probation.alertBannerDescSimple", { total: kpi.due_soon_count });
-
   const primaryTabs = useMemo(
     () => [
       { id: "all", label: t("probation.tabAll"), count: counts.all },
@@ -559,53 +549,140 @@ function ProbationTab() {
         closeLabel={t("probation.closeToastAria")}
       />
 
-      {/* 2. Due-Soon Alert Banner (กระชับ + ปุ่มกดกรองดูรายชื่อทันที) */}
-      {kpi.due_soon_count > 0 ? (
-        <div
-          className="prb-alert-banner"
-          role="region"
+      {/* 2. Due-Soon Alert Banner (Action Center Style แบบ B · ซ่อนเมื่อไม่มีรายการใกล้ครบกำหนด) */}
+      {kpi.due_soon_count > 0 && (
+        <section
+          className="prb-action-banner"
           aria-label={t("probation.alertBannerAria")}
         >
-          <div className="prb-alert-banner__body">
-            <h2 className="prb-alert-banner__title">
-              {t("probation.alertBannerTitle")}
-            </h2>
-            <p className="prb-alert-banner__desc">{alertBannerDescText}</p>
-          </div>
-          <div className="prb-alert-banner__actions">
-            <StatusBadge
-              variant="danger"
-              label={t("probation.mustEvaluateBadge", { count: kpi.due_soon_count })}
-            />
+          <div className="prb-action-banner__head">
+            <div className="prb-action-banner__head-left">
+              <span className="prb-action-banner__icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                  <line x1="12" y1="9" x2="12" y2="13" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+              </span>
+              <h2 className="prb-action-banner__title">
+                {t("probation.alertBannerTitle")}
+              </h2>
+            </div>
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="prb-action-banner__btn"
               onClick={() => {
                 setActiveTab("due_soon");
                 setStage("");
                 setPage(1);
               }}
             >
-              {t("probation.viewDueBtn")}
+              <span>{t("probation.viewDueBtn")}</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12" />
+                <polyline points="12 5 19 12 12 19" />
+              </svg>
             </button>
           </div>
-        </div>
-      ) : (
-        <div
-          className="prb-alert-banner prb-alert-banner--clear"
-          role="region"
-          aria-label={t("probation.alertClearAria")}
-        >
-          <div className="prb-alert-banner__body">
-            <h2 className="prb-alert-banner__title">
-              {t("probation.alertClearTitle")}
-            </h2>
-            <p className="prb-alert-banner__desc">
-              {t("probation.alertClearDesc")}
-            </p>
+          <div className="prb-action-grid">
+            {kpi.due_soon_pre_probation > 0 && (
+              <button
+                type="button"
+                className="prb-action-item"
+                onClick={() => {
+                  setActiveTab("due_soon");
+                  setStage("pre_probation");
+                  setPage(1);
+                }}
+              >
+                <div className="prb-action-item__top">
+                  <span className="prb-action-item__icon prb-action-item__icon--warning" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                  </span>
+                  <StatusBadge
+                    variant="warning"
+                    label={t("probation.mustEvaluateBadge", { count: kpi.due_soon_pre_probation })}
+                  />
+                </div>
+                <span className="prb-action-item__title">
+                  {t("probation.alertCardPreTitle")}
+                </span>
+                {rules.pre_probation_alert_days > 0 && (
+                  <span className="prb-action-item__meta">
+                    {t("probation.kpiAlertHint", { days: rules.pre_probation_alert_days })}
+                  </span>
+                )}
+              </button>
+            )}
+            {kpi.due_soon_probation > 0 && (
+              <button
+                type="button"
+                className="prb-action-item"
+                onClick={() => {
+                  setActiveTab("due_soon");
+                  setStage("probation");
+                  setPage(1);
+                }}
+              >
+                <div className="prb-action-item__top">
+                  <span className="prb-action-item__icon prb-action-item__icon--danger" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                  </span>
+                  <StatusBadge
+                    variant="danger"
+                    label={t("probation.mustEvaluateBadge", { count: kpi.due_soon_probation })}
+                  />
+                </div>
+                <span className="prb-action-item__title">
+                  {t("probation.alertCardMainTitle")}
+                </span>
+                {rules.probation_alert_days > 0 && (
+                  <span className="prb-action-item__meta">
+                    {t("probation.kpiAlertHint", { days: rules.probation_alert_days })}
+                  </span>
+                )}
+              </button>
+            )}
+            {!(kpi.due_soon_pre_probation > 0) && !(kpi.due_soon_probation > 0) && (
+              <button
+                type="button"
+                className="prb-action-item"
+                onClick={() => {
+                  setActiveTab("due_soon");
+                  setStage("");
+                  setPage(1);
+                }}
+              >
+                <div className="prb-action-item__top">
+                  <span className="prb-action-item__icon prb-action-item__icon--danger" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                  </span>
+                  <StatusBadge
+                    variant="danger"
+                    label={t("probation.mustEvaluateBadge", { count: kpi.due_soon_count })}
+                  />
+                </div>
+                <span className="prb-action-item__title">
+                  {t("probation.alertCardAllTitle")}
+                </span>
+                <span className="prb-action-item__meta">
+                  {t("probation.alertBannerDescSimple", { total: kpi.due_soon_count })}
+                </span>
+              </button>
+            )}
           </div>
-          <StatusBadge variant="success" label={t("probation.alertClearBadge")} />
-        </div>
+        </section>
       )}
 
       {/* 3. KPI Strip (4 การ์ด · กดกรองตารางได้ทันที) */}

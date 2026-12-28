@@ -1086,7 +1086,7 @@ export default function ApprovalsPage() {
           className={`apr-tab ${activeTab === 'all' ? 'apr-tab--active' : ''}`}
           onClick={() => handleTabChange('all')}
         >
-          {t('approvals.tabAll')}
+          <span className="apr-tab__label">{t('approvals.tabAll')}</span>
           {meta && <span className="apr-tab__count">{isAllDataReady ? tabAllCount : '…'}</span>}
         </button>
         <button
@@ -1096,7 +1096,7 @@ export default function ApprovalsPage() {
           className={`apr-tab ${activeTab === 'leave' ? 'apr-tab--active' : ''}`}
           onClick={() => handleTabChange('leave')}
         >
-          {t('approvals.tabLeave')}
+          <span className="apr-tab__label">{t('approvals.tabLeave')}</span>
           {meta && <span className="apr-tab__count">{isAllDataReady ? tabLeaveCount : '…'}</span>}
         </button>
         <button
@@ -1106,7 +1106,7 @@ export default function ApprovalsPage() {
           className={`apr-tab ${activeTab === 'intern_leave' ? 'apr-tab--active' : ''}`}
           onClick={() => handleTabChange('intern_leave')}
         >
-          {t('approvals.intern.title')}
+          <span className="apr-tab__label">{t('approvals.intern.title')}</span>
           <span className="apr-tab__count">{internLoaded ? internAwaitingCount : '…'}</span>
         </button>
         <button
@@ -1116,7 +1116,7 @@ export default function ApprovalsPage() {
           className={`apr-tab ${activeTab === 'time_correction' ? 'apr-tab--active' : ''}`}
           onClick={() => handleTabChange('time_correction')}
         >
-          {t('approvals.tabTime')}
+          <span className="apr-tab__label">{t('approvals.tabTime')}</span>
           {meta && <span className="apr-tab__count">{isAllDataReady ? tabTimeCount : '…'}</span>}
         </button>
         <button
@@ -1126,7 +1126,7 @@ export default function ApprovalsPage() {
           className={`apr-tab ${activeTab === 'asset' ? 'apr-tab--active' : ''}`}
           onClick={() => handleTabChange('asset')}
         >
-          {t('approvals.tabAsset')}
+          <span className="apr-tab__label">{t('approvals.tabAsset')}</span>
           <span className="apr-tab__count">{assetLoaded ? assetPendingCount : '…'}</span>
         </button>
         <button
@@ -1136,7 +1136,7 @@ export default function ApprovalsPage() {
           className={`apr-tab ${activeTab === 'early_leave' ? 'apr-tab--active' : ''}`}
           onClick={() => handleTabChange('early_leave')}
         >
-          {t('approvals.tabEarlyLeave')}
+          <span className="apr-tab__label">{t('approvals.tabEarlyLeave')}</span>
           <span className="apr-tab__count">{earlyLeaveLoaded ? tabEarlyLeaveCount : '…'}</span>
         </button>
         <button
@@ -1146,7 +1146,7 @@ export default function ApprovalsPage() {
           className={`apr-tab ${activeTab === 'resignation' ? 'apr-tab--active' : ''}`}
           onClick={() => handleTabChange('resignation')}
         >
-          {t('approvals.tabResignation')}
+          <span className="apr-tab__label">{t('approvals.tabResignation')}</span>
           <span className="apr-tab__count">{resignationLoaded ? resignationPendingCount : '…'}</span>
         </button>
         <button
@@ -1156,7 +1156,7 @@ export default function ApprovalsPage() {
           className={`apr-tab ${activeTab === 'history' ? 'apr-tab--active' : ''}`}
           onClick={() => handleTabChange('history')}
         >
-          {t('approvals.tabHistory')}
+          <span className="apr-tab__label">{t('approvals.tabHistory')}</span>
         </button>
       </div>
 
