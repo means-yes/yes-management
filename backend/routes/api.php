@@ -315,6 +315,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/holiday-calendars', [HolidayCalendarController::class, 'store'])->name('holiday-calendars.store');
         Route::put('/holiday-calendars/{calendar}', [HolidayCalendarController::class, 'update'])->whereNumber('calendar')->name('holiday-calendars.update');
         Route::delete('/holiday-calendars/{calendar}', [HolidayCalendarController::class, 'destroy'])->whereNumber('calendar')->name('holiday-calendars.destroy');
+        Route::post('/holiday-calendars/{calendar}/use-for-company', [HolidayCalendarController::class, 'useForCompany'])
+            ->whereNumber('calendar')->middleware('throttle:10,1')->name('holiday-calendars.use-for-company');
         Route::post('/holiday-calendars/{calendar}/import-thai', [HolidayCalendarController::class, 'importThai'])
             ->whereNumber('calendar')->middleware('throttle:10,1')->name('holiday-calendars.import-thai');
         Route::post('/holiday-calendars/{calendar}/import-thai-file', [HolidayCalendarController::class, 'importThaiFile'])

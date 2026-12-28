@@ -74,7 +74,7 @@ class HolidayController extends Controller
     {
         $calendar = HolidayCalendar::query()->visibleTo($request->user())->findOrFail($id);
         if ($calendar->status === HolidayCalendar::ARCHIVED) {
-            throw new ApiException(409, 'CALENDAR_ARCHIVED', 'ปฏิทินที่เก็บถาวรแล้วแก้ไขไม่ได้');
+            throw new ApiException(409, 'CALENDAR_ARCHIVED', 'ปฏิทินนี้ปิดการแก้ไขแล้ว');
         }
 
         return $calendar;

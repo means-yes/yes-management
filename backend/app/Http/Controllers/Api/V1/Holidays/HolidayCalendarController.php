@@ -8,11 +8,13 @@ use App\Http\Resources\Holidays\HolidayCalendarResource;
 use App\Models\HolidayCalendar;
 use App\Models\User;
 use App\Support\AuditTrail;
+use App\Support\Holidays\CalendarVersions;
 use App\Support\Holidays\HolidaySheetReader;
 use App\Support\Holidays\ThaiHolidayImporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -39,11 +41,17 @@ class HolidayCalendarController extends Controller
     public function show(Request $request, int $calendar): HolidayCalendarResource
     {
         // feed_url ให้หน้าจอทำลิงก์ดาวน์โหลดไฟล์ .ics สำหรับนำเข้าด้วยการอัปโหลด (ADR-0007) โดยไม่ต้องเขียน URL ไว้ใน Frontend
-        return (new HolidayCalendarResource($this->findVisible($request, $calendar)->load('holidays')))
-            ->additional(['meta' => ['feed_url' => config('holidays.feed_url')]]);
+        // other_employees = จำนวนพนักงานที่จะเปลี่ยนเมื่อใช้ฉบับนี้กับทั้งบริษัท (null = ไม่ใช่ปีปัจจุบัน จึงเลือกใช้ไม่ได้)
+        $target = $this->findVisible($request, $calendar)->load('holidays');
+
+        return (new HolidayCalendarResource($target))->additional(['meta' => [
+            'feed_url' => config('holidays.feed_url'),
+            'other_employees' => $target->year === now()->year ? CalendarVersions::employeesOnOther($target)->count() : null,
+        ]]);
     }
 
-    public function store(Request $request): JsonResponse
+    /** copy_from_id = คัดลอกจากฉบับเดิม · ข้ามปีจะนำเข้าวันหยุดราชการไทยของปีใหม่ให้ด้วย */
+    public function store(Request $request, ThaiHolidayImporter $importer): JsonResponse
     {
         /** @var User $actor */
         $actor = $request->user();
@@ -52,18 +60,54 @@ class HolidayCalendarController extends Controller
             'name' => ['required', 'string', 'max:100',
                 Rule::unique('holiday_calendars', 'name')->where('company_id', $request->integer('company_id'))->where('year', $request->integer('year'))],
             'year' => ['required', 'integer', 'between:2000,2100'],
+            'copy_from_id' => ['nullable', 'integer', Rule::exists('holiday_calendars', 'id')->where('company_id', $request->integer('company_id'))],
         ], $this->messages());
+        $source = isset($data['copy_from_id']) ? HolidayCalendar::findOrFail($data['copy_from_id']) : null;
+        unset($data['copy_from_id']);
 
-        $calendar = HolidayCalendar::create($data + ['status' => HolidayCalendar::DRAFT]);
-        AuditTrail::record($actor, AuditTrail::CREATE, 'HOLIDAY_CALENDAR', $calendar->id, null,
-            $calendar->only(['name', 'year', 'status']), $calendar->company_id);
+        [$calendar, $copied] = DB::transaction(function () use ($data, $source, $actor) {
+            $calendar = HolidayCalendar::create($data + ['status' => HolidayCalendar::DRAFT]);
+            $copied = $source === null ? 0 : CalendarVersions::copyHolidays($source, $calendar);
+            AuditTrail::record($actor, AuditTrail::CREATE, 'HOLIDAY_CALENDAR', $calendar->id, null,
+                $calendar->only(['name', 'year', 'status']) + ($source === null ? [] : ['copied_from' => "{$source->name} {$source->year}", 'copied_holidays' => $copied]),
+                $calendar->company_id);
+
+            return [$calendar, $copied];
+        });
+
+        $message = "สร้างปฏิทิน {$calendar->name} ปี {$calendar->year} เป็นฉบับร่างแล้ว";
+        if ($source !== null) {
+            $message .= " คัดลอก {$copied} วัน";
+        }
+        if ($source !== null && $source->year !== $calendar->year) {
+            try {
+                $message .= " และนำเข้าวันหยุดราชการไทย {$importer->import($calendar, $actor)['imported']} วัน";
+            } catch (ApiException $e) {
+                // ปฏิทินสร้างแล้ว ให้ผู้ใช้กดนำเข้าเองภายหลัง
+                $message .= " แต่นำเข้าวันหยุดราชการไทยไม่สำเร็จ: {$e->getMessage()}";
+            }
+        }
 
         return (new HolidayCalendarResource($calendar->load('company', 'holidays')))
-            ->additional(['message' => "สร้างปฏิทิน {$calendar->name} ปี {$calendar->year} เป็นฉบับร่างแล้ว"])
+            ->additional(['message' => $message])
             ->response()->setStatusCode(201);
     }
 
-    /** แก้ชื่อหรือสถานะ (draft = ร่างปีหน้า, active = ใช้งาน, archived = เก็บถาวร) */
+    /** ใช้ฉบับนี้กับพนักงานทุกคนของบริษัท · ฉบับอื่นที่เปิดใช้อยู่ปิดการแก้ไขและเก็บไว้ */
+    public function useForCompany(Request $request, int $calendar, CalendarVersions $versions): HolidayCalendarResource
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $target = $this->findVisible($request, $calendar);
+        $changed = $versions->useForCompany($target, $actor);
+
+        return (new HolidayCalendarResource($target->load('company', 'holidays')))->additional([
+            'message' => "ใช้ {$target->name} ปี {$target->year} กับทั้งบริษัทแล้ว เปลี่ยนปฏิทินให้พนักงาน {$changed} คน",
+            'meta' => ['changed_employees' => $changed],
+        ]);
+    }
+
+    /** แก้ชื่อหรือสถานะ (draft = ร่างปีหน้า, active = ใช้งาน, archived = ปิดการแก้ไข) */
     public function update(Request $request, int $calendar): HolidayCalendarResource
     {
         $target = $this->findVisible($request, $calendar);
@@ -87,7 +131,7 @@ class HolidayCalendarController extends Controller
     {
         $target = $this->findVisible($request, $calendar);
         if ($target->status === HolidayCalendar::ACTIVE) {
-            throw new ApiException(409, 'CALENDAR_ACTIVE', 'ลบปฏิทินที่กำลังใช้งานไม่ได้ ให้เปลี่ยนเป็นเก็บถาวรแทน');
+            throw new ApiException(409, 'CALENDAR_ACTIVE', 'ลบปฏิทินที่กำลังใช้งานไม่ได้ ให้ปิดการแก้ไขแทน');
         }
         if ($target->employments()->exists()) {
             throw new ApiException(409, 'CALENDAR_IN_USE', 'ลบปฏิทินนี้ไม่ได้ เนื่องจากยังมีพนักงานใช้อยู่');
@@ -150,6 +194,7 @@ class HolidayCalendarController extends Controller
             'name.unique' => 'บริษัทนี้มีปฏิทินชื่อนี้ในปีเดียวกันแล้ว',
             'name.max' => 'ชื่อปฏิทินยาวได้ไม่เกิน 100 ตัวอักษร',
             'year.*' => 'กรุณาระบุปี ค.ศ. ระหว่าง 2000 ถึง 2100',
+            'copy_from_id.*' => 'ไม่พบปฏิทินต้นแบบของบริษัทนี้',
             'status.*' => 'สถานะต้องเป็น draft, active หรือ archived',
         ];
     }
