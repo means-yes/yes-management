@@ -485,7 +485,7 @@ class DashboardData
     {
         $items = [];
 
-        // ใบลาและคำขอแก้เวลาที่ Super admin ต้องให้ครบก่อนออกรายงาน นับทุกขั้นอนุมัติ (คำขอที่ถูกขอเหตุผลรอพนักงานแก้ จึงไม่นับ)
+        // ใบลาและคำขอแก้เวลาที่ยังค้าง ทำให้รายงานประจำเดือนเป็นฉบับร่าง (Feature 13) นับทุกขั้นอนุมัติ (คำขอที่ถูกขอเหตุผลรอพนักงานแก้ จึงไม่นับ)
         if ($actor->isSuperAdmin()) {
             $leaves = LeaveRequest::whereIn('employee_id', $employeeIds)->where('status', LeaveRequest::PENDING)->count();
             $corrections = TimeCorrection::where('status', TimeCorrection::PENDING)
@@ -494,7 +494,7 @@ class DashboardData
                 $items[] = [
                     'id' => 'pending-approvals',
                     'title' => 'คำขอลาและแก้เวลารออนุมัติ',
-                    'subtitle' => "ใบลา {$leaves} · คำขอแก้เวลา {$corrections} · ต้องอนุมัติครบก่อนออกรายงานประจำเดือน",
+                    'subtitle' => "ใบลา {$leaves} · คำขอแก้เวลา {$corrections} · รายงานประจำเดือนเป็นฉบับร่างจนกว่าจะอนุมัติครบ",
                     'count' => $leaves + $corrections,
                     'count_label' => ($leaves + $corrections).' ใบ',
                     // ตัวเลขดิบให้หน้าจอสร้างข้อความตามภาษาที่เลือก (i18n) · title / subtitle เป็นภาษาไทยสำรอง

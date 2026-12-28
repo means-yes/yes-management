@@ -28,6 +28,11 @@ const EMPTY_FORM = {
   internship_days: '',
   internship_alert_days: '',
   upcoming_alert_days: '',
+  performance_weight_on_time: '',
+  performance_weight_presence: '',
+  performance_weight_punch: '',
+  performance_level_excellent: '',
+  performance_level_good: '',
   carry_over_until: '',
 }
 
@@ -49,6 +54,8 @@ function graceExample(time, grace, extra) {
   return `${pad(Math.floor(total / 3600) % 24)}:${pad(Math.floor((total % 3600) / 60))}:${pad(total % 60)}`
 }
 const CARRY_OVER_PATTERN = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
+
+const PERFORMANCE_WEIGHTS = ['performance_weight_on_time', 'performance_weight_presence', 'performance_weight_punch']
 
 function validateForm(values, t) {
   const errors = {}
@@ -138,6 +145,22 @@ function validateForm(values, t) {
     }
   }
 
+  // Feature 13 · คะแนน Performance: คะแนนเต็ม 3 ด้านรวมกันได้ 100 และระดับดีต่ำกว่าดีเยี่ยม (ตรงกับ SystemSettingRequest)
+  const badWeights = PERFORMANCE_WEIGHTS.filter(
+    (field) => values[field] === '' || !Number.isInteger(Number(values[field])) || Number(values[field]) < 0 || Number(values[field]) > 100,
+  )
+  for (const field of badWeights) errors[field] = t('settings.rulesErrPerformanceWeight')
+  if (badWeights.length === 0 && PERFORMANCE_WEIGHTS.reduce((total, field) => total + Number(values[field]), 0) !== 100) {
+    errors.performance_weight_on_time = t('settings.rulesErrPerformanceSum')
+  }
+  const badLevels = ['performance_level_excellent', 'performance_level_good'].filter(
+    (field) => !/^\d+(\.\d)?$/.test(values[field]) || Number(values[field]) > 100,
+  )
+  for (const field of badLevels) errors[field] = t('settings.rulesErrPerformanceLevel')
+  if (badLevels.length === 0 && Number(values.performance_level_good) >= Number(values.performance_level_excellent)) {
+    errors.performance_level_good = t('settings.rulesErrPerformanceLevelOrder')
+  }
+
   const carryOver = values.carry_over_until.trim()
   if (carryOver && !CARRY_OVER_PATTERN.test(carryOver)) {
     errors.carry_over_until = t('settings.rulesErrCarryOver')
@@ -185,6 +208,15 @@ const POLICY_FIELDS = [
   ...(UPCOMING_ALERTS_ENABLED
     ? [{ name: 'upcoming_alert_days', labelKey: 'settings.rulesUpcomingAlertDays', max: 60, helper: (t) => t('settings.rulesUpcomingAlertDaysHelper') }]
     : []),
+]
+
+/** Feature 13 · คะแนน Performance ในรายงานรายเดือน (28 ธ.ค. 2569) */
+const PERFORMANCE_FIELDS = [
+  { name: 'performance_weight_on_time', labelKey: 'settings.rulesPerformanceOnTime', step: 5, max: 100 },
+  { name: 'performance_weight_presence', labelKey: 'settings.rulesPerformancePresence', step: 5, max: 100 },
+  { name: 'performance_weight_punch', labelKey: 'settings.rulesPerformancePunch', step: 5, max: 100 },
+  { name: 'performance_level_excellent', labelKey: 'settings.rulesPerformanceExcellent', step: 0.5, max: 100 },
+  { name: 'performance_level_good', labelKey: 'settings.rulesPerformanceGood', step: 0.5, max: 100 },
 ]
 
 /** ตัวเลือกวันสิ้นสุดการยกยอด = วันสิ้นเดือน (MM-DD) */
@@ -357,6 +389,7 @@ export default function CompanyRulesTab({ onSuccess }) {
         internship_days: Number(form.internship_days),
         internship_alert_days: Number(form.internship_alert_days),
         upcoming_alert_days: Number(form.upcoming_alert_days),
+        ...Object.fromEntries(PERFORMANCE_FIELDS.map(({ name }) => [name, Number(form[name])])),
         carry_over_until: form.carry_over_until.trim() || null,
       })
       setSavedForm(form)
@@ -526,6 +559,14 @@ export default function CompanyRulesTab({ onSuccess }) {
             <div className="settings-info-note">
               {t('settings.rulesAuditNote')}
             </div>
+          </section>
+
+          <section className="settings-sub-card" style={{ gridColumn: '1 / -1' }} aria-labelledby={`${idPrefix}-performance-heading`}>
+            <h3 id={`${idPrefix}-performance-heading`} className="settings-sub-title">
+              {t('settings.rulesPerformanceHeading')}
+            </h3>
+
+            <div className="settings-rule-list">{PERFORMANCE_FIELDS.map(renderField)}</div>
           </section>
         </div>
       )}

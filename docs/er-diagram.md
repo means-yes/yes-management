@@ -57,7 +57,7 @@
 
 ### Feature 7 · การอนุมัติ (Approvals) · APR
 
-- **ความหมาย:** กล่องรวมคำขอที่รออนุมัติ ทั้งใบลา คำขอแก้เวลา และคำขอทรัพย์สิน ผู้อนุมัติอนุมัติ ปฏิเสธ หรือขอเหตุผลเพิ่มได้ และระบบเก็บประวัติทุกขั้นว่าผู้ใดดำเนินการใดเมื่อใด คำขอลาและแก้เวลาต้องอนุมัติให้ครบก่อนสิ้นเดือน 3 วัน ระบบส่งอีเมลเตือนก่อนถึงกำหนด และถ้ายังมีคำขอค้างอยู่จะออกรายงานเดือนนั้นไม่ได้
+- **ความหมาย:** กล่องรวมคำขอที่รออนุมัติ ทั้งใบลา คำขอแก้เวลา และคำขอทรัพย์สิน ผู้อนุมัติอนุมัติ ปฏิเสธ หรือขอเหตุผลเพิ่มได้ และระบบเก็บประวัติทุกขั้นว่าผู้ใดดำเนินการใดเมื่อใด คำขอลาและแก้เวลาต้องอนุมัติให้ครบก่อนสิ้นเดือน 3 วัน ระบบส่งอีเมลเตือนก่อนถึงกำหนด และถ้ายังมีคำขอค้างอยู่ รายงานเดือนนั้นจะเป็นฉบับร่าง
 - **ผู้ใช้งาน:** Super admin (CEO) อนุมัติคำขอลา · คำขอแก้เวลาอนุมัติ 3 ขั้น หัวหน้าทีม → HR หรือ Admin → Super admin **(แก้ 24 ธ.ค.)** · HR, Admin หรือ Super admin อนุมัติคำขอทรัพย์สิน · Employee อนุมัติไม่ได้
 - **ตารางใน ER:** APPROVAL\_LOG และช่อง approver\_id ใน LEAVE\_REQUEST, TIME\_CORRECTION, ASSET\_REQUEST (หมวด D และ E)
 
@@ -93,9 +93,9 @@
 
 ### Feature 13 · รายงาน (Reports) · RPT
 
-- **ความหมาย:** รายงานสรุปรายเดือน มี Sheet สรุปการลาและรายงานเวลาทำงาน บอกจำนวนครั้งที่สายและขาด และวันลาที่ใช้ไปของแต่ละคน export เป็น Excel ได้ โดยสร้าง template รายงานไว้ก่อน แล้วระบบกรอกข้อมูลรายเดือนลง template อัตโนมัติ (แทนแบบสรุปด้วย AI เดิม) และแสดงสถานะว่าเดือนใดออกรายงานได้หรือติดคำขอค้าง รายงานของเดือนใดจะออกได้ก็ต่อเมื่อคำขอทุกใบของเดือนนั้นอนุมัติครบแล้ว เพื่อไม่ให้ตัวเลขในรายงานผิด
+- **ความหมาย:** รายงานสรุปรายเดือน มี Sheet สรุปการลาและรายงานเวลาทำงาน บอกจำนวนครั้งที่สายและขาด และวันลาที่ใช้ไปของแต่ละคน export เป็น Excel ได้ ปรับ 28 ธ.ค.: ส่งออกเป็น PDF จาก template เดียวในระบบ เลือกข้อมูลได้ 22 ชุดรวมสรุป Performance และเดือนที่ยังมีคำขอค้างออกได้เป็นฉบับร่าง (กติกาดู feature-summary.md Feature 13)
 - **ผู้ใช้งาน:** HR, Admin และ Super admin (CEO)
-- **ตารางใน ER:** REPORT\_TEMPLATE, REPORT\_ISSUE (หมวด E) · อ่านจาก ATTENDANCE, LEAVE\_REQUEST, LEAVE\_QUOTA
+- **ตารางใน ER:** REPORT\_ISSUE (หมวด E) · อ่านจาก ATTENDANCE, LEAVE\_REQUEST, LEAVE\_QUOTA และเกณฑ์คะแนนใน SYSTEM\_SETTING
 
 ### Feature 14 · ตั้งค่าระบบและประวัติระบบ (System Settings & System History) · SYS
 
@@ -225,6 +225,8 @@
 | upcoming\_alert\_days | int | แจ้งเตือนวันหยุด วันเกิด และวันลาที่ใกล้ถึงบนหน้าที่มีปฏิทินล่วงหน้ากี่วัน (Feature 9 ปฏิทินรวม) · 0–60 · 0 = เฉพาะวันนี้ · seed 7 **(เพิ่ม 14 ธ.ค. ทีมตกลง)** | 7 |
 | internship\_days | smallint | จำนวนวันฝึกงานของนักศึกษาฝึกงาน นับเป็นจำนวนวันแบบเดียวกับทดลองงาน (วันเริ่มเป็นวันที่ 1) · 1–365 · seed 120 · NULL = ยังไม่ตั้ง เพิ่มหรือแปลงเป็นนักศึกษาฝึกงานไม่ได้ **(เพิ่ม 21 ธ.ค. ผู้ใช้สั่ง แทน internship\_months เดิม)** | 120 |
 | internship\_alert\_days | smallint | แจ้งเตือน HR ก่อนครบฝึกงานกี่วัน · น้อยกว่า internship\_days · seed 20 **(เพิ่ม 21 ธ.ค.)** | 20 |
+| performance\_weight\_on\_time, performance\_weight\_presence, performance\_weight\_punch | smallint NULL | น้ำหนักคะแนน Performance (ตรงเวลา · มาทำงานครบ · ลงเวลาครบ) 0–100 รวมกันต้องเท่ากับ 100 · NULL = ไม่คำนวณคะแนน · seed 50 / 30 / 20 **(เพิ่ม 28 ธ.ค.)** | 50 |
+| performance\_level\_excellent, performance\_level\_good | numeric(4,1) NULL | คะแนนขั้นต่ำของระดับดีเยี่ยมและดี ต่ำกว่าระดับดี = ควรติดตาม · seed 98 / 95 **(เพิ่ม 28 ธ.ค.)** | 98.0 |
 
 ค่าทดลองงานมีผลกับรอบที่เริ่มหลังบันทึก รอบที่เริ่มไปแล้วใช้จำนวนวันที่เก็บไว้ใน PROBATION.days
 
@@ -769,9 +771,9 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 | sent\_at | timestamp | เวลาส่งสำเร็จ · NULL ได้ | 2027-05-10 08:00 |
 | channel | varchar | ช่องทางที่ส่ง · email / slack (พัก line ไว้ก่อน) · DEFAULT email | email |
 
-#### REPORT\_TEMPLATE · หมวด E **(เพิ่ม 3 ธ.ค.)**
+#### REPORT\_TEMPLATE · หมวด E **(เพิ่ม 3 ธ.ค. · ไม่ได้สร้างตาราง 28 ธ.ค.)**
 
-*template รายงานรายเดือนที่สร้างไว้ก่อน ระบบนำข้อมูลรายเดือนไปกรอกลง template (แทนการสรุปด้วย AI)*
+*ไม่ใช้แล้ว: ผู้ใช้อนุมัติ template เดียวที่อยู่ในหน้าเว็บและส่งออกเป็น PDF จึงไม่มีไฟล์ Excel template ให้เก็บ (ตารางด้านล่างเป็นแบบเดิม)*
 
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
@@ -784,17 +786,19 @@ EMPLOYEE\_ORG และ EMPLOYMENT ยังเก็บเฉพาะข้อ
 
 #### REPORT\_ISSUE · หมวด E **(เพิ่ม 3 ธ.ค.)**
 
-*ประวัติการออกรายงานแต่ละเดือน ใช้แสดงสถานะการออกรายงาน*
+*ประวัติการออกรายงาน 1 แถวต่อการส่งออก 1 ครั้ง ออกซ้ำได้ ไม่เก็บไฟล์ PDF (สร้างตารางจริง 28 ธ.ค.)*
 
 | Column / Field | Type | Constraint / Notes | Example |
 | --- | --- | --- | --- |
-| issue\_id | int | PRIMARY KEY | 12 |
+| id | bigint | PRIMARY KEY | 12 |
 | company\_id | int | FK → COMPANY | 1 |
-| template\_id | int | FK → REPORT\_TEMPLATE | 1 |
-| period | varchar | เดือนของรายงาน YYYY-MM · UNIQUE คู่กับ company\_id + template\_id | 2027-03 |
-| issued\_by | int | FK → USER\_ACCOUNT · ผู้ออกรายงาน | 3 |
-| file\_path | varchar | ไฟล์ที่สร้างแล้ว · จำกัดสิทธิ์ดู | reports/2027-03\_attendance.xlsx |
-| issued\_at | timestamp | ออกได้เมื่อคำขอทั้งเดือนอนุมัติครบ · DEFAULT now() | 2027-04-01 10:00 |
+| team\_id | int | FK → TEAM · NULL = ทุกทีม หรือทีมถูกลบแล้ว | |
+| month | char(7) | เดือนของรายงาน YYYY-MM · ไม่ UNIQUE | 2027-03 |
+| sections | json | ชุดข้อมูลที่เลือก (22 ชุด) | \["summary","people"\] |
+| employee\_ids | json NULL | พนักงานที่เลือกในชุด Performance รายบุคคล · NULL = ทุกคน หรือไม่ได้เลือกชุดนี้ | \[5,8\] |
+| is\_draft | boolean | ออกขณะมีคำขอค้างหรือเดือนยังไม่สิ้นสุด | false |
+| issued\_by | int | FK → USER\_ACCOUNT · ผู้ออกรายงาน · NULL เมื่อบัญชีถูกลบ | 3 |
+| issued\_at | timestamp | เวลาที่กดส่งออก | 2027-04-01 10:00 |
 
 ### หมวด F · กระดานข้อเสนอแนะ (3 ตาราง · เพิ่ม 17 ธ.ค. · FEEDBACK\_POST\_READ เพิ่ม 21 ธ.ค.)
 
@@ -929,6 +933,7 @@ Site map มี 2 รูป รูปแรกเป็นโครงสร้�
 - เพิ่ม (25 ธ.ค.): ผู้ใช้สั่งให้ผู้ยื่นแก้คำขอของตนเองได้ก่อนอนุมัติขั้นแรก และแนบรูปในคำขอออกก่อนเวลาได้ LEAVE\_REQUEST, TIME\_CORRECTION และ EARLY\_LEAVE\_REQUEST เพิ่ม `edited_at` · ATTACHMENT เพิ่ม `early_leave_request_id` (ไม่มีตารางใหม่) · migration `2026_12_25_100000_add_request_edit_and_early_leave_attachment` (test-plan RE, LE)
 - เพิ่ม (25 ธ.ค.): ผู้ใช้สั่งให้ Super admin ตั้งผู้อนุมัติและลำดับขั้นของคำขอแต่ละประเภทได้ เพิ่มตาราง APPROVAL\_FLOW ในหมวด D (รวมเป็น 44 ตาราง) · LEAVE\_REQUEST, TIME\_CORRECTION, EARLY\_LEAVE\_REQUEST, ASSET\_REQUEST และ RESIGNATION\_REQUEST เพิ่ม `step_approvals` · ตอบข้อ B4 เฉพาะผู้อนุมัติคำขอ (ADR-0009) · migration `2026_12_25_110000_create_approval_flows_table` (test-plan AF1–AF12)
 - เพิ่ม (25 ธ.ค.): ผู้ใช้สั่งให้ปิดไม่ส่งแจ้งเตือนให้บางคนได้แยกตามเหตุการณ์ NOTIFICATION\_SETTING เพิ่ม `excluded_user_ids` (json NULL · ไม่มีตารางใหม่) · migration `2026_12_25_120000_add_excluded_user_ids_to_notification_settings` (ADR-0008 · test-plan NT16–NT20)
+- เพิ่ม (28 ธ.ค.): ผู้ใช้สั่งทำ Feature 13 รายงานรายเดือนแบบ PDF สร้างตาราง REPORT\_ISSUE เก็บประวัติทุกครั้งที่ส่งออก (ไม่ UNIQUE ไม่เก็บไฟล์) และยกเลิก REPORT\_TEMPLATE (เหลือ 43 ตาราง) · SYSTEM\_SETTING เพิ่ม `performance_*` 5 คอลัมน์ · migration `2026_12_28_100000_add_performance_rules_to_system_settings` (เติมค่าจาก `SettingsSeeder` ให้บริษัทเดิม) และ `2026_12_28_110000_create_report_issues_table` และ `2026_12_28_120000_add_employee_ids_to_report_issues` (test-plan MR1–MR19)
 - เพิ่ม (25 ธ.ค.): ต่อช่องที่หน้าจอมีอยู่แล้วให้ครบ ASSET เพิ่ม `serial_number` (varchar 100 NULL · test-plan SN1–SN2) และ EMPLOYEE\_PROFILE เพิ่ม `university_name` (varchar 150 NULL · test-plan UN1) · ATTACHMENT เก็บได้สูงสุด 5 แถวต่อคำขอโดยไม่เปลี่ยน schema (test-plan MF1–MF8) · ไม่มีตารางใหม่ · migration `2026_12_25_130000_add_serial_number_to_assets` และ `2026_12_25_130100_add_university_name_to_employee_profiles`
 
 ภาพรายหมวด A–E ในเอกสารต้นฉบับอัปเดตเป็น 32 ตารางแล้ว (3 ธ.ค.) เหลือภาพรวมทั้งระบบที่ยังเป็นฉบับ 29 ตาราง
@@ -981,7 +986,7 @@ USER_ACCOUNT ใช้ตาราง `users` ของ Laravel โดยเพ�
 | A5 | SYSTEM_SETTING | settings แท็บ 1 | จำนวนครั้งแก้เหตุผลใบลา | เพิ่ม `reason_edit_limit` (1) · ส่วนจำนวนวันทดลองงานและวันแจ้งเตือน ทีมตกลงแล้ว 9 ธ.ค. และย้ายไปตาราง SYSTEM_SETTING ด้านบน |
 | A6 (ทำแล้ว 8 ธ.ค.) | HOLIDAY | holidays | คอลัมน์ "ประเภท" และ "แหล่งข้อมูล" | รับใน ADR-0007: `type` (public / substitute / company) และ `source` (google / manual แทน import เพราะแหล่งนำเข้าคือ feed ของ Google) |
 | A9 (ทำแล้ว 8 ธ.ค.) | AUDIT_LOG | audit-log, accounts, attendance | ปุ่ม "ดู Diff ก่อน–หลัง", คอลัมน์บริษัท, เหตุผลการแต่งตั้ง role และเหตุผลยกเว้นสาย | เพิ่ม `old_values`, `new_values` (json), `company_id`, `reason` · ข้อนี้ตอบหัวข้อ ก. ข้อ 1 ว่าต้องเก็บค่าก่อนและหลังแก้ |
-| A10 | REPORT_TEMPLATE | reports | ขอบเขต "ใช้ร่วมกันทั้ง 2 บริษัท" และคอลัมน์สถานะ | `company_id` NULL ได้ (NULL = ใช้ทั้ง 2 บริษัท) · ใช้ `is_active` เป็นสถานะ |
+| A10 (ไม่ต้องทำ 28 ธ.ค.: ใช้ template เดียวในหน้าเว็บ ไม่มีตารางนี้) | REPORT_TEMPLATE | reports | ขอบเขต "ใช้ร่วมกันทั้ง 2 บริษัท" และคอลัมน์สถานะ | `company_id` NULL ได้ (NULL = ใช้ทั้ง 2 บริษัท) · ใช้ `is_active` เป็นสถานะ |
 | A11 | USER_ACCOUNT | employees ขั้นที่ 2 | อีเมลบริษัทต้องเป็น `@yesweb.com` | ตรวจโดเมนอีเมลตอนสร้างบัญชี โดยอ่านโดเมนจากการตั้งค่า (ไม่ hard-code) ข้อนี้ตอบเรื่องโดเมนอีเมลที่ค้างอยู่ |
 | A13 | LEAVE_TYPE | settings แท็บ 2 | ~~Feature 6 ต้องรู้ว่าประเภทใดต้องทำงานครบ 1 ปีก่อนได้สิทธิ์ (พักร้อน)~~ **ไม่ต้องทำแล้ว (18 ธ.ค. 2569):** ผู้ดูแลโครงการยกเลิกเงื่อนไขครบ 1 ปี พักร้อนได้ทันทีเมื่อผ่านทดลองงาน | ~~เพิ่ม `min_service_months`~~ ไม่ต้องเพิ่มคอลัมน์ |
 

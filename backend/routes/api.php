@@ -39,6 +39,7 @@ use App\Http\Controllers\Api\V1\Organization\TeamController;
 use App\Http\Controllers\Api\V1\PatchNotes\PatchNoteController;
 use App\Http\Controllers\Api\V1\Probation\InternshipController;
 use App\Http\Controllers\Api\V1\Probation\ProbationController;
+use App\Http\Controllers\Api\V1\Reports\MonthlyReportController;
 use App\Http\Controllers\Api\V1\Settings\ApprovalFlowController;
 use App\Http\Controllers\Api\V1\Settings\LeaveTypeController;
 use App\Http\Controllers\Api\V1\Settings\SystemSettingController;
@@ -381,6 +382,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Feature 12 · Dashboard มุมมองผู้ดูแล: SA ทั้ง 2 บริษัท · ADMIN, HR บริษัทตน · LEAD ทีมตน (ผ่าน Employee::visibleTo)
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD', DevTimeTravel::class])->group(function () {
         Route::get('/dashboard/admin', [DashboardController::class, 'admin'])->name('dashboard.admin');
+    });
+
+    // Feature 13 · รายงานรายเดือน: HR, Admin (บริษัทตน ตรวจใน controller) และ Super admin (28 ธ.ค. 2569 · test-plan MR1–MR18)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->prefix('reports/monthly')->name('reports.monthly.')->group(function () {
+        Route::get('/', [MonthlyReportController::class, 'show'])->name('show');
+        Route::post('/issues', [MonthlyReportController::class, 'issue'])->middleware('throttle:20,1')->name('issue');
     });
 
     // Feature 14 · ตั้งค่าระบบและประวัติระบบ: Super admin เท่านั้น

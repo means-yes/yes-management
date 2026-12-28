@@ -43,6 +43,12 @@ class SettingsSeeder extends Seeder
         'late_grace_seconds' => 59,
         // หน้าลงเวลาเริ่มแจ้งเตือน Wi-Fi ตั้งแต่ 07:00 ถึงเวลาเข้างาน (ผู้ใช้สั่ง 24 ธ.ค. 2569)
         'wifi_alert_from' => '07:00:00',
+        // Feature 13 · คะแนน Performance ในรายงานรายเดือน: ตรงเวลา 50 มาทำงานครบ 30 ลงเวลาครบ 20 · ดีเยี่ยมตั้งแต่ 98 ดีตั้งแต่ 95 (ผู้ใช้กำหนด 28 ธ.ค. 2569)
+        'performance_weight_on_time' => 50,
+        'performance_weight_presence' => 30,
+        'performance_weight_punch' => 20,
+        'performance_level_excellent' => 98,
+        'performance_level_good' => 95,
     ];
 
     /**
