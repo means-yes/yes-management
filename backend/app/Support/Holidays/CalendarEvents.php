@@ -137,7 +137,7 @@ class CalendarEvents
     {
         // holiday_date เป็นคอลัมน์ DATE จึงเทียบตรง ไม่ครอบด้วย DATE() เพื่อให้ใช้ index ได้
         return Holiday::query()
-            ->where('calendar_id', $calendarId)
+            ->ofCalendarSeries($calendarId)
             ->whereBetween('holiday_date', [$from->toDateString(), $to->toDateString()])
             ->get()
             ->map(fn (Holiday $h) => [
@@ -236,10 +236,14 @@ class CalendarEvents
         // วันหยุดของทุกปฏิทินที่เกี่ยวข้องใน query เดียว แทนการ query ทีละใบลา (N+1) · ผลเท่ากับ LeaveService::holidays
         $calendarIds = $leaves->map(fn (LeaveRequest $l) => $l->employee->employment?->calendar_id)->filter()->unique()->values();
         $holidaysByCalendar = $calendarIds->isEmpty() ? collect() : Holiday::query()
-            ->whereIn('calendar_id', $calendarIds)
+            // ปฏิทินชุดเดียวกันทุกปี แบบเดียวกับ Holiday::scopeOfCalendarSeries
+            ->join('holiday_calendars as series', 'series.id', '=', 'holidays.calendar_id')
+            ->join('holiday_calendars as own', fn ($join) => $join
+                ->on('own.company_id', '=', 'series.company_id')->on('own.name', '=', 'series.name'))
+            ->whereIn('own.id', $calendarIds)
             ->whereBetween('holiday_date', [$from->toDateString(), $to->toDateString()])
-            ->get(['calendar_id', 'holiday_date'])
-            ->groupBy('calendar_id')
+            ->get(['own.id as own_calendar_id', 'holiday_date'])
+            ->groupBy('own_calendar_id')
             ->map(fn (Collection $rows) => $rows->mapWithKeys(fn (Holiday $h) => [$h->holiday_date->toDateString() => true])->all());
 
         return $leaves

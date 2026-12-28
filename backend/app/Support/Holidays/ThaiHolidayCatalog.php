@@ -12,13 +12,16 @@ use App\Models\ThaiHoliday;
  */
 class ThaiHolidayCatalog
 {
-    public const SUBSTITUTE_PREFIX = 'วันหยุดชดเชย';
+    /** feed ใช้ทั้งสองแบบ เช่น "ชดเชยวันรัฐธรรมนูญ" ของปี 2022, 2023 และ 2028 */
+    public const SUBSTITUTE_PREFIXES = ['วันหยุดชดเชย', 'ชดเชย'];
 
     /** @return array{0: string, 1: bool} [ชื่อวันหลัก, เป็นวันหยุดชดเชยหรือไม่] */
     public static function baseName(string $name): array
     {
-        if (str_starts_with($name, self::SUBSTITUTE_PREFIX)) {
-            return [trim(substr($name, strlen(self::SUBSTITUTE_PREFIX))), true];
+        foreach (self::SUBSTITUTE_PREFIXES as $prefix) {
+            if (str_starts_with($name, $prefix)) {
+                return [trim(substr($name, strlen($prefix))), true];
+            }
         }
 
         return [$name, false];
@@ -32,6 +35,9 @@ class ThaiHolidayCatalog
      */
     public static function sync(array $events): array
     {
+        // ชื่อวันชดเชยที่เคยถูกเก็บเป็นวันหลักก่อนรู้จักคำนำหน้า "ชดเชย" (แก้ 28 ธ.ค. 2569)
+        ThaiHoliday::where('name', 'like', 'ชดเชย%')->delete();
+
         $catalog = [];
         foreach ($events as $event) {
             [$base, $isSubstitute] = self::baseName($event['name']);

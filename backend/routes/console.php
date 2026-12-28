@@ -27,7 +27,8 @@ Artisan::command('holidays:rollover', function (CalendarRollover $rollover) {
 })->purpose('เปิดใช้ปฏิทินวันหยุดปีใหม่ เก็บปีก่อน และย้ายพนักงานไปปฏิทินปีใหม่');
 
 Schedule::command('holidays:prepare-next-year')->dailyAt('02:00')->when(fn () => now()->month === 12);
-Schedule::command('holidays:rollover')->yearlyOn(1, 1, '00:05');
+// ตรวจทุกชั่วโมง ไม่ใช่เฉพาะ 1 ม.ค. 00:05 เพื่อให้ขึ้นปีใหม่ได้แม้เซิร์ฟเวอร์หยุดหรือดึงวันหยุดไม่ได้ในเวลานั้น · ปกติไม่มีงานค้างจึงไม่ทำอะไร
+Schedule::command('holidays:rollover')->hourlyAt(5)->withoutOverlapping(30);
 
 // Feature 8 · ทดลองงาน: แจ้ง HR เมื่อถึงวันแจ้งเตือน (อีเมลส่งผ่าน queue ต้องรัน queue:listen)
 Artisan::command('probation:send-alerts', function () {

@@ -104,7 +104,7 @@ class AttendanceRecorder
 
         return $calendarId === null
             ? null
-            : Holiday::where('calendar_id', $calendarId)->whereDate('holiday_date', $date->toDateString())->first();
+            : Holiday::ofCalendarSeries($calendarId)->whereDate('holiday_date', $date->toDateString())->first();
     }
 
     /** วันหยุดและเสาร์-อาทิตย์ปิดระบบ check in และ check out การลงเวลาของวันหยุดไม่มีผลในระบบ (test-plan L8, L22) */

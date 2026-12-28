@@ -71,7 +71,7 @@ class DashboardController extends Controller
 
         $calendarId = $employee->employment?->calendar_id;
         $nextHoliday = $calendarId === null ? null
-            : DashboardData::nextHoliday(fn (Builder $q) => $q->where('calendar_id', $calendarId), $now);
+            : DashboardData::nextHoliday(fn (Builder $q) => $q->ofCalendarSeries($calendarId), $now);
 
         // วันเกิดเฉพาะคนในทีมที่สังกัดและทีมที่เป็นหัวหน้า ทุก role (ผู้ใช้สั่ง 28 ธ.ค. 2569 · test-plan UE2)
         $teamIds = LeaveService::teamIdsOf($employee);
