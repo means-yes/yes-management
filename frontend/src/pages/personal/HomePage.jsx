@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { internLeavesApi } from '../../api/approvals.js'
 import { getPersonalDashboard, mapDashboardError } from '../../api/dashboard.js'
 import { listCompanyHolidays, listMyLeaves, listTeamLeaves } from '../../api/leaves.js'
@@ -192,6 +192,7 @@ function PersonalActionIcon({ type, variant }) {
 export default function HomePage() {
   const { user, role } = useAuth()
   const { t } = useLang()
+  const navigate = useNavigate()
   const isLead = role === ROLES.LEAD
 
   const [dashboard, setDashboard] = useState(null)
@@ -426,6 +427,7 @@ export default function HomePage() {
           myLeaves={calendar.myLeaves}
           teamLeaves={calendar.teamLeaves}
           holidays={calendar.holidays}
+          onSelectDate={(isoDate) => navigate('/leave#leave-request', { state: { leaveDate: isoDate } })}
           showUpcomingHolidays={false}
         />
       )}

@@ -823,6 +823,11 @@
   cursor: default;
 }
 
+/* ปลายทางเมื่อเลือกวันจากปฏิทิน เผื่อระยะไม่ให้แถบด้านบนของมือถือบังหัวข้อฟอร์ม */
+#leave-request {
+  scroll-margin-top: 72px;
+}
+
 .lq-cal-cell:not(:disabled):hover {
   border-color: var(--color-secondary-2-border-strong);
   box-shadow: var(--shadow-sm);
