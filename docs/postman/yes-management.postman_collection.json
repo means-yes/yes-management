@@ -11344,6 +11344,12 @@
                   "key": "month",
                   "value": "3",
                   "description": "ไม่บังคับ 1–12 ค่าเริ่มต้นเดือนปัจจุบัน"
+                },
+                {
+                  "key": "scope",
+                  "value": "year",
+                  "description": "ไม่บังคับ month (ค่าเริ่มต้น) | year = ทั้งปี month ไม่มีผล (ปฏิทินหน้าใบลา)",
+                  "disabled": true
                 }
               ]
             },
