@@ -446,4 +446,27 @@ class LeaveRequestTest extends EmployeeTestCase
             ->assertJsonStructure(['data' => [['employee_label']]])
             ->assertJsonMissingPath('data.0.reason');
     }
+
+    /** Q22: HR และ Admin เห็นใบลาทั้งบริษัทของตน Super admin เห็นทุกบริษัท (25 ธ.ค. 2569) */
+    public function test_q22_hr_and_above_see_company_wide_leaves(): void
+    {
+        $this->assignOrg('hr', ['team_id' => null]);
+        $this->submit('emp', ['leave_type_id' => $this->types['ลากิจ'], 'start_date' => '2027-03-02'])->assertCreated();
+        LeaveRequest::create([
+            'employee_id' => $this->employeeId('empB'), 'leave_type_id' => $this->types['ลากิจ'], 'period' => 'full',
+            'start_date' => '2027-03-03', 'end_date' => '2027-03-03', 'total_days' => 1, 'reason' => 'ธุระส่วนตัว', 'status' => LeaveRequest::PENDING,
+        ]);
+        $rows = fn (string $key) => collect($this->as($key)->getJson('/api/v1/team/leaves?year=2027&month=3')->assertOk()->json('data'));
+
+        foreach (['hr', 'admin'] as $key) {
+            $this->assertSame([$this->employeeId('emp')], $rows($key)->pluck('employee_id')->all(), $key);
+        }
+        $this->assertSame([$this->employeeId('emp'), $this->employeeId('empB')], $rows('sa')->pluck('employee_id')->all());
+
+        // ได้รายละเอียดแต่ไม่มีเหตุผล · คนนอกทีมไม่นับเป็นเพื่อนร่วมทีม ฟอร์มจึงไม่เตือนลาซ้อน
+        $row = $rows('hr')->first();
+        $this->assertSame(['ลากิจ', 'pending', false], [$row['leave_type_name'], $row['status'], $row['is_teammate']]);
+        $this->assertArrayNotHasKey('reason', $row);
+        $this->assertTrue($rows('lead')->first()['is_teammate']);
+    }
 }

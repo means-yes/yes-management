@@ -22,10 +22,12 @@ class CalendarEventController extends Controller
 
     public function mine(Request $request): array
     {
-        [$year, $month] = $this->period($request);
+        // scope=year ใช้กับปฏิทินหน้าใบลา ซึ่งเลื่อนดูได้ทุกเดือน (25 ธ.ค. 2569 · CAL13)
+        [$year, $month] = $this->period($request, ['scope' => ['nullable', 'in:month,year']]);
+        [$from, $to] = $this->range($request, $year, $month);
         /** @var User $user */
         $user = $request->user();
-        $result = CalendarEvents::forEmployee($user->employee, $year, $month, now());
+        $result = CalendarEvents::forEmployee($user->employee, $from, $to, now());
 
         return [
             'data' => $result['events'],
@@ -41,9 +43,7 @@ class CalendarEventController extends Controller
             // year = ทั้งปี (ปฏิทินย่อ 12 เดือนและมุมมองเดือนใช้ข้อมูลชุดเดียวกัน) · ค่าเริ่มต้น month
             'scope' => ['nullable', 'in:month,year'],
         ]);
-        $wholeYear = $request->input('scope') === 'year';
-        $from = $wholeYear ? Carbon::create($year, 1, 1)->startOfDay() : Carbon::create($year, $month, 1)->startOfDay();
-        $to = $wholeYear ? Carbon::create($year, 12, 31)->startOfDay() : $from->copy()->endOfMonth()->startOfDay();
+        [$from, $to] = $this->range($request, $year, $month);
         /** @var User $user */
         $user = $request->user();
 
@@ -56,8 +56,19 @@ class CalendarEventController extends Controller
 
         return [
             'data' => $result['events'],
-            'meta' => $this->meta($year, $month, $result) + ['company_id' => $company->id, 'scope' => $wholeYear ? 'year' : 'month'],
+            'meta' => $this->meta($year, $month, $result) + ['company_id' => $company->id, 'scope' => $request->input('scope') === 'year' ? 'year' : 'month'],
         ];
+    }
+
+    /** @return array{0: Carbon, 1: Carbon} */
+    private function range(Request $request, int $year, int $month): array
+    {
+        if ($request->input('scope') === 'year') {
+            return [Carbon::create($year, 1, 1)->startOfDay(), Carbon::create($year, 12, 31)->startOfDay()];
+        }
+        $from = Carbon::create($year, $month, 1)->startOfDay();
+
+        return [$from, $from->copy()->endOfMonth()->startOfDay()];
     }
 
     /** @return array{0: int, 1: int} */
