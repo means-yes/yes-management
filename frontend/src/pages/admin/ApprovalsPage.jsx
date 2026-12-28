@@ -45,12 +45,12 @@ const DETAIL_PANELS = {
   early_leave: EarlyLeaveApprovalsPanel,
   resignation: ResignationApprovalsPanel,
 }
-const TYPE_VARIANTS = {
-  leave: 'warning',
-  time_correction: 'info',
-  early_leave: 'teal',
-  asset: 'brown',
-  resignation: 'pink',
+const TYPE_TONES = {
+  leave: 'leave',
+  time_correction: 'time',
+  early_leave: 'early',
+  asset: 'asset',
+  resignation: 'resign',
 }
 const STATUS_VARIANTS = {
   pending: 'neutral',
@@ -162,7 +162,7 @@ export default function ApprovalsPage() {
   // หน้าแรกส่วนตัวส่ง state.tab มาเพื่อเปิดแท็บของประเภทที่กด (23 ธ.ค. 2569)
   const requestedTab = useLocation().state?.tab
   const [selectedTab, setActiveTab] = useState(
-    TYPE_VARIANTS[requestedTab] || requestedTab === 'intern_leave' ? requestedTab : 'all',
+    TYPE_TONES[requestedTab] || requestedTab === 'intern_leave' ? requestedTab : 'all',
   )
   const [filters, setFilters] = useState({
     type: requestedTab === 'leave' || requestedTab === 'time_correction' ? requestedTab : '',
@@ -801,11 +801,7 @@ export default function ApprovalsPage() {
       key: 'type',
       label: t('approvals.colType'),
       render: (r) => (
-        <StatusBadge
-          variant={TYPE_VARIANTS[r.type] || 'neutral'}
-          showDot={false}
-          label={typeLabel(r.type)}
-        />
+        <span className={`status-badge apr-type apr-type--${TYPE_TONES[r.type] || 'other'}`}>{typeLabel(r.type)}</span>
       ),
     },
     {
@@ -922,6 +918,7 @@ export default function ApprovalsPage() {
     {
       key: 'status',
       label: t('approvals.colStatus'),
+      className: 'apr-col-status',
       // แสดงขั้นที่รออยู่ใต้สถานะ เพราะ Super admin ตัดสินได้เฉพาะขั้นที่ตนเป็นผู้อนุมัติ
       render: (r) =>
         r.is_open && showsApprovalStep(r.approval, r.employee.is_own) ? (
@@ -1543,11 +1540,17 @@ export default function ApprovalsPage() {
                 </section>
 
                 {isOwn && detail.is_open && (
-                  <div className="att-toast att-toast--warning" role="note">
+                  <div className="apr-own-notice" role="note">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9.5" />
+                      <line x1="12" y1="11" x2="12" y2="16" />
+                      <circle cx="12" cy="7.75" r="1" fill="currentColor" stroke="none" />
+                    </svg>
                     {t('approvals.ownNotice')}
                   </div>
                 )}
 
+                {(canDecide || canReject) && (
                 <div className="apr-modal__foot">
                   {canDecide && (
                     <button
@@ -1577,6 +1580,7 @@ export default function ApprovalsPage() {
                     </button>
                   )}
                 </div>
+                )}
               </div>
             )}
           </div>

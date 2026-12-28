@@ -365,10 +365,16 @@ function adminActionText(item, t) {
   const p = item.params
   if (!p) return null
   switch (item.id) {
-    case 'pending-approvals':
+    case 'pending-leaves':
       return {
-        title: t('dashboard.actions.pendingApprovalsTitle'),
-        subtitle: t('dashboard.actions.pendingApprovalsSub', { leaves: p.leaves, corrections: p.corrections }),
+        title: t('dashboard.actions.pendingLeavesTitle'),
+        subtitle: t('dashboard.actions.pendingRequestsSub'),
+        countLabel: t('dashboard.actions.requestsCount', { count: item.count }),
+      }
+    case 'pending-time-corrections':
+      return {
+        title: t('dashboard.actions.pendingTimeCorrectionsTitle'),
+        subtitle: t('dashboard.actions.pendingRequestsSub'),
         countLabel: t('dashboard.actions.requestsCount', { count: item.count }),
       }
     case 'probation-due':
@@ -653,10 +659,18 @@ function TeamFilter({ value, options, onChange, label, allLabel }) {
   )
 }
 
+/** รายการที่เป็นคำขอใช้สีตามประเภทเดียวกับหน้ารออนุมัติ · รายการอื่นใช้สีตามความเร่งด่วนเดิม (ผู้ใช้สั่ง 28 ธ.ค. 2569) */
+const ACTION_TONES = {
+  'pending-leaves': 'leave',
+  'pending-time-corrections': 'time',
+  'pending-asset-requests': 'asset',
+  'pending-resignations': 'resign',
+}
+
 function ActionItemIcon({ id }) {
-  if (id === 'approvals') {
+  if (id === 'pending-leaves') {
     return (
-      <span className="dash-action-item__icon dash-action-item__icon--danger" aria-hidden="true">
+      <span className="dash-action-item__icon" aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="4" width="18" height="18" rx="2" />
           <line x1="16" y1="2" x2="16" y2="6" />
@@ -666,9 +680,9 @@ function ActionItemIcon({ id }) {
       </span>
     )
   }
-  if (id === 'assets') {
+  if (id === 'pending-asset-requests') {
     return (
-      <span className="dash-action-item__icon dash-action-item__icon--warning" aria-hidden="true">
+      <span className="dash-action-item__icon" aria-hidden="true">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
           <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
@@ -688,7 +702,7 @@ function ActionItemIcon({ id }) {
     )
   }
   return (
-    <span className="dash-action-item__icon dash-action-item__icon--warning" aria-hidden="true">
+    <span className={`dash-action-item__icon ${ACTION_TONES[id] ? '' : 'dash-action-item__icon--warning'}`} aria-hidden="true">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="10" />
         <polyline points="12 6 12 12 16 14" />
@@ -1174,14 +1188,20 @@ export default function DashboardPage() {
           <div className="dash-action-grid">
             {actionCenter.map((item) => {
               const localized = adminActionText(item, t)
+              const tone = ACTION_TONES[item.id]
+              const countLabel = localized ? localized.countLabel : item.count_label
               return (
-                <Link key={item.id} to={item.to} className="dash-action-item">
+                <Link key={item.id} to={item.to} className={`dash-action-item ${tone ? `dash-action-item--${tone}` : ''}`}>
                   <div className="dash-action-item__top">
                     <ActionItemIcon id={item.id} />
-                    <StatusBadge
-                      variant={item.variant}
-                      label={localized ? localized.countLabel : item.count_label}
-                    />
+                    {tone ? (
+                      <span className="status-badge dash-action-item__count">
+                        <span className="status-badge__dot" aria-hidden="true" />
+                        {countLabel}
+                      </span>
+                    ) : (
+                      <StatusBadge variant={item.variant} label={countLabel} />
+                    )}
                   </div>
                   <div className="dash-action-item__title">{localized ? localized.title : item.title}</div>
                 </Link>
@@ -1301,7 +1321,7 @@ export default function DashboardPage() {
               onClick={() => toggleKpiFilter(card.key)}
             >
               <span className="dash-kpi-card__label">{card.label}</span>
-              <span className={`dash-kpi-card__val dash-text--${card.tone}`}>{card.value}</span>
+              <span className="dash-kpi-card__val">{card.value}</span>
               <span className="dash-kpi-card__sub">{card.sub}</span>
             </button>
           )

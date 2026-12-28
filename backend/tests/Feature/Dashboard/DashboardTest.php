@@ -548,11 +548,14 @@ class DashboardTest extends EmployeeTestCase
         TimeCorrection::create(['attendance_id' => $attendance->id, 'new_check_in' => '2027-03-09 09:25:00', 'reason' => '[ลืม] ทดสอบ', 'status' => TimeCorrection::PENDING]);
 
         $this->as('sa')->getJson('/api/v1/dashboard/admin')->assertOk()
-            ->assertJsonPath('data.action_center.0.id', 'pending-approvals')
-            ->assertJsonPath('data.action_center.0.count', 2);
+            ->assertJsonPath('data.action_center.0.id', 'pending-leaves')
+            ->assertJsonPath('data.action_center.0.count', 1)
+            ->assertJsonPath('data.action_center.1.id', 'pending-time-corrections')
+            ->assertJsonPath('data.action_center.1.count', 1);
 
         $ids = collect($this->as('hr')->getJson('/api/v1/dashboard/admin')->json('data.action_center'))->pluck('id');
-        $this->assertNotContains('pending-approvals', $ids);
+        $this->assertNotContains('pending-leaves', $ids);
+        $this->assertNotContains('pending-time-corrections', $ids);
     }
 
     // ---------- ดูวันย้อนหลังและหลายบริษัท ----------

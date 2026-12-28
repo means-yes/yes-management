@@ -138,6 +138,7 @@ export default function ResignationApprovalsPanel({ request = null, onClose, onC
       {
         key: 'status',
         label: t('attendance.statusLabel'),
+        className: 'apr-col-status',
         render: (row) => (
           <div className="att-cell">
             <span>{renderStatus(row)}</span>
