@@ -21,6 +21,11 @@ export function updateHolidayCalendar(id, payload) {
   return api.put(`/v1/holiday-calendars/${id}`, payload)
 }
 
+/** ให้พนักงานทุกคนของบริษัทใช้ปฏิทินฉบับนี้ (เฉพาะปีปัจจุบัน) */
+export function applyCalendarToCompany(id) {
+  return api.post(`/v1/holiday-calendars/${id}/use-for-company`)
+}
+
 export function deleteHolidayCalendar(id) {
   return api.delete(`/v1/holiday-calendars/${id}`)
 }
@@ -53,7 +58,7 @@ export function updateThaiHolidayPreferences(companyId, observedIds) {
   return api.put(`/v1/thai-holidays/preferences${companyId ? `?company_id=${companyId}` : ''}`, { observed_ids: observedIds })
 }
 
-/** นำเข้าวันหยุดจากไฟล์แม่แบบ Excel (.xlsx / .xls / .csv) */
+/** นำเข้าวันหยุดจากไฟล์ · .xlsx / .xls / .csv เพิ่มทุกวันของปีนั้นในไฟล์ · .ics เลือกตามวันสำคัญที่บริษัทหยุด */
 export function importThaiHolidaysFile(calendarId, file) {
   const body = new FormData()
   body.append('file', file)

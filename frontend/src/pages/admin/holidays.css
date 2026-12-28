@@ -1,12 +1,180 @@
-.thai-holiday-option {
+/* หัวหน้าที่ใช้ร่วมกันทุกแท็บ: บริษัท ปี และปฏิทินที่เลือก (28 ธ.ค. 2569) */
+.hol-head {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.hol-head > .ui-select {
+  flex: 0 1 320px;
+  width: auto;
+}
+
+.hol-head > .ui-select:not(:first-child) {
+  flex-basis: 380px;
+}
+
+.hol-head__calendars {
+  align-items: center;
+}
+
+/* ช่องเลือกปฏิทินอยู่ชิดขวา ส่วนช่องเลือกบริษัทเป็นลูกตัวแรกเสมอ */
+.hol-head > .ui-select:not(:first-child),
+.hol-head__calendars {
+  margin-left: auto;
+}
+
+/* กรอบฟอร์มของหน้านี้ใช้พื้นและเส้นกรอบกลาง (ไม่กระทบหน้า Organization) */
+.hol-page .inline-form-box {
+  min-width: 0;
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-card);
+}
+
+.hol-page .inline-form-box__title {
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.hol-page .org-form-actions {
+  margin-top: 0;
+}
+
+/* แถบแท็บกับปุ่มวิธีใช้งาน (i) ที่ขอบขวา เส้นคั่นยาวใต้ทั้งสองส่วน */
+.hol-tabs-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.hol-tabs-head .tabs-bar {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.hol-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.hol-guide__heading {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.hol-guide ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: 20px;
+}
+
+/* เนื้อหาใน popup ของหน้านี้ */
+.hol-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.hol-import-file {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-color);
+}
+
+.hol-import-file__title {
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.hol-cal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.hol-manage-table {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .hol-manage-table td:not(:nth-child(2)) {
+    white-space: nowrap;
+  }
+}
+
+.hol-manage-table .row-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.hol-cal-grid__main,
+.hol-cal-grid__side {
+  min-width: 0;
+}
+
+.hol-cal-grid__hint {
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+}
+
+@media (max-width: 1279px) {
+  .hol-cal-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* จอใหญ่: รายการเหตุการณ์เลื่อนในแผง เพื่อให้แผงสูงใกล้เคียงกับปฏิทิน */
+@media (min-width: 1280px) {
+  .hol-cal-grid__side .hol-event-list {
+    max-height: 400px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 767px) {
+  .hol-head > .ui-select:not(:first-child),
+  .hol-head__calendars {
+    margin-left: 0;
+  }
+}
+
+.thai-holiday-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px 24px;
+}
+
+.thai-holiday-option {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
   gap: 8px;
   cursor: pointer;
 }
 
 .thai-holiday-option input {
-  margin-top: 3px;
+  margin: 3px 0 0;
 }
 
 /* ปฏิทินวันหยุด: มุมมองรายเดือนและทั้งปี */
@@ -14,10 +182,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
 }
 
 .hcal-toolbar {
@@ -148,24 +312,6 @@ button.att-hm-cell:hover {
   border-color: var(--color-secondary-2-border-strong);
 }
 
-.att-hm-cell--hol-public {
-  background: var(--color-danger-bg);
-  border-color: var(--color-danger-border);
-  color: var(--color-danger);
-}
-
-.att-hm-cell--hol-substitute {
-  background: var(--color-warning-bg);
-  border-color: var(--color-warning-border);
-  color: var(--color-warning);
-}
-
-.att-hm-cell--hol-company {
-  background: var(--color-secondary-2-soft);
-  border-color: var(--color-secondary-2-border);
-  color: var(--color-secondary-2);
-}
-
 .hol-hm-today {
   box-shadow: inset 0 0 0 2px var(--color-secondary-2);
 }
@@ -187,18 +333,6 @@ button.att-hm-cell:hover {
   margin-top: var(--space-2);
 }
 
-.hol-hm-dot--public {
-  background: var(--color-danger);
-}
-
-.hol-hm-dot--substitute {
-  background: var(--color-warning);
-}
-
-.hol-hm-dot--company {
-  background: var(--color-secondary-2);
-}
-
 .hol-hm-dot--today {
   background: var(--bg-card);
   box-shadow: inset 0 0 0 2px var(--color-secondary-2);
@@ -212,64 +346,6 @@ button.att-hm-cell:hover {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   background: var(--bg-card);
-}
-
-/* เลย์เอาต์ 2 คอลัมน์ใต้ตารางปฏิทิน (ซ้าย: ฟอร์มจัดการปฏิทินและตารางวันหยุด · ขวา: รายการวันหยุด/วันเกิด/วันลา + Legend) */
-.hol-lower-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-4);
-}
-
-.hol-lower-grid--single {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.hol-lower-grid__main,
-.hol-lower-grid__side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-/* ปรับกรอบ .inline-form-box เฉพาะหน้าปฏิทินวันหยุดให้เป็นสีพื้นกลางคลีน ๆ (ไม่กระทบหน้า Organization) */
-.hol-lower-grid .inline-form-box {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  padding: 16px 18px;
-}
-
-.hol-lower-grid .inline-form-box__title {
-  color: var(--text-primary);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-
-.hol-side-legend {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  background: var(--bg-card);
-}
-
-.hol-side-legend .hol-hm-legend {
-  margin-top: 0;
-}
-
-.hol-side-legend__hint {
-  font-size: var(--text-xs);
-}
-
-@media (max-width: 1024px) {
-  .hol-lower-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .hol-bday-box__head {
@@ -293,15 +369,14 @@ button.att-hm-cell:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.hol-event-tabs {
-  gap: 6px;
+.hol-bday-box__title {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-.hol-event-tab__count {
-  margin-left: 4px;
-  font-size: var(--text-xs);
-  opacity: 0.8;
-  font-variant-numeric: tabular-nums;
+.hol-bday-box__head .ui-select {
+  flex: 0 0 132px;
+  width: auto;
 }
 
 .hol-event-filters {
@@ -397,7 +472,8 @@ button.att-hm-cell:hover {
   background: transparent;
 }
 
-@media (max-width: 767px) {
+/* จอใหญ่แผงเหตุการณ์อยู่ข้างปฏิทิน (กว้าง 340px) จึงใช้แถวแบบแคบเหมือนจอมือถือ */
+@media (max-width: 767px), (min-width: 1280px) {
   .hol-event-filters {
     flex-wrap: wrap;
   }
@@ -499,10 +575,9 @@ button.att-hm-cell:hover {
   gap: var(--space-1);
 }
 
-.hol-day-detail__actions {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: var(--space-2);
+.hol-day-detail--below-form {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--border-color);
 }
 
@@ -580,6 +655,10 @@ button.att-hm-cell:hover {
   gap: 8px;
 }
 
+.hcal-upload-links a {
+  display: block;
+}
+
 .hcal-upload {
   position: relative;
   cursor: pointer;
@@ -592,27 +671,24 @@ button.att-hm-cell:hover {
   cursor: pointer;
 }
 
-/* ส่วนสรุปผลปฏิทินวันหยุด (F9 Summary Section) */
-.hol-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
+/* ภาพรวมฉบับย่อเหนือปฏิทิน: กรอบเดียว 4 ช่อง (จอแคบ 2 x 2) เส้นคั่นคือพื้นของกรอบที่เห็นผ่านช่องว่าง 1px */
 .hol-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--border-color);
 }
 
 .hol-kpi {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  padding: 14px 16px;
+  background: var(--bg-card);
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  min-width: 0;
 }
 
 .hol-kpi__label {
@@ -622,10 +698,10 @@ button.att-hm-cell:hover {
 }
 
 .hol-kpi__val {
-  font-size: var(--font-size-2xl);
-  font-weight: 800;
+  font-size: 1.125rem;
+  font-weight: 700;
   color: var(--text-primary);
-  line-height: 1.2;
+  line-height: 1.3;
 }
 
 .hol-kpi__sub {
@@ -633,85 +709,8 @@ button.att-hm-cell:hover {
   color: var(--text-muted);
 }
 
-.hol-chart-box {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.hol-chart-box__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.hol-chart-box__title {
-  margin: 0;
-  font-size: var(--font-size-md);
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.hol-m12-bars {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 8px;
-  align-items: end;
-  height: 112px;
-  padding-top: 8px;
-}
-
-.hol-m12-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  height: 100%;
-}
-
-.hol-m12-cnt {
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  color: var(--color-secondary-2);
-  min-height: 16px;
-}
-
-.hol-m12-bar {
-  width: 100%;
-  max-width: 28px;
-  border-radius: 6px 6px 3px 3px;
-  background: var(--color-secondary-2);
-  transition: height 0.2s ease;
-}
-
-.hol-m12-bar--zero {
-  background: var(--border-color);
-}
-
-.hol-m12-lbl {
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-}
-
 @media (max-width: 1024px) {
   .hol-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 767px) {
-  .hol-kpi-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .hol-m12-bars {
-    gap: 4px;
   }
 }

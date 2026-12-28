@@ -24,6 +24,7 @@ function extractOptions(children, result = []) {
 /**
  * Drop-in custom dropdown component แทน native <select> ทั้งระบบ
  * รองรับ <option> children และ onChange({ target: { value, name } }) เหมือน <select> ปกติ
+ * badges (ไม่บังคับ): { [value]: ReactNode } ป้ายท้ายชื่อตัวเลือก เช่น StatusBadge
  */
 export default function SelectDropdown({
   id,
@@ -35,6 +36,7 @@ export default function SelectDropdown({
   disabled = false,
   required = false,
   children,
+  badges,
   'aria-label': ariaLabel,
   'aria-invalid': ariaInvalid,
   'aria-describedby': ariaDescribedBy,
@@ -118,6 +120,7 @@ export default function SelectDropdown({
         }}
       >
         <span className="ui-select__text">{displayLabel}</span>
+        {badges?.[selectedOpt?.value]}
         <svg
           className="ui-select__chev"
           width="14"
@@ -145,10 +148,11 @@ export default function SelectDropdown({
                 role="option"
                 aria-selected={isSelected}
                 disabled={opt.disabled}
-                className={`ui-select__opt${isSelected ? ' ui-select__opt--active' : ''}`}
+                className={`ui-select__opt${isSelected ? ' ui-select__opt--active' : ''}${badges ? ' ui-select__opt--badge' : ''}`}
                 onClick={() => handleSelect(opt.value)}
               >
-                {opt.label}
+                {badges ? <span className="ui-select__text">{opt.label}</span> : opt.label}
+                {badges?.[opt.value]}
               </button>
             )
           })}
