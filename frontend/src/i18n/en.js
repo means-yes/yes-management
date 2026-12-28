@@ -273,12 +273,9 @@ export default {
     verifying: 'Verifying...',
   },
   home: {
-    pendingTitle: 'Personal Action Required',
+    pendingTitle: 'My Requests',
     pendingSub: 'Latest updates on your requests and attendance',
     awaitingApprovalsTitle: 'Requests Awaiting Your Approval',
-    leadInternPendingTitle: 'Intern Leave Requests Awaiting Your Approval',
-    leadInternPendingDesc: 'There are {count} intern leave request(s) in your team waiting for your review.',
-    leadInternPendingBtn: 'Go to Approvals',
     teamSub: 'Team Lead: {lead} · {total} members',
     companySub: 'Total active employees in company: {total}',
     openTeamDashboard: 'Open Team Dashboard',
