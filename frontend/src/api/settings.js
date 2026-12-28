@@ -52,6 +52,7 @@ const MOCK_TARGET_TABLES = [
   'ASSET',
   'OFFICE_LOCATION',
   'SYSTEM_SETTING',
+  'REPORT_ISSUE',
 ]
 
 const MOCK_COMPANY_NAMES = {
@@ -487,6 +488,11 @@ export async function updateSystemSettings(payload) {
       upcoming_alert_days: Number(payload.upcoming_alert_days),
       internship_days: Number(payload.internship_days),
       internship_alert_days: Number(payload.internship_alert_days),
+      performance_weight_on_time: Number(payload.performance_weight_on_time),
+      performance_weight_presence: Number(payload.performance_weight_presence),
+      performance_weight_punch: Number(payload.performance_weight_punch),
+      performance_level_excellent: Number(payload.performance_level_excellent),
+      performance_level_good: Number(payload.performance_level_good),
       carry_over_until: String(payload.carry_over_until || '').trim() || null,
       updated_at: nextMockTimestamp(),
     }
@@ -539,6 +545,12 @@ export async function updateSystemSettings(payload) {
       : {}),
     // Feature 9 · แจ้งเตือนวันหยุดและวันเกิดที่ใกล้ถึงบนหน้าที่มีปฏิทิน (วัน)
     upcoming_alert_days: Number(payload.upcoming_alert_days),
+    // Feature 13 · น้ำหนักและระดับคะแนน Performance ส่งเป็นตัวเลขครบทั้ง 5 ค่า
+    performance_weight_on_time: Number(payload.performance_weight_on_time),
+    performance_weight_presence: Number(payload.performance_weight_presence),
+    performance_weight_punch: Number(payload.performance_weight_punch),
+    performance_level_excellent: Number(payload.performance_level_excellent),
+    performance_level_good: Number(payload.performance_level_good),
   })
 }
 

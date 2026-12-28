@@ -11,7 +11,6 @@ import { ThemeProvider } from './contexts/ThemeContext.jsx'
 // แยกไฟล์ทุกหน้า (code splitting) โหลดเมื่อเปิดหน้านั้นครั้งแรก ผู้ใช้จึงไม่ต้องโหลดโค้ดของทุกหน้าตั้งแต่เข้าเว็บ
 const LoginPage = lazy(() => import('./pages/auth/LoginPage.jsx'))
 const HealthCheckPage = lazy(() => import('./pages/HealthCheckPage.jsx'))
-const PlaceholderPage = lazy(() => import('./pages/PlaceholderPage.jsx'))
 const AdminAttendancePage = lazy(() => import('./pages/admin/AdminAttendancePage.jsx'))
 const ApprovalsPage = lazy(() => import('./pages/admin/ApprovalsPage.jsx'))
 const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage.jsx'))
@@ -20,6 +19,7 @@ const HolidaysPage = lazy(() => import('./pages/admin/HolidaysPage.jsx'))
 const NotificationsPage = lazy(() => import('./pages/admin/NotificationsPage.jsx'))
 const OrganizationPage = lazy(() => import('./pages/admin/OrganizationPage.jsx'))
 const ProbationPage = lazy(() => import('./pages/admin/ProbationPage.jsx'))
+const ReportsPage = lazy(() => import('./pages/admin/ReportsPage.jsx'))
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage.jsx'))
 const UsersPage = lazy(() => import('./pages/admin/UsersPage.jsx'))
 const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage.jsx'))
@@ -106,18 +106,6 @@ const LEAD_UP = [ROLES.LEAD, ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const HR_UP = [ROLES.HR, ROLES.ADMIN, ROLES.SA]
 const ADMIN_UP = [ROLES.ADMIN, ROLES.SA]
 const SA_ONLY = [ROLES.SA]
-
-/** หน้าที่ยังไม่ได้พัฒนา · ชื่อและคำอธิบายอ่านจาก pageMeta ตามภาษาที่เลือก */
-function PendingPage({ path, feature }) {
-  const { t } = useLang()
-  return (
-    <PlaceholderPage
-      title={t(`pageMeta.${path}.title`)}
-      featureLabel={feature}
-      description={t(`pageMeta.${path}.subtitle`)}
-    />
-  )
-}
 
 export default function App() {
   return (
@@ -281,7 +269,7 @@ export default function App() {
                 path="/admin/reports"
                 element={
                   <RequireRole allowedRoles={HR_UP}>
-                    <PendingPage path="/admin/reports" feature="F13" />
+                    <ReportsPage />
                   </RequireRole>
                 }
               />
