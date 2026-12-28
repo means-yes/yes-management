@@ -239,7 +239,7 @@
 | name | varchar | ชื่อปฏิทิน ให้เลือกในหน้า 3 ของฟอร์มพนักงาน **(เพิ่ม 3 ธ.ค.)** | ปฏิทินสำนักงาน |
 | year | int | ปี ค.ศ. · UNIQUE คู่กับ company\_id + name **(เพิ่ม 3 ธ.ค.)** | 2027 |
 | status | varchar | draft (template ปีหน้า) / active / archived · สิ้นปีระบบเปลี่ยน draft ของปีใหม่เป็น active **(เพิ่ม 3 ธ.ค.)** | draft |
-| source\_file | varchar | ชื่อไฟล์ Excel template ที่ HR นำเข้า | holidays\_2027.xlsx |
+| source\_file | varchar | ชื่อไฟล์ล่าสุดที่ HR นำเข้า (.xlsx, .xls, .csv หรือ .ics) | holidays\_2027.xlsx |
 
 #### HOLIDAY · หมวด A
 
@@ -252,7 +252,7 @@
 | holiday\_date | date | วันหยุด · ห้ามซ้ำในปฏิทินเดียวกัน | 2027-04-13 |
 | name | varchar | ชื่อวันหยุด | วันสงกรานต์ |
 | type | varchar | public (วันหยุดราชการ) / substitute (วันหยุดชดเชย) / company (วันหยุดของบริษัท) **(เพิ่ม 8 ธ.ค. ตาม ADR-0007)** | public |
-| source | varchar | google (นำเข้าอัตโนมัติ) / manual (HR เพิ่มหรือแก้เอง) · การนำเข้าซ้ำแทนที่เฉพาะแถว google **(เพิ่ม 8 ธ.ค. ตาม ADR-0007)** | google |
+| source | varchar | google (นำเข้าอัตโนมัติ) / manual (HR เพิ่มหรือแก้เอง หรือนำเข้าจาก Excel, CSV) · การนำเข้าซ้ำแทนที่เฉพาะแถว google **(เพิ่ม 8 ธ.ค. ตาม ADR-0007)** | google |
 | thai_holiday_id | int | FK → รายการวันสำคัญของไทย (`thai_holidays`) · NULL เมื่อ HR เพิ่มเอง **(เพิ่ม 8 ธ.ค. ตาม ADR-0007)** | 3 |
 
 #### OFFICE\_LOCATION · หมวด A

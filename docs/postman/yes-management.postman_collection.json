@@ -11692,7 +11692,7 @@
                 "holiday-calendars"
               ]
             },
-            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ชื่อห้ามซ้ำในบริษัทและปีเดียวกัน",
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · ชื่อห้ามซ้ำในบริษัทและปีเดียวกัน · copy_from_id (ไม่บังคับ) คัดลอกจากปฏิทินของบริษัทเดียวกัน ปีเดียวกันคัดลอกทุกวัน ต่างปีคัดลอกเฉพาะวันหยุดบริษัทที่เพิ่มเองและนำเข้าวันหยุดราชการไทยของปีนั้น",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"company_id\": 1,\n  \"name\": \"ปฏิทินสำนักงาน\",\n  \"year\": 2027\n}",
@@ -12216,7 +12216,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"ลบปฏิทินที่กำลังใช้งานไม่ได้ ให้เปลี่ยนเป็นเก็บถาวรแทน\",\n  \"code\": \"CALENDAR_ACTIVE\"\n}"
+              "body": "{\n  \"message\": \"ลบปฏิทินที่กำลังใช้งานไม่ได้ ให้ปิดการแก้ไขแทน\",\n  \"code\": \"CALENDAR_ACTIVE\"\n}"
             },
             {
               "name": "มีพนักงานใช้",
@@ -12266,6 +12266,45 @@
               "body": "{\n  \"message\": \"ลบปฏิทินนี้ไม่ได้ เนื่องจากยังมีพนักงานใช้อยู่\",\n  \"code\": \"CALENDAR_IN_USE\"\n}"
             }
           ]
+        },
+        {
+          "name": "ปฏิทิน: ใช้ฉบับนี้กับทั้งบริษัท",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/holiday-calendars/1/use-for-company",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "holiday-calendars",
+                "1",
+                "use-for-company"
+              ]
+            },
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · Lead และ Employee ได้ 403 · บันทึกลง AUDIT_LOG · พนักงานที่ยังทำงานอยู่ทุกคนของบริษัทเปลี่ยนมาใช้ปฏิทินนี้ ฉบับอื่นที่เปิดใช้อยู่เป็น archived · จำนวนที่เปลี่ยนอยู่ใน meta.changed_employees · ไม่ใช่ปีปัจจุบันได้ 422 CALENDAR_NOT_CURRENT_YEAR · ไม่มีวันหยุดได้ 422 CALENDAR_EMPTY · จำกัด 10 ครั้งต่อนาที"
+          },
+          "response": []
         },
         {
           "name": "ปฏิทิน: นำเข้าวันหยุดราชการไทย",
@@ -12449,7 +12488,7 @@
               "body": "{\n  \"message\": \"แหล่งวันหยุดยังไม่มีข้อมูลของปี 2026\",\n  \"code\": \"HOLIDAY_FEED_NO_DATA\"\n}"
             },
             {
-              "name": "เก็บถาวรแล้ว",
+              "name": "ปิดการแก้ไขแล้ว",
               "originalRequest": {
                 "method": "POST",
                 "header": [
@@ -12494,12 +12533,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"message\": \"ปฏิทินที่เก็บถาวรแล้วแก้ไขไม่ได้\",\n  \"code\": \"CALENDAR_ARCHIVED\"\n}"
+              "body": "{\n  \"message\": \"ปฏิทินนี้ปิดการแก้ไขแล้ว\",\n  \"code\": \"CALENDAR_ARCHIVED\"\n}"
             }
           ]
         },
         {
-          "name": "ปฏิทิน: นำเข้าวันหยุดจากไฟล์ .ics",
+          "name": "ปฏิทิน: นำเข้าวันหยุดจากไฟล์ Excel, CSV หรือ .ics",
           "request": {
             "method": "POST",
             "header": [
@@ -12529,7 +12568,7 @@
                 "import-thai-file"
               ]
             },
-            "description": "SA, Admin, HR (เฉพาะบริษัทตน) · ใช้เมื่อเซิร์ฟเวอร์ดึง feed ไม่ได้: ดาวน์โหลดไฟล์จาก meta.feed_url ของ GET ปฏิทิน แล้วอัปโหลดที่นี่ · กติกาเดียวกับการนำเข้าอัตโนมัติ · เก็บชื่อไฟล์ที่ source_file · จำกัด 10 ครั้งต่อนาที",
+            "description": "SA, Admin, HR (เฉพาะบริษัทตน) · .ics: ดาวน์โหลดจาก meta.feed_url ของ GET ปฏิทิน ใช้กติกาเดียวกับการนำเข้าอัตโนมัติ · .xlsx, .xls, .csv: คอลัมน์วันที่ ชื่อวันหยุด และประเภท (ไม่บังคับ) เพิ่มทุกวันของปีปฏิทินโดยไม่ลบวันอื่น ข้ามวันที่เพิ่มเอง แถวผิดแม้แถวเดียวได้ 422 HOLIDAY_FILE_INVALID พร้อมเลขแถว · เก็บชื่อไฟล์ที่ source_file · จำกัด 10 ครั้งต่อนาที",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -12537,7 +12576,7 @@
                   "key": "file",
                   "type": "file",
                   "src": "",
-                  "description": "ไฟล์ .ics ขนาดไม่เกิน 1 MB"
+                  "description": "ไฟล์ .xlsx, .xls, .csv หรือ .ics ขนาดไม่เกิน 1 MB"
                 }
               ]
             }
