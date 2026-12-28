@@ -290,6 +290,33 @@ class ApprovalFlowTest extends EmployeeTestCase
         $this->act('sa', 'early-leave', $id)->assertOk()->assertJsonPath('data.status', 'approved');
     }
 
+    /** หน้ารออนุมัติของ HR และ Admin ใช้รูปแบบเดียวกับ Super admin (25 ธ.ค. 2569): แท็บตามสิทธิ์ และการ์ดกำหนดอนุมัติ */
+    public function test_af13_hr_and_admin_page_data_follows_the_flow_settings(): void
+    {
+        $id = $this->leave();
+        $this->earlyLeave();
+        foreach (['hr', 'admin'] as $key) {
+            $this->as($key)->getJson('/api/v1/approvals/my-flows')->assertOk()
+                ->assertJsonPath('data.types', ['intern_leave', 'time_correction', 'early_leave', 'asset'])
+                ->assertJsonPath('meta.approval_deadline_days', 3);
+            $this->as($key)->getJson('/api/v1/approvals/early-leave')->assertJsonPath('meta.pending_count', 1)->assertJsonPath('meta.overdue_count', 0);
+            $this->as($key)->getJson('/api/v1/approvals')->assertForbidden(); // กล่องรวมยังเป็นของ Super admin เท่านั้น
+        }
+
+        // เพิ่มสิทธิ์แล้วเห็นใบลาที่ค้างอยู่ทันที · ถอนสิทธิ์แล้วหายทันที
+        $this->flow('leave', [['HR', 'ADMIN', 'SA']]);
+        foreach (['hr', 'admin'] as $key) {
+            $this->as($key)->getJson('/api/v1/approvals/my-flows')->assertJsonPath('data.types.0', 'leave');
+            $this->as($key)->getJson('/api/v1/approvals/leaves?status=all')->assertOk()->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.can_decide', true);
+        }
+        $this->flow('leave', [['SA']]);
+        $this->as('hr')->getJson('/api/v1/approvals/leaves?status=all')->assertForbidden();
+
+        // กำหนดอนุมัติ = สิ้นเดือน (31 มี.ค.) ลบ 3 วัน
+        $this->travelTo(Carbon::parse('2027-03-29 10:00:00', 'Asia/Bangkok'));
+        $this->as('hr')->getJson('/api/v1/approvals/early-leave')->assertJsonPath('meta.overdue_count', 1);
+    }
+
     public function test_af10_my_flows_and_inbox_show_only_what_the_viewer_handles(): void
     {
         $this->as('emp')->getJson('/api/v1/approvals/my-flows')->assertForbidden();

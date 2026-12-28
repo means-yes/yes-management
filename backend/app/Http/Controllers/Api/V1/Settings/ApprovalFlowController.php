@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\ApprovalFlow;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Support\Approvals\ApprovalSteps;
 use App\Support\Approvals\AwaitingApprovals;
@@ -56,6 +57,9 @@ class ApprovalFlowController extends Controller
             'types' => $types,
             'steps' => (object) array_intersect_key(ApprovalFlow::allSteps(), array_flip($types)),
             'awaiting' => (object) collect($types)->mapWithKeys(fn (string $type) => [$type => AwaitingApprovals::countFor($type, $user)])->all(),
+        ], 'meta' => [
+            // กำหนดอนุมัติของบริษัทผู้เปิด ใช้ในการ์ดสรุปหน้ารออนุมัติของ HR และ Admin
+            'approval_deadline_days' => ($companyId = $user->companyId()) !== null ? SystemSetting::forCompany($companyId)?->approval_deadline_days : null,
         ]];
     }
 

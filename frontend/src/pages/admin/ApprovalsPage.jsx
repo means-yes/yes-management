@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useLocation, useOutletContext } from 'react-router-dom'
-import { approvalsApi, getMyApprovalFlows, internLeavesApi, sumAwaiting } from '../../api/approvals.js'
+import {
+  approvalBoxOf,
+  approvalsApi,
+  getMyApprovalFlows,
+  internLeavesApi,
+  listMyApprovalBoxes,
+  sumAwaiting,
+} from '../../api/approvals.js'
 import { listAllAssetRequests } from '../../api/assets.js'
 import { listEarlyLeaveApprovals } from '../../api/earlyLeave.js'
 import { listResignationApprovals } from '../../api/resignations.js'
@@ -14,6 +21,7 @@ import { ConfirmDialog,
   StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import useAutoRefresh from '../../hooks/useAutoRefresh.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import { getLeavePeriodLabel, getLeaveTypeDisplayName } from '../../utils/leaveTypeDisplay.js'
 import { showsApprovalStep } from '../../utils/approvalStep.js'
@@ -153,7 +161,9 @@ export default function ApprovalsPage() {
 
   // หน้าแรกส่วนตัวส่ง state.tab มาเพื่อเปิดแท็บของประเภทที่กด (23 ธ.ค. 2569)
   const requestedTab = useLocation().state?.tab
-  const [activeTab, setActiveTab] = useState(TYPE_VARIANTS[requestedTab] ? requestedTab : 'all')
+  const [selectedTab, setActiveTab] = useState(
+    TYPE_VARIANTS[requestedTab] || requestedTab === 'intern_leave' ? requestedTab : 'all',
+  )
   const [filters, setFilters] = useState({
     type: requestedTab === 'leave' || requestedTab === 'time_correction' ? requestedTab : '',
     status: 'all',
@@ -164,6 +174,7 @@ export default function ApprovalsPage() {
   const [meta, setMeta] = useState(null)
   const [assetPendingCount, setAssetPendingCount] = useState(0)
   const [earlyLeavePendingCount, setEarlyLeavePendingCount] = useState(0)
+  const [earlyLeaveOverdueCount, setEarlyLeaveOverdueCount] = useState(0)
   const [assetRows, setAssetRows] = useState([])
   const [earlyLeaveRows, setEarlyLeaveRows] = useState([])
   const [assetLoaded, setAssetLoaded] = useState(false)
@@ -176,6 +187,17 @@ export default function ApprovalsPage() {
   // ประเภทที่ผู้ใช้เป็นผู้อนุมัติ ลำดับขั้น และจำนวนที่รอตนตัดสิน ตามหน้าตั้งค่าระบบ (null = ยังโหลดไม่เสร็จ)
   const [myFlows, setMyFlows] = useState(null)
   const [myFlowsError, setMyFlowsError] = useState(null)
+  // HR และ Admin ใช้หน้ารูปแบบเดียวกับ Super admin แต่เห็นเฉพาะประเภทที่ตนเป็นผู้อนุมัติ (ผู้ใช้สั่ง 25 ธ.ค. 2569)
+  // myTypesKey เป็นข้อความ เพื่อให้โหลดรายการใหม่เฉพาะเมื่อสิทธิ์เปลี่ยนจริง ไม่ใช่ทุกครั้งที่ดึงสิทธิ์ซ้ำ
+  const myTypesKey = myFlows?.types?.join(',') ?? null
+  const handles = (type) => isSuperAdmin || (myTypesKey ?? '').split(',').includes(type)
+  const handlesAsset = handles('asset')
+  const handlesEarlyLeave = handles('early_leave')
+  const handlesResignation = handles('resignation')
+  const handlesInternLeave = handles('intern_leave')
+  // แท็บที่เปิดอยู่ถูกถอนสิทธิ์ระหว่างใช้งาน ให้กลับไปแท็บ "ทั้งหมด"
+  const activeTab =
+    myTypesKey === null || ['all', 'history'].includes(selectedTab) || handles(selectedTab) ? selectedTab : 'all'
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -311,13 +333,19 @@ export default function ApprovalsPage() {
   }
 
   useEffect(() => {
-    if (!isSuperAdmin || activeTab === 'asset' || activeTab === 'early_leave' || activeTab === 'resignation') return undefined
+    if (activeTab === 'asset' || activeTab === 'early_leave' || activeTab === 'resignation') return undefined
+    if (!isSuperAdmin && (!isAssetApprover || !myTypesKey)) return undefined
     let cancelled = false
     async function fetchRows() {
       setLoading(true)
       setError(null)
       try {
-        const res = await approvalsApi.list(filters)
+        const res = isSuperAdmin
+          ? await approvalsApi.list(filters)
+          : await listMyApprovalBoxes(myTypesKey.split(','), {
+              ...filters,
+              type: activeTab === 'leave' || activeTab === 'time_correction' ? activeTab : '',
+            })
         if (!cancelled) {
           setRows(res.data ?? [])
           setMeta(res.meta ?? null)
@@ -332,7 +360,15 @@ export default function ApprovalsPage() {
     return () => {
       cancelled = true
     }
-  }, [filters, refreshKey, isSuperAdmin, activeTab, updateNavBadge])
+  }, [filters, refreshKey, isSuperAdmin, isAssetApprover, myTypesKey, activeTab, updateNavBadge])
+
+  // Super admin แก้ลำดับขั้นระหว่างที่หน้านี้เปิดอยู่: ดึงสิทธิ์ใหม่เมื่อกลับมาที่หน้าและทุก 1 นาที แท็บจึงเพิ่มหรือหายเอง
+  useAutoRefresh(() => {
+    if (!isAssetApprover && !isLead) return
+    getMyApprovalFlows()
+      .then((res) => setMyFlows({ ...res.data, deadlineDays: res.meta?.approval_deadline_days }))
+      .catch(() => {})
+  })
 
   useEffect(() => {
     if (!isSuperAdmin && !isAssetApprover && !isLead) return undefined
@@ -340,7 +376,7 @@ export default function ApprovalsPage() {
     getMyApprovalFlows()
       .then((res) => {
         if (cancelled) return
-        setMyFlows(res.data)
+        setMyFlows({ ...res.data, deadlineDays: res.meta?.approval_deadline_days })
         setMyFlowsError(null)
       })
       .catch((e) => {
@@ -391,9 +427,9 @@ export default function ApprovalsPage() {
     }
   }, [refreshKey, isSuperAdmin, isAssetApprover, activeTab, filters.status, updateNavBadge])
 
-  // โหลดรายการและจำนวนคำขอออกก่อนเวลา (เฉพาะ Super admin · รวมในแท็บ "ทั้งหมด")
+  // โหลดรายการและจำนวนคำขอออกก่อนเวลา (ผู้อนุมัติของประเภทนี้ ยกเว้น Lead · รวมในแท็บ "ทั้งหมด")
   useEffect(() => {
-    if (!isSuperAdmin) return undefined
+    if (isLead || !handlesEarlyLeave) return undefined
     let cancelled = false
     setEarlyLeaveLoaded(false)
     const reqStatus =
@@ -412,6 +448,7 @@ export default function ApprovalsPage() {
         const pendingCount =
           res?.meta?.pending_count ?? items.filter((r) => r.status === 'pending').length
         setEarlyLeavePendingCount(pendingCount)
+        setEarlyLeaveOverdueCount(res?.meta?.overdue_count ?? 0)
         setEarlyLeaveRows(items.map(normalizeEarlyLeaveRow))
       })
       .catch(() => {
@@ -424,11 +461,11 @@ export default function ApprovalsPage() {
     return () => {
       cancelled = true
     }
-  }, [refreshKey, isSuperAdmin, activeTab, filters.status, filters.month])
+  }, [refreshKey, isLead, handlesEarlyLeave, activeTab, filters.status, filters.month])
 
-  // โหลดรายการและจำนวนคำขอลาออก (เฉพาะ Super admin · รวมในแท็บ "ทั้งหมด" และตัวเลขบนเมนู)
+  // โหลดรายการและจำนวนคำขอลาออก (ผู้อนุมัติของประเภทนี้ ยกเว้น Lead · รวมในแท็บ "ทั้งหมด" และตัวเลขบนเมนู)
   useEffect(() => {
-    if (!isSuperAdmin) return undefined
+    if (isLead || !handlesResignation) return undefined
     let cancelled = false
     setResignationLoaded(false)
     const reqStatus = activeTab === 'all' && filters.status !== 'all' ? filters.status : 'pending'
@@ -454,7 +491,7 @@ export default function ApprovalsPage() {
     return () => {
       cancelled = true
     }
-  }, [refreshKey, isSuperAdmin, activeTab, filters.status])
+  }, [refreshKey, isLead, handlesResignation, activeTab, filters.status])
 
   // ซิงก์ Sidebar Badge /admin/approvals ให้ตรงกับแท็บ "ทั้งหมด" (tabAllCount) เสมอ · ใบลา + แก้เวลา + ออกก่อนเวลา + คำขออุปกรณ์
   const sidebarAllCount = useMemo(() => {
@@ -472,10 +509,10 @@ export default function ApprovalsPage() {
     setInternLoaded(true)
   }, [])
 
-  // Super admin: แผงอยู่ในแท็บจึงยังไม่โหลดจนกว่าจะเปิด ต้องโหลดตัวเลขบนแท็บแยก
+  // แผงอยู่ในแท็บจึงยังไม่โหลดจนกว่าจะเปิด ต้องโหลดตัวเลขบนแท็บแยก
   // ตัวเลขนี้แสดงบนแท็บเท่านั้น ห้ามบวกในยอดรวม เพราะ meta.gate.leave นับใบลา Intern อยู่แล้ว
   useEffect(() => {
-    if (!isSuperAdmin) return undefined
+    if (isLead || !handlesInternLeave) return undefined
     let cancelled = false
     internLeavesApi
       .listOpen()
@@ -488,7 +525,7 @@ export default function ApprovalsPage() {
     return () => {
       cancelled = true
     }
-  }, [refreshKey, isSuperAdmin, handleInternChanged])
+  }, [refreshKey, isLead, handlesInternLeave, handleInternChanged])
 
   useEffect(() => {
     if (!updateNavBadge) return
@@ -524,8 +561,8 @@ export default function ApprovalsPage() {
   useEffect(() => {
     if (!selected) return undefined
     let cancelled = false
-    approvalsApi
-      .show(selected.type, selected.id)
+    approvalBoxOf(selected, isSuperAdmin)
+      .show(selected.id)
       .then((res) => {
         if (!cancelled) {
           setDetail(res.data)
@@ -538,7 +575,7 @@ export default function ApprovalsPage() {
     return () => {
       cancelled = true
     }
-  }, [selected, refreshKey])
+  }, [selected, refreshKey, isSuperAdmin])
 
   useEffect(() => {
     if (!selected || action) return undefined
@@ -559,7 +596,11 @@ export default function ApprovalsPage() {
 
     const extraRows =
       activeTab === 'all'
-        ? [...assetRows, ...earlyLeaveRows, ...resignationRows].filter((r) => {
+        ? [
+            ...(handlesAsset ? assetRows : []),
+            ...(handlesEarlyLeave ? earlyLeaveRows : []),
+            ...(handlesResignation ? resignationRows : []),
+          ].filter((r) => {
             if (monthFilter) {
               const dateStr = r.work_date || r.submitted_at || ''
               if (!dateStr.startsWith(monthFilter)) return false
@@ -607,7 +648,7 @@ export default function ApprovalsPage() {
     })
 
     return result
-  }, [rows, assetRows, earlyLeaveRows, resignationRows, searchQuery, activeTab, filters.status, filters.month, sortBy, isNewRequest])
+  }, [rows, assetRows, earlyLeaveRows, resignationRows, handlesAsset, handlesEarlyLeave, handlesResignation, searchQuery, activeTab, filters.status, filters.month, sortBy, isNewRequest])
 
   function closeDetailModal() {
     setSelected(null)
@@ -636,14 +677,9 @@ export default function ApprovalsPage() {
   const notifyError = (e) => setToast({ type: 'error', message: e?.message || t('common.unexpectedError') })
 
   async function confirmAction(comment) {
-    const fn = {
-      approve: approvalsApi.approve,
-      reject: approvalsApi.reject,
-      askReason: approvalsApi.askReason,
-    }[action]
     setSaving(true)
     try {
-      const res = await fn(detail.type, detail.id, comment)
+      const res = await approvalBoxOf(detail, isSuperAdmin)[action](detail.id, comment)
       setToast({
         type: 'success',
         message: `${res.message} · ${detail.employee.name}`,
@@ -685,20 +721,24 @@ export default function ApprovalsPage() {
     )
   }
 
-  if (!isSuperAdmin) {
+  if (isLead) {
     // แสดงเฉพาะแผงของประเภทที่ผู้ใช้อยู่ในลำดับขั้นอนุมัติ (หน้าตั้งค่าระบบ · ADR-0009)
     const { types, steps = {} } = myFlows
     const reloadCounts = () => setRefreshKey((k) => k + 1)
     return (
       <div className="att-page">
         <div className="apr-scope-banner" role="status">
-          <div>
-            <strong>{isLead ? t('approvals.intern.leadScopeTitle') : t('approvals.hrScopeTitle')}</strong>
+          <div className="apr-scope-banner__main">
+            <span className="apr-scope-banner__icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <polyline points="16 11 18 13 22 9" />
+              </svg>
+            </span>
+            <h2 className="apr-scope-banner__title">{t('approvals.intern.leadScopeTitle')}</h2>
           </div>
-          <StatusBadge
-            variant="info"
-            label={isLead ? t('approvals.intern.leadScopeBadge') : user?.company_name || t('approvals.assignedCompany')}
-          />
+          <StatusBadge variant="neutral" label={t('approvals.intern.leadScopeBadge')} />
         </div>
         {types.includes('leave') && <LeaveApprovalsPanel steps={steps.leave} onDecided={reloadCounts} />}
         {types.includes('time_correction') && <TimeCorrectionApprovalsPanel steps={steps.time_correction} onDecided={reloadCounts} />}
@@ -713,20 +753,28 @@ export default function ApprovalsPage() {
   // ตัวเลขบน Tab อ่านจาก meta.gate เสมอ (นับรวมใบลา pending+need_reason + แก้เวลา + ออกก่อนเวลา + คำขออุปกรณ์)
   const tabLeaveCount = meta?.gate?.leave ?? rows.filter((r) => r.type === 'leave' && r.is_open !== false).length
   const tabTimeCount = meta?.gate?.time_correction ?? rows.filter((r) => r.type === 'time_correction' && r.is_open !== false).length
-  const tabEarlyLeaveCount = earlyLeavePendingCount
-  const tabAllCount = tabLeaveCount + tabTimeCount + tabEarlyLeaveCount + assetPendingCount + resignationPendingCount
-  const isAllDataReady = !loading && assetLoaded && earlyLeaveLoaded && resignationLoaded
+  const tabEarlyLeaveCount = handlesEarlyLeave ? earlyLeavePendingCount : 0
+  const tabAssetCount = handlesAsset ? assetPendingCount : 0
+  const tabResignationCount = handlesResignation ? resignationPendingCount : 0
+  const tabAllCount = tabLeaveCount + tabTimeCount + tabEarlyLeaveCount + tabAssetCount + tabResignationCount
+  const isAllDataReady =
+    !loading &&
+    (!handlesAsset || assetLoaded) &&
+    (!handlesEarlyLeave || earlyLeaveLoaded) &&
+    (!handlesResignation || resignationLoaded)
 
   // ตัวเลขบน KPI และแถบสัดส่วนคำนวณจากรายการที่แสดงจริง (ไม่นับรวมรายการที่ปิดไปแล้ว)
   const leaveCount = filteredRows.filter((r) => r.type === 'leave').length
   const timeCount = filteredRows.filter((r) => r.type === 'time_correction').length
   const filterTotal = filteredRows.length
-  const overdueCount = meta?.gate?.overdue ?? meta?.overdue ?? 0
-  const gateOverdue = meta?.gate?.overdue ?? overdueCount
+  // กล่องรวมของ Super admin นับคำขอออกก่อนเวลาที่เลยกำหนดใน gate แล้ว · HR และ Admin บวกจากกล่องออกก่อนเวลา
+  const overdueCount =
+    (meta?.gate?.overdue ?? meta?.overdue ?? 0) + (!isSuperAdmin && handlesEarlyLeave ? earlyLeaveOverdueCount : 0)
+  const gateOverdue = overdueCount
   const gatePassed = meta?.gate
     ? meta.gate.passed
     : filters.status === 'pending' && filterTotal === 0
-  const deadlineDays = meta?.approval_deadline_days
+  const deadlineDays = isSuperAdmin ? meta?.approval_deadline_days : myFlows.deadlineDays
   const deadlineText =
     deadlineDays === null || deadlineDays === undefined
       ? t('approvals.deadlineDefault')
@@ -736,12 +784,13 @@ export default function ApprovalsPage() {
   // คำขอทุกประเภทในหน้านี้ ใช้ร่วมกันทั้งการ์ดแจ้งเตือน (pending = คำขอค้าง ตรงกับตัวเลขบนแท็บ)
   // และแถบสัดส่วน (count = ตามตัวกรอง) ให้ยอดรวมตรงกับแท็บ "ทั้งหมด" (ผู้ใช้สั่ง 23 ธ.ค. 2569)
   const requestTypes = [
-    { type: 'leave', tone: 'leave', pending: tabLeaveCount },
-    { type: 'time_correction', tone: 'time', pending: tabTimeCount },
-    { type: 'early_leave', tone: 'early', pending: tabEarlyLeaveCount },
-    { type: 'asset', tone: 'asset', pending: assetPendingCount },
-    { type: 'resignation', tone: 'resign', pending: resignationPendingCount },
-  ].map((item) => {
+    // tab: ผู้ที่อนุมัติเฉพาะใบลา Intern ไม่มีแท็บใบลาทั่วไป
+    { type: 'leave', tab: handles('leave') ? 'leave' : 'intern_leave', tone: 'leave', pending: tabLeaveCount },
+    { type: 'time_correction', tab: 'time_correction', tone: 'time', pending: tabTimeCount },
+    { type: 'early_leave', tab: 'early_leave', tone: 'early', pending: tabEarlyLeaveCount },
+    { type: 'asset', tab: 'asset', tone: 'asset', pending: tabAssetCount },
+    { type: 'resignation', tab: 'resignation', tone: 'resign', pending: tabResignationCount },
+  ].filter((item) => handles(item.tab)).map((item) => {
     const count = filteredRows.filter((r) => r.type === item.type).length
     const share = filterTotal > 0 ? (count / filterTotal) * 100 : 0
     return { ...item, label: typeLabel(item.type), count, share, pct: Math.round(share) }
@@ -900,7 +949,7 @@ export default function ApprovalsPage() {
             }
             setDetail(null)
             setDetailError(null)
-            setSelected({ type: r.type, id: r.id })
+            setSelected({ type: r.type, id: r.id, is_intern_flow: r.is_intern_flow })
           }}
         >
           {t('approvals.viewDetails')}
@@ -908,6 +957,9 @@ export default function ApprovalsPage() {
       ),
     },
   ]
+
+  const showsLeaveKpi = handles('leave') || handlesInternLeave
+  const kpiCount = 2 + [showsLeaveKpi, handles('time_correction'), handlesEarlyLeave, handlesResignation].filter(Boolean).length
 
   const DetailPanel = panelRequest ? DETAIL_PANELS[panelRequest.type] : null
   const d = detail?.detail
@@ -926,7 +978,8 @@ export default function ApprovalsPage() {
         <ErrorMessage error={error} showCode onRetry={() => setRefreshKey((k) => k + 1)} />
       )}
 
-      {meta && (
+      {meta && (isSuperAdmin || tabAllCount > 0) && (
+        // HR และ Admin เห็นการ์ดนี้เฉพาะเมื่อมีคำขอค้าง เพราะเห็นไม่ครบทุกประเภทจึงบอกว่าพร้อมออกรายงานไม่ได้
         // การ์ดสถานะออกรายงานแบบเดียวกับแจ้งเตือนหน้า Dashboard (หัวการ์ดมีไอคอน + รายการแยกประเภท)
         // แต่ใช้สีและกรอบของหน้าอนุมัติ: พื้นการ์ดปกติ กรอบเส้นบาง สีตามประเภทคำขอ
         <section
@@ -989,7 +1042,7 @@ export default function ApprovalsPage() {
                     key={item.type}
                     type="button"
                     className={`apr-gate__item apr-gate__item--${item.tone}`}
-                    onClick={() => handleTabChange(item.type)}
+                    onClick={() => handleTabChange(item.tab)}
                   >
                     <span className="apr-gate__item-label">
                       <span className={`apr-dot apr-dot--${item.tone}`} aria-hidden="true" />
@@ -1017,12 +1070,12 @@ export default function ApprovalsPage() {
       )}
 
       {meta && (
-        <section className={`att-kpis apr-kpis${isSuperAdmin ? ' apr-kpis--six' : ''}`} aria-label={t('approvals.kpiAria')}>
+        <section className="att-kpis apr-kpis" style={{ '--apr-kpi-count': kpiCount }} aria-label={t('approvals.kpiAria')}>
           <Kpi label={t('approvals.kpiTotal')} value={filterTotal} tone="neutral" />
-          <Kpi label={t('approvals.kpiLeave')} value={leaveCount} tone="warning" />
-          <Kpi label={t('approvals.kpiTime')} value={timeCount} tone="info" />
-          <Kpi label={t('approvals.tabEarlyLeave')} value={tabEarlyLeaveCount} tone="teal" />
-          {isSuperAdmin && (
+          {showsLeaveKpi && <Kpi label={t('approvals.kpiLeave')} value={leaveCount} tone="warning" />}
+          {handles('time_correction') && <Kpi label={t('approvals.kpiTime')} value={timeCount} tone="info" />}
+          {handlesEarlyLeave && <Kpi label={t('approvals.tabEarlyLeave')} value={tabEarlyLeaveCount} tone="teal" />}
+          {handlesResignation && (
             <Kpi
               label={t('approvals.tabResignation')}
               value={resignationLoaded ? resignationPendingCount : '…'}
@@ -1048,7 +1101,7 @@ export default function ApprovalsPage() {
                   key={item.type}
                   type="button"
                   className="apr-prop-btn"
-                  onClick={() => handleTabChange(item.type)}
+                  onClick={() => handleTabChange(item.tab)}
                 >
                   <span className={`apr-dot apr-dot--${item.tone}`} />
                   {item.label} <strong>{item.count}</strong> ({item.pct}%)
@@ -1067,7 +1120,7 @@ export default function ApprovalsPage() {
                     className={`apr-seg apr-seg--${item.tone}`}
                     style={{ width: `${item.share}%` }}
                     title={`${item.label}: ${item.count} (${item.pct}%)`}
-                    onClick={() => handleTabChange(item.type)}
+                    onClick={() => handleTabChange(item.tab)}
                   />
                 ))
             ) : (
@@ -1089,6 +1142,7 @@ export default function ApprovalsPage() {
           {t('approvals.tabAll')}
           {meta && <span className="apr-tab__count">{isAllDataReady ? tabAllCount : '…'}</span>}
         </button>
+        {handles('leave') && (
         <button
           type="button"
           role="tab"
@@ -1099,6 +1153,8 @@ export default function ApprovalsPage() {
           {t('approvals.tabLeave')}
           {meta && <span className="apr-tab__count">{isAllDataReady ? tabLeaveCount : '…'}</span>}
         </button>
+        )}
+        {handlesInternLeave && (
         <button
           type="button"
           role="tab"
@@ -1109,6 +1165,8 @@ export default function ApprovalsPage() {
           {t('approvals.intern.title')}
           <span className="apr-tab__count">{internLoaded ? internAwaitingCount : '…'}</span>
         </button>
+        )}
+        {handles('time_correction') && (
         <button
           type="button"
           role="tab"
@@ -1119,6 +1177,8 @@ export default function ApprovalsPage() {
           {t('approvals.tabTime')}
           {meta && <span className="apr-tab__count">{isAllDataReady ? tabTimeCount : '…'}</span>}
         </button>
+        )}
+        {handlesAsset && (
         <button
           type="button"
           role="tab"
@@ -1129,6 +1189,8 @@ export default function ApprovalsPage() {
           {t('approvals.tabAsset')}
           <span className="apr-tab__count">{assetLoaded ? assetPendingCount : '…'}</span>
         </button>
+        )}
+        {handlesEarlyLeave && (
         <button
           type="button"
           role="tab"
@@ -1139,6 +1201,8 @@ export default function ApprovalsPage() {
           {t('approvals.tabEarlyLeave')}
           <span className="apr-tab__count">{earlyLeaveLoaded ? tabEarlyLeaveCount : '…'}</span>
         </button>
+        )}
+        {handlesResignation && (
         <button
           type="button"
           role="tab"
@@ -1149,6 +1213,7 @@ export default function ApprovalsPage() {
           {t('approvals.tabResignation')}
           <span className="apr-tab__count">{resignationLoaded ? resignationPendingCount : '…'}</span>
         </button>
+        )}
         <button
           type="button"
           role="tab"
@@ -1377,7 +1442,7 @@ export default function ApprovalsPage() {
                       ) : (
                         <div className="apr-leave-section__files">
                           {d.attachments.map((a) => (
-                            <AttachmentThumb key={a.id} attachment={a} onError={notifyError} />
+                            <AttachmentThumb key={a.id} attachment={a} basePath={approvalBoxOf(detail, isSuperAdmin).basePath} onError={notifyError} />
                           ))}
                         </div>
                       )}
@@ -1435,7 +1500,7 @@ export default function ApprovalsPage() {
                       {d.attachments?.length > 0 ? (
                         <div className="apr-leave-section__files">
                           {d.attachments.map((a) => (
-                            <AttachmentThumb key={a.id} attachment={a} onError={notifyError} />
+                            <AttachmentThumb key={a.id} attachment={a} basePath={approvalBoxOf(detail, isSuperAdmin).basePath} onError={notifyError} />
                           ))}
                         </div>
                       ) : (

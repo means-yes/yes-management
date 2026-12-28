@@ -8,6 +8,7 @@ use App\Http\Resources\Attendance\EarlyLeaveRequestResource;
 use App\Models\ApprovalLog;
 use App\Models\Attachment;
 use App\Models\EarlyLeaveRequest;
+use App\Support\Approvals\ApprovalService;
 use App\Support\Approvals\ApprovalSteps;
 use App\Support\AttachmentFiles;
 use App\Support\AttachmentInput;
@@ -116,11 +117,15 @@ class EarlyLeaveRequestController extends Controller
             ->orderBy('work_date')->orderBy('id')
             ->get();
 
-        $pending = $this->approvable($request)->where('status', EarlyLeaveRequest::PENDING)->count();
+        $pending = $this->approvable($request)->with('employee.org')->where('status', EarlyLeaveRequest::PENDING)->get();
+        $today = now()->toDateString();
+        // เลยกำหนดอนุมัติก่อนออกรายงาน เกณฑ์เดียวกับกล่องรออนุมัติของ Super admin (ApprovalController::gate)
+        $overdue = $pending->filter(fn (EarlyLeaveRequest $r) => ($deadline = ApprovalService::deadline($r->work_date, $r->employee->org?->company_id)) !== null
+            && $deadline < $today)->count();
 
         return [
             'data' => EarlyLeaveRequestResource::collection($rows)->resolve($request),
-            'meta' => ['total' => $rows->count(), 'pending_count' => $pending],
+            'meta' => ['total' => $rows->count(), 'pending_count' => $pending->count(), 'overdue_count' => $overdue],
         ];
     }
 
