@@ -30,6 +30,7 @@ import {
 import { useLang } from '../../contexts/languageContextValue.js'
 import { waitingApprovalText } from '../../utils/approvalStep.js'
 import { timeCorrectionParts } from '../../utils/timeCorrectionDisplay.js'
+import { isMobileViewport } from '../../utils/viewport.js'
 import { formatDate, formatDateTime } from '../attendanceFormat.js'
 import '../admin/approvals.css'
 import '../admin/attendance.css'
@@ -118,7 +119,9 @@ function putToday(rowByDate, today) {
   rowByDate.set(key, today)
 }
 
+/** มือถือเริ่มแบบซ่อนทุกครั้งที่เปิดหน้า · คอมพิวเตอร์และแท็บเล็ตใช้ค่าที่เลือกไว้ล่าสุด (ผู้ใช้สั่ง 28 ธ.ค. 2569) */
 function readSavedCalendarOpen() {
+  if (isMobileViewport()) return false
   try {
     return window.localStorage.getItem(CALENDAR_OPEN_STORAGE_KEY) === '1'
   } catch {
@@ -145,6 +148,7 @@ export default function AttendancePage() {
   const toggleMonthlyCal = useCallback(() => {
     setShowMonthlyCal((prev) => {
       const next = !prev
+      if (isMobileViewport()) return next
       try {
         window.localStorage.setItem(CALENDAR_OPEN_STORAGE_KEY, next ? '1' : '0')
       } catch {

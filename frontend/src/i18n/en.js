@@ -3439,7 +3439,7 @@ export default {
           },
           calendar: {
             title: '7-Day Strip & Monthly Calendar',
-            body: 'The strip at the top shows your last 7 days. Tap “Show Monthly Calendar” to expand or collapse the full month (your choice is remembered).',
+            body: 'The strip at the top shows your last 7 days. Tap “Show Monthly Calendar” to expand or collapse the full month (your choice is remembered on desktop).',
           },
           correction: {
             title: 'Request a Time Correction',

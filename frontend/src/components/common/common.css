@@ -1359,6 +1359,11 @@
     display: none;
   }
 
+  /* หน้าใบลาแสดงคำอธิบายใต้ชื่อหน้าบนมือถือด้วย (ผู้ใช้สั่ง 28 ธ.ค. 2569) */
+  .app-topbar--mobile-sub .app-topbar__sub {
+    display: flex;
+  }
+
   .app-topbar__right {
     width: auto;
     justify-content: flex-end;

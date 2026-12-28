@@ -43,7 +43,6 @@ export default function LeavePage() {
   const statusFilterId = useId()
 
   const [policyOpen, setPolicyOpen] = useState(false)
-  const [showQuotaTable, setShowQuotaTable] = useState(true)
   const [quotaRefreshKey, setQuotaRefreshKey] = useState(0)
 
   const [quotaPayload, setQuotaPayload] = useState(null)
@@ -352,36 +351,16 @@ export default function LeavePage() {
     <div className="page-stack">
       <Toast message={notice?.message} variant={notice?.variant} onClose={closeNotice} />
 
-      <div className="lq-page-head">
-        <div className="lq-toolbar__controls">
-          <button
-            type="button"
-            className="btn btn-secondary lq-touch-btn"
-            onClick={() => setShowQuotaTable((v) => !v)}
-          >
-            {showQuotaTable ? t('leave.page.hideQuotaTable') : t('leave.page.showQuotaTable')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary lq-touch-btn"
-            onClick={() => setPolicyOpen(true)}
-          >
-            {t('leave.page.viewPolicy')}
-          </button>
-        </div>
-      </div>
-
       <LeaveQuotaCards quotas={quotas} myLeaves={myLeaves} loading={!quotaPayload} />
 
-      {showQuotaTable && (
-        <section className="card card-stack" aria-label={t('leaveQuota.titleDefault')}>
-          <LeaveQuotaTable
-            mode="self"
-            refreshKey={quotaRefreshKey}
-            onDataLoaded={handleQuotaDataLoaded}
-          />
-        </section>
-      )}
+      <section className="card card-stack" aria-label={t('leaveQuota.titleDefault')}>
+        <LeaveQuotaTable
+          mode="self"
+          refreshKey={quotaRefreshKey}
+          onDataLoaded={handleQuotaDataLoaded}
+          onViewPolicy={() => setPolicyOpen(true)}
+        />
+      </section>
 
       <div id="leave-request" ref={formSectionRef}>
         <LeaveRequestForm

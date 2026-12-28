@@ -13,6 +13,7 @@ import {
   isUnlimitedLeaveMax,
   isUnpaidLeaveType,
 } from '../../utils/leaveTypeDisplay.js'
+import { isMobileViewport } from '../../utils/viewport.js'
 import { DataTable, ErrorMessage, StatusBadge } from '../common/index.js'
 import './leave-quota.css'
 
@@ -23,9 +24,15 @@ export default function LeaveQuotaTable({
   refreshKey = 0,
   onSelectAdjust = null,
   onDataLoaded = null,
+  // หน้าใบลา: ปุ่มดูกติกาวันลาอยู่ในกรอบโควตา (28 ธ.ค. 2569)
+  onViewPolicy = null,
 }) {
   const { t, lang } = useLang()
   const yearSelectId = useId()
+  const tablePanelId = useId()
+  // โควตาของตนเองใช้ปีของระบบเสมอ และซ่อนตารางได้ · มือถือซ่อนไว้จนกว่าจะกดเปิด (ผู้ใช้สั่ง 28 ธ.ค. 2569)
+  const isSelf = mode === 'self'
+  const [tableOpen, setTableOpen] = useState(() => !isSelf || !isMobileViewport())
 
   const [selectedYear, setSelectedYear] = useState(null)
   const [quotaData, setQuotaData] = useState(null)
@@ -240,7 +247,29 @@ export default function LeaveQuotaTable({
           )}
         </div>
 
-        {availableYears.length > 0 && (
+        {isSelf && (
+          <div className="lq-toolbar__controls lq-quota-controls">
+            {typeof onViewPolicy === 'function' && (
+              <button type="button" className="btn btn-secondary lq-touch-btn" onClick={onViewPolicy}>
+                {t('leave.page.viewPolicy')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-secondary lq-touch-btn lq-quota-toggle"
+              aria-expanded={tableOpen}
+              aria-controls={tablePanelId}
+              onClick={() => setTableOpen((open) => !open)}
+            >
+              <span>{tableOpen ? t('leave.page.hideQuotaTable') : t('leave.page.showQuotaTable')}</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+          </div>
+        )}
+
+        {!isSelf && availableYears.length > 0 && (
           <div className="lq-toolbar__controls">
             <label htmlFor={yearSelectId} className="sr-only">
               {t('leaveQuota.selectYear')}
@@ -279,17 +308,19 @@ export default function LeaveQuotaTable({
       )}
 
       {!error && (
-        <DataTable
-          columns={columns}
-          rows={rows}
-          rowKey="id"
-          loading={loading}
-          emptyMessage={
-            displayYear
-              ? t('leaveQuota.emptyYear', { year: displayYear })
-              : t('leaveQuota.emptyDefault')
-          }
-        />
+        <div id={tablePanelId} hidden={!tableOpen}>
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey="id"
+            loading={loading}
+            emptyMessage={
+              displayYear
+                ? t('leaveQuota.emptyYear', { year: displayYear })
+                : t('leaveQuota.emptyDefault')
+            }
+          />
+        </div>
       )}
     </div>
   )
