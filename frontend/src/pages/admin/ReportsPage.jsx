@@ -12,7 +12,8 @@ import useAutoRefresh from '../../hooks/useAutoRefresh.js'
 import { bangkokToday, formatDate } from '../attendanceFormat.js'
 import './attendance.css'
 
-const MONTHS_BACK = 12
+/** เลือกย้อนหลังได้กี่ปีก่อนปีปัจจุบัน (Backend รับเดือนที่ผ่านมาแล้วทุกเดือน) */
+const YEARS_BACK = 5
 
 // วิธีใช้งาน (ปุ่ม i) เรียงตามขั้นตอนของหน้า
 const GUIDE_SECTIONS = [
@@ -22,13 +23,9 @@ const GUIDE_SECTIONS = [
   ['statusTitle', ['draft', 'ready']],
 ]
 
-/** เดือนปัจจุบันและย้อนหลัง ล่าสุดก่อน (YYYY-MM) */
-function recentMonths() {
-  const [year, month] = bangkokToday().split('-').map(Number)
-  return Array.from({ length: MONTHS_BACK + 1 }, (_, back) => {
-    const date = new Date(year, month - 1 - back, 1)
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-  })
+/** เดือนของปีที่เลือก ล่าสุดก่อน (YYYY-MM) · ปีปัจจุบันมีถึงเดือนปัจจุบันเท่านั้น */
+function monthsOf(year, currentMonth) {
+  return Array.from({ length: 12 }, (_, i) => `${year}-${String(12 - i).padStart(2, '0')}`).filter((value) => value <= currentMonth)
 }
 
 const REFRESH_MS = 15000
@@ -122,8 +119,8 @@ function SectionGroup({ group, selected, disabled, picker, onToggle, t }) {
 export default function ReportsPage() {
   const { t, lang } = useLang()
   const { user } = useAuth()
-  const [months] = useState(recentMonths)
-  const [filter, setFilter] = useState({ month: months[1], companyId: user?.company_id ? String(user.company_id) : '', teamId: '' })
+  const [currentMonth] = useState(() => bangkokToday().slice(0, 7))
+  const [filter, setFilter] = useState({ month: currentMonth, companyId: user?.company_id ? String(user.company_id) : '', teamId: '' })
   const [companies, setCompanies] = useState([])
   const [teams, setTeams] = useState([])
   const [selected, setSelected] = useState(() => new Set(DEFAULT_SECTIONS))
@@ -144,6 +141,8 @@ export default function ReportsPage() {
   const [exportError, setExportError] = useState(null)
 
   const { month, companyId, teamId } = filter
+  const [year, monthNumber] = month.split('-')
+  const years = Array.from({ length: YEARS_BACK + 1 }, (_, back) => String(Number(currentMonth.slice(0, 4)) - back))
 
   useEffect(() => {
     let cancelled = false
@@ -301,9 +300,28 @@ export default function ReportsPage() {
             disabled={exporting}
             onChange={(event) => updateFilter({ month: event.target.value })}
           >
-            {months.map((value) => (
+            {monthsOf(year, currentMonth).map((value) => (
               <option key={value} value={value}>
-                {monthLabel(value)}
+                {monthLabel(value, { month: 'long' })}
+              </option>
+            ))}
+          </SelectDropdown>
+        </FormField>
+        <FormField label={t('reports.year')} htmlFor="report-year">
+          <SelectDropdown
+            id="report-year"
+            className="input-control"
+            value={year}
+            disabled={exporting}
+            onChange={(event) => {
+              // คงเดือนเดิมไว้ ยกเว้นเดือนที่ยังมาไม่ถึงของปีปัจจุบัน
+              const next = `${event.target.value}-${monthNumber}`
+              updateFilter({ month: next > currentMonth ? currentMonth : next })
+            }}
+          >
+            {years.map((value) => (
+              <option key={value} value={value}>
+                {monthLabel(`${value}-01`, { year: 'numeric' })}
               </option>
             ))}
           </SelectDropdown>

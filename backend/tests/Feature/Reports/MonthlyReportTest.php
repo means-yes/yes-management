@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
 use Tests\Feature\Employees\EmployeeTestCase;
 
 /**
- * Feature 13 · รายงานรายเดือน (ผู้ใช้กำหนด 28 ธ.ค. 2569 · test-plan MR1–MR18)
+ * Feature 13 · รายงานรายเดือน (ผู้ใช้กำหนด 28 ธ.ค. 2569 · test-plan MR1–MR21)
  * เดือนหลักคือ ก.พ. 2027 ซึ่งมีวันจันทร์–ศุกร์ 20 วัน และไม่มีวันหยุดในปฏิทินทดสอบ
  */
 class MonthlyReportTest extends EmployeeTestCase
@@ -247,6 +247,56 @@ class MonthlyReportTest extends EmployeeTestCase
         $this->assertCount(6, $report['trend']);
         $this->assertSame([false, null, '2027-01'], [$report['trend'][4]['judged'], $report['trend'][4]['score'], $report['trend'][4]['month']]);
         $this->assertSame([true, '2027-02'], [$report['trend'][5]['judged'], $report['trend'][5]['month']]);
+    }
+
+    /** ขึ้นปีใหม่: รายงานปีใหม่ใช้ได้เอง และรายงานเดือนของปีก่อนยังมีวันหยุดครบแม้ปฏิทินปีก่อนถูกเก็บแล้ว */
+    public function test_mr21_reports_work_across_new_year_rollover(): void
+    {
+        $this->at('2026-12-20 10:00:00');
+        $calendar = fn (string $name, int $year, string $status) => HolidayCalendar::create(['company_id' => $this->companyA->id, 'name' => $name, 'year' => $year, 'status' => $status]);
+        $holiday = fn (HolidayCalendar $c, string $date, string $name) => Holiday::create(['calendar_id' => $c->id, 'holiday_date' => $date, 'name' => $name, 'type' => 'company', 'source' => Holiday::SOURCE_MANUAL]);
+        $old = $calendar('ปฏิทินทดสอบ', 2026, HolidayCalendar::ACTIVE);
+        $holiday($old, '2026-12-31', 'วันสิ้นปี');
+        $holiday($calendar('ปฏิทินทดสอบ', 2027, HolidayCalendar::DRAFT), '2027-01-01', 'วันขึ้นปีใหม่');
+        // ฉบับที่บริษัทเลิกใช้ไม่นับ
+        $holiday($calendar('ฉบับที่เลิกใช้', 2026, HolidayCalendar::ARCHIVED), '2026-12-30', 'วันหยุดที่ไม่ใช้');
+        Employment::updateOrCreate(['employee_id' => $this->employeeId('emp')], ['calendar_id' => $old->id, 'employee_type' => 'permanent',
+            'employment_type' => 'monthly', 'manpower_type' => 'new', 'work_in_time' => '09:30:00', 'work_out_time' => '18:30:00']);
+        $this->fill('emp', ['2026-12-31'], '2026-12-01', '2026-12-31');
+        foreach (['2026-12-01', '2026-12-02'] as $date) {
+            $this->punch('emp', $date, '09:35', status: 'late');
+        }
+        $this->fill('emp', ['2027-01-01'], '2027-01-01', '2027-01-14');
+        $this->punch('emp', '2027-01-04', '09:35', status: 'late');
+
+        $this->at('2027-01-01 00:05:00');
+        $this->artisan('holidays:rollover')->assertSuccessful();
+        $this->assertSame(HolidayCalendar::ARCHIVED, $old->refresh()->status);
+
+        $this->at('2027-01-15 10:00:00');
+        $dec = $this->report(query: ['month' => '2026-12']);
+        $this->assertSame([['2026-12-31', 'วันสิ้นปี']], array_map(fn (array $h) => [$h['date'], $h['name']], $dec['holidays']));
+        $this->assertSame([22, false], [$dec['working_days'], $dec['is_draft']]);
+        $this->assertSame([0, 2], [$this->person($dec, 'emp')['absent'], $this->person($dec, 'emp')['late_ytd']]);
+
+        $jan = $this->report(query: ['month' => '2027-01']);
+        $this->assertSame(['2027-01-01', 20, true], [$jan['holidays'][0]['date'], $jan['working_days'], $jan['is_draft']]);
+        $this->assertSame([0, 1], [$this->person($jan, 'emp')['absent'], $this->person($jan, 'emp')['late_ytd']]);
+    }
+
+    /** ย้อนหลังหลายปี: ใช้ข้อมูลของปีนั้น ไม่ปนกับปีอื่น */
+    public function test_mr22_report_of_a_year_long_past(): void
+    {
+        $this->fill('emp');
+        $this->punch('emp', '2027-02-03', '09:35', status: 'late');
+        $this->at('2028-02-10 19:00:00');
+        $this->punch('emp', '2028-02-03', '09:35', status: 'late');
+
+        $this->at('2029-03-05 10:00:00');
+        $old = $this->report(query: ['month' => '2027-02']);
+        $emp = $this->person($old, 'emp');
+        $this->assertSame(['2027-02', false], [$old['month'], $old['is_draft']]);
+        $this->assertSame([0, 1, 1], [$emp['absent'], $emp['late'], $emp['late_ytd']]);
     }
 
     // ---------- ฉบับร่างและประวัติการออก ----------

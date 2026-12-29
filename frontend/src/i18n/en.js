@@ -2815,6 +2815,7 @@ export default {
     docTitle: 'Monthly Report {month}',
     sheetTitle: 'Individual Performance Summary {month}',
     month: 'Month',
+    year: 'Year',
     company: 'Company',
     team: 'Team',
     allTeams: 'All teams',

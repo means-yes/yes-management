@@ -523,11 +523,18 @@ class MonthlyReport
         return collect($rows)->sortBy([fn (array $a, array $b) => ($a['due_date'] === null) <=> ($b['due_date'] === null), ['due_date', 'asc'], ['employee.code', 'asc']])->values()->all();
     }
 
-    /** @return list<array{date: string, name: string, name_en: null}> วันหยุดจากปฏิทินที่ใช้งานของบริษัท */
+    /**
+     * วันหยุดจากชุดปฏิทินที่บริษัทใช้งาน (ชื่อเดียวกันทุกปี เหมือน Holiday::scopeOfCalendarSeries)
+     * ดูเฉพาะฉบับ active ไม่ได้ เพราะขึ้นปีใหม่แล้วปฏิทินปีก่อนเป็น archived วันหยุดของเดือนปีก่อนจะหายจากรายงาน (test-plan MR21)
+     *
+     * @return list<array{date: string, name: string, name_en: null}>
+     */
     private function holidays(): array
     {
+        $names = HolidayCalendar::where('company_id', $this->company->id)->where('status', HolidayCalendar::ACTIVE)->pluck('name')->unique()->all();
+
         return $this->inMonth(Holiday::query(), 'holiday_date')
-            ->whereHas('calendar', fn (Builder $c) => $c->where('company_id', $this->company->id)->where('status', HolidayCalendar::ACTIVE))
+            ->whereHas('calendar', fn (Builder $c) => $c->where('company_id', $this->company->id)->whereIn('name', $names))
             ->orderBy('holiday_date')->get()->toBase()
             ->unique(fn (Holiday $h) => $h->holiday_date->toDateString().'|'.$h->name)
             ->map(fn (Holiday $h) => ['date' => $h->holiday_date->toDateString(), 'name' => $h->name, 'name_en' => null])
