@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout, ErrorMessage } from './components/common/index.js'
 import { ROLES } from './config/navigation.js'
 import { AuthProvider } from './contexts/AuthContext.jsx'
@@ -51,9 +51,18 @@ function Lazy({ children }) {
   return <Suspense fallback={<PageLoading />}>{children}</Suspense>
 }
 
+// เคยเข้าสู่ระบบแล้วตั้งแต่โหลดเว็บครั้งนี้หรือไม่ เก็บนอกคอมโพเนนต์เพราะ RequireAuth ถูกถอดเมื่อไปหน้า login
+// (ออกจากระบบแล้วกดย้อนกลับ ต้องไม่จำหน้าของคนก่อนให้คนถัดไปในเครื่องเดียวกัน)
+let signedInSinceLoad = false
+
 function RequireAuth({ children }) {
   const { isAuthenticated, loading } = useAuth()
   const { t } = useLang()
+  const { pathname, search, hash } = useLocation()
+
+  useEffect(() => {
+    if (isAuthenticated) signedInSinceLoad = true
+  }, [isAuthenticated])
 
   if (loading) {
     return (
@@ -63,7 +72,11 @@ function RequireAuth({ children }) {
     )
   }
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />
+    // จำหน้าที่เปิดจากลิงก์ (เช่น QR ทรัพย์สิน) ไว้พากลับหลังเข้าสู่ระบบ
+    const remembers = !signedInSinceLoad && pathname !== '/'
+    return (
+      <Navigate to="/login" replace state={remembers ? { from: `${pathname}${search}${hash}` } : undefined} />
+    )
   }
   return children
 }

@@ -10,6 +10,7 @@ import en from '../src/i18n/en.js'
 import { setActiveLang } from '../src/i18n/index.js'
 import th from '../src/i18n/th.js'
 import { formatDate } from '../src/pages/attendanceFormat.js'
+import { getLoginReturnPath } from '../src/utils/loginReturnPath.js'
 
 function collectKeys(obj, prefix = '') {
   const keys = []
@@ -44,6 +45,25 @@ describe('attendanceFormat.formatDate', () => {
   it('returns "-" for empty input', () => {
     assert.equal(formatDate(''), '-')
     assert.equal(formatDate(null), '-')
+  })
+})
+
+describe('loginReturnPath.getLoginReturnPath', () => {
+  it('keeps an internal path with its query and hash', () => {
+    assert.equal(getLoginReturnPath('/my-assets?asset=AST-0001#x'), '/my-assets?asset=AST-0001#x')
+    assert.equal(getLoginReturnPath('/login-history'), '/login-history')
+  })
+
+  it('rejects external, malformed and missing targets', () => {
+    for (const value of ['//evil.example', '/\\evil.example', 'https://evil.example', 'my-assets', '', null, undefined, {}]) {
+      assert.equal(getLoginReturnPath(value), null)
+    }
+  })
+
+  it('rejects the login page itself', () => {
+    for (const value of ['/login', '/login/', '/login?a=1', '/login#a', '/LOGIN']) {
+      assert.equal(getLoginReturnPath(value), null)
+    }
   })
 })
 
