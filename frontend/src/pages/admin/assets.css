@@ -50,19 +50,25 @@
   color: var(--text-muted);
 }
 
+/* การ์ดพื้นปกติกรอบเส้นบางเหมือนการ์ดอื่นในหน้านี้ แบบเดียวกับ .apr-scope-banner ในหน้ารออนุมัติ (ผู้ใช้สั่งเปลี่ยนจากแถบสีเหลือง 29 ธ.ค. 2569) */
 .ast-alert-banner {
-  background: var(--color-warning-bg);
-  border: 1px solid var(--color-warning-border);
+  background: var(--color-secondary-1);
+  border: 1px solid color-mix(in srgb, var(--text-muted) 22%, transparent);
   border-radius: 12px;
-  padding: 15px 18px;
+  padding: 12px 16px;
   font-size: 13px;
-  color: var(--text-primary);
+  color: var(--text-muted);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   box-shadow: var(--shadow-sm);
+}
+
+.ast-alert-banner strong {
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
 .ast-card {
