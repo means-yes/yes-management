@@ -90,12 +90,18 @@ export default function NotificationHistoryTab({ companies }) {
   }, [])
 
   const columns = [
-    { key: 'created_at', label: t('notifications.col.time'), render: (row) => formatDateTime(row.created_at) },
+    {
+      key: 'created_at',
+      label: t('notifications.col.time'),
+      className: 'notification-col-time',
+      render: (row) => formatDateTime(row.created_at),
+    },
     {
       key: 'event',
       label: t('notifications.col.event'),
+      className: 'notification-col-event',
       render: (row) => (
-        <div>
+        <div className="notification-line">
           <div className="audit-cell-primary">{t(`notifications.events.${row.event}`)}</div>
           <div className="audit-cell-sub">{row.subject}</div>
         </div>
@@ -104,9 +110,10 @@ export default function NotificationHistoryTab({ companies }) {
     {
       key: 'recipient',
       label: t('notifications.col.recipient'),
+      className: 'notification-col-recipient',
       render: (row) =>
         row.recipient ? (
-          <div>
+          <div className="notification-line">
             <div className="audit-cell-primary">{row.recipient.name}</div>
             <div className="audit-cell-sub">{row.recipient.email}</div>
           </div>
@@ -115,7 +122,7 @@ export default function NotificationHistoryTab({ companies }) {
         ),
     },
     ...(companies.length > 1
-      ? [{ key: 'company', label: t('notifications.company'), render: (row) => row.company?.name ?? '-' }]
+      ? [{ key: 'company', label: t('notifications.company'), className: 'notification-col-company', render: (row) => row.company?.name ?? '-' }]
       : []),
     { key: 'channel', label: t('notifications.col.channel'), render: (row) => t(`notifications.channels.${row.channel}`) },
     {
@@ -147,7 +154,7 @@ export default function NotificationHistoryTab({ companies }) {
   ]
 
   return (
-    <div className="settings-card-stack">
+    <div className="settings-card-stack notification-history">
       <div className="audit-filter-bar" role="search" aria-label={t('notifications.filter.aria')}>
         <input
           type="search"
@@ -192,6 +199,8 @@ export default function NotificationHistoryTab({ companies }) {
         columns={columns}
         rows={error ? [] : result.rows}
         loading={loading}
+        mobileStack
+        tabletStack
         pagination={{
           page: result.meta.current_page,
           totalPages: result.meta.last_page,
