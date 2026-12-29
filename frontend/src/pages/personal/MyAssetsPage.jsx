@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   ASSET_REQUEST_TYPES,
   ASSET_STATUSES,
@@ -20,10 +21,13 @@ import {
   StatusBadge,
   SelectDropdown,
 } from "../../components/common/index.js";
+import { AssetQrDownloadButton, AssetQrSvg } from "../../components/assets/AssetQrCode.jsx";
+import AssetQrScanner from "../../components/assets/AssetQrScanner.jsx";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
 import useBodyScrollLock from "../../hooks/useBodyScrollLock.js";
 import useScrollToHash from "../../hooks/useScrollToHash.js";
+import { parseAssetScan } from "../../utils/assetQr.js";
 import { formatDate } from "../attendanceFormat.js";
 import { Toast } from "../attendanceShared.jsx";
 import "../admin/assets.css";
@@ -49,50 +53,10 @@ function getStatusMeta(status, t) {
     : { label: status, variant: "neutral" };
 }
 
-function AssetQrSvg({ code, label }) {
-  const cells = useMemo(() => {
-    const str = String(code || "AST");
-    const list = [];
-    for (let row = 0; row < 7; row += 1) {
-      for (let col = 0; col < 7; col += 1) {
-        const isCorner =
-          (row < 2 && col < 2) || (row < 2 && col > 4) || (row > 4 && col < 2);
-        const charCode = str.charCodeAt((row * 7 + col) % str.length);
-        if (isCorner || (charCode + row * 3 + col * 5) % 2 === 0) {
-          list.push({ x: 16 + col * 16, y: 16 + row * 16 });
-        }
-      }
-    }
-    return list;
-  }, [code]);
-
-  return (
-    <svg
-      width="144"
-      height="144"
-      viewBox="0 0 144 144"
-      className="ast-qr-svg"
-      role="img"
-      aria-label={`${label} ${code}`}
-    >
-      {cells.map((c) => (
-        <rect
-          key={`${c.x}-${c.y}`}
-          x={c.x}
-          y={c.y}
-          width="12"
-          height="12"
-          rx="2"
-          fill="currentColor"
-        />
-      ))}
-    </svg>
-  );
-}
-
 export default function MyAssetsPage() {
   const { user } = useAuth();
   const { t } = useLang();
+  const [searchParams, setSearchParams] = useSearchParams();
   const scanInputId = useId();
   const assetSelectId = useId();
   const replaceSelectId = useId();
@@ -176,18 +140,14 @@ export default function MyAssetsPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [qrAsset, scanOpen, reqModal]);
 
-  function openBorrowModal(preselectAssetId = "") {
+  // เปิดจากผลสแกน: ส่งทรัพย์สินชิ้นนั้นมาด้วย เพราะรายการว่างอาจยังโหลดไม่เสร็จ
+  function openBorrowModal(scanned = null) {
+    const initial = scanned || availableAssets[0];
     setFormError(null);
     setReason("");
     setReplacementAssetId("");
-    setSelectedAssetId(
-      preselectAssetId
-        ? String(preselectAssetId)
-        : availableAssets[0]
-          ? String(availableAssets[0].id)
-          : "",
-    );
-    setReqModal({ type: "borrow" });
+    setSelectedAssetId(initial ? String(initial.id) : "");
+    setReqModal({ type: "borrow", asset: scanned });
   }
 
   function openReturnOrReplaceModal(type, asset) {
@@ -198,20 +158,56 @@ export default function MyAssetsPage() {
     setReqModal({ type, asset });
   }
 
-  async function handleScanSubmit(e) {
-    e.preventDefault();
-    setScanError(null);
-    setScanResult(null);
-    setScanLoading(true);
-    try {
-      const res = await scanAssetByCode(scanCode);
-      setScanResult(res?.data || null);
-    } catch (err) {
-      setScanError(mapAssetError(err));
-    } finally {
-      setScanLoading(false);
-    }
-  }
+  // ค้นจากข้อความเดียวกันทุกทาง: กล้อง รูป QR ลิงก์ที่กล้องมือถือเปิด และรหัสที่พิมพ์เอง
+  const lookupAsset = useCallback(
+    async (text) => {
+      const code = parseAssetScan(text);
+      setScanError(null);
+      setScanResult(null);
+      if (!code) {
+        setScanError({ message: t("assets.my.scanNotAsset") });
+        return;
+      }
+      setScanCode(code);
+      setScanLoading(true);
+      try {
+        const res = await scanAssetByCode(code);
+        setScanResult(res?.data || null);
+      } catch (err) {
+        setScanError(mapAssetError(err));
+      } finally {
+        setScanLoading(false);
+      }
+    },
+    [t],
+  );
+
+  // กล้องมือถือสแกน QR แล้วเปิด /my-assets?asset=<รหัส> · ลบ parameter ทิ้งเพื่อไม่ให้เปิดซ้ำตอนรีเฟรช
+  const linkedAsset = searchParams.get("asset");
+  useEffect(() => {
+    if (!linkedAsset) return undefined;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setScanOpen(true);
+      lookupAsset(linkedAsset);
+      setSearchParams(
+        (prev) => {
+          prev.delete("asset");
+          return prev;
+        },
+        { replace: true },
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedAsset, lookupAsset, setSearchParams]);
+
+  const borrowOptions =
+    reqModal?.asset && !availableAssets.some((a) => a.id === reqModal.asset.id)
+      ? [reqModal.asset, ...availableAssets]
+      : availableAssets;
 
   async function handleRequestSubmit(e) {
     e.preventDefault();
@@ -519,7 +515,21 @@ export default function MyAssetsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleScanSubmit} className="ast-controls">
+            <AssetQrScanner
+              onScan={lookupAsset}
+              onError={(message) => {
+                setScanResult(null);
+                setScanError({ message });
+              }}
+            />
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                lookupAsset(scanCode);
+              }}
+              className="ast-controls"
+            >
               <input
                 id={scanInputId}
                 type="text"
@@ -589,9 +599,8 @@ export default function MyAssetsPage() {
                       type="button"
                       className="ast-btn ast-btn--primary"
                       onClick={() => {
-                        const id = scanResult.id;
                         setScanOpen(false);
-                        openBorrowModal(id);
+                        openBorrowModal(scanResult);
                       }}
                     >
                       {t('assets.my.borrowThis')}
@@ -650,10 +659,10 @@ export default function MyAssetsPage() {
                     onChange={(e) => setSelectedAssetId(e.target.value)}
                     required
                   >
-                    {availableAssets.length === 0 && (
+                    {borrowOptions.length === 0 && (
                       <option value="">{t('assets.my.noAvailable')}</option>
                     )}
-                    {availableAssets.map((a) => (
+                    {borrowOptions.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.asset_code} — {a.name} ({getTypeLabel(a.type, t)})
                       </option>
@@ -756,6 +765,7 @@ export default function MyAssetsPage() {
               <p className="ast-muted">
                 {t("assets.my.qrHolder", { company: qrAsset.company_name, holder: qrAsset.holder_name || t("assets.my.inStock") })}
               </p>
+              <AssetQrDownloadButton asset={qrAsset} />
             </div>
           </div>
         </div>

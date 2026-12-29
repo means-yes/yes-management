@@ -3215,7 +3215,14 @@ export default {
     my: {
       replaceWith: 'ขอเปลี่ยนเป็น: {code} · {name}',
       heldTitle: 'ทรัพย์สินที่ฉันถือครอง ({count} ชิ้น)',
-      scanSub: 'กรอกรหัสทรัพย์สิน เช่น AST-1089 เพื่อดูสภาพและผู้ถือครองปัจจุบัน',
+      scanSub: 'สแกน QR ด้วยกล้อง เลือกรูป QR หรือกรอกรหัสทรัพย์สิน เพื่อดูสภาพและผู้ถือครองปัจจุบัน',
+      scanCamera: 'เปิดกล้องสแกน',
+      scanCameraStop: 'ปิดกล้อง',
+      scanPhoto: 'เลือกรูป QR',
+      scanCameraError: 'เปิดกล้องไม่ได้ กรุณาอนุญาตการใช้กล้อง หรือเลือกรูป QR แทน',
+      scanPhotoNotFound: 'ไม่พบ QR Code ในรูปที่เลือก กรุณาถ่ายใหม่ให้เห็น QR ชัดเจน',
+      scanNotAsset: 'รหัสหรือ QR Code นี้ไม่ใช่รหัสทรัพย์สินในระบบ',
+      qrDownload: 'ดาวน์โหลด QR Code',
       requestTitle: 'ยื่นคำขอ{type}ทรัพย์สิน',
       originalCondition: 'สภาพเดิม: {condition}',
       replacementLabel: 'เลือกทรัพย์สินชิ้นใหม่ที่ต้องการ (ไม่บังคับ — ผู้อนุมัติสามารถเลือกจ่ายแทนได้)',
@@ -3374,6 +3381,7 @@ export default {
       holderNameShort: 'ชื่อผู้ถือครอง',
       saveEdit: 'บันทึกการแก้ไข',
       qrTitle: 'QR Code ทรัพย์สิน',
+      qrExport: 'ส่งออก QR Code',
     },
   },
   lateExemption: {
