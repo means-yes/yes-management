@@ -8,7 +8,6 @@ use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\SystemSetting;
 use App\Support\Attendance\LateRule;
-use App\Support\Leave\LeaveDays;
 use App\Support\Leave\LeaveService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,7 +17,7 @@ use Illuminate\Support\Collection;
 /**
  * ผลการเข้างานรายคนรายเดือนของรายงาน (Feature 13) · โหลดข้อมูลทั้งช่วงครั้งเดียว แล้วจัดสถานะรายวันในหน่วยความจำ
  * เกณฑ์รายวันเหมือน AttendanceController::absentRows / leaveRows (test-plan MR6 ตรวจว่าวันขาดงานตรงกัน)
- * วันลานับผ่าน LeaveDays::chargeableDates เท่านั้น จึงเปลี่ยนตามกติกาหักโควตาเสมอ
+ * วันลานับผ่าน LeaveService::chargedDates เท่านั้น จึงตรงกับการหักโควตาเสมอ
  */
 class MonthlyAttendance
 {
@@ -96,17 +95,12 @@ class MonthlyAttendance
     /** @return list<string> วันที่นับเป็นวันลาของใบนี้ในช่วงที่ระบุ */
     public function leaveDates(LeaveRequest $leave, Employee $employee, CarbonInterface $from, CarbonInterface $to): array
     {
-        $first = $leave->start_date->max($from);
-        $last = $leave->end_date->min($to);
-        if ($last->lt($first)) {
-            return [];
-        }
-        // ใบที่เริ่มก่อนช่วงที่โหลดใช้วันหยุดของช่วงของใบเอง (แบ่งวันรับและไม่รับค่าจ้างของใบที่คร่อมเดือน)
-        $holidays = $first->gte($this->start) && $last->lte($this->end)
+        // ใบที่เกินช่วงที่โหลดใช้วันหยุดของช่วงเต็มของใบเอง (ใบที่คร่อมเดือน)
+        $holidays = $leave->start_date->gte($this->start) && $leave->end_date->lte($this->end)
             ? $this->holidaysOf($employee)
-            : LeaveService::holidays($employee, $first, $last);
+            : LeaveService::holidays($employee, $leave->start_date, $leave->end_date);
 
-        return LeaveDays::chargeableDates($first, $last, $holidays, (bool) $leave->leaveType?->counts_holidays);
+        return LeaveService::chargedDates($leave, $holidays, $from, $to);
     }
 
     /** @return array<string, true> */
@@ -151,19 +145,22 @@ class MonthlyAttendance
         $evaluatedTo = $this->evaluatedTo($month) ?? '';
         $today = $this->now->toDateString();
         $mustAttend = $employee->org?->requiresAttendance() ?? true;
-        $sum = [...self::TOTALS, 'workdays' => 0.0, 'came' => 0, 'missing' => 0];
+        // leave = วันลาทั้งหมดที่หักโควตา · leave_workdays = เฉพาะที่ตรงวันทำงาน ใช้คิดวันที่ต้องมาทำงานและคะแนน
+        $sum = [...self::TOTALS, 'workdays' => 0.0, 'came' => 0, 'missing' => 0, 'leave_workdays' => 0.0];
         $byType = $days = $in = $out = [];
         $seconds = 0;
 
         $last = $month->copy()->endOfMonth()->toDateString();
         for ($day = Carbon::parse($month->toDateString()); $day->toDateString() <= $last; $day->addDay()) {
             $iso = $day->toDateString();
-            if ($day->isWeekend() || isset($holidays[$iso])) {
+            $key = $employee->id.'|'.$iso;
+            $leaves = $this->leaveDays[$key] ?? [];
+            // วันหยุดมีผลเฉพาะเมื่อนับเป็นวันลา (ใบลาคร่อมเสาร์-อาทิตย์ หรือลาคลอด)
+            $isDayOff = $day->isWeekend() || isset($holidays[$iso]);
+            if ($isDayOff && $leaves === []) {
                 continue;
             }
-            $key = $employee->id.'|'.$iso;
             $record = $this->records[$key] ?? null;
-            $leaves = $this->leaveDays[$key] ?? [];
             $fraction = min(1.0, array_sum(array_column($leaves, 'fraction')));
             $isJudged = $iso <= $evaluatedTo;
             $view = ['code' => 'none', 'early' => false, 'leave_type' => null, 'check_in' => null, 'missing' => false];
@@ -177,6 +174,7 @@ class MonthlyAttendance
 
             if ($fraction > 0) {
                 $sum['leave'] += $fraction;
+                $sum['leave_workdays'] += $isDayOff ? 0.0 : $fraction;
                 $view['leave_type'] = $leaves[0]['name'];
                 foreach ($leaves as $leave) {
                     $byType[$leave['name']] ??= ['name' => $leave['name'], 'name_en' => $leave['name_en'], 'days' => 0.0];
@@ -184,7 +182,9 @@ class MonthlyAttendance
                 }
             }
 
-            if ($fraction >= 1) {
+            if ($isDayOff) {
+                $view['code'] = 'leave';
+            } elseif ($fraction >= 1) {
                 $sum['workdays']++;
                 $view['code'] = 'leave';
             } elseif ($record !== null && $isJudged) {
@@ -227,10 +227,10 @@ class MonthlyAttendance
 
         $sum['leave'] = round($sum['leave'], 3);
         $sum['workdays'] = round($sum['workdays'], 3);
-        $sum['ok'] = max(0, round($sum['workdays'] - $sum['leave'] - $sum['late'] - $sum['half'] - $sum['absent'], 3));
+        $sum['ok'] = max(0, round($sum['workdays'] - $sum['leave_workdays'] - $sum['late'] - $sum['half'] - $sum['absent'], 3));
         $rules = PerformanceScore::rules($this->setting);
         $result = $rules === null || ! $mustAttend ? null : PerformanceScore::compute(
-            round($sum['workdays'] - $sum['leave'], 3), $sum['came'], $sum['late'], $sum['half'], $sum['absent'], $sum['missing'], $rules['weights'],
+            round($sum['workdays'] - $sum['leave_workdays'], 3), $sum['came'], $sum['late'], $sum['half'], $sum['absent'], $sum['missing'], $rules['weights'],
         );
 
         return [

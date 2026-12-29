@@ -11389,7 +11389,7 @@
                 }
               ]
             },
-            "description": "SA, ADMIN, HR (Employee, Lead ได้ 403) · data มี 2 ประเภท: type=birthday วันเกิดของพนักงานที่ยังทำงานอยู่ทั้งบริษัท (จาก EMPLOYEE_PROFILE.birth_date ที่กรอกตอนเพิ่ม/แก้พนักงาน): date (ปีที่ดู ไม่ส่งปีเกิด), name (ชื่อจริง), employee_id, team_name, is_team_lead, team_lead_name · type=leave วันลาทั้งบริษัท 1 รายการต่อ 1 วันลา (ใบ pending, need_reason, approved · ไม่รวมเสาร์-อาทิตย์และวันหยุด ยกเว้นประเภทที่ counts_holidays): name, employee_id, leave_request_id, leave_type, period, start_time, end_time, status, team_name, is_team_lead, team_lead_name · ไม่ส่งเหตุผลการลา · meta: upcoming (วันหยุดของ calendar_id + วันเกิด + วันลา มี days_until), upcoming_alert_days, company_id, scope · บริษัทหรือปฏิทินของบริษัทอื่นได้ 404"
+            "description": "SA, ADMIN, HR (Employee, Lead ได้ 403) · data มี 2 ประเภท: type=birthday วันเกิดของพนักงานที่ยังทำงานอยู่ทั้งบริษัท (จาก EMPLOYEE_PROFILE.birth_date ที่กรอกตอนเพิ่ม/แก้พนักงาน): date (ปีที่ดู ไม่ส่งปีเกิด), name (ชื่อจริง), employee_id, team_name, is_team_lead, team_lead_name · type=leave วันลาทั้งบริษัท 1 รายการต่อ 1 วันลา (ใบ pending, need_reason, approved · ไม่รวมวันหยุด ยกเว้นประเภทที่ counts_holidays · เสาร์-อาทิตย์รวมเมื่อใบลาคร่อม): name, employee_id, leave_request_id, leave_type, period, start_time, end_time, status, team_name, is_team_lead, team_lead_name · ไม่ส่งเหตุผลการลา · meta: upcoming (วันหยุดของ calendar_id + วันเกิด + วันลา มี days_until), upcoming_alert_days, company_id, scope · บริษัทหรือปฏิทินของบริษัทอื่นได้ 404"
           },
           "response": []
         },

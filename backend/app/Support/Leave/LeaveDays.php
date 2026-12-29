@@ -8,23 +8,37 @@ use Carbon\CarbonPeriod;
 
 /**
  * นับจำนวนวันลา (Feature 5 · test-plan Q6, Q7, Q14) ไม่ใช้ฐานข้อมูล
- * ไม่นับเสาร์-อาทิตย์และวันหยุดในปฏิทินของพนักงาน ยกเว้นประเภทที่ counts_holidays = true (ลาคลอด นับทุกวันตามกฎหมายแรงงาน)
+ * เสาร์-อาทิตย์นับเมื่อใบลาคร่อม คืออยู่ระหว่างวันทำงานวันแรกและวันสุดท้ายที่ลา (ผู้ใช้กำหนด 28 ธ.ค. 2569 · ลาศุกร์ถึงจันทร์ = 4 วัน)
+ * วันหยุดในปฏิทินของพนักงานไม่นับ ยกเว้นประเภทที่ counts_holidays = true (ลาคลอด นับทุกวันตามกฎหมายแรงงาน)
  * ลาครึ่งวัน (am / pm) นับ 0.5 วัน · ลารายชั่วโมงนับ ชั่วโมง ÷ ชั่วโมงทำงานต่อวัน (SYSTEM_SETTING.leave_hours_per_day)
  * หน้าจอ (LeaveRequestForm) ใช้วิธีนับเดียวกัน
  */
 class LeaveDays
 {
     /**
+     * ต้องส่งช่วงเต็มของใบลา ห้ามตัดช่วงก่อน มิฉะนั้นจะไม่รู้ว่าใบลาคร่อมเสาร์-อาทิตย์
+     * ใบลาที่บันทึกแล้วและต้องการเฉพาะบางช่วงให้ใช้ LeaveService::chargedDates
+     *
      * @param  array<string, true>  $holidays  วันหยุด รูปแบบ Y-m-d เป็น key
+     * @param  bool  $countsWeekends  false = กติกาเดิมก่อน 28 ธ.ค. 2569 ที่ไม่นับเสาร์-อาทิตย์เลย
      * @return list<string> วันที่ถูกนับเป็นวันลา
      */
-    public static function chargeableDates(CarbonInterface $start, CarbonInterface $end, array $holidays, bool $countsHolidays): array
-    {
+    public static function chargeableDates(
+        CarbonInterface $start, CarbonInterface $end, array $holidays, bool $countsHolidays, bool $countsWeekends = true,
+    ): array {
         $dates = [];
+        $weekends = []; // เสาร์-อาทิตย์หลังวันลาล่าสุด นับเมื่อพบวันลาวันถัดไป
         foreach (CarbonPeriod::create($start->copy()->startOfDay(), $end->copy()->startOfDay()) as $day) {
             $iso = $day->format('Y-m-d');
-            if ($countsHolidays || (! $day->isWeekend() && ! isset($holidays[$iso]))) {
+            if ($countsHolidays) {
                 $dates[] = $iso;
+            } elseif (isset($holidays[$iso])) {
+                continue;
+            } elseif (! $day->isWeekend()) {
+                array_push($dates, ...$weekends, ...[$iso]);
+                $weekends = [];
+            } elseif ($countsWeekends && $dates !== []) {
+                $weekends[] = $iso;
             }
         }
 
@@ -34,9 +48,9 @@ class LeaveDays
     /** @param  array<string, true>  $holidays */
     public static function count(
         CarbonInterface $start, CarbonInterface $end, string $period, array $holidays, bool $countsHolidays,
-        ?float $hours = null, ?float $hoursPerDay = null,
+        ?float $hours = null, ?float $hoursPerDay = null, bool $countsWeekends = true,
     ): float {
-        $dates = self::chargeableDates($start, $end, $holidays, $countsHolidays);
+        $dates = self::chargeableDates($start, $end, $holidays, $countsHolidays, $countsWeekends);
         if ($period === 'hourly') {
             return $dates === [] || ! $hours || ! $hoursPerDay ? 0.0 : self::hoursToDays($hours, $hoursPerDay);
         }

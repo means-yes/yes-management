@@ -86,7 +86,27 @@ class LeaveService
             $leave->start_date, $leave->end_date, $leave->period,
             self::holidays($leave->employee, $leave->start_date, $leave->end_date),
             (bool) $leave->leaveType?->counts_holidays,
+            countsWeekends: false,
         );
+    }
+
+    /**
+     * วันที่ใบลานี้ใช้จริง เฉพาะช่วง $from–$to · คำนวณจากช่วงเต็มของใบก่อนแล้วจึงตัด เพื่อให้รู้ว่าใบคร่อมเสาร์-อาทิตย์
+     * ใบที่ยื่นก่อนกติกานับเสาร์-อาทิตย์ที่คร่อม (28 ธ.ค. 2569) คงวันเดิม เพราะโควตาหักตาม days ที่เก็บไว้แล้ว
+     *
+     * @param  array<string, true>  $holidays  วันหยุดที่คลุมช่วงเต็มของใบลา
+     * @return list<string>
+     */
+    public static function chargedDates(LeaveRequest $leave, array $holidays, CarbonInterface $from, CarbonInterface $to): array
+    {
+        $dates = fn (bool $countsWeekends) => LeaveDays::chargeableDates(
+            $leave->start_date, $leave->end_date, $holidays, (bool) $leave->leaveType?->counts_holidays, $countsWeekends,
+        );
+        $workdays = $dates(false);
+        $used = $leave->days !== null && $leave->days > count($workdays) ? $dates(true) : $workdays;
+        [$first, $last] = [$from->toDateString(), $to->toDateString()];
+
+        return array_values(array_filter($used, fn (string $date) => $date >= $first && $date <= $last));
     }
 
     /** ช่วงเวลาของใบลาไม่ถึงวัน ตามกติกาบริษัทของพนักงาน (ใช้ตรวจลาซ้อน) */

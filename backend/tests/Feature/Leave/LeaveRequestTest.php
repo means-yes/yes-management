@@ -116,7 +116,10 @@ class LeaveRequestTest extends EmployeeTestCase
         // ศุกร์ 5 – จันทร์ 8 (วันหยุด) = 1 วัน
         $this->submit('emp', ['leave_type_id' => $this->types['พักร้อน'], 'start_date' => '2027-03-05', 'end_date' => '2027-03-08'])
             ->assertCreated()->assertJsonPath('data.total_days', 1);
-        // Q14: ลาคลอดนับวันหยุดด้วย
+        // Q23: ศุกร์ 19 – จันทร์ 22 คร่อมเสาร์-อาทิตย์ = 4 วัน
+        $this->submit('emp', ['leave_type_id' => $this->types['พักร้อน'], 'start_date' => '2027-03-19', 'end_date' => '2027-03-22'])
+            ->assertCreated()->assertJsonPath('data.total_days', 4)->assertJsonPath('data.paid_days', 4);
+        // Q14:ลาคลอดนับวันหยุดด้วย
         $this->submit('emp', ['leave_type_id' => $this->types['ลาคลอด'], 'start_date' => '2027-03-12', 'end_date' => '2027-03-15'])
             ->assertCreated()->assertJsonPath('data.total_days', 4);
     }
