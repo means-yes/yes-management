@@ -713,7 +713,9 @@ function ProbationTab() {
           }}
         >
           <span className="prb-kpi-card__label">
-            {t("probation.kpiPreLabel", { days: rules.pre_probation_days || "-" })}
+            {rules.pre_probation_days
+              ? t("probation.kpiPreLabel", { days: rules.pre_probation_days })
+              : t("probation.kpiPreLabelNoDays")}
           </span>
           <strong className="prb-kpi-card__value prb-kpi-card__value--warning">
             {t("probation.personCount", { count: kpi.pre_probation_count })}
@@ -735,7 +737,9 @@ function ProbationTab() {
           }}
         >
           <span className="prb-kpi-card__label">
-            {t("probation.kpiMainLabel", { days: rules.probation_days || "-" })}
+            {rules.probation_days
+              ? t("probation.kpiMainLabel", { days: rules.probation_days })
+              : t("probation.kpiMainLabelNoDays")}
           </span>
           <strong className="prb-kpi-card__value">
             {t("probation.personCount", { count: kpi.probation_count })}
@@ -951,10 +955,14 @@ function ProbationTab() {
               >
                 <option value="">{t("probation.allStages")}</option>
                 <option value="pre_probation">
-                  {t("probation.stagePre", { days: rules.pre_probation_days || "-" })}
+                  {rules.pre_probation_days
+                    ? t("probation.stagePre", { days: rules.pre_probation_days })
+                    : t("probation.stagePreNoDays")}
                 </option>
                 <option value="probation">
-                  {t("probation.stageMain", { days: rules.probation_days || "-" })}
+                  {rules.probation_days
+                    ? t("probation.stageMain", { days: rules.probation_days })
+                    : t("probation.stageMainNoDays")}
                 </option>
               </SelectDropdown>
             </div>
