@@ -1723,8 +1723,8 @@ function EmployeeDetailModalContent({
                         <tr key={period.period_id || idx}>
                           <td>{idx + 1}</td>
                           <td>{period.company_name}</td>
-                          <td>{period.start_date || '-'}</td>
-                          <td>{period.end_date || '-'}</td>
+                          <td>{formatDate(period.start_date)}</td>
+                          <td>{formatDate(period.end_date)}</td>
                           <td>
                             {period.end_reason
                               ? optionLabel(empOptions.end_reasons, period.end_reason)

@@ -9,6 +9,8 @@
     $statusColor = $meta['statusColor'] ?? '#9A3412';
     $headline = $meta['headline'] ?? null;
     $subheadline = $meta['subheadline'] ?? null;
+    // หัวเรื่องแสดงด้านบนแล้ว ไม่แสดงประโยคเดิมซ้ำในกรอบรายละเอียด
+    $boxLines = array_values(array_filter($introLines, fn ($line) => (string) $line !== $headline));
 @endphp
 <!DOCTYPE html>
 <html lang="th">
@@ -77,14 +79,14 @@
                                 </tr>
                             @endif
 
-                            {{-- Ticket / Dashed Summary Box (introLines) --}}
-                            @if (! empty($introLines))
+                            {{-- Ticket / Dashed Summary Box (introLines ที่ไม่ซ้ำกับหัวเรื่อง) --}}
+                            @if ($boxLines !== [])
                                 <tr>
                                     <td style="padding:0 0 24px;">
                                         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                             <tr>
                                                 <td style="border-top:2px dashed {{ $accent }};border-bottom:2px dashed {{ $accent }};padding:18px 0;color:{{ $textColor }};font-size:{{ $brand['fontSize'] }}px;line-height:1.65;">
-                                                    @foreach ($introLines as $line)
+                                                    @foreach ($boxLines as $line)
                                                         <div style="{{ $loop->first ? 'font-size:17px;font-weight:700;' : 'font-size:15px;color:#374151;' }}{{ $loop->last ? '' : 'padding-bottom:8px;' }}">{{ $line }}</div>
                                                     @endforeach
                                                 </td>

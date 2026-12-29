@@ -6,7 +6,6 @@ import {
   normalizeEmployeeError,
   rehireEmployee,
 } from '../../api/employees.js'
-import { getSystemSettings } from '../../api/settings.js'
 import { DateInput, EmployeeAvatar, ErrorMessage, FormField, InternTag, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
@@ -46,7 +45,6 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
   const [form, setForm] = useState(null)
   const [loadError, setLoadError] = useState(null)
   const [calendars, setCalendars] = useState([])
-  const [settings, setSettings] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
   const [submitError, setSubmitError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
@@ -93,19 +91,16 @@ function RehireModalContent({ employee, isSuperAdmin, companies, teams, position
     }
   }, [employee.id, employee.company?.id])
 
-  // ปฏิทินวันหยุดและกติกาเวลางานของบริษัทที่เลือก (อ่านจากฐานข้อมูล ไม่ hard-code เวลางาน)
+  // ปฏิทินวันหยุดของบริษัทที่เลือก
   const companyId = Number(form?.company_id || 0)
   useEffect(() => {
     if (!companyId) return undefined
     let cancelled = false
-    Promise.all([
-      listHolidayCalendars(companyId).catch(() => ({ data: [] })),
-      getSystemSettings(companyId).catch(() => ({ data: null })),
-    ]).then(([calRes, settingsRes]) => {
-      if (cancelled) return
-      setCalendars(calRes?.data || [])
-      setSettings(settingsRes?.data || null)
-    })
+    listHolidayCalendars(companyId)
+      .catch(() => ({ data: [] }))
+      .then((calRes) => {
+        if (!cancelled) setCalendars(calRes?.data || [])
+      })
     return () => {
       cancelled = true
     }
