@@ -82,7 +82,7 @@ class OrganizationChartController extends Controller
         ];
 
         $isExecutive = fn (Employee $emp): bool => $emp->org?->job_level === 'ceo'
-            || $emp->user?->roleCode() === Role::SA;
+            || $emp->user?->roleCode() === Role::SUPER_ADMIN;
 
         $executives = $employees->filter($isExecutive)->values();
         $executiveIds = $executives->pluck('id')->all();
