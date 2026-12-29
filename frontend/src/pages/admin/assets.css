@@ -567,11 +567,112 @@
   text-align: center;
 }
 
+/* สีของ QR กำหนดใน AssetQrSvg เป็นดำบนขาวเสมอ */
 .ast-qr-svg {
-  color: var(--text-primary);
-  background: var(--color-secondary-1);
+  width: min(100%, 220px);
+  height: auto;
   border: 1px solid color-mix(in srgb, var(--text-muted) 22%, transparent);
   border-radius: 8px;
+}
+
+.ast-registry-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ast-qr-export__search {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+/* แผ่นป้าย QR สำหรับพิมพ์ A4 (AssetQrPrint) · เส้นประคือแนวตัด · เป็นดำบนขาวเสมอ */
+.ast-qr-print {
+  display: none;
+}
+
+.ast-qr-sheet {
+  display: grid;
+  grid-template-columns: repeat(3, 60mm);
+  grid-template-rows: repeat(4, 68mm);
+  justify-content: center;
+  align-content: center;
+  box-sizing: border-box;
+  width: 210mm;
+  height: 296mm;
+  background: #fff;
+  color: #000;
+}
+
+.ast-qr-sheet:not(:last-child) {
+  break-after: page;
+}
+
+.ast-qr-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 2mm;
+  border: 1px dashed #999;
+  font-size: 7.5pt;
+  line-height: 1.35;
+  text-align: center;
+  overflow: hidden;
+}
+
+.ast-qr-label .ast-qr-svg {
+  flex: none;
+  width: 42mm;
+  border: 0;
+  border-radius: 0;
+}
+
+.ast-qr-label > :not(svg) {
+  flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ast-qr-label b {
+  font-size: 10pt;
+  font-weight: 700;
+}
+
+.ast-qr-label strong {
+  display: -webkit-box;
+  font-size: 8pt;
+  font-weight: 600;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.ast-scan-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ast-scan-tools__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ast-scan-tools__actions .ast-btn {
+  flex: 1 1 140px;
+}
+
+.ast-scan-video {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #000;
+  border-radius: 10px;
 }
 
 .ast-scan-result {

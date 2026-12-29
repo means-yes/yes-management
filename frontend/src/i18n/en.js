@@ -3202,7 +3202,14 @@ export default {
     my: {
       replaceWith: 'Replace with: {code} · {name}',
       heldTitle: 'My Assets ({count} items)',
-      scanSub: 'Enter an asset code, e.g., AST-1089, to see its condition and current holder',
+      scanSub: 'Scan with the camera, choose a QR photo, or enter an asset code to see its condition and current holder',
+      scanCamera: 'Scan with Camera',
+      scanCameraStop: 'Stop Camera',
+      scanPhoto: 'Choose QR Photo',
+      scanCameraError: 'The camera could not be opened. Allow camera access, or choose a QR photo instead.',
+      scanPhotoNotFound: 'No QR code was found in the photo. Retake it with the QR code clearly visible.',
+      scanNotAsset: 'This code or QR code is not an asset code in this system',
+      qrDownload: 'Download QR Code',
       requestTitle: 'Submit {type} Request',
       originalCondition: 'Original condition: {condition}',
       replacementLabel: 'Preferred replacement asset (optional — the approver may choose one)',
@@ -3361,6 +3368,7 @@ export default {
       holderNameShort: 'Holder name',
       saveEdit: 'Save Changes',
       qrTitle: 'Asset QR Code',
+      qrExport: 'Export QR Code',
     },
   },
   lateExemption: {

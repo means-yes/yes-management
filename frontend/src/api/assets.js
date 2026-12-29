@@ -382,6 +382,7 @@ export async function listAvailableAssets({ company_id } = {}) {
   }
   const items = mockAssets.filter((a) => {
     if (a.status !== 'available') return false
+    if (mockAssetRequests.some((r) => r.status === 'pending' && (r.asset_id === a.id || r.replacement_asset_id === a.id))) return false
     if (company_id && Number(company_id) !== a.company_id) return false
     return true
   })
@@ -514,13 +515,11 @@ export async function listAdminAssets({
     if (status && status !== 'ALL' && a.status !== status) return false
     if (warranty_soon && !a.warranty_expiring_soon) return false
     if (q) {
-      const hay = `${a.asset_code} ${a.name} ${a.holder_name || ''} ${a.holder_employee_code || ''}`.toLowerCase()
+      const hay = `${a.asset_code} ${a.serial_number || ''} ${a.name} ${a.holder_name || ''} ${a.holder_employee_code || ''}`.toLowerCase()
       if (!hay.includes(q)) return false
     }
     return true
   })
-
-  const hay = `${a.asset_code} ${a.serial_number || ''} ${a.name} ${a.holder_name || ''} ${a.holder_employee_code || ''}`.toLowerCase()
 
   const pendingRequests = mockAssetRequests.filter(
     (r) => r.status === 'pending' && (!company_id || r.company_id === Number(company_id)),
@@ -687,7 +686,13 @@ export async function listAllAssetRequests({ company_id, status } = {}) {
     if (status && status !== 'all' && r.status !== status) return false
     return true
   })
-  return { data: items.map((r) => ({ ...r, approval: mockApproval(r.status) })) }
+  return {
+    data: items.map((r) => ({
+      ...r,
+      replacement_asset_status: mockAssets.find((a) => a.id === r.replacement_asset_id)?.status ?? null,
+      approval: mockApproval(r.status),
+    })),
+  }
 }
 
 export async function approveAssetRequest(

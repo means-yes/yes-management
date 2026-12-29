@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import {
   ErrorMessage,
   FormField,
@@ -9,6 +9,7 @@ import {
 import { getDefaultRouteForRole } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
+import { getLoginReturnPath } from '../../utils/loginReturnPath.js'
 import './auth.css'
 
 const DEV_SAMPLE_ACCOUNTS = [
@@ -47,6 +48,7 @@ export default function LoginPage() {
   const { isAuthenticated, role, isDevMode, login } = useAuth()
   const { t } = useLang()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [savedEmail] = useState(readRememberedEmail)
   const [email, setEmail] = useState(savedEmail)
@@ -57,8 +59,16 @@ export default function LoginPage() {
 
   const isMobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
 
+  // หน้าที่เปิดจากลิงก์ก่อนเข้าสู่ระบบมาก่อน ถ้าไม่มีให้ไปหน้าเริ่มต้นตาม role
+  function getTargetPath(userRole) {
+    return (
+      getLoginReturnPath(location.state?.from) ??
+      (isMobile ? '/attendance' : getDefaultRouteForRole(userRole))
+    )
+  }
+
   if (isAuthenticated) {
-    return <Navigate to={isMobile ? '/attendance' : getDefaultRouteForRole(role)} replace />
+    return <Navigate to={getTargetPath(role)} replace />
   }
 
   const fieldErrors = error?.errors || {}
@@ -77,7 +87,7 @@ export default function LoginPage() {
     try {
       const nextUser = await login({ email: trimmedEmail, password, remember })
       writeRememberedEmail(remember ? trimmedEmail : '')
-      navigate(isMobile ? '/attendance' : getDefaultRouteForRole(nextUser?.role), { replace: true })
+      navigate(getTargetPath(nextUser?.role), { replace: true })
     } catch (err) {
       setError(err)
     } finally {

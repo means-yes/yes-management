@@ -86,6 +86,32 @@ class AssetTest extends EmployeeTestCase
         $this->as('sa')->getJson('/api/v1/assets/available')->assertJsonCount(2, 'data');
     }
 
+    /** AC2 รายการว่างไม่รวมชิ้นที่มีคำขอรออนุมัติ ทั้งชิ้นหลักและชิ้นที่ขอเปลี่ยนเป็น */
+    public function test_ac2_available_list_excludes_assets_with_pending_request(): void
+    {
+        $free = $this->asset();
+        $wanted = $this->asset();
+        $spare = $this->asset();
+        $borrowId = $this->request('lead', 'borrow', $wanted)->assertCreated()->json('data.id');
+        $replaceId = $this->request('emp', 'replace', $this->heldBy('emp'), ['replacement_asset_id' => $spare->id])->assertCreated()->json('data.id');
+        // คำขอเปลี่ยนที่ไม่ระบุชิ้น (replacement_asset_id เป็น NULL) ต้องไม่ทำให้ชิ้นอื่นหายจากรายการ
+        $this->request('lead', 'replace', $this->heldBy('lead'))->assertCreated();
+        $availableIds = fn (string $key) => collect($this->as($key)->getJson('/api/v1/assets/available')->assertOk()->json('data'))->pluck('id')->sort()->values()->all();
+
+        $this->assertSame([$free->id], $availableIds('emp'));
+        $this->assertSame([$free->id], $availableIds('hr'));
+        // ผู้อนุมัติยังเห็นชิ้นที่ผู้ยื่นขอไว้จากตัวคำขอ และสแกนชิ้นที่มีคำขอค้างได้ตามเดิม
+        $row = collect($this->as('hr')->getJson('/api/v1/asset-requests')->assertOk()->json('data'))->firstWhere('id', $replaceId);
+        $this->assertSame([$spare->id, 'available'], [$row['replacement_asset_id'], $row['replacement_asset_status']]);
+        $this->as('emp')->getJson("/api/v1/assets/scan/{$wanted->asset_code}")->assertOk()->assertJsonPath('data.status', 'available');
+        $this->request('emp', 'borrow', $wanted)->assertStatus(409)->assertJsonPath('code', 'ASSET_DUPLICATE_PENDING_REQUEST');
+
+        // ปฏิเสธหรือยกเลิกแล้วกลับมาในรายการ
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$borrowId}/reject", ['comment' => 'ของสำรอง'])->assertOk();
+        $this->as('emp')->postJson("/api/v1/asset-requests/{$replaceId}/cancel")->assertOk();
+        $this->assertSame([$free->id, $wanted->id, $spare->id], $availableIds('emp'));
+    }
+
     // ---------- ยื่นคำขอ ----------
 
     public function test_borrow_request_rules_and_duplicate_pending(): void
@@ -195,6 +221,32 @@ class AssetTest extends EmployeeTestCase
         $this->assertSame([Asset::REPAIR, null], [$old->fresh()->status, $old->fresh()->holder_id]);
         $this->assertSame([Asset::IN_USE, $this->employeeId('emp')], [$new->fresh()->status, $new->fresh()->holder_id]);
         $this->assertSame(Asset::REPAIR, AssetRequest::find($id)->returned_status);
+    }
+
+    public function test_replace_cannot_name_an_asset_with_a_pending_request(): void
+    {
+        $held = $this->heldBy('emp');
+        $wanted = $this->asset();
+        $this->request('lead', 'borrow', $wanted)->assertStatus(201);
+
+        $this->request('emp', 'replace', $held, ['replacement_asset_id' => $wanted->id])
+            ->assertStatus(409)->assertJsonPath('code', 'ASSET_DUPLICATE_PENDING_REQUEST');
+        $this->request('emp', 'replace', $held, ['replacement_asset_id' => $this->asset()->id])->assertStatus(201);
+    }
+
+    public function test_approver_cannot_hand_over_an_asset_reserved_by_another_request(): void
+    {
+        $spare = $this->asset();
+        $reserved = $this->asset();
+        $this->request('lead', 'borrow', $reserved)->assertCreated();
+        $id = $this->request('emp', 'replace', $this->heldBy('emp'), ['replacement_asset_id' => $spare->id])->assertCreated()->json('data.id');
+
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$id}/approve", ['replacement_asset_id' => $reserved->id])
+            ->assertStatus(409)->assertJsonPath('code', 'ASSET_DUPLICATE_PENDING_REQUEST');
+        // ชิ้นที่คำขอนี้ขอไว้เองต้องอนุมัติได้
+        $this->as('hr')->postJson("/api/v1/approvals/asset/{$id}/approve", ['replacement_asset_id' => $spare->id])->assertOk();
+        $this->assertSame(Asset::AVAILABLE, $reserved->fresh()->status);
+        $this->assertSame(Asset::IN_USE, $spare->fresh()->status);
     }
 
     public function test_replace_without_choice_needs_approver_to_pick_replacement(): void

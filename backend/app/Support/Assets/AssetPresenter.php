@@ -70,6 +70,8 @@ class AssetPresenter
             'replacement_asset_id' => $request->replacement_asset_id,
             'replacement_asset_code' => $replacement?->asset_code,
             'replacement_asset_name' => $replacement?->name,
+            // ให้ผู้อนุมัติยังเลือกชิ้นที่ผู้ยื่นขอไว้ได้ เพราะรายการว่างไม่รวมชิ้นที่มีคำขอรออนุมัติ
+            'replacement_asset_status' => $replacement?->apiStatus(),
             'reason' => $request->reason,
             'status' => $request->status,
             'approval' => ApprovalSteps::present($request, $viewer),

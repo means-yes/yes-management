@@ -23,11 +23,30 @@ import '../../pages/admin/approvals.css'
 // ชื่อสถานะอ่านจาก i18n assets.reqStatus.<status>
 const REQ_STATUS_VARIANTS = { pending: 'neutral', approved: 'success', rejected: 'danger', cancelled: 'neutral' }
 
-// ทรัพย์สินทดแทนเริ่มต้น: ที่ผู้ยื่นเลือกไว้ ไม่มีให้ใช้รายการแรกที่ว่างของบริษัทเดียวกัน
+// รายการที่เลือกจ่ายแทนได้: ชิ้นว่างของบริษัทเดียวกัน รวมชิ้นที่ผู้ยื่นขอไว้หากยังว่าง
+// รายการว่างจาก Backend ไม่รวมชิ้นที่มีคำขอรออนุมัติ ชิ้นที่ขอไว้ในคำขอนี้จึงต้องเพิ่มเอง
+function replacementOptions(req, stock) {
+  const usable = stock.filter((a) => a.company_id === req.company_id)
+  if (req.replacement_asset_status !== 'available' || usable.some((a) => a.id === req.replacement_asset_id)) {
+    return usable
+  }
+  return [
+    {
+      id: req.replacement_asset_id,
+      asset_code: req.replacement_asset_code,
+      name: req.replacement_asset_name,
+      company_id: req.company_id,
+    },
+    ...usable,
+  ]
+}
+
+// ทรัพย์สินทดแทนเริ่มต้น: ที่ผู้ยื่นเลือกไว้หากยังว่าง ไม่ว่างให้ใช้รายการแรกที่ว่างของบริษัทเดียวกัน
+// ค่าต้องเป็นชิ้นที่มีในรายการเสมอ ไม่เช่นนั้นช่องเลือกจะแสดงชิ้นหนึ่งแต่ส่งอีกชิ้น
 function defaultReplacementId(req, stock) {
-  if (req.replacement_asset_id) return String(req.replacement_asset_id)
-  const first = stock.find((a) => a.company_id === req.company_id)
-  return first ? String(first.id) : ''
+  const usable = replacementOptions(req, stock)
+  const chosen = usable.find((a) => a.id === req.replacement_asset_id) || usable[0]
+  return chosen ? String(chosen.id) : ''
 }
 
 /**
@@ -245,9 +264,7 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
   )
 
   const canDecide = Boolean(selected?.approval?.can_decide)
-  const matchingStock = selected
-    ? availableStock.filter((a) => a.company_id === selected.company_id)
-    : []
+  const matchingStock = selected ? replacementOptions(selected, availableStock) : []
 
   const list = (
     <>
@@ -344,7 +361,7 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
 
             <dl className="apr-leave-facts">
               <div className="apr-leave-facts__row">
-                <dt>{t('assets.approvals.originalAsset')}</dt>
+                <dt>{t(selected.type === 'replace' ? 'assets.approvals.originalAsset' : 'assets.approvals.colAsset')}</dt>
                 <dd>
                   <span className="ast-mono">{selected.asset_code}</span> · {selected.asset_name}
                 </dd>

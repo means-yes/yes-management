@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -57,6 +58,15 @@ class Asset extends Model
     public function requests(): HasMany
     {
         return $this->hasMany(AssetRequest::class);
+    }
+
+    /** ไม่มีคำขอรออนุมัติ ทั้งเป็นชิ้นหลักและชิ้นที่ขอเปลี่ยนเป็น (กติกาเดียวกับ AssetService::ensureNoPending · test-plan AC2) */
+    public function scopeWithoutPendingRequest(Builder $query): Builder
+    {
+        return $query->whereNotExists(fn ($q) => $q->selectRaw('1')->from((new AssetRequest)->getTable(), 'pending_req')
+            ->where('pending_req.status', AssetRequest::PENDING)
+            ->where(fn ($w) => $w->whereColumn('pending_req.asset_id', $this->qualifyColumn('id'))
+                ->orWhereColumn('pending_req.replacement_asset_id', $this->qualifyColumn('id'))));
     }
 
     public function apiStatus(): string

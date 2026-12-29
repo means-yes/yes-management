@@ -24,6 +24,8 @@ import {
   StatusBadge,
   SelectDropdown,
 } from "../../components/common/index.js";
+import { AssetQrDownloadButton, AssetQrSvg } from "../../components/assets/AssetQrCode.jsx";
+import { AssetQrExportModal, AssetQrPrint } from "../../components/assets/AssetQrExport.jsx";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
 import useBodyScrollLock from "../../hooks/useBodyScrollLock.js";
@@ -41,47 +43,6 @@ function getStatusMeta(status, t) {
   return found
     ? { variant: found.variant, label: t(`assets.statuses.${status}`) }
     : { label: status, variant: "neutral" };
-}
-
-function AssetQrSvg({ code, label }) {
-  const cells = useMemo(() => {
-    const str = String(code || "AST");
-    const list = [];
-    for (let row = 0; row < 7; row += 1) {
-      for (let col = 0; col < 7; col += 1) {
-        const isCorner =
-          (row < 2 && col < 2) || (row < 2 && col > 4) || (row > 4 && col < 2);
-        const charCode = str.charCodeAt((row * 7 + col) % str.length);
-        if (isCorner || (charCode + row * 3 + col * 5) % 2 === 0) {
-          list.push({ x: 16 + col * 16, y: 16 + row * 16 });
-        }
-      }
-    }
-    return list;
-  }, [code]);
-
-  return (
-    <svg
-      width="148"
-      height="148"
-      viewBox="0 0 144 144"
-      className="ast-qr-svg"
-      role="img"
-      aria-label={`${label} ${code}`}
-    >
-      {cells.map((c) => (
-        <rect
-          key={`${c.x}-${c.y}`}
-          x={c.x}
-          y={c.y}
-          width="12"
-          height="12"
-          rx="2"
-          fill="currentColor"
-        />
-      ))}
-    </svg>
-  );
 }
 
 function StatusDonutChart({ summary }) {
@@ -430,7 +391,8 @@ export default function AdminAssetsPage() {
         }
       })
       .catch(() => {});
-    listEmployees({ per_page: 200 })
+    // Backend รับ per_page ไม่เกิน 100 (เดิมขอ 200 แล้วได้ 422 รายชื่อผู้ถือครองจึงว่าง)
+    listEmployees({ per_page: 100 })
       .then((res) => {
         if (!cancelled && Array.isArray(res?.data)) {
           setEmployees(res.data);
@@ -445,6 +407,10 @@ export default function AdminAssetsPage() {
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState(null);
   const [qrAsset, setQrAsset] = useState(null);
+  // ส่งออก QR หลายชิ้นรวมไฟล์เดียว: เลือกชิ้นในหน้าต่างก่อน แล้วจึงเปิดหน้าต่างพิมพ์ (บันทึกเป็น PDF)
+  const [qrExportOpen, setQrExportOpen] = useState(false);
+  const [qrPrintAssets, setQrPrintAssets] = useState(null);
+  const finishQrPrint = useCallback(() => setQrPrintAssets(null), []);
   useBodyScrollLock(Boolean(editAsset || qrAsset));
   // ลบทรัพย์สินรายชิ้น (17 ธ.ค. 2569) · Backend ตรวจซ้ำ: ถูกยืมอยู่หรือมีคำขอรออนุมัติลบไม่ได้ (409)
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -568,6 +534,8 @@ export default function AdminAssetsPage() {
         message: res?.message || t('assets.admin.addedFallback'),
       });
       setIsAddOpen(false);
+      // ปุ่มคือ "บันทึกทรัพย์สินและสร้าง QR Code" จึงเปิด QR ของชิ้นที่เพิ่งเพิ่มให้ดาวน์โหลดต่อได้ทันที
+      if (res?.data?.asset_code) setQrAsset(res.data);
       await loadAssets();
     } catch (err) {
       setAddError(mapAssetError(err));
@@ -1100,11 +1068,21 @@ export default function AdminAssetsPage() {
           {/* Asset Registry Table */}
           <section className="ast-card ast-registry-card" aria-label={t('assets.admin.registryTitle')}>
             <div className="ast-card__head">
-              <div>
-                <h2 className="ast-card__title">{t('assets.admin.registryTitle')}</h2>
-                <p className="ast-muted">
-                  {t('assets.admin.registrySub')}
-                </p>
+              <div className="ast-registry-title">
+                <div>
+                  <h2 className="ast-card__title">{t('assets.admin.registryTitle')}</h2>
+                  <p className="ast-muted">
+                    {t('assets.admin.registrySub')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="ast-btn ast-btn--secondary"
+                  disabled={loading || rows.length === 0}
+                  onClick={() => setQrExportOpen(true)}
+                >
+                  {t('assets.admin.qrExport')}
+                </button>
               </div>
               <div className="ast-controls">
                 <input
@@ -1392,10 +1370,23 @@ export default function AdminAssetsPage() {
                   : ""}
                 {qrAsset.holder_name && <InternTag code={qrAsset.holder_employee_code} />}
               </p>
+              <AssetQrDownloadButton asset={qrAsset} />
             </div>
           </div>
         </div>
       )}
+
+      {qrExportOpen && (
+        <AssetQrExportModal
+          assets={rows}
+          onClose={() => setQrExportOpen(false)}
+          onExport={(selected) => {
+            setQrExportOpen(false);
+            setQrPrintAssets(selected);
+          }}
+        />
+      )}
+      {qrPrintAssets && <AssetQrPrint assets={qrPrintAssets} onDone={finishQrPrint} />}
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
