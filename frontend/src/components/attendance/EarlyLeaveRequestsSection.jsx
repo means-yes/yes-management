@@ -186,6 +186,7 @@ const EarlyLeaveRequestsSection = forwardRef(function EarlyLeaveRequestsSection(
         loading={loading}
         emptyMessage={t('earlyLeave.empty')}
         mobileStack
+        tabletStack
       />
 
       <EarlyLeaveRequestModal

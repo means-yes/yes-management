@@ -467,6 +467,7 @@ export default function LeavePage() {
             loading={leavesLoading}
             emptyMessage={t('leave.page.emptyHistory')}
             mobileStack
+            tabletStack
           />
         )}
       </section>

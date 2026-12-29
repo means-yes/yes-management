@@ -17,6 +17,7 @@ export default function DataTable({
   pagination,
   mobileCardView = true,
   mobileStack = false,
+  tabletStack = false,
 }) {
   const { t } = useLang()
   const searchInputId = useId()
@@ -26,7 +27,7 @@ export default function DataTable({
 
   return (
     <div
-      className={`data-table ${mobileCardView ? 'data-table--mobile-cards' : ''} ${mobileStack ? 'data-table--mobile-stack' : ''}`.trim()}
+      className={`data-table ${mobileCardView ? 'data-table--mobile-cards' : ''} ${mobileStack ? 'data-table--mobile-stack' : ''} ${tabletStack ? 'data-table--tablet-stack' : ''}`.trim()}
     >
       {showToolbar && (
         <div className="data-table__toolbar">

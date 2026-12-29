@@ -461,6 +461,7 @@ export default function MyAssetsPage() {
           loading={loading}
           emptyMessage={t('assets.my.heldEmpty')}
           mobileStack
+          tabletStack
         />
       </section>
 
@@ -481,6 +482,7 @@ export default function MyAssetsPage() {
           loading={loading}
           emptyMessage={t('assets.my.requestsEmpty')}
           mobileStack
+          tabletStack
         />
       </section>
 

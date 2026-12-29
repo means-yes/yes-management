@@ -187,6 +187,7 @@ export default function ResignationApprovalsPanel({ request = null, onClose, onC
         loading={loading}
         emptyMessage={t('resignationApprovals.empty')}
         mobileStack
+        tabletStack
         filters={
           <div className="att-filters apr-panel-filters">
             <SelectDropdown

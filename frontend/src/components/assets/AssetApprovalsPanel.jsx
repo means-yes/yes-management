@@ -288,6 +288,7 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
         loading={loading}
         emptyMessage={t('assets.approvals.empty')}
         mobileStack
+        tabletStack
         filters={
           <div className="att-filters apr-panel-filters">
             <SelectDropdown

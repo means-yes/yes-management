@@ -1242,6 +1242,7 @@ export default function ApprovalsPage() {
             loading={activeTab === 'all' ? !isAllDataReady : loading}
             emptyMessage={t('approvals.emptyList')}
             mobileStack
+            tabletStack
             filters={
               <div className="att-filters">
                 <input
