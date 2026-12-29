@@ -28,8 +28,8 @@ export function normalizeOrgChartError(error) {
 // ================= Dev Mock Data (ใช้เฉพาะ VITE_USE_DEV_MOCK=true) =================
 
 const MOCK_COMPANIES = [
-  { id: 1, name: 'บริษัท ตัวอย่าง 1 จำกัด', branch: 'สำนักงานใหญ่' },
-  { id: 2, name: 'บริษัท ตัวอย่าง 2 จำกัด', branch: 'สำนักงานใหญ่' },
+  { id: 1, name: 'บริษัท ตัวอย่าง 1 จำกัด', branch: 'สำนักงานใหญ่', logo_url: '/logo.png' },
+  { id: 2, name: 'บริษัท ตัวอย่าง 2 จำกัด', branch: 'สำนักงานใหญ่', logo_url: null },
 ]
 
 const MOCK_CHARTS = {

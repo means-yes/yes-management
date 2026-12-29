@@ -123,7 +123,7 @@ export default function ReportsPage() {
   const { t, lang } = useLang()
   const { user } = useAuth()
   const [months] = useState(recentMonths)
-  const [filter, setFilter] = useState({ month: months[1], companyId: user?.company_id ? String(user.company_id) : '', teamId: '' })
+  const [filter, setFilter] = useState({ month: months[0], companyId: user?.company_id ? String(user.company_id) : '', teamId: '' })
   const [companies, setCompanies] = useState([])
   const [teams, setTeams] = useState([])
   const [selected, setSelected] = useState(() => new Set(DEFAULT_SECTIONS))

@@ -27,7 +27,7 @@ class OrganizationChartController extends Controller
         $user = $request->user();
         $isSuperAdmin = $user->isSuperAdmin();
 
-        $companiesQuery = Company::query()->orderBy('name')->orderBy('branch');
+        $companiesQuery = Company::query()->with('logo')->orderBy('name')->orderBy('branch');
         if (! $isSuperAdmin) {
             $companiesQuery->whereKey($user->companyId() ?? 0);
         }
@@ -125,11 +125,13 @@ class OrganizationChartController extends Controller
                     'id' => $company->id,
                     'name' => $company->name,
                     'branch' => $company->branch,
+                    'logo_url' => $company->logo?->url(),
                 ],
                 'companies' => $companies->map(fn (Company $c) => [
                     'id' => $c->id,
                     'name' => $c->name,
                     'branch' => $c->branch,
+                    'logo_url' => $c->logo?->url(),
                 ])->values()->all(),
                 'updated_at' => now('Asia/Bangkok')->toIso8601String(),
                 'summary' => [

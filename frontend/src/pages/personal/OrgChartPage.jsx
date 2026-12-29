@@ -743,7 +743,14 @@ export default function OrgChartPage() {
               <p className="orgc-empty__title">{t('orgChart.emptyTitle')}</p>
             </div>
           ) : (
-            <div className="orgc-stage-frame">
+            <div
+              className={`orgc-stage-frame${data?.company?.logo_url ? ' orgc-stage-frame--has-logo' : ''}`}
+              style={
+                data?.company?.logo_url
+                  ? { '--orgc-watermark': `url("${data.company.logo_url}")` }
+                  : undefined
+              }
+            >
               {hasQuery && matchInfo.count === 0 ? (
                 <div className="orgc-empty">
                   <p className="orgc-empty__title">{t('orgChart.noResults')}</p>

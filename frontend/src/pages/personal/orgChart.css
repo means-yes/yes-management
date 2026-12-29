@@ -210,15 +210,28 @@
   position: relative;
   border-radius: var(--radius-md);
   background-color: var(--bg-subtle);
-  background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
-  background-size: 20px 20px;
   padding: 28px 0 24px;
   overflow: hidden;
   min-height: 360px;
 }
 
+.orgc-stage-frame--has-logo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--color-primary);
+  background-image: var(--orgc-watermark);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  opacity: 0.15;
+  pointer-events: none;
+  z-index: 0;
+}
+
 .orgc-stage {
   position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -249,7 +262,7 @@
   width: 296px;
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: var(--bg-dark-banner);
+  background: var(--color-hover-gradient);
   color: var(--text-inverse);
   box-shadow: var(--shadow-md);
   padding: 14px 16px;
@@ -265,10 +278,6 @@
 .orgc-ceo-card:not(.orgc-ceo-card--static):hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-lg);
-  border-color: transparent;
-  background-image: linear-gradient(var(--bg-dark-banner), var(--bg-dark-banner)), var(--color-hover-gradient);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
 }
 
 .orgc-ceo-card:focus-visible {
@@ -290,7 +299,7 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  background: var(--color-primary-soft);
+  background: var(--text-inverse);
   color: var(--color-primary);
   font-size: 10.5px;
   font-weight: 700;
@@ -301,10 +310,10 @@
   font-size: 11px;
   font-weight: 600;
   color: var(--text-inverse);
-  opacity: 0.85;
+  opacity: 0.92;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  border: 1px solid var(--border-strong);
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
 .orgc-ceo-card__body {
@@ -346,7 +355,7 @@
 .orgc-ceo-stem {
   width: 2px;
   height: 26px;
-  background-color: var(--border-strong);
+  background-color: var(--text-muted);
 }
 
 .orgc-bus-wrap {
@@ -361,7 +370,7 @@
   position: absolute;
   top: 0;
   height: 2px;
-  background-color: var(--border-strong);
+  background-color: var(--text-muted);
   border-radius: 2px;
 }
 
@@ -459,8 +468,8 @@
 
 /* ===== Team Column & Card (Corporate Clean) ===== */
 .orgc-team-col {
-  width: 256px;
-  flex: 0 0 256px;
+  width: 236px;
+  flex: 0 0 236px;
   display: flex;
   flex-direction: column;
 }
@@ -468,7 +477,7 @@
 .orgc-col-stem {
   width: 2px;
   height: 22px;
-  background-color: var(--border-strong);
+  background-color: var(--text-muted);
   margin: 0 auto;
 }
 
@@ -497,7 +506,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 12px;
+  padding: 7px 10px;
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -545,10 +554,10 @@
   width: 100%;
   border: 1px solid transparent;
   background: transparent;
-  padding: 12px 12px 16px;
+  padding: 9px 10px 13px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   cursor: pointer;
   text-align: left;
   border-radius: 0 0 var(--radius-md) var(--radius-md);
@@ -568,7 +577,7 @@
 }
 
 .orgc-empty-lead {
-  padding: 12px 12px 16px;
+  padding: 9px 10px 13px;
   font-size: var(--text-xs);
   color: var(--text-muted);
   display: flex;
@@ -612,8 +621,9 @@
 }
 
 .orgc-name {
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   font-weight: 600;
+  line-height: 1.3;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -621,7 +631,8 @@
 }
 
 .orgc-pos {
-  font-size: var(--text-xs);
+  font-size: 11px;
+  line-height: 1.25;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -634,7 +645,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  margin-top: 5px;
+  margin-top: 3px;
 }
 
 /* ===== Members Vertical Branch (3-card scroll) ===== */
@@ -650,7 +661,7 @@
   top: 0;
   height: 12px;
   width: 2px;
-  background-color: var(--border-strong);
+  background-color: var(--text-muted);
 }
 
 .orgc-members__wrap {
@@ -674,8 +685,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding-left: 30px;
+  gap: 7px;
+  padding-left: 26px;
   padding-bottom: 4px;
 }
 
@@ -684,9 +695,9 @@
   position: absolute;
   left: 16px;
   top: 0;
-  bottom: 28px;
+  bottom: 24px;
   width: 2px;
-  background-color: var(--border-strong);
+  background-color: var(--text-muted);
 }
 
 .orgc-member-row {
@@ -696,11 +707,11 @@
 .orgc-member-row::before {
   content: '';
   position: absolute;
-  left: -14px;
+  left: -10px;
   top: 50%;
-  width: 14px;
+  width: 10px;
   height: 2px;
-  background-color: var(--border-strong);
+  background-color: var(--text-muted);
 }
 
 .orgc-member-card {
@@ -708,10 +719,10 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   background: var(--bg-card);
-  padding: 9px 11px;
+  padding: 7px 9px;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   cursor: pointer;
   text-align: left;
   box-shadow: var(--shadow-sm);
@@ -749,7 +760,7 @@
 
 .orgc-scroll-caption {
   margin-top: 8px;
-  margin-left: 30px;
+  margin-left: 26px;
   display: inline-flex;
   align-items: center;
   padding: 2px 10px;
@@ -773,6 +784,8 @@
 
 /* ===== Empty State ===== */
 .orgc-empty {
+  position: relative;
+  z-index: 1;
   max-width: 360px;
   margin: 40px auto;
   padding: var(--space-6) var(--space-5);
@@ -792,6 +805,8 @@
 
 /* ===== Mobile Vertical Tree ===== */
 .orgc-mobile-tree {
+  position: relative;
+  z-index: 1;
   display: none;
   flex-direction: column;
   gap: 14px;
@@ -819,7 +834,7 @@
   top: 0;
   bottom: 24px;
   width: 2px;
-  background-color: var(--border-strong);
+  background-color: var(--text-muted);
 }
 
 /* ===== Detail Modal (Work Email Only) ===== */

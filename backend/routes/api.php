@@ -93,7 +93,6 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR'])->group(function () {
         Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');
         Route::get('/companies/{company}', [CompanyController::class, 'show'])->whereNumber('company')->name('companies.show');
-        Route::get('/companies/{company}/logo', [CompanyController::class, 'logo'])->whereNumber('company')->name('companies.logo');
         Route::get('/positions', [PositionController::class, 'index'])->name('positions.index');
         Route::get('/teams', [TeamController::class, 'index'])->name('teams.index');
         Route::get('/office-locations', [OfficeLocationController::class, 'index'])->name('office-locations.index');
@@ -118,6 +117,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Feature 3 · ข้อมูลพนักงาน: ทุก role ดูข้อมูลของตนเอง
     Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
         Route::get('/organization/chart', OrganizationChartController::class)->name('organization.chart');
+        Route::get('/companies/{company}/logo', [CompanyController::class, 'logo'])->whereNumber('company')->name('companies.logo');
         Route::get('/employees/me', [EmployeeController::class, 'me'])->name('employees.me');
         // รูปโปรไฟล์ ตั้งได้เฉพาะของตน (ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan AV1–AV7)
         Route::get('/avatars', [AvatarController::class, 'index'])->name('avatars.index');
