@@ -187,6 +187,25 @@ class MonthlyReportTest extends EmployeeTestCase
         $this->assertEquals([1, 1], [$mar['leave_types'][0]['paid_days'], $mar['leave_types'][0]['unpaid_days']]);
     }
 
+    /** ใบที่คร่อมเสาร์-อาทิตย์และคร่อมเดือน (28 ธ.ค. 2569) · MR5 เป็นใบเดิมที่หักไว้ 4 วันจึงคงเดิม */
+    public function test_mr20_spanned_weekend_counts_as_leave_without_moving_score(): void
+    {
+        $this->fill('emp', ['2027-02-25', '2027-02-26']);
+        // พฤ. 25 ก.พ. – อ. 2 มี.ค. = 6 วัน · 27–28 ก.พ. เป็นเสาร์-อาทิตย์
+        $this->leave('emp', '2027-02-25', '2027-03-02', ['days' => 6, 'paid_days' => 3, 'unpaid_days' => 3]);
+
+        $feb = $this->report();
+        $emp = $this->person($feb, 'emp');
+        $this->assertEquals([4, 3, 1], [$feb['leaves'][0]['days'], $feb['leave_types'][0]['paid_days'], $feb['leave_types'][0]['unpaid_days']]);
+        $this->assertEquals([20, 18, 4, 18, 0, 100], [$emp['workdays'], $emp['came'], $emp['leave'], $emp['ok'], $emp['absent'], $emp['score']]);
+        $this->assertEquals(4, $emp['leave_by_type'][0]['days']);
+        $this->assertSame('leave', $emp['days']['2027-02-27']['code']);
+        $this->assertArrayNotHasKey('2027-02-20', $emp['days']);
+
+        $mar = $this->report(query: ['month' => '2027-03']);
+        $this->assertEquals([2, 0, 2], [$mar['leaves'][0]['days'], $mar['leave_types'][0]['paid_days'], $mar['leave_types'][0]['unpaid_days']]);
+    }
+
     public function test_mr6_absences_match_attendance_page(): void
     {
         $this->fill('emp', ['2027-02-03', '2027-02-04', '2027-02-05', '2027-02-09']);

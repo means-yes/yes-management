@@ -408,16 +408,16 @@ class AttendanceTest extends EmployeeTestCase
         $type = LeaveType::create(['name' => 'ลาทดสอบ', 'name_en' => 'Test leave', 'default_days' => 10, 'max_days' => 10, 'counts_holidays' => false, 'team_overlap_ok' => true, 'probation_exempt' => true, 'intern_only' => false]);
         $leave = fn (string $key, string $start, string $end, string $status) => LeaveRequest::forceCreate([
             'employee_id' => $this->employeeId($key), 'leave_type_id' => $type->id, 'start_date' => $start, 'end_date' => $end,
-            'period' => 'full', 'days' => 3, 'reason' => 'ทดสอบ', 'status' => $status,
+            'period' => 'full', 'days' => 5, 'reason' => 'ทดสอบ', 'status' => $status,
         ]);
-        // พฤ. 4 – จ. 8 มี.ค. 2027 อนุมัติแล้ว: วันลา 4, 5, 8 (ข้ามเสาร์-อาทิตย์) · 5 มี.ค. ลงเวลาแล้วจึงไม่ส่งซ้ำ · ใบรออนุมัติไม่แสดง
+        // พฤ. 4 – จ. 8 มี.ค. 2027 อนุมัติแล้ว: วันลา 4–8 (คร่อมเสาร์-อาทิตย์ · Q23) · 5 มี.ค. ลงเวลาแล้วจึงไม่ส่งซ้ำ · ใบรออนุมัติไม่แสดง
         $leave('emp', '2027-03-04', '2027-03-08', LeaveRequest::APPROVED);
         $leave('lead', '2027-03-04', '2027-03-04', LeaveRequest::PENDING);
         Attendance::forceCreate(['employee_id' => $this->employeeId('emp'), 'work_date' => '2027-03-05', 'check_in' => '2027-03-05 09:20:00', 'status' => Attendance::ON_TIME]);
 
         $url = '/api/v1/attendances?all=1&date_from=2027-03-01&date_to=2027-03-10';
         $leaves = $this->as('hr')->getJson($url)->assertOk()->json('meta.leaves');
-        $this->assertSame(['2027-03-08', '2027-03-04'], array_column($leaves, 'work_date'));
+        $this->assertSame(['2027-03-08', '2027-03-07', '2027-03-06', '2027-03-04'], array_column($leaves, 'work_date'));
         $this->assertSame($this->employeeId('emp'), $leaves[0]['employee']['id']);
         $this->assertSame('ลาทดสอบ', $leaves[0]['leave_type']);
 
@@ -432,12 +432,13 @@ class AttendanceTest extends EmployeeTestCase
     {
         $this->at('2027-03-10 12:00:00');
         $type = LeaveType::create(['name' => 'ลาทดสอบ', 'name_en' => 'Test leave', 'default_days' => 10, 'max_days' => 10, 'counts_holidays' => false, 'team_overlap_ok' => true, 'probation_exempt' => true, 'intern_only' => false]);
-        $leave = fn (string $key, string $start, string $end, string $status, string $period = 'full') => LeaveRequest::forceCreate([
+        $leave = fn (string $key, string $start, string $end, string $status, string $period = 'full', float $days = 1) => LeaveRequest::forceCreate([
             'employee_id' => $this->employeeId($key), 'leave_type_id' => $type->id, 'start_date' => $start, 'end_date' => $end,
-            'period' => $period, 'days' => 1, 'reason' => 'ทดสอบ', 'status' => $status,
+            'period' => $period, 'days' => $days, 'reason' => 'ทดสอบ', 'status' => $status,
         ]);
-        // พฤ. 4 – จ. 8 มี.ค. อนุมัติ (ข้ามเสาร์-อาทิตย์) · ครึ่งเช้า 10 มี.ค. · ใบรออนุมัติ ถูกปฏิเสธ และของคนอื่นไม่แสดง · ลาข้ามปีตัดเฉพาะปีที่ดู
-        $leave('emp', '2027-03-04', '2027-03-08', LeaveRequest::APPROVED);
+        // พฤ. 4 – จ. 8 มี.ค. อนุมัติ (คร่อมเสาร์-อาทิตย์ · Q23) · ศ. 19 – จ. 22 มี.ค. เป็นใบเดิมที่หักไว้ 2 วัน จึงข้ามเสาร์-อาทิตย์ · ครึ่งเช้า 10 มี.ค. · ใบรออนุมัติ ถูกปฏิเสธ และของคนอื่นไม่แสดง · ลาข้ามปีตัดเฉพาะปีที่ดู
+        $leave('emp', '2027-03-04', '2027-03-08', LeaveRequest::APPROVED, days: 5);
+        $leave('emp', '2027-03-19', '2027-03-22', LeaveRequest::APPROVED, days: 2);
         $leave('emp', '2027-03-10', '2027-03-10', LeaveRequest::APPROVED, 'am');
         $leave('emp', '2027-03-15', '2027-03-15', LeaveRequest::PENDING);
         $leave('emp', '2027-03-16', '2027-03-16', LeaveRequest::REJECTED);
@@ -445,9 +446,9 @@ class AttendanceTest extends EmployeeTestCase
         $leave('emp', '2026-12-31', '2027-01-01', LeaveRequest::APPROVED);
 
         $days = $this->as('emp')->getJson('/api/v1/attendances/me?year=2027')->assertOk()->json('meta.leave_days');
-        $this->assertSame(['2027-01-01', '2027-03-04', '2027-03-05', '2027-03-08', '2027-03-10'], array_column($days, 'date'));
+        $this->assertSame(['2027-01-01', '2027-03-04', '2027-03-05', '2027-03-06', '2027-03-07', '2027-03-08', '2027-03-10', '2027-03-19', '2027-03-22'], array_column($days, 'date'));
         $this->assertSame(['ลาทดสอบ', 'full'], [$days[1]['leave_type'], $days[1]['period']]);
-        $this->assertSame('am', $days[4]['period']);
+        $this->assertSame('am', $days[6]['period']);
         // ไม่ส่งเหตุผลการลา
         $this->assertArrayNotHasKey('reason', $days[1]);
 
@@ -607,9 +608,11 @@ class AttendanceTest extends EmployeeTestCase
         $this->checkIn()->assertStatus(422)->assertJsonPath('code', 'LEAVE_NO_ATTENDANCE');
         $this->assertSame(0, Attendance::count());
 
-        // เสาร์ 6 มี.ค. ไม่นับเป็นวันลา แต่ปิดเพราะเป็นวันหยุดประจำสัปดาห์ (L22)
+        // เสาร์ 6 มี.ค. ปิดเพราะเป็นวันหยุดประจำสัปดาห์ (L22) · ใบเดิมไม่นับเป็นวันลา ใบที่หักเสาร์-อาทิตย์ (5 วัน · Q23) นับ
         $this->at('2027-03-06 09:20:00');
         $today()->assertJsonPath('meta.full_day_leave', null)->assertJsonPath('meta.is_holiday', true);
+        LeaveRequest::query()->update(['days' => 5]);
+        $today()->assertJsonPath('meta.full_day_leave', ['leave_type' => 'ลาทดสอบ'])->assertJsonPath('meta.is_holiday', true);
         $this->checkIn()->assertStatus(422)->assertJsonPath('code', 'HOLIDAY_NO_ATTENDANCE');
 
         // ใบรออนุมัติ 9 มี.ค. · ครึ่งเช้า 10 มี.ค. ยัง check in ได้

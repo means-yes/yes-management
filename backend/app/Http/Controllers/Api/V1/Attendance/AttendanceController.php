@@ -17,7 +17,6 @@ use App\Support\Attendance\AttendanceRecorder;
 use App\Support\Attendance\LateRule;
 use App\Support\Attendance\TestClock;
 use App\Support\Attendance\WifiAddressMatcher;
-use App\Support\Leave\LeaveDays;
 use App\Support\Leave\LeaveService;
 use App\Support\RoleCatalog;
 use Illuminate\Database\Eloquent\Builder;
@@ -214,7 +213,7 @@ class AttendanceController extends Controller
 
     /**
      * วันลาที่อนุมัติแล้วของตนเอง กระจายรายวัน ให้ปฏิทินหน้าลงเวลาแสดงสถานะ "ลา" (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan ML1)
-     * นับวันแบบเดียวกับการหักโควตา (LeaveDays::chargeableDates): ข้ามวันหยุดตามปฏิทินของพนักงาน ยกเว้นประเภทที่นับรวมวันหยุด (ลาคลอด)
+     * นับวันแบบเดียวกับการหักโควตา (LeaveService::chargedDates): ข้ามวันหยุดตามปฏิทินของพนักงาน ยกเว้นประเภทที่นับรวมวันหยุด (ลาคลอด)
      * ใบที่ยังรออนุมัติหรือขอเหตุผลเพิ่มไม่นับ เพราะยังไม่ใช่การลาจริง
      *
      * @return list<array<string, mixed>>
@@ -234,10 +233,10 @@ class AttendanceController extends Controller
         if ($leaves->isEmpty()) {
             return [];
         }
-        $holidays = LeaveService::holidays($employee, $from, $to);
+        $holidays = LeaveService::holidays($employee, $leaves->min('start_date'), $leaves->max('end_date'));
 
         return $leaves->flatMap(function (LeaveRequest $leave) use ($from, $to, $holidays) {
-            $dates = LeaveDays::chargeableDates($leave->start_date->max($from), $leave->end_date->min($to), $holidays, (bool) $leave->leaveType?->counts_holidays);
+            $dates = LeaveService::chargedDates($leave, $holidays, $from, $to);
 
             return array_map(fn (string $date) => [
                 'date' => $date,
@@ -535,8 +534,8 @@ class AttendanceController extends Controller
 
     /**
      * แถวลารายวันของใบลาที่อนุมัติแล้วในช่วงวันที่ (ผู้ใช้สั่ง 22 ธ.ค. 2569 · test-plan AL1)
-     * ขอบเขตและตัวกรอง (บริษัท ทีม พนักงาน คำค้น) เหมือนแถวการลงเวลา · วันที่นับเป็นวันลาใช้ LeaveDays::chargeableDates
-     * กับปฏิทินวันหยุดของพนักงาน (ข้ามเสาร์-อาทิตย์และวันหยุด ยกเว้นประเภทลาที่นับวันหยุด) จึงตรงกับวันที่ถูกหักโควตา
+     * ขอบเขตและตัวกรอง (บริษัท ทีม พนักงาน คำค้น) เหมือนแถวการลงเวลา · วันที่นับเป็นวันลาใช้ LeaveService::chargedDates
+     * กับปฏิทินวันหยุดของพนักงาน (ข้ามวันหยุด ยกเว้นประเภทลาที่นับวันหยุด · เสาร์-อาทิตย์นับเมื่อใบลาคร่อม) จึงตรงกับวันที่ถูกหักโควตา
      * วันที่พนักงานลงเวลาแล้ว (เช่น ลาครึ่งวันแล้วมาทำงาน) ไม่ส่งซ้ำ เพราะมีแถวการลงเวลาแสดงอยู่แล้ว
      * วันที่อยู่ใน $notRequired แล้วไม่ส่งซ้ำ (ไม่ต้องลงเวลามาก่อนลา เหมือน Dashboard · test-plan RA6)
      *
@@ -570,10 +569,8 @@ class AttendanceController extends Controller
         $rows = [];
         foreach ($leaves as $leave) {
             $employee = $leave->employee;
-            $start = $leave->start_date->max($rangeStart);
-            $end = $leave->end_date->min($rangeEnd);
-            $holidays = LeaveService::holidays($employee, $start, $end);
-            foreach (LeaveDays::chargeableDates($start, $end, $holidays, (bool) $leave->leaveType?->counts_holidays) as $date) {
+            $holidays = LeaveService::holidays($employee, $leave->start_date, $leave->end_date);
+            foreach (LeaveService::chargedDates($leave, $holidays, $rangeStart, $rangeEnd) as $date) {
                 if (isset($attended[$employee->id.'|'.$date])) {
                     continue;
                 }

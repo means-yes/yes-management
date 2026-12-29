@@ -8,7 +8,7 @@ use App\Models\HolidayCalendar;
 use App\Models\LeaveRequest;
 use App\Models\SystemSetting;
 use App\Models\Team;
-use App\Support\Leave\LeaveDays;
+use App\Support\Leave\LeaveService;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -20,7 +20,7 @@ use Illuminate\Support\Collection;
  *   ของสมาชิกในทีมที่ใช้ปฏิทินต่างจากตน พร้อมชื่อผู้ที่หยุด
  * - forCompany (หน้าจัดการวันหยุด · SA, ADMIN, HR ตรวจที่ route): วันเกิดของพนักงานทั้งบริษัท ชื่อจริง ทีม และหัวหน้าทีม
  *   วันเกิดอ่านจาก EMPLOYEE_PROFILE.birth_date ที่ HR กรอกตอนเพิ่มหรือแก้ข้อมูลพนักงาน ส่งเฉพาะวันกับเดือนของปีที่แสดง ไม่ส่งปีเกิด
- *   และวันลาของพนักงานทั้งบริษัท (ใบที่รออนุมัติ ขอเหตุผลเพิ่ม และอนุมัติแล้ว) กระจายรายวันด้วย LeaveDays::chargeableDates
+ *   และวันลาของพนักงานทั้งบริษัท (ใบที่รออนุมัติ ขอเหตุผลเพิ่ม และอนุมัติแล้ว) กระจายรายวันด้วย LeaveService::chargedDates
  *   ตรงกับวันที่ระบบหักลาจริง ไม่ส่งเหตุผลการลา
  * - เหตุการณ์ใกล้ถึงใช้ SYSTEM_SETTING.upcoming_alert_days ของบริษัท อ่านทุกครั้ง ไม่มี cache
  */
@@ -218,7 +218,7 @@ class CalendarEvents
 
     /**
      * วันลาของพนักงานในบริษัท 1 รายการต่อ 1 วันลา · ใบที่ถูกปฏิเสธหรือยกเลิกไม่แสดง
-     * วันที่แสดงคือวันที่ถูกนับเป็นวันลา (ไม่รวมเสาร์-อาทิตย์และวันหยุดในปฏิทินของพนักงาน ยกเว้นประเภทที่ counts_holidays)
+     * วันที่แสดงคือวันที่ถูกนับเป็นวันลา (ไม่รวมวันหยุดในปฏิทินของพนักงาน ยกเว้นประเภทที่ counts_holidays · เสาร์-อาทิตย์รวมเมื่อใบลาคร่อม)
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -241,7 +241,8 @@ class CalendarEvents
             ->join('holiday_calendars as own', fn ($join) => $join
                 ->on('own.company_id', '=', 'series.company_id')->on('own.name', '=', 'series.name'))
             ->whereIn('own.id', $calendarIds)
-            ->whereBetween('holiday_date', [$from->toDateString(), $to->toDateString()])
+            // คลุมช่วงเต็มของทุกใบ ไม่ใช่เฉพาะช่วงที่ดู เพื่อให้รู้ว่าใบคร่อมเสาร์-อาทิตย์จริงหรือไม่
+            ->whereBetween('holiday_date', [$leaves->min('start_date')->toDateString(), $leaves->max('end_date')->toDateString()])
             ->get(['own.id as own_calendar_id', 'holiday_date'])
             ->groupBy('own_calendar_id')
             ->map(fn (Collection $rows) => $rows->mapWithKeys(fn (Holiday $h) => [$h->holiday_date->toDateString() => true])->all());
@@ -249,10 +250,8 @@ class CalendarEvents
         return $leaves
             ->flatMap(function (LeaveRequest $leave) use ($from, $to, $holidaysByCalendar) {
                 $employee = $leave->employee;
-                $start = $leave->start_date->max($from);
-                $end = $leave->end_date->min($to);
                 $holidays = $holidaysByCalendar->get($employee->employment?->calendar_id, []);
-                $dates = LeaveDays::chargeableDates($start, $end, $holidays, (bool) $leave->leaveType?->counts_holidays);
+                $dates = LeaveService::chargedDates($leave, $holidays, $from, $to);
                 $team = $employee->org?->team;
                 // ข้อมูลเดียวกันทุกวันของใบ คำนวณครั้งเดียว
                 $base = [

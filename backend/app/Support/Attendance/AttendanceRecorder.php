@@ -15,7 +15,6 @@ use App\Models\User;
 use App\Support\Approvals\ApprovalSteps;
 use App\Support\AttachmentFiles;
 use App\Support\AuditTrail;
-use App\Support\Leave\LeaveDays;
 use App\Support\Leave\LeaveService;
 use App\Support\Notifications\RequestAlerts;
 use Carbon\CarbonInterface;
@@ -121,7 +120,7 @@ class AttendanceRecorder
     }
 
     /**
-     * ใบลาเต็มวันที่อนุมัติแล้วของวันนั้น (test-plan ML2 · 24 ธ.ค. 2569) · นับวันแบบเดียวกับการหักโควตา (LeaveDays::chargeableDates)
+     * ใบลาเต็มวันที่อนุมัติแล้วของวันนั้น (test-plan ML2 · 24 ธ.ค. 2569) · นับวันแบบเดียวกับการหักโควตา (LeaveService::chargedDates)
      * ใบรออนุมัติและใบไม่ถึงวัน (ครึ่งวัน รายชั่วโมง) ไม่นับ เพราะพนักงานยังต้องลงเวลาของวันนั้น
      */
     public static function fullDayLeaveOn(Employee $employee, CarbonInterface $date): ?LeaveRequest
@@ -132,20 +131,17 @@ class AttendanceRecorder
     /** @param  list<string>  $periods  ช่วงของใบลาที่สนใจ (LeaveRequest::PERIODS) */
     private static function approvedLeaveOn(Employee $employee, CarbonInterface $date, array $periods): ?LeaveRequest
     {
-        $leaves = LeaveRequest::with('leaveType')
+        return LeaveRequest::with('leaveType')
             ->where('employee_id', $employee->id)
             ->where('status', LeaveRequest::APPROVED)
             ->whereIn('period', $periods)
             ->where('start_date', '<=', $date->toDateString())
             ->where('end_date', '>=', $date->toDateString())
             ->orderBy('id')
-            ->get();
-        if ($leaves->isEmpty()) {
-            return null;
-        }
-        $holidays = LeaveService::holidays($employee, $date, $date);
-
-        return $leaves->first(fn (LeaveRequest $leave) => LeaveDays::chargeableDates($date, $date, $holidays, (bool) $leave->leaveType?->counts_holidays) !== []);
+            ->get()
+            ->first(fn (LeaveRequest $leave) => LeaveService::chargedDates(
+                $leave, LeaveService::holidays($employee, $leave->start_date, $leave->end_date), $date, $date,
+            ) !== []);
     }
 
     public static function checkIn(User $user, ?float $lat, ?float $lng, ?string $ip): Attendance

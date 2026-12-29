@@ -203,12 +203,16 @@ class CalendarEventTest extends EmployeeTestCase
     {
         $personal = LeaveType::create(['name' => 'ลากิจ', 'default_days' => 3, 'max_days' => null, 'team_overlap_ok' => false]);
         $maternity = LeaveType::create(['name' => 'ลาคลอด', 'default_days' => 60, 'max_days' => 120, 'team_overlap_ok' => true, 'probation_exempt' => true, 'counts_holidays' => true]);
-        $leave = fn (string $key, LeaveType $type, string $start, string $end, string $status, string $period = 'full') => LeaveRequest::create([
+        $leave = fn (string $key, LeaveType $type, string $start, string $end, string $status, string $period = 'full', float $days = 1) => LeaveRequest::create([
             'employee_id' => $this->employeeId($key), 'leave_type_id' => $type->id, 'start_date' => $start, 'end_date' => $end,
-            'period' => $period, 'days' => 1, 'reason' => 'เหตุผลส่วนตัวห้ามแสดง', 'status' => $status,
+            'period' => $period, 'days' => $days, 'reason' => 'เหตุผลส่วนตัวห้ามแสดง', 'status' => $status,
         ]);
-        // emp ใช้ปฏิทินโรงงาน: 12 (ศุกร์) – 15 (จันทร์) มี.ค. · 13 เป็นวันหยุดโรงงาน 14 เป็นวันอาทิตย์ จึงนับ 12 และ 15
-        $leave('emp', $personal, '2027-03-12', '2027-03-15', LeaveRequest::APPROVED);
+        // emp ใช้ปฏิทินโรงงาน: 12 (ศุกร์) – 15 (จันทร์) มี.ค. · 13 เป็นวันหยุดโรงงาน 14 เป็นวันอาทิตย์ที่คร่อม จึงนับ 12, 14 และ 15
+        $leave('emp', $personal, '2027-03-12', '2027-03-15', LeaveRequest::APPROVED, days: 3);
+        // ใบที่ยื่นก่อนกติกานับเสาร์-อาทิตย์ (ศ. 19 – จ. 22 หักไว้ 2 วัน) คงวันเดิม
+        $leave('emp', $personal, '2027-03-19', '2027-03-22', LeaveRequest::APPROVED, days: 2);
+        // ศ. 30 เม.ย. – อ. 4 พ.ค. ดูเดือน พ.ค. ต้องยังรู้ว่าคร่อม
+        $leave('emp', $personal, '2027-04-30', '2027-05-04', LeaveRequest::APPROVED, days: 5);
         // ลาคลอดนับทุกวัน (counts_holidays) · ใบรออนุมัติแสดงพร้อมสถานะ
         $leave('lead', $maternity, '2027-03-27', '2027-03-28', LeaveRequest::PENDING);
         $leave('hr', $personal, '2027-03-02', '2027-03-02', LeaveRequest::APPROVED, 'am');
@@ -221,7 +225,9 @@ class CalendarEventTest extends EmployeeTestCase
         $leaves = collect($res->json('data'))->where('type', 'leave')->values();
 
         $this->assertSame(
-            [['2027-03-02', 'hr', 'am', 'approved'], ['2027-03-12', 'emp', 'full', 'approved'], ['2027-03-15', 'emp', 'full', 'approved'],
+            [['2027-03-02', 'hr', 'am', 'approved'], ['2027-03-12', 'emp', 'full', 'approved'],
+                ['2027-03-14', 'emp', 'full', 'approved'], ['2027-03-15', 'emp', 'full', 'approved'],
+                ['2027-03-19', 'emp', 'full', 'approved'], ['2027-03-22', 'emp', 'full', 'approved'],
                 ['2027-03-27', 'lead', 'full', 'pending'], ['2027-03-28', 'lead', 'full', 'pending']],
             $leaves->map(fn ($e) => [$e['date'], array_search($e['employee_id'], $this->employeeIds(), true), $e['period'], $e['status']])->all(),
         );
@@ -229,6 +235,11 @@ class CalendarEventTest extends EmployeeTestCase
             $leaves[1]['name'], $leaves[1]['leave_type'], $leaves[1]['team_name'], $leaves[1]['team_lead_name'],
         ]);
         $this->assertStringNotContainsString('เหตุผลส่วนตัวห้ามแสดง', $res->getContent());
+
+        $dates = fn (int $month) => collect($this->as('hr')->getJson("/api/v1/calendar/company-events?year=2027&month={$month}")->assertOk()->json('data'))
+            ->where('type', 'leave')->pluck('date')->all();
+        $this->assertSame(['2027-04-30'], $dates(4));
+        $this->assertSame(['2027-05-01', '2027-05-02', '2027-05-03', '2027-05-04'], $dates(5));
     }
 
     public function test_cal11_year_scope_returns_whole_year(): void
