@@ -234,6 +234,7 @@ export default function LeaveApprovalsPanel({ intern = false, steps = [], onDeci
         loading={loading}
         emptyMessage={intern ? t('approvals.intern.empty') : t('approvals.emptyList')}
         mobileStack
+        tabletStack
         filters={
           <div className="att-filters apr-panel-filters">
             <SelectDropdown

@@ -206,6 +206,7 @@ export default function TimeCorrectionApprovalsPanel({ steps = [], onDecided } =
         loading={loading}
         emptyMessage={t('approvals.emptyList')}
         mobileStack
+        tabletStack
         filters={
           <div className="att-filters apr-panel-filters">
             <SelectDropdown

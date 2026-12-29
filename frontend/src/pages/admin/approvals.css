@@ -133,9 +133,11 @@
   padding: 10px 14px;
   min-height: 44px;
   display: flex;
+  /* ช่องแคบ: ให้จำนวนลงบรรทัดใหม่แทนการล้นกรอบ */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 4px 10px;
   font: inherit;
   color: var(--text-primary);
   text-align: left;
@@ -237,6 +239,7 @@ button.apr-gate__item:focus-visible {
   height: 10px;
   border-radius: 50%;
   display: inline-block;
+  flex-shrink: 0;
 }
 
 .apr-dot--leave { background: var(--color-warning); }
@@ -459,7 +462,6 @@ button.apr-gate__item:focus-visible {
   }
 
   .apr-modal {
-    max-height: 100%;
     overscroll-behavior: contain;
   }
 
@@ -504,6 +506,13 @@ button.apr-gate__item:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* ต้องอยู่หลังกฎ .apr-modal ด้านบน ไม่ให้ 90vh ทับ */
+@media (max-width: 767px) {
+  .apr-modal {
+    max-height: 100%;
+  }
 }
 
 .apr-modal__head {
@@ -718,6 +727,7 @@ button.apr-gate__item:focus-visible {
 .apr-leave-facts {
   margin: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   border: 1px solid color-mix(in srgb, var(--text-muted) 16%, transparent);
   border-radius: 10px;
 }
@@ -747,9 +757,16 @@ button.apr-gate__item:focus-visible {
 
 .apr-leave-facts__row {
   display: grid;
-  grid-template-columns: minmax(96px, 34%) 1fr;
+  grid-template-columns: minmax(96px, 34%) minmax(0, 1fr);
   gap: 12px;
   padding: 10px 14px;
+}
+
+/* ป้ายยาว (เช่น ขั้นอนุมัติ) ขึ้นบรรทัดใหม่แทนการทะลุกรอบบนมือถือ */
+.apr-modal .status-badge,
+:is(.apr-full-card, .apr-panel) .data-table--tablet-stack .status-badge {
+  max-width: 100%;
+  white-space: normal;
 }
 
 .apr-leave-facts__row + .apr-leave-facts__row {
@@ -984,9 +1001,98 @@ button.apr-gate__item:focus-visible {
   width: 240px;
 }
 
-@media (max-width: 767px) {
-  .apr-full-card .data-table__filters,
+/* ระยะห่างของตารางคำขอทุก role (Lead ใช้ .apr-panel ไม่มี .apr-full-card) · ผู้ใช้สั่ง 30 ธ.ค. 2569 */
+.apr-full-card .apr-tabs ~ .data-table {
+  margin-top: var(--space-4);
+}
+
+/* ขอบตัวกรองตรงกับข้อความหัวคอลัมน์ (.data-table__th เว้นซ้าย 12px) */
+:is(.apr-full-card, .apr-panel) .data-table__toolbar {
+  padding-inline: 12px;
+}
+
+.apr-panel .data-table__filters,
+.att-filters.apr-panel-filters {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+/* มือถือและแท็บเล็ตแสดงเป็นการ์ด: ตัวกรองและการ์ดกว้างเท่าหัวข้อ และเว้นจากเส้นคั่นทั้งบนและล่าง */
+@media (max-width: 1279px) {
+  :is(.apr-full-card, .apr-panel) .data-table--tablet-stack .data-table__toolbar {
+    padding: 0 0 var(--space-4);
+  }
+
+  :is(.apr-full-card, .apr-panel) .data-table--tablet-stack .data-table__scroll {
+    padding: var(--space-4) 0 2px;
+  }
+
+  :is(.apr-full-card, .apr-panel) .data-table--tablet-stack .data-table__row {
+    padding: 12px 14px;
+  }
+
+  :is(.apr-full-card, .apr-panel) .data-table--tablet-stack .data-table__td:first-child {
+    padding-top: 0;
+    padding-bottom: 12px;
+    margin-bottom: 8px;
+  }
+
+  .att-filters.apr-panel-filters .ui-select,
+  .apr-full-card .att-filters.apr-panel-filters .ui-select {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+/* Tablet: ตารางแสดงเป็นการ์ด (tabletStack ของ DataTable) ป้ายกำหนดอนุมัติที่ยาวขึ้นบรรทัดใหม่แทนการถูกตัด */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .apr-full-card .att-cell-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .apr-full-card .att-cell-stack .status-badge {
+    white-space: normal;
+  }
+}
+
+/* Tablet แนวตั้ง: ตัวกรอง 4 ช่องไม่พอในแถวเดียว จัดเป็นแถวละ 2 ช่อง */
+@media (min-width: 768px) and (max-width: 1023px) {
   .apr-full-card .att-filters {
+    flex-wrap: wrap;
+  }
+
+  .apr-full-card .att-filters .input-control,
+  .apr-full-card .att-filters .ui-select {
+    flex: 1 1 calc(50% - 4px);
+  }
+}
+
+@media (max-width: 767px) {
+  /* ป้ายกำหนดอนุมัติ (เลยกำหนด) ยาวกว่าการ์ดที่จอ 360px ให้ขึ้นบรรทัดใหม่แทนการถูกตัด */
+  .apr-full-card .att-cell-stack {
+    min-width: 0;
+  }
+
+  /* จุดนำหน้าอยู่ติดข้อความเมื่อป้ายมี 2 บรรทัด */
+  .apr-full-card .att-cell-stack .status-badge {
+    display: inline-block;
+    white-space: normal;
+  }
+
+  .apr-full-card .att-cell-stack .status-badge__dot {
+    display: inline-block;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+
+  .apr-full-card .data-table__filters,
+  .apr-full-card .att-filters,
+  .att-filters.apr-panel-filters {
     flex-wrap: wrap;
   }
 

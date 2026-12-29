@@ -87,11 +87,13 @@ export default function NotificationRuleList({ companyId, settings, filters, onF
   )
 
   return (
-    <>
+    <div className="notification-rules">
       <DataTable
         columns={columns}
         rows={rows}
         rowKey="event"
+        mobileStack
+        tabletStack
         searchValue={filters.search}
         onSearchChange={(value) => setFilter('search', value)}
         searchPlaceholder={t('notifications.filter.searchEvent')}
@@ -115,7 +117,7 @@ export default function NotificationRuleList({ companyId, settings, filters, onF
           }}
         />
       )}
-    </>
+    </div>
   )
 }
 

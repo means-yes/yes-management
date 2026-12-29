@@ -85,6 +85,137 @@
   color: var(--text-muted);
 }
 
+/* ประวัติการแจ้งเตือน: ตัวกรองเต็มแถว แถวละเท่ากัน (ช่องค้นหา + ช่วงวันที่ · ตัวเลือก) ผู้ใช้สั่ง 30 ธ.ค. 2569 */
+.notification-history .audit-filter-bar {
+  flex-direction: row;
+}
+
+.notification-history .audit-filter-search,
+.notification-history .audit-date-range {
+  flex: 1 1 45%;
+  min-width: 0;
+}
+
+.notification-history .audit-date-range {
+  flex-wrap: nowrap;
+}
+
+.notification-history .audit-date-range .date-input-wrap {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+.notification-history .audit-filter-bar .ui-select {
+  flex: 1 1 20%;
+  width: auto;
+  min-width: 0;
+}
+
+.notification-history .audit-filter-select {
+  min-width: 0;
+}
+
+/* หัวข้ออีเมลและผู้รับบรรทัดเดียว ข้อความเต็มอยู่ในปุ่มดูรายละเอียด */
+.notification-line {
+  min-width: 0;
+}
+
+.notification-line > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 1280px) {
+  .data-table__td.notification-col-time {
+    white-space: nowrap;
+  }
+
+  .data-table__td.notification-col-event {
+    width: 26%;
+    max-width: 0;
+  }
+
+  .data-table__td.notification-col-recipient {
+    width: 20%;
+    max-width: 0;
+  }
+
+  .data-table__td.notification-col-company {
+    min-width: 130px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .notification-history .audit-filter-search,
+  .notification-history .audit-date-range {
+    flex: 1 1 100%;
+  }
+
+  .notification-history .audit-filter-bar .ui-select {
+    flex: 1 1 40%;
+  }
+}
+
+/* กติกาการแจ้งเตือน: ตัวกรองและการ์ดกว้างเท่าหัวข้อ เว้นจากเส้นคั่นแบบเดียวกับหน้ารออนุมัติ */
+.notification-rules .data-table__toolbar {
+  padding-inline: 12px;
+}
+
+@media (max-width: 1279px) {
+  .notification-rules .data-table--tablet-stack .data-table__toolbar {
+    padding: 0 0 var(--space-4);
+  }
+
+  .notification-rules .data-table--tablet-stack .data-table__scroll {
+    padding: var(--space-4) 0 2px;
+  }
+
+  .notification-history .data-table--tablet-stack .data-table__scroll {
+    padding: 0 0 2px;
+  }
+
+  :is(.notification-history, .notification-rules) .data-table--tablet-stack .data-table__row {
+    padding: 12px 14px;
+  }
+
+  :is(.notification-history, .notification-rules) .data-table--tablet-stack .data-table__td:first-child {
+    padding-top: 0;
+    padding-bottom: 12px;
+    margin-bottom: 8px;
+  }
+
+  .notification-rules .data-table__search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .notification-rules .data-table__filters {
+    width: 100%;
+  }
+
+  .notification-rules .data-table__filters .ui-select {
+    flex: 1 1 0;
+    min-width: 130px;
+  }
+}
+
+/* มือถือ: ช่องวันที่คู่กันแคบจนข้อความถูกตัด จึงให้แต่ละช่องเต็มแถว */
+@media (max-width: 767px) {
+  .notification-history .audit-date-range {
+    flex-wrap: wrap;
+  }
+
+  .notification-history .audit-date-range .date-input-wrap {
+    flex: 1 1 100%;
+  }
+
+  .notification-history .audit-date-sep {
+    display: none;
+  }
+}
+
 .notification-switch {
   position: relative;
   flex-shrink: 0;

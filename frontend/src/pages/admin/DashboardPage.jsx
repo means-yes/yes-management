@@ -1360,7 +1360,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="dash-table-scroll">
-          <table className="dash-table">
+          <table className="dash-table dash-team-table">
             <thead>
               <tr>
                 <th>{t('dashboard.colTeamLead')}</th>
@@ -1794,6 +1794,8 @@ export default function DashboardPage() {
           columns={quotaColumns}
           rows={quotaPaged.rows}
           keepHeight
+          mobileStack
+          tabletStack
           loading={loading}
           emptyMessage={t('dashboard.emptyQuotas')}
           searchValue={quotaSearch}

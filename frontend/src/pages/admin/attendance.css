@@ -573,6 +573,14 @@
   resize: vertical;
 }
 
+/* มือถือ: 16px ไม่ให้ iOS ซูมหน้าเมื่อแตะช่อง */
+@media (max-width: 767px) {
+  .att-input,
+  .att-textarea {
+    font-size: 16px;
+  }
+}
+
 .att-input:focus-visible,
 .att-select:focus-visible,
 .att-textarea:focus-visible {
@@ -806,6 +814,10 @@
 
   .att-modal {
     max-width: 560px;
+  }
+
+  .att-cond-box .att-form-row-2 {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1630,6 +1642,19 @@
   cursor: pointer;
   flex-shrink: 0;
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+/* จอสัมผัส: ขยายพื้นที่แตะเป็น 44px โดยขนาดที่เห็นคงเดิม */
+@media (max-width: 1024px) {
+  .ci-info-btn {
+    position: relative;
+  }
+
+  .ci-info-btn::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
 }
 
 .ci-info-btn:hover {
