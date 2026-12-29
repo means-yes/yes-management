@@ -1875,7 +1875,7 @@ export default {
     deactivateBtn: 'ปิดบัญชี',
     reactivateBtn: 'เปิดคืนบัญชี',
     roleMatrixTitle: 'ตารางสิทธิ์ตามบทบาท',
-    roleMatrixSub: 'สรุปขอบเขตข้อมูลและสิทธิ์หลักของทั้ง 5 บทบาทในระบบ (Backend ตรวจสอบสิทธิ์ 3 ชั้นทุกคำขอตาม ADR-0006)',
+    roleMatrixSub: 'สรุปขอบเขตข้อมูลและสิทธิ์หลักของทั้ง 6 บทบาทในระบบ (Backend ตรวจสอบสิทธิ์ 3 ชั้นทุกคำขอตาม ADR-0006)',
     colRoleName: 'บทบาท (Role)',
     colPosEquiv: 'เทียบตำแหน่ง',
     colScope: 'ขอบเขตข้อมูล',

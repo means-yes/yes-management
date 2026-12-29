@@ -1863,7 +1863,7 @@ export default {
     deactivateBtn: 'Deactivate',
     reactivateBtn: 'Reactivate',
     roleMatrixTitle: 'Role Permission Matrix',
-    roleMatrixSub: 'Summary of data scope and core permissions across all 5 roles (3-layer backend enforcement).',
+    roleMatrixSub: 'Summary of data scope and core permissions across all 6 roles (3-layer backend enforcement).',
     colRoleName: 'Role',
     colPosEquiv: 'Position Equivalent',
     colScope: 'Data Scope',

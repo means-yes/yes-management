@@ -691,7 +691,7 @@ export default function AttendancePage() {
 
   return (
     <div className="att-page">
-      <Toast key={toast.key} message={toast.message} variant={toast.variant} onClose={closeToast} />
+      <Toast key={`toast-${toast.key}`} message={toast.message} variant={toast.variant} onClose={closeToast} />
 
       {todayError && <ErrorMessage error={todayError} onRetry={loadToday} showCode />}
 
@@ -935,7 +935,7 @@ export default function AttendancePage() {
       </div>
 
       <TimeCorrectionModal
-        key={modalState.key}
+        key={`correction-${modalState.key}`}
         open={modalState.open}
         record={modalState.record}
         correction={modalState.correction}
