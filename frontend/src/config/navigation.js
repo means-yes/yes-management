@@ -65,6 +65,13 @@ export const PERSONAL_NAV_GROUPS = [
         roles: ALL_ROLES,
       },
       {
+        path: '/org-chart',
+        label: 'Organization Chart',
+        labelKey: 'nav.items.orgChart',
+        icon: 'org',
+        roles: ALL_ROLES,
+      },
+      {
         path: '/feedback',
         label: 'Feedback',
         labelKey: 'nav.items.feedback',

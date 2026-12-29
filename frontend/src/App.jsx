@@ -30,6 +30,7 @@ const ProfilePage = lazy(() => import('./pages/personal/ProfilePage.jsx'))
 const HomePage = lazy(() => import('./pages/personal/HomePage.jsx'))
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage.jsx'))
 const MyAssetsPage = lazy(() => import('./pages/personal/MyAssetsPage.jsx'))
+const OrgChartPage = lazy(() => import('./pages/personal/OrgChartPage.jsx'))
 const FeedbackPage = lazy(() => import('./pages/personal/FeedbackPage.jsx'))
 const PatchNotesPage = lazy(() => import('./pages/personal/PatchNotesPage.jsx'))
 const UserGuidePage = lazy(() => import('./pages/personal/UserGuidePage.jsx'))
@@ -175,6 +176,14 @@ export default function App() {
                 element={
                   <RequireRole allowedRoles={ALL_ROLES}>
                     <MyAssetsPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/org-chart"
+                element={
+                  <RequireRole allowedRoles={ALL_ROLES}>
+                    <OrgChartPage />
                   </RequireRole>
                 }
               />

@@ -4,6 +4,7 @@ import { listAdminAttendance } from '../../api/attendance.js'
 import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
 import { DataTable, DateInput, EmployeeAvatar, ErrorMessage, InternTag, LoadingState, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import UpcomingEvents from '../../components/dashboard/UpcomingEvents.jsx'
+import OrgChartSummaryCard from '../../components/dashboard/OrgChartSummaryCard.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
@@ -1775,6 +1776,8 @@ export default function DashboardPage() {
       </section>
 
       <UpcomingEvents items={data?.upcoming_items} />
+
+      <OrgChartSummaryCard />
 
       <section className="dash-card" aria-label={t('dashboard.quotaTableTitle')}>
         <div className="dash-card__head">
