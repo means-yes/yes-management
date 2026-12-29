@@ -217,8 +217,9 @@ export default function LeaveRequestForm({
     }
 
     const rawDates = expandDateRange(startDate, effectiveEndDate)
-    let workingDates = []
-    let excludedHolidays = 0
+    const workingDates = []
+    // เสาร์-อาทิตย์นับเมื่อใบลาคร่อม (มีวันลาทั้งก่อนและหลัง) เหมือน Backend LeaveDays (ผู้ใช้กำหนด 28 ธ.ค. 2569)
+    let pendingWeekends = []
 
     for (const iso of rawDates) {
       const parsed = parseIsoDate(iso)
@@ -229,12 +230,16 @@ export default function LeaveRequestForm({
 
       if (selectedType.count_holidays) {
         workingDates.push(iso)
-      } else if (isWeekend || isCompanyHoliday) {
-        excludedHolidays += 1
-      } else {
-        workingDates.push(iso)
+      } else if (isCompanyHoliday) {
+        continue
+      } else if (!isWeekend) {
+        workingDates.push(...pendingWeekends, iso)
+        pendingWeekends = []
+      } else if (workingDates.length > 0) {
+        pendingWeekends.push(iso)
       }
     }
+    const excludedHolidays = rawDates.length - workingDates.length
 
     let netDays = 0
     if (backendPeriod === 'full') netDays = workingDates.length
