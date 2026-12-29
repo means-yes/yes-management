@@ -4,9 +4,7 @@ import { EmployeeAvatar, ErrorMessage, FormField, StatusBadge } from '../../comp
 import { useLang } from '../../contexts/languageContextValue.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 
-function getStageTitle(stage, rules, t) {
-  const preDays = rules?.pre_probation_days ?? '-'
-  const mainDays = rules?.probation_days ?? '-'
+function getStageTitle(stage, preDays, mainDays, t) {
   if (stage === 'pre_probation') {
     return t('probation.resultModal.stagePre', { days: preDays })
   }
@@ -46,9 +44,11 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
 
   const isForeign = item.nationality === 'foreign'
   const isPreStage = item.stage === 'pre_probation'
-  const preDays = rules?.pre_probation_days ?? item.total_days
-  const mainDays = rules?.probation_days ?? item.total_days
-  const mainAlertDays = rules?.probation_alert_days ?? item.alert_days
+  // Super admin ที่ดูทุกบริษัท: API ไม่ส่งกติกา (แต่ละบริษัทต่างกัน) ค่าจึงเป็น 0 ให้ใช้จำนวนวันของรอบนั้นเอง
+  // ขั้นที่ไม่ใช่รอบปัจจุบันจึงไม่ทราบจำนวนวัน (null) ให้แสดงข้อความแบบไม่มีตัวเลข
+  const preDays = rules?.pre_probation_days || (isPreStage && item.total_days) || null
+  const mainDays = rules?.probation_days || (!isPreStage && item.total_days) || null
+  const mainAlertDays = rules?.probation_alert_days || (!isPreStage && item.alert_days) || null
   const heldAssets = Array.isArray(item.held_assets) ? item.held_assets : []
 
   async function handleSubmit(decision) {
@@ -141,10 +141,10 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
           <dl className="prb-modal__facts">
             <div className="prb-modal__fact-row">
               <dt>{t('probation.colEvalRound')}</dt>
-              <dd>{getStageTitle(item.stage, rules, t)}</dd>
+              <dd>{getStageTitle(item.stage, preDays, mainDays, t)}</dd>
             </div>
             <div className="prb-modal__fact-row">
-              <dt>{t('probation.colEvalDate') || t('probation.resultModal.dueDateLabel')}</dt>
+              <dt>{t('probation.colPeriod')}</dt>
               <dd>{item.start_date} – {item.due_date} ({item.days_elapsed}/{item.total_days})</dd>
             </div>
           </dl>
@@ -158,7 +158,11 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
                 }`}
               >
                 <div className="prb-stage-card__title">
-                  <span>{t('probation.resultModal.stagePre', { days: preDays })}</span>
+                  <span>
+                    {preDays
+                      ? t('probation.resultModal.stagePre', { days: preDays })
+                      : t('probation.resultModal.stagePreNoDays')}
+                  </span>
                   <StatusBadge
                     variant={isPreStage ? 'warning' : 'success'}
                     label={
@@ -186,7 +190,11 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
                 }`}
               >
                 <div className="prb-stage-card__title">
-                  <span>{t('probation.resultModal.stageFull2', { days: mainDays })}</span>
+                  <span>
+                    {mainDays
+                      ? t('probation.resultModal.stageFull2', { days: mainDays })
+                      : t('probation.resultModal.stageFull2NoDays')}
+                  </span>
                   <StatusBadge
                     variant={!isPreStage ? 'info' : 'neutral'}
                     label={
@@ -197,22 +205,24 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
                     showDot={false}
                   />
                 </div>
-                <span className="prb-stage-card__meta">
-                  {!isPreStage
-                    ? t('probation.resultModal.stageRange', {
-                        start: item.start_date,
-                        due: item.due_date,
-                        daysLeft: item.days_left,
-                      })
-                    : t('probation.resultModal.alertDaysBefore', { days: mainAlertDays })}
-                </span>
+                {(!isPreStage || mainAlertDays) && (
+                  <span className="prb-stage-card__meta">
+                    {!isPreStage
+                      ? t('probation.resultModal.stageRange', {
+                          start: item.start_date,
+                          due: item.due_date,
+                          daysLeft: item.days_left,
+                        })
+                      : t('probation.resultModal.alertDaysBefore', { days: mainAlertDays })}
+                  </span>
+                )}
               </div>
             </div>
           ) : (
             <div className="prb-stage-card prb-stage-card--active">
               <div className="prb-stage-card__title">
                 <span>
-                  {getStageTitle(item.stage, rules, t)} ({t('probation.resultModal.includeHolidays')})
+                  {getStageTitle(item.stage, preDays, mainDays, t)} ({t('probation.resultModal.includeHolidays')})
                 </span>
                 <StatusBadge
                   variant="info"
@@ -237,10 +247,12 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
             {isPreStage ? (
               <>
                 <strong>{t('probation.resultModal.passPreTitle')}</strong>{' '}
-                {t('probation.resultModal.passPreDesc', {
-                  mainDays,
-                  alertDays: mainAlertDays,
-                })}
+                {mainDays && mainAlertDays
+                  ? t('probation.resultModal.passPreDesc', {
+                      mainDays,
+                      alertDays: mainAlertDays,
+                    })
+                  : t('probation.resultModal.passPreDescNoDays')}
               </>
             ) : (
               <>
@@ -318,7 +330,9 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
             {submitting && submitAction === 'passed'
               ? t('probation.resultModal.saving')
               : isPreStage
-                ? t('probation.resultModal.passPreBtn', { days: mainDays })
+                ? mainDays
+                  ? t('probation.resultModal.passPreBtn', { days: mainDays })
+                  : t('probation.resultModal.passPreBtnNoDays')
                 : t('probation.resultModal.passFullBtn', { days: mainDays })}
           </button>
         </div>
