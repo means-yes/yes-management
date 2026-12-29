@@ -2828,6 +2828,7 @@ export default {
     docTitle: 'รายงานประจำเดือน {month}',
     sheetTitle: 'สรุป Performance รายบุคคล {month}',
     month: 'เดือน',
+    year: 'ปี',
     company: 'บริษัท',
     team: 'ทีม',
     allTeams: 'ทุกทีม',
