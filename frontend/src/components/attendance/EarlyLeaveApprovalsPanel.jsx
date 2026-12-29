@@ -130,6 +130,7 @@ export default function EarlyLeaveApprovalsPanel({ request = null, onClose, onCh
       {
         key: 'status',
         label: t('attendance.statusLabel'),
+        className: 'apr-col-status',
         render: (row) => (
           <div className="att-cell">
             <span>{renderStatus(row)}</span>

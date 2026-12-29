@@ -212,10 +212,11 @@
   outline-offset: 2px;
 }
 
+/* การ์ดกว้างครึ่งแถวเสมอแม้มีใบเดียว ให้แจ้งเตือนฝึกงานเท่ากับพนักงานทดลองงาน (ผู้ใช้สั่ง 28 ธ.ค. 2569) · จอแคบเหลือ 1 คอลัมน์ */
 .prb-action-grid {
   padding: 12px 16px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(220px, calc(50% - 5px)), 1fr));
   gap: 10px;
 }
 

@@ -638,6 +638,20 @@
   flex-shrink: 0;
 }
 
+/* การ์ดคำขอใน Dashboard ผู้ดูแล: ไอคอนและป้ายจำนวนใช้สีประเภทเดียวกับ .apr-type ในหน้ารออนุมัติ */
+.dash-action-item[class*='dash-action-item--'] .dash-action-item__icon {
+  color: var(--item-color);
+}
+
+.dash-action-item__count {
+  background: color-mix(in srgb, var(--item-color) 14%, var(--color-secondary-1));
+  color: color-mix(in srgb, var(--item-text) 70%, var(--text-primary));
+}
+
+.dash-action-item--leave .dash-action-item__count {
+  color: var(--color-warning-dark);
+}
+
 .dash-action-item__icon--danger {
   color: var(--color-primary);
 }
@@ -897,15 +911,17 @@
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
+  background: color-mix(in srgb, var(--chip) 14%, var(--dash-surface));
   white-space: nowrap;
 }
 
-.dash-mini-chip--success { background: var(--dash-tint-neutral); color: var(--text-primary); }
-.dash-mini-chip--warning { background: var(--dash-tint-warning); color: var(--color-warning-dark); }
-.dash-mini-chip--danger { background: var(--dash-tint-danger); color: var(--color-danger); }
-.dash-mini-chip--info { background: var(--dash-tint-neutral); color: var(--color-neutral); }
-.dash-mini-chip--neutral { background: var(--dash-tint-neutral); color: var(--text-muted); }
-.dash-mini-chip--off { background: var(--dash-tint-neutral); color: var(--text-muted); }
+/* --chip = สีเดียวกับจุดคำอธิบายและแถบสัดส่วน (.dash-tone-bg--*) · ตัวอักษรเข้มขึ้นให้อ่านออก (ผู้ใช้สั่ง 28 ธ.ค. 2569) */
+.dash-mini-chip--success { --chip: var(--color-success); color: color-mix(in srgb, var(--chip) 60%, var(--text-primary)); }
+.dash-mini-chip--warning { --chip: var(--color-warning); color: var(--color-warning-dark); }
+.dash-mini-chip--danger { --chip: var(--color-danger); color: color-mix(in srgb, var(--chip) 70%, var(--text-primary)); }
+.dash-mini-chip--info { --chip: var(--color-neutral); color: var(--color-neutral); }
+.dash-mini-chip--neutral { --chip: var(--text-muted); color: var(--text-muted); }
+.dash-mini-chip--off { --chip: var(--color-secondary-2); color: color-mix(in srgb, var(--chip) 70%, var(--text-primary)); }
 .dash-mini-chip--dim { background: var(--bg-subtle); color: var(--text-muted); opacity: 0.6; }
 
 /* ชิปสถานะในตารางสถานะรายทีมเป็นปุ่มเปิดรายชื่อ: มีขอบ ลูกศร และพื้นเข้มขึ้นตอนชี้ ให้รู้ว่ากดได้ */
@@ -915,7 +931,7 @@
   gap: 4px;
   min-height: 26px;
   padding: 3px 8px 3px 10px;
-  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border: 1px solid var(--chip);
   font-family: inherit;
   line-height: 1.2;
   cursor: pointer;

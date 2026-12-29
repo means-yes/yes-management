@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getApprovalFlows, normalizeSettingsError, updateApprovalFlows } from '../../../api/settings.js'
+import { getApprovalFlows, normalizeSettingsError, resetApprovalFlows, updateApprovalFlows } from '../../../api/settings.js'
 import { useLang } from '../../../contexts/languageContextValue.js'
-import { ErrorMessage, LoadingState, SelectDropdown, StatusBadge } from '../../../components/common/index.js'
+import { ConfirmDialog, ErrorMessage, LoadingState, SelectDropdown, StatusBadge } from '../../../components/common/index.js'
 
 const ROLE_COLUMNS = [
   { code: 'SA', labelKey: 'settings.permColSA' },
@@ -68,8 +68,8 @@ function buildFixedRows(t) {
 }
 
 /**
- * ตารางสิทธิ์ตาม Role · แบ่ง 2 แท็บ: สิทธิ์การเข้าถึงหน้า (ดูอย่างเดียว) และคำขออนุมัติ
- * แถวคำขออนุมัติกำหนดผู้อนุมัติและลำดับขั้นได้ (ผู้ใช้สั่ง 25 ธ.ค. 2569 · ADR-0009)
+ * สิทธิ์ตาม Role และลำดับอนุมัติ · แบ่ง 2 แท็บ: สิทธิ์ตาม Role (ดูอย่างเดียว) และลำดับขั้นอนุมัติ
+ * แท็บลำดับขั้นอนุมัติกำหนดผู้อนุมัติและลำดับขั้นได้ (ผู้ใช้สั่ง 25 ธ.ค. 2569 · ADR-0009) และคืนค่าเริ่มต้นได้ (28 ธ.ค. 2569)
  * ใช้ชุดเดียวกันทุกบริษัท และมีผลกับคำขอที่รออยู่ทันที · Backend ตรวจความถูกต้องซ้ำ
  */
 export default function PermissionMatrixTab({ onSuccess }) {
@@ -80,6 +80,7 @@ export default function PermissionMatrixTab({ onSuccess }) {
   const [rowErrors, setRowErrors] = useState({})
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [resetOpen, setResetOpen] = useState(false)
 
   const applyFlows = useCallback((flows) => {
     const levels = Object.fromEntries(FLOW_ROWS.map(({ type }) => [type, toLevels(flows[type] ?? [])]))
@@ -139,6 +140,22 @@ export default function PermissionMatrixTab({ onSuccess }) {
     }
   }
 
+  async function handleReset() {
+    setSaving(true)
+    setError(null)
+    onSuccess?.('')
+    try {
+      const res = await resetApprovalFlows()
+      applyFlows(res.data)
+      onSuccess?.(t('settings.permSaveSuccess'))
+    } catch (err) {
+      setError(normalizeSettingsError(err))
+    } finally {
+      setSaving(false)
+      setResetOpen(false)
+    }
+  }
+
   const showApproval = group === 'approval'
   const renderFixedRow = (row) => (
     <tr key={row.id}>
@@ -165,6 +182,9 @@ export default function PermissionMatrixTab({ onSuccess }) {
         </div>
         {showApproval && (
           <div className="settings-section-actions">
+            <button type="button" className="btn btn-secondary" disabled={saving || !draft} onClick={() => setResetOpen(true)}>
+              {t('settings.permResetBtn')}
+            </button>
             <button type="button" className="btn btn-primary" disabled={saving || changedTypes.length === 0} onClick={handleSave}>
               {saving ? t('settings.permSaving') : t('settings.permSaveBtn')}
             </button>
@@ -246,6 +266,16 @@ export default function PermissionMatrixTab({ onSuccess }) {
           </table>
         </div>
       )}
+
+      <ConfirmDialog
+        open={resetOpen}
+        title={t('settings.permResetTitle')}
+        description={t('settings.permResetDesc')}
+        confirmLabel={t('settings.permResetBtn')}
+        loading={saving}
+        onConfirm={handleReset}
+        onCancel={() => setResetOpen(false)}
+      />
     </div>
   )
 }

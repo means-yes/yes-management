@@ -2700,6 +2700,12 @@
   gap: var(--space-5);
 }
 
+/* สถานะคำขอทั้ง 2 แท็บใช้ขนาดเดียวกับรายละเอียดในแถว และตัวหนา · popup อยู่ใน approvals.css (ผู้ใช้สั่ง 28 ธ.ค. 2569) */
+.att-requests-wrap .data-table__td .status-badge {
+  font-size: inherit;
+  font-weight: 700;
+}
+
 .att-req-mobile-bar {
   display: none;
 }

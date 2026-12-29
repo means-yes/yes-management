@@ -7,7 +7,8 @@ use App\Models\CompanyLogo;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
- * แม่แบบอีเมลกลางของระบบ ใช้โลโก้และสีหลักของบริษัท (Feature 2 · ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan EB6–EB9)
+ * แม่แบบอีเมลกลางของระบบ ใช้โลโก้และชื่อของบริษัท (Feature 2 · ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan EB6–EB9)
+ * สีและรูปแบบเหมือนกันทุกบริษัทตาม EmailTheme (ผู้ใช้สั่ง 28 ธ.ค. 2569 · EB15)
  * เรียกใน toMail() เท่านั้น เพื่อให้อีเมลที่รอใน queue ใช้ค่าล่าสุดตอนส่ง
  * หน้าตาต้องตรงกับตัวอย่างอีเมลใน EmailPreview.jsx
  */
@@ -15,21 +16,19 @@ class BrandedMail
 {
     private const DEFAULT_NAME = 'Yes Attendance';
 
-    /** @param string|null $strip ข้อความแถบใต้หัวอีเมล · null = ไม่แสดงแถบ */
-    public static function for(?Company $company, ?string $strip = null): MailMessage
+    /**
+     * @param  string|null  $strip  ข้อความแถบ/ป้ายหมวดหมู่ใต้หัวอีเมล · null = ไม่แสดง
+     * @param  array{preheader?: string|null, badge?: string|null, statusLabel?: string|null, statusColor?: string|null, headline?: string|null, subheadline?: string|null}  $meta
+     */
+    public static function for(?Company $company, ?string $strip = null, array $meta = []): MailMessage
     {
-        $brand = EmailTheme::resolve($company);
-        $mail = (new MailMessage)->view(['html' => 'mail.branded', 'text' => 'mail.branded-text'], [
+        return (new MailMessage)->view(['html' => 'mail.branded', 'text' => 'mail.branded-text'], [
             'brandName' => $company?->name ?? self::DEFAULT_NAME,
-            'brandLogo' => $brand['headerContent'] === 'name' ? null : self::logo($company, ...$brand['logoBox']),
-            'brand' => $brand,
+            'brandLogo' => self::logo($company, ...EmailTheme::BASE['logoBox']),
+            'brand' => EmailTheme::BASE,
             'strip' => $strip,
+            'meta' => $meta,
         ]);
-
-        // เปลี่ยนเฉพาะชื่อผู้ส่ง ที่อยู่อีเมลยังเป็นบัญชี SMTP ของระบบ
-        return $company?->email_sender_name !== null
-            ? $mail->from(config('mail.from.address'), $company->email_sender_name)
-            : $mail;
     }
 
     /**

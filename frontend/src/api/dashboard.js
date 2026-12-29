@@ -322,12 +322,22 @@ export async function getAdminDashboard({
     ? []
     : [
         isSA && {
-          id: 'pending-approvals',
-          title: 'คำขอลาและแก้เวลารออนุมัติ (CEO)',
-          subtitle: 'ต้องอนุมัติครบก่อนสิ้นเดือนตามรอบออกรายงาน',
-          count: 3 * mult,
-          count_label: `${3 * mult} ใบ`,
-          params: { leaves: 2 * mult, corrections: 1 * mult },
+          id: 'pending-leaves',
+          title: 'คำขอลารออนุมัติ',
+          subtitle: 'รายงานประจำเดือนเป็นฉบับร่างจนกว่าจะอนุมัติครบ',
+          count: 2 * mult,
+          count_label: `${2 * mult} ใบ`,
+          params: { count: 2 * mult },
+          variant: 'danger',
+          to: '/admin/approvals',
+        },
+        isSA && {
+          id: 'pending-time-corrections',
+          title: 'คำขอแก้เวลารออนุมัติ',
+          subtitle: 'รายงานประจำเดือนเป็นฉบับร่างจนกว่าจะอนุมัติครบ',
+          count: 1 * mult,
+          count_label: `${1 * mult} ใบ`,
+          params: { count: 1 * mult },
           variant: 'danger',
           to: '/admin/approvals',
         },

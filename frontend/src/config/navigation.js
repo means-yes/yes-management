@@ -337,7 +337,7 @@ const PAGE_META = {
   },
   '/admin/reports': {
     title: 'Monthly Reports',
-    subtitle: 'Review approval gate, leave & working days summary, and Excel export',
+    subtitle: 'Review approval gate, leave & working days summary, and PDF export',
   },
   '/admin/notifications': {
     title: 'Notifications',

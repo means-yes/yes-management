@@ -212,6 +212,7 @@ export default function AssetApprovalsPanel({ request = null, onClose, onChanged
       {
         key: 'status',
         label: t('assets.approvals.colStatus'),
+        className: 'apr-col-status',
         render: (r) => {
           const st = reqStatus(r.status)
           return (

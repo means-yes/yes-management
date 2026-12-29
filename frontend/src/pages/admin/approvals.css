@@ -245,6 +245,18 @@ button.apr-gate__item:focus-visible {
 .apr-dot--asset { background: var(--color-brown); }
 .apr-dot--resign { background: var(--color-pink); }
 
+/* ป้ายประเภทคำขอในตาราง: --apr-type = สีเดียวกับ .apr-dot และ .apr-seg ด้านบน (ผู้ใช้สั่ง 28 ธ.ค. 2569) */
+.apr-type {
+  --apr-type: var(--color-neutral);
+  background: color-mix(in srgb, var(--apr-type) 14%, var(--color-secondary-1));
+  color: color-mix(in srgb, var(--apr-type) 70%, var(--text-primary));
+}
+.apr-type--leave { --apr-type: var(--color-warning); color: var(--color-warning-dark); }
+.apr-type--time { --apr-type: var(--color-info); }
+.apr-type--early { --apr-type: var(--color-teal); }
+.apr-type--asset { --apr-type: var(--color-brown); }
+.apr-type--resign { --apr-type: var(--color-pink); }
+
 .apr-bar {
   display: flex;
   height: 12px;
@@ -517,6 +529,16 @@ button.apr-gate__item:focus-visible {
   gap: 8px;
 }
 
+/* สถานะและขั้นที่รออนุมัติใช้ขนาดเดียวกับรายละเอียดในแถวและใน popup และตัวหนา
+   ใช้กับหน้ารออนุมัติ และ popup ของหน้าลงเวลา (ผู้ใช้สั่ง 28 ธ.ค. 2569) */
+.data-table__td.apr-col-status .status-badge,
+.att-page .apr-modal__meta .status-badge,
+.att-page .apr-leave-facts dd .status-badge {
+  padding: 3px 10px;
+  font-size: inherit;
+  font-weight: 700;
+}
+
 .apr-modal__foot {
   display: flex;
   flex-wrap: wrap;
@@ -698,6 +720,29 @@ button.apr-gate__item:focus-visible {
   display: grid;
   border: 1px solid color-mix(in srgb, var(--text-muted) 16%, transparent);
   border-radius: 10px;
+}
+
+/* คำขอของตนเอง: กรอบเดียวกับตารางข้อมูลใน popup (ผู้ใช้สั่ง 28 ธ.ค. 2569) */
+.apr-own-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--text-muted) 16%, transparent);
+  border-radius: 10px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.apr-own-notice svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  color: var(--color-primary);
 }
 
 .apr-leave-facts__row {

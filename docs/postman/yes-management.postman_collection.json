@@ -3247,7 +3247,7 @@
           ]
         },
         {
-          "name": "บริษัท: ตั้งโลโก้และสีหลักของอีเมล",
+          "name": "บริษัท: ตั้งโลโก้ของอีเมล",
           "request": {
             "method": "POST",
             "header": [
@@ -3276,7 +3276,7 @@
                 "3"
               ]
             },
-            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · มีไฟล์ต้องส่ง POST แบบ multipart พร้อม _method=PUT · logo เป็น PNG หรือ JPG ไม่เกิน 2 MB · ลบโลโก้ส่ง remove_logo=1 โดยไม่ส่ง logo · ผลลัพธ์มี email_primary_color และ logo_url · ช่องปรับแต่งอีเมล email_* ทั้งหมดอยู่ใน feature-summary.md Feature 2 ส่งค่าว่าง = ค่าเริ่มต้น",
+            "description": "SA, Admin, HR (Admin และ HR เฉพาะบริษัทตน) · มีไฟล์ต้องส่ง POST แบบ multipart พร้อม _method=PUT · logo เป็น PNG หรือ JPG ไม่เกิน 2 MB · ลบโลโก้ส่ง remove_logo=1 โดยไม่ส่ง logo · ผลลัพธ์มี logo_url · ปรับอีเมลรายบริษัทได้เฉพาะโลโก้ สีและรูปแบบเป็นแบบกลาง (28 ธ.ค. 2569)",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -3303,31 +3303,6 @@
                 {
                   "key": "phone",
                   "value": "02-000-1150",
-                  "type": "text"
-                },
-                {
-                  "key": "email_primary_color",
-                  "value": "#0A7D55",
-                  "type": "text"
-                },
-                {
-                  "key": "email_button_color",
-                  "value": "#E08A00",
-                  "type": "text"
-                },
-                {
-                  "key": "email_header_align",
-                  "value": "left",
-                  "type": "text"
-                },
-                {
-                  "key": "email_button_shape",
-                  "value": "pill",
-                  "type": "text"
-                },
-                {
-                  "key": "email_signature",
-                  "value": "ขอแสดงความนับถือ ฝ่ายบุคคล",
                   "type": "text"
                 },
                 {
@@ -14598,6 +14573,103 @@
       ]
     },
     {
+      "name": "F13 รายงานรายเดือน",
+      "item": [
+        {
+          "name": "ข้อมูลรายงานรายเดือน",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reports/monthly?month=2026-12&company_id=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-12"
+                },
+                {
+                  "key": "company_id",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "HR, Admin (บริษัทตน) และ Super admin · Lead, Employee และ Intern ได้ 403 · ไม่ส่ง company_id = บริษัทของตน · team_id ไม่บังคับ · บริษัทอื่น 404 COMPANY_NOT_FOUND · ทีมนอกบริษัท 404 TEAM_NOT_FOUND · เดือนในอนาคต 422 · is_draft = true เมื่อมีคำขอค้างหรือเดือนยังไม่สิ้นสุด (28 ธ.ค. 2569 · test-plan A4, MR)"
+          },
+          "response": []
+        },
+        {
+          "name": "ส่งออกรายงานและบันทึกประวัติ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{base_url}}"
+              },
+              {
+                "key": "Referer",
+                "value": "{{base_url}}/"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"month\": \"2026-12\",\n  \"company_id\": 1,\n  \"team_id\": null,\n  \"sections\": [\"summary\", \"trend\", \"teams\", \"people\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/reports/monthly/issues",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "monthly",
+                "issues"
+              ]
+            },
+            "description": "สิทธิ์เหมือนข้อมูลรายงาน · ตอบ 201 พร้อมข้อมูลรายงานล่าสุดและ issue · บันทึก REPORT_ISSUE และ AUDIT_LOG ทุกครั้ง ออกซ้ำได้ · ไม่เก็บไฟล์ PDF · sections: summary, trend, teams, people, calendar, avg_times, late_absent, exemptions, performance, performance_people, performance_sheets, leaves, quotas, approvals, corrections, early_leaves, staff, probation, holidays, assets_held, asset_requests, warranty (อย่างน้อย 1 ชุด ห้ามซ้ำ) · employee_ids (ไม่บังคับ) พนักงานที่เลือกใน performance_people และ performance_sheets ไม่ส่ง = ทุกคน คนที่ไม่อยู่ในรายงานได้ 422 (test-plan MR19)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "F14 ตั้งค่าระบบและประวัติระบบ",
       "item": [
         {
@@ -14615,6 +14687,24 @@
               "path": ["api", "v1", "approval-flows"]
             },
             "description": "Super admin เท่านั้น · data = ลำดับขั้นของ 6 ประเภท (leave, intern_leave, time_correction, early_leave, asset, resignation) แต่ละขั้นเป็นรายการผู้อนุมัติ LEAD / HR / ADMIN / SA (25 ธ.ค. 2569 · ADR-0009 · test-plan AF1)"
+          },
+          "response": []
+        },
+        {
+          "name": "ลำดับขั้นอนุมัติ: คืนค่าเริ่มต้น",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/approval-flows/reset",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "approval-flows", "reset"]
+            },
+            "description": "Super admin เท่านั้น · ไม่ต้องส่ง body · คืนลำดับขั้นของทั้ง 6 ประเภทเป็นค่าเริ่มต้น · มีผลกับคำขอที่รออยู่ทันที · บันทึก AUDIT_LOG (APPROVAL_FLOW) เฉพาะประเภทที่เปลี่ยน (28 ธ.ค. 2569 · test-plan AF14)"
           },
           "response": []
         },
@@ -14809,7 +14899,7 @@
             "description": "Super admin เท่านั้น (role อื่นได้ 403) · บันทึกลง AUDIT_LOG เฉพาะค่าที่เปลี่ยนจริง · ส่งครบทุกช่อง เวลาใช้รูปแบบ HH:MM · ถ้าบริษัทยังไม่มีชุดค่าจะสร้างให้ · ค่าใหม่มีผลกับการคำนวณครั้งถัดไปทันที (test-plan S1, S2) · ลำดับเวลา: เปิดรับ check in < เข้างาน < ขาดครึ่งเช้า และ เข้างาน < แบ่งครึ่งวัน < เลิกงาน · late_grace_seconds (22 ธ.ค. 2569 · test-plan S4) ช่วงผ่อนผันก่อนนับสาย 0–600 วินาที ไม่ส่ง = คงค่าเดิม · เข้างาน + ผ่อนผัน ต้องก่อนเกณฑ์ขาดครึ่งเช้า · wifi_alert_from (24 ธ.ค. 2569 · test-plan S6) เวลาเริ่มแจ้งเตือน Wi-Fi ในหน้าลงเวลา ต้องก่อนเวลาเข้างาน ไม่ส่ง = คงค่าเดิม",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"late_grace_seconds\": 59,\n  \"wifi_alert_from\": \"07:00\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20,\n  \"upcoming_alert_days\": 7\n}",
+              "raw": "{\n  \"checkin_open_time\": \"08:30\",\n  \"work_start\": \"09:30\",\n  \"late_threshold\": \"09:40\",\n  \"late_grace_seconds\": 59,\n  \"wifi_alert_from\": \"07:00\",\n  \"half_day_split\": \"12:30\",\n  \"work_end\": \"18:30\",\n  \"late_count_limit\": 4,\n  \"reminder_minutes\": 10,\n  \"approval_deadline_days\": 3,\n  \"pre_probation_days\": 15,\n  \"pre_probation_alert_days\": 5,\n  \"probation_days\": 119,\n  \"probation_alert_days\": 20,\n  \"upcoming_alert_days\": 7,\n  \"performance_weight_on_time\": 50,\n  \"performance_weight_presence\": 30,\n  \"performance_weight_punch\": 20,\n  \"performance_level_excellent\": 98,\n  \"performance_level_good\": 95\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -485,20 +485,27 @@ class DashboardData
     {
         $items = [];
 
-        // ใบลาและคำขอแก้เวลาที่ Super admin ต้องให้ครบก่อนออกรายงาน นับทุกขั้นอนุมัติ (คำขอที่ถูกขอเหตุผลรอพนักงานแก้ จึงไม่นับ)
+        // ใบลาและคำขอแก้เวลาที่ยังค้าง ทำให้รายงานประจำเดือนเป็นฉบับร่าง (Feature 13) นับทุกขั้นอนุมัติ (คำขอที่ถูกขอเหตุผลรอพนักงานแก้ จึงไม่นับ)
         if ($actor->isSuperAdmin()) {
             $leaves = LeaveRequest::whereIn('employee_id', $employeeIds)->where('status', LeaveRequest::PENDING)->count();
             $corrections = TimeCorrection::where('status', TimeCorrection::PENDING)
                 ->whereHas('attendance', fn (Builder $a) => $a->whereIn('employee_id', $employeeIds))->count();
-            if ($leaves + $corrections > 0) {
+            // แยกการ์ดตามประเภทคำขอ เพื่อให้หน้าจอใช้สีเดียวกับหน้ารออนุมัติ (ผู้ใช้สั่ง 28 ธ.ค. 2569)
+            foreach ([
+                ['pending-leaves', 'คำขอลารออนุมัติ', $leaves],
+                ['pending-time-corrections', 'คำขอแก้เวลารออนุมัติ', $corrections],
+            ] as [$id, $title, $count]) {
+                if ($count === 0) {
+                    continue;
+                }
                 $items[] = [
-                    'id' => 'pending-approvals',
-                    'title' => 'คำขอลาและแก้เวลารออนุมัติ',
-                    'subtitle' => "ใบลา {$leaves} · คำขอแก้เวลา {$corrections} · ต้องอนุมัติครบก่อนออกรายงานประจำเดือน",
-                    'count' => $leaves + $corrections,
-                    'count_label' => ($leaves + $corrections).' ใบ',
+                    'id' => $id,
+                    'title' => $title,
+                    'subtitle' => 'รายงานประจำเดือนเป็นฉบับร่างจนกว่าจะอนุมัติครบ',
+                    'count' => $count,
+                    'count_label' => "{$count} ใบ",
                     // ตัวเลขดิบให้หน้าจอสร้างข้อความตามภาษาที่เลือก (i18n) · title / subtitle เป็นภาษาไทยสำรอง
-                    'params' => ['leaves' => $leaves, 'corrections' => $corrections],
+                    'params' => ['count' => $count],
                     'variant' => 'danger',
                     'to' => '/admin/approvals',
                 ];

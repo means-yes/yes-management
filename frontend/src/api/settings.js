@@ -52,6 +52,7 @@ const MOCK_TARGET_TABLES = [
   'ASSET',
   'OFFICE_LOCATION',
   'SYSTEM_SETTING',
+  'REPORT_ISSUE',
 ]
 
 const MOCK_COMPANY_NAMES = {
@@ -487,6 +488,11 @@ export async function updateSystemSettings(payload) {
       upcoming_alert_days: Number(payload.upcoming_alert_days),
       internship_days: Number(payload.internship_days),
       internship_alert_days: Number(payload.internship_alert_days),
+      performance_weight_on_time: Number(payload.performance_weight_on_time),
+      performance_weight_presence: Number(payload.performance_weight_presence),
+      performance_weight_punch: Number(payload.performance_weight_punch),
+      performance_level_excellent: Number(payload.performance_level_excellent),
+      performance_level_good: Number(payload.performance_level_good),
       carry_over_until: String(payload.carry_over_until || '').trim() || null,
       updated_at: nextMockTimestamp(),
     }
@@ -539,12 +545,18 @@ export async function updateSystemSettings(payload) {
       : {}),
     // Feature 9 · แจ้งเตือนวันหยุดและวันเกิดที่ใกล้ถึงบนหน้าที่มีปฏิทิน (วัน)
     upcoming_alert_days: Number(payload.upcoming_alert_days),
+    // Feature 13 · น้ำหนักและระดับคะแนน Performance ส่งเป็นตัวเลขครบทั้ง 5 ค่า
+    performance_weight_on_time: Number(payload.performance_weight_on_time),
+    performance_weight_presence: Number(payload.performance_weight_presence),
+    performance_weight_punch: Number(payload.performance_weight_punch),
+    performance_level_excellent: Number(payload.performance_level_excellent),
+    performance_level_good: Number(payload.performance_level_good),
   })
 }
 
 // ================= API Functions: Approval Flows (APPROVAL_FLOW · ADR-0009) =================
 
-let mockApprovalFlows = {
+const MOCK_APPROVAL_FLOW_DEFAULTS = {
   leave: [['SA']],
   intern_leave: [['LEAD'], ['HR', 'ADMIN', 'SA']],
   time_correction: [['LEAD'], ['HR', 'ADMIN'], ['SA']],
@@ -552,6 +564,8 @@ let mockApprovalFlows = {
   asset: [['HR', 'ADMIN', 'SA']],
   resignation: [['SA']],
 }
+
+let mockApprovalFlows = { ...MOCK_APPROVAL_FLOW_DEFAULTS }
 
 /** ลำดับขั้นอนุมัติของคำขอทุกประเภท { type: [[role, ...], ...] } ใช้ชุดเดียวกันทุกบริษัท (เฉพาะ Super admin) */
 export async function getApprovalFlows() {
@@ -570,6 +584,16 @@ export async function updateApprovalFlows(flows) {
     return { data: { ...mockApprovalFlows }, message: 'บันทึกลำดับขั้นอนุมัติเรียบร้อยแล้ว' }
   }
   return api.put('/v1/approval-flows', { flows })
+}
+
+/** คืนค่าเริ่มต้นทุกประเภท (ค่าเริ่มต้นอยู่ที่ Backend) · มีผลกับคำขอที่รออยู่ทันที */
+export async function resetApprovalFlows() {
+  if (isDevMockEnabled) {
+    await delay()
+    mockApprovalFlows = { ...MOCK_APPROVAL_FLOW_DEFAULTS }
+    return { data: { ...mockApprovalFlows }, message: 'คืนค่าเริ่มต้นลำดับขั้นอนุมัติเรียบร้อยแล้ว' }
+  }
+  return api.post('/v1/approval-flows/reset')
 }
 
 // ================= API Functions: Leave Types (LEAVE_TYPE — โครงสร้าง ER ล่าสุด) =================

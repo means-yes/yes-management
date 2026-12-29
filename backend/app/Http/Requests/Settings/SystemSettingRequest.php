@@ -53,13 +53,42 @@ class SystemSettingRequest extends FormRequest
             'late_grace_seconds' => ['sometimes', 'required', 'integer', 'between:0,600'],
             // เวลาเริ่มแจ้งเตือน Wi-Fi (24 ธ.ค. 2569 · test-plan S6) สิ้นสุดที่ work_start จึงต้องมาก่อน · ไม่ส่งมา = คงค่าเดิม
             'wifi_alert_from' => ['sometimes', 'required', 'date_format:H:i', 'before:work_start'],
+            // คะแนน Performance ของรายงานรายเดือน (28 ธ.ค. 2569 · test-plan MR16) · ไม่ส่งมา = คงค่าเดิม ส่งต้องส่งครบชุด (ตรวจใน after)
+            'performance_weight_on_time' => ['sometimes', 'required', 'integer', 'between:0,100'],
+            'performance_weight_presence' => ['sometimes', 'required', 'integer', 'between:0,100'],
+            'performance_weight_punch' => ['sometimes', 'required', 'integer', 'between:0,100'],
+            'performance_level_excellent' => ['sometimes', 'required', 'numeric', 'between:0,100', 'decimal:0,1'],
+            'performance_level_good' => ['sometimes', 'required', 'numeric', 'between:0,100', 'decimal:0,1'],
         ];
     }
 
-    /** work_start + ช่วงผ่อนผัน ต้องก่อน late_threshold มิฉะนั้นจะไม่มีช่วงเวลาที่นับเป็นสาย */
+    /**
+     * work_start + ช่วงผ่อนผัน ต้องก่อน late_threshold มิฉะนั้นจะไม่มีช่วงเวลาที่นับเป็นสาย
+     * คะแนน Performance: ส่งครบทั้งชุด น้ำหนักรวมกัน 100 และระดับดีต่ำกว่าดีเยี่ยม
+     */
     public function after(): array
     {
         return [function ($validator) {
+            $sent = array_filter(SystemSetting::PERFORMANCE_FIELDS, fn (string $field) => $this->has($field));
+            if ($sent === [] || $validator->errors()->hasAny(SystemSetting::PERFORMANCE_FIELDS)) {
+                return;
+            }
+            $missing = array_diff(SystemSetting::PERFORMANCE_FIELDS, $sent);
+            if ($missing !== []) {
+                foreach ($missing as $field) {
+                    $validator->errors()->add($field, 'กรุณาระบุค่านี้');
+                }
+
+                return;
+            }
+            $weights = $this->integer('performance_weight_on_time') + $this->integer('performance_weight_presence') + $this->integer('performance_weight_punch');
+            if ($weights !== 100) {
+                $validator->errors()->add('performance_weight_on_time', "คะแนนเต็มของทั้ง 3 เกณฑ์ต้องรวมกันได้ 100 (ปัจจุบันรวม {$weights})");
+            }
+            if ($this->float('performance_level_good') >= $this->float('performance_level_excellent')) {
+                $validator->errors()->add('performance_level_good', 'คะแนนขั้นต่ำของระดับดีต้องน้อยกว่าระดับดีเยี่ยม');
+            }
+        }, function ($validator) {
             $start = $this->input('work_start');
             $threshold = $this->input('late_threshold');
             $grace = $this->input('late_grace_seconds');
@@ -95,6 +124,11 @@ class SystemSettingRequest extends FormRequest
             'internship_days.*' => 'กรุณาระบุจำนวนวันฝึกงานเป็นจำนวนเต็มระหว่าง 1 ถึง 365',
             'internship_alert_days.*' => 'วันแจ้งเตือนล่วงหน้าต้องเป็นจำนวนเต็มและน้อยกว่าจำนวนวันฝึกงาน',
             'late_grace_seconds.*' => 'กรุณาระบุช่วงผ่อนผันเป็นจำนวนเต็มระหว่าง 0 ถึง 600 วินาที',
+            'performance_weight_on_time.*' => 'กรุณาระบุคะแนนเต็มเป็นจำนวนเต็มระหว่าง 0 ถึง 100',
+            'performance_weight_presence.*' => 'กรุณาระบุคะแนนเต็มเป็นจำนวนเต็มระหว่าง 0 ถึง 100',
+            'performance_weight_punch.*' => 'กรุณาระบุคะแนนเต็มเป็นจำนวนเต็มระหว่าง 0 ถึง 100',
+            'performance_level_excellent.*' => 'กรุณาระบุคะแนนระหว่าง 0 ถึง 100 ทศนิยมไม่เกิน 1 ตำแหน่ง',
+            'performance_level_good.*' => 'กรุณาระบุคะแนนระหว่าง 0 ถึง 100 ทศนิยมไม่เกิน 1 ตำแหน่ง',
         ];
     }
 }
