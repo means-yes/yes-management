@@ -938,6 +938,12 @@
   transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+@media (max-width: 767px) {
+  .dash-mini-chip--btn {
+    min-height: 36px;
+  }
+}
+
 .dash-mini-chip--btn svg {
   flex-shrink: 0;
   opacity: 0.8;
@@ -1839,11 +1845,14 @@
   white-space: nowrap;
 }
 
-@media (max-width: 767px) {
+/* Tablet แนวตั้ง: 2 คอลัมน์แคบจนชื่อพนักงานอ่านไม่ออก จึงเรียงเป็นคอลัมน์เดียวแบบมือถือ */
+@media (max-width: 1023px) {
   .dash-ranking-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
+@media (max-width: 767px) {
   .dash-ranking-row {
     padding: 4px 10px;
   }
@@ -1883,7 +1892,7 @@
 
   .dash-filterbar {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     width: 100%;
   }
@@ -1900,9 +1909,15 @@
 
   .dash-filterbar__control {
     width: 100%;
+    flex-wrap: wrap;
   }
 
-  .dash-filterbar .date-input-wrap.dash-filterbar__date,
+  .dash-filterbar .date-input-wrap.dash-filterbar__date {
+    flex: 1 1 140px;
+    width: auto;
+    min-width: 140px;
+  }
+
   .dash-company-dd,
   .dash-company-dd__btn {
     width: 100%;
@@ -2013,6 +2028,13 @@
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
+/* แท็บเล็ต: ตัวกรองลงบรรทัดใหม่เมื่อไม่พอ ไม่บีบหัวข้อ */
+@media (max-width: 1279px) {
+  .dash-history-head {
+    flex-wrap: wrap;
+  }
+}
+
 .dash-history-controls .ui-select {
   min-width: 112px;
 }
@@ -2041,6 +2063,13 @@
 
   .dash-history-controls .ui-select__btn {
     min-height: var(--touch-target-min);
+  }
+}
+
+/* จอแคบมาก: ลดระยะในปุ่มช่วงเวลาให้ครบทุกปุ่มในกรอบเดียว */
+@media (max-width: 359px) {
+  .dash-range-btn {
+    padding: 0 5px;
   }
 }
 
@@ -2076,6 +2105,13 @@
   cursor: pointer;
   flex-shrink: 0;
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+@media (max-width: 767px) {
+  .dash-info-btn {
+    width: 36px;
+    height: 36px;
+  }
 }
 
 .dash-info-btn:hover {
@@ -2174,7 +2210,7 @@
   font-weight: 500;
 }
 
-/* ================= Watchlist Mobile Cards (<= 767px เท่านั้น) ================= */
+/* ================= Watchlist Cards (มือถือและแท็บเล็ต <= 1279px) ================= */
 .dash-watch-head {
   flex-direction: column;
   align-items: stretch;
@@ -2220,7 +2256,7 @@
   display: none;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1279px) {
   .dash-watch-desktop {
     display: none;
   }
@@ -2229,6 +2265,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    margin-bottom: 12px;
   }
 
   .dash-watch-card {
@@ -2308,4 +2345,130 @@
     border-top: 1px solid var(--border-subtle);
   }
 
+}
+
+/* ================= ตารางเป็นการ์ดบนมือถือและแท็บเล็ต (ผู้ใช้สั่ง 30 ธ.ค. 2569) ================= */
+/* ตัวกรองลงบรรทัดใหม่แล้ว เส้นคั่นด้านขวาของวันที่จึงไม่มีอะไรให้คั่น */
+@media (max-width: 1279px) {
+  .dash-header--bar .dash-header__info {
+    padding-right: 0;
+    border-right: 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  /* สถานะรายทีม: ชื่อทีมกับยอดรวมบรรทัดบน แถบสัดส่วนและป้ายสถานะเต็มความกว้าง */
+  .dash-team-table,
+  .dash-team-table tbody {
+    display: block;
+  }
+
+  .dash-team-table thead {
+    display: none;
+  }
+
+  .dash-team-table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+    gap: var(--space-3);
+  }
+
+  .dash-team-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    gap: 10px 12px;
+    padding: 12px 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+  }
+
+  .dash-team-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .dash-team-table td:nth-child(2),
+  .dash-team-table td:nth-child(3),
+  .dash-team-table td.dash-empty-cell {
+    grid-column: 1 / -1;
+  }
+
+  .dash-team-table td:nth-child(2) {
+    order: 1;
+  }
+
+  .dash-team-table td:nth-child(3) {
+    order: 2;
+  }
+
+  .dash-team-table .dash-stack-bar {
+    min-width: 0;
+  }
+}
+
+/* โควตาวันลา: ระยะห่างเดียวกับการ์ดหน้ารออนุมัติ */
+@media (max-width: 1279px) {
+  .dash-card .data-table--tablet-stack .data-table__toolbar {
+    padding: 0 0 var(--space-4);
+  }
+
+  .dash-card .data-table--tablet-stack .data-table__scroll {
+    padding: var(--space-4) 0 2px;
+  }
+
+  .dash-card .data-table--tablet-stack .data-table__row {
+    padding: 12px 14px;
+  }
+
+  .dash-card .data-table--tablet-stack .data-table__td:first-child {
+    padding-top: 0;
+    padding-bottom: 12px;
+    margin-bottom: 8px;
+  }
+
+  /* ความกว้างคงที่ให้แถบทุกแถวเริ่มตรงกัน */
+  .dash-card .data-table--tablet-stack .dash-q-cell {
+    flex: 0 0 46%;
+    min-width: 0;
+  }
+
+  .dash-card .data-table--tablet-stack .data-table__td::before {
+    flex-shrink: 1;
+  }
+
+  .dash-card .data-table--tablet-stack .data-table__search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .dash-card .data-table--tablet-stack .data-table__filters,
+  .dash-card .data-table--tablet-stack .dash-ctrl-row {
+    width: 100%;
+  }
+
+  .dash-card .data-table--tablet-stack .dash-ctrl-row .ui-select {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+}
+
+/* โน้ตบุ๊ก 1366px: ลดช่องไฟระหว่างคอลัมน์ให้ตารางโควตาพอดีกรอบ */
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .dash-card .data-table__th:not(:first-child),
+  .dash-card .data-table__td:not(:first-child) {
+    padding-inline: 5px;
+  }
+
+  .dash-card .data-table__th:last-child,
+  .dash-card .data-table__td:last-child {
+    padding-right: 12px;
+  }
+
+  .dash-card .data-table__th {
+    white-space: normal;
+  }
 }
