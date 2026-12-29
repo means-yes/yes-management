@@ -27,6 +27,8 @@ import useScrollToHash from "../../hooks/useScrollToHash.js";
 import { formatDate } from "../attendanceFormat.js";
 import { Toast } from "../attendanceShared.jsx";
 import "../admin/assets.css";
+// บรรทัดความเห็นผู้พิจารณา (lq-ceo-comment-note) ใช้ร่วมกับหน้าใบลา
+import "../../components/leave/leave-quota.css";
 
 // ชื่อสถานะคำขอ ประเภท และสถานะทรัพย์สินอ่านจาก i18n (assets.reqStatus / types / statuses)
 const REQ_STATUS_VARIANTS = {
@@ -366,7 +368,22 @@ export default function MyAssetsPage() {
       {
         key: "reason",
         label: t('assets.my.colReason'),
-        render: (r) => r.reason,
+        render: (r) => {
+          // เหตุผลที่ไม่อนุมัติ รูปแบบเดียวกับประวัติใบลาใน LeavePage
+          const rejectComment =
+            r.status === "rejected" && r.history?.find((h) => h.action === "reject")?.comment;
+          return (
+            <div>
+              <span>{r.reason}</span>
+              {rejectComment && (
+                <span className="lq-ceo-comment-note">
+                  {t("leave.page.ceoCommentPrefix")}
+                  {rejectComment}
+                </span>
+              )}
+            </div>
+          );
+        },
       },
       {
         key: "status",
@@ -747,7 +764,7 @@ export default function MyAssetsPage() {
       <ConfirmDialog
         open={Boolean(cancelTarget)}
         title={t('assets.my.cancelConfirmTitle')}
-        message={t('assets.my.cancelConfirmMessage', { code: cancelTarget?.request_code || '' })}
+        description={t('assets.my.cancelConfirmMessage', { code: cancelTarget?.request_code || '' })}
         confirmLabel={t('assets.my.cancelRequestBtn')}
         variant="danger"
         loading={cancelling}
@@ -761,7 +778,9 @@ export default function MyAssetsPage() {
             setToast({ type: "success", message: t('assets.my.cancelSuccess') });
             await loadAll();
           } catch (err) {
-            setToast({ type: "error", message: mapAssetError(err, t) });
+            setToast({ type: "error", message: mapAssetError(err).message });
+            setCancelTarget(null);
+            await loadAll();
           } finally {
             setCancelling(false);
           }

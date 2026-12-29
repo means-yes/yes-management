@@ -430,7 +430,8 @@ export default function AdminAssetsPage() {
         }
       })
       .catch(() => {});
-    listEmployees({ per_page: 200 })
+    // Backend รับ per_page ไม่เกิน 100 (เดิมขอ 200 แล้วได้ 422 รายชื่อผู้ถือครองจึงว่าง)
+    listEmployees({ per_page: 100 })
       .then((res) => {
         if (!cancelled && Array.isArray(res?.data)) {
           setEmployees(res.data);

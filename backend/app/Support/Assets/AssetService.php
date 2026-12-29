@@ -38,6 +38,7 @@ class AssetService
             if ($type === AssetRequest::CHANGE && ! empty($data['replacement_asset_id'])) {
                 $replacement = self::lockAssetOf($employee, (int) $data['replacement_asset_id']);
                 self::ensureReplacementUsable($replacement, $asset);
+                self::ensureNoPending($replacement->id);
                 $replacementId = $replacement->id;
             }
 
@@ -101,6 +102,7 @@ class AssetService
                         throw new ApiException(404, 'ASSET_NOT_FOUND', 'ไม่พบทรัพย์สินที่จ่ายแทน');
                     }
                     self::ensureReplacementUsable($replacement, $asset);
+                    self::ensureNoPending($replacement->id, $request->id);
                     self::assignTo($replacement, $request->employee_id);
                 }
 
@@ -168,9 +170,11 @@ class AssetService
     }
 
     /** กันคำขอซ้ำที่ยังรออนุมัติบนทรัพย์สินชิ้นเดียวกัน ทั้งเป็นชิ้นหลักและชิ้นที่ขอเปลี่ยนเป็น (er-diagram.md A8) */
-    private static function ensureNoPending(int $assetId): void
+    /** $exceptRequestId = คำขอที่กำลังอนุมัติ ซึ่งยังมีสถานะรออนุมัติอยู่ */
+    private static function ensureNoPending(int $assetId, ?int $exceptRequestId = null): void
     {
         $pending = AssetRequest::where('status', AssetRequest::PENDING)
+            ->when($exceptRequestId !== null, fn ($q) => $q->where('id', '!=', $exceptRequestId))
             ->where(fn ($q) => $q->where('asset_id', $assetId)->orWhere('replacement_asset_id', $assetId))
             ->exists();
         if ($pending) {

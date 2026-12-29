@@ -34,13 +34,14 @@ class AssetController extends Controller
             ->orderBy('asset_code')->get()->map(fn (Asset $a) => AssetPresenter::asset($a))->all()];
     }
 
-    /** ทรัพย์สินว่างในคลังสำหรับยื่นขอยืมหรือเลือกชิ้นที่จ่ายแทน (ทุก role · บริษัทตน · SA ทุกบริษัท) */
+    /** ทรัพย์สินว่างในคลังที่ไม่มีคำขอรออนุมัติ สำหรับยื่นขอยืมหรือเลือกชิ้นที่จ่ายแทน (ทุก role · บริษัทตน · SA ทุกบริษัท) */
     public function available(Request $request): array
     {
         $companyId = $this->companyFilter($request);
 
         return ['data' => Asset::query()->visibleTo($request->user())->with(AssetPresenter::ASSET_RELATIONS)
             ->where('status', Asset::AVAILABLE)
+            ->withoutPendingRequest()
             ->when($companyId !== null, fn (Builder $q) => $q->where('company_id', $companyId))
             ->orderBy('type')->orderBy('asset_code')->get()
             ->map(fn (Asset $a) => AssetPresenter::asset($a))->all()];
