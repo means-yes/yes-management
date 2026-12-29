@@ -4441,6 +4441,87 @@
           ]
         },
         {
+          "name": "แผนผังองค์กร: ดู",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/organization/chart?company_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "organization", "chart"],
+              "query": [{ "key": "company_id", "value": "1", "description": "ใช้ได้เฉพาะ Super admin · role อื่นเห็นบริษัทของตนเสมอ" }]
+            },
+            "description": "Lead, HR, Admin และ Super admin (Employee และ Intern ได้ 403) · แสดงผลตามที่จัดเองแล้ว ไม่ส่งคนและกลุ่มที่ซ่อน · can_edit = ผู้เปิดแก้แผนผังบริษัทนี้ได้ · is_customized = มีการจัดเอง · teams[].id เป็นตัวเลขของทีมจริง หรือ \"custom:<n>\" ของกลุ่มที่สร้างเอง (30 ธ.ค. 2569 · test-plan OC1–OC4, OC7)"
+          },
+          "response": []
+        },
+        {
+          "name": "แผนผังองค์กร: ข้อมูลสำหรับแก้ไข",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/organization/chart/layout?company_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "organization", "chart", "layout"],
+              "query": [{ "key": "company_id", "value": "1", "description": "ไม่ส่ง = บริษัทของตน" }]
+            },
+            "description": "Super admin ทุกบริษัท · Admin และ HR เฉพาะบริษัทตน (บริษัทอื่น 404) · รวมคนและกลุ่มที่ซ่อน · version เป็นข้อความที่ต้องส่งกลับตอนบันทึก · auto_lead = หัวหน้าทีมจริงที่แสดงอยู่ที่อื่นในหน้าแก้ไข เช่น ผู้บริหารหรือหัวหน้าหลายทีม · auto_place ของแต่ละคน = ตำแหน่งอัตโนมัติ executives, unassigned, lead:team:<id> หรือ member:team:<id> (30 ธ.ค. 2569 · test-plan OC3, OC4, OC17)"
+          },
+          "response": []
+        },
+        {
+          "name": "แผนผังองค์กร: บันทึกการจัดเอง",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/organization/chart/layout",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "organization", "chart", "layout"]
+            },
+            "description": "มีผลกับการแสดงแผนผังเท่านั้น ไม่เปลี่ยนทีม หัวหน้าทีม และ role จริง · ส่งทุกคนและทุกกลุ่มที่ได้จาก GET โดยลำดับใน array คือลำดับที่แสดง · key \"new:<ข้อความ>\" = สร้างกลุ่มใหม่ · ไม่ส่งกลุ่มที่สร้างเอง = ลบ · name ว่าง = ใช้ชื่อทีมจริง · 422 ORG_CHART_DUPLICATE_PERSON, ORG_CHART_INVALID_PERSON, ORG_CHART_INVALID_GROUP, VALIDATION_FAILED · 409 ORG_CHART_VERSION_CONFLICT เมื่อแผนผังหรือทีมจริงเปลี่ยนไปแล้ว · บันทึก AUDIT_LOG (ORG_CHART_LAYOUT) เมื่อค่าเปลี่ยน (30 ธ.ค. 2569 · test-plan OC5–OC16)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"company_id\": 1,\n  \"version\": \"0-975dcb1fb73fb894\",\n  \"executives\": [1],\n  \"groups\": [\n    { \"key\": \"team:1\", \"name\": null, \"hidden\": false, \"lead_id\": 4, \"member_ids\": [5] },\n    { \"key\": \"new:1\", \"name\": \"ที่ปรึกษา\", \"hidden\": false, \"lead_id\": null, \"member_ids\": [] }\n  ],\n  \"unassigned\": [2, 3],\n  \"hidden_people\": []\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "แผนผังองค์กร: คืนค่าอัตโนมัติ",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Origin", "value": "{{base_url}}" },
+              { "key": "Referer", "value": "{{base_url}}/" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/organization/chart/layout?company_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "organization", "chart", "layout"],
+              "query": [{ "key": "company_id", "value": "1", "description": "ต้องระบุ" }]
+            },
+            "description": "ลบการจัดเองทั้งหมด กลับเป็นแผนผังอัตโนมัติจากทีมจริง · ตอบรูปแบบเดียวกับข้อมูลสำหรับแก้ไข · หน้าแก้ไขที่เปิดค้างไว้ก่อนหน้าบันทึกทับไม่ได้ (409) · บันทึก AUDIT_LOG เมื่อค่าเปลี่ยน (30 ธ.ค. 2569 · test-plan OC13, OC15, OC16)"
+          },
+          "response": []
+        },
+        {
           "name": "ทีม: รายชื่อที่เลือกเป็น Lead ได้",
           "request": {
             "method": "GET",

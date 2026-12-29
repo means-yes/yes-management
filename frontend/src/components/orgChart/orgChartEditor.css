@@ -1,0 +1,357 @@
+/* หน้าแก้ไขแผนผังองค์กร — ใช้ค่าจาก tokens.css และกรอบแบบเดียวกับ .orgc-card / .orgc-team-card */
+
+.oce {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  min-width: 0;
+}
+
+/* ===== แถบเครื่องมือและกรอบส่วน ===== */
+.oce-toolbar,
+.oce-section,
+.oce-bar {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.oce-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.oce-search {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 340px;
+}
+
+.oce-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.oce-section {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.oce-section__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.oce-count {
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.oce-empty {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+/* ===== รายการพนักงาน ===== */
+.oce-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.oce-person {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'person remove'
+    'place order';
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+/* ไม่มีปุ่มลำดับ (หัวหน้า และคนในกลุ่มที่ถูกนำออก): ช่องเลือกตำแหน่งเต็มแถว */
+.oce-person--no-order {
+  grid-template-areas:
+    'person remove'
+    'place place';
+}
+
+.oce-person--no-remove {
+  grid-template-areas:
+    'person person'
+    'place place';
+}
+
+.oce-person--restore {
+  grid-template-areas:
+    'person person'
+    'place restore';
+}
+
+.oce-person--readonly {
+  grid-template-areas: 'person person';
+}
+
+.oce-person__info {
+  grid-area: person;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.oce-person__text {
+  min-width: 0;
+}
+
+.oce-person__name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.oce-person__pos {
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.oce-person__place {
+  grid-area: place;
+  min-width: 0;
+}
+
+.oce-person__order {
+  grid-area: order;
+  display: flex;
+  gap: var(--space-1);
+}
+
+.oce-person__remove {
+  grid-area: remove;
+  justify-self: end;
+}
+
+.oce-person__restore {
+  grid-area: restore;
+}
+
+/* รายการตัวเลือกย้ายตำแหน่ง: ชื่อกลุ่มยาวขึ้นบรรทัดใหม่แทนการถูกตัด */
+.oce-person__place .ui-select__menu {
+  min-width: min(280px, calc(100vw - 48px));
+}
+
+.oce-person__place .ui-select__opt {
+  min-height: var(--touch-target-min);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ปุ่มไอคอน 44px ทุกขนาดจอ (แท็บเล็ตกว้างกว่า 767px ก็เป็นจอสัมผัส) */
+.btn.oce-icon {
+  flex: 0 0 auto;
+  width: var(--touch-target-min);
+  min-width: var(--touch-target-min);
+  padding: 0;
+}
+
+.oce-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ===== กลุ่ม ===== */
+.oce-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.oce-group {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.oce-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.oce-group__name {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.oce-group__title {
+  margin: 0;
+  flex: 1 1 140px;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.oce-group__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.oce-group__actions .oce-count {
+  margin-right: var(--space-2);
+}
+
+.oce-group__label {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.oce-removed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* ===== แถบบันทึก ===== */
+.oce-bar {
+  position: sticky;
+  bottom: 0;
+  /* ต่ำกว่าเมนูล่าง ปุ่มกลางที่ยกสูง และรายการของ SelectDropdown (120) */
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+}
+
+.oce-bar__alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.oce-bar__alert .error-banner {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.oce-bar__alert .btn {
+  margin-left: auto;
+}
+
+.oce-bar__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (min-width: 1280px) {
+  .oce-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1700px) {
+  .oce-groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* จอกว้าง: พนักงานนอกกลุ่มอยู่ในบรรทัดเดียว */
+@media (min-width: 1024px) {
+  .oce-list--wide .oce-person {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 280px) auto auto;
+    grid-template-areas: 'person place order remove';
+  }
+
+  .oce-list--wide .oce-person--restore {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 280px) auto;
+    grid-template-areas: 'person place restore';
+  }
+}
+
+@media (max-width: 767px) {
+  .oce {
+    gap: var(--space-3);
+  }
+
+  .oce-toolbar,
+  .oce-section {
+    padding: var(--space-3);
+  }
+
+  .oce-search {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+
+  .oce-toolbar__actions {
+    width: 100%;
+  }
+
+  .oce-toolbar__actions .btn {
+    flex: 1 1 auto;
+    white-space: normal;
+  }
+
+  .oce-group {
+    padding: var(--space-2);
+  }
+
+  .oce-person {
+    padding: var(--space-2);
+  }
+
+  /* อยู่เหนือเมนูล่าง 61px · เว้นด้านล่างเพิ่มให้ปุ่มกลางที่ยกสูงกว่าเมนูไม่ทับปุ่มบันทึก */
+  .oce-bar {
+    bottom: calc(61px + env(safe-area-inset-bottom, 0px));
+    padding: var(--space-3) var(--space-3) 20px;
+  }
+
+  .oce-bar__actions .btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}

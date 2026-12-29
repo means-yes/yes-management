@@ -65,13 +65,6 @@ export const PERSONAL_NAV_GROUPS = [
         roles: ALL_ROLES,
       },
       {
-        path: '/org-chart',
-        label: 'Organization Chart',
-        labelKey: 'nav.items.orgChart',
-        icon: 'org',
-        roles: ALL_ROLES,
-      },
-      {
         path: '/feedback',
         label: 'Feedback',
         labelKey: 'nav.items.feedback',
@@ -192,6 +185,14 @@ export const ADMIN_NAV_GROUPS = [
         icon: 'org',
         roles: ADMIN_UP,
       },
+      {
+        // Lead ดูได้อย่างเดียว · HR ขึ้นไปแก้ไขได้ (30 ธ.ค. 2569)
+        path: '/admin/org-chart',
+        label: 'Organization Chart',
+        labelKey: 'nav.items.orgChart',
+        icon: 'org',
+        roles: LEAD_UP,
+      },
     ],
   },
   {
@@ -305,7 +306,7 @@ const PAGE_META = {
   },
   '/admin/dashboard': {
     title: 'Dashboard',
-    subtitle: 'Workforce overview, attendance, leave summary, and quota tracking',
+    subtitle: 'Workforce overview, attendance, leave, and organization structure',
   },
   '/admin/approvals': {
     title: 'Approvals',

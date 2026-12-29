@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\V1\Organization\CompanyController;
 use App\Http\Controllers\Api\V1\Organization\LeadCandidateController;
 use App\Http\Controllers\Api\V1\Organization\OfficeLocationController;
 use App\Http\Controllers\Api\V1\Organization\OrganizationChartController;
+use App\Http\Controllers\Api\V1\Organization\OrgChartLayoutController;
 use App\Http\Controllers\Api\V1\Organization\PositionController;
 use App\Http\Controllers\Api\V1\Organization\TeamController;
 use App\Http\Controllers\Api\V1\PatchNotes\PatchNoteController;
@@ -112,12 +113,20 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::apiResource('office-locations', OfficeLocationController::class)->only(['store', 'update', 'destroy'])
             ->parameters(['office-locations' => 'office_location'])->whereNumber('office_location');
         Route::get('/organization/lead-candidates', LeadCandidateController::class)->name('organization.lead-candidates');
+        // แก้ไขแผนผังองค์กร มีผลกับการแสดงผลเท่านั้น (30 ธ.ค. 2569 · test-plan OC3–OC16)
+        Route::get('/organization/chart/layout', [OrgChartLayoutController::class, 'show'])->name('organization.chart.layout.show');
+        Route::put('/organization/chart/layout', [OrgChartLayoutController::class, 'update'])->name('organization.chart.layout.update');
+        Route::delete('/organization/chart/layout', [OrgChartLayoutController::class, 'destroy'])->name('organization.chart.layout.destroy');
+    });
+
+    // Feature 2 · แผนผังองค์กรและโลโก้ที่แสดงในแผนผัง: Lead ขึ้นไป เฉพาะบริษัทตน (ผู้ใช้สั่ง 30 ธ.ค. 2569 · test-plan OC2, EB4)
+    Route::middleware(['auth:sanctum', 'account.active', 'role:SA,ADMIN,HR,LEAD'])->group(function () {
+        Route::get('/organization/chart', OrganizationChartController::class)->name('organization.chart');
+        Route::get('/companies/{company}/logo', [CompanyController::class, 'logo'])->whereNumber('company')->name('companies.logo');
     });
 
     // Feature 3 · ข้อมูลพนักงาน: ทุก role ดูข้อมูลของตนเอง
     Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
-        Route::get('/organization/chart', OrganizationChartController::class)->name('organization.chart');
-        Route::get('/companies/{company}/logo', [CompanyController::class, 'logo'])->whereNumber('company')->name('companies.logo');
         Route::get('/employees/me', [EmployeeController::class, 'me'])->name('employees.me');
         // รูปโปรไฟล์ ตั้งได้เฉพาะของตน (ผู้ใช้สั่ง 23 ธ.ค. 2569 · test-plan AV1–AV7)
         Route::get('/avatars', [AvatarController::class, 'index'])->name('avatars.index');

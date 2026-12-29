@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getOrganizationChart, normalizeOrgChartError } from '../../api/orgChart.js'
 import { EmployeeAvatar, ErrorMessage, InternTag, LoadingState, SelectDropdown, StatusBadge } from '../../components/common/index.js'
 import { ROLES } from '../../config/navigation.js'
@@ -7,6 +7,8 @@ import { useLang } from '../../contexts/languageContextValue.js'
 import useAutoRefresh from '../../hooks/useAutoRefresh.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
 import './orgChart.css'
+
+const OrgChartEditor = lazy(() => import('../../components/orgChart/OrgChartEditor.jsx'))
 
 const VISIBLE_MEMBERS_BEFORE_SCROLL = 3
 
@@ -265,12 +267,13 @@ function TeamBranch({
   )
 }
 
-export default function OrgChartPage() {
+/** embedded = แสดงในการ์ดของ Dashboard · renderHeader(ปุ่มพับทีม) = หัวการ์ด · open = การ์ดเปิดอยู่หรือไม่ */
+export default function OrgChartPage({ embedded = false, open = true, renderHeader, initialCompanyId = '' }) {
   const { role } = useAuth()
   const { t, lang } = useLang()
   const isSuperAdmin = role === ROLES.SA
 
-  const [selectedCompanyId, setSelectedCompanyId] = useState('')
+  const [selectedCompanyId, setSelectedCompanyId] = useState(initialCompanyId)
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -279,6 +282,7 @@ export default function OrgChartPage() {
   const [collapsed, setCollapsed] = useState(() => new Set())
   const [activePersonId, setActivePersonId] = useState(null)
   const [copiedEmail, setCopiedEmail] = useState(false)
+  const [editing, setEditing] = useState(false)
 
   const stageRef = useRef(null)
   const scrollRef = useRef(null)
@@ -315,7 +319,8 @@ export default function OrgChartPage() {
     loadChart()
   }, [loadChart])
 
-  useAutoRefresh(() => loadChart({ silent: true }), 60000)
+  // ระหว่างแก้ไขไม่โหลดซ้ำ ข้อมูลของหน้าแก้ไขต้องคงเดิมจนกว่าจะบันทึก
+  useAutoRefresh(() => (editing ? undefined : loadChart({ silent: true })), 60000)
 
   const companyName = useMemo(() => {
     if (!data?.company) return ''
@@ -464,13 +469,16 @@ export default function OrgChartPage() {
     setTimeout(updateBusAndOverflow, 200)
   }, [updateBusAndOverflow])
 
+  // ผังถูกสร้างใหม่หลังโหลดเสร็จ ปิดหน้าแก้ไข หรือล้างคำค้นหา ต้องคำนวณเส้นเชื่อมและเฝ้าขนาดใหม่ทุกครั้ง
+  const stageVisible = open && !editing && !loading && Boolean(data) && !(query.trim() && matchInfo.count === 0)
+
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       centerTrack('auto')
       updateBusAndOverflow()
     })
     return () => cancelAnimationFrame(raf)
-  }, [groups.length, collapsed, data?.company?.id, centerTrack, updateBusAndOverflow])
+  }, [groups.length, collapsed, data?.company?.id, stageVisible, centerTrack, updateBusAndOverflow])
 
   useEffect(() => {
     const stage = stageRef.current
@@ -482,7 +490,7 @@ export default function OrgChartPage() {
       ro.disconnect()
       window.removeEventListener('resize', updateBusAndOverflow)
     }
-  }, [updateBusAndOverflow])
+  }, [stageVisible, updateBusAndOverflow])
 
   useEffect(() => {
     if (!query.trim() || !scrollRef.current || !trackRef.current) return
@@ -625,12 +633,40 @@ export default function OrgChartPage() {
     )
   }
 
+  const allCollapsed = groups.length > 0 && groups.every((g) => collapsed.has(g.id))
+  const collapseButton = (
+    <button
+      type="button"
+      className="orgc-btn orgc-fold-btn"
+      onClick={() => setCollapsed(new Set(allCollapsed ? [] : groups.map((g) => g.id)))}
+      disabled={groups.length === 0}
+    >
+      {allCollapsed ? t('orgChart.expandAll') : t('orgChart.collapseAll')}
+    </button>
+  )
+
+  if (editing) {
+    return (
+      <Suspense fallback={<LoadingState />}>
+        <OrgChartEditor
+          companyId={String(data?.company?.id ?? '')}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false)
+            loadChart()
+          }}
+        />
+      </Suspense>
+    )
+  }
+
   return (
-    <div className="orgc-page">
+    <div className={`orgc-page${embedded ? ' orgc-page--embedded' : ''}`}>
+      {renderHeader?.(collapseButton)}
       {error && <ErrorMessage error={error} showCode onRetry={() => loadChart()} />}
 
-      <section className="orgc-card" aria-label={t('orgChart.pageTitle')}>
-        <div className="orgc-toolbar">
+      {open && <section className="orgc-card" aria-label={t('orgChart.pageTitle')}>
+        {!embedded && <div className="orgc-toolbar">
           <div className="orgc-toolbar__left">
             {isSuperAdmin && companyOptions.length > 1 && (
               <div className="orgc-company-select">
@@ -692,7 +728,8 @@ export default function OrgChartPage() {
               )}
               <button
                 type="button"
-                className="orgc-btn"
+                className="orgc-btn orgc-refresh-btn"
+                aria-label={t('orgChart.refresh')}
                 onClick={() => loadChart({ silent: true })}
                 disabled={refreshing || loading}
               >
@@ -700,28 +737,13 @@ export default function OrgChartPage() {
                   <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
                   <path d="M21 3v5h-5" />
                 </svg>
-                {t('orgChart.refresh')}
+                <span>{t('orgChart.refresh')}</span>
               </button>
             </div>
+            {collapseButton}
             <button
               type="button"
-              className="orgc-btn"
-              onClick={() => setCollapsed(new Set())}
-              disabled={groups.length === 0}
-            >
-              {t('orgChart.expandAll')}
-            </button>
-            <button
-              type="button"
-              className="orgc-btn"
-              onClick={() => setCollapsed(new Set(groups.map((g) => g.id)))}
-              disabled={groups.length === 0}
-            >
-              {t('orgChart.collapseAll')}
-            </button>
-            <button
-              type="button"
-              className="orgc-btn orgc-btn--icon"
+              className="orgc-btn orgc-btn--icon orgc-center-btn"
               onClick={() => centerTrack('smooth')}
               title={t('orgChart.centerTrack')}
               aria-label={t('orgChart.centerTrack')}
@@ -732,8 +754,13 @@ export default function OrgChartPage() {
                 <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
               </svg>
             </button>
+            {data?.can_edit && (
+              <button type="button" className="orgc-btn orgc-btn--primary" onClick={() => setEditing(true)}>
+                {t('orgChart.editChart')}
+              </button>
+            )}
           </div>
-        </div>
+        </div>}
 
         <div className="orgc-body">
           {loading ? (
@@ -759,8 +786,6 @@ export default function OrgChartPage() {
                   </button>
                 </div>
               ) : (
-                <>
-                  {/* Desktop & Tablet Horizontal Tree */}
                   <div ref={stageRef} className="orgc-stage">
                     <div className="orgc-exec-slot">
                       {renderExecutiveCards()}
@@ -836,41 +861,40 @@ export default function OrgChartPage() {
                     )}
                   </div>
 
-                  {/* Mobile Vertical Tree */}
-                  <div className="orgc-mobile-tree">
-                    {renderExecutiveCards()}
-                    {groups.length > 0 && (
-                      <div className="orgc-mobile-children">
-                        {groups.map((group) => {
-                          const isCollapsed = hasQuery && matchInfo.matchedGroups.has(group.id)
-                            ? false
-                            : collapsed.has(group.id)
-                          return (
-                            <TeamBranch
-                              key={group.id}
-                              group={group}
-                              query={query}
-                              isCollapsed={isCollapsed}
-                              onToggleCollapse={handleToggleCollapse}
-                              personIndex={personIndex}
-                              onSelectPerson={(id) => {
-                                setCopiedEmail(false)
-                                setActivePersonId(id)
-                              }}
-                              justDraggedRef={justDraggedRef}
-                              t={t}
-                            />
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </>
               )}
             </div>
           )}
         </div>
-      </section>
+      </section>}
+
+      {/* ปิดแผนผังแล้วแสดงภาพรวมองค์กรจากข้อมูลชุดเดียวกับผัง (ผู้ใช้สั่ง 30 ธ.ค. 2569) */}
+      {!open && loading && <LoadingState />}
+      {!open && !loading && data && (
+        <div className="orgc-sum">
+          <dl className="orgc-sum-grid">
+            {[
+              [t('orgChart.summaryTotal'), t('orgChart.peopleCount', { count: totalActive })],
+              [t('orgChart.summaryTeams'), data.summary?.teams_count ?? 0],
+              [t('orgChart.summaryUnassigned'), t('orgChart.peopleCount', { count: data.summary?.unassigned_count ?? 0 })],
+            ].map(([label, value]) => (
+              <div key={label} className="orgc-sum-stat">
+                <dt className="orgc-sum-stat__label">{label}</dt>
+                <dd className="orgc-sum-stat__val">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <ul className="orgc-sum-teams" aria-label={t('orgChart.summaryTeamTop')}>
+            {groups
+              .filter((group) => !group.isUnassigned)
+              .map((group) => (
+                <li key={group.id} className="orgc-sum-chip">
+                  <span>{group.title}</span>
+                  <span className="orgc-sum-chip__count">{group.totalCount}</span>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
 
       {/* Employee Detail Modal (Work Email Only) */}
       {activePerson && (

@@ -1195,31 +1195,6 @@
   line-height: 1.4;
 }
 
-/* Quota Progress Cell */
-.dash-q-cell {
-  min-width: 84px;
-}
-
-.dash-q-nums {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  margin-bottom: 4px;
-}
-
-.dash-q-track {
-  width: 100%;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--bg-page);
-  overflow: hidden;
-}
-
-.dash-q-fill {
-  height: 100%;
-  border-radius: 999px;
-}
-
 /* Donut Chart */
 .dash-donut-layout {
   display: flex;
@@ -1972,12 +1947,6 @@
   }
 }
 
-/* จัดแนวคอลัมน์ในตารางหน้า Dashboard ให้ตรงกันเมื่อบางคอลัมน์ไม่มีบรรทัดรอง */
-.dash-card .data-table__th,
-.dash-card .data-table__td {
-  vertical-align: baseline;
-}
-
 /* Monthly Attendance Rate Area/Line Chart */
 .dash-history-head {
   align-items: center;
@@ -2407,68 +2376,5 @@
 
   .dash-team-table .dash-stack-bar {
     min-width: 0;
-  }
-}
-
-/* โควตาวันลา: ระยะห่างเดียวกับการ์ดหน้ารออนุมัติ */
-@media (max-width: 1279px) {
-  .dash-card .data-table--tablet-stack .data-table__toolbar {
-    padding: 0 0 var(--space-4);
-  }
-
-  .dash-card .data-table--tablet-stack .data-table__scroll {
-    padding: var(--space-4) 0 2px;
-  }
-
-  .dash-card .data-table--tablet-stack .data-table__row {
-    padding: 12px 14px;
-  }
-
-  .dash-card .data-table--tablet-stack .data-table__td:first-child {
-    padding-top: 0;
-    padding-bottom: 12px;
-    margin-bottom: 8px;
-  }
-
-  /* ความกว้างคงที่ให้แถบทุกแถวเริ่มตรงกัน */
-  .dash-card .data-table--tablet-stack .dash-q-cell {
-    flex: 0 0 46%;
-    min-width: 0;
-  }
-
-  .dash-card .data-table--tablet-stack .data-table__td::before {
-    flex-shrink: 1;
-  }
-
-  .dash-card .data-table--tablet-stack .data-table__search {
-    flex: 1 1 100%;
-    max-width: none;
-  }
-
-  .dash-card .data-table--tablet-stack .data-table__filters,
-  .dash-card .data-table--tablet-stack .dash-ctrl-row {
-    width: 100%;
-  }
-
-  .dash-card .data-table--tablet-stack .dash-ctrl-row .ui-select {
-    flex: 1 1 130px;
-    min-width: 0;
-  }
-}
-
-/* โน้ตบุ๊ก 1366px: ลดช่องไฟระหว่างคอลัมน์ให้ตารางโควตาพอดีกรอบ */
-@media (min-width: 1280px) and (max-width: 1439px) {
-  .dash-card .data-table__th:not(:first-child),
-  .dash-card .data-table__td:not(:first-child) {
-    padding-inline: 5px;
-  }
-
-  .dash-card .data-table__th:last-child,
-  .dash-card .data-table__td:last-child {
-    padding-right: 12px;
-  }
-
-  .dash-card .data-table__th {
-    white-space: normal;
   }
 }

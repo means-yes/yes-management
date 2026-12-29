@@ -1,3 +1,4 @@
+import { activeLang } from '../i18n/index.js'
 import { isDevMockEnabled } from './auth.js'
 import { api, ApiError } from './client.js'
 
@@ -22,6 +23,73 @@ export function normalizeOrgChartError(error) {
     code: 'ORG_CHART_ERROR',
     message: 'ไม่สามารถเชื่อมต่อเพื่อโหลดแผนผังองค์กรได้ กรุณาลองใหม่อีกครั้ง',
     status: 0,
+  }
+}
+
+// ข้อความของหน้าแก้ไขแผนผัง แยกจากหน้าแสดงผลด้านบน เพราะ code เดียวกันหมายถึงคนละเรื่อง (เช่น VALIDATION_FAILED)
+const LAYOUT_FORBIDDEN = {
+  th: 'บัญชีของท่านไม่มีสิทธิ์แก้ไขแผนผังองค์กรนี้',
+  en: 'Your account is not permitted to edit this organization chart.',
+}
+const LAYOUT_INVALID = {
+  th: 'ข้อมูลแผนผังองค์กรไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
+  en: 'The organization chart data is invalid. Please check and try again.',
+}
+const LAYOUT_ERROR_MESSAGES = {
+  ORG_CHART_VERSION_CONFLICT: {
+    th: 'แผนผังองค์กรหรือข้อมูลทีมมีการเปลี่ยนแปลงระหว่างที่ท่านแก้ไข กรุณาโหลดข้อมูลล่าสุดแล้วแก้ไขอีกครั้ง',
+    en: 'The organization chart or team data changed while you were editing. Please load the latest data and edit again.',
+  },
+  ORG_CHART_DUPLICATE_PERSON: {
+    th: 'มีพนักงานอยู่ในแผนผังมากกว่าหนึ่งตำแหน่ง กรุณาตรวจสอบอีกครั้ง',
+    en: 'An employee appears more than once in the chart. Please check and try again.',
+  },
+  ORG_CHART_INVALID_PERSON: {
+    th: 'มีพนักงานที่ไม่ได้ปฏิบัติงานอยู่ในบริษัทนี้แล้ว กรุณาโหลดข้อมูลใหม่อีกครั้ง',
+    en: 'An employee is no longer active in this company. Please load the data again.',
+  },
+  ORG_CHART_INVALID_GROUP: {
+    th: 'มีกลุ่มที่ไม่อยู่ในบริษัทนี้แล้ว กรุณาโหลดข้อมูลใหม่อีกครั้ง',
+    en: 'A group no longer exists in this company. Please load the data again.',
+  },
+  FORBIDDEN: LAYOUT_FORBIDDEN,
+  FORBIDDEN_ROLE: LAYOUT_FORBIDDEN,
+  FORBIDDEN_COMPANY_SCOPE: LAYOUT_FORBIDDEN,
+  UNAUTHENTICATED: {
+    th: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง',
+    en: 'Your session has expired. Please sign in again.',
+  },
+  VALIDATION_ERROR: LAYOUT_INVALID,
+  VALIDATION_FAILED: LAYOUT_INVALID,
+}
+const LAYOUT_FALLBACK = {
+  th: 'ไม่สามารถดำเนินการกับแผนผังองค์กรได้ กรุณาลองใหม่อีกครั้ง',
+  en: 'The organization chart could not be processed. Please try again.',
+}
+const LAYOUT_OFFLINE = {
+  th: 'ไม่สามารถเชื่อมต่อระบบได้ กรุณาลองใหม่อีกครั้ง',
+  en: 'Unable to connect to the system. Please try again.',
+}
+
+/** error ของการโหลด บันทึก และคืนค่าแผนผัง · isConflict = ต้องโหลดข้อมูลล่าสุดก่อนจึงบันทึกได้ */
+export function normalizeOrgChartLayoutError(error) {
+  const lang = activeLang() === 'en' ? 'en' : 'th'
+  if (!(error instanceof ApiError)) {
+    return { code: 'ORG_CHART_ERROR', message: LAYOUT_OFFLINE[lang], status: 0, isConflict: false }
+  }
+  // Backend ตอบเป็นภาษาไทย จึงใช้ข้อความรายช่องเฉพาะโหมดภาษาไทย
+  const fieldMessage = lang === 'th' ? Object.values(error.errors || {}).flat()[0] : ''
+  const known = LAYOUT_ERROR_MESSAGES[error.code]
+  const message =
+    (error.status === 422 && fieldMessage) ||
+    known?.[lang] ||
+    (lang === 'th' && error.message) ||
+    LAYOUT_FALLBACK[lang]
+  return {
+    code: error.code || 'ORG_CHART_ERROR',
+    message,
+    status: error.status,
+    isConflict: error.code === 'ORG_CHART_VERSION_CONFLICT',
   }
 }
 
@@ -294,6 +362,145 @@ const MOCK_CHARTS = {
   },
 }
 
+// แผนผังที่บันทึกใน mock ต่อบริษัท (หายเมื่อโหลดหน้าใหม่)
+const mockLayouts = {}
+let mockCustomSeq = 0
+
+function mockCompanyKey(companyId) {
+  return MOCK_CHARTS[Number(companyId)] ? Number(companyId) : 1
+}
+
+function mockAutomaticLayout(chart) {
+  return {
+    executives: chart.executives,
+    groups: chart.teams.map((team) => ({
+      key: `team:${team.id}`,
+      name: team.name,
+      default_name: team.name,
+      is_custom: false,
+      hidden: false,
+      lead: team.lead,
+      members: team.members,
+    })),
+    unassigned: chart.unassigned,
+    hidden_people: [],
+  }
+}
+
+function mockLayoutResponse(key) {
+  const chart = MOCK_CHARTS[key]
+  const saved = mockLayouts[key]
+  return structuredClone({
+    company: chart.company,
+    companies: chart.companies,
+    version: `mock-${saved?.revision ?? 0}`,
+    is_customized: Boolean(saved?.layout),
+    ...(saved?.layout || mockAutomaticLayout(chart)),
+  })
+}
+
+function mockChartResponse(key) {
+  const chart = MOCK_CHARTS[key]
+  const layout = mockLayoutResponse(key)
+  const teams = layout.groups
+    .filter((group) => !group.hidden)
+    .map((group) => ({
+      id: group.is_custom ? group.key : Number(group.key.slice('team:'.length)),
+      name: group.name,
+      lead_employee_id: group.lead?.id ?? null,
+      lead: group.lead,
+      members_count: group.members.length + (group.lead ? 1 : 0),
+      members: group.members,
+    }))
+  const inTeams = teams.reduce((sum, team) => sum + team.members_count, 0)
+  return {
+    ...structuredClone(chart),
+    can_edit: true,
+    is_customized: layout.is_customized,
+    executives: layout.executives,
+    teams,
+    unassigned: layout.unassigned,
+    summary: {
+      total_active: layout.executives.length + inTeams + layout.unassigned.length,
+      teams_count: teams.length,
+      unassigned_count: layout.unassigned.length,
+    },
+  }
+}
+
+function mockSaveLayout(payload) {
+  const key = mockCompanyKey(payload.company_id)
+  const current = mockLayoutResponse(key)
+  if (payload.version !== current.version) {
+    throw new ApiError({ status: 409, message: '', code: 'ORG_CHART_VERSION_CONFLICT' })
+  }
+  const chart = MOCK_CHARTS[key]
+  const people = new Map(
+    [
+      ...chart.executives,
+      ...chart.unassigned,
+      ...chart.teams.flatMap((team) => [team.lead, ...team.members]),
+    ].map((person) => [person.id, person]),
+  )
+  const pick = (ids) => ids.map((id) => people.get(id)).filter(Boolean)
+  const layout = {
+    executives: pick(payload.executives),
+    groups: payload.groups.map((group) => {
+      const existing = current.groups.find((item) => item.key === group.key)
+      const defaultName = existing?.default_name ?? null
+      return {
+        key: group.key.startsWith('new:') ? `custom:${(mockCustomSeq += 1)}` : group.key,
+        name: group.name || defaultName,
+        default_name: defaultName,
+        is_custom: !existing || existing.is_custom,
+        hidden: group.hidden,
+        lead: people.get(group.lead_id) || null,
+        members: pick(group.member_ids),
+      }
+    }),
+    unassigned: pick(payload.unassigned),
+    hidden_people: pick(payload.hidden_people),
+  }
+  mockLayouts[key] = { layout, revision: (mockLayouts[key]?.revision ?? 0) + 1 }
+  return mockLayoutResponse(key)
+}
+
+function layoutQuery(companyId) {
+  return companyId ? `?company_id=${encodeURIComponent(companyId)}` : ''
+}
+
+/** แผนผังสำหรับหน้าแก้ไข รวมคนและกลุ่มที่ถูกนำออก (GET /v1/organization/chart/layout) */
+export async function getOrgChartLayout({ company_id = '' } = {}) {
+  if (isDevMockEnabled) {
+    await new Promise((resolve) => setTimeout(resolve, 120))
+    return mockLayoutResponse(mockCompanyKey(company_id))
+  }
+  const res = await api.get(`/v1/organization/chart/layout${layoutQuery(company_id)}`)
+  return res?.data ?? null
+}
+
+/** บันทึกแผนผังทั้งชุด · version ต้องเป็นค่าที่ได้จากการโหลดครั้งล่าสุด (PUT /v1/organization/chart/layout) */
+export async function saveOrgChartLayout(payload) {
+  if (isDevMockEnabled) {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    return mockSaveLayout(payload)
+  }
+  const res = await api.put('/v1/organization/chart/layout', payload)
+  return res?.data ?? null
+}
+
+/** กลับไปใช้แผนผังอัตโนมัติตามข้อมูลทีมจริง (DELETE /v1/organization/chart/layout) */
+export async function resetOrgChartLayout({ company_id = '' } = {}) {
+  if (isDevMockEnabled) {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    const key = mockCompanyKey(company_id)
+    mockLayouts[key] = { layout: null, revision: (mockLayouts[key]?.revision ?? 0) + 1 }
+    return mockLayoutResponse(key)
+  }
+  const res = await api.delete(`/v1/organization/chart/layout${layoutQuery(company_id)}`)
+  return res?.data ?? null
+}
+
 /**
  * ดึงข้อมูลแผนผังองค์กรแบบอัปเดตอัตโนมัติ (GET /v1/organization/chart)
  * - SA เลือกดูบริษัทได้ผ่าน company_id
@@ -302,8 +509,7 @@ const MOCK_CHARTS = {
 export async function getOrganizationChart({ company_id = '' } = {}) {
   if (isDevMockEnabled) {
     await new Promise((resolve) => setTimeout(resolve, 120))
-    const key = Number(company_id) || 1
-    return structuredClone(MOCK_CHARTS[key] || MOCK_CHARTS[1])
+    return mockChartResponse(mockCompanyKey(company_id))
   }
 
   const params = new URLSearchParams()
