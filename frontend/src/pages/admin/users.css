@@ -350,6 +350,12 @@
   cursor: pointer;
 }
 
+@media (max-width: 767px) {
+  .priv-chip {
+    min-height: 36px;
+  }
+}
+
 .priv-chip:hover:not(:disabled) {
   border-color: transparent;
   background-image: linear-gradient(var(--bg-card), var(--bg-card)), var(--color-hover-gradient);
@@ -535,6 +541,18 @@
   padding: 10px 12px;
   font-size: var(--text-xs);
   color: var(--color-secondary-2-hover);
+}
+
+.info-note--list {
+  margin: 0 0 var(--space-3);
+  padding-left: 1.2em;
+}
+
+/* จอเล็ก: เว้นที่ให้จุดนำหน้ารายการอยู่ในกรอบ ไม่ทับเส้นขอบ */
+@media (max-width: 1279px) {
+  .info-note--list {
+    padding-left: 2.2em;
+  }
 }
 
 .chk-wrap {

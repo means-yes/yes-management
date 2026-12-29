@@ -904,6 +904,19 @@
   }
 }
 
+/* Tablet แนวตั้ง: ช่องละไม่ต่ำกว่า 200px ให้อ่านชื่อบริษัทครบ ช่องที่ไม่พอขึ้นแถวใหม่ */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .reports-filter {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .reports-filter .form-field {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+}
+
 @media (max-width: 767px) {
   .reports-filter {
     grid-template-columns: minmax(0, 1fr);
@@ -947,6 +960,16 @@
   .reports-picker__score {
     grid-template-columns: auto;
     gap: 2px;
+  }
+
+  @media (max-width: 480px) {
+    .reports-picker__filters {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .reports-picker__filters > :nth-child(2) {
+      grid-column: 1 / -1;
+    }
   }
 
   .reports-picker__score .status-badge {

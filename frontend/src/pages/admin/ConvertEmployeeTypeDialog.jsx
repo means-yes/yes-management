@@ -243,7 +243,7 @@ function ConvertEmployeeTypeDialogContent({ employee, companySettings, regularTy
           />
         </FormField>
 
-        <ul className="info-note" style={{ margin: '0 0 var(--space-3)', paddingLeft: '1.2em' }}>
+        <ul className="info-note info-note--list">
           {warnings.map((key) => (
             <li key={key}>{t(`employees.convert.${key}`)}</li>
           ))}

@@ -250,6 +250,12 @@
   appearance: textfield;
 }
 
+@media (max-width: 767px) {
+  .settings-stepper__input {
+    font-size: 16px;
+  }
+}
+
 .settings-stepper__input::-webkit-inner-spin-button,
 .settings-stepper__input::-webkit-outer-spin-button {
   appearance: none;

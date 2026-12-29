@@ -834,8 +834,8 @@ button.lq-cal-day--today {
   }
 
   .lq-cal-count {
-    top: -8px;
-    right: -5px;
+    top: -4px;
+    right: -7px;
     min-width: 12px;
     height: 12px;
     padding: 0 2px;

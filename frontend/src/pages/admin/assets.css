@@ -390,6 +390,20 @@
   width: 100%;
 }
 
+/* มือถือ: 16px ไม่ให้ iOS ซูมหน้าเมื่อแตะช่อง และชื่อทรัพย์สินยาวใน pop up ขึ้นบรรทัดใหม่แทนการตัด */
+@media (max-width: 767px) {
+  .ast-input,
+  .ast-textarea {
+    font-size: 16px;
+  }
+
+  .ast-modal .ui-select__text,
+  .ast-modal .ui-select__opt {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 .ast-chk {
   display: inline-flex;
   align-items: center;

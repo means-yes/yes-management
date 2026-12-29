@@ -760,6 +760,10 @@
     width: 100%;
     min-height: var(--touch-target-min);
   }
+
+  .org-filter-bar__search.input-control {
+    font-size: 16px;
+  }
 }
 
 /* ================= Company Email Branding & Live Preview ================= */

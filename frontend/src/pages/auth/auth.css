@@ -99,6 +99,19 @@
   font-size: var(--text-sm);
 }
 
+/* จอสัมผัส: พื้นที่แตะของลิงก์ 44px */
+@media (max-width: 1024px) {
+  .auth-links {
+    padding-top: var(--space-1);
+  }
+
+  .auth-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target-min);
+  }
+}
+
 .auth-dev-box {
   margin-top: var(--space-5);
   padding: var(--space-3);

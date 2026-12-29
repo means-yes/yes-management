@@ -40,7 +40,12 @@ function LeadSelectDropdown({ ariaLabel, value, options, placeholder, disabled, 
     const rect = btnRef.current?.getBoundingClientRect()
     if (!rect) return
     const menuMaxH = 220
-    const spaceBelow = window.innerHeight - rect.bottom - 12
+    // มือถือ: พื้นที่ด้านล่างสิ้นสุดที่ขอบบนของแถบเมนูล่าง (รวมปุ่มเช็คอินที่ยื่นขึ้นมา) · จอใหญ่แถบนี้ถูกซ่อน ความสูงจึงเป็น 0
+    const navTops = [...document.querySelectorAll('.mobile-bottom-nav, .mbn-fab')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.height > 0)
+      .map((r) => r.top)
+    const spaceBelow = Math.min(window.innerHeight, ...navTops) - rect.bottom - 12
     const spaceAbove = rect.top - 12
     const openUp = spaceBelow < menuMaxH && spaceAbove > spaceBelow
     const width = Math.max(rect.width, 220)

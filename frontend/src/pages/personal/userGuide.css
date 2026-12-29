@@ -63,6 +63,12 @@
   font-family: var(--font-sans);
 }
 
+@media (max-width: 767px) {
+  .guide-search__input {
+    font-size: 16px;
+  }
+}
+
 .guide-search__input:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
