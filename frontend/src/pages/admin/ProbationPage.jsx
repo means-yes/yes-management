@@ -13,6 +13,7 @@ import { DataTable,
   Toast, SelectDropdown } from "../../components/common/index.js";
 import { useAuth } from "../../contexts/authContextValue.js";
 import { useLang } from "../../contexts/languageContextValue.js";
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from "../../utils/dateText.js";
 import { formatEmployeeDisplayName } from "../../utils/employeeName.js";
 import InternshipsPanel from "./InternshipsPanel.jsx";
 import ProbationHistoryModal from "./ProbationHistoryModal.jsx";
@@ -97,12 +98,6 @@ function renderAlertBadge(item, t) {
     return <StatusBadge variant="danger" label={t("probation.statusAlertSent")} />;
   }
   return <StatusBadge variant="neutral" label={t("probation.statusNotDue")} />;
-}
-
-function formatDateDDMMYYYY(ymd) {
-  if (!ymd || typeof ymd !== 'string') return '-'
-  const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : ymd
 }
 
 /**
@@ -505,7 +500,7 @@ function ProbationTab() {
       render: (row) => (
         <div className="prb-emp-cell">
           <span>{row.decided_by || "-"}</span>
-          <span className="prb-emp-meta">{row.decided_at || "-"}</span>
+          <span className="prb-emp-meta">{formatDateTimeDDMMYYYY(row.decided_at)}</span>
         </div>
       ),
     },

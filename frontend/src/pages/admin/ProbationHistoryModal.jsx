@@ -3,6 +3,7 @@ import { getProbationDetail, normalizeProbationError } from '../../api/probation
 import { EmployeeAvatar, ErrorMessage, StatusBadge } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from '../../utils/dateText.js'
 
 const STATUS_BADGE_MAP = {
   in_probation: { variant: 'info', labelKey: 'probation.historyModal.statusInProbation' },
@@ -157,8 +158,8 @@ export default function ProbationHistoryModal({ item, onClose }) {
 
                       <div className="prb-stage-card__meta">
                         {t('probation.historyModal.dateRange', {
-                          start: entry.start_date,
-                          due: entry.due_date,
+                          start: formatDateDDMMYYYY(entry.start_date),
+                          due: formatDateDDMMYYYY(entry.due_date),
                           days: entry.total_days,
                         })}
                       </div>
@@ -181,7 +182,7 @@ export default function ProbationHistoryModal({ item, onClose }) {
                           <div className="prb-stage-card__meta">
                             {t('probation.historyModal.decidedBy', {
                               by: entry.decided_by || '-',
-                              at: entry.decided_at || '-',
+                              at: formatDateTimeDDMMYYYY(entry.decided_at),
                             })}
                           </div>
                         </>

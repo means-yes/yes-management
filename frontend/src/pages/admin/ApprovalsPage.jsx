@@ -493,17 +493,6 @@ export default function ApprovalsPage() {
     }
   }, [refreshKey, isLead, handlesResignation, activeTab, filters.status])
 
-  // ซิงก์ Sidebar Badge /admin/approvals ให้ตรงกับแท็บ "ทั้งหมด" (tabAllCount) เสมอ · ใบลา + แก้เวลา + ออกก่อนเวลา + คำขออุปกรณ์
-  const sidebarAllCount = useMemo(() => {
-    const leaveN =
-      meta?.gate?.leave ?? rows.filter((r) => r.type === 'leave' && r.is_open !== false).length
-    const timeN =
-      meta?.gate?.time_correction ??
-      rows.filter((r) => r.type === 'time_correction' && r.is_open !== false).length
-    const earlyN = meta?.gate?.early_leave ?? earlyLeavePendingCount
-    return leaveN + timeN + earlyN + assetPendingCount
-  }, [meta, rows, earlyLeavePendingCount, assetPendingCount])
-
   const handleInternChanged = useCallback((count) => {
     setInternAwaitingCount(Number(count) || 0)
     setInternLoaded(true)

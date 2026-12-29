@@ -4,17 +4,16 @@ namespace App\Http\Controllers\Api\V1\Organization;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
-use App\Models\Employee;
-use App\Models\Role;
-use App\Models\Team;
+use App\Support\Organization\OrgChart;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * แผนผังองค์กรแบบอัปเดตอัตโนมัติ (เปิดให้ทุก role ที่ล็อกอินดูได้)
+ * แผนผังองค์กรแบบอัปเดตอัตโนมัติ พร้อมการจัดเองของผู้ดูแล (OrgChart · แก้ไขที่ OrgChartLayoutController)
+ * - ดูได้ตั้งแต่ Lead ขึ้นไป (ตรวจ role ที่ route · ผู้ใช้สั่ง 30 ธ.ค. 2569)
  * - SA เลือกดูบริษัทได้ผ่าน ?company_id=
  * - role อื่นบังคับดูเฉพาะบริษัทของตนเท่านั้น
- * - คืนเฉพาะข้อมูลปลอดภัย (ไม่คืนเบอร์โทรศัพท์ เลขบัตร เงินเดือน ที่อยู่ วันเกิด)
+ * - คืนเฉพาะข้อมูลปลอดภัย (ไม่คืนเบอร์โทรศัพท์ เลขบัตร เงินเดือน ที่อยู่ วันเกิด) และไม่คืนคนหรือกลุ่มที่ซ่อน
  */
 class OrganizationChartController extends Controller
 {
@@ -49,6 +48,8 @@ class OrganizationChartController extends Controller
                         'branch' => $c->branch,
                     ])->values()->all(),
                     'updated_at' => now('Asia/Bangkok')->toIso8601String(),
+                    'can_edit' => false,
+                    'is_customized' => false,
                     'summary' => [
                         'total_active' => 0,
                         'teams_count' => 0,
@@ -61,63 +62,7 @@ class OrganizationChartController extends Controller
             ]);
         }
 
-        $employees = Employee::query()
-            ->where('status', Employee::STATUS_ACTIVE)
-            ->whereHas('org', fn ($q) => $q->where('company_id', $company->id))
-            ->with(['org.position', 'profile', 'employment', 'user.role'])
-            ->orderBy('employee_code')
-            ->get();
-
-        $mapEmployee = fn (Employee $emp): array => [
-            'id' => $emp->id,
-            'employee_code' => $emp->employee_code,
-            'full_name' => $emp->labelName() ?: $emp->employee_code,
-            'full_name_en' => trim((string) (($emp->profile?->first_name_en ?? '').' '.($emp->profile?->last_name_en ?? ''))) ?: null,
-            'position_name' => $emp->org?->position?->name,
-            'job_level' => $emp->org?->job_level,
-            'role' => $emp->user?->roleCode(),
-            'is_intern' => $emp->hasInternLabel(),
-            'email' => $emp->user?->email,
-            'team_id' => $emp->org?->team_id,
-        ];
-
-        $isExecutive = fn (Employee $emp): bool => $emp->org?->job_level === 'ceo'
-            || $emp->user?->roleCode() === Role::SUPER_ADMIN;
-
-        $executives = $employees->filter($isExecutive)->values();
-        $executiveIds = $executives->pluck('id')->all();
-
-        $teams = Team::query()
-            ->where('company_id', $company->id)
-            ->orderBy('name')
-            ->get(['id', 'company_id', 'lead_employee_id', 'name']);
-
-        $employeeById = $employees->keyBy('id');
-
-        $mappedTeams = $teams->map(function (Team $team) use ($employees, $employeeById, $executiveIds, $mapEmployee): array {
-            $leadEmp = $team->lead_employee_id ? $employeeById->get($team->lead_employee_id) : null;
-            $leadId = $leadEmp?->id;
-
-            $members = $employees
-                ->filter(fn (Employee $emp) => $emp->org?->team_id === $team->id
-                    && $emp->id !== $leadId
-                    && ! in_array($emp->id, $executiveIds, true))
-                ->values();
-
-            return [
-                'id' => $team->id,
-                'name' => $team->name,
-                'lead_employee_id' => $leadId,
-                'lead' => $leadEmp ? $mapEmployee($leadEmp) : null,
-                'members_count' => $members->count() + ($leadEmp && ! in_array($leadEmp->id, $executiveIds, true) ? 1 : 0),
-                'members' => $members->map($mapEmployee)->values()->all(),
-            ];
-        })->values()->all();
-
-        $unassigned = $employees
-            ->filter(fn (Employee $emp) => $emp->org?->team_id === null
-                && ! in_array($emp->id, $executiveIds, true))
-            ->values();
+        $chart = OrgChart::forCompany($company);
 
         return response()->json([
             'data' => [
@@ -134,14 +79,9 @@ class OrganizationChartController extends Controller
                     'logo_url' => $c->logo?->url(),
                 ])->values()->all(),
                 'updated_at' => now('Asia/Bangkok')->toIso8601String(),
-                'summary' => [
-                    'total_active' => $employees->count(),
-                    'teams_count' => count($mappedTeams),
-                    'unassigned_count' => $unassigned->count(),
-                ],
-                'executives' => $executives->map($mapEmployee)->values()->all(),
-                'teams' => $mappedTeams,
-                'unassigned' => $unassigned->map($mapEmployee)->values()->all(),
+                'can_edit' => OrgChart::canEdit($user, $company),
+                'is_customized' => $chart->isCustomized(),
+                ...$chart->chart(),
             ],
         ]);
     }

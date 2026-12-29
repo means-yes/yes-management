@@ -180,14 +180,6 @@ export default function App() {
                 }
               />
               <Route
-                path="/org-chart"
-                element={
-                  <RequireRole allowedRoles={ALL_ROLES}>
-                    <OrgChartPage />
-                  </RequireRole>
-                }
-              />
-              <Route
                 path="/feedback"
                 element={
                   <RequireRole allowedRoles={ALL_ROLES}>
@@ -324,6 +316,14 @@ export default function App() {
                 element={
                   <RequireRole allowedRoles={ADMIN_UP}>
                     <OrganizationPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/org-chart"
+                element={
+                  <RequireRole allowedRoles={LEAD_UP}>
+                    <OrgChartPage />
                   </RequireRole>
                 }
               />

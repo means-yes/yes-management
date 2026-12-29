@@ -142,10 +142,11 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
         $this->as('admin')->get($url)->assertOk();
         foreach (['lead', 'emp'] as $key) {
             $this->upload($key, $this->companyA, ['logo' => $this->png()])->assertForbidden();
-            // แผนผังองค์กรแสดงโลโก้ให้ทุก role จึงเปิดของบริษัทตนได้
-            $this->as($key)->get($url)->assertOk();
         }
-        $this->as('empB')->getJson($url)->assertNotFound();
+        // แผนผังองค์กรแสดงโลโก้ให้ Lead ขึ้นไป จึงเปิดของบริษัทตนได้ (30 ธ.ค. 2569)
+        $this->as('lead')->get($url)->assertOk();
+        $this->as('emp')->getJson($url)->assertForbidden();
+        $this->as('empB')->getJson($url)->assertForbidden();
     }
 
     public function test_eb5_logo_is_resized_keeps_transparency_and_changes_are_audited(): void
@@ -312,6 +313,26 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
         $this->assertSame(['แก้เวลา', 'รออนุมัติ'], $header('คำขอแก้เวลารออนุมัติ YES001 เอ'));
         $this->assertSame(['ลาออก', 'ไม่อนุมัติ'], $header('คำขอลาออกไม่ได้รับการอนุมัติ YES001 เอ'));
         $this->assertSame(['แจ้งเตือน', null], $header('เตือนลงเวลาเข้างาน 09:30 น.'));
+    }
+
+    /** ประโยคสรุปเป็นหัวเรื่องแล้ว จึงไม่ซ้ำในกรอบรายละเอียด · ไม่มีรายละเอียด = ไม่มีกรอบ */
+    public function test_eb17_summary_is_shown_once(): void
+    {
+        $send = fn (array $details) => $this->deliver($this->users['emp'], new SystemNotification(
+            $this->companyA->id, new NotificationMessage('ใบลารออนุมัติ', 'ประโยคสรุป', $details, 'ดูรายละเอียด', '/leaves'),
+        ));
+        $visible = fn (string $html) => preg_replace('/<div style="display:none.*?<\/div>/s', '', $html);
+
+        $email = $send(['ลากิจ 1 วัน']);
+        $html = $visible($email->getHtmlBody());
+        $this->assertSame(1, substr_count($html, 'ประโยคสรุป'));
+        $this->assertSame(1, substr_count($html, 'ลากิจ 1 วัน'));
+        $this->assertStringContainsString('dashed', $html);
+        $this->assertStringContainsString('ประโยคสรุป', $email->getTextBody());
+
+        $html = $visible($send([])->getHtmlBody());
+        $this->assertSame(1, substr_count($html, 'ประโยคสรุป'));
+        $this->assertStringNotContainsString('dashed', $html);
     }
 
     private function defaultLogo(): string

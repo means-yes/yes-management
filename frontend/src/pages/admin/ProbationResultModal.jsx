@@ -3,6 +3,7 @@ import { normalizeProbationError, submitProbationResult } from '../../api/probat
 import { EmployeeAvatar, ErrorMessage, FormField, StatusBadge } from '../../components/common/index.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
+import { formatDateDDMMYYYY } from '../../utils/dateText.js'
 
 function getStageTitle(stage, preDays, mainDays, t) {
   if (stage === 'pre_probation') {
@@ -145,7 +146,7 @@ export default function ProbationResultModal({ item, rules, onClose, onSuccess }
             </div>
             <div className="prb-modal__fact-row">
               <dt>{t('probation.colPeriod')}</dt>
-              <dd>{item.start_date} – {item.due_date} ({item.days_elapsed}/{item.total_days})</dd>
+              <dd>{formatDateDDMMYYYY(item.start_date)} – {formatDateDDMMYYYY(item.due_date)} ({item.days_elapsed}/{item.total_days})</dd>
             </div>
           </dl>
 

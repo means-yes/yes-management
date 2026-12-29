@@ -2,15 +2,14 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { listAdminAttendance } from '../../api/attendance.js'
 import { getAdminDashboard, mapDashboardError } from '../../api/dashboard.js'
-import { DataTable, DateInput, EmployeeAvatar, ErrorMessage, InternTag, LoadingState, StatusBadge, SelectDropdown } from '../../components/common/index.js'
+import { DateInput, EmployeeAvatar, ErrorMessage, InternTag, LoadingState, StatusBadge, SelectDropdown } from '../../components/common/index.js'
 import UpcomingEvents from '../../components/dashboard/UpcomingEvents.jsx'
-import OrgChartSummaryCard from '../../components/dashboard/OrgChartSummaryCard.jsx'
+import OrgChartCard from '../../components/dashboard/OrgChartCard.jsx'
 import { ROLES } from '../../config/navigation.js'
 import { useAuth } from '../../contexts/authContextValue.js'
 import { useLang } from '../../contexts/languageContextValue.js'
 import useAutoRefresh from '../../hooks/useAutoRefresh.js'
 import useBodyScrollLock from '../../hooks/useBodyScrollLock.js'
-import { matchesEmployeeSearch } from '../../utils/employeeName.js'
 import { formatDate } from '../attendanceFormat.js'
 import './dashboard.css'
 
@@ -20,7 +19,6 @@ const CHART_MAX_FULL_LABELS = 12
 const CHART_THIN_LABELS = 8
 // ความกว้างต่อ 1 ป้าย (px) จอแคบจึงแสดงป้ายน้อยลง
 const CHART_LABEL_WIDTH = 44
-const PAGE_SIZE = 5
 // เฝ้าระวังการสายแสดงหน้าละ 3 คน เพื่อไม่ให้รายการยาวดันส่วนด้านล่าง (ผู้ใช้สั่ง 23 ธ.ค. 2569)
 const WATCHLIST_PAGE_SIZE = 3
 // ช่วงของสรุปอันดับการเข้างาน ตรงกับคีย์ data.attendance_ranking ของ Backend (DashboardData::attendanceRanking)
@@ -200,24 +198,7 @@ function LateOverview({ item, fallbackLimit, t }) {
   )
 }
 
-const ELIGIBILITY_VARIANTS = {
-  active: 'success',
-  probation_15: 'warning',
-  probation_119: 'warning',
-}
-
-function uniqueSorted(values) {
-  return Array.from(new Set(values.filter(Boolean))).sort((a, b) =>
-    String(a).localeCompare(String(b), 'th'),
-  )
-}
-
-// ชื่อทั้งไทยและอังกฤษ ชื่อเล่น และรหัสพนักงาน (test-plan NS2)
-function matchesKeyword(item, keyword) {
-  return matchesEmployeeSearch(keyword, item, [item.employee_code])
-}
-
-function paginate(rows, page, pageSize = PAGE_SIZE) {
+function paginate(rows, page, pageSize) {
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize))
   const current = Math.min(Math.max(1, page), totalPages)
   return {
@@ -304,56 +285,6 @@ function DonutChart({ segments, total, centerValue, centerLabel }) {
           )
         })}
       </div>
-    </div>
-  )
-}
-
-function QuotaProgressCell({ quota, t }) {
-  const entitled = quota?.entitled ?? 0
-  const used = quota?.used ?? 0
-  if (entitled <= 0) {
-    return (
-      <div className="dash-q-cell">
-        <div className="dash-q-nums">
-          <span className="dash-muted">-</span>
-          <span className="dash-muted">0</span>
-        </div>
-        <div className="dash-q-track">
-          <div className="dash-q-fill dash-tone-bg--neutral" style={{ width: '0%' }} />
-        </div>
-      </div>
-    )
-  }
-
-  // ตัวเลขหลักคือวันรับค่าจ้าง · ลารายชั่วโมงทำให้มีเศษของวัน จึงปัดที่ทศนิยม 3 ตำแหน่ง
-  const remaining = Number((quota?.remaining ?? entitled - used).toFixed(3))
-  const remPct = Math.max(0, Math.min(100, Math.round((remaining / entitled) * 100)))
-  const tone = remaining <= 1 ? 'danger' : remPct <= 40 ? 'warning' : 'success'
-  // ลาไม่รับค่าจ้าง (11 ธ.ค. 2569): max = null คือไม่จำกัด
-  const unpaidUsed = Number(quota?.unpaid_used ?? 0)
-  const unpaidNote = quota?.allows_unpaid
-    ? `${quota.max === null ? t('dashboard.quotaUnpaidUnlimited') : t('dashboard.quotaUnpaidMax', { max: quota.max })}${
-        unpaidUsed > 0 ? t('dashboard.quotaUnpaidUsed', { days: unpaidUsed }) : ''
-      }`
-    : null
-  const maxRemainingNote =
-    quota?.allows_unpaid && quota?.max_remaining != null
-      ? t('dashboard.quotaMaxRemaining', { days: quota.max_remaining })
-      : ''
-
-  return (
-    <div
-      className="dash-q-cell"
-      title={`${t('dashboard.quotaTooltip', { used, remaining, entitled })}${unpaidNote ? ` · ${unpaidNote}` : ''}${maxRemainingNote}`}
-    >
-      <div className="dash-q-nums">
-        <strong className={`dash-text--${tone}`}>{remaining}</strong>
-        <span className="dash-muted">/ {entitled}</span>
-      </div>
-      <div className="dash-q-track">
-        <div className={`dash-q-fill dash-tone-bg--${tone}`} style={{ width: `${remPct}%` }} />
-      </div>
-      {unpaidNote && <span className="dash-muted">{unpaidNote}</span>}
     </div>
   )
 }
@@ -722,9 +653,6 @@ export default function DashboardPage() {
   const canViewWorkforce = [ROLES.SA, ROLES.ADMIN, ROLES.HR].includes(role)
 
   const dateInputId = useId()
-  const quotaTeamId = useId()
-  const quotaEligibilityId = useId()
-  const quotaRoleId = useId()
 
   const [selectedCompanies, setSelectedCompanies] = useState([])
   const [selectedDate, setSelectedDate] = useState('')
@@ -737,11 +665,6 @@ export default function DashboardPage() {
   const [activeKpiFilter, setActiveKpiFilter] = useState('ALL')
   const [rankingPeriod, setRankingPeriod] = useState('day')
 
-  const [quotaSearch, setQuotaSearch] = useState('')
-  const [quotaTeamFilter, setQuotaTeamFilter] = useState('')
-  const [quotaEligibilityFilter, setQuotaEligibilityFilter] = useState('')
-  const [quotaRoleFilter, setQuotaRoleFilter] = useState('')
-  const [quotaPage, setQuotaPage] = useState(1)
   const [watchPage, setWatchPage] = useState(1)
 
   const [data, setData] = useState(null)
@@ -934,27 +857,6 @@ export default function DashboardPage() {
       )
   }, [data, teamStatusTarget])
 
-  const teamOptions = useMemo(
-    () => uniqueSorted((data?.leave_quotas || []).map((i) => i.team_name)),
-    [data],
-  )
-
-  const roleOptions = useMemo(
-    () => uniqueSorted((data?.leave_quotas || []).map((i) => i.role)),
-    [data],
-  )
-
-  const filteredQuotas = useMemo(() => {
-    return (data?.leave_quotas || []).filter((item) => {
-      if (quotaTeamFilter && item.team_name !== quotaTeamFilter) return false
-      if (quotaRoleFilter && item.role !== quotaRoleFilter) return false
-      if (quotaEligibilityFilter && item.eligibility_status !== quotaEligibilityFilter) return false
-      return matchesKeyword(item, quotaSearch)
-    })
-  }, [data, quotaSearch, quotaTeamFilter, quotaRoleFilter, quotaEligibilityFilter])
-
-  const quotaPaged = paginate(filteredQuotas, quotaPage)
-
   const kpiFilterLabels = useMemo(
     () => ({
       ALL: t('dashboard.allFilter'),
@@ -968,97 +870,6 @@ export default function DashboardPage() {
     }),
     [t],
   )
-
-  const quotaColumns = useMemo(() => {
-    const cols = [
-      {
-        key: 'employee',
-        label: t('dashboard.colEmp'),
-        render: (row) => (
-          <div className="person-cell">
-            <EmployeeAvatar employeeId={row.employee_id} name={row.full_name} />
-            <div className="dash-cell-stack">
-              {canViewWorkforce ? (
-                <Link
-                  to={`/admin/employees?q=${encodeURIComponent(row.employee_code)}`}
-                  className="dash-emp-link"
-                >
-                  {row.full_name}
-                </Link>
-              ) : (
-                <strong>{row.full_name}</strong>
-              )}
-              {/* คำว่า "นักศึกษาฝึกงาน" กำกับชื่อทุกรายการรายคนของ Dashboard (ผู้ใช้สั่ง 22 ธ.ค. 2569) */}
-              {row.is_intern && <span className="intern-tag">{t('common.internLabel')}</span>}
-              <span className="dash-cell-sub">{row.employee_code}</span>
-            </div>
-          </div>
-        ),
-      },
-      {
-        key: 'team_role',
-        label: t('dashboard.colPositionRole'),
-        render: (row) => (
-          <span>
-            {row.position_name || row.team_name || '-'} <StatusBadge variant="neutral" label={row.role} />
-          </span>
-        ),
-      },
-      {
-        key: 'annual',
-        label: t('dashboard.colAnnual'),
-        render: (row) => <QuotaProgressCell quota={row.annual} t={t} />,
-      },
-      {
-        key: 'personal',
-        label: t('dashboard.colPersonal'),
-        render: (row) => <QuotaProgressCell quota={row.personal} t={t} />,
-      },
-      {
-        key: 'sick',
-        label: t('dashboard.colSick'),
-        render: (row) => <QuotaProgressCell quota={row.sick} t={t} />,
-      },
-      {
-        key: 'maternity',
-        label: t('dashboard.colMaternity'),
-        render: (row) => <QuotaProgressCell quota={row.maternity} t={t} />,
-      },
-      {
-        key: 'eligibility_status',
-        label: t('dashboard.colEligibility'),
-        render: (row) => {
-          const key = ELIGIBILITY_VARIANTS[row.eligibility_status]
-            ? row.eligibility_status
-            : 'active'
-          return (
-            <StatusBadge
-              variant={ELIGIBILITY_VARIANTS[key]}
-              label={t(`dashboard.eligibility.${key}`)}
-            />
-          )
-        },
-      },
-    ]
-
-    if (canViewWorkforce) {
-      cols.push({
-        key: 'actions',
-        label: t('approvals.colAction'),
-        align: 'right',
-        render: (row) => (
-          <Link
-            to={`/admin/employees?q=${encodeURIComponent(row.employee_code)}`}
-            className="dash-btn dash-btn--secondary dash-btn--sm"
-          >
-            {t('dashboard.adjustQuotaBtn')}
-          </Link>
-        ),
-      })
-    }
-
-    return cols
-  }, [canViewWorkforce, t])
 
   const isToday = data?.is_today !== false
   const dayWord = isToday ? t('dashboard.dayToday') : t('dashboard.daySelected')
@@ -1777,109 +1588,7 @@ export default function DashboardPage() {
 
       <UpcomingEvents items={data?.upcoming_items} />
 
-      <OrgChartSummaryCard />
-
-      <section className="dash-card" aria-label={t('dashboard.quotaTableTitle')}>
-        <div className="dash-card__head">
-          <div>
-            <h2 className="dash-card__title">
-              {t('dashboard.quotaTableTitle')}
-              {data?.calendar_year ? ` (${data.calendar_year})` : ''}
-            </h2>
-            <p className="dash-muted">{t('dashboard.quotaTableSub')}</p>
-          </div>
-          <Link to="/leave" className="dash-btn dash-btn--secondary dash-btn--sm">
-            {t('dashboard.viewLeavePolicy')}
-          </Link>
-        </div>
-
-        <DataTable
-          columns={quotaColumns}
-          rows={quotaPaged.rows}
-          keepHeight
-          mobileStack
-          tabletStack
-          loading={loading}
-          emptyMessage={t('dashboard.emptyQuotas')}
-          searchValue={quotaSearch}
-          onSearchChange={(value) => {
-            setQuotaSearch(value)
-            setQuotaPage(1)
-          }}
-          searchPlaceholder={t('dashboard.searchEmpPlaceholder')}
-          filters={
-            <div className="dash-ctrl-row">
-              {teamOptions.length > 1 && (
-                <>
-                  <label className="sr-only" htmlFor={quotaTeamId}>
-                    {t('dashboard.colTeam')}
-                  </label>
-                  <SelectDropdown
-                    id={quotaTeamId}
-                    className="dash-select"
-                    value={quotaTeamFilter}
-                    onChange={(e) => {
-                      setQuotaTeamFilter(e.target.value)
-                      setQuotaPage(1)
-                    }}
-                  >
-                    <option value="">{t('dashboard.allTeams')}</option>
-                    {teamOptions.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </SelectDropdown>
-                </>
-              )}
-              <label className="sr-only" htmlFor={quotaRoleId}>
-                Role
-              </label>
-              <SelectDropdown
-                id={quotaRoleId}
-                className="dash-select"
-                value={quotaRoleFilter}
-                onChange={(e) => {
-                  setQuotaRoleFilter(e.target.value)
-                  setQuotaPage(1)
-                }}
-              >
-                <option value="">{t('dashboard.allRoles')}</option>
-                {roleOptions.map((code) => (
-                  <option key={code} value={code}>
-                    {t(`roles.${code}`)}
-                  </option>
-                ))}
-              </SelectDropdown>
-              <label className="sr-only" htmlFor={quotaEligibilityId}>
-                {t('dashboard.colEligibility')}
-              </label>
-              <SelectDropdown
-                id={quotaEligibilityId}
-                className="dash-select"
-                value={quotaEligibilityFilter}
-                onChange={(e) => {
-                  setQuotaEligibilityFilter(e.target.value)
-                  setQuotaPage(1)
-                }}
-              >
-                <option value="">{t('dashboard.allEligibility')}</option>
-                {Object.keys(ELIGIBILITY_VARIANTS).map((key) => (
-                  <option key={key} value={key}>
-                    {t(`dashboard.eligibility.${key}`)}
-                  </option>
-                ))}
-              </SelectDropdown>
-            </div>
-          }
-          pagination={{
-            page: quotaPaged.page,
-            totalPages: quotaPaged.totalPages,
-            total: quotaPaged.total,
-            onPageChange: setQuotaPage,
-          }}
-        />
-      </section>
+      <OrgChartCard companyId={selectedCompanies.length === 1 ? String(selectedCompanies[0]) : ''} />
 
       {canViewWorkforce && workforce && (
         <section className="dash-grid-eq" aria-label={t('dashboard.workforceTitle')}>

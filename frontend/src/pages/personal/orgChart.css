@@ -201,6 +201,13 @@
   padding: 0;
 }
 
+.orgc-btn--primary,
+.orgc-btn--primary:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--text-inverse);
+}
+
 /* ===== Recessed Dot-Grid Stage ===== */
 .orgc-body {
   padding: var(--space-4) var(--space-5) var(--space-5);
@@ -484,6 +491,11 @@
 .orgc-team-wrap {
   position: relative;
   padding-bottom: 14px;
+}
+
+/* ทีมที่มีข้อความบอกจำนวน: เว้นที่ให้ปุ่มพับอยู่ใต้ข้อความ ไม่ทับกัน */
+.orgc-team-wrap:has(.orgc-scroll-caption) {
+  padding-bottom: 34px;
 }
 
 .orgc-team-card {
@@ -803,40 +815,6 @@
   color: var(--text-primary);
 }
 
-/* ===== Mobile Vertical Tree ===== */
-.orgc-mobile-tree {
-  position: relative;
-  z-index: 1;
-  display: none;
-  flex-direction: column;
-  gap: 14px;
-  width: 100%;
-  padding: 0 12px;
-}
-
-.orgc-mobile-tree .orgc-ceo-card {
-  width: 100%;
-}
-
-.orgc-mobile-children {
-  position: relative;
-  padding-left: 16px;
-  margin-left: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.orgc-mobile-children::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 24px;
-  width: 2px;
-  background-color: var(--text-muted);
-}
-
 /* ===== Detail Modal (Work Email Only) ===== */
 .orgc-modal-backdrop {
   position: fixed;
@@ -991,56 +969,6 @@
   color: var(--text-inverse);
 }
 
-/* ===== Dashboard Summary Card ===== */
-.orgc-sum-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-
-.orgc-sum-stat {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-card-subtle);
-}
-
-.orgc-sum-stat__label {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-}
-
-.orgc-sum-stat__val {
-  margin-top: 4px;
-  font-size: var(--text-lg);
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.orgc-sum-teams {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.orgc-sum-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border-color);
-  background: var(--bg-card);
-  font-size: var(--text-xs);
-  color: var(--text-primary);
-}
-
-.orgc-sum-chip__count {
-  font-weight: 700;
-  color: var(--color-primary);
-}
-
 /* ===== Responsive Breakpoints ===== */
 @media (max-width: 1024px) and (min-width: 768px) {
   .orgc-toolbar {
@@ -1081,18 +1009,6 @@
     padding: 16px 0;
   }
 
-  .orgc-stage {
-    display: none;
-  }
-
-  .orgc-mobile-tree {
-    display: flex;
-  }
-
-  .orgc-sum-grid {
-    grid-template-columns: 1fr;
-  }
-
   .orgc-detail-row {
     flex-direction: column;
     align-items: flex-start;
@@ -1104,4 +1020,208 @@
     text-align: left;
     justify-content: flex-start;
   }
+}
+
+/* ===== จัดผังตามความกว้างของกรอบจริง (หน้าผู้ดูแลมีเมนูซ้าย จอเท่ากันพื้นที่จึงไม่เท่ากัน) ===== */
+.orgc-card {
+  container: orgc / inline-size;
+}
+
+/* กรอบแคบกว่า 900px (แท็บเล็ตและมือถือ): ผังแนวนอนแบบเดียวกับคอมพิวเตอร์ แถวผู้บริหารปัดเลื่อนได้เช่นเดียวกับแถวทีม */
+@container orgc (max-width: 899px) {
+  .orgc-exec-row {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* เผื่อพื้นที่ให้เงาของการ์ดโดยไม่ดันเส้นเชื่อมลง */
+    padding: 4px var(--space-4) 10px;
+    margin: -4px 0 -10px;
+  }
+
+  .orgc-exec-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .orgc-ceo-card {
+    flex: 0 0 auto;
+    width: min(296px, 82cqw);
+  }
+
+  /* ชื่อยาวขึ้นบรรทัดใหม่แทนการถูกตัด เพราะจอสัมผัสไม่มีการชี้ดูชื่อเต็ม */
+  .orgc-stage :is(.orgc-ceo-name, .orgc-ceo-pos, .orgc-ceo-company, .orgc-name, .orgc-pos) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* ขยายพื้นที่แตะของปุ่มพับทีมเป็น 44px โดยไม่เปลี่ยนขนาดที่เห็น */
+  .orgc-branch-toggle::after {
+    content: '';
+    position: absolute;
+    inset: -9px;
+  }
+}
+
+/* แท็บเล็ตแนวตั้งและมือถือ: เวลาอัปเดตอยู่บรรทัดบน ปุ่มทั้งหมดอยู่แถวเดียวกันด้านล่าง */
+@container orgc (max-width: 599px) {
+  .orgc-toolbar__right {
+    width: 100%;
+  }
+
+  .orgc-toolbar__right .orgc-header__meta {
+    display: contents;
+  }
+
+  .orgc-toolbar__right .orgc-updated {
+    flex: 0 0 100%;
+  }
+}
+
+@container orgc (max-width: 459px) {
+  .orgc-toolbar__right .orgc-btn {
+    min-width: 0;
+    padding: 0 6px;
+  }
+
+  .orgc-toolbar__right :is(.orgc-fold-btn, .orgc-btn--primary) {
+    flex: 1 1 0;
+  }
+
+  .orgc-toolbar__right :is(.orgc-refresh-btn, .orgc-center-btn) {
+    flex: 0 0 var(--touch-target-min);
+  }
+
+  .orgc-refresh-btn span {
+    display: none;
+  }
+}
+
+/* ===== ภาพรวมองค์กรใน Dashboard เมื่อปิดแผนผัง ===== */
+.orgc-sum-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+
+.orgc-sum-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card-subtle);
+}
+
+.orgc-sum-stat__label {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.orgc-sum-stat__val {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.orgc-sum-teams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.orgc-sum-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  background: var(--bg-card);
+  font-size: var(--text-xs);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.orgc-sum-chip__count {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+@media (max-width: 599px) {
+  .orgc-sum-grid {
+    gap: var(--space-2);
+  }
+
+  .orgc-sum-stat {
+    padding: var(--space-3) var(--space-2);
+  }
+}
+
+/* ===== ปุ่มบนหัวการ์ดแผนผังใน Dashboard ===== */
+.orgc-embed-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.orgc-embed-actions .orgc-btn {
+  text-decoration: none;
+}
+
+.orgc-embed-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s ease;
+}
+
+.orgc-embed-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* มือถือ: ปุ่มเต็มแถว ปุ่มเปิด/ปิดการ์ดเหลือลูกศร (ชื่อปุ่มยังอยู่ใน aria-label) */
+@media (max-width: 599px) {
+  .orgc-embed-actions {
+    width: 100%;
+  }
+
+  .orgc-embed-actions .orgc-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 8px;
+  }
+
+  .orgc-embed-actions .orgc-embed-toggle {
+    flex: 0 0 var(--touch-target-min);
+  }
+
+  .orgc-embed-toggle span {
+    display: none;
+  }
+}
+
+/* แผนผังในการ์ดของ Dashboard: ใช้กรอบและระยะขอบของการ์ดนั้น (ต้องอยู่หลังกฎตามขนาดจอด้านบน) */
+.orgc-page--embedded .orgc-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.orgc-page--embedded .orgc-body {
+  padding: 0;
 }
