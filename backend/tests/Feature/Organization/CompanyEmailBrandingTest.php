@@ -142,8 +142,10 @@ class CompanyEmailBrandingTest extends OrganizationTestCase
         $this->as('admin')->get($url)->assertOk();
         foreach (['lead', 'emp'] as $key) {
             $this->upload($key, $this->companyA, ['logo' => $this->png()])->assertForbidden();
-            $this->as($key)->getJson($url)->assertForbidden();
+            // แผนผังองค์กรแสดงโลโก้ให้ทุก role จึงเปิดของบริษัทตนได้
+            $this->as($key)->get($url)->assertOk();
         }
+        $this->as('empB')->getJson($url)->assertNotFound();
     }
 
     public function test_eb5_logo_is_resized_keeps_transparency_and_changes_are_audited(): void
