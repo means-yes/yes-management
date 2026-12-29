@@ -627,32 +627,6 @@ export default function OrgChartPage() {
 
   return (
     <div className="orgc-page">
-      <header className="orgc-header">
-        <div>
-          <h1 className="orgc-title">{t('orgChart.pageTitle')}</h1>
-          <p className="orgc-subtitle">{t('orgChart.pageSubtitle')}</p>
-        </div>
-        <div className="orgc-header__meta">
-          {data?.updated_at && (
-            <span className="orgc-updated">
-              {t('orgChart.updatedAt', { time: formatUpdatedTime(data.updated_at, lang) })}
-            </span>
-          )}
-          <button
-            type="button"
-            className="orgc-btn"
-            onClick={() => loadChart({ silent: true })}
-            disabled={refreshing || loading}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
-              <path d="M21 3v5h-5" />
-            </svg>
-            {t('orgChart.refresh')}
-          </button>
-        </div>
-      </header>
-
       {error && <ErrorMessage error={error} showCode onRetry={() => loadChart()} />}
 
       <section className="orgc-card" aria-label={t('orgChart.pageTitle')}>
@@ -662,13 +636,18 @@ export default function OrgChartPage() {
               <div className="orgc-company-select">
                 <SelectDropdown
                   value={selectedCompanyId}
-                  onChange={(val) => {
-                    setSelectedCompanyId(val)
+                  onChange={(e) => {
+                    setSelectedCompanyId(e.target.value)
                     setCollapsed(new Set())
                   }}
-                  options={companyOptions}
-                  ariaLabel={t('orgChart.companyAria')}
-                />
+                  aria-label={t('orgChart.companyAria')}
+                >
+                  {companyOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </SelectDropdown>
               </div>
             )}
 
@@ -705,6 +684,25 @@ export default function OrgChartPage() {
           </div>
 
           <div className="orgc-toolbar__right">
+            <div className="orgc-header__meta">
+              {data?.updated_at && (
+                <span className="orgc-updated">
+                  {t('orgChart.updatedAt', { time: formatUpdatedTime(data.updated_at, lang) })}
+                </span>
+              )}
+              <button
+                type="button"
+                className="orgc-btn"
+                onClick={() => loadChart({ silent: true })}
+                disabled={refreshing || loading}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+                  <path d="M21 3v5h-5" />
+                </svg>
+                {t('orgChart.refresh')}
+              </button>
+            </div>
             <button
               type="button"
               className="orgc-btn"
